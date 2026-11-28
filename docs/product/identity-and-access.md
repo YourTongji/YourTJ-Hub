@@ -367,6 +367,11 @@ social counts and badges, and moderator access rules beyond today's public profi
   (normalized substring scan, block action with a dedicated `course.review.sensitiveBlocked`
   message for reviews). Built-in defaults ship with an empty banned list and a curated
   reserved/sensitive bank (see `docs/architecture/contracts-and-data.md`).
+- A temporary failure reading forum session or account data returns HTTP 503 on
+  the request authentication path without admitting the request. Mobile clients
+  keep credentials on this response. A 401 or stream invalidation for an older
+  token does not remove the newer stored token; writes are never replayed just
+  because an earlier token was rejected.
 - Session: forum JWT defaults to a 30-day sliding idle lifetime (`jwtopt.validTime`), renewed at
   most once every 24 hours (`jwtopt.refreshInterval`) on authenticated activity and bounded by a
   180-day absolute session cap (`jwtopt.maxSessionLifetime`, measured from `user_sessions.created_at`;

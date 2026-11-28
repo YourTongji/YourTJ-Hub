@@ -66,12 +66,23 @@ func CreateWithDB(tx *gorm.DB, userID uint64, jti string, userAgent string, ip s
 // GetValidByJti returns a non-expired session for jti, or nil.
 // Used by the auth middleware to reject revoked, expired, or challenge-only tokens.
 func GetValidByJti(jti string) *userSessions.Entity {
-	entity := userSessions.GetByJti(jti)
-	if entity == nil {
-		return nil
+	return liveSession(userSessions.GetByJti(jti), time.Now())
+}
+
+// GetValidByJtiContext distinguishes a missing or expired session from a query failure.
+func GetValidByJtiContext(ctx context.Context, jti string) (*userSessions.Entity, error) {
+	entity, err := userSessions.GetByJtiContext(ctx, jti)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, nil
 	}
-	now := time.Now()
-	if !entity.ExpiresAt.After(now) || !isWithinMaxLifetime(entity.CreatedAt, now) {
+	if err != nil {
+		return nil, err
+	}
+	return liveSession(entity, time.Now()), nil
+}
+
+func liveSession(entity *userSessions.Entity, now time.Time) *userSessions.Entity {
+	if entity == nil || !entity.ExpiresAt.After(now) || !isWithinMaxLifetime(entity.CreatedAt, now) {
 		return nil
 	}
 	return entity
@@ -79,15 +90,8 @@ func GetValidByJti(jti string) *userSessions.Entity {
 
 // CheckLiveContext distinguishes revocation from a transient database error.
 func CheckLiveContext(ctx context.Context, userID uint64, jti string) (bool, error) {
-	entity, err := userSessions.GetByJtiContext(ctx, jti)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	now := time.Now()
-	return entity.UserId == userID && entity.ExpiresAt.After(now) && isWithinMaxLifetime(entity.CreatedAt, now), nil
+	entity, err := GetValidByJtiContext(ctx, jti)
+	return entity != nil && entity.UserId == userID, err
 }
 
 // TouchExpiry monotonically extends the live session row to at least expiresAt.

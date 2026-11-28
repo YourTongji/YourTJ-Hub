@@ -18,7 +18,12 @@ import (
 const SkipUpdateUserActivity = "SkipUpdateUserActivity"
 
 func JWTAuthCheck(c *gin.Context) {
-	userId := JWTAuthGetUserId(c)
+	userId, err := jwtAuthGetUserID(c)
+	if err != nil {
+		c.Header("Cache-Control", "no-store")
+		abortGuardFailure(c, http.StatusServiceUnavailable, component.FailDataCode(component.MessageOperationFailed, nil))
+		return
+	}
 	if userId == 0 {
 		abortGuardFailure(c, http.StatusUnauthorized, component.FailDataCode(component.MessageAuthRequired, nil))
 		c.Abort()
@@ -35,7 +40,12 @@ func JWTAuthCheck(c *gin.Context) {
 }
 
 func JWTAuth(c *gin.Context) {
-	userId := JWTAuthGetUserId(c)
+	userId, err := jwtAuthGetUserID(c)
+	if err != nil {
+		c.Header("Cache-Control", "no-store")
+		abortGuardFailure(c, http.StatusServiceUnavailable, component.FailDataCode(component.MessageOperationFailed, nil))
+		return
+	}
 	if userId != 0 {
 		c.Set("userId", userId)
 	}
@@ -48,11 +58,11 @@ func JWTAuth(c *gin.Context) {
 	}
 }
 
-func JWTAuthGetUserId(c *gin.Context) uint64 {
+func jwtAuthGetUserID(c *gin.Context) (uint64, error) {
 	token := jwt.GetGinAccessToken(c)
-	res, ok := authsessionservice.ValidateSession(token)
-	if !ok {
-		return 0
+	res, ok, err := authsessionservice.ValidateSessionContext(c.Request.Context(), token)
+	if err != nil || !ok {
+		return 0, err
 	}
 	if res.Refreshed {
 		persisted := true
@@ -72,7 +82,7 @@ func JWTAuthGetUserId(c *gin.Context) uint64 {
 		}
 	}
 	c.Set("currentJti", res.Jti)
-	return res.UserID
+	return res.UserID, nil
 }
 
 func NoUpdateUserActivity(c *gin.Context) {

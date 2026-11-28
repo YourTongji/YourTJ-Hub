@@ -5,6 +5,8 @@
 package authsessionservice
 
 import (
+	"context"
+	"errors"
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/jwtopt"
@@ -28,27 +30,41 @@ type SessionValidation struct {
 // jwtopt.MaxSessionLifetime) when eligible. Challenge tokens never create a
 // session row and are rejected here.
 func ValidateSession(token string) (SessionValidation, bool) {
+	res, ok, _ := ValidateSessionContext(context.Background(), token)
+	return res, ok
+}
+
+// ValidateSessionContext distinguishes an invalid credential from a temporary
+// dependency error. A caller must reject the request in both cases.
+func ValidateSessionContext(ctx context.Context, token string) (SessionValidation, bool, error) {
 	if token == "" {
-		return SessionValidation{}, false
+		return SessionValidation{}, false, nil
 	}
-	claims, err := jwtopt.Std().ParseToken(token)
+	// ParseToken returns nil claims for any invalid credential.
+	claims, _ := jwtopt.Std().ParseToken(token)
+	if claims == nil || claims.Jti == "" || claims.Purpose != "" {
+		return SessionValidation{}, false, nil
+	}
+	user, userOK, err := userservice.LookupSessionUser(ctx, claims.UserId)
 	if err != nil {
-		return SessionValidation{}, false
+		return SessionValidation{}, false, err
 	}
-	user, userOK := userservice.GetUserInfo(claims.UserId)
 	if !userOK || user.TokenVersion != claims.TokenVersion || user.ActorType == users.ActorTypeBot {
-		return SessionValidation{}, false
+		return SessionValidation{}, false, nil
 	}
-	if claims.Jti == "" {
-		return SessionValidation{}, false
+	entity, err := sessionservice.GetValidByJtiContext(ctx, claims.Jti)
+	if err != nil {
+		return SessionValidation{}, false, err
 	}
-	entity := sessionservice.GetValidByJti(claims.Jti)
 	if entity == nil || entity.UserId != claims.UserId {
-		return SessionValidation{}, false
+		return SessionValidation{}, false, nil
 	}
 	nextToken, expiresAt, refreshed, needsPersist, err := jwtopt.RefreshSessionTokenIfNeeded(token, claims, entity.CreatedAt, entity.ExpiresAt)
+	if errors.Is(err, jwtopt.ErrTokenInvalid) {
+		return SessionValidation{}, false, nil
+	}
 	if err != nil {
-		return SessionValidation{}, false
+		return SessionValidation{}, false, err
 	}
 	return SessionValidation{
 		UserID:       claims.UserId,
@@ -57,7 +73,7 @@ func ValidateSession(token string) (SessionValidation, bool) {
 		ExpiresAt:    expiresAt,
 		Refreshed:    refreshed,
 		NeedsPersist: needsPersist,
-	}, true
+	}, true, nil
 }
 
 // ValidateToken verifies a forum session token and returns the user ID, jti
