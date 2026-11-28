@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'mobile-release'))
-from publish_ios import asc, APP_ID, GROUP_ID
+from publish_ios import asc, resource, APP_ID, GROUP_ID
 from model import require
 
 
@@ -20,15 +20,23 @@ def discover(include_history=False):
     distributed = []
     identities = {}
     for build in builds_response['data']:
-        identities[build['id']] = identity(build)
-        relation = build.get('relationships', {}).get('buildBetaDetail', {}).get('data')
-        require(relation and relation['id'] in included, 'Apple build is missing beta distribution state')
-        attrs = included[relation['id']]['attributes']
-        groups = build.get('relationships', {}).get('betaGroups', {}).get('data')
+        build_id = build['id']
+        identities[build_id] = identity(build)
+        relationships = build.get('relationships', {})
+        groups = relationships.get('betaGroups', {}).get('data')
         require(isinstance(groups, list), 'Apple build is missing beta-group membership')
-        if (attrs.get('externalBuildState') in {'IN_BETA_TESTING', 'BETA_APPROVED'}
-                and any(group['id'] == GROUP_ID for group in groups)):
-            distributed.append((build['attributes']['uploadedDate'], identity(build) | {'state': attrs['externalBuildState']}))
+        if not any(group['id'] == GROUP_ID for group in groups):
+            continue
+        relation = relationships.get('buildBetaDetail', {}).get('data') or {}
+        detail = included.get(relation.get('id'), {})
+        state = detail.get('attributes', {}).get('externalBuildState')
+        if not state:
+            # The build list can omit the related resource. Read the exact build's beta details.
+            detail = resource(asc('builds', 'build-beta-detail', 'view', '--build-id', build_id))
+            state = detail.get('attributes', {}).get('externalBuildState')
+        require(isinstance(state, str) and state.strip(), 'Apple build is missing beta distribution state')
+        if state in {'IN_BETA_TESTING', 'BETA_APPROVED'}:
+            distributed.append((build['attributes']['uploadedDate'], identities[build_id] | {'state': state}))
     testflight = max(distributed, key=lambda row: row[0])[1] if distributed else None
     # ASC 5's documented live-version query uses the appStoreState family.
     # READY_FOR_DISTRIBUTION belongs to appVersionState and cannot be mixed here.

@@ -33,6 +33,42 @@ class AppleBaselineTests(unittest.TestCase):
         # both valid identities remain available for exact-build promotion.
         self.assertEqual(set(state['validBuilds']), {'1', '2'})
 
+    def test_missing_details_for_unrelated_build_do_not_block_discovery(self):
+        builds, store = self.fixtures()
+        del builds['data'][1]['relationships']['buildBetaDetail']
+        with patch('apple.asc', side_effect=[builds, store]) as asc:
+            state = apple.discover()
+        self.assertEqual(state['ios-testflight']['buildId'], '1')
+        self.assertEqual(state['ios-app-store']['buildId'], 'original')
+        self.assertEqual(set(state['validBuilds']), {'1', '2'})
+        self.assertEqual(asc.call_count, 2)
+
+    def test_missing_included_state_is_read_from_the_exact_build(self):
+        for missing in ('relationship', 'included-resource', 'external-state'):
+            with self.subTest(missing=missing):
+                builds, store = self.fixtures()
+                if missing == 'relationship':
+                    del builds['data'][0]['relationships']['buildBetaDetail']
+                elif missing == 'included-resource':
+                    builds['included'] = [row for row in builds['included'] if row['id'] != 'b1']
+                else:
+                    next(row for row in builds['included'] if row['id'] == 'b1')['attributes'].clear()
+                detail = {'data': {'type': 'buildBetaDetails', 'attributes': {'externalBuildState': 'BETA_APPROVED'}}}
+                with patch('apple.asc', side_effect=[builds, detail, store]) as asc:
+                    state = apple.discover()
+                self.assertEqual(state['ios-testflight']['buildId'], '1')
+                self.assertEqual(state['ios-app-store']['buildId'], 'original')
+                self.assertEqual(asc.call_args_list[1].args,
+                                 ('builds', 'build-beta-detail', 'view', '--build-id', '1'))
+
+    def test_missing_state_from_both_queries_still_blocks_discovery(self):
+        builds, _ = self.fixtures()
+        del builds['data'][0]['relationships']['buildBetaDetail']
+        with patch('apple.asc', side_effect=[builds, {'data': None}]) as asc, \
+             self.assertRaisesRegex(ReleaseError, 'missing beta distribution state'):
+            apple.discover()
+        self.assertEqual(asc.call_args_list[1].args, ('builds', 'build-beta-detail', 'view', '--build-id', '1'))
+
     def test_missing_distribution_relationship_is_unknown_not_first_release(self):
         builds, store = self.fixtures()
         del builds['data'][0]['relationships']['betaGroups']

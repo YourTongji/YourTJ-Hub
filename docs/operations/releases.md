@@ -45,6 +45,11 @@ collects source evidence and opens `codex/release/<id>` against main. Only `rele
 may change. Editable drafts do not delay building the RC. Signing executes trusted-main controller
 code with the selected source in a separate checkout; release data cannot edit publisher workflows.
 
+TestFlight baseline discovery checks membership in the configured production group before reading
+external distribution state. If the build list omits that state for a group member, discovery
+reads [beta details for the exact build](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-builds-_id_-buildbetadetail).
+Unknown membership or unresolved state blocks preparation.
+
 Metadata CI compares the proposed branch from its merge base and validates that head's candidate
 bytes. New main commits arriving while a check is queued are not treated as changes in the request;
 actual unrelated edits on the request branch still fail the candidate-only scope rule.
