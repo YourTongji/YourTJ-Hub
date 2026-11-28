@@ -107,6 +107,7 @@ class GfMediaScope extends InheritedWidget {
 class GfBytesImage extends ImageProvider<GfMediaImageKey> {
   const GfBytesImage({
     required this.identity,
+    this.requestIdentity,
     required this.url,
     required this.load,
     required this.isCurrent,
@@ -117,6 +118,9 @@ class GfBytesImage extends ImageProvider<GfMediaImageKey> {
     this.policy = ResizeImagePolicy.exact,
   });
   final Object identity;
+
+  /// A change restarts the request while retaining the same public decode key.
+  final Object? requestIdentity;
   final String url;
   final Future<GfMediaData> Function() load;
   final bool Function() isCurrent;
@@ -278,9 +282,13 @@ class GfBytesImage extends ImageProvider<GfMediaImageKey> {
         if (encoded == null) {
           throw StateError('Vector image produced no pixels');
         }
-        final ui.ImmutableBuffer buffer = await ui.ImmutableBuffer.fromUint8List(
-          encoded.buffer.asUint8List(encoded.offsetInBytes, encoded.lengthInBytes),
-        );
+        final ui.ImmutableBuffer buffer =
+            await ui.ImmutableBuffer.fromUint8List(
+              encoded.buffer.asUint8List(
+                encoded.offsetInBytes,
+                encoded.lengthInBytes,
+              ),
+            );
         return await decode(buffer);
       } finally {
         image.dispose();
@@ -333,12 +341,14 @@ class GfBytesImage extends ImageProvider<GfMediaImageKey> {
   bool operator ==(Object other) =>
       other is GfBytesImage &&
       identity == other.identity &&
+      requestIdentity == other.requestIdentity &&
       url == other.url &&
       width == other.width &&
       height == other.height &&
       policy == other.policy;
   @override
-  int get hashCode => Object.hash(identity, url, width, height, policy);
+  int get hashCode =>
+      Object.hash(identity, requestIdentity, url, width, height, policy);
 }
 
 // Cancellation after a scope change is expected and has no pixels to emit.
@@ -531,9 +541,7 @@ bool isSvgDocument(Uint8List bytes) {
     start++;
   }
   final int end = math.min(bytes.length, start + 8192);
-  final String head = latin1
-      .decode(bytes.sublist(start, end))
-      .toLowerCase();
+  final String head = latin1.decode(bytes.sublist(start, end)).toLowerCase();
   return head.startsWith('<svg') ||
       (head.startsWith('<?xml') && head.contains('<svg'));
 }

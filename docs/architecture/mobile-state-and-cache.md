@@ -140,7 +140,7 @@ migration. Migrations use versioned SQL independently of the Freezed generation 
 |---|---|
 | Visited home streams and published normal topics/reply windows | `Current`: account/origin/language-scoped reading projection, 7-day hard retention; cached content is identified while network validation restores current state. Layout viewer, email, permissions and unread totals are not persisted. Draft, processed and deleted topics are excluded. |
 | Conversation list and synchronized messages | `Current`: 30-day retention, complete empty list replaces old membership, removed conversations lose their messages; empty message deltas do not erase history. At most 50 conversations per snapshot and 200 messages per conversation, with a device-wide byte limit. Cached reads never acknowledge messages. |
-| Public images, GIFs and avatars | `Current`: one media owner, explicit HTTP eligibility (`public` + `max-age` on same-origin, `max-age` on external HTTPS up to 8 MiB per object, and `no-cache` with `ETag`/`Last-Modified` 304 revalidation), `(apiOrigin, full URL)` disk key; credentials are never attached to persisted responses and transport-only `Vary: Accept-Encoding` is allowed. Signed URLs, external responses without `max-age`, and revalidated `no-cache` assets retain bounded generation-scoped memory identities in `ImageCache`; private/credentialed responses remain unretained. |
+| Public images, GIFs and avatars | `Current` — the media repository keys disk entries by API origin, full URL and any allowed-origin policy. Same-origin freshness requires `public` and `max-age`. External HTTPS images with `max-age` have an 8 MiB per-object disk limit. Transport-only `Vary: Accept-Encoding` is allowed. `no-cache` entries with validators can retain bytes for HTTP revalidation. |
 | Notifications, course metadata/reviews and Wiki | `Partial`: existing visible-page memory behavior; no new generic disk projection is authorized. |
 | Campus name, calendar, official timetable | `Current`: private allowlisted device snapshot, additionally binding-scoped; complete successful refreshes replace it atomically; previous-day snapshots refresh on Campus entry after binding verification, with manual refresh retained. |
 | Campus grades, academic summaries, school notice bodies | Page-local by default; broader durable retention needs an explicit product/privacy decision. |
@@ -160,8 +160,9 @@ timestamps flush lazily instead of rewriting `index.json` on every read. The rep
 expiry on every new resolution; an expired or missing identity follows the normal fetch/revalidation
 path. Decoded keys include origin/session epoch, origin policy, generation and decode dimensions.
 Cache clearing, session epoch changes and memory pressure remove decoded frames and clear the
-bounded network SVG cache; private/credentialed responses and same-origin `no-store` responses do
-not enter `ImageCache`. Disk-cache eligibility remains governed by the response headers.
+bounded network SVG cache. Only public responses that permit reuse enter the decoded cache.
+The original URL and every redirect are subject to the caller's origin policy. Resolving the native
+session retries eligible pending-upload requests while preserving public media cache entries.
 
 The managed cache target is 256 MiB: media 192 MiB, forum projections 32 MiB, chat 16 MiB,
 campus documents up to 4 MiB and 12 MiB of accounting headroom. These are cache limits, not the

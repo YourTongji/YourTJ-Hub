@@ -200,6 +200,29 @@ void main() {
     },
   );
 
+  test('a broader media policy cannot prime a restricted request', () async {
+    const cdn = 'https://cdn.example.test';
+    http.handle = (request) async => request.uri.toString() == _url
+        ? response(
+            status: 302,
+            extra: {
+              'location': ['$cdn/image.gif'],
+            },
+          )
+        : response();
+    await load();
+    await expectLater(
+      cache.load(
+        _url,
+        scopeKey: 'site:42:zh',
+        apiOrigin: _origin,
+        allowedOrigins: {_origin},
+      ),
+      throwsFormatException,
+    );
+    expect(http.requests.map((r) => r.uri.origin), [_origin, cdn, _origin]);
+  });
+
   test('chat origin policy permits explicitly trusted CDN redirects', () async {
     const cdn = 'https://cdn.example.test';
     http.handle = (request) async => request.uri.toString() == _url
@@ -309,7 +332,8 @@ void main() {
         now: () => now,
         maxExternalPersistBytes: 2,
       );
-      http.handle = (_) async => response(cache: 'max-age=3600', bytes: [1, 2, 3]);
+      http.handle = (_) async =>
+          response(cache: 'max-age=3600', bytes: [1, 2, 3]);
       await load(url: 'https://cdn.example.test/large.gif');
       expect(await cache.usageBytes(), 0);
       expect(
@@ -347,7 +371,11 @@ void main() {
         await load();
         expect(await cache.usageBytes(), 0);
         expect(
-          cache.decodedIdentity(_url, scopeKey: 'site:42:zh', apiOrigin: _origin),
+          cache.decodedIdentity(
+            _url,
+            scopeKey: 'site:42:zh',
+            apiOrigin: _origin,
+          ),
           isNull,
         );
       }
@@ -365,17 +393,12 @@ void main() {
       );
       expect(await load(), [1, 2, 3]);
       expect(await cache.usageBytes(), greaterThan(0));
-      // Revalidated no-cache gets a short memory identity for the active viewport.
       expect(
-        cache.decodedIdentity(_url, scopeKey: 'site:42:zh', apiOrigin: _origin),
-        isNotNull,
-      );
-      now = now.add(const Duration(seconds: 31));
-      expect(
-        cache.decodedIdentity(_url, scopeKey: 'site:42:zh', apiOrigin: _origin),
+        cache.decodedIdentity(_url, scopeKey: 'scope', apiOrigin: _origin),
         isNull,
       );
-      http.handle = (_) async => response(status: 304, bytes: [], cache: 'no-cache');
+      http.handle = (_) async =>
+          response(status: 304, bytes: [], cache: 'no-cache');
       expect(await load(), [1, 2, 3]);
       expect(http.requests.last.headers['If-Modified-Since'], lm);
     },
@@ -389,43 +412,37 @@ void main() {
       now = now.add(const Duration(seconds: 2));
       expect(await load(), [1, 2, 3]);
       expect(await indexFile.lastModified(), initialMod);
-      expect(
-        await cache.readCachedBytes(_url, apiOrigin: _origin),
-        [1, 2, 3],
-      );
+      expect(await cache.readCachedBytes(_url, apiOrigin: _origin), [1, 2, 3]);
       expect(http.requests.length, 1);
       now = now.add(const Duration(minutes: 2));
       expect(await cache.readCachedBytes(_url, apiOrigin: _origin), isNull);
     },
   );
-  test(
-    'a response that cannot be stored does not rewrite the index',
-    () async {
-      await load();
-      final indexFile = File('${dir.path}/index.json');
-      final index =
-          jsonDecode(await indexFile.readAsString()) as Map<String, dynamic>;
-      // Only an index rewrite drops this marker: the repository holds entries
-      // in memory after opening, so a rewrite replaces the file with that map.
-      (index['entries'] as Map<String, dynamic>)['canary'] = <String, dynamic>{
-        'bytes': 1,
-        'accessed': 0,
-        'freshUntil': 0,
-        'cacheControl': '',
-      };
-      await indexFile.writeAsString(jsonEncode(index));
+  test('a response that cannot be stored does not rewrite the index', () async {
+    await load();
+    final indexFile = File('${dir.path}/index.json');
+    final index =
+        jsonDecode(await indexFile.readAsString()) as Map<String, dynamic>;
+    // Only an index rewrite drops this marker: the repository holds entries
+    // in memory after opening, so a rewrite replaces the file with that map.
+    (index['entries'] as Map<String, dynamic>)['canary'] = <String, dynamic>{
+      'bytes': 1,
+      'accessed': 0,
+      'freshUntil': 0,
+      'cacheControl': '',
+    };
+    await indexFile.writeAsString(jsonEncode(index));
 
-      http.handle = (_) async => response();
-      await load(url: '$_url?signature=secret');
+    http.handle = (_) async => response();
+    await load(url: '$_url?signature=secret');
 
-      final after =
-          jsonDecode(await indexFile.readAsString()) as Map<String, dynamic>;
-      expect(
-        (after['entries'] as Map<String, dynamic>).containsKey('canary'),
-        isTrue,
-      );
-    },
-  );
+    final after =
+        jsonDecode(await indexFile.readAsString()) as Map<String, dynamic>;
+    expect(
+      (after['entries'] as Map<String, dynamic>).containsKey('canary'),
+      isTrue,
+    );
+  });
   test(
     'expired public image revalidates with ETag and a 304 reuses bytes',
     () async {
@@ -603,37 +620,40 @@ void main() {
     await expectLater(load(), throwsA(anything));
     expect(await cache.usageBytes(), 0);
   });
-  test('concurrent readers coalesce and respect maxConcurrentDownloads', () async {
-    final responses = <Completer<ResponseBody>>[];
-    http.handle = (_) {
-      final pending = Completer<ResponseBody>();
-      responses.add(pending);
-      return pending.future;
-    };
-    final reads = [
-      load(),
-      load(),
-      load(url: '$_origin/2'),
-      load(url: '$_origin/3'),
-      load(url: '$_origin/4'),
-      load(url: '$_origin/5'),
-      load(url: '$_origin/6'),
-      load(url: '$_origin/7'),
-    ];
-    while (responses.length < 6) {
-      await Future<void>.delayed(Duration.zero);
-    }
-    expect(http.requests.length, 6);
-    responses[0].complete(response());
-    while (responses.length < 7) {
-      await Future<void>.delayed(Duration.zero);
-    }
-    for (final pending in responses.skip(1)) {
-      pending.complete(response());
-    }
-    await Future.wait(reads);
-    expect(http.requests.length, 7);
-  });
+  test(
+    'concurrent readers coalesce and respect maxConcurrentDownloads',
+    () async {
+      final responses = <Completer<ResponseBody>>[];
+      http.handle = (_) {
+        final pending = Completer<ResponseBody>();
+        responses.add(pending);
+        return pending.future;
+      };
+      final reads = [
+        load(),
+        load(),
+        load(url: '$_origin/2'),
+        load(url: '$_origin/3'),
+        load(url: '$_origin/4'),
+        load(url: '$_origin/5'),
+        load(url: '$_origin/6'),
+        load(url: '$_origin/7'),
+      ];
+      while (responses.length < 6) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(http.requests.length, 6);
+      responses[0].complete(response());
+      while (responses.length < 7) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      for (final pending in responses.skip(1)) {
+        pending.complete(response());
+      }
+      await Future.wait(reads);
+      expect(http.requests.length, 7);
+    },
+  );
   test(
     'pending scope caches public images and ordinary query values stay distinct on disk',
     () async {
@@ -668,6 +688,14 @@ void main() {
             : response();
         await load();
         expect(await cache.usageBytes(), 0);
+        expect(
+          cache.decodedIdentity(
+            _url,
+            scopeKey: 'site:42:zh',
+            apiOrigin: _origin,
+          ),
+          isNull,
+        );
       }
       expect(
         http.requests.every(

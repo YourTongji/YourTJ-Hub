@@ -85,7 +85,8 @@ class MediaRepository extends ChangeNotifier {
   };
 
   final Map<String, Map<String, dynamic>> _entries = {};
-  final Map<String, ({Object token, DateTime expiresAt})> _memoryIdentities = {};
+  final Map<String, ({Object token, DateTime expiresAt})> _memoryIdentities =
+      {};
   final Map<String, Future<Uint8List>> _pending = {};
   final Set<CancelToken> _tokens = {};
   final List<Completer<void>> _waiters = [];
@@ -102,8 +103,21 @@ class MediaRepository extends ChangeNotifier {
   int get generation => _generation;
   bool isCurrent(int generation) => !_disposed && generation == _generation;
 
-  String _cacheKey(String apiOrigin, String url) =>
-      sha256.convert(utf8.encode(jsonEncode([apiOrigin, url]))).toString();
+  String _cacheKey(
+    String apiOrigin,
+    String url, [
+    Set<String>? allowedOrigins,
+  ]) => sha256
+      .convert(
+        utf8.encode(
+          jsonEncode([
+            apiOrigin,
+            url,
+            if (allowedOrigins != null) allowedOrigins.toList()..sort(),
+          ]),
+        ),
+      )
+      .toString();
 
   void _guard(int generation) {
     if (!isCurrent(generation) || isSuspended) {
@@ -155,6 +169,7 @@ class MediaRepository extends ChangeNotifier {
   }
 
   File _file(String key) => File('${_dir!.path}/$key');
+
   /// Returns whether an index entry existed, so callers can skip an index
   /// rewrite when only an orphan file was removed.
   Future<bool> _delete(String key) async {
@@ -354,8 +369,9 @@ class MediaRepository extends ChangeNotifier {
     String url, {
     required String scopeKey,
     required String apiOrigin,
+    Set<String>? allowedOrigins,
   }) {
-    final key = _cacheKey(apiOrigin, url);
+    final key = _cacheKey(apiOrigin, url, allowedOrigins);
     final now = _now();
     final entry = _entries[key];
     if (entry != null &&
@@ -394,7 +410,9 @@ class MediaRepository extends ChangeNotifier {
     if (file == null || !isCurrent(generation) || isSuspended) return null;
     try {
       final bytes = await file!.readAsBytes();
-      if (bytes.isEmpty ||
+      if (!isCurrent(generation) ||
+          isSuspended ||
+          bytes.isEmpty ||
           (expectedBytes != null && bytes.length != expectedBytes)) {
         return null;
       }
@@ -411,10 +429,11 @@ class MediaRepository extends ChangeNotifier {
     required String scopeKey,
     required String apiOrigin,
     required int generation,
+    Set<String>? allowedOrigins,
   }) => _locked(() async {
     if (!isCurrent(generation) || isSuspended) return;
     await _open();
-    final key = _cacheKey(apiOrigin, url);
+    final key = _cacheKey(apiOrigin, url, allowedOrigins);
     await _delete(key);
     await _saveIndex();
   });
@@ -427,21 +446,20 @@ class MediaRepository extends ChangeNotifier {
     Future<String?> Function()? readAccessToken,
   }) {
     final generation = _generation;
-    final key = _cacheKey(apiOrigin, url);
-    final policyKey = allowedOrigins == null
-        ? ''
-        : (allowedOrigins.toList()..sort()).join(',');
-    final resolvedScope = !scopeKey.startsWith('pending:');
-    final flightKey = '$generation:$key:$policyKey:${resolvedScope ? 1 : 0}';
+    final key = _cacheKey(apiOrigin, url, allowedOrigins);
+    final canRetry =
+        !scopeKey.startsWith('pending:') &&
+        readAccessToken != null &&
+        mayRetryPrivateUpload(url, apiOrigin);
+    final flightKey = '$generation:$key:$canRetry';
     return _pending.putIfAbsent(flightKey, () {
       final result = _load(
         url,
         apiOrigin,
         key,
         generation,
-        resolvedScope,
         allowedOrigins,
-        readAccessToken,
+        canRetry ? readAccessToken : null,
       );
       result.then<void>(
         (_) {
@@ -465,6 +483,17 @@ class MediaRepository extends ChangeNotifier {
       uri.userInfo.isEmpty &&
       !uri.hasFragment &&
       !_hasSignedQueryParams(uri);
+
+  bool mayRetryPrivateUpload(String url, String apiOrigin) {
+    final origin = Uri.tryParse(apiOrigin);
+    final uri = Uri.tryParse(url);
+    return origin != null &&
+        origin.hasAuthority &&
+        uri != null &&
+        (uri.scheme == 'https' || uri.scheme == 'http') &&
+        uri.host.isNotEmpty &&
+        _privateUploadAddress(uri, origin);
+  }
 
   /// Only this site's own uploads may be retried with the session: pending
   /// content images answer 404 to anonymous readers (issue #975).
@@ -505,7 +534,6 @@ class MediaRepository extends ChangeNotifier {
     String apiOrigin,
     String key,
     int generation,
-    bool resolvedScope,
     Set<String>? allowedOrigins,
     Future<String?> Function()? readAccessToken,
   ) async {
@@ -595,6 +623,7 @@ class MediaRepository extends ChangeNotifier {
       _guard(generation);
       Response<ResponseBody>? response;
       var redirected = false;
+      var restrictedRedirect = false;
       var usedCredentials = false;
       for (var redirect = 0; redirect <= 5; redirect++) {
         checkOrigin();
@@ -628,7 +657,8 @@ class MediaRepository extends ChangeNotifier {
           if (location == null || redirect == 5) {
             throw StateError('Invalid media redirect');
           }
-          persistable = persistable && !_restrictedRedirect(response.headers);
+          restrictedRedirect |= _restrictedRedirect(response.headers);
+          persistable = persistable && !restrictedRedirect;
           if (!persistable) {
             await _locked(() async {
               _guard(generation);
@@ -653,7 +683,6 @@ class MediaRepository extends ChangeNotifier {
       // once with the session, never across redirects, and never persist it.
       if (response!.statusCode == 404 &&
           !redirected &&
-          resolvedScope &&
           readAccessToken != null &&
           _privateUploadAddress(uri, origin)) {
         final accessToken = await readAccessToken();
@@ -869,31 +898,25 @@ class MediaRepository extends ChangeNotifier {
         }
       });
       _guard(generation);
-      // Non-credentialed images that are not fresh on disk (signed URLs,
-      // external images without Cache-Control, or revalidated no-cache assets)
-      // stay memory-only in Flutter's ImageCache within the current generation,
-      // unless explicitly private, restricted, same-origin no-store, or already
-      // expired per HTTP Age >= max-age.
+      // Only public, reusable responses may supply a decoded-cache identity.
+      // no-cache bytes may be stored for validation but cannot skip it.
       final freshOnDiskNow = persistedOnDisk && freshSeconds > 0;
       final explicitlyExpired = hasMaxAgeDirective && maxAge <= age;
       final memoryEligible =
           !freshOnDiskNow &&
           !usedCredentials &&
+          !restrictedRedirect &&
           !hasPrivate &&
           !hasSetCookie &&
           !hasUnsafeVary &&
-          !(hasNoStore && sameOriginChain) &&
+          !hasNoStore &&
+          !hasNoCache &&
           !explicitlyExpired &&
           isImageResponse;
       if (memoryEligible) {
-        final Duration memoryTtl;
-        if (hasNoCache) {
-          memoryTtl = const Duration(seconds: 30);
-        } else if (maxAge > age) {
-          memoryTtl = Duration(seconds: (maxAge - age).clamp(1, 300));
-        } else {
-          memoryTtl = const Duration(minutes: 5);
-        }
+        final memoryTtl = maxAge > age
+            ? Duration(seconds: (maxAge - age).clamp(1, 300))
+            : const Duration(minutes: 5);
         _rememberMemoryIdentity(key, memoryTtl);
       } else {
         _memoryIdentities.remove(key);
