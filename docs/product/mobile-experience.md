@@ -2240,8 +2240,9 @@ acceptance; simulator compilation does not establish those results.
   they are never automatically adopted by a matching numeric ID on another site.
 - `Current`: avatars share fresh media bytes across pages and app restarts when the server permits
   caching. A matching decoded avatar is visible on the first frame after navigation; expiry or memory
-  eviction uses the normal loader. Clearing media, signing out or changing the account/site/language
-  invalidates the decoded scope. Uploaded public avatars follow the
+  eviction uses the normal loader. Clearing media, signing out or changing the account or site
+  invalidates the decoded scope. Changing the display language preserves public media reuse.
+  Uploaded public avatars follow the
   [five-minute reuse boundary](forum.md#public-avatar-caching).
 - `Partial`: iOS device acceptance for cross-page avatar reuse, cold start and weak networks remains
   unverified; widget regressions cover the fresh first frame and expiry path.
