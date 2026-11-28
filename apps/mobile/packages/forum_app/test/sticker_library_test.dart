@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,8 @@ import 'package:forum_app/src/widgets/stickers/sticker_library_page.dart';
 import 'package:forum_app/src/widgets/stickers/sticker_picker.dart';
 import 'package:forum_app/src/widgets/stickers/resolved_sticker_content.dart';
 import 'package:forum_app/src/providers.dart';
+import 'package:forum_app/src/offline/drift_cache.dart';
+import 'package:forum_app/src/storage/storage_providers.dart';
 
 class _Tokens implements TokenStorage {
   @override
@@ -112,6 +115,106 @@ Finder _pickerSticker(String label) => find.byWidgetPredicate(
 );
 
 void main() {
+  test(
+    'stale official catalog updates autocomplete after revalidation',
+    () async {
+      final repository = _Repository()..officialItems = [];
+      final persisted = Completer<void>();
+      final now = DateTime.utc(2026, 11, 28);
+      final library = StickerLibrary(
+        repository,
+        now: () => now,
+        readCached: () async => (
+          items: [official],
+          savedAt: now.subtract(const Duration(minutes: 10)),
+        ),
+        writeCached: (_, _) async => persisted.complete(),
+      );
+      final collection = StickerCollection(repository, library);
+      addTearDown(() {
+        collection.dispose();
+        library.dispose();
+      });
+      final displayed = <List<String>>[];
+      collection.addListener(
+        () => displayed.add(
+          collection.officialInPackOrder.map((item) => item.name).toList(),
+        ),
+      );
+
+      await collection.loadOfficial();
+      await persisted.future;
+      expect(displayed, contains(equals(['smile'])));
+      expect(collection.officialInPackOrder, isEmpty);
+    },
+  );
+
+  test(
+    'clearing forum storage removes catalog and fences a delayed refresh',
+    () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      final cache = DriftOfflineCache(
+        db,
+        resolveScope: () async =>
+            CacheScope('https://site.example', 0, language: ''),
+      );
+      await cache.writeOfficialStickers([official]);
+
+      final started = Completer<void>();
+      final answer = Completer<void>();
+      final dio = Dio(BaseOptions(baseUrl: 'https://site.example'))
+        ..interceptors.add(
+          InterceptorsWrapper(
+            onRequest: (options, handler) async {
+              started.complete();
+              await answer.future;
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  data: {
+                    'code': 0,
+                    'result': [official.toJson()],
+                  },
+                ),
+              );
+            },
+          ),
+        );
+      final container = ProviderContainer(
+        overrides: [
+          offlineDatabaseProvider.overrideWithValue(db),
+          apiClientProvider.overrideWithValue(
+            GfApiClient(
+              dio: dio,
+              tokenStorage: _Tokens(),
+              baseUrl: 'https://site.example',
+            ),
+          ),
+        ],
+      );
+      addTearDown(() async {
+        container.dispose();
+        await db.close();
+      });
+
+      final library = container.read(stickerLibraryProvider);
+      expect((await library.load()).single.name, 'smile');
+      final pending = library.load(refresh: true);
+      await started.future;
+      final coordinator = container.read(cacheCoordinatorProvider);
+      expect(
+        (await coordinator.clear({CacheCategory.forum})).succeeded,
+        isTrue,
+      );
+      final replacement = container.read(stickerLibraryProvider);
+      expect(replacement, isNot(same(library)));
+      expect(replacement.isLoaded, isFalse);
+      answer.complete();
+      await pending;
+      expect(await cache.readOfficialStickers(), isNull);
+    },
+  );
+
   test(
     'busy library rejects every skipped mutation instead of succeeding',
     () async {

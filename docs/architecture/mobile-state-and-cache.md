@@ -221,6 +221,14 @@ Confirmed logout, binding removal/replacement or account erasure removes private
 and their projections. Binding uncertainty must not expose a different account's data. Offline
 display is explicitly a device snapshot, not proof that remote authorization remains current.
 
+`Current`: the public official sticker catalog is an origin-scoped forum snapshot in the managed
+database. The library uses a five-minute freshness window and a 24-hour stale display limit. Forum
+cache clearing removes the snapshot and fences pending writes. Personal sticker resolution stays
+in session memory. Link previews retain up to 200 ready responses for ten minutes in session memory.
+Course details and related courses retain bounded two-minute memory entries and explicit refresh
+fetches new data. Wiki navigation reads share a five-minute memory cache. These three repositories
+discard their cached state on forum cache clear or session change.
+
 Cache clearing uses category-specific deletion and a scope generation fence. Pending older fetches
 cannot rewrite cleared records. Settings reports what will be cleared, what remains, progress and
 partial failures; it does not report success until the requested deletion completes. Clearing during

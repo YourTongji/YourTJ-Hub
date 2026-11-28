@@ -67,6 +67,9 @@ class PrivateNotesHost extends ConsumerStatefulWidget {
 
 class _PrivateNotesHostState extends ConsumerState<PrivateNotesHost>
     with WidgetsBindingObserver {
+  static const Duration _resumeRefreshMinInterval = Duration(seconds: 60);
+  final _sinceResumeRefresh = Stopwatch()..start();
+
   @override
   void initState() {
     super.initState();
@@ -82,6 +85,8 @@ class _PrivateNotesHostState extends ConsumerState<PrivateNotesHost>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      if (_sinceResumeRefresh.elapsed < _resumeRefreshMinInterval) return;
+      _sinceResumeRefresh.reset();
       ref.invalidate(privateNotesProvider);
     }
   }

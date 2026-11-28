@@ -181,7 +181,7 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
     context.go('/courses');
   }
 
-  Future<void> _load() async {
+  Future<void> _load({bool refresh = false}) async {
     if (!_activeSession) return;
     final int seq = ++_detailSeq;
     final int epoch = ref.read(offlineCacheEpochProvider);
@@ -191,6 +191,7 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
     try {
       final CourseDetailPayload detail = await _repository.detail(
         widget.courseId,
+        refresh: refresh,
       );
       if (!_activeSession ||
           seq != _detailSeq ||
@@ -207,7 +208,7 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
         }
         _validateInitialFocus(detail);
       });
-      _loadRelated();
+      _loadRelated(refresh: refresh);
       _loadReviews();
     } catch (e, st) {
       if (!_activeSession ||
@@ -229,13 +230,14 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
     _activeOfferingId = visible ? raw : null;
   }
 
-  Future<void> _loadRelated() async {
+  Future<void> _loadRelated({bool refresh = false}) async {
     final int seq = ++_relatedSeq;
     final int epoch = ref.read(offlineCacheEpochProvider);
     setState(() => _related = const AsyncValue.loading());
     try {
       final CourseRelatedResult result = await _repository.related(
         widget.courseId,
+        refresh: refresh,
       );
       if (!mounted ||
           seq != _relatedSeq ||
@@ -883,7 +885,7 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
                   ),
                   Expanded(
                     child: AppRefreshIndicator(
-                      onRefresh: _load,
+                      onRefresh: () => _load(refresh: true),
                       child: CustomScrollView(
                         controller: _scrollController,
                         physics: const AlwaysScrollableScrollPhysics(),
@@ -1085,9 +1087,9 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
                       children: [
                         GfText(
                           l10n.courseCopyReviewsLoadFailed,
-                          style: GfTheme.typographyOf(context).caption.copyWith(
-                            color: colors.error,
-                          ),
+                          style: GfTheme.typographyOf(
+                            context,
+                          ).caption.copyWith(color: colors.error),
                         ),
                         const SizedBox(height: 6),
                         GfButton(

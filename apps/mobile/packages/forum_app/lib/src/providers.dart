@@ -188,6 +188,7 @@ DriftOfflineCache _scopedOfflineCache(Ref ref) {
 class CacheClearEpoch extends Notifier<Map<CacheCategory, int>> {
   @override
   Map<CacheCategory, int> build() => {};
+  int generationFor(CacheCategory category) => state[category] ?? 0;
   void invalidate(Set<CacheCategory> categories) => state = {
     ...state,
     for (final category in categories) category: (state[category] ?? 0) + 1,
@@ -430,6 +431,7 @@ final fileRepositoryProvider = Provider<FileRepository>((ref) {
 });
 
 final linkPreviewRepositoryProvider = Provider<LinkPreviewRepository>((ref) {
+  ref.watch(offlineCacheEpochProvider);
   return LinkPreviewRepository(ref.watch(apiClientProvider));
 });
 
@@ -442,11 +444,29 @@ final pkRepositoryProvider = Provider<PkRepository>((ref) {
 });
 
 final courseRepositoryProvider = Provider<CourseRepository>((ref) {
-  return CourseRepository(ref.watch(apiClientProvider));
+  ref.watch(offlineCacheEpochProvider);
+  ref.watch(
+    cacheClearEpochProvider.select(
+      (epochs) => epochs[CacheCategory.forum] ?? 0,
+    ),
+  );
+  return CourseRepository(
+    ref.watch(apiClientProvider),
+    cacheTtl: const Duration(minutes: 2),
+  );
 });
 
 final wikiRepositoryProvider = Provider<WikiRepository>((ref) {
-  return WikiRepository(ref.watch(apiClientProvider));
+  ref.watch(offlineCacheEpochProvider);
+  ref.watch(
+    cacheClearEpochProvider.select(
+      (epochs) => epochs[CacheCategory.forum] ?? 0,
+    ),
+  );
+  return WikiRepository(
+    ref.watch(apiClientProvider),
+    cacheTtl: const Duration(minutes: 5),
+  );
 });
 
 final themeRepositoryProvider = Provider<ThemeRepository>((ref) {
@@ -466,13 +486,36 @@ final contentRepositoryProvider = Provider<ContentRepository>(
   (ref) => ContentRepository(ref.watch(apiClientProvider)),
 );
 
-/// Site/session-scoped sticker resolution; a new account never inherits assets.
+/// Personalized token resolution lasts for the current session. Only the
+/// origin-scoped official catalog may be restored from the forum cache.
 final stickerLibraryProvider = Provider<StickerLibrary>((ref) {
-  ref.watch(offlineCacheEpochProvider);
-  final library = StickerLibrary(
-    StickerRepository(ref.watch(apiClientProvider)),
+  const category = CacheCategory.forum;
+  final epoch = ref.watch(offlineCacheEpochProvider);
+  final session = ref.read(offlineCacheEpochProvider.notifier);
+  final cacheEpoch = ref.watch(
+    cacheClearEpochProvider.select((epochs) => epochs[category] ?? 0),
   );
-  ref.onDispose(library.dispose);
+  final cacheGeneration = ref.read(cacheClearEpochProvider.notifier);
+  final client = ref.watch(apiClientProvider);
+  final scope = CacheScope(client.baseUrl, 0, language: '');
+  var active = true;
+  final cache = DriftOfflineCache(
+    ref.watch(offlineDatabaseProvider),
+    resolveScope: () async => scope,
+    sessionCurrent: () =>
+        active &&
+        session.isCurrent(epoch) &&
+        cacheGeneration.generationFor(category) == cacheEpoch,
+  );
+  final library = StickerLibrary(
+    StickerRepository(client),
+    readCached: cache.readOfficialStickers,
+    writeCached: (items, _) => cache.writeOfficialStickers(items),
+  );
+  ref.onDispose(() {
+    active = false;
+    library.dispose();
+  });
   return library;
 });
 

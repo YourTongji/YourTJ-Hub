@@ -2250,6 +2250,15 @@ acceptance; simulator compilation does not establish those results.
   upload queue is not a durable offline-send service. See the authoritative
   [storage boundaries and limits](../architecture/mobile-state-and-cache.md#cache-policy).
 
+The app restores a saved site theme at launch when following the site theme is enabled. A successful
+response disabling the site theme returns the app to its built-in theme and removes the saved theme.
+The default Home tab uses its latest cached result for offline cold start.
+
+The official sticker catalog can open from a forum cache snapshot for the same site. It checks for
+updates after five minutes and can show the last catalog for up to 24 hours while checking. Refreshes
+update the picker and autocomplete. Clearing forum storage removes the saved catalog and in-memory
+forum previews. External link confirmation exemptions still come from the server during each launch.
+
 ## Profile decoration settings
 
 `Current`: native settings use separate frame/name tabs with effect-bearing rows, a shared identity

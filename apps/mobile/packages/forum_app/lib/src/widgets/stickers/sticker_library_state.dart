@@ -23,7 +23,10 @@ bool stickerApiUnsupported(Object? error) =>
 /// In-memory recent use belongs to this account/site session. Membership/order
 /// are server-owned; switching accounts disposes all pending UI results.
 class StickerCollection extends ChangeNotifier {
-  StickerCollection(this.repository, this.library);
+  StickerCollection(this.repository, this.library) {
+    library.addListener(_onCatalogChanged);
+    _onCatalogChanged();
+  }
   final StickerRepository repository;
   final StickerLibrary library;
   List<StickerItemPayload> official = [];
@@ -38,6 +41,7 @@ class StickerCollection extends ChangeNotifier {
   bool loadingOfficial = false;
   bool loadingMine = false;
   bool officialLoaded = false;
+  bool _requestedOfficialPacks = false;
   bool mineLoaded = false;
   bool busy = false;
 
@@ -57,26 +61,35 @@ class StickerCollection extends ChangeNotifier {
     if (_active) notifyListeners();
   }
 
+  void _onCatalogChanged() {
+    final items = library.officialCatalog;
+    if (!_active || items == null || identical(official, items)) return;
+    official = items;
+    officialLoaded = true;
+    final enabledNames = items
+        .where((item) => item.isAvailable)
+        .map((item) => item.name)
+        .toSet();
+    recent.removeWhere(
+      (item) => item.isOfficial && !enabledNames.contains(item.name),
+    );
+    _notify();
+  }
+
   Future<void> loadOfficial({bool refresh = false}) async {
-    if (loadingOfficial || (officialLoaded && !refresh)) return;
+    if (loadingOfficial ||
+        (officialLoaded && _requestedOfficialPacks && !refresh)) {
+      return;
+    }
     loadingOfficial = true;
     officialError = null;
     _notify();
     // Pack metadata only names and orders the groups; it loads beside the
     // stickers and never holds them back.
+    _requestedOfficialPacks = true;
     unawaited(_loadOfficialPacks());
     try {
-      final items = await library.load(refresh: refresh);
-      if (!_active) return;
-      official = items;
-      final enabledNames = items
-          .where((item) => item.isAvailable)
-          .map((item) => item.name)
-          .toSet();
-      recent.removeWhere(
-        (item) => item.isOfficial && !enabledNames.contains(item.name),
-      );
-      officialLoaded = true;
+      await library.load(refresh: refresh);
     } catch (error) {
       if (_active) officialError = error;
     } finally {
@@ -305,6 +318,7 @@ class StickerCollection extends ChangeNotifier {
   @override
   void dispose() {
     _active = false;
+    library.removeListener(_onCatalogChanged);
     super.dispose();
   }
 }

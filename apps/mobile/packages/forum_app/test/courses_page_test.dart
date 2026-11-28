@@ -162,7 +162,10 @@ class FakeCourseRepository extends CourseRepository {
   }
 
   @override
-  Future<CourseDetailPayload> detail(int courseId) async {
+  Future<CourseDetailPayload> detail(
+    int courseId, {
+    bool refresh = false,
+  }) async {
     return detailPayload?.copyWith(
           bookmarked: detailPayload?.bookmarked ?? false,
         ) ??
@@ -177,7 +180,10 @@ class FakeCourseRepository extends CourseRepository {
   }
 
   @override
-  Future<CourseRelatedResult> related(int courseId) async {
+  Future<CourseRelatedResult> related(
+    int courseId, {
+    bool refresh = false,
+  }) async {
     return relatedPayload ??
         const CourseRelatedResult(
           teacherOtherCourses: <RelatedCourseItem>[],
