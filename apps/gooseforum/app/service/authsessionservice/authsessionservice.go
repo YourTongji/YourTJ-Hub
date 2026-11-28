@@ -6,6 +6,7 @@ package authsessionservice
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/jwtopt"
@@ -39,11 +40,9 @@ func ValidateSessionContext(ctx context.Context, token string) (SessionValidatio
 	if token == "" {
 		return SessionValidation{}, false, nil
 	}
-	claims, err := jwtopt.Std().ParseToken(token)
-	if err != nil {
-		return SessionValidation{}, false, nil
-	}
-	if claims.Jti == "" || claims.Purpose != "" {
+	// ParseToken returns nil claims for any invalid credential.
+	claims, _ := jwtopt.Std().ParseToken(token)
+	if claims == nil || claims.Jti == "" || claims.Purpose != "" {
 		return SessionValidation{}, false, nil
 	}
 	user, userOK, err := userservice.LookupSessionUser(ctx, claims.UserId)
@@ -61,8 +60,11 @@ func ValidateSessionContext(ctx context.Context, token string) (SessionValidatio
 		return SessionValidation{}, false, nil
 	}
 	nextToken, expiresAt, refreshed, needsPersist, err := jwtopt.RefreshSessionTokenIfNeeded(token, claims, entity.CreatedAt, entity.ExpiresAt)
-	if err != nil {
+	if errors.Is(err, jwtopt.ErrTokenInvalid) {
 		return SessionValidation{}, false, nil
+	}
+	if err != nil {
+		return SessionValidation{}, false, err
 	}
 	return SessionValidation{
 		UserID:       claims.UserId,
