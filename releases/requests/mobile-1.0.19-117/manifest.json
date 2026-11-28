@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 4,
+  "candidateId": "mobile-1.0.19-117",
+  "sourceSha": "f70d172a88ed961f0d93e2754ee44548af5fe43a",
+  "rcRun": null,
+  "displayBuild": "202611280007",
+  "iosBuildNumber": null,
+  "product": "mobile",
+  "version": "1.0.19",
+  "tag": "mobile-v1.0.19",
+  "buildNumber": 117,
+  "channels": [
+    "android"
+  ],
+  "operation": "release",
+  "existingRelease": null,
+  "baselines": {
+    "android": {
+      "tag": "mobile-v1.0.18",
+      "sourceSha": "dcc4c43e1d2168be60304075c055d44112972caf"
+    }
+  },
+  "notes": {
+    "android": "android.zh-CN.md"
+  },
+  "serverRequirement": null,
+  "requiredDisclosures": []
+}
