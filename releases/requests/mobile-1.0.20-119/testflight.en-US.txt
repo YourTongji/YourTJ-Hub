@@ -1,0 +1,3 @@
+Keep the app signed in while switching networks, then reopen a topic after connectivity returns.
+Refresh Home and open the official sticker picker online, then relaunch offline to check that saved content is available.
+Reopen a course, pull to refresh, and check that the course information and review list reflect the latest data.
