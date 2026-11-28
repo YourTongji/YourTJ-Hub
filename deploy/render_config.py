@@ -3,7 +3,7 @@
 
 模板占位符 {{TOKEN}} 的值来源：
   - 实例差异（非敏感）: deploy/instances/<env>.json 提供 SERVER_URL / OIDC_ISSUER / TRUSTED_PROXIES、
-    feed 开关，以及 passkey relying-party 身份（PASSKEY_*，论坛会公开渲染成两份 well-known
+    feed 开关，以及 passkey relying-party 身份（PASSKEY_*，论坛会公开渲染成平台 well-known
     关联文档，因此不是 secret，随 PR 评审）;
   - 敏感值: 同名环境变量（GitHub Actions 里由 Environments secrets 注入）。
 
@@ -42,12 +42,14 @@ import urllib.parse
 TOKEN_RE = re.compile(r"\{\{\s*([A-Z][A-Z0-9_]*)\s*\}\}")
 
 # 由实例 JSON 提供的非敏感 token；其余 token 一律视为 secret（从环境变量读取）。
-INSTANCE_TOKENS = {"SERVER_URL", "OIDC_ISSUER", "TRUSTED_PROXIES", "SEARCH_MAINTENANCE_ENABLED", "FEED_RANKING_ENABLED", "FEED_FOR_YOU_ENABLED", "FEED_METRICS_ENABLED", "FEED_ROLLOUT_PERCENT", "FEED_EXPERIMENT_PERIOD", "FEED_EXPERIMENT_SALT",
+INSTANCE_TOKENS = {"SERVER_URL", "OIDC_ISSUER", "TRUSTED_PROXIES", "SEARCH_MAINTENANCE_ENABLED",
+                   "DB_BACKUP_SQLITE", "DB_BACKUP_KEEP",
+                   "FEED_RANKING_ENABLED", "FEED_FOR_YOU_ENABLED", "FEED_METRICS_ENABLED", "FEED_ROLLOUT_PERCENT", "FEED_EXPERIMENT_PERIOD", "FEED_EXPERIMENT_SALT",
                    # Passkey relying-party identity is public (the forum serves it from the
                    # well-known association documents), so it is reviewed in instances JSON.
                    "PASSKEY_ENABLED", "PASSKEY_RP_ID", "PASSKEY_DISPLAY_NAME", "PASSKEY_WEB_ORIGINS",
                    "PASSKEY_APPLE_TEAM_ID", "PASSKEY_IOS_BUNDLE_ID", "PASSKEY_ANDROID_PACKAGE_NAME",
-                   "PASSKEY_ANDROID_SHA256_CERT_FINGERPRINTS"}
+                   "PASSKEY_ANDROID_SHA256_CERT_FINGERPRINTS", "PASSKEY_HARMONY_APP_IDENTIFIER"}
 
 # 全部环境都允许为空的 token（可选功能，未配置即关闭）。
 BASE_OPTIONAL_TOKENS = {
@@ -203,9 +205,15 @@ def validate_pg_dsn(values, instance):
 def build_values(env, instance, environ, tokens, allow_empty):
     """组装 token → 值。返回 (values, summary)；空必需值即失败。"""
     passkeys = instance.get("passkeys", {})
+    db_backup = instance.get("db_backup", {})
+    db_backup_keep = db_backup.get("keep", 3 if env == "main" else 1)
+    if isinstance(db_backup_keep, bool) or not isinstance(db_backup_keep, int) or db_backup_keep < 1:
+        raise SystemExit(f"render: db_backup.keep must be an integer >= 1 (got {db_backup_keep!r})")
     instance_token_map = {
         "SERVER_URL": str(instance["server_url"]),
         "SEARCH_MAINTENANCE_ENABLED": instance.get("search_maintenance_enabled") is True,
+        "DB_BACKUP_SQLITE": db_backup.get("backup_sqlite", env == "main") is True,
+        "DB_BACKUP_KEEP": db_backup_keep,
         "OIDC_ISSUER": str(instance["server_url"]).rstrip("/") + "/api/oauth",
         "TRUSTED_PROXIES": list(instance["trusted_proxies"]),
         "FEED_RANKING_ENABLED": instance.get("feed", {}).get("ranking_enabled", False),
@@ -222,6 +230,7 @@ def build_values(env, instance, environ, tokens, allow_empty):
         "PASSKEY_APPLE_TEAM_ID": str(passkeys.get("apple_team_id", "")),
         "PASSKEY_IOS_BUNDLE_ID": str(passkeys.get("ios_bundle_id", "tj.yourtj.forumApp")),
         "PASSKEY_ANDROID_PACKAGE_NAME": str(passkeys.get("android_package_name", "tj.yourtj.forum_app")),
+        "PASSKEY_HARMONY_APP_IDENTIFIER": str(passkeys.get("harmony_app_identifier", "")),
         "PASSKEY_ANDROID_SHA256_CERT_FINGERPRINTS": [
             str(f) for f in passkeys.get("android_sha256_cert_fingerprints", [])
         ],

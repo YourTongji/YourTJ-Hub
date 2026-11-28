@@ -103,7 +103,10 @@ func LookupSessionUser(ctx context.Context, userID uint64) (UserInfo, bool, erro
 		return UserInfo{}, false, nil
 	}
 	user, err := userInfoCache.GetOrLoadE(userInfoKey(userID), func() (UserInfo, error) {
-		entity, err := users.GetWithContext(ctx, userID)
+		// Cache misses share one query. A cancelled caller must not fail its peers.
+		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		entity, err := users.GetWithContext(loadCtx, userID)
 		if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && entity.Id == 0) {
 			return UserInfo{}, errUserNotFound
 		}

@@ -26,7 +26,7 @@ func MobileWebSession(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, component.FailDataCode(component.MessageAuthRequired, nil))
 		return
 	}
-	userID, _, _, ok, err := authsessionservice.ValidateTokenContext(c.Request.Context(), authorization[1])
+	session, ok, err := authsessionservice.ValidateSessionContext(c.Request.Context(), authorization[1])
 	if err != nil {
 		c.JSON(http.StatusServiceUnavailable, component.FailDataCode(component.MessageOperationFailed, nil))
 		return
@@ -37,7 +37,7 @@ func MobileWebSession(c *gin.Context) {
 	}
 	target := c.DefaultQuery("target", "admin")
 	destination := "/admin"
-	roleID, roleOK := userservice.GetUserRoleId(userID)
+	roleID, roleOK := userservice.GetUserRoleId(session.UserID)
 	allowed := roleOK && permission.CheckAnyRole(roleID)
 	switch target {
 	case "campus":
@@ -45,11 +45,11 @@ func MobileWebSession(c *gin.Context) {
 		allowed = true
 	case "agents":
 		destination = "/admin/agents"
-		allowed = agentservice.CanAccessManagement(userID)
+		allowed = agentservice.CanAccessManagement(session.UserID)
 	case "admin":
 	case "moderation":
 		destination = "/moderation"
-		allowed = moderationservice.CanAccessModeration(userID)
+		allowed = moderationservice.CanAccessModeration(session.UserID)
 	case "courseManagement", "courseReviews":
 		allowed = roleOK && permission.CheckRole(roleID, permission.CourseManager)
 		destination = "/moderation/courses"

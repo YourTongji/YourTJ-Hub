@@ -6,6 +6,7 @@ package authsessionservice
 
 import (
 	"context"
+	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/jwtopt"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
@@ -13,38 +14,74 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/userservice"
 )
 
+// SessionValidation holds a verified forum session and any sliding renewal.
+type SessionValidation struct {
+	UserID       uint64
+	Jti          string
+	Token        string
+	ExpiresAt    time.Time
+	Refreshed    bool
+	NeedsPersist bool
+}
+
+// ValidateSession verifies a forum session token against the live user and
+// user_sessions row, then computes a sliding renewal (bounded by
+// jwtopt.MaxSessionLifetime) when eligible. Challenge tokens never create a
+// session row and are rejected here.
+func ValidateSession(token string) (SessionValidation, bool) {
+	res, ok, _ := ValidateSessionContext(context.Background(), token)
+	return res, ok
+}
+
+// ValidateSessionContext distinguishes an invalid credential from a temporary
+// dependency error. A caller must reject the request in both cases.
+func ValidateSessionContext(ctx context.Context, token string) (SessionValidation, bool, error) {
+	if token == "" {
+		return SessionValidation{}, false, nil
+	}
+	claims, err := jwtopt.Std().ParseToken(token)
+	if err != nil {
+		return SessionValidation{}, false, nil
+	}
+	if claims.Jti == "" || claims.Purpose != "" {
+		return SessionValidation{}, false, nil
+	}
+	user, userOK, err := userservice.LookupSessionUser(ctx, claims.UserId)
+	if err != nil {
+		return SessionValidation{}, false, err
+	}
+	if !userOK || user.TokenVersion != claims.TokenVersion || user.ActorType == users.ActorTypeBot {
+		return SessionValidation{}, false, nil
+	}
+	entity, err := sessionservice.GetValidByJtiContext(ctx, claims.Jti)
+	if err != nil {
+		return SessionValidation{}, false, err
+	}
+	if entity == nil || entity.UserId != claims.UserId {
+		return SessionValidation{}, false, nil
+	}
+	nextToken, expiresAt, refreshed, needsPersist, err := jwtopt.RefreshSessionTokenIfNeeded(token, claims, entity.CreatedAt, entity.ExpiresAt)
+	if err != nil {
+		return SessionValidation{}, false, nil
+	}
+	return SessionValidation{
+		UserID:       claims.UserId,
+		Jti:          claims.Jti,
+		Token:        nextToken,
+		ExpiresAt:    expiresAt,
+		Refreshed:    refreshed,
+		NeedsPersist: needsPersist,
+	}, true, nil
+}
+
 // ValidateToken verifies a forum session token and returns the user ID, jti
 // and the (possibly refreshed) token when it maps to a live, non-expired
 // session owned by that user with a matching TokenVersion. Challenge tokens
 // (e.g. TOTP second factor) never create a session row and are rejected here.
 func ValidateToken(token string) (userID uint64, jti, newToken string, ok bool) {
-	userID, jti, newToken, ok, _ = ValidateTokenContext(context.Background(), token)
-	return
-}
-
-// ValidateTokenContext distinguishes an invalid credential from an unavailable
-// dependency. A caller must never grant access on either failure.
-func ValidateTokenContext(ctx context.Context, token string) (userID uint64, jti, newToken string, ok bool, err error) {
-	if token == "" {
-		return 0, "", "", false, nil
+	res, ok := ValidateSession(token)
+	if !ok {
+		return 0, "", "", false
 	}
-	claims, refreshedToken, err := jwtopt.VerifyTokenWithFreshClaims(token)
-	if err != nil {
-		return 0, "", "", false, nil
-	}
-	if claims.Jti == "" || claims.Purpose != "" {
-		return 0, "", "", false, nil
-	}
-	user, userOK, err := userservice.LookupSessionUser(ctx, claims.UserId)
-	if err != nil {
-		return 0, "", "", false, err
-	}
-	if !userOK || user.TokenVersion != claims.TokenVersion || user.ActorType == users.ActorTypeBot {
-		return 0, "", "", false, nil
-	}
-	live, err := sessionservice.CheckLiveContext(ctx, claims.UserId, claims.Jti)
-	if err != nil || !live {
-		return 0, "", "", false, err
-	}
-	return claims.UserId, claims.Jti, refreshedToken, true, nil
+	return res.UserID, res.Jti, res.Token, true
 }
