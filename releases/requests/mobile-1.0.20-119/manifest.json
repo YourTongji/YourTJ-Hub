@@ -33,6 +33,9 @@
     "ios-testflight": "testflight.en-US.txt",
     "ios-app-store": "ios.zh-Hans.txt"
   },
-  "serverRequirement": null,
+  "serverRequirement": {
+    "sourceSha": "f70d172a88ed961f0d93e2754ee44548af5fe43a",
+    "reason": "The mobile release uses the matching server behavior for notification badge preferences and session error handling."
+  },
   "requiredDisclosures": []
 }

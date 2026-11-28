@@ -4,9 +4,149 @@
   "version": "1.0.20",
   "displayBuild": "202611290001",
   "buildNumber": 119,
-  "highlights": [],
+  "highlights": [
+    {
+      "id": "pr-1581",
+      "title": "未读角标按分类统计",
+      "summary": "可选择哪些站内通知计入未读角标，设置随账号同步。",
+      "kind": "feature",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "pr-1663",
+      "title": "编辑和阅读排版",
+      "summary": "发布预览可显示贴纸，正文保留多段之间有意添加的空行。",
+      "kind": "improvement",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "pr-1711",
+      "title": "图片和头像复用",
+      "summary": "再次查看仍然有效的公开图片、头像或徽章时，可以复用已缓存的内容。",
+      "kind": "improvement",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "pr-1712",
+      "title": "离线打开更顺畅",
+      "summary": "重开应用可恢复已保存的默认首页、站内主题和官方表情，课程详情下拉会重新获取数据。",
+      "kind": "fix",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "pr-1702",
+      "title": "减少误退出登录",
+      "summary": "临时服务故障或旧请求的迟到响应不再清除仍有效的登录凭据。",
+      "kind": "fix",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "pr-1633",
+      "title": "收藏列表保留完整",
+      "summary": "加载更多时会保留编号相同的帖子和回复收藏。",
+      "kind": "fix",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "pr-1668",
+      "title": "楼层链接保留主帖",
+      "summary": "从链接打开指定回复后，仍可在话题中看到主帖。",
+      "kind": "fix",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "pr-1618",
+      "title": "通行密钥探测可重试",
+      "summary": "登录页遇到临时探测错误时会显示提示与重试入口。",
+      "kind": "fix",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ],
   "breaking": [],
   "requiredActions": [],
-  "evidence": {},
-  "testflightNotes": []
+  "evidence": {
+    "pr-1581": [
+      "5f218e91bbd25ed0bf43c6ff"
+    ],
+    "pr-1663": [
+      "1e55c919e13fcd544bcc1155",
+      "45dfd8970261a9cb1cd6e092"
+    ],
+    "pr-1711": [
+      "316960d2ffd36959a6cd1f19",
+      "97df100dcd5e7c0b79432ee1"
+    ],
+    "pr-1712": [
+      "2674726637d6f98c4e7cb983",
+      "be82504d2d32d94ecd347bdb",
+      "fc807d9d74c64c3ce4d3c04b",
+      "032f2daee81e60ee97b902a6",
+      "56cd05b8be27c15046fb574b"
+    ],
+    "pr-1702": [
+      "d10feabd389c9554356e417f",
+      "d9dbbabd5326035a7e9dfaed"
+    ],
+    "pr-1633": [
+      "448a5b3327b223bf10a1652e"
+    ],
+    "pr-1668": [
+      "c906e97ef5b1fa4d9c084d17"
+    ],
+    "pr-1618": [
+      "bc76706c2ed63665c837ab9a"
+    ],
+    "beta-session": [
+      "1ccbf129cc0c8a443e10bc75",
+      "d1789d1c5df4707dbb744d96"
+    ],
+    "beta-offline-home": [
+      "3c166d5163ed7dc7022d175d",
+      "390b7baf6a4e6eb42837fed5"
+    ],
+    "beta-course-refresh": [
+      "dc54815c3767e9fc97415040"
+    ]
+  },
+  "testflightNotes": [
+    {
+      "id": "beta-session",
+      "text": "Keep the app signed in while switching networks, then reopen a topic after connectivity returns.",
+      "evidenceIds": [
+        "1ccbf129cc0c8a443e10bc75",
+        "d1789d1c5df4707dbb744d96"
+      ]
+    },
+    {
+      "id": "beta-offline-home",
+      "text": "Refresh Home and open the official sticker picker online, then relaunch offline to check that saved content is available.",
+      "evidenceIds": [
+        "3c166d5163ed7dc7022d175d",
+        "390b7baf6a4e6eb42837fed5"
+      ]
+    },
+    {
+      "id": "beta-course-refresh",
+      "text": "Reopen a course, pull to refresh, and check that the course information and review list reflect the latest data.",
+      "evidenceIds": [
+        "dc54815c3767e9fc97415040"
+      ]
+    }
+  ]
 }
