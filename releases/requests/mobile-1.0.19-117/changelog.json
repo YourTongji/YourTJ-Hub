@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "notesFormatVersion": 2,
+  "version": "1.0.19",
+  "displayBuild": "202611280007",
+  "buildNumber": 117,
+  "highlights": [
+    {
+      "id": "pr-1581",
+      "title": "未读角标按分类统计",
+      "summary": "可选择哪些站内通知计入未读角标，设置随账号同步。",
+      "kind": "feature",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
+      "id": "pr-1663",
+      "title": "编辑和阅读排版",
+      "summary": "发布预览可显示贴纸，正文保留多段之间有意添加的空行。",
+      "kind": "improvement",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
+      "id": "pr-1711",
+      "title": "图片和头像复用",
+      "summary": "再次查看仍然有效的公开图片、头像或徽章时，可以复用已缓存的内容。",
+      "kind": "improvement",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
+      "id": "pr-1712",
+      "title": "离线打开更顺畅",
+      "summary": "重开应用可恢复已保存的默认首页、站内主题和官方表情，课程详情下拉会重新获取数据。",
+      "kind": "fix",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
+      "id": "pr-1702",
+      "title": "减少误退出登录",
+      "summary": "临时服务故障或旧请求的迟到响应不再清除仍有效的登录凭据。",
+      "kind": "fix",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
+      "id": "pr-1633",
+      "title": "收藏列表保留完整",
+      "summary": "加载更多时会保留编号相同的帖子和回复收藏。",
+      "kind": "fix",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
+      "id": "pr-1668",
+      "title": "楼层链接保留主帖",
+      "summary": "从链接打开指定回复后，仍可在话题中看到主帖。",
+      "kind": "fix",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
+      "id": "pr-1618",
+      "title": "通行密钥探测可重试",
+      "summary": "登录页遇到临时探测错误时会显示提示与重试入口。",
+      "kind": "fix",
+      "platforms": [
+        "android"
+      ]
+    }
+  ],
+  "breaking": [],
+  "requiredActions": [],
+  "evidence": {
+    "pr-1581": [
+      "3a41d809010168151be8ad04"
+    ],
+    "pr-1663": [
+      "9ec6812eff9374d41b73e47d"
+    ],
+    "pr-1711": [
+      "ec0fb7eee7011e963aedec1f",
+      "96df5a3321a30de85239c069"
+    ],
+    "pr-1712": [
+      "3a285cc126a73901c544c05a",
+      "72239418e9518f4e939b69e8",
+      "c5181e245a29284baf89d3b0",
+      "17f10594c7f102df15752a42"
+    ],
+    "pr-1702": [
+      "fdbe54a8b0dd885016227368",
+      "d8a51779c07d395ce818cdb6"
+    ],
+    "pr-1633": [
+      "d744348de1fbebb4bb53566f"
+    ],
+    "pr-1668": [
+      "d7d0283ae1a04f16e9fe8db1"
+    ],
+    "pr-1618": [
+      "9fbcbc6b8d9bdf61fcc81eea"
+    ]
+  },
+  "testflightNotes": []
+}
