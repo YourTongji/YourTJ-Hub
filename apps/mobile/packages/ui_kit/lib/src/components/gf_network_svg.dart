@@ -17,6 +17,11 @@ class GfNetworkSvg extends StatefulWidget {
   final Widget fallback;
 
   static const int _maxEntries = 64;
+  static const int _maxSvgBytes = 64 * 1024;
+  static const int _maxParsedBytes = 256 * 1024;
+
+  static bool _canRetain(GfMediaData data) =>
+      data.cacheIdentity != null && data.bytes.lengthInBytes <= _maxSvgBytes;
   static final LinkedHashMap<Object, Uint8List> _cachedBytes =
       LinkedHashMap<Object, Uint8List>();
   static final LinkedHashMap<SvgCacheKey, Object> _trackedSvgKeys =
@@ -70,7 +75,17 @@ class _GfTrackedSvgLoader extends SvgBytesLoader {
   Future<ByteData> loadBytes(BuildContext? context) async {
     final SvgCacheKey key = cacheKey(context);
     GfNetworkSvg._trackParsedKey(key);
-    return super.loadBytes(context);
+    try {
+      final data = await super.loadBytes(context);
+      if (data.lengthInBytes > GfNetworkSvg._maxParsedBytes) {
+        GfNetworkSvg._trackedSvgKeys.remove(key);
+      }
+      return data;
+    } finally {
+      // flutter_svg can publish a parse that was still running when the scope
+      // cleared. Evict it after completion if it no longer has an owner.
+      if (!GfNetworkSvg._trackedSvgKeys.containsKey(key)) svg.cache.evict(key);
+    }
   }
 }
 
@@ -79,7 +94,9 @@ class _GfNetworkSvgState extends State<GfNetworkSvg> {
   Future<GfMediaData>? _bytes;
 
   Object? _memoryKeyFor(GfBytesImage provider, Object? mediaIdentity) =>
-      mediaIdentity == null ? null : (provider.identity, provider.url, mediaIdentity);
+      mediaIdentity == null
+      ? null
+      : (provider.identity, provider.url, mediaIdentity);
 
   @override
   Widget build(BuildContext context) {
@@ -97,7 +114,9 @@ class _GfNetworkSvgState extends State<GfNetworkSvg> {
         ? provider.cachedIdentity?.call()
         : null;
     final syncKey = _memoryKeyFor(provider, cachedMediaIdentity);
-    final syncBytes = syncKey == null ? null : GfNetworkSvg._readCached(syncKey);
+    final syncBytes = syncKey == null
+        ? null
+        : GfNetworkSvg._readCached(syncKey);
     if (syncBytes != null) {
       return _buildSvg(provider, syncBytes, retain: true);
     }
@@ -106,7 +125,7 @@ class _GfNetworkSvgState extends State<GfNetworkSvg> {
       _bytes = provider.load().then((data) {
         if (!provider.isCurrent()) throw StateError('Media SVG invalidated');
         final key = _memoryKeyFor(provider, data.cacheIdentity);
-        if (key != null) {
+        if (key != null && GfNetworkSvg._canRetain(data)) {
           GfNetworkSvg._storeCached(key, data.bytes);
         }
         return data;
@@ -124,7 +143,7 @@ class _GfNetworkSvgState extends State<GfNetworkSvg> {
         return _buildSvg(
           provider,
           data.bytes,
-          retain: data.cacheIdentity != null,
+          retain: GfNetworkSvg._canRetain(data),
         );
       },
     );

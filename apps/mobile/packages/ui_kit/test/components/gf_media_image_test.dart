@@ -190,7 +190,9 @@ void main() {
       isTrue,
     );
     expect(
-      isSvgDocument(Uint8List.fromList(utf8.encode('<SVG viewBox="0 0 1 1"/>'))),
+      isSvgDocument(
+        Uint8List.fromList(utf8.encode('<SVG viewBox="0 0 1 1"/>')),
+      ),
       isTrue,
     );
     expect(
@@ -268,6 +270,61 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  for (final large in [false, true]) {
+    testWidgets(
+      'non-retainable SVG renders without leaving parsed data (large=$large)',
+      (tester) async {
+        GfNetworkSvg.clearCache();
+        svg.cache.clear();
+        var loads = 0;
+        final padding = large ? 'a' * (64 * 1024) : '';
+        ImageProvider<Object> factory(
+          String url, {
+          int? width,
+          int? height,
+          ResizeImagePolicy policy = ResizeImagePolicy.exact,
+          Set<String>? allowedOrigins,
+        }) => GfBytesImage(
+          identity: 'svg',
+          url: url,
+          isCurrent: () => true,
+          load: () async {
+            loads++;
+            return GfMediaData(
+              Uint8List.fromList(
+                utf8.encode(
+                  '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">'
+                  '<!--$padding--><rect width="10" height="10" fill="blue"/></svg>',
+                ),
+              ),
+              cacheIdentity: large ? 'fresh' : null,
+            );
+          },
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: GfMediaScope(
+              identity: 'svg',
+              factory: factory,
+              child: const GfNetworkSvg(
+                'https://example.test/badge.svg',
+                fallback: SizedBox(),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(loads, 1);
+        final picture = tester.widget<SvgPicture>(find.byType(SvgPicture));
+        expect(picture.bytesLoader, isA<GfLiveSvgLoader>());
+        await tester.runAsync(() => picture.bytesLoader.loadBytes(null));
+        await tester.pump();
+        expect(svg.cache.count, 0);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
   testWidgets(
     'avatar display and prefetch use the host and matching dimensions',
     (tester) async {

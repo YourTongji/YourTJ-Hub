@@ -160,7 +160,8 @@ timestamps flush lazily instead of rewriting `index.json` on every read. The rep
 expiry on every new resolution; an expired or missing identity follows the normal fetch/revalidation
 path. Decoded keys include origin/session epoch, origin policy, generation and decode dimensions.
 Cache clearing, session epoch changes and memory pressure remove decoded frames and clear the
-bounded network SVG cache. Only public responses that permit reuse enter the decoded cache.
+network SVG cache. The SVG cache limits reusable entries to 64, with 64 KiB of source and 256 KiB
+of parsed data per entry. Only public responses that permit reuse enter the decoded cache.
 The original URL and every redirect are subject to the caller's origin policy. Resolving the native
 session retries eligible pending-upload requests while preserving public media cache entries.
 
