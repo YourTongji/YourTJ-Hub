@@ -26,7 +26,12 @@ class LinkPreviewRepository {
         ({LinkPreviewPayload payload, DateTime fetchedAt})
       >();
 
-  void clearCache() => _cache.clear();
+  int _generation = 0;
+
+  void clearCache() {
+    _generation++;
+    _cache.clear();
+  }
 
   LinkPreviewPayload? _readFresh(String url) {
     if (cacheTtl <= Duration.zero) return null;
@@ -40,7 +45,9 @@ class LinkPreviewRepository {
   }
 
   void _store(String url, LinkPreviewPayload payload) {
-    if (cacheTtl <= Duration.zero || url.isEmpty) return;
+    if (cacheTtl <= Duration.zero || maxCacheEntries <= 0 || url.isEmpty) {
+      return;
+    }
     _cache.remove(url);
     if (_cache.length >= maxCacheEntries) {
       _cache.remove(_cache.keys.first);
@@ -67,6 +74,7 @@ class LinkPreviewRepository {
     if (missing.isEmpty) {
       return [for (final url in requested) hits[url]!];
     }
+    final generation = _generation;
     final fetched = await _client.post<List<LinkPreviewPayload>>(
       '/api/link-previews/resolve',
       body: <String, Object>{'urls': missing},
@@ -79,17 +87,10 @@ class LinkPreviewRepository {
           .toList(growable: false),
     );
     for (final item in fetched) {
-      if (item.requestedUrl.isNotEmpty) {
-        _store(item.requestedUrl, item);
-        hits[item.requestedUrl] = item;
-      }
-      final resolvedUrl = item.url;
-      if (resolvedUrl != null &&
-          resolvedUrl.isNotEmpty &&
-          resolvedUrl != item.requestedUrl) {
-        _store(resolvedUrl, item);
-        hits.putIfAbsent(resolvedUrl, () => item);
-      }
+      final url = item.requestedUrl;
+      if (url.isEmpty) continue;
+      hits[url] = item;
+      if (generation == _generation && item.isReady) _store(url, item);
     }
     if (hits.length == fetched.length && missing.length == requested.length) {
       return fetched;

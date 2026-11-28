@@ -29,7 +29,13 @@ class WikiRepository {
   ({WikiHomeData data, DateTime fetchedAt})? _homeCache;
   Future<WikiHomeData>? _homePending;
 
+  int _generation = 0;
+
   void clearCache() {
+    _generation++;
+    _treePending = null;
+    _namespacesPending = null;
+    _homePending = null;
     _treeCache = null;
     _namespacesCache = null;
     _homeCache = null;
@@ -43,6 +49,7 @@ class WikiRepository {
     if (_treeCache != null && _isFresh(_treeCache!.fetchedAt)) {
       return Future.value(_treeCache!.data);
     }
+    final generation = _generation;
     return _treePending ??= _client
         .get<WikiTreeResult>(
           '$_base/tree',
@@ -50,12 +57,14 @@ class WikiRepository {
               WikiTreeResult.fromJson(Map<String, dynamic>.from(json as Map)),
         )
         .then((result) {
-          if (cacheTtl > Duration.zero) {
+          if (generation == _generation && cacheTtl > Duration.zero) {
             _treeCache = (data: result, fetchedAt: _now());
           }
           return result;
         })
-        .whenComplete(() => _treePending = null);
+        .whenComplete(() {
+          if (generation == _generation) _treePending = null;
+        });
   }
 
   /// 命名空间列表（按 sortOrder + name 排序）。
@@ -63,6 +72,7 @@ class WikiRepository {
     if (_namespacesCache != null && _isFresh(_namespacesCache!.fetchedAt)) {
       return Future.value(_namespacesCache!.data);
     }
+    final generation = _generation;
     return _namespacesPending ??= _client
         .get<WikiNamespaceList>(
           '$_base/namespaces',
@@ -71,12 +81,14 @@ class WikiRepository {
           ),
         )
         .then((result) {
-          if (cacheTtl > Duration.zero) {
+          if (generation == _generation && cacheTtl > Duration.zero) {
             _namespacesCache = (data: result, fetchedAt: _now());
           }
           return result;
         })
-        .whenComplete(() => _namespacesPending = null);
+        .whenComplete(() {
+          if (generation == _generation) _namespacesPending = null;
+        });
   }
 
   /// 页面级搜索；[limit] 为页面数上限（服务端 1–20，缺省 12）。
@@ -97,6 +109,7 @@ class WikiRepository {
     if (_homeCache != null && _isFresh(_homeCache!.fetchedAt)) {
       return Future.value(_homeCache!.data);
     }
+    final generation = _generation;
     return _homePending ??= _client
         .get<WikiHomeData>(
           '$_base/home',
@@ -104,12 +117,14 @@ class WikiRepository {
               WikiHomeData.fromJson(Map<String, dynamic>.from(json as Map)),
         )
         .then((result) {
-          if (cacheTtl > Duration.zero) {
+          if (generation == _generation && cacheTtl > Duration.zero) {
             _homeCache = (data: result, fetchedAt: _now());
           }
           return result;
         })
-        .whenComplete(() => _homePending = null);
+        .whenComplete(() {
+          if (generation == _generation) _homePending = null;
+        });
   }
 }
 

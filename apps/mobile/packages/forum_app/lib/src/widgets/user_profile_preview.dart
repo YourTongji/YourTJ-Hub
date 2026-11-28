@@ -1,4 +1,3 @@
-import 'user_decoration.dart';
 import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
@@ -12,6 +11,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../format.dart';
 import '../current_user.dart';
+import '../offline/drift_cache.dart';
 import '../../l10n/app_localizations.dart';
 import '../navigation/auth_navigation.dart';
 import '../private_notes.dart';
@@ -22,6 +22,7 @@ import '../user_blocks.dart';
 import '../asset_url.dart';
 import 'status_views.dart';
 import 'user_badge.dart';
+import 'user_decoration.dart';
 
 typedef _CachedUserCard = ({
   UserCardPayload user,
@@ -167,6 +168,7 @@ class _UserProfilePreviewState extends ConsumerState<UserProfilePreview> {
 
   Future<void> _load() async {
     final request = ++_request;
+    final cacheEpoch = ref.read(cacheClearEpochProvider)[CacheCategory.forum];
     final sessionEpoch = ref.read(offlineCacheEpochProvider);
     final read = ref.read(userFollowStateProvider(widget.userId)).beginRead();
     setState(() {
@@ -183,11 +185,14 @@ class _UserProfilePreviewState extends ConsumerState<UserProfilePreview> {
           ref.read(offlineCacheEpochProvider) != sessionEpoch) {
         return;
       }
-      _writePreviewCache(widget.userId, (
-        user: user,
-        fetchedAt: DateTime.now(),
-        sessionEpoch: sessionEpoch,
-      ));
+      if (cacheEpoch ==
+          ref.read(cacheClearEpochProvider)[CacheCategory.forum]) {
+        _writePreviewCache(widget.userId, (
+          user: user,
+          fetchedAt: DateTime.now(),
+          sessionEpoch: sessionEpoch,
+        ));
+      }
       ref
           .read(userFollowStateProvider(widget.userId))
           .acceptServerValue(

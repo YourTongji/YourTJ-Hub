@@ -149,9 +149,13 @@ class StickerLibrary extends ChangeNotifier {
   Future<void>? _pendingResolution;
   Future<List<StickerItemPayload>>? _pending;
   DateTime? _loadedAt;
+  Future<StickerCatalogSnapshot?>? _restoring;
   bool _cacheRestored = false;
   bool _disposed = false;
   bool get isLoaded => _items != null;
+
+  /// Only the official catalog, independent of individually resolved tokens.
+  List<StickerItemPayload>? get officialCatalog => _items;
   List<StickerItemPayload> get items => List.unmodifiable(_resolved.values);
 
   Future<List<StickerItemPayload>> load({bool refresh = false}) async {
@@ -163,18 +167,17 @@ class StickerLibrary extends ChangeNotifier {
       return _items!;
     }
     if (!refresh && !_cacheRestored && _items == null && readCached != null) {
-      _cacheRestored = true;
       try {
-        final snapshot = await readCached!();
+        final snapshot = await (_restoring ??= readCached!());
+        _cacheRestored = true;
         if (!_disposed &&
             snapshot != null &&
-            snapshot.items.isNotEmpty &&
             !_now().isBefore(snapshot.savedAt) &&
             _now().difference(snapshot.savedAt) <= _maxDiskAge &&
             _items == null) {
-          _items = snapshot.items;
+          _items = List.unmodifiable(snapshot.items);
           _loadedAt = snapshot.savedAt;
-          remember(snapshot.items);
+          remember(_items!);
           if (_now().difference(snapshot.savedAt) >= _freshTtl) {
             // Serve cached catalog immediately, then revalidate in background.
             unawaited(
@@ -187,7 +190,11 @@ class StickerLibrary extends ChangeNotifier {
         }
       } catch (_) {
         // Optional disk SWR cache; fall through to network fetch.
+      } finally {
+        _restoring = null;
+        _cacheRestored = true;
       }
+      if (!refresh && _items != null) return _items!;
     }
     if (_disposed) return const [];
     return _pending ??= _loadAndCache();
@@ -205,7 +212,7 @@ class StickerLibrary extends ChangeNotifier {
         if (!currentNames.contains(old.name)) _resolved.remove(old.name);
       }
       final savedAt = _now();
-      _items = items;
+      _items = List.unmodifiable(items);
       _loadedAt = savedAt;
       remember(items);
       if (writeCached != null) {

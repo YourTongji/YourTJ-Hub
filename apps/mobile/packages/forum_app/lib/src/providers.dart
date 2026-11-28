@@ -1,12 +1,10 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:auth/auth.dart';
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'offline/drift_cache.dart';
 import 'offline/campus_snapshot_store.dart';
@@ -190,6 +188,7 @@ DriftOfflineCache _scopedOfflineCache(Ref ref) {
 class CacheClearEpoch extends Notifier<Map<CacheCategory, int>> {
   @override
   Map<CacheCategory, int> build() => {};
+  int generationFor(CacheCategory category) => state[category] ?? 0;
   void invalidate(Set<CacheCategory> categories) => state = {
     ...state,
     for (final category in categories) category: (state[category] ?? 0) + 1,
@@ -487,54 +486,36 @@ final contentRepositoryProvider = Provider<ContentRepository>(
   (ref) => ContentRepository(ref.watch(apiClientProvider)),
 );
 
-const String _officialStickersCachePrefix = 'official_stickers_cache_v1:';
-
-/// Site/session-scoped sticker resolution with origin-scoped SWR disk cache for
-/// the public official catalog; a new account never inherits personal assets.
+/// Personalized token resolution lasts for the current session. Only the
+/// origin-scoped official catalog may be restored from the forum cache.
 final stickerLibraryProvider = Provider<StickerLibrary>((ref) {
-  ref.watch(offlineCacheEpochProvider);
+  const category = CacheCategory.forum;
+  final epoch = ref.watch(offlineCacheEpochProvider);
+  final session = ref.read(offlineCacheEpochProvider.notifier);
+  final cacheEpoch = ref.watch(
+    cacheClearEpochProvider.select((epochs) => epochs[category] ?? 0),
+  );
+  final cacheGeneration = ref.read(cacheClearEpochProvider.notifier);
   final client = ref.watch(apiClientProvider);
-  final origin = Uri.tryParse(client.baseUrl)?.origin ?? client.baseUrl;
-  final cacheKey = '$_officialStickersCachePrefix$origin';
+  final scope = CacheScope(client.baseUrl, 0, language: '');
+  var active = true;
+  final cache = DriftOfflineCache(
+    ref.watch(offlineDatabaseProvider),
+    resolveScope: () async => scope,
+    sessionCurrent: () =>
+        active &&
+        session.isCurrent(epoch) &&
+        cacheGeneration.generationFor(category) == cacheEpoch,
+  );
   final library = StickerLibrary(
     StickerRepository(client),
-    readCached: () async {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(cacheKey);
-      if (raw == null) return null;
-      final decoded = jsonDecode(raw) as Map<String, dynamic>;
-      final savedAtMs = decoded['savedAt'] as int?;
-      final list = decoded['items'] as List<dynamic>?;
-      if (savedAtMs == null || list == null) return null;
-      final items = list
-          .map(
-            (e) => StickerItemPayload.fromJson(
-              Map<String, dynamic>.from(e as Map),
-            ),
-          )
-          .where((item) => item.isOfficial && item.isAvailable)
-          .toList(growable: false);
-      return (
-        items: items,
-        savedAt: DateTime.fromMillisecondsSinceEpoch(savedAtMs, isUtc: true),
-      );
-    },
-    writeCached: (items, savedAt) async {
-      final prefs = await SharedPreferences.getInstance();
-      final official = items
-          .where((item) => item.isOfficial && item.isAvailable)
-          .map((item) => item.toJson())
-          .toList(growable: false);
-      await prefs.setString(
-        cacheKey,
-        jsonEncode({
-          'savedAt': savedAt.toUtc().millisecondsSinceEpoch,
-          'items': official,
-        }),
-      );
-    },
+    readCached: cache.readOfficialStickers,
+    writeCached: (items, _) => cache.writeOfficialStickers(items),
   );
-  ref.onDispose(library.dispose);
+  ref.onDispose(() {
+    active = false;
+    library.dispose();
+  });
   return library;
 });
 

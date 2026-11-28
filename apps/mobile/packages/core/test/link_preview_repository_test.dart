@@ -55,6 +55,34 @@ void main() {
     },
   );
 
+  test('a redirect preview stays associated with its requested URL', () async {
+    const original = 'https://example.com/redirect';
+    const target = 'https://example.com/article';
+    final dio = Dio()
+      ..httpClientAdapter = MockAdapter((request) async {
+        final url = ((request.data as Map)['urls'] as List).single as String;
+        return ResponseData(200, {
+          'code': 0,
+          'result': [
+            {
+              'requestedUrl': url,
+              'status': 'ready',
+              'url': target,
+              'title': 'Article',
+            },
+          ],
+        });
+      });
+    final repository = LinkPreviewRepository(
+      GfApiClient(dio: dio, tokenStorage: _Storage()),
+    );
+    expect(
+      (await repository.resolve([original])).single.requestedUrl,
+      original,
+    );
+    expect((await repository.resolve([target])).single.requestedUrl, target);
+  });
+
   test(
     'caches resolved previews in LRU memory, fetches only missing URLs, and respects TTL',
     () async {

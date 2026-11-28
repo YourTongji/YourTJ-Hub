@@ -33,9 +33,14 @@ class CourseRepository {
   _relatedCache =
       LinkedHashMap<int, ({CourseRelatedResult data, DateTime fetchedAt})>();
 
+  final _detailLoads = <int, Object>{};
+  final _relatedLoads = <int, Object>{};
+
   void clearCache() {
     _detailCache.clear();
+    _detailLoads.clear();
     _relatedCache.clear();
+    _relatedLoads.clear();
   }
 
   T? _readFresh<T>(
@@ -93,31 +98,61 @@ class CourseRepository {
     ),
   );
 
-  /// 课程详情（含 offerings/沿革/评分分布；隐藏或不存在 → 404）。
-  Future<CourseDetailPayload> detail(int courseId) async {
-    final cached = _readFresh(_detailCache, courseId);
-    if (cached != null) return cached;
-    final result = await _client.get<CourseDetailPayload>(
-      '$_base/courses/$courseId',
-      parser: (json) =>
-          CourseDetailPayload.fromJson(Map<String, dynamic>.from(json as Map)),
-    );
-    _store(_detailCache, courseId, result);
-    return result;
+  Future<T> _readOrFetch<T>(
+    LinkedHashMap<int, ({T data, DateTime fetchedAt})> cache,
+    Map<int, Object> loads,
+    int courseId, {
+    required bool refresh,
+    required Future<T> Function() fetch,
+  }) async {
+    if (cacheTtl <= Duration.zero || maxCacheEntries <= 0) return fetch();
+    if (!refresh) {
+      final cached = _readFresh(cache, courseId);
+      if (cached != null) return cached;
+    } else {
+      cache.remove(courseId);
+    }
+
+    final load = Object();
+    loads[courseId] = load;
+    try {
+      final result = await fetch();
+      if (identical(loads[courseId], load)) _store(cache, courseId, result);
+      return result;
+    } finally {
+      if (identical(loads[courseId], load)) loads.remove(courseId);
+    }
   }
 
+  /// 课程详情（含 offerings/沿革/评分分布；隐藏或不存在 → 404）。
+  Future<CourseDetailPayload> detail(int courseId, {bool refresh = false}) =>
+      _readOrFetch(
+        _detailCache,
+        _detailLoads,
+        courseId,
+        refresh: refresh,
+        fetch: () => _client.get<CourseDetailPayload>(
+          '$_base/courses/$courseId',
+          parser: (json) => CourseDetailPayload.fromJson(
+            Map<String, dynamic>.from(json as Map),
+          ),
+        ),
+      );
+
   /// 相关课程 + 沿革关系（教师他课/同课他师/lineage）。
-  Future<CourseRelatedResult> related(int courseId) async {
-    final cached = _readFresh(_relatedCache, courseId);
-    if (cached != null) return cached;
-    final result = await _client.get<CourseRelatedResult>(
-      '$_base/courses/$courseId/related',
-      parser: (json) =>
-          CourseRelatedResult.fromJson(Map<String, dynamic>.from(json as Map)),
-    );
-    _store(_relatedCache, courseId, result);
-    return result;
-  }
+  Future<CourseRelatedResult> related(int courseId, {bool refresh = false}) =>
+      _readOrFetch(
+        _relatedCache,
+        _relatedLoads,
+        courseId,
+        refresh: refresh,
+        fetch: () => _client.get<CourseRelatedResult>(
+          '$_base/courses/$courseId/related',
+          parser: (json) => CourseRelatedResult.fromJson(
+            Map<String, dynamic>.from(json as Map),
+          ),
+        ),
+      );
 
   /// AI 课程总结（refresh=true 强制重评；check=true 只读预检不消耗限流）。
   Future<CourseAiSummaryResult> aiSummary(
@@ -144,6 +179,7 @@ class CourseRepository {
       body: {'courseId': courseId, 'action': bookmarked ? 1 : 2},
     );
     _detailCache.remove(courseId);
+    _detailLoads.remove(courseId);
     return true;
   }
 
@@ -187,6 +223,7 @@ class CourseRepository {
           ReviewPayload.fromJson(Map<String, dynamic>.from(json as Map)),
     );
     _detailCache.clear();
+    _detailLoads.clear();
     return result;
   }
 
@@ -202,6 +239,7 @@ class CourseRepository {
           ReviewPayload.fromJson(Map<String, dynamic>.from(json as Map)),
     );
     _detailCache.clear();
+    _detailLoads.clear();
     return result;
   }
 
@@ -210,6 +248,7 @@ class CourseRepository {
     // DELETE 语义经 POST 兼容通道不可用；后端契约走 DELETE 方法。
     await _client.delete<Object?>('$_base/course-reviews/$reviewId');
     _detailCache.clear();
+    _detailLoads.clear();
     return true;
   }
 

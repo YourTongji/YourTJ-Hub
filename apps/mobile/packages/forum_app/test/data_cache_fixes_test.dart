@@ -110,7 +110,7 @@ void main() {
   );
 
   test(
-    'ExternalLinkPolicyController persists trusted domains and restores them offline',
+    'ExternalLinkPolicyController requires current policy on offline cold start',
     () async {
       SharedPreferences.setMockInitialValues({});
       LinkNavigation.applyTrustedDomains(const []);
@@ -127,7 +127,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 30));
       expect(LinkNavigation.isPolicyTrusted('www.tongji.edu.cn'), isTrue);
 
-      // Simulate cold start while offline: persisted policy is restored.
+      // Cold start must not carry forward an exemption that could be revoked.
       LinkNavigation.applyTrustedDomains(const []);
       final offline = ProviderContainer(
         overrides: [
@@ -139,7 +139,7 @@ void main() {
       addTearDown(offline.dispose);
       offline.read(externalLinkPolicyProvider);
       await Future<void>.delayed(const Duration(milliseconds: 30));
-      expect(LinkNavigation.isPolicyTrusted('www.tongji.edu.cn'), isTrue);
+      expect(LinkNavigation.isPolicyTrusted('www.tongji.edu.cn'), isFalse);
     },
   );
 

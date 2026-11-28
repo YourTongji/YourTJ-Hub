@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,10 +21,12 @@ void main() {
     () async {
       var listCalls = 0;
       var now = DateTime.utc(2026, 11, 26, 12, 0);
-      List<StickerItemPayload>? persisted;
+      final persisted = Completer<List<StickerItemPayload>>();
+      final revalidate = Completer<void>();
       final dio = Dio()
         ..httpClientAdapter = MockAdapter((request) async {
           listCalls++;
+          await revalidate.future;
           return ResponseData(200, {
             'code': 0,
             'result': [
@@ -52,7 +56,7 @@ void main() {
           items: [cachedItem],
           savedAt: now.subtract(const Duration(minutes: 2)),
         ),
-        writeCached: (items, _) async => persisted = items,
+        writeCached: (items, _) async => persisted.complete(items),
         now: () => now,
       );
       final restored = await freshLib.load();
@@ -67,15 +71,15 @@ void main() {
           items: [cachedItem],
           savedAt: now.subtract(const Duration(minutes: 10)),
         ),
-        writeCached: (items, _) async => persisted = items,
+        writeCached: (items, _) async => persisted.complete(items),
         now: () => now,
       );
       final immediate = await staleLib.load();
       expect(immediate.single.name, 'cached');
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      revalidate.complete();
+      expect((await persisted.future).single.name, 'fresh');
       expect(listCalls, 1);
       expect(staleLib.urlByName.containsKey('fresh'), isTrue);
-      expect(persisted?.single.name, 'fresh');
       staleLib.dispose();
     },
   );
@@ -166,14 +170,19 @@ void main() {
       await repo.related(42);
       expect(relatedCalls, 1);
 
+      await repo.detail(42, refresh: true);
+      expect(detailCalls, 2);
+      await repo.related(42, refresh: true);
+      expect(relatedCalls, 2);
+
       // Bookmark mutation invalidates cached course detail.
       await repo.bookmark(courseId: 42, bookmarked: true);
       await repo.detail(42);
-      expect(detailCalls, 2);
+      expect(detailCalls, 3);
 
       now = now.add(const Duration(minutes: 3));
       await repo.detail(42);
-      expect(detailCalls, 3);
+      expect(detailCalls, 4);
     },
   );
 }

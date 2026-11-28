@@ -35,7 +35,10 @@ class _Courses extends FakeCourseRepository {
   final bookmarks = <(int, bool)>[];
 
   @override
-  Future<CourseDetailPayload> detail(int courseId) async {
+  Future<CourseDetailPayload> detail(
+    int courseId, {
+    bool refresh = false,
+  }) async {
     details.add(courseId);
     final pending = pendingDetail;
     if (pending != null) return pending.future;
@@ -43,7 +46,7 @@ class _Courses extends FakeCourseRepository {
   }
 
   @override
-  Future<CourseRelatedResult> related(int courseId) {
+  Future<CourseRelatedResult> related(int courseId, {bool refresh = false}) {
     relatedCalls.add(courseId);
     if (relatedPending.isNotEmpty) {
       return relatedPending.removeAt(0).future;
