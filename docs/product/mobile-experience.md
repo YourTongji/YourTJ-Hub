@@ -137,6 +137,12 @@ and comments into one reading column up to 720 pixels. Enlarged text raises the 
 Folding retains the active pane's relative reading offset and unsent reply draft; unfolding maps that
 position back into the appropriate pane. See [0111](../decisions/0111-topic-content-and-comments-panes.md).
 
+`Current`: when a notification or floor deep link opens a reply window that omits floor 1, the App
+loads the first post through the existing post-window API and includes it in the topic header. The
+reply window keeps its target floor and pagination cursors. If the first-post request fails, the
+reply window stays available and the header shows a localized load error instead of presenting the
+topic excerpt as the full post.
+
 `Current`: tablet workspaces organize navigation beside their content. Home keeps its category
 tabs in a horizontal row above one retained topic feed at every window width. Home centers its complete
 header and feed in a reading column up to 720 logical pixels wide, with a neutral canvas outside it.
@@ -386,6 +392,28 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
 - `Current`: simple-content topics show an uncropped, swipeable image gallery above the body, with
   an ambient blurred image backdrop, a compact count badge and page indicator. The same gallery is
   used in the publishing preview and opens the shared full-screen viewer from any image.
+- `Current`: the publishing preview mirrors the topic detail page for every content type: type
+  label, title in the detail title style, the photo gallery for moments and questions, then the body
+  through the same Markdown renderer, so stickers, mentions, links and formatting appear as they will
+  be published instead of as raw source.
+- `Current`: extra blank lines between top-level blocks show as empty lines in the reader and the
+  publishing preview, using the server rule ([0133](../decisions/0133-visible-blank-lines.md)): each
+  blank line after the first becomes one body-text line plus paragraph spacing, at most three per
+  run; code, math and list items keep Markdown meaning. The long-form editor keeps empty lines when a
+  draft or post is reopened and saves k empty lines as k+1 blank Markdown lines, matching the Web
+  editor; the short-form editor stores text as typed.
+- `Current`: images with a relative width ([0131](../decisions/0131-relative-image-width.md)) follow
+  the Web rule in the reader and the publishing preview: a paragraph of only images with a `#w=`
+  preset lays them out in a centred, wrapping row at that share of the body width, never narrower
+  than 160 logical pixels and without the height cap. `Planned`: a width control in the app editors;
+  they currently keep the fragment they load.
+- `Current`: post Markdown, the publishing preview, Wiki and course-review HTML render math with the
+  same delimiters and guards as the Web (`$`, `$$`, `\(…\)`, `\[…\]` and the common environments;
+  a lone `$` next to whitespace, code and over-5000-character formulas stay literal), at the Web's
+  1.21× body size. Inline formulas sit on the text baseline; display formulas take their own line,
+  start-aligned like narrow Web screens, and scroll sideways inside their own region when too wide.
+  Numbered environments render without numbering, `\tag{n}` shows as a trailing (n), and TeX the app
+  renderer does not support (for example `\ce` or `CD`) falls back to its original source text.
 - `Current`: Home displays categories in a horizontal row below the feed sorts. Category pills
   filter the existing stream in place, with a highlighted selection and an All categories action.
   The toolbar's layout button switches between card and list in one tap; its glyph, tooltip and
@@ -395,12 +423,14 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   band. Categories retain separate 44-pixel targets and a horizontal rail; long metadata moves the
   rail onto a new line rather than reducing text size. Dividers do not add a blank footer. Question,
   moment and article labels are localized, and enlarged text allows the title/excerpt to grow.
-  Home's unfiltered stream, in both list and card mode, folds pinned topics into one initially
+  Home's unfiltered stream and latest-reply category filter (in both list and card mode), and the
+  standalone category page (card mode), fold pinned topics into one initially
   collapsed announcement-style line: pin mark, "Pinned" badge, the first pinned title and, with
   several pins, their count. A single pin opens directly; several unfold into one-line titles led by
   a small author avatar (with unread dot and relative time) inside the same strip, each opening its
-  topic. At large text the badge and time yield to the title. Category streams and Following retain
-  the server's ordering.
+  topic. At large text the badge and time yield to the title. Other category sorts and Following
+  retain the server's ordering without a pinned strip. Only topics returned for the selected
+  category are collected; pin weights remain global.
   Expanding pins neither reloads the stream nor changes its pagination cursor.
 - `Current`: Home sort, Campus section and notification filter rails share a scrollable tab bar.
   The page-swipe recognizer feeds the shared tab controller's live drag offset, so the selected
@@ -668,7 +698,11 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   thresholds, keyboard overlays and lifecycle behavior still require device validation.
 - `Current`: the authenticated Flutter shell keeps one chat/notification/unread event connection only
   while foregrounded. The server sends an immediate resync instruction and owner-scoped change hints;
-  the app reloads actual messages, notification lists and unread badges through REST. Reconnects and
+  the app reloads actual messages, notification lists and unread badges through REST.
+  Notification settings include account-synced badge categories (replies, mentions, likes, following,
+  system), defaulting to all and allowing none, independently of number/dot style and push consent.
+  Directly mentioned replies belong to mentions. Filtering changes navigation notification counts only;
+  notification lists, read state and private-message badges retain their semantics. Reconnects and
   resumed sessions reconcile again, and a failed or unsupported stream uses foreground polling until
   delivery recovers. Account changes cancel the previous connection and discard stale unread responses.
   Background push delivery is not provided by this stream.
@@ -862,7 +896,7 @@ change. The header keeps a small outer margin for its primary action.
   tinted with a check. As in Web's quick composer, moments and questions take one category and the
   menu closes on pick; articles take up to three with the menu staying open and a count. The row
   lists the picks as small pills.
-  Publishing identity and the bot-reply switch follow. Save draft is an app-bar icon in both steps.
+  Publishing identity and the bot-reply switch follow. Save draft is an app-bar icon in both steps: the ReIcon floppy disk, which does not read as the bookmark used for saving to favourites.
 - `Current`: an article preview with two or more body images adds an image-order card above the
   settings: numbered thumbnails in reading order that long-press dragging reorders. The move swaps
   which image fills each existing slot, leaves the text untouched, refreshes the preview at once and
@@ -1361,7 +1395,8 @@ retain separate identities and detail links. Identity text wraps with enlarged t
   warning directing the user to email settings for retry or an address change.
   They do not become the ordinary “check your inbox” confirmation. A created
   account whose automatic sign-in failed instead asks the user to sign in without
-  registering again; public occupied-account failures remain generic.
+  registering again. An occupied username or email shows that field's reason;
+  creation failures that are not occupancy stay generic.
 
 - `Current`: successful password registration accepts its newly issued forum session through the
   same cache cleanup, secure-storage commit and provider invalidation used for sign-in. It restores
@@ -1383,9 +1418,11 @@ cannot restore the old challenge. Selecting the same form preserves an active TO
 - `Current`: the restricted email field accepts either a prefix or a full address at a published
   domain, matching domains without case sensitivity. A full address selects its own domain instead
   of appending another suffix; malformed or unlisted addresses stay on the form with a localized
-  error. Registration API failures use the shared server-message catalog, including daily quotas
-  and retry-login instructions. Occupied usernames/emails and creation failures retain the same
-  generic registration error, preserving the server's account-enumeration boundary.
+  error. Registration API failures use the shared server-message catalog, including daily quotas,
+  retry-login instructions, occupied usernames, and occupied emails. An occupied username is shown
+  on the username field and an occupied email on the email field. Creation failures that are not
+  occupancy keep the generic registration error. Login and password recovery keep their uniform
+  responses.
 - `Current`: native password registration submits the current resolved UI language (`zh`, `en`,
   `ja` or `de`) as the account's initial locale, including after a language change on the same form.
   Following the system uses the existing supported-language resolution and Chinese fallback.
@@ -1499,7 +1536,7 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
   without profile privacy keep every stream public. See
   [profile visibility](identity-and-access.md#profile-visibility).
 
-- `Current`: visit statistics run automatically for guests and signed-in users in official Android/iOS
+- `Current`: visit statistics run automatically for guests and signed-in users in official Android/iOS/HarmonyOS
   release builds against `https://f.yourtj.de`, with no settings switch or consent preference. Fresh
   installations and upgrades use the same policy, regardless of any legacy saved analytics choice.
   Page views go to the existing first-party Umami website. Debug/profile,
@@ -1537,6 +1574,7 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
   Anonymous replies and older servers without author enrichment use an unlinked neutral avatar.
   Bookmark replies and activity URLs with a post number open that floor. Each profile stream keeps
   its own scroll position when switching between different row heights.
+  Mixed bookmark identity and pagination follow the [forum collection rules](forum.md#feed-and-reading).
 
 - `Current`: avatar and cover uploads open a native drag/pinch crop preview with an accessible
   zoom slider and reset action. Avatars export at 300×300; covers at 1600×320 with the central
@@ -1733,6 +1771,20 @@ The approved permission/privacy/failure boundaries for optional analytics are re
   files are removed after sharing. The browser's cookies/storage/cache are cleared on exit.
 
 ## Distribution and updates
+
+- `Partial`: native HarmonyOS uses a Flutter OH HAP with ArkTS system bridges and service cards,
+  preserving the shared Flutter UI. ARM64 Release and x64 Debug artifacts are built and checked
+  for packaged ABI and ELF compatibility. AppGallery public distribution, signed device acceptance,
+  Passkey, complete card/visual acceptance and configured real push delivery remain incomplete.
+  HarmonyOS preview readiness uses its own artifact and does not inherit Android readiness.
+  See [native HarmonyOS development](../development/mobile-harmonyos.md) for tools and checks.
+
+- `Current`: non-preview HarmonyOS builds expose the existing Check for updates action. It opens
+  the persistent AppTest group through the system external-link handler. AppTest owns test-version
+  installation and automatic updates when the user enables them; startup/resume never opens it
+  automatically. A failed handoff shows an error and can be retried. Android/iOS release history is
+  unchanged; HarmonyOS does not query their release catalogs or claim an unavailable test update is
+  the latest version. See [HarmonyOS distribution and update requirements](../operations/mobile-releases.md#群组分发与更新).
 
 - `Current`: each dev merge automatically builds Web and native developer versions from the same SHA.
   Mobile builds show `DEV <YYYYMMDDNNNN> · <short SHA>`, connect to dev.yourtj.de and use isolated
@@ -2186,10 +2238,27 @@ acceptance; simulator compilation does not establish those results.
 - `Current`: ordinary writing and schedule plans commit to a dedicated encrypted transaction store.
   Legacy schedules without a known site are held for explicit recovery into a confirmed identity;
   they are never automatically adopted by a matching numeric ID on another site.
+- `Current`: avatars share fresh media bytes across pages and app restarts when the server permits
+  caching. A matching decoded avatar is visible on the first frame after navigation; expiry or memory
+  eviction uses the normal loader. Clearing media, signing out or changing the account or site
+  invalidates the decoded scope. Changing the display language preserves public media reuse.
+  Uploaded public avatars follow the
+  [five-minute reuse boundary](forum.md#public-avatar-caching).
+- `Partial`: iOS device acceptance for cross-page avatar reuse, cold start and weak networks remains
+  unverified; widget regressions cover the fresh first frame and expiry path.
 - `Partial`: offline coverage is bounded reading recovery for home/topic/chat plus the existing campus
   allowlist. Search, notification, Wiki and course pages do not gain a blanket disk cache. The media
   upload queue is not a durable offline-send service. See the authoritative
   [storage boundaries and limits](../architecture/mobile-state-and-cache.md#cache-policy).
+
+The app restores a saved site theme at launch when following the site theme is enabled. A successful
+response disabling the site theme returns the app to its built-in theme and removes the saved theme.
+The default Home tab uses its latest cached result for offline cold start.
+
+The official sticker catalog can open from a forum cache snapshot for the same site. It checks for
+updates after five minutes and can show the last catalog for up to 24 hours while checking. Refreshes
+update the picker and autocomplete. Clearing forum storage removes the saved catalog and in-memory
+forum previews. External link confirmation exemptions still come from the server during each launch.
 
 ## Profile decoration settings
 

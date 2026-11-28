@@ -29,7 +29,12 @@ gzip = true
 trusted_proxies = {{TRUSTED_PROXIES}}
 
 [jwtopt]
-validTime = 604800
+# 单次签发/续期后的空闲有效期（秒，默认 30 天）
+validTime = 2592000
+# 滑动续期节流间隔（秒，默认 24 小时；活跃会话每天最多续签一次）
+refreshInterval = 86400
+# 单个登录会话的绝对最长生存期（秒，默认 180 天；0 表示不设绝对上限）
+maxSessionLifetime = 15552000
 
 # WebAuthn passkeys（论坛即 relying party）。身份值全部是公开值：论坛会把它们
 # 从 /.well-known/apple-app-site-association 与 /.well-known/assetlinks.json
@@ -45,12 +50,13 @@ apple_team_id = {{PASSKEY_APPLE_TEAM_ID}}
 ios_bundle_id = {{PASSKEY_IOS_BUNDLE_ID}}
 android_package_name = {{PASSKEY_ANDROID_PACKAGE_NAME}}
 android_sha256_cert_fingerprints = {{PASSKEY_ANDROID_SHA256_CERT_FINGERPRINTS}}
+harmony_app_identifier = {{PASSKEY_HARMONY_APP_IDENTIFIER}}
 
 [db]
 migration = "on"
-backupSqlite = true
+backupSqlite = {{DB_BACKUP_SQLITE}}
 backupDir = "./storage/databasebackup/"
-keep = 7
+keep = {{DB_BACKUP_KEEP}}
 spec = "0 3 * * *"
 
 [db.default]
@@ -99,6 +105,10 @@ environment = {{APNS_ENVIRONMENT}}
 [push.fcm]
 credentials_path = {{FCM_CREDENTIALS_PATH}}
 project_id = {{FCM_PROJECT_ID}}
+
+# HarmonyOS Push Kit：未接入服务账号时保持关闭。
+[push.huawei]
+credentials_path = ""
 
 [push.jpush]
 app_key = {{JPUSH_APP_KEY}}

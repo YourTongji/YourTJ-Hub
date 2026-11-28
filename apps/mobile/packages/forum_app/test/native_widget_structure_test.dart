@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -11,16 +12,31 @@ String read(String path) => normalizeLineEndings(File(path).readAsStringSync());
 String widgetSource(String name) =>
     read('android/app/src/main/kotlin/tj/yourtj/forum_app/widget/$name');
 
-String readAllWidgets() =>
-    [
-      'ScheduleGlanceWidget.kt',
-      'ScheduleWidgetCommon.kt',
-      'NextClassWidget.kt',
-      'TodayScheduleWidget.kt',
-      'CourseTimelineWidget.kt',
-    ].map(widgetSource).join();
+String readAllWidgets() => [
+  'ScheduleGlanceWidget.kt',
+  'ScheduleWidgetCommon.kt',
+  'NextClassWidget.kt',
+  'TodayScheduleWidget.kt',
+  'CourseTimelineWidget.kt',
+].map(widgetSource).join();
 
 void main() {
+  test('Harmony cards allow launcher resize between supported dimensions', () {
+    final profile =
+        jsonDecode(
+              read(
+                'ohos/entry/src/main/resources/base/profile/schedule_forms.json',
+              ),
+            )
+            as Map<String, dynamic>;
+    final forms = (profile['forms'] as List).cast<Map<String, dynamic>>();
+    expect(forms, hasLength(3));
+    for (final form in forms) {
+      expect(form['resizable'], isTrue, reason: form['name'] as String);
+      expect((form['supportDimensions'] as List).length, greaterThan(1));
+    }
+  });
+
   test('Kotlin source matching accepts Windows line endings', () {
     const windowsSource = '@Composable\r\nprivate fun TimelineHeader()\r\n';
     expect(
@@ -100,35 +116,38 @@ void main() {
     expect(timeline, contains('class ToggleCourseTimelineDayAction'));
   });
 
-  test('Android large schedule has two independent equal-width collections', () {
-    final source = widgetSource('TodayScheduleWidget.kt');
-    final large = source.substring(
-      source.indexOf('private fun LargeSchedule'),
-      source.indexOf('private fun LargeDayColumn'),
-    );
-    final dayColumn = source.substring(
-      source.indexOf('private fun LargeDayColumn'),
-      source.indexOf('private fun Divider'),
-    );
+  test(
+    'Android large schedule has two independent equal-width collections',
+    () {
+      final source = widgetSource('TodayScheduleWidget.kt');
+      final large = source.substring(
+        source.indexOf('private fun LargeSchedule'),
+        source.indexOf('private fun LargeDayColumn'),
+      );
+      final dayColumn = source.substring(
+        source.indexOf('private fun LargeDayColumn'),
+        source.indexOf('private fun Divider'),
+      );
 
-    expect(source, isNot(contains('(LocalSize.current.width -')));
-    expect(large, contains(RegExp(r'LargeDayColumn\(\s*"今天"')));
-    expect(large, contains(RegExp(r'LargeDayColumn\(\s*"明天"')));
-    expect(dayColumn, contains('LazyColumn'));
-    expect(dayColumn, contains('items = day.courses'));
-    expect(
-      dayColumn,
-      contains('itemId = { course -> course.id.hashCode().toLong() }'),
-    );
-    expect(large, contains('defaultWeight()'));
-    expect(large, contains('fillMaxHeight()'));
-    expect(large, contains('Divider('));
-    expect(dayColumn, contains('contentDescription = description'));
-    expect(dayColumn, isNot(contains('CoursePairRow')));
-    expect(dayColumn, isNot(contains('items(itemCount)')));
-    expect(dayColumn, isNot(contains('take(2)')));
-    expect(dayColumn, isNot(contains('Remaining(')));
-  });
+      expect(source, isNot(contains('(LocalSize.current.width -')));
+      expect(large, contains(RegExp(r'LargeDayColumn\(\s*"今天"')));
+      expect(large, contains(RegExp(r'LargeDayColumn\(\s*"明天"')));
+      expect(dayColumn, contains('LazyColumn'));
+      expect(dayColumn, contains('items = day.courses'));
+      expect(
+        dayColumn,
+        contains('itemId = { course -> course.id.hashCode().toLong() }'),
+      );
+      expect(large, contains('defaultWeight()'));
+      expect(large, contains('fillMaxHeight()'));
+      expect(large, contains('Divider('));
+      expect(dayColumn, contains('contentDescription = description'));
+      expect(dayColumn, isNot(contains('CoursePairRow')));
+      expect(dayColumn, isNot(contains('items(itemCount)')));
+      expect(dayColumn, isNot(contains('take(2)')));
+      expect(dayColumn, isNot(contains('Remaining(')));
+    },
+  );
 
   test(
     'Android 12 widget picker scales the full-canvas preview within host bounds',
@@ -317,7 +336,9 @@ void main() {
     expect(source, contains('generatedAt?.let(::updatedText)'));
     expect(source, contains('distanceText('));
     expect(data, contains('fun nextUpdateAt('));
-    expect(source, contains('HomeWidgetScheduler.schedule('));
+    // The receiver advances the bridge's stored schedule; it never replaces
+    // it (see 'Android receivers never clobber the bridge update schedule').
+    expect(source, contains('HomeWidgetScheduler.pruneAndArmNext('));
   });
 
   test('NextClass picker shares one full-canvas image across preview APIs', () {
@@ -441,6 +462,84 @@ void main() {
     );
   });
 
+  test('Android all three receivers share the projection update schedule', () {
+    final bridge = read('lib/src/campus_widget/schedule_widget_bridge.dart');
+    final schedule = bridge.substring(
+      bridge.indexOf('final times = projection.updateTimesAfter'),
+      bridge.indexOf('await _reload();'),
+    );
+
+    expect(schedule, contains('HomeWidget.scheduleWidgetUpdates('));
+    for (final receiver in [
+      '_nextReceiver',
+      '_todayReceiver',
+      '_timelineReceiver',
+    ]) {
+      expect(schedule, contains('qualifiedAndroidName: $receiver'));
+    }
+  });
+
+  test('Android clear cancels every receiver that _write schedules', () {
+    final bridge = read('lib/src/campus_widget/schedule_widget_bridge.dart');
+    final clearStart = bridge.indexOf('Future<void> _clear(String state)');
+    expect(clearStart, isNonNegative);
+    final cancel = bridge.substring(
+      clearStart,
+      bridge.indexOf('await _reload();', clearStart),
+    );
+
+    expect(cancel, contains('HomeWidget.cancelScheduledWidgetUpdates('));
+    for (final receiver in [
+      '_nextReceiver',
+      '_todayReceiver',
+      '_timelineReceiver',
+    ]) {
+      expect(cancel, contains('qualifiedAndroidName: $receiver'));
+    }
+  });
+
+  test('Android receivers never clobber the bridge update schedule', () {
+    // HomeWidgetScheduler.schedule replaces the whole stored table. No
+    // schedule receiver may call it: the bridge owns the full table
+    // (including the +1ms stale switch), and the base receiver already
+    // advances it via pruneAndArmNext on onEnabled. Receivers only re-arm
+    // the stored table on system-driven updates (e.g. reboot).
+    for (final name in ['CourseTimelineWidget.kt', 'NextClassWidget.kt']) {
+      final source = widgetSource(name);
+      final receiver = source.substring(
+        source.indexOf(RegExp(r'class \w+WidgetReceiver')),
+      );
+      expect(receiver, isNot(contains('HomeWidgetScheduler.schedule(')));
+      expect(receiver, isNot(contains('nextShanghaiMidnight')));
+      expect(
+        receiver,
+        contains('HomeWidgetScheduler.pruneAndArmNext('),
+        reason: name,
+      );
+      expect(
+        receiver,
+        contains('HomeWidgetPlugin.TRIGGERED_FROM_HOME_WIDGET'),
+        reason: name,
+      );
+    }
+    // The timeline has no countdown: its receiver must not merge extra times.
+    final timeline = widgetSource('CourseTimelineWidget.kt');
+    final timelineReceiver = timeline.substring(
+      timeline.indexOf('class CourseTimelineWidgetReceiver'),
+    );
+    expect(timelineReceiver, isNot(contains('ScheduleProjection.parse')));
+    expect(timelineReceiver, isNot(contains('mergeAndArmNext')));
+    // NextClass shows a countdown whose display changes between course
+    // boundaries; it merges those boundaries non-destructively so the alarm
+    // chain keeps walking without dropping the bridge's stale switch.
+    final nextClass = widgetSource('NextClassWidget.kt');
+    final nextReceiver = nextClass.substring(
+      nextClass.indexOf('class NextClassWidgetReceiver'),
+    );
+    expect(nextReceiver, contains('projection.nextUpdateAt('));
+    expect(nextReceiver, contains('HomeWidgetScheduler.mergeAndArmNext('));
+  });
+
   test('iOS WidgetKit target, App Group and timeline are fully configured', () {
     final project = read('ios/Runner.xcodeproj/project.pbxproj');
     final source =
@@ -473,7 +572,8 @@ void main() {
     expect(source, contains('Asia/Shanghai'));
     expect(source, contains('emptyStateKey'));
     expect(source, contains('safeText'));
-    expect(source, contains('projection.days'));
+    expect(source, contains('projection.day(on: date, at: entry.date)'));
+    expect(source, isNot(contains('projection.days')));
     expect(source, contains('LargeDayColumn'));
     expect(source, contains('今天'));
     expect(source, contains('明天'));

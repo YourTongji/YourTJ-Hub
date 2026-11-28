@@ -6,7 +6,7 @@
 >
 > Owner: Platform maintainers
 >
-> Last verified: 2026-10-13
+> Last verified: 2026-11-26
 
 ## Deployment shape
 
@@ -40,6 +40,25 @@
   - `main` — production, `/opt/yourtj/main`
   - `dev` — test line, `/opt/yourtj/dev`
   - DB sync is one-way: dev gets a consistent snapshot of main on each deploy (below).
+
+### Single serving process check
+
+`Current`: one `main` process serves the production database and one `dev` process serves the
+development database. Their separate database names and storage directories are environment isolation,
+not a multi-replica deployment. The host reverse proxy has one upstream for each environment.
+
+After a deployment, inspect `docker compose ps main dev` in the deployment directory and the
+corresponding reverse-proxy upstreams. Each environment must have exactly one serving container and
+one upstream. Also account for manually started `serve` processes or other Compose projects before
+moving an instance to another host: this Compose inventory cannot detect them. Stop the previous
+serving process before routing traffic to its replacement. The application has no distributed
+singleton lock that would reject a second serving process automatically.
+
+Sharing PostgreSQL or S3 does not change this boundary. SSE fan-out, process-local caches, in-memory
+events and scheduled jobs require separate coordination before replicas can be supported; the
+`task_queue` lease only protects tasks using that queue. The current deployment uses the existing
+single-process recovery procedure. Any multi-process design needs measured workload evidence and
+verification of cross-process invalidation, job ownership, file access and rollback behavior.
 
 ### 服务器时区：必须无夏令时
 
@@ -104,7 +123,7 @@ is a retry condition. No token, message body or notification preview is logged b
 | --- | --- | --- |
 | `/assets/*`（Vite 构建，文件名含内容哈希） | `public, max-age=31536000, immutable`（`AssetsCache`） | 字节变更必然换 URL，二次访问零重验证 |
 | `/static/*`（内嵌静态文件） | `public, max-age=18144000`（`BrowserCache`） | 长公共缓存 |
-| `/file/img/*`（用户/版面图片） | `no-store`；受限预览与拒绝响应为 `private, no-store` | 每次请求重新校验引用权限，原图与变体一致 |
+| `/file/img/*`（用户/版面图片） | 公开图按分级 `public, max-age=86400`（头像/官方贴纸/市场）或 `public, max-age=300`（其他公开图），并带强 `ETag`；受限预览与拒绝响应为 `private, no-store` / `no-store`，无 `ETag` | 授权先于缓存头与 `304`；撤下后缓存副本按上述窗口失效 |
 | `/sw.js` | `no-cache` | Service Worker 更新必须及时可见 |
 | `/manifest.webmanifest` | `public, max-age=3600` | PWA manifest 短缓存 |
 | `/`（SSR HTML）与 `/api/*` | 路由自控（多为 `no-store`/无缓存头） | 登录态与动态内容，禁止代理层长缓存 |
@@ -256,9 +275,18 @@ webhook_secret = ""         # 兼容旧配置的明文密钥；推荐改用管�
     .config.sha256
     storage/
   snapshots/
-    main/pg-*.sql         # pre-deploy pg_dump backups (keep 7) — PostgreSQL 部署
+    main/pg-*.sql.gz      # pre-deploy gzipped pg_dump backups (0600, keep 7) — PostgreSQL 部署
+  backup/
+    r2.env                # Cloudflare R2 异地备份与加密口令（0600，仅宿主机维护，不入库）
+    pgbackrest/           # pgBackRest 配置（0600，挂载给 yourtj-postgres 做连续 WAL 归档与 PITR）
 
-Dev 同步成功后，`snapshots/dev-prev` 仅保留最近 5 个时间戳组的同步前数据库副本；同组 `sqlite`/`file` 一起保留。同步失败不清理旧快照，未知命名文件和符号链接不参与清理。此策略不改变在线库或其他备份目录，首次成功同步也会清理历史遗留的较旧组。
+应用按 `[db]` 的 `backupSqlite`、`backupDir` 和 `keep` 做 SQLite 日备份。`main` 渲染为 `backupSqlite = true`、`keep = 3`（保留本地 `file.db` 兜底）；`dev` 渲染为 `backupSqlite = false`、`keep = 1`（dev 每次部署均从 main 覆盖同步，无需重复本地备份）。这和 `backup-db.sh` 部署前 `pg_dump` 的 7 份保留各自独立。
+
+`sync-db-from-main.sh` 把 main 的数据库同步到 dev。同步前不复制旧 dev 库，也不写入 `snapshots/dev-prev`。同步范围、校验，以及停止 dev 服务的时机保持不变。
+
+dev 部署工作流从 `main` 检出渲染这份配置，并安装 `sync-db-from-main.sh`。这两处改动进入该检出后，随后的 dev 部署才会用到它们。生产部署同样从 `main` 检出渲染配置。
+
+生产主库的连续 WAL 归档、PITR 与 Cloudflare R2 加密异地容灾见 [Database backup, WAL archiving & disaster recovery](backup-and-recovery.md)。
 
 ## Branch model & CI/CD
 
@@ -299,9 +327,10 @@ Dev 同步成功后，`snapshots/dev-prev` 仅保留最近 5 个时间戳组的�
   `backup-db.sh` / `sync-db-from-main.sh`); keep it in the scp/install list whenever deploying
   script updates.
   Both deploys install `feed-privacy.py` and `feed-raw-tables.json` — `backup-db.sh` hard-depends
-  on that pair to scrub feed observations. Dev additionally uploads `snapshot-db.sh`, and both
-  upload `rotate-agent-epoch.py`, so copied Agent credentials are disabled and previous-dev
-  snapshots remain usable without preinstalled helpers. The trusted
+  on that pair to scrub feed observations. Both upload `rotate-agent-epoch.py`, so copied Agent
+  credentials are disabled without preinstalled helpers. Dev also uploads `snapshot-db.sh` for a
+  manual SQLite snapshot. `sync-db-from-main.sh` copies the live databases and leaves that helper
+  unused. The trusted
   `main` checkout must contain this complete script bundle before the dev workflow uses it.
   Changes to `deploy-dev.yml` select backend/frontend checks and a dev deployment, so workflow
   repairs are exercised after merge even when application source is unchanged.
@@ -313,7 +342,7 @@ Deploy/apply/drift workflows 的 job 声明对应 `environment:`，自动获得�
 
 | Secret | Environments | 用途 |
 |---|---|---|
-| `VM_HOST` / `VM_USER` / `VM_SSH_KEY` / `VM_SSH_PORT` | both | SSH 到部署机（当前同一台 43.108.84.213） |
+| `VM_HOST` / `VM_USER` / `VM_SSH_KEY` / `VM_SSH_PORT` | both | SSH 到部署机（从运维密库或云控制台读取，不在公开文档记录源站 IP） |
 | `PG_DSN` | both | `[db.default].url`（key=value 或 URL DSN；main=your**tj_main**，dev=your**tj_dev**；含库密码，勿外泄） |
 | `SIGNING_KEY` | both | `[app].signingKey`（**必须与现网一致**；轮换即全线登出 + TOTP/重置链接失效） |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | both（可选） | `[webpush]` VAPID 密钥对（生成：`yourtj-hub webpush-keys`，见下方 Config & run）；为空 = Web Push 通道关闭；**dev 保持空**（快照同步的订阅/任务行绝不外发推送） |
@@ -611,11 +640,16 @@ instance:
 
 - `backup-db.sh` / `sync-db-from-main.sh` auto-detect the main-db mode from each instance's
   `config.toml`:
-  - SQLite: use the SQLite `.backup` API (unchanged legacy path).
-  - PostgreSQL: `backup-db.sh` runs `pg_dump` into `snapshots/<instance>/pg-<db>-<ts>.sql`;
+  - SQLite: use the SQLite `.backup` API (unchanged legacy path, mode `0600`).
+  - PostgreSQL: `backup-db.sh` runs `pg_dump | gzip` into `snapshots/<instance>/pg-<db>-<ts>.sql.gz`
+    (mode `0600`, verified with `gzip -t`);
     `sync-db-from-main.sh` drops/recreates `yourtj_dev` and pipes
-    `pg_dump -d yourtj_main | psql -d yourtj_dev` (dev is a clean one-way snapshot of main).
-  - PostgreSQL mode also snapshots dev's existing `file.db` and copies main's `file.db` to dev, because `[db.file]` remains SQLite even when the main database is PostgreSQL.
+    `pg_dump -d yourtj_main | psql -v ON_ERROR_STOP=1 -d yourtj_dev` (`set -euo pipefail`, dev is a
+    clean one-way snapshot of main).
+  - For continuous WAL archiving, PITR, and offsite encrypted backups of both PostgreSQL and
+    `file.db`/keys to Cloudflare R2, use `backup-r2.sh` and see
+    [backup-and-recovery.md](backup-and-recovery.md).
+  - PostgreSQL mode copies main's `file.db` to dev, because `[db.file]` remains SQLite even when the main database is PostgreSQL.
 - Manual equivalent inside the postgres container:
   ```bash
   docker compose exec postgres sh -c \
@@ -923,7 +957,7 @@ end = "2026-01-18"
 
 ## 服务器迁移 runbook（旧机 → 新机）
 
-旧生产服务器（20.205.27.178, 1Panel）迁移到新机（43.108.84.213, Docker Compose + GHCR）的完整步骤。
+旧生产服务器（1Panel）迁移到新机（Docker Compose + GHCR）的完整步骤。
 **原则：signingKey 必须原样复制，绝不重新生成**（否则全部会话 / TOTP / 重置链接失效，fail-closed）。
 
 ### 0. 前置
@@ -936,12 +970,12 @@ end = "2026-01-18"
   1Panel 承担（自管 nginx 容器已移除, 不再有 :80 与 openresty 冲突的问题）。
 - **GHCR 包可见性**：首次 build-image 推送后，GitHub Packages → `yourtj-hub` → Settings →
   Change visibility → **Public**（默认 private，服务器匿名 pull 会 401）。
-- 备份密钥：`~/Documents/YourTJ_Korean.pem`（新机 SSH PEM）。
+- 备份 SSH 私钥妥善保存在运维本地受限路径（如 `<ssh-key.pem>`，不写入公开文档）。
 
 ### 1. 新机初始化
 
 ```bash
-ssh -i ~/Documents/YourTJ_Korean.pem root@43.108.84.213
+ssh -i <ssh-key.pem> root@<new-host>
 mkdir -p /opt/yourtj && cd /opt/yourtj
 # 从仓库拷贝 deploy/ 目录后:
 sudo bash deploy/scripts/init-server.sh https://f.yourtj.de https://dev.yourtj.de
@@ -966,8 +1000,8 @@ docker compose exec -T postgres sh -c 'pg_dump -U yourtj -d yourtj_main' > /tmp/
 docker compose exec -T postgres sh -c 'pg_dump -U yourtj -d yourtj_dev' > /tmp/yourtj_dev.sql
 
 # 旧机 → 新机: 直传
-scp -i ~/Documents/YourTJ_Korean.pem /tmp/yourtj_main.sql /tmp/yourtj_dev.sql \
-  root@43.108.84.213:/tmp/
+scp -i <ssh-key.pem> /tmp/yourtj_main.sql /tmp/yourtj_dev.sql \
+  root@<new-host>:/tmp/
 
 # 新机: 导入(在 postgres 容器内)
 docker compose exec -T postgres sh -c 'psql -U yourtj -d yourtj_main' < /tmp/yourtj_main.sql
@@ -983,11 +1017,11 @@ docker compose exec -T postgres sh -c 'psql -U yourtj -d yourtj_dev' < /tmp/your
 sqlite3 /opt/yourtj/main/storage/database/file.db ".backup '/tmp/main-file.db'"
 sqlite3 /opt/yourtj/dev/storage/database/file.db ".backup '/tmp/dev-file.db'"
 # 或直接复用旧机已有的 backup-db.sh(它已做一致性快照):
-#   /opt/yourtj/scripts/backup-db.sh main && scp ... root@<旧机>:/opt/yourtj/snapshots/main/file-*.db /tmp/main-file.db
+#   /opt/yourtj/scripts/backup-db.sh main && scp ... root@<old-host>:/opt/yourtj/snapshots/main/file-*.db /tmp/main-file.db
 
 # 旧机 → 新机
-scp -i ~/Documents/YourTJ_Korean.pem /tmp/main-file.db /tmp/dev-file.db \
-  root@43.108.84.213:/tmp/
+scp -i <ssh-key.pem> /tmp/main-file.db /tmp/dev-file.db \
+  root@<new-host>:/tmp/
 
 # 新机: 安装 + 属主必须是容器内 app uid(1000), 否则附件写入报权限错误
 install -m 0664 /tmp/main-file.db /opt/yourtj/main/storage/database/file.db
@@ -1002,8 +1036,8 @@ OIDC 设置（含 signing_key_file PEM）、一系统同步 Cookie 密文等，�
 
 ```bash
 # 旧机: 完整拷贝两个 config.toml 与 OIDC 密钥文件
-scp -i ~/Documents/YourTJ_Korean.pem root@<旧机>:/opt/yourtj/main/config.toml /tmp/main-config.toml
-scp -i ~/Documents/YourTJ_Korean.pem root@<旧机>:/opt/yourtj/dev/config.toml /tmp/dev-config.toml
+scp -i <ssh-key.pem> root@<old-host>:/opt/yourtj/main/config.toml /tmp/main-config.toml
+scp -i <ssh-key.pem> root@<old-host>:/opt/yourtj/dev/config.toml /tmp/dev-config.toml
 # 若 [oidc] signing_key_file 启用, 一并拷贝对应 PEM
 
 # 新机: 用旧配置覆盖, 然后 reconcile 以下部署相关键:
@@ -1011,8 +1045,8 @@ scp -i ~/Documents/YourTJ_Korean.pem root@<旧机>:/opt/yourtj/dev/config.toml /
 #   - [server] trusted_proxies: 1Panel 本机回源 → ["127.0.0.1", "::1"]
 #   - [meilisearch] masterkey: 与 /opt/yourtj/.env 的 MEILI_MASTER_KEY 一致
 #   - [server] url: 保持 https://f.yourtj.de / https://dev.yourtj.de
-install -m 0644 /tmp/main-config.toml /opt/yourtj/main/config.toml
-install -m 0644 /tmp/dev-config.toml /opt/yourtj/dev/config.toml
+install -m 0640 /tmp/main-config.toml /opt/yourtj/main/config.toml
+install -m 0640 /tmp/dev-config.toml /opt/yourtj/dev/config.toml
 ```
 
 ### 4. 首次部署 + 健康检查
@@ -1035,8 +1069,8 @@ curl -fsS -H "Host: f.yourtj.de" http://127.0.0.1/ | head -5   # 经 1Panel 反�
 1. **Cloudflare SSL/TLS 模式**：新旧机均由 1Panel 反代终止 TLS（保持与旧机一致的
    模式，如 Full (strict)：Cloudflare → origin 走 HTTPS:443）。论坛容器只监听
    127.0.0.1 回源端口，不直接暴露 80/443。
-2. **DNS**：`f.yourtj.de` / `dev.yourtj.de` 的 A 记录从旧机 IP（20.205.27.178）
-   改为新机 IP（43.108.84.213）。
+2. **DNS**：`f.yourtj.de` / `dev.yourtj.de` 的 A 记录从 `<old-host>`
+   改为 `<new-host>`。
 3. 等 TTL 过后从外网验证 `https://f.yourtj.de` 与 `https://dev.yourtj.de` 可达、
    登录/发帖/附件/搜索 spot-check。
 4. **观察期（≥7 天）内旧机保持运行**；确认稳定后退役旧机（`docker compose down`，保留数据快照）。
@@ -1100,8 +1134,11 @@ Password and Web social login remain separate from that switch.
 
 `Partial`: passkeys ship disabled on both instances until each one has verified domain association
 and production app signing identities. The forum itself is the WebAuthn relying party; it serves
-Apple's `/.well-known/apple-app-site-association` and Android's `/.well-known/assetlinks.json` from
-the configured values. Keep the RP ID and each HTTPS web origin within the instance hostname
+Apple's `/.well-known/apple-app-site-association`, Android's `/.well-known/assetlinks.json`, and
+HarmonyOS `/.well-known/applinking.json` from the configured values. HarmonyOS association is opt-in
+through `passkeys.harmony_app_identifier`; an empty value returns 404. Use the signed application's
+`app-identifier`, not its bundle name or an Android signing fingerprint. See
+[native HarmonyOS setup](../development/mobile-harmonyos.md#外部接入边界) for the AGC/domain verification requirements. Keep the RP ID and each HTTPS web origin within the instance hostname
 boundary. Main and dev use separate RP IDs/origins so their credentials remain isolated.
 
 Configure an instance in its `deploy/instances/<env>.json` entry, under `passkeys`. The renderer
@@ -1277,6 +1314,13 @@ owner to sign in through the known site address and explicitly resend from email
 delivered messages are not rewritten. Activation validity still starts at issuance and expires after
 24 hours even if the queue or provider delayed delivery; requesting another message does not extend
 an old token. Do not edit tokens or user activation data to compensate for URL configuration.
+
+Activation tokens require the dedicated purpose-bound format described in the
+[activation-token boundary](../product/identity-and-access.md#activation-token-purpose-boundary).
+When enabling this format, previously issued and queued shared-key activation links
+become unusable. Queued legacy messages are not purged or re-signed and may still be
+delivered; direct affected owners to sign in at the known site and resend from
+email settings. Do not restore shared-key parsing as a compatibility workaround.
 
 `Partial`: the existing URL selection is not an origin-health or deliverability check. Operators must
 verify their own host/configuration; this content recovery does not introduce a new URL validator,

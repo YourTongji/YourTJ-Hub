@@ -6,7 +6,7 @@
 >
 > Owner: Platform maintainers, Security reviewer
 >
-> Last verified: 2026-10-19
+> Last verified: 2026-11-12
 
 ## Identity model
 
@@ -18,7 +18,8 @@
 - **Numeric ID is a hard constraint**: credit's `GetID()` parses sub with `strconv.ParseUint`. A UUID
   fails to parse and falls back to 0, making all users collide. The OIDC provider enforces this
   server-side (the `sub` claim is always the numeric `users.id`).
-- The forum JWT is only a **session credential** (HS256, self-signed, 7-day TTL, carries a `jti`); it
+- The forum JWT is only a **session credential** (HS256, self-signed, 30-day sliding idle TTL with
+  24-hour refresh throttling and a 180-day absolute session cap, carries a `jti`); it
   is not identity truth and is never issued to external OIDC clients — those receive opaque access
   tokens scoped to the built-in provider.
 ## Forum anonymous personas
@@ -147,6 +148,12 @@ credentials from account security after password reauthentication and TOTP when 
 sign-in requires user verification and issues the ordinary forum session; email/password recovery
 remains available. Device acceptance, including Android OEM credential-provider behavior, has not
 been completed.
+
+The mobile login page distinguishes a disabled or unsupported passkey option from a failed
+availability check. A failed server/device probe shows a localized retry hint; retrying checks only
+that option and does not disable password or other sign-in methods. Successful negative probes keep
+the passkey button hidden without an error. Retries are serialized and late results after leaving
+the page are ignored.
 
 On Android, Google, GitHub and Tongji use one RFC 8252 external-system-browser path. The app builds
 the authorization request itself with PKCE S256, independent `state` and `nonce`, and the provider
@@ -281,8 +288,11 @@ social counts and badges, and moderator access rules beyond today's public profi
   settings. It does not claim rejection or SMTP delivery. Session-creation failure
   instead returns `auth.register.retryLogin` without credentials, explaining that
   the account exists and sign-in can recover it. Neither outcome rolls back or
-  repeats registration; occupied/failed-create cases keep the generic public
-  failure. Pending sessions retain the existing write gates, and asynchronous
+  repeats registration. An occupied username returns `auth.username.exists`; an
+  occupied email, including a fresh pending email-change address, returns
+  `auth.email.exists`. When both are taken, the response is `auth.username.exists`.
+  Account-creation failures that are not occupancy stay `auth.register.failed`.
+  Pending sessions retain the existing write gates, and asynchronous
   delivery failure is not inferred from an accepted queue acknowledgement.
 - Activation-link recovery (`Current`): missing, invalid and genuinely expired
   links have separate localized explanations. Invalid signatures, unavailable
@@ -357,9 +367,18 @@ social counts and badges, and moderator access rules beyond today's public profi
   (normalized substring scan, block action with a dedicated `course.review.sensitiveBlocked`
   message for reviews). Built-in defaults ship with an empty banned list and a curated
   reserved/sensitive bank (see `docs/architecture/contracts-and-data.md`).
-- Session: forum JWT valid 7 days (GooseForum scale, tunable). Every session-scoped token carries a
-  `jti` that maps to a row in `user_sessions`; the auth middleware rejects tokens whose session row is
-  missing or expired, so revocation is immediate.
+- A temporary failure reading forum session or account data returns HTTP 503 on
+  the request authentication path without admitting the request. Mobile clients
+  keep credentials on this response. A 401 or stream invalidation for an older
+  token does not remove the newer stored token; writes are never replayed just
+  because an earlier token was rejected.
+- Session: forum JWT defaults to a 30-day sliding idle lifetime (`jwtopt.validTime`), renewed at
+  most once every 24 hours (`jwtopt.refreshInterval`) on authenticated activity and bounded by a
+  180-day absolute session cap (`jwtopt.maxSessionLifetime`, measured from `user_sessions.created_at`;
+  `0` disables the cap). Every session-scoped token carries a `jti` that maps to a row in
+  `user_sessions`; the auth middleware and SSE stream reject tokens whose session row is missing,
+  idle-expired, or past the absolute cap, so revocation is immediate. Expired rows are cleaned up
+  at startup and in the daily cron job.
 - Revocation: users can list sessions (IP masked, device/UA) in Settings → Security, revoke a single
   session, or sign out of all devices. "Sign out of all devices" also bumps `TokenVersion`, which
   invalidates every previously issued token as a second line of defense (this also invalidates OIDC
@@ -369,7 +388,17 @@ social counts and badges, and moderator access rules beyond today's public profi
 - Password reset (forgot/reset password): `Current`. The reset link is a short-lived
   signed JWT whose claims bind `userId + email + TokenVersion` at issue time; the reset
   endpoint re-checks all three against the live user row, so a link stops working the
-  moment the account is reset, recovered, or revoked (`TokenVersion` bumps). Both
+  moment the account is reset, recovered, or revoked (`TokenVersion` bumps). Reset links
+  are scoped to their purpose: they are signed with a dedicated derived key, carry the
+  `password-reset` audience, use HS256 with a required expiry, and parsing requires a
+  nonzero account ID and a nonempty email, so session, TOTP challenge and activation
+  tokens cannot reset a password and empty-email accounts cannot be recovered through
+  this path (they use the signed-in password setup or the administrator recovery flow
+  instead). Links issued with the previous unscoped format are rejected, including links
+  still queued for delivery: the upgrade neither rewrites nor purges the mail queue, so
+  a queued legacy link may still arrive but the reset endpoint refuses it, and requesting
+  a new recovery email is the path forward (no queue migration or signing-key rotation is
+  required for this change). Both
   `forgot-password` (token issuance) and `reset-password` (token confirmation) are
   IP-rate-limited; `forgot-password` additionally enforces captcha and a 24-hour
   email-change cooldown, and a link minted under a previous signing key cannot validate
@@ -430,6 +459,24 @@ social counts and badges, and moderator access rules beyond today's public profi
   and attachment bytes for moderator forensics via the audited `view-deleted-content` view;
   recovery-window, audit, and evidence-hold behavior remain governed by the corresponding domain
   services and operations documentation.
+
+### Activation-token purpose boundary
+
+`Current`: email activation uses its own HMAC-SHA256-derived signing key and the
+`email-activation` audience. The parser requires HS256, an expiration time, a
+nonzero account ID and a nonblank target email. Session, TOTP challenge,
+password-reset and moderation credentials cannot serve as email proof. The
+handler still matches the current or fresh nonempty staged address and applies
+the existing conditional update; verifying the current address cancels a staged
+switch. Activation does not issue a session, change passwords or remove freezes.
+
+Legacy shared-key activation links are rejected without a compatibility fallback,
+including links already delivered or queued before this token format was enabled.
+Owners must sign in through their known site address and explicitly request a new
+link from email settings. No signing-key rotation, configuration change or database
+migration is needed. The queue checks only signature-validated expiry: legacy
+links fail signature validation, retain the ordinary delivery/retry path and can
+still arrive as unusable links. There is no automatic queue purge or renewal.
 
 ### Account email content and recovery
 
@@ -532,7 +579,9 @@ URL configuration before asking owners to resend; see [deployment](../operations
 - `Partial`: external model execution/daily scheduling and Synergy Clarus/Holos processing depend on
   the operator's runner. The [runtime tutorial](../../examples/agent-runtime/README.md) supplies durable
   intake, daily keys and remote MCP configuration; live Synergy and production receivers need external
-  acceptance. OAuth/session/scopes for Agents remain `Planned`. The
+  acceptance. OAuth/session/scopes for Agents remain `Planned`. The discovery documents
+  `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource` are not
+  published. The MCP server card describes the existing static Bearer endpoint only. The
   [Agent runbook](../operations/agents.md) owns activation, limits, secrets and recovery.
 
 ## Credential transport & CSRF boundary
@@ -602,8 +651,9 @@ support.
 read structured failure codes and parameters even on non-2xx responses. Rate limits
 retain the server's retry duration (`Retry-After` takes precedence); messages use the
 current client locale. Unknown codes, non-JSON errors and raw server `message`/`result`
-text do not reveal internal/provider errors. This preserves the ordinary registration
-anti-enumeration response while allowing published validation and recovery guidance.
+text do not reveal internal/provider errors. Published validation, occupancy, and
+recovery guidance stay localized. Login and password recovery keep their uniform
+responses.
 
 ## Security notes
 
@@ -621,14 +671,14 @@ anti-enumeration response while allowing published validation and recovery guida
   unknown accounts run the same-cost PBKDF2 verification as real ones so response time does not
   reveal whether a username/email is registered. Password login and recovery normalize email input to
   the lowercase, trimmed form used at registration; username matching retains its existing case rules.
-  This lookup does not merge or rewrite legacy accounts. Password registration collapses username/email-taken into
-  the same generic `auth.register.failed` body as other failures (never `auth.username.exists` /
-  `auth.email.exists`) and always runs both existence queries, so the error body no longer reveals
-  which field is taken. The registration protocol itself (immediate account creation + session vs.
-  failure) still inherently distinguishes an already-registered email from a fresh one; removing
-  that residual signal would require an async email-verification flow (product decision, issue #124
-  acceptance item 1). Forgot-password answers unknown emails, bots, and the 24-hour email-change
-  cooldown with the same success message after the same class of work as the registered path (one
+  This lookup does not merge or rewrite legacy accounts. Password registration reports an occupied
+  username as `auth.username.exists` and an occupied email, including a fresh pending email-change
+  address, as `auth.email.exists`. When both are taken, the response is `auth.username.exists`.
+  Account-creation failures that are not occupancy stay `auth.register.failed`. The registration
+  protocol itself (immediate account creation + session vs. failure) still distinguishes an
+  already-registered email from a fresh one. Forgot-password answers unknown emails, bots, and the
+  24-hour email-change cooldown with the same success message after the same class of work as the
+  registered path (one
   HMAC token signing plus a synchronous `email.noop` task, silently consumed and dropped by the
   mail worker so it never accumulates), so probing an email's registration status via response
   time is not reliable (issue #124).

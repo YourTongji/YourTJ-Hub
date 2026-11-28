@@ -37,7 +37,15 @@
   },
   {
     "method": "GET",
+    "path": "/.well-known/applinking.json"
+  },
+  {
+    "method": "GET",
     "path": "/.well-known/assetlinks.json"
+  },
+  {
+    "method": "GET",
+    "path": "/.well-known/mcp/server-card.json"
   },
   {
     "method": "GET",

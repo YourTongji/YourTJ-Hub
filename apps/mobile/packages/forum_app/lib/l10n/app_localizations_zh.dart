@@ -1312,6 +1312,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get courseShareThisReview => '本条评分';
 
   @override
+  String get courseDetailInfo => '课程信息';
+
+  @override
   String get courseDetailOfferings => '开课班级';
 
   @override
@@ -1690,7 +1693,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get siteInfoAnalyticsDescription =>
-      '正式 Android/iOS 版本连接 https://f.yourtj.de 时会自动统计公开页面访问，访客和已登录用户均适用。App 内没有统计开关；新安装及升级后均按此方式运行，包括旧版曾关闭统计的安装。调试版本、其他站点、Web 和桌面端构建不会通过此原生统计通道发送数据。\n\nApp 在前台时向 YourTJ 自托管的 Umami 服务（umi.yourtj.de）发送公开页面的固定类别、YourTJ App 标记、系统家族和手机／平板类型，用于访问统计及状态页。不发送账号、登录凭据、设备或广告标识、帖子／课程标识、搜索词及内容；校园、课表、私信、通知、个人资料、登录、设置、创作及管理页面不参与统计。\n\n服务会接收到网络 IP 和通用客户端请求头，并可能推算大致国家、地区或城市；不获取 GPS 定位。访客数通过统计规则估算，不与账号关联。\n\nApp 进入后台即停止发送并丢弃待发送项，不重试失败的请求，不在磁盘保存访问队列或访客标识；统计缓存标记仅保留在内存中。已送达的数据按服务端保留设置管理，不会随退出 App 而撤回。状态页仅公开粗粒度设备、系统、客户端类别及汇总数量。';
+      '正式 Android、iOS 和 HarmonyOS 版本连接 https://f.yourtj.de 时会自动统计公开页面访问，访客和已登录用户均适用。App 内没有统计开关；新安装及升级后均按此方式运行，包括旧版曾关闭统计的安装。调试版本、其他站点、Web 和桌面端构建不会通过此原生统计通道发送数据。\n\nApp 在前台时向 YourTJ 自托管的 Umami 服务（umi.yourtj.de）发送公开页面的固定类别、YourTJ App 标记、系统家族和手机／平板类型，用于访问统计及状态页。不发送账号、登录凭据、设备或广告标识、帖子／课程标识、搜索词及内容；校园、课表、私信、通知、个人资料、登录、设置、创作及管理页面不参与统计。\n\n服务会接收到网络 IP 和通用客户端请求头，并可能推算大致国家、地区或城市；不获取 GPS 定位。访客数通过统计规则估算，不与账号关联。\n\nApp 进入后台即停止发送并丢弃待发送项，不重试失败的请求，不在磁盘保存访问队列或访客标识；统计缓存标记仅保留在内存中。已送达的数据按服务端保留设置管理，不会随退出 App 而撤回。状态页仅公开粗粒度设备、系统、客户端类别及汇总数量。';
 
   @override
   String get siteInfoLinks => '友情链接';
@@ -3953,6 +3956,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authPasskeyUnavailable => '此设备暂不支持通行密钥。';
 
   @override
+  String get authPasskeyAvailabilityFailed => '暂时无法检查通行密钥是否可用，请重试或使用密码登录。';
+
+  @override
   String get authPasskeyFailed => '通行密钥登录失败，请重试或使用密码登录。';
 
   @override
@@ -4572,4 +4578,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get previewBuildPending => '新的 dev 构建正在生成，当前仍是此平台最新可用的开发包。';
+
+  @override
+  String get unreadBadgeCategoriesTitle => '计入角标的通知分类';
+
+  @override
+  String get unreadBadgeCategoriesHint =>
+      '仅选中的分类计入通知角标。包含直接 @ 的回复归入“提及”。不会标记已读，也不改变推送或私信角标。';
 }

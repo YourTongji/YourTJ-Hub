@@ -2508,6 +2508,12 @@ abstract class AppLocalizations {
   /// **'This review'**
   String get courseShareThisReview;
 
+  /// No description provided for @courseDetailInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Course info'**
+  String get courseDetailInfo;
+
   /// No description provided for @courseDetailOfferings.
   ///
   /// In en, this message translates to:
@@ -3237,7 +3243,7 @@ abstract class AppLocalizations {
   /// No description provided for @siteInfoAnalyticsDescription.
   ///
   /// In en, this message translates to:
-  /// **'Official Android and iOS releases connected to https://f.yourtj.de automatically collect public-page visits for guests and signed-in users. There is no statistics switch. New installations and upgrades use this policy, including when statistics were disabled in an older version. Debug builds, other servers, Web and desktop builds do not use this native collection channel.\n\nWhile the App is in the foreground, it sends fixed public-page categories, the YourTJ App marker, OS family and phone/tablet type to YourTJ’s own Umami service at umi.yourtj.de for visit statistics and the status page. It does not send accounts, credentials, device or advertising identifiers, post/course IDs, search terms or content. Campus, schedules, messages, notifications, profiles, login, settings, writing and administration pages are excluded.\n\nThe service receives your network IP and general client headers and may derive an approximate country, region or city. No GPS location is collected. Visitor estimates are not linked to accounts.\n\nBackgrounding stops sends and discards pending visits. Requests are not retried, and the App stores no visit queue or visitor identifier on disk. The analytics cache token exists only in memory. Delivered records follow the service’s retention settings and are not removed when you leave the App. The status page shows only coarse device, OS and client categories and aggregate counts.'**
+  /// **'Official Android, iOS and HarmonyOS releases connected to https://f.yourtj.de automatically collect public-page visits for guests and signed-in users. There is no statistics switch. New installations and upgrades use this policy, including when statistics were disabled in an older version. Debug builds, other servers, Web and desktop builds do not use this native collection channel.\n\nWhile the App is in the foreground, it sends fixed public-page categories, the YourTJ App marker, OS family and phone/tablet type to YourTJ’s own Umami service at umi.yourtj.de for visit statistics and the status page. It does not send accounts, credentials, device or advertising identifiers, post/course IDs, search terms or content. Campus, schedules, messages, notifications, profiles, login, settings, writing and administration pages are excluded.\n\nThe service receives your network IP and general client headers and may derive an approximate country, region or city. No GPS location is collected. Visitor estimates are not linked to accounts.\n\nBackgrounding stops sends and discards pending visits. Requests are not retried, and the App stores no visit queue or visitor identifier on disk. The analytics cache token exists only in memory. Delivered records follow the service’s retention settings and are not removed when you leave the App. The status page shows only coarse device, OS and client categories and aggregate counts.'**
   String get siteInfoAnalyticsDescription;
 
   /// No description provided for @siteInfoLinks.
@@ -7464,6 +7470,12 @@ abstract class AppLocalizations {
   /// **'Passkeys are not available on this device.'**
   String get authPasskeyUnavailable;
 
+  /// No description provided for @authPasskeyAvailabilityFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check passkey availability. Retry or use your password.'**
+  String get authPasskeyAvailabilityFailed;
+
   /// No description provided for @authPasskeyFailed.
   ///
   /// In en, this message translates to:
@@ -8599,6 +8611,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'A newer dev build is in progress. This is still the latest available build for this platform.'**
   String get previewBuildPending;
+
+  /// No description provided for @unreadBadgeCategoriesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Categories included in badges'**
+  String get unreadBadgeCategoriesTitle;
+
+  /// No description provided for @unreadBadgeCategoriesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Only selected categories count toward notification badges. Replies containing a direct @ mention count as Mentions. This does not mark notifications read or change push or private message badges.'**
+  String get unreadBadgeCategoriesHint;
 }
 
 class _AppLocalizationsDelegate

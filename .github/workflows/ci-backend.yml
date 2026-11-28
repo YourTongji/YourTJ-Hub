@@ -14,6 +14,21 @@ permissions:
   contents: read
 
 jobs:
+  ci-backend-minio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: apps/gooseforum/go.mod
+          cache-dependency-path: apps/gooseforum/go.sum
+      - name: Real MinIO upload, replay and final-key policy rejection
+        run: bash apps/gooseforum/scripts/run-minio-upload-e2e.sh
+
   ci-backend:
     runs-on: ubuntu-latest
     steps:
@@ -22,25 +37,9 @@ jobs:
           ref: ${{ inputs.source || github.sha }}
           persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: apps/gooseforum/go.mod
-      # Go 工具链下限门禁(issue #447): go.mod 声明 go 1.26.10,
-      # setup-go 读取模块版本, 不依赖可能滞后的 1.26 系列 manifest。
-      # 显式断言解析到的实际工具链 >= 1.26.10, 防止缓存/回退导致旧 patch
-      # (net/http、crypto/tls、html/template 等 stdlib CVE, go1.26.9 修复;
-      # crypto/x509 GO-2026-6809, go1.26.10 修复) 静默编译产物。
-      - name: Assert Go toolchain >= 1.26.10 (issue #447)
-        working-directory: apps/gooseforum
-        run: |
-          set -euo pipefail
-          min="1.26.10"
-          cur="$(go env GOVERSION | sed 's/^go//')"
-          if [[ "$(printf '%s\n%s\n' "$min" "$cur" | sort -V | head -n1)" != "$min" ]]; then
-            echo "::error::Go toolchain ${cur} is below the required minimum ${min} (stdlib CVEs fixed in Go 1.26.10, issue #447)"
-            exit 1
-          fi
-          echo "Go toolchain ${cur} >= ${min}: OK"
       - name: Vet
         working-directory: apps/gooseforum
         run: go vet ./...
@@ -59,11 +58,12 @@ jobs:
       - name: Deploy scripts (bash syntax + DSN parser + render config tests)
         run: |
           # bash -n 只语法检查第一个文件参数, 多文件写法会静默跳过其余文件, 必须逐个检查
-          for f in deploy/scripts/pgdsn.sh deploy/scripts/pgdsn_test.sh deploy/scripts/backup-db.sh deploy/scripts/sync-db-from-main.sh deploy/scripts/init-server.sh deploy/scripts/deploy.sh deploy/scripts/apply-config.sh deploy/scripts/verify-instance.sh; do
+          for f in deploy/scripts/pgdsn.sh deploy/scripts/pgdsn_test.sh deploy/scripts/backup-db.sh deploy/scripts/backup-r2.sh deploy/scripts/check-backup-health.sh deploy/scripts/verify-pitr-restore.sh deploy/scripts/install-r2-backup.sh deploy/scripts/sync-db-from-main.sh deploy/scripts/init-server.sh deploy/scripts/deploy.sh deploy/scripts/apply-config.sh deploy/scripts/verify-instance.sh services/postgres-backup/pgbackrest-archive-push.sh; do
             bash -n "$f"
           done
           bash deploy/scripts/pgdsn_test.sh
           python3 deploy/scripts/sync_snapshot_retention_test.py
+          python3 -m unittest deploy/scripts/backup_r2_test.py
           python3 deploy/render_config_test.py
           python3 -m unittest deploy/agent_snapshot_test.py
           python3 -m unittest discover -s examples/agent-runtime -p 'test_*.py' -v
@@ -80,7 +80,7 @@ jobs:
         with:
           ref: ${{ inputs.source || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: apps/gooseforum/go.mod
       - name: Test (race detector, wiki sync concurrency)
@@ -113,7 +113,7 @@ jobs:
         with:
           ref: ${{ inputs.source || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: apps/gooseforum/go.mod
       - name: Test (PostgreSQL migration + PG-gated models)

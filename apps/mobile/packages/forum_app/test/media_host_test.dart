@@ -12,6 +12,7 @@ final _gif = base64Decode(
 );
 
 class _Media extends MediaRepository {
+  bool fresh = false;
   final scopes = <String>[];
   final originPolicies = <Set<String>?>[];
   final tokenReaders = <Future<String?> Function()?>[];
@@ -42,10 +43,54 @@ class _Media extends MediaRepository {
     String url, {
     required String scopeKey,
     required String apiOrigin,
-  }) => null;
+    Set<String>? allowedOrigins,
+  }) => fresh && scopes.isNotEmpty ? 'fresh-avatar' : null;
 }
 
 void main() {
+  testWidgets('fresh decoded avatars remount synchronously until expiry', (
+    tester,
+  ) async {
+    final repo = _Media()..fresh = true;
+    addTearDown(repo.dispose);
+    Widget app(int page) => MaterialApp(
+      home: MediaHost(
+        repository: repo,
+        scopeKey: 'guest:zh',
+        apiOrigin: 'https://example.test',
+        child: GfMediaOriginPolicy(
+          origins: {'https://example.test'},
+          child: GfAvatar(
+            src: 'https://example.test/image.gif',
+            key: ValueKey(page),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpWidget(app(0));
+    for (var i = 0; i < 40; i++) {
+      await tester.runAsync(() async {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pump();
+      if (find.byType(RawImage).evaluate().isNotEmpty) break;
+    }
+    expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
+    expect(repo.scopes, hasLength(1));
+
+    await tester.pumpWidget(app(1));
+    // The very first build on the new page must already have the decoded frame.
+    expect(tester.widget<RawImage>(find.byType(RawImage)).image, isNotNull);
+    expect(repo.scopes, hasLength(1));
+
+    repo.fresh = false;
+    await tester.pumpWidget(app(2));
+    expect(repo.scopes, hasLength(2));
+    expect(find.byType(RawImage), findsNothing);
+    expect(find.byType(GfSymbol), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'image origin policy reaches the media transport and partitions providers',
     (tester) async {
@@ -126,6 +171,51 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  testWidgets(
+    'session readiness retries mounted uploads without invalidating public media',
+    (tester) async {
+      final repo = _Media();
+      addTearDown(repo.dispose);
+      Future<String?> token() async => 'session-token';
+      Widget app({required bool ready}) => MaterialApp(
+        home: MediaHost(
+          repository: repo,
+          scopeKey: 'same-site-and-session',
+          apiOrigin: 'https://example.test',
+          readAccessToken: ready ? token : null,
+          child: const Column(
+            children: [
+              GfNetworkImage(
+                'https://example.test/file/img/pending.png',
+                errorBuilder: _error,
+              ),
+              GfNetworkImage(
+                'https://example.test/public.png',
+                errorBuilder: _error,
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpWidget(app(ready: false));
+      final previousGeneration = repo.generation;
+      final initial = tester
+          .widgetList<Image>(find.byType(Image))
+          .map((image) => image.image)
+          .toList();
+      await tester.pumpWidget(app(ready: true));
+      final current = tester
+          .widgetList<Image>(find.byType(Image))
+          .map((image) => image.image)
+          .toList();
+      expect(current.first, isNot(equals(initial.first)));
+      expect(current.last, initial.last);
+      expect(repo.generation, previousGeneration);
+      expect(repo.tokenReaders.where((reader) => reader != null), [token]);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('clear never auto-refills after its asynchronous work finishes', (
     tester,
   ) async {

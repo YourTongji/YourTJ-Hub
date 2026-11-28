@@ -28,6 +28,7 @@ import 'android_oidc_coordinator.dart';
 import 'login_captcha_handoff.dart';
 import 'passkey_error_message.dart';
 import 'passkey_availability.dart';
+import 'harmony_passkeys.dart';
 import 'sign_in_methods_sheet.dart';
 
 /// 登录页模式。
@@ -70,14 +71,21 @@ class _AuthImeDartTimer implements AuthImeTimer {
 }
 
 class LoginPage extends ConsumerStatefulWidget {
-  const LoginPage({super.key, this.authController, this.authTokenStorage})
-    : assert(authController == null || authTokenStorage != null);
+  const LoginPage({
+    super.key,
+    this.authController,
+    this.authTokenStorage,
+    this.passkeyAvailability,
+  }) : assert(authController == null || authTokenStorage != null);
 
   /// 测试注入:默认 null 时页面内部构造 [AuthController]。
   final AuthController? authController;
 
   /// 测试注入:认证成功令牌的内存暂存区,必须与 [authController] 使用同一实例。
   final TokenStorage? authTokenStorage;
+
+  /// Tests can supply a deterministic capability probe without platform credentials.
+  final Future<bool> Function()? passkeyAvailability;
   @override
   ConsumerState<LoginPage> createState() => _LoginPageState();
 }
@@ -99,12 +107,15 @@ class _LoginPageState extends ConsumerState<LoginPage>
   LoginPageProps? _registration;
   bool _registrationLoading = false;
   String? _registrationError;
+  String? _occupancyCode;
   String? _emailDomain;
   bool _agreed = false;
   _AuthMode _mode = _AuthMode.login;
   bool _oidcBusy = false;
   bool _passkeyEnabled = false;
   bool _passkeyBusy = false;
+  bool _passkeyStatusLoading = false;
+  bool _passkeyStatusFailed = false;
   // Restores focus to the "more sign-in methods" control after its sheet
   // closes without a choice.
   final FocusNode _moreMethodsFocusNode = FocusNode();
@@ -157,9 +168,21 @@ class _LoginPageState extends ConsumerState<LoginPage>
           authRepository: AuthRepository(_authClient),
           apiClient: _authClient,
           tokenStorage: _authTokenStorage,
-          registrationErrorMessage: (error) => mounted
-              ? resolveErrorMessage(AppLocalizations.of(context), error)
-              : null,
+          registrationErrorMessage: (error) {
+            final code = error.messageCode;
+            if (mounted) {
+              setState(() {
+                _occupancyCode =
+                    code == 'auth.username.exists' ||
+                        code == 'auth.email.exists'
+                    ? code
+                    : null;
+              });
+            }
+            return mounted
+                ? resolveErrorMessage(AppLocalizations.of(context), error)
+                : null;
+          },
         );
     _authIme = AuthImeStabilizer<FocusNode>(
       enabled: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
@@ -604,6 +627,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
   }
 
   Future<bool> _passkeyAvailableOnDevice() {
+    final probe = widget.passkeyAvailability;
+    if (probe != null) return probe();
+    if (HarmonyPasskeys.isPlatform) return HarmonyPasskeys.isAvailable();
     final availability = PasskeyAuthenticator().getAvailability();
     return resolvePasskeyAvailability(
       isWeb: kIsWeb,
@@ -615,12 +641,26 @@ class _LoginPageState extends ConsumerState<LoginPage>
   }
 
   Future<void> _loadPasskeyStatus() async {
+    if (_passkeyStatusLoading) return;
+    setState(() => _passkeyStatusLoading = true);
     try {
       final status = await AuthRepository(_authClient).getPasskeyStatus();
       final available = status.enabled && await _passkeyAvailableOnDevice();
-      if (mounted) setState(() => _passkeyEnabled = available);
+      if (mounted) {
+        setState(() {
+          _passkeyEnabled = available;
+          _passkeyStatusFailed = false;
+        });
+      }
     } catch (_) {
-      if (mounted) setState(() => _passkeyEnabled = false);
+      if (mounted) {
+        setState(() {
+          _passkeyEnabled = false;
+          _passkeyStatusFailed = true;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _passkeyStatusLoading = false);
     }
   }
 
@@ -658,10 +698,12 @@ class _LoginPageState extends ConsumerState<LoginPage>
             )
             .toList(growable: false),
       );
-      final assertion = await authenticator.authenticate(request);
+      final credential = HarmonyPasskeys.isPlatform
+          ? await HarmonyPasskeys.authenticate(options)
+          : (await authenticator.authenticate(request)).toJson();
       await repository.finishPasskeyLogin(
         ceremonyId: begin.ceremonyId,
-        credential: assertion.toJson(),
+        credential: credential,
       );
       if (mounted) await _finishAuthentication();
     } catch (error) {
@@ -689,14 +731,20 @@ class _LoginPageState extends ConsumerState<LoginPage>
     }
     final l10n = AppLocalizations.of(context);
     if (_password.text != _confirmPassword.text) {
-      setState(() => _registrationError = l10n.authPasswordMismatch);
+      setState(() {
+        _registrationError = l10n.authPasswordMismatch;
+        _occupancyCode = null;
+      });
       return;
     }
     if ((options.termsOfServiceEnabled || options.privacyPolicyEnabled) &&
         !_agreed) {
       return;
     }
-    setState(() => _registrationError = null);
+    setState(() {
+      _registrationError = null;
+      _occupancyCode = null;
+    });
     final email = _registrationEmail(options, l10n);
     if (email == null) return;
     final String? captchaId = _authController.captcha?.captchaId;
@@ -730,6 +778,12 @@ class _LoginPageState extends ConsumerState<LoginPage>
       );
       await _finishAuthentication(saveAutofill: true);
     }
+  }
+
+  String? _occupancyMessage(String code) {
+    if (_mode != _AuthMode.register || _occupancyCode != code) return null;
+    final message = _authController.error.trim();
+    return message.isEmpty ? null : message;
   }
 
   String? _registrationEmail(LoginPageProps options, AppLocalizations l10n) {
@@ -833,15 +887,20 @@ class _LoginPageState extends ConsumerState<LoginPage>
     );
     try {
       final bool ok;
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      if (!kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform.name == 'ohos')) {
+        final callbackSource = MainActivityOidcCallbackSource();
         final AndroidOidcCoordinator coordinator = AndroidOidcCoordinator(
           begin: (value) =>
               controller.beginManualAuthorization(provider: value),
           complete: controller.completeManualAuthorization,
           reportError: controller.setExternalError,
-          callbackSource: MainActivityOidcCallbackSource(),
+          callbackSource: callbackSource,
           launchExternal: (uri) =>
-              launchUrl(uri, mode: LaunchMode.externalApplication),
+              defaultTargetPlatform.name == 'ohos'
+                  ? callbackSource.openAuthorization(uri)
+                  : launchUrl(uri, mode: LaunchMode.externalApplication),
         );
         _androidOidcCoordinator = coordinator;
         ok = await coordinator.login(provider: provider);
@@ -1040,6 +1099,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
       _suppressPasswordTapOutside = false;
       _captchaCodeMissing = false;
       _oidcError = '';
+      _occupancyCode = null;
     });
   }
 
@@ -1165,6 +1225,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
     required bool compactHeader,
   }) {
     final bool registrationHeader = _mode == _AuthMode.register;
+    final emailOccupancy = _occupancyMessage('auth.email.exists');
     final bool showBrand = !compactHeader;
     final bool showCaptcha =
         _authController.phase == LoginPhase.needsCaptcha ||
@@ -1286,6 +1347,8 @@ class _LoginPageState extends ConsumerState<LoginPage>
                       ? InputDecoration(
                           helperText: l10n.authRegistrationUsernameRules,
                           helperMaxLines: 10,
+                          errorText: _occupancyMessage('auth.username.exists'),
+                          errorMaxLines: 4,
                         )
                       : null,
                   prefixIcon: const GfSymbol('user-round', size: 20),
@@ -1319,6 +1382,12 @@ class _LoginPageState extends ConsumerState<LoginPage>
                       ? l10n.authEmailPrefix
                       : l10n.authEmail,
                   prefixIcon: const GfSymbol('mail', size: 20),
+                  decoration: emailOccupancy == null
+                      ? null
+                      : InputDecoration(
+                          errorText: emailOccupancy,
+                          errorMaxLines: 4,
+                        ),
                 ),
               ),
               if (_mode == _AuthMode.register &&
@@ -1522,7 +1591,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
               ),
             ],
             if (_captchaCodeMissing ||
-                _authController.error.isNotEmpty ||
+                (_authController.error.isNotEmpty && _occupancyCode == null) ||
                 _oidcError.isNotEmpty ||
                 _cacheError.isNotEmpty) ...<Widget>[
               const SizedBox(height: 12),
@@ -1574,6 +1643,26 @@ class _LoginPageState extends ConsumerState<LoginPage>
                         _finishingAuthentication
                     ? null
                     : _loginWithPasskey,
+              ),
+            ],
+            if (_mode == _AuthMode.login && _passkeyStatusFailed) ...<Widget>[
+              const SizedBox(height: 10),
+              GfStatusMessage(message: l10n.authPasskeyAvailabilityFailed),
+              TextButton(
+                key: const Key('login-passkey-status-retry'),
+                onPressed:
+                    _passkeyStatusLoading ||
+                        _authController.busy ||
+                        _oidcBusy ||
+                        _finishingAuthentication
+                    ? null
+                    : _loadPasskeyStatus,
+                child: _passkeyStatusLoading
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : GfText(l10n.commonRetry),
               ),
             ],
             if (_mode != _AuthMode.forgotPassword) _buildSignInMethods(l10n),

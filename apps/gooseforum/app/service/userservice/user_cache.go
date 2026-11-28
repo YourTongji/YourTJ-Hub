@@ -4,17 +4,18 @@ import (
 	"context"
 	"errors"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/decorationservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/userservice/view"
 	"strconv"
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/localcache"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/cacheconfig"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/transform"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/vo"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userStatistics"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/badgeservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/permission"
+	"gorm.io/gorm"
 )
 
 const (
@@ -91,20 +92,33 @@ var (
 // demand. Invalidation (see InvalidateUserInfoCache) also drops any in-flight
 // load, so a stale row is never written back into the cache.
 func GetUserInfo(userID uint64) (UserInfo, bool) {
+	user, found, err := LookupSessionUser(context.Background(), userID)
+	return user, found && err == nil
+}
+
+// LookupSessionUser uses the shared account cache without classifying a
+// temporary read failure as a missing account.
+func LookupSessionUser(ctx context.Context, userID uint64) (UserInfo, bool, error) {
 	if userID == 0 {
-		return UserInfo{}, false
+		return UserInfo{}, false, nil
 	}
 	user, err := userInfoCache.GetOrLoadE(userInfoKey(userID), func() (UserInfo, error) {
-		entity, err := users.Get(userID)
-		if err != nil || entity.Id == 0 {
+		// Cache misses share one query. A cancelled caller must not fail its peers.
+		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+		defer cancel()
+		entity, err := users.GetWithContext(loadCtx, userID)
+		if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && entity.Id == 0) {
 			return UserInfo{}, errUserNotFound
+		}
+		if err != nil {
+			return UserInfo{}, err
 		}
 		return userInfoFromEntity(entity), nil
 	}, userInfoTTL)
-	if err != nil {
-		return UserInfo{}, false
+	if errors.Is(err, errUserNotFound) {
+		return UserInfo{}, false, nil
 	}
-	return user, true
+	return user, err == nil, err
 }
 
 func GetUserRoleId(userID uint64) (uint64, bool) {
@@ -115,7 +129,7 @@ func GetUserRoleId(userID uint64) (uint64, bool) {
 	return user.RoleId, true
 }
 
-func GetUserCard(userID uint64) (*vo.UserCard, bool) {
+func GetUserCard(userID uint64) (*view.UserCard, bool) {
 	profile, ok := GetUserPublicProfile(userID)
 	if !ok {
 		return nil, false
@@ -124,15 +138,15 @@ func GetUserCard(userID uint64) (*vo.UserCard, bool) {
 	return &card, true
 }
 
-func GetUserShow(userID uint64) *vo.UserInfoShow {
+func GetUserShow(userID uint64) *view.UserInfoShow {
 	if userID == 0 {
-		return &vo.UserInfoShow{}
+		return &view.UserInfoShow{}
 	}
 	user, ok := GetUserInfo(userID)
 	if !ok {
-		return &vo.UserInfoShow{}
+		return &view.UserInfoShow{}
 	}
-	return transform.User2userShow(user.toEntity())
+	return view.BuildUserShow(user.toEntity())
 }
 
 func GetUserPublicProfile(userID uint64) (UserPublicProfile, bool) {
@@ -300,11 +314,11 @@ func (user UserPublicInfo) webAvatarURL() string {
 	return entity.GetWebAvatarUrl()
 }
 
-func buildUserCard(profile UserPublicProfile) vo.UserCard {
+func buildUserCard(profile UserPublicProfile) view.UserCard {
 	user := profile.User
 	stats := profile.Stats
 	lastActiveTime := effectiveLastActiveTime(user.Id, stats.LastActiveTime)
-	return vo.UserCard{
+	return view.UserCard{
 		Decoration:        decorationservice.Effective(context.Background(), user.Id),
 		UserId:            user.Id,
 		Username:          user.Username,

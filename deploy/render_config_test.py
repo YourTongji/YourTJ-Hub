@@ -220,6 +220,23 @@ for instance_name, expected in [("dev", False), ("main", True)]:
     rendered_flag = tomllib.loads(rc.render("enabled = {{SEARCH_MAINTENANCE_ENABLED}}", flags))
     check_eq(f"{instance_name} maintenance renders a TOML bool", expected, rendered_flag["enabled"])
 
+# Per-instance local SQLite backup retention: main keeps 3 local copies; dev disables redundant file.db backups.
+for instance_name, want_enabled, want_keep in [("main", True, 3), ("dev", False, 1)]:
+    instance = rc.load_instance(instance_name, rc.DEFAULT_INSTANCES_DIR)
+    bvals, _ = rc.build_values(instance_name, instance, {}, {"DB_BACKUP_SQLITE", "DB_BACKUP_KEEP"}, set())
+    check_eq(f"{instance_name} db.backupSqlite", want_enabled, bvals["DB_BACKUP_SQLITE"])
+    check_eq(f"{instance_name} db.keep", want_keep, bvals["DB_BACKUP_KEEP"])
+    rendered_b = tomllib.loads(rc.render("backupSqlite = {{DB_BACKUP_SQLITE}}\nkeep = {{DB_BACKUP_KEEP}}", bvals))
+    check_eq(f"{instance_name} rendered backupSqlite", want_enabled, rendered_b["backupSqlite"])
+    check_eq(f"{instance_name} rendered keep", want_keep, rendered_b["keep"])
+for bad_keep in (0, -1, True, "3"):
+    expect_exit(
+        f"invalid db_backup.keep ({bad_keep!r}) rejected",
+        lambda bad_keep=bad_keep: rc.build_values(
+            "main", {**fake_instance, "db_backup": {"keep": bad_keep}}, {}, {"DB_BACKUP_KEEP"}, set()
+        ),
+    )
+
 # Real instance metadata must preserve enabled feeds across deployments.
 # Feed ranking/for_you/metrics come from instances/*.json
 # (main: ranking #1307, for_you+metrics #1308 — both instances currently True).
@@ -276,6 +293,16 @@ for instance_name, expected_rp_id in [("dev", "dev.yourtj.de"), ("main", "f.your
     )
     passkey_cfg = tomllib.loads(rc.render(real_tmpl, passkey_values))["passkeys"]
     check_eq(f"{instance_name} passkeys ship disabled", False, passkey_cfg["enabled"])
+    check_eq(f"{instance_name} uses only its configured Harmony identity",
+             instance.get("passkeys", {}).get("harmony_app_identifier", ""), passkey_cfg["harmony_app_identifier"])
+    harmony_instance = {**instance, "passkeys": {
+        **instance.get("passkeys", {}), "harmony_app_identifier": "1234567890",
+    }}
+    harmony_values, _ = rc.build_values(
+        instance_name, harmony_instance, passkey_env, real_tokens, rc.optional_tokens(instance_name)
+    )
+    harmony_config = tomllib.loads(rc.render(real_tmpl, harmony_values))["passkeys"]
+    check_eq(f"{instance_name} preserves Harmony app identity", "1234567890", harmony_config["harmony_app_identifier"])
     check_eq(f"{instance_name} pins its own RP ID", expected_rp_id, passkey_cfg["rp_id"])
     check_eq(
         f"{instance_name} web origin stays on the instance hostname",
@@ -444,6 +471,111 @@ with tempfile.TemporaryDirectory() as td:
     )
     check("跨库 DSN 端到端拒绝（exit != 0）", proc_cross.returncode != 0)
     check("跨库错误信息含 dbname", "dbname" in proc_cross.stderr)
+
+SQLITE_DAILY_BACKUP = {
+    "migration": "on",
+    "backupSqlite": True,
+    "backupDir": "./storage/databasebackup/",
+    "keep": 3,
+    "spec": "0 3 * * *",
+}
+DB_POOL = {
+    "maxIdleConnections": 3,
+    "maxOpenConnections": 5,
+    "maxLifeSeconds": 300,
+}
+
+
+def render_deployed_config(env_name, dbname, extra):
+    with tempfile.TemporaryDirectory() as td:
+        out_path = os.path.join(td, "config.toml")
+        env_full = dict(os.environ)
+        env_full.update(
+            {
+                "SIGNING_KEY": "k" * 32,
+                "PG_DSN": (
+                    "host=postgres user=yourtj password=x "
+                    f"dbname={dbname} port=5432 sslmode=disable"
+                ),
+                "MEILI_MASTER_KEY": "m" * 32,
+                "WIKI_WEBHOOK_SECRET": "w" * 64,
+            }
+        )
+        env_full.update(extra)
+        proc = subprocess.run(
+            [
+                sys.executable,
+                os.path.join(HERE, "render_config.py"),
+                "render",
+                "--env",
+                env_name,
+                "--out",
+                out_path,
+            ],
+            env=env_full,
+            capture_output=True,
+            text=True,
+        )
+        check(
+            f"{env_name} daily backup render exit 0 ({proc.stderr.strip()[:80]})",
+            proc.returncode == 0,
+        )
+        if proc.returncode != 0:
+            return None
+        with open(out_path, encoding="utf-8") as f:
+            return tomllib.loads(f.read())
+
+
+def check_sqlite_daily_backup(label, db, dbname, backup_sqlite=True, keep=3):
+    expected = {**SQLITE_DAILY_BACKUP, "backupSqlite": backup_sqlite, "keep": keep}
+    for key, want in expected.items():
+        check_eq(f"{label} db.{key}", want, db[key])
+    check_eq(f"{label} db.default.connection", "postgres", db["default"]["connection"])
+    check_eq(
+        f"{label} db.default.path",
+        "./storage/database/sqlite.db",
+        db["default"]["path"],
+    )
+    for key, want in DB_POOL.items():
+        check_eq(f"{label} db.default.{key}", want, db["default"][key])
+    check_eq(f"{label} db.file.connection", "sqlite", db["file"]["connection"])
+    check_eq(
+        f"{label} db.file.path",
+        "./storage/database/file.db",
+        db["file"]["path"],
+    )
+    for key, want in DB_POOL.items():
+        check_eq(f"{label} db.file.{key}", want, db["file"][key])
+    if dbname is not None:
+        check_eq(
+            f"{label} dsn dbname",
+            dbname,
+            db["default"]["url"].split("dbname=")[1].split()[0],
+        )
+
+
+for env_name, dbname, extra, want_sqlite, want_keep in (
+    ("main", "yourtj_main", {"GH_CLIENT_ID": "gh-id", "GH_CLIENT_SECRET": "gh-secret"}, True, 3),
+    ("dev", "yourtj_dev", {}, False, 1),
+):
+    rendered = render_deployed_config(env_name, dbname, extra)
+    if rendered is not None:
+        check_sqlite_daily_backup(env_name, rendered["db"], dbname, backup_sqlite=want_sqlite, keep=want_keep)
+
+with open(os.path.join(HERE, "config.toml.example"), encoding="utf-8") as example_file:
+    example_cfg = tomllib.loads(example_file.read())
+check_sqlite_daily_backup("init example", example_cfg["db"], None)
+check_eq(
+    "init example db url stays a placeholder",
+    "REPLACE_POSTGRES_DSN",
+    example_cfg["db"]["default"]["url"],
+)
+
+# Sliding session defaults: 30d idle TTL, 24h refresh throttle, 180d absolute cap.
+for cfg_label, cfg_obj in [("example", example_cfg), ("template", tomllib.loads(rc.dummy_render(real_tmpl)))]:
+    check_eq(f"{cfg_label} jwtopt.validTime = 30d", 2592000, cfg_obj["jwtopt"]["validTime"])
+    check_eq(f"{cfg_label} jwtopt.refreshInterval = 24h", 86400, cfg_obj["jwtopt"]["refreshInterval"])
+    check_eq(f"{cfg_label} jwtopt.maxSessionLifetime = 180d", 15552000, cfg_obj["jwtopt"]["maxSessionLifetime"])
 
 # --- 7. 坏模板端到端拒绝（fail-closed 不产文件） ---
 with tempfile.TemporaryDirectory() as td:

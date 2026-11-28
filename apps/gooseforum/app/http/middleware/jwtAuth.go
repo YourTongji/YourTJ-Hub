@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"log/slog"
 	"net/http"
 	"net/url"
 	"time"
@@ -17,7 +18,12 @@ import (
 const SkipUpdateUserActivity = "SkipUpdateUserActivity"
 
 func JWTAuthCheck(c *gin.Context) {
-	userId := JWTAuthGetUserId(c)
+	userId, err := jwtAuthGetUserID(c)
+	if err != nil {
+		c.Header("Cache-Control", "no-store")
+		abortGuardFailure(c, http.StatusServiceUnavailable, component.FailDataCode(component.MessageOperationFailed, nil))
+		return
+	}
 	if userId == 0 {
 		abortGuardFailure(c, http.StatusUnauthorized, component.FailDataCode(component.MessageAuthRequired, nil))
 		c.Abort()
@@ -34,7 +40,12 @@ func JWTAuthCheck(c *gin.Context) {
 }
 
 func JWTAuth(c *gin.Context) {
-	userId := JWTAuthGetUserId(c)
+	userId, err := jwtAuthGetUserID(c)
+	if err != nil {
+		c.Header("Cache-Control", "no-store")
+		abortGuardFailure(c, http.StatusServiceUnavailable, component.FailDataCode(component.MessageOperationFailed, nil))
+		return
+	}
 	if userId != 0 {
 		c.Set("userId", userId)
 	}
@@ -47,25 +58,31 @@ func JWTAuth(c *gin.Context) {
 	}
 }
 
-func JWTAuthGetUserId(c *gin.Context) uint64 {
+func jwtAuthGetUserID(c *gin.Context) (uint64, error) {
 	token := jwt.GetGinAccessToken(c)
-	userID, jti, newToken, ok := authsessionservice.ValidateToken(token)
-	if !ok {
-		return 0
+	res, ok, err := authsessionservice.ValidateSessionContext(c.Request.Context(), token)
+	if err != nil || !ok {
+		return 0, err
 	}
-	if token != newToken {
-		jwt.TokenSetting(c, newToken)
-		// Keep the session record expiry aligned with the refreshed token.
-		if jti != "" {
-			if claims, _, err := jwt.VerifyTokenWithFreshClaims(newToken); err == nil {
-				if exp, err := claims.GetExpirationTime(); err == nil {
-					sessionservice.TouchExpiry(jti, exp.Time)
-				}
+	if res.Refreshed {
+		persisted := true
+		if res.NeedsPersist && res.Jti != "" {
+			var err error
+			persisted, err = sessionservice.TouchExpiry(res.Jti, res.ExpiresAt)
+			if err != nil {
+				slog.Warn("Failed to persist sliding session expiry", "userId", res.UserID, "jti", res.Jti, "error", err)
 			}
 		}
+		if persisted {
+			maxAge := time.Until(res.ExpiresAt)
+			if maxAge < time.Second {
+				maxAge = time.Second
+			}
+			jwt.TokenSettingWithMaxAge(c, res.Token, maxAge)
+		}
 	}
-	c.Set("currentJti", jti)
-	return userID
+	c.Set("currentJti", res.Jti)
+	return res.UserID, nil
 }
 
 func NoUpdateUserActivity(c *gin.Context) {

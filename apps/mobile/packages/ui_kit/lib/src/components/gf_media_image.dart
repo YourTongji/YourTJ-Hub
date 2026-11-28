@@ -102,24 +102,32 @@ class GfMediaScope extends InheritedWidget {
       identity != oldWidget.identity;
 }
 
-/// Fetches/revalidates before consulting Flutter's decoded cache. Consequently a
-/// fresh decoded frame cannot bypass no-cache or reuse bytes past HTTP expiry.
+/// Reuses decoded frames only while the host confirms HTTP freshness; misses
+/// fetch/revalidate bytes before entering Flutter's decoded cache.
 class GfBytesImage extends ImageProvider<GfMediaImageKey> {
   const GfBytesImage({
     required this.identity,
+    this.requestIdentity,
     required this.url,
     required this.load,
     required this.isCurrent,
     this.onDecodeError,
+    this.cachedIdentity,
     this.width,
     this.height,
     this.policy = ResizeImagePolicy.exact,
   });
   final Object identity;
+
+  /// A change restarts the request while retaining the same public decode key.
+  final Object? requestIdentity;
   final String url;
   final Future<GfMediaData> Function() load;
   final bool Function() isCurrent;
   final Future<void> Function()? onDecodeError;
+
+  /// Synchronous host check; null means missing, restricted or expired bytes.
+  final Object? Function()? cachedIdentity;
   final int? width;
   final int? height;
   final ResizeImagePolicy policy;
@@ -129,7 +137,25 @@ class GfBytesImage extends ImageProvider<GfMediaImageKey> {
   }
 
   @override
-  Future<GfMediaImageKey> obtainKey(ImageConfiguration configuration) async {
+  Future<GfMediaImageKey> obtainKey(ImageConfiguration configuration) {
+    if (isCurrent()) {
+      final cached = cachedIdentity?.call();
+      if (cached != null) {
+        final key = GfMediaImageKey(
+          (identity, url, cached, width, height, policy),
+          null,
+          true,
+        );
+        final status = PaintingBinding.instance.imageCache.statusForKey(key);
+        if (status.pending || status.keepAlive || status.live) {
+          return SynchronousFuture(key);
+        }
+      }
+    }
+    return _obtainKey();
+  }
+
+  Future<GfMediaImageKey> _obtainKey() async {
     if (!isCurrent()) return GfMediaImageKey(Object(), null, false);
     try {
       final data = await load();
@@ -256,9 +282,13 @@ class GfBytesImage extends ImageProvider<GfMediaImageKey> {
         if (encoded == null) {
           throw StateError('Vector image produced no pixels');
         }
-        final ui.ImmutableBuffer buffer = await ui.ImmutableBuffer.fromUint8List(
-          encoded.buffer.asUint8List(encoded.offsetInBytes, encoded.lengthInBytes),
-        );
+        final ui.ImmutableBuffer buffer =
+            await ui.ImmutableBuffer.fromUint8List(
+              encoded.buffer.asUint8List(
+                encoded.offsetInBytes,
+                encoded.lengthInBytes,
+              ),
+            );
         return await decode(buffer);
       } finally {
         image.dispose();
@@ -311,12 +341,14 @@ class GfBytesImage extends ImageProvider<GfMediaImageKey> {
   bool operator ==(Object other) =>
       other is GfBytesImage &&
       identity == other.identity &&
+      requestIdentity == other.requestIdentity &&
       url == other.url &&
       width == other.width &&
       height == other.height &&
       policy == other.policy;
   @override
-  int get hashCode => Object.hash(identity, url, width, height, policy);
+  int get hashCode =>
+      Object.hash(identity, requestIdentity, url, width, height, policy);
 }
 
 // Cancellation after a scope change is expected and has no pixels to emit.
@@ -509,9 +541,7 @@ bool isSvgDocument(Uint8List bytes) {
     start++;
   }
   final int end = math.min(bytes.length, start + 8192);
-  final String head = latin1
-      .decode(bytes.sublist(start, end))
-      .toLowerCase();
+  final String head = latin1.decode(bytes.sublist(start, end)).toLowerCase();
   return head.startsWith('<svg') ||
       (head.startsWith('<?xml') && head.contains('<svg'));
 }

@@ -400,6 +400,33 @@ class DriftOfflineCache
     });
   }
 
+  /// The public catalog is origin-scoped and shares the forum cache budget and
+  /// clear lifecycle with the other disposable reading snapshots.
+  Future<StickerCatalogSnapshot?> readOfficialStickers() async {
+    final data = await _read(CacheCategory.forum, 'official-stickers');
+    final savedAt = snapshotTime;
+    if (data == null || savedAt == null || !isCurrent(CacheCategory.forum)) {
+      return null;
+    }
+    final items = (data['items'] as List)
+        .map(
+          (item) => StickerItemPayload.fromJson(
+            Map<String, dynamic>.from(item as Map),
+          ),
+        )
+        .where((item) => item.isOfficial && item.isAvailable)
+        .toList(growable: false);
+    return (items: items, savedAt: savedAt);
+  }
+
+  Future<void> writeOfficialStickers(List<StickerItemPayload> items) =>
+      _write(CacheCategory.forum, 'official-stickers', {
+        'items': items
+            .where((item) => item.isOfficial && item.isAvailable)
+            .map((item) => item.toJson())
+            .toList(growable: false),
+      });
+
   Future<void> _remove(String scope, CacheCategory category, String key) async {
     await _db.customStatement(
       'DELETE FROM cache_entries WHERE scope = ? AND domain = ? AND entry_key = ?',

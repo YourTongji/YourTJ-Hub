@@ -51,12 +51,12 @@ jobs:
           path: .source
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         if: steps.start.outputs.build_required == 'true'
         with:
           go-version-file: .source/apps/gooseforum/go.mod
           cache-dependency-path: .source/apps/gooseforum/go.sum
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
         if: steps.start.outputs.build_required == 'true'
         with:
           version: 11

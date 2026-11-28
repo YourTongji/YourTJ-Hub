@@ -13,7 +13,7 @@ export interface paths {
         };
         /**
          * Read the account decoration catalog, entitlements and effective equipment
-         * @description Hub is the sole decoration entitlement/equipment owner. First release grants are administrator-only. Catalog availability does not confer ownership. Disabled or unowned selections are rejected. Public projections omit anonymous owner cosmetics. Business failures use HTTP 200; inspect code. Writes are CSRF protected for cookies and require a writable account. Admin permissions are checked independently. Grant/revoke requestKey is durable and retries cannot resurrect a revoked grant; changing input for a reused key fails.
+         * @description Read the authenticated account's decoration catalog, entitlements and equipment. Frozen and pending accounts may read. This GET has no writable-account or administration guard and is exempt from cookie CSRF checks. Business failures use HTTP 200; inspect code. Catalog availability does not confer ownership.
          */
         get: operations["myDecorations"];
         put?: never;
@@ -542,7 +542,7 @@ export interface paths {
         };
         /**
          * getAnonymousIdentityState
-         * @description Private, no-store response. One persona per numeric owner, shared across clients. State reads share the configurable interaction rate limit with persona writes. New names freely combine embedded action, scene/object and animal components as six Han characters (phrase6-v1); existing names and persisted batches remain unchanged. Shanghai calendar day allows ten idempotent batches of ten distinct words. Confirmation preserves UID and avatar and locks the name until the next calendar anniversary. Reveal requires an explicit permission 7 grant, a reason, and a committed private audit; Admin and moderator permissions alone do not grant reveal.
+         * @description Private, no-store response. One persona per numeric owner, shared across clients. State reads have no writable-account guard and GET is exempt from cookie CSRF checks. State reads share the configurable interaction rate limit with persona writes. New names freely combine embedded action, scene/object and animal components as six Han characters (phrase6-v1); existing names and persisted batches remain unchanged. Shanghai calendar day allows ten idempotent batches of ten distinct words. Confirmation preserves UID and avatar and locks the name until the next calendar anniversary. Reveal requires an explicit permission 7 grant, a reason, and a committed private audit; Admin and moderator permissions alone do not grant reveal.
          */
         get: operations["getAnonymousIdentityState"];
         put?: never;
@@ -968,6 +968,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/.well-known/applinking.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Return the configured HarmonyOS App Linking association */
+        get: operations["getHarmonyAppLinkingAssociation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/passkey/login/begin": {
         parameters: {
             query?: never;
@@ -1047,24 +1064,18 @@ export interface paths {
          *     username format/moderation, password complexity, and finally the captcha gate
          *     (when the site requires captcha).
          *
-         *     Account-enumeration hardening (CWE-208): when a username or an email is already
-         *     taken, the endpoint returns the same generic `auth.register.failed` failure
-         *     envelope as when account creation itself fails, and the two occupied cases are
-         *     indistinguishable from each other. Neither the HTTP status, the envelope,
-         *     `messageCode`, response fields, nor the rate-limit protocol distinguishes
-         *     "username exists" from "email exists" from "creation failed". The server
-         *     unconditionally runs both existence lookups so the query count does not vary
-         *     with account state. Email occupancy includes two-phase email-change staging
-         *     (issue #678): an address that another account is currently pending-switching
-         *     into (within the staging window) counts as occupied, preventing a hostile
-         *     registration from colliding with the switch at confirmation time.
+         *     Occupied usernames and emails are distinct failures. An occupied username
+         *     returns `auth.username.exists`. An occupied email returns `auth.email.exists`,
+         *     including an address another account is pending-switching into within the
+         *     two-phase email-change window (issue #678). When both are taken, the response
+         *     is `auth.username.exists`. Account-creation failures that are not occupancy
+         *     stay `auth.register.failed`. Login and password recovery keep their own
+         *     uniform responses and are not part of this occupancy result.
          *
-         *     This guarantee is scoped to the occupied/creation-failed cases only: requests
-         *     that fail validation before the existence checks (invalid username format,
-         *     disallowed email domain, weak password, captcha rejection, signup disabled,
-         *     mail service unconfigured while email verification is required)
-         *     return their own distinct `messageCode` per the validation-order list above,
-         *     and are intentionally not covered by the anti-enumeration envelope.
+         *     Requests that fail validation before the existence checks (invalid username
+         *     format, disallowed email domain, weak password, captcha rejection, signup
+         *     disabled, mail service unconfigured while email verification is required)
+         *     return their own distinct `messageCode` per the validation-order list above.
          *
          *     Honeypot: when the hidden `website` field is populated the server treats the
          *     request as bot traffic, silently returns a success envelope matching registration
@@ -1073,10 +1084,8 @@ export interface paths {
          *     On success the server creates the account, enqueues an activation email task when
          *     the site enables email verification (no automatic activation task when disabled),
          *     and immediately issues a session (Set-Cookie `access_token` + `New-Token` header).
-         *     Consumers must still inspect the envelope:
-         *     the residual observable difference between "account created" and "creation
-         *     failed" is intrinsic to the protocol and is not part of this contract's failure
-         *     taxonomy.
+         *     Consumers must still inspect the envelope: creating an account and issuing a
+         *     session remains observably different from a rejected registration.
          *
          *     When activation-mail preparation or queue acknowledgement fails after creation,
          *     the account remains pending and its newly issued session is retained. Success
@@ -1084,8 +1093,9 @@ export interface paths {
          *     is claimed. Later asynchronous SMTP failure cannot be inferred from this response.
          *     `auth.register.retryLogin` is a failure after the account was created but session
          *     creation did not finish; no session credential is returned and clients should
-         *     offer sign-in rather than repeat registration. Occupied/failed-create cases
-         *     retain their existing generic failure and never use these recovery outcomes.
+         *     offer sign-in rather than repeat registration. Occupancy uses the distinct
+         *     codes above. Account-creation failures that are not occupancy stay
+         *     `auth.register.failed` and never use these recovery outcomes.
          *
          *     The endpoint is IP rate limited (HTTP 429 + `Retry-After`); the default quota is
          *     20 requests per hour per IP.
@@ -3041,7 +3051,7 @@ export interface paths {
          *     not extend the caller's online presence). Reports unread notifications,
          *     unread chat messages, and open moderation reports; latestNotificationType is
          *     present only when an unread notification exists.
-         *     The existing read also carries unread counts and account-wide badgeStyle; changing display
+         *     The existing read also carries unread counts and account-wide badgeStyle/badgeCategories; changing display
          *     mode does not require another count endpoint. Older/unavailable counts may be absent, in
          *     which case clients retain the boolean indicator without inventing a numeric count.
          */
@@ -3062,17 +3072,18 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read the caller's account-wide unread indicator style
-         * @description Display preference only; independent of notification delivery and read state.
+         * Read the caller's account-wide unread indicator preferences
+         * @description Display preferences only; independent of notification delivery and read state. Categories filter in-app notification badges, not the notification list or private-message badges.
          */
         get: operations["getNotificationPreferences"];
         /**
-         * Set the caller's account-wide unread indicator style
-         * @description Changes presentation only; counts, messages, read state and push consent remain unchanged.
-         *     Applies only to the caller, with last committed write winning across devices. Pending email
+         * Set the caller's account-wide unread indicator preferences
+         * @description Changes display only: badgeCategories filters notification badge flags/counts, not stored unread facts, notification lists, messages or push consent.
+         *     Category semantics match the notification center: directly mentioned replies are mentions; unknown event types are system.
+         *     Default categories include replies, mentions, likes, following and system. An empty array disables notification badges.
+         *     Applies only to the caller, with last committed write winning per supplied field across devices; omitted/null fields are preserved. Pending email
          *     activation is allowed for this self-service preference; frozen accounts remain blocked.
-         *     A private existing unread-change hint asks other sessions to refresh. Invalid/missing enum
-         *     values return HTTP 200 `common.request.invalidParams` without changing the preference.
+         *     A private existing unread-change hint asks other sessions to refresh. Invalid enums, duplicate categories or an update with no non-null fields return HTTP 200 `common.request.invalidParams` without changing the preference.
          */
         put: operations["updateNotificationPreferences"];
         post?: never;
@@ -4458,7 +4469,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get one canonical course with offerings, terms, and instructors */
+        /**
+         * Get one canonical course with offerings, terms, and instructors
+         * @description Optional authentication supplies current-user bookmark state. Responses are private and must not be cached.
+         */
         get: operations["getCourse"];
         put?: never;
         post?: never;
@@ -9544,16 +9558,18 @@ export interface paths {
          * Publish a direct-uploaded post image after the browser uploaded it to the bucket
          * @description Called after the browser uploaded the file to the bucket using the presigned POST policy from
          *     `/file/img-upload/init`. The server verifies the pending object belongs to the caller and
-         *     re-checks ownership and object size, then reads a bounded header and decides the real image
-         *     type from those bytes. An empty object fails with `upload.image.empty`, a known-but-unsupported
-         *     format with `upload.image.unsupported`, and bytes that are not a usable image with
-         *     `upload.image.invalidContent` (HTTP 200; this code no longer reports an extension mismatch).
-         *     A detected type outside the posting-settings allowlist fails with
-         *     `upload.extension.unsupported`. When the detected type conflicts with the declared extension
-         *     but both are allowed, the upload is accepted: the object is renamed to the detected type's
-         *     canonical extension under a fresh UUID key in the same directory (`.png` → `.jpg`; `.jpeg`
-         *     and `.jpg` are the same type, so their original name is kept) and the response carries the renamed `filename`/`url`. On success the file becomes visible and the response carries the final public
-         *     `url`, the stored object name and the stored byte `size`. An unknown or foreign `name` fails
+         *     reads one size-bounded snapshot, checks its byte count, and validates its header. All successful
+         *     paths publish those same bytes under a fresh UUID key that the client cannot write with its
+         *     original presigned policy. The detected type determines the extension; equivalent aliases
+         *     such as `.jpeg` are retained. The response always carries the final `filename`/`url`, distinct
+         *     from the init name. The original key remains tracked for cleanup. Repeating complete with either the
+         *     original init name or returned final name recovers the same ready object for its owner, even
+         *     after temporary-key cleanup. The original name is not an alias for reading the image.
+         *     An empty object fails with `upload.image.empty`, an unsupported format with
+         *     `upload.image.unsupported`, unusable image bytes with `upload.image.invalidContent`, and a
+         *     disallowed detected type with `upload.extension.unsupported` (HTTP 200 business failures).
+         *     On success the file becomes ready; unreferenced uploads retain uploader-only access.
+         *     An unknown or foreign `name` fails
          *     with `page.notFound`; storage failures fail with `upload.saveFailed` (params error). Frozen accounts
          *     are rejected by the route-level CheckWritableAccount middleware.
          */
@@ -10721,9 +10737,10 @@ export interface components {
              * @enum {string}
              */
             badgeStyle?: "number" | "dot";
+            badgeCategories?: components["schemas"]["categories"];
             /**
              * Format: int64
-             * @description Current unread notifications. Omitted when the count is unavailable; clients must not invent a number.
+             * @description Unread notifications in the selected badgeCategories. Omitted when the count is unavailable; clients must not invent a number.
              */
             notificationCount?: number;
             /**
@@ -10731,17 +10748,17 @@ export interface components {
              * @description Sum of unread messages in non-deleted conversations, including muted conversations. Optional for older servers or unavailable counts.
              */
             messageCount?: number;
-            /** @description True when the user has unread notifications. */
+            /** @description True when the user has unread notifications in the selected badgeCategories. */
             notifications: boolean;
             /** @description True when the user has unread chat messages. */
             messages: boolean;
             /** @description True when the user has open moderation reports. */
             moderationReports: boolean;
-            /** @description Event type of the latest unread notification; omitted when there are no unread notifications. */
+            /** @description Event type of the latest unread notification across all categories (independent of badge filtering); omitted when there are no unread notifications. */
             latestNotificationType?: string;
             /**
              * Format: uint64
-             * @description Id of the latest unread notification; monotonic across arrivals, reset to zero (omitted) when all notifications are read. Poll-based in-page notifications use it to detect new arrivals while unread stays true.
+             * @description Id of the latest unread notification across all categories (independent of badge filtering); monotonic across arrivals, reset to zero (omitted) when all notifications are read. Poll-based in-page notifications use it to detect new arrivals while unread stays true.
              */
             latestUnreadId?: number;
         };
@@ -10875,6 +10892,8 @@ export interface components {
         NativePushChannels: {
             /** @description True when [push.apns] credentials are configured so the iOS APNs channel is enabled. */
             apnsEnabled: boolean;
+            /** @description True when HarmonyOS Push Kit service-account credentials are configured. */
+            huaweiEnabled: boolean;
             /** @description True when the Android JPush delivery channel is configured. */
             jpushEnabled: boolean;
             /** @description True when [push.fcm] credentials are configured so the Android FCM channel is enabled. */
@@ -10885,12 +10904,12 @@ export interface components {
              * @description Device OS; provider selects its compatible delivery channel.
              * @enum {string}
              */
-            platform: "ios" | "android";
+            platform: "ios" | "android" | "ohos";
             /**
-             * @description Delivery provider. iOS only accepts apns; Android accepts fcm or jpush. Omission preserves legacy ios=apns, android=fcm behavior.
+             * @description Delivery provider. iOS accepts apns, Android accepts fcm or jpush, and HarmonyOS accepts huawei. Omission selects ios=apns, android=fcm, ohos=huawei.
              * @enum {string}
              */
-            provider?: "apns" | "fcm" | "jpush";
+            provider?: "apns" | "fcm" | "jpush" | "huawei";
             /** @description Push-service device token (APNs device token or FCM registration token); globally unique — re-registering from the same device converges the row to the current user. */
             token: string;
         };
@@ -11236,6 +11255,8 @@ export interface components {
             reviewCount?: number;
         };
         CourseDetail: {
+            /** @description Current authenticated user bookmark state; false for visitors. Read on every request, never shared between users. */
+            bookmarked: boolean;
             /** Format: uint64 */
             id: number;
             primaryCode: string;
@@ -15133,13 +15154,13 @@ export interface components {
         };
         DirectImageUploadInitResponse: components["schemas"]["DirectImageUploadInitSuccess"] | components["schemas"]["ApiFailure"];
         DirectImageUploadCompleteRequest: {
-            /** @description Pending object name returned by `/file/img-upload/init`. */
+            /** @description For initial completion, the pending object name returned by `/file/img-upload/init`. For an idempotent retry by the same owner, either that original init name or the returned final `filename` recovers the same completed result, even after temporary-key cleanup. */
             name: string;
         };
         DirectImageUploadCompleteResult: {
             /** @description Final public URL of the published image. */
             url: string;
-            /** @description Stored object name: normally the pending `name` returned by `/file/img-upload/init`, but when the header-decoded type conflicts with the declared extension it is the renamed key with the detected type's canonical extension (for example `.../x.png` becomes `.../x.jpg`). Never the caller's original file name. */
+            /** @description Final stored name of the immutable published copy, created under a fresh UUID key distinct from the pending `name` returned by `/file/img-upload/init`. The extension reflects the header-decoded type; equivalent aliases such as `.jpeg` are preserved when the original extension already matches that type. Repeated completion returns the same final name. Never the caller's original file name. */
             filename: string;
             /**
              * Format: int64
@@ -15882,6 +15903,13 @@ export interface components {
                 sha256_cert_fingerprints: string[];
             };
         }[];
+        HarmonyAssociationResponse: {
+            applinking: {
+                apps: {
+                    appIdentifier: string;
+                }[];
+            };
+        };
         /** @description WebAuthn options serialized by the relying-party implementation. */
         PasskeyWebAuthnOptions: {
             [key: string]: unknown;
@@ -16220,16 +16248,24 @@ export interface components {
         DisplayBadgesRequest: {
             badgeCodes: string[];
         };
+        /** @description Account-wide notification badge selection. Default all; empty means none. Replies with a direct mention count as mentions. */
+        categories: ("replies" | "mentions" | "likes" | "following" | "system")[];
         value: {
             /**
              * @description Numeric unread count (capped by the UI), or a dot with no displayed count.
              * @enum {string}
              */
             badgeStyle: "number" | "dot";
+            badgeCategories: components["schemas"]["categories"];
         };
         response: (components["schemas"]["ApiSuccess"] & {
             result: components["schemas"]["value"];
         }) | components["schemas"]["ApiFailure"];
+        update: {
+            /** @enum {string|null} */
+            badgeStyle?: "number" | "dot" | null;
+            badgeCategories?: components["schemas"]["categories"] | null;
+        };
         FeedSeenPatch: {
             proof: string;
             seen: {
@@ -17183,15 +17219,6 @@ export interface operations {
             };
             /** @description Missing or invalid session. */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiFailure"];
-                };
-            };
-            /** @description Frozen/pending account, or missing administration permission. */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18268,15 +18295,6 @@ export interface operations {
                     "application/json": components["schemas"]["ApiFailure"];
                 };
             };
-            /** @description Frozen account, write eligibility or CSRF rejected */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiFailure"];
-                };
-            };
             /** @description Interaction rate limited */
             429: {
                 headers: {
@@ -19180,6 +19198,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AndroidAssociationResponse"];
+                };
+            };
+        };
+    };
+    getHarmonyAppLinkingAssociation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description App Linking association for the explicitly configured appIdentifier. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HarmonyAssociationResponse"];
+                };
+            };
+            /** @description No HarmonyOS application is associated with this deployment. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HarmonyAssociationResponse"];
                 };
             };
         };
@@ -20333,6 +20380,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiFailure"];
                 };
             };
+            /** @description Session authentication is temporarily unavailable; do not clear the stored token. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
         };
     };
     listSessions: {
@@ -20355,6 +20411,15 @@ export interface operations {
             };
             /** @description Missing, invalid, expired, or revoked access token. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Session authentication is temporarily unavailable; do not clear the stored token. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -20404,6 +20469,15 @@ export interface operations {
                     "application/json": components["schemas"]["ApiFailure"];
                 };
             };
+            /** @description Session authentication is temporarily unavailable; do not clear the stored token. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
         };
     };
     revokeAllSessions: {
@@ -20435,6 +20509,15 @@ export interface operations {
             };
             /** @description Cross-site cookie-authenticated POST rejected by the CSRF gate (missing or mismatched Origin/Referer, issue #406). */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Session authentication is temporarily unavailable; do not clear the stored token. */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -21483,15 +21566,6 @@ export interface operations {
             };
             /** @description Missing, invalid or revoked access token. */
             401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiFailure"];
-                };
-            };
-            /** @description Frozen or unactivated account for writes, or cookie CSRF rejection. */
-            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -22936,7 +23010,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["value"];
+                "application/json": components["schemas"]["update"];
             };
         };
         responses: {
@@ -25581,9 +25655,10 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Course detail with offerings grouped by term. */
+            /** @description Course detail with offerings grouped by term and current-user bookmark state. */
             200: {
                 headers: {
+                    "Cache-Control"?: "private, no-store";
                     [name: string]: unknown;
                 };
                 content: {
@@ -25608,7 +25683,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiFailure"];
                 };
             };
-            /** @description Course detail query failed (aliases, offerings, instructors, or terms). */
+            /** @description Course detail or current-user bookmark query failed. */
             500: {
                 headers: {
                     [name: string]: unknown;
