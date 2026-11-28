@@ -43,6 +43,7 @@ class _Media extends MediaRepository {
     String url, {
     required String scopeKey,
     required String apiOrigin,
+    Set<String>? allowedOrigins,
   }) => fresh && scopes.isNotEmpty ? 'fresh-avatar' : null;
 }
 
@@ -170,6 +171,51 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+  testWidgets(
+    'session readiness retries mounted uploads without invalidating public media',
+    (tester) async {
+      final repo = _Media();
+      addTearDown(repo.dispose);
+      Future<String?> token() async => 'session-token';
+      Widget app({required bool ready}) => MaterialApp(
+        home: MediaHost(
+          repository: repo,
+          scopeKey: 'same-site-and-session',
+          apiOrigin: 'https://example.test',
+          readAccessToken: ready ? token : null,
+          child: const Column(
+            children: [
+              GfNetworkImage(
+                'https://example.test/file/img/pending.png',
+                errorBuilder: _error,
+              ),
+              GfNetworkImage(
+                'https://example.test/public.png',
+                errorBuilder: _error,
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpWidget(app(ready: false));
+      final previousGeneration = repo.generation;
+      final initial = tester
+          .widgetList<Image>(find.byType(Image))
+          .map((image) => image.image)
+          .toList();
+      await tester.pumpWidget(app(ready: true));
+      final current = tester
+          .widgetList<Image>(find.byType(Image))
+          .map((image) => image.image)
+          .toList();
+      expect(current.first, isNot(equals(initial.first)));
+      expect(current.last, initial.last);
+      expect(repo.generation, previousGeneration);
+      expect(repo.tokenReaders.where((reader) => reader != null), [token]);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets('clear never auto-refills after its asynchronous work finishes', (
     tester,
   ) async {

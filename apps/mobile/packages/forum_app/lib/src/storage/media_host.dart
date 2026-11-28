@@ -4,7 +4,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import 'media_repository.dart';
 
-/// The app injects resolved account/origin/language scope; ui_kit remains storage
+/// The app injects the site and session scope; ui_kit remains storage
 /// agnostic. Scope changes and explicit clears remove decoded frames as well as
 /// fencing downloads. Local picker files never pass through this host.
 class MediaHost extends StatefulWidget {
@@ -44,6 +44,7 @@ class _MediaHostState extends State<MediaHost> with WidgetsBindingObserver {
     cache.maximumSizeBytes = 48 * 1024 * 1024;
     cache.clear();
     cache.clearLiveImages();
+    GfNetworkSvg.clearCache();
   }
 
   void _invalidated() {
@@ -99,13 +100,20 @@ class _MediaHostState extends State<MediaHost> with WidgetsBindingObserver {
     final scope = widget.scopeKey;
     final origin = widget.apiOrigin;
     final generation = repository.generation;
+    final readAccessToken = widget.readAccessToken;
     if (_blockAutomaticRefresh) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _blockAutomaticRefresh = false;
       });
     }
     return GfMediaScope(
-      identity: (repository, scope, origin, generation),
+      identity: (
+        repository,
+        scope,
+        origin,
+        generation,
+        readAccessToken != null,
+      ),
       factory:
           (
             url, {
@@ -118,6 +126,9 @@ class _MediaHostState extends State<MediaHost> with WidgetsBindingObserver {
             // clear to a placeholder, while a later navigation/retry can load anew.
             final blocked = _blockAutomaticRefresh;
             return GfBytesImage(
+              requestIdentity:
+                  readAccessToken != null &&
+                  repository.mayRetryPrivateUpload(url, origin),
               identity: (
                 repository,
                 scope,
@@ -138,12 +149,14 @@ class _MediaHostState extends State<MediaHost> with WidgetsBindingObserver {
                       url,
                       scopeKey: scope,
                       apiOrigin: origin,
+                      allowedOrigins: allowedOrigins,
                     ),
               onDecodeError: () => repository.discard(
                 url,
                 scopeKey: scope,
                 apiOrigin: origin,
                 generation: generation,
+                allowedOrigins: allowedOrigins,
               ),
               load: () async {
                 if (blocked || repository.isSuspended) {
@@ -154,7 +167,7 @@ class _MediaHostState extends State<MediaHost> with WidgetsBindingObserver {
                   scopeKey: scope,
                   apiOrigin: origin,
                   allowedOrigins: allowedOrigins,
-                  readAccessToken: widget.readAccessToken,
+                  readAccessToken: readAccessToken,
                 );
                 return GfMediaData(
                   bytes,
@@ -162,6 +175,7 @@ class _MediaHostState extends State<MediaHost> with WidgetsBindingObserver {
                     url,
                     scopeKey: scope,
                     apiOrigin: origin,
+                    allowedOrigins: allowedOrigins,
                   ),
                 );
               },
