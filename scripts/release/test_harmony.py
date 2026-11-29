@@ -75,6 +75,16 @@ class HarmonyTests(unittest.TestCase):
         self.assertEqual(config['openTestInfo']['testTaskInfo']['groupInfos'], [
             {'groupId': 'b' * 32, 'bind': 0}, {'groupId': 'a' * 32, 'bind': 1}])
 
+    def test_production_replaces_inherited_groups_with_the_selected_group(self):
+        detail = {'languages': [{'lang': 'zh-CN', 'appDesc': 'YourTJ'}], 'openTestInfo': {
+            'testTaskInfo': {'groupInfos': [
+                {'groupId': 'b' * 32, 'bind': 1},
+                {'groupId': 'c' * 32, 'bind': 0},
+            ]}}}
+        config = configuration(detail, 'a' * 32, '更新', 100)
+        self.assertEqual(config['openTestInfo']['testTaskInfo']['groupInfos'], [
+            {'groupId': 'a' * 32, 'bind': 1}])
+
     def test_dev_group_share_link_stays_disabled(self):
         config = configuration({'languages': [{'lang': 'zh-CN', 'appDesc': 'YourTJ'}]}, 'a' * 32, '更新', 100, share=False)
         self.assertEqual(config['openTestInfo']['testTaskInfo']['needShareLink'], 0)
