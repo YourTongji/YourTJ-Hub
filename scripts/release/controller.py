@@ -200,23 +200,24 @@ def seed_extended_notes(manifest, evidence, folder):
                  if isinstance(item, dict) and isinstance(item.get("id"), str)}
     requested = set(manifest["channels"])
     retained_ids = set()
+    retained_evidence = {}
     for group in ("highlights", "breaking", "requiredActions"):
         retained = []
         for entry in changelog.get(group, []):
-            references = [original_by_id.get(value)
-                          for value in changelog.get("evidence", {}).get(entry["id"], [])]
-            shared = any(item is not None and not all(
-                "/ios/" in path or "/android/" in path for path in item.get("paths", []))
-                for item in references)
-            if shared:
+            references = changelog.get("evidence", {}).get(entry["id"], [])
+            shared_references = [
+                reference for reference in references
+                if original_by_id.get(reference) is not None
+                and not all("/ios/" in path or "/android/" in path
+                            for path in original_by_id[reference].get("paths", []))
+            ]
+            if shared_references:
                 entry["platforms"] = sorted(requested)
                 retained.append(entry)
                 retained_ids.add(entry["id"])
+                retained_evidence[entry["id"]] = shared_references
         changelog[group] = retained
-    changelog["evidence"] = {
-        entry_id: references for entry_id, references in changelog.get("evidence", {}).items()
-        if entry_id in retained_ids
-    }
+    changelog["evidence"] = retained_evidence
     changelog["testflightNotes"] = []
     for references in changelog.get("evidence", {}).values():
         for reference in references:

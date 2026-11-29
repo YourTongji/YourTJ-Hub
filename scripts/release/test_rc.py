@@ -1,5 +1,6 @@
 """RC uses production bytes and promotes immutable build records, not a second build."""
 import io
+from contextlib import redirect_stderr
 import json
 import os
 from pathlib import Path
@@ -218,6 +219,10 @@ class RCTests(unittest.TestCase):
         args.apply = True
         execute(args, remote)
         remote.dispatch.assert_called_once_with("release-rc.yml", result["inputs"])
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            parser().parse_args([
+                "extend", "--candidate", "mobile-1.0.20-119", "--version", "1.0.21",
+            ])
 
     def test_new_release_start_skips_cycle_qa_and_reuses_the_rc_build_run(self):
         base = candidate() | {'schemaVersion': 3, 'rcRun': '100'}

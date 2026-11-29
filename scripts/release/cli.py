@@ -26,12 +26,14 @@ def parser():
         if name in {"plan", "prepare", "doctor", 'rc', 'extend'}:
             cmd.add_argument("--scope", choices=["web", "android", "ios", "harmonyos", "mobile"],
                              default='mobile' if name == 'rc' else 'harmonyos' if name == 'extend' else 'web')
-        if name in {"plan", "prepare", 'rc', 'extend'}:
+        if name in {"plan", "prepare", 'rc'}:
             cmd.add_argument('--version', default='', help='Optional final X.Y.Z, including a replacement RC of an unpublished version')
             cmd.add_argument("--source", default="main", help="main or full SHA already in main history")
             cmd.add_argument("--bump", choices=["patch", "minor", "major"], default="patch")
             cmd.add_argument("--ios-destination", choices=["testflight", "app-store"], default='app-store' if name == 'rc' else 'testflight')
             cmd.add_argument("--apple-state", type=Path, help="read-only ASC discovery JSON for local planning")
+        elif name == 'extend':
+            cmd.add_argument("--ios-destination", choices=["testflight", "app-store"], default='testflight')
         if name in {"status", "validate", "publish", "retry", "rc", 'extend', 'confirm'}:
             cmd.add_argument("--candidate", required=name not in {'status', 'rc'})
         if name == 'dev':
@@ -89,7 +91,8 @@ def execute(args, github):
     if args.command == 'extend':
         destination = args.ios_destination if args.scope == 'ios' else 'testflight'
         channels_for(args.scope, destination)
-        require(args.scope != 'mobile', 'Channel extension selects one missing mobile channel')
+        require(args.scope in {'android', 'ios', 'harmonyos'},
+                'Channel extension selects one missing mobile channel')
         inputs = {'extend_candidate': args.candidate, 'scope': args.scope,
                   'ios_destination': destination}
         return github.dispatch('release-rc.yml', inputs) if args.apply else {

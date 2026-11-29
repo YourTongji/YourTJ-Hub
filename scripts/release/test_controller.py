@@ -109,7 +109,8 @@ class ControllerTests(unittest.TestCase):
                  "platforms": ["ios"], "kind": "fix"},
             ],
             "breaking": [], "requiredActions": [],
-            "evidence": {"shared": ["shared-proof"], "ios-only": ["ios-proof"]},
+            "evidence": {"shared": ["shared-proof", "mixed-ios-proof"],
+                         "ios-only": ["ios-proof"]},
             "testflightNotes": [],
         }), encoding="utf-8")
         (original_folder / "evidence.json").write_text(json.dumps({
@@ -117,6 +118,8 @@ class ControllerTests(unittest.TestCase):
             "evidence": [
                 {"id": "shared-proof", "channels": ["ios-testflight"],
                  "paths": ["apps/mobile/packages/core/lib/shared.dart"]},
+                {"id": "mixed-ios-proof", "channels": ["ios-testflight"],
+                 "paths": ["apps/mobile/packages/forum_app/ios/Runner/AppDelegate.swift"]},
                 {"id": "ios-proof", "channels": ["ios-testflight"],
                  "paths": ["apps/mobile/packages/forum_app/ios/Runner/AppDelegate.swift"]},
             ],
@@ -131,6 +134,7 @@ class ControllerTests(unittest.TestCase):
         entries = {entry["id"]: entry for entry in changelog["highlights"]}
         self.assertEqual(entries["shared"]["platforms"], ["harmony-apptest"])
         self.assertNotIn("ios-only", entries)
+        self.assertEqual(changelog["evidence"]["shared"], ["shared-proof"])
         note = (target / "harmony.zh-CN.md").read_text(encoding="utf-8")
         self.assertIn("共享更新", note)
         self.assertNotIn("iOS 专属", note)
