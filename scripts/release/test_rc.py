@@ -1,5 +1,6 @@
 """RC uses production bytes and promotes immutable build records, not a second build."""
 import io
+from contextlib import redirect_stderr
 import json
 import os
 from pathlib import Path
@@ -164,6 +165,36 @@ class RCTests(unittest.TestCase):
             result = plan('web', 'patch', 'main', 'testflight', remote, version='0.0.54')
             self.assertEqual(result['candidateId'], 'web-0.0.54-100')
 
+    def test_channel_extension_reuses_original_source_version_and_notes(self):
+        from controller import plan
+        remote = Mock()
+        remote.pages.return_value = []
+        original = candidate() | {
+            "schemaVersion": 4, "rcRun": "100", "displayBuild": "202611290001",
+            "iosBuildNumber": "202611290001", "version": "1.0.20", "tag": "mobile-v1.0.20",
+            "buildNumber": 119, "candidateId": "mobile-1.0.20-119",
+            "channels": ["ios-testflight", "ios-app-store"],
+        }
+        with tempfile.TemporaryDirectory() as temp, \
+             patch("controller.open_request", return_value=None), \
+             patch("controller.load_candidate", return_value=(original, Path(temp))), \
+             patch("controller.latest_receipt", return_value={"status": {"state": "success"}}), \
+             patch("controller.source_sha", return_value=original["sourceSha"]), \
+             patch("controller.reservations", return_value=[
+                 {"tag": "mobile-v1.0.20", "buildNumber": 119},
+                 {"tag": "mobile-build-120", "buildNumber": 120},
+             ]), patch("controller.git", return_value="version: 1.0.20+119"), \
+             patch("controller.baselines", return_value={
+                 "harmony-apptest": {"tag": "mobile-v1.0.18", "sourceSha": "b" * 40}}):
+            result = plan("harmonyos", "patch", "main", "testflight", remote,
+                          extend_candidate="mobile-1.0.20-119")
+        self.assertEqual(result["candidateId"], "mobile-1.0.20-121")
+        self.assertEqual((result["version"], result["tag"], result["buildNumber"]),
+                         ("1.0.20", "mobile-v1.0.20", 121))
+        self.assertEqual(result["operation"], "extend")
+        self.assertEqual(result["existingRelease"], {"candidateId": "mobile-1.0.20-119"})
+        self.assertEqual(result["channels"], ["harmony-apptest"])
+
     def test_cli_rc_is_explicit_and_dry_by_default(self):
         remote = Mock()
         args = parser().parse_args(['rc', '--candidate', 'mobile-1.0.19-42'])
@@ -174,6 +205,27 @@ class RCTests(unittest.TestCase):
         args.apply = True
         execute(args, remote)
         remote.dispatch.assert_called_once_with('release-rc.yml', result['inputs'])
+
+    def test_cli_extend_is_explicit_and_selects_one_missing_channel(self):
+        remote = Mock()
+        args = parser().parse_args(["extend", "--candidate", "mobile-1.0.20-119"])
+        result = execute(args, remote)
+        self.assertEqual(result["inputs"], {
+            "extend_candidate": "mobile-1.0.20-119",
+            "scope": "harmonyos",
+        })
+        remote.dispatch.assert_not_called()
+        args.apply = True
+        execute(args, remote)
+        remote.dispatch.assert_called_once_with("release-rc.yml", result["inputs"])
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            parser().parse_args([
+                "extend", "--candidate", "mobile-1.0.20-119", "--version", "1.0.21",
+            ])
+        with self.assertRaises(ReleaseError):
+            execute(parser().parse_args([
+                "extend", "--candidate", "mobile-1.0.20-119", "--scope", "android",
+            ]), remote)
 
     def test_new_release_start_skips_cycle_qa_and_reuses_the_rc_build_run(self):
         base = candidate() | {'schemaVersion': 3, 'rcRun': '100'}
@@ -203,6 +255,43 @@ class RCTests(unittest.TestCase):
                     self.assertEqual(receipt.call_args.args[-1]['buildRunId'], '100')
                     if channel == 'ios-testflight':
                         self.assertIn('existing_build_id=apple-42', output.read_text())
+
+    def test_harmony_extension_start_has_no_apple_build_identity(self):
+        manifest = candidate() | {
+            'schemaVersion': 4, 'rcRun': '100', 'displayBuild': '202611290003',
+            'iosBuildNumber': None, 'candidateId': 'mobile-1.0.20-122',
+            'version': '1.0.20', 'tag': 'mobile-v1.0.20', 'buildNumber': 122,
+            'channels': ['harmony-apptest'], 'operation': 'extend',
+            'existingRelease': {'candidateId': 'mobile-1.0.20-119'},
+            'baselines': {'harmony-apptest': {'tag': 'mobile-v1.0.18', 'sourceSha': 'b' * 40}},
+            'notes': {'harmony-apptest': 'harmony.zh-CN.md'},
+        }
+        record_identity = identity() | {
+            'candidateId': manifest['candidateId'], 'version': manifest['version'],
+            'buildNumber': manifest['buildNumber'], 'platforms': ['harmonyos'],
+        }
+        record = {'identity': record_identity, 'platforms': {
+            'harmonyos': {'buildRunId': '100', 'artifact': 'harmonyos-1.0.20-122',
+                          'appSha256': 'a' * 64},
+        }}
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / 'output'
+            env = {'CANDIDATE': manifest['candidateId'], 'CHANNEL': 'harmony-apptest',
+                   'GITHUB_RUN_ID': '200', 'GITHUB_OUTPUT': str(output), 'RECOVER': 'false'}
+            with patch.dict(os.environ, env), patch('sys.argv', ['workflow.py', 'start']), \
+                 patch('workflow.GitHub'), \
+                 patch('workflow.authorize', return_value=(manifest, {'contentDigest': 'notes'})), \
+                 patch('build_identity.verify_production_number'), \
+                 patch('workflow.latest_receipt', return_value=None), \
+                 patch('workflow.baselines', return_value=manifest['baselines']), \
+                 patch('workflow.reservations', return_value=[]), \
+                 patch('rc.read_record', return_value=record), \
+                 patch('workflow.record'):
+                workflow.main()
+            values = output.read_text()
+            self.assertIn('build_required=false\n', values)
+            self.assertIn('reuse_rc=true\n', values)
+            self.assertIn('existing_build_id=\n', values)
 
     def test_direct_schema_three_release_builds_without_rc_or_cycle(self):
         manifest = candidate() | {'schemaVersion': 3, 'rcRun': None}

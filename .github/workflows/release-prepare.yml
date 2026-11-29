@@ -31,6 +31,9 @@ on:
       existing_release:
         description: Optional existing candidate ID to promote its exact Apple build to App Store
         type: string
+      extend_candidate:
+        description: Optional completed release candidate receiving one missing channel
+        type: string
 permissions:
   contents: write
   pull-requests: read
@@ -75,6 +78,7 @@ jobs:
           VERSION: ${{ inputs.version }}
           IOS_DESTINATION: ${{ inputs.ios_destination }}
           EXISTING_RELEASE: ${{ inputs.existing_release }}
+          EXTEND_CANDIDATE: ${{ inputs.extend_candidate }}
         run: |
           args=()
           if [ -f "$RUNNER_TEMP/apple-state.json" ]; then args+=(--apple-state "$RUNNER_TEMP/apple-state.json"); fi

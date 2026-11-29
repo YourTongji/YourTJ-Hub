@@ -23,12 +23,19 @@ python3 scripts/release/cli.py rc --scope mobile --ios-destination app-store --a
 python3 scripts/release/cli.py status --candidate mobile-X.Y.Z-N --json
 python3 scripts/release/cli.py validate --candidate mobile-X.Y.Z-N --json
 python3 scripts/release/cli.py confirm --candidate mobile-X.Y.Z-N --apply
+python3 scripts/release/cli.py extend --candidate mobile-X.Y.Z-N --scope harmonyos --apply
 ```
 
 Commands with side effects default to dry-run; `--apply` executes existing user authorization.
-`mobile` means Android and iOS; `web`, `android` and `ios` select only that scope. The RC entry defaults
-to both mobile platforms and App Store (including production TestFlight); explicitly choose TestFlight
-for beta-only distribution. The iOS destination selector is ignored for Web/Android-only scopes.
+`mobile` means Android, iOS and HarmonyOS APP Test; `web`, `android`, `ios` and `harmonyos` select only
+that scope. The RC entry defaults to all mobile platforms and App Store (including production TestFlight);
+explicitly choose TestFlight for beta-only distribution. The iOS destination selector is ignored for
+non-iOS scopes.
+
+`extend` adds HarmonyOS APP Test to an already published mobile version. It reuses the original
+candidate's source, marketing version and reviewed structured changelog, allocates a new native build
+number, and builds only HarmonyOS. Existing channels are not rebuilt. Shared changelog entries are
+copied to the HarmonyOS note; platform-specific entries and wording remain outside it.
 
 Source must already be in main history. `main` resolves once to a full application SHA; preparing an RC
 never implicitly merges dev. Source promotion uses an ordinary reviewed code PR. Dev delivery is

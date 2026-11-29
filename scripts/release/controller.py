@@ -8,10 +8,10 @@ import subprocess
 import tempfile
 import time
 from model import (CHANGELOG, FILES, ID, SHA, NOTES_FORMAT_VERSION, REPOSITORY, ReleaseError, require, digest, channels_for,
-                   next_identity, validate_candidate, validate_approval, validate_request_paths)
+                   next_identity, validate_candidate, validate_approval, validate_note_text, validate_request_paths)
 from github import GitHub, git, run
 from collect import collect
-from state import reservations, baselines, latest_receipt, record
+from state import reservations, baselines, latest_receipt, record, successful_tag_receipt
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -80,13 +80,34 @@ def open_request(github, product):
     return None
 
 
-def plan(scope, bump, source, destination, github, apple=None, version=None):
+def plan(scope, bump, source, destination, github, apple=None, version=None, extend_candidate=None):
     if scope not in {'ios', 'mobile'}:
         destination = 'testflight'  # The iOS-only selector has no effect on Web/APK requests.
     channels = channels_for(scope, destination)
     product = "web" if scope == "web" else "mobile"
     pending = open_request(github, product)
     require(pending is None, f"An undecided {product} release request already exists: {pending}")
+    original = None
+    if extend_candidate:
+        require(product == "mobile" and scope == "harmonyos",
+                "Channel extension currently adds only the HarmonyOS channel")
+        with tempfile.TemporaryDirectory() as temporary:
+            original, _ = load_candidate(extend_candidate, "origin/main", Path(temporary))
+        require(original["operation"] == "release" and original["rcRun"]
+                and original["schemaVersion"] == 4,
+                "Channel extension requires a completed schema-4 original release")
+        receipts = [latest_receipt(github, original["candidateId"], channel)
+                    for channel in original["channels"]]
+        require(any(receipt and receipt.get("status", {}).get("state") == "success"
+                    for receipt in receipts),
+                "Channel extension requires a successfully published original release")
+        require(not set(channels) & set(original["channels"]),
+                "Channel extension must add only channels absent from the original release")
+        require(not successful_tag_receipt(github, channels[0], original["tag"]),
+                "This marketing version already has a successful receipt for the requested channel")
+        require(version in {None, "", original["version"]},
+                "Channel extension cannot change the original marketing version")
+        source = original["sourceSha"]
     sha = source_sha(source)
     tags = reservations()
     identities = tags.copy()
@@ -108,14 +129,23 @@ def plan(scope, bump, source, destination, github, apple=None, version=None):
         require(match, "Mobile pubspec must define the version/build floor")
         floor, floor_build = match[1], int(match[2])
     next_version, number = next_identity(product, bump, identities, floor, floor_build)
+    if original:
+        require(original["sourceSha"] == sha, "Channel extension source differs from the original release")
+        version = original["version"]
+        tag = original["tag"]
+        existing_release = {"candidateId": original["candidateId"]}
+    else:
+        tag = ("v" if product == "web" else "mobile-v") + (version or next_version)
+        existing_release = None
     if version:
         from model import VERSION
         require(VERSION.fullmatch(version), 'Version must be X.Y.Z')
         prefix = 'v' if product == 'web' else 'mobile-v'
-        require(not any(row['tag'] == prefix + version for row in tags), 'Final version tag already reserved')
-        require(all(tuple(map(int, version.split('.'))) > tuple(map(int, row['tag'][len(prefix):].split('.')))
-                    for row in tags if re.fullmatch(re.escape(prefix) + r'\d+\.\d+\.\d+', row['tag'])),
-                'Version must advance the final release namespace')
+        if extend_candidate is None:
+            require(not any(row['tag'] == prefix + version for row in tags), 'Final version tag already reserved')
+            require(all(tuple(map(int, version.split('.'))) > tuple(map(int, row['tag'][len(prefix):].split('.')))
+                        for row in tags if re.fullmatch(re.escape(prefix) + r'\d+\.\d+\.\d+', row['tag'])),
+                    'Version must advance the final release namespace')
         require(product != 'mobile' or tuple(map(int, version.split('.'))) >= tuple(map(int, floor.split('.'))),
                 'Version below source floor')
     else:
@@ -125,8 +155,9 @@ def plan(scope, bump, source, destination, github, apple=None, version=None):
         candidate_id += '-' + os.environ['GITHUB_RUN_ID']
     return {"schemaVersion": 4, "candidateId": candidate_id, "sourceSha": sha, "rcRun": None,
             'displayBuild': None, 'iosBuildNumber': None,
-            "product": product, "version": version, "tag": ("v" if product == "web" else "mobile-v") + version,
-            "buildNumber": number, "channels": channels, "operation": "release", "existingRelease": None,
+            "product": product, "version": version, "tag": tag,
+            "buildNumber": number, "channels": channels, "operation": "extend" if extend_candidate else "release",
+            "existingRelease": existing_release,
             "baselines": baselines(github, channels, tags, apple), "notes": {c: FILES[c] for c in channels},
             "serverRequirement": None, "requiredDisclosures": []}
 
@@ -143,15 +174,102 @@ def prepare(manifest, github, folder):
     for filename in [*manifest["notes"].values()] + (["operators.zh-CN.md"] if manifest["product"] == "web" else []):
         (folder / filename).write_text("[DRAFT: human review required — complete from evidence.json]\n", encoding='utf-8')
     if manifest["product"] == "mobile":
-        write_json(folder / CHANGELOG, {"schemaVersion": 1, "notesFormatVersion": NOTES_FORMAT_VERSION, "version": manifest["version"],
-                   **({'displayBuild': manifest['displayBuild']} if manifest.get('displayBuild') else {}),
-                   "buildNumber": manifest["buildNumber"], "highlights": [], "breaking": [],
-                   "requiredActions": [], "evidence": {}, "testflightNotes": []})
+        if manifest["operation"] == "extend":
+            seed_extended_notes(manifest, evidence, folder)
+        else:
+            write_json(folder / CHANGELOG, {"schemaVersion": 1, "notesFormatVersion": NOTES_FORMAT_VERSION, "version": manifest["version"],
+                       **({'displayBuild': manifest['displayBuild']} if manifest.get('displayBuild') else {}),
+                       "buildNumber": manifest["buildNumber"], "highlights": [], "breaking": [],
+                       "requiredActions": [], "evidence": {}, "testflightNotes": []})
     return request
+
+
+def seed_extended_notes(manifest, evidence, folder):
+    """Reuse reviewed notes while adding only channels supported by shared mobile paths."""
+    original_id = manifest["existingRelease"]["candidateId"]
+    with tempfile.TemporaryDirectory() as temporary:
+        original, original_folder = load_candidate(original_id, "origin/main", Path(temporary))
+        changelog_text = (original_folder / CHANGELOG).read_text(encoding="utf-8")
+        evidence_text = (original_folder / "evidence.json").read_text(encoding="utf-8")
+    require(original["sourceSha"] == manifest["sourceSha"]
+            and original["version"] == manifest["version"]
+            and original["tag"] == manifest["tag"], "Original release identity changed")
+    changelog = json.loads(changelog_text)
+    original_evidence = json.loads(evidence_text)
+    original_by_id = {item["id"]: item for item in original_evidence.get("evidence", [])
+                      if isinstance(item, dict) and isinstance(item.get("id"), str)}
+    new_by_id = {item["id"]: item for item in evidence.get("evidence", [])
+                 if isinstance(item, dict) and isinstance(item.get("id"), str)}
+    collected_ids = set(new_by_id)
+    requested = set(manifest["channels"])
+    retained_ids = set()
+    retained_evidence = {}
+    for group in ("highlights", "breaking", "requiredActions"):
+        retained = []
+        for entry in changelog.get(group, []):
+            references = changelog.get("evidence", {}).get(entry["id"], [])
+            shared_references = [
+                reference for reference in references
+                if original_by_id.get(reference) is not None
+                and not all("/ios/" in path or "/android/" in path
+                            for path in original_by_id[reference].get("paths", []))
+            ]
+            safe_for_channel = True
+            try:
+                validate_note_text(
+                    f"{entry.get('title', '')}\n{entry.get('summary', '')}",
+                    f"extension {entry['id']}", "harmony-apptest", draft=True)
+            except ReleaseError:
+                safe_for_channel = False
+            if shared_references and safe_for_channel:
+                entry["platforms"] = sorted(requested)
+                retained.append(entry)
+                retained_ids.add(entry["id"])
+                retained_evidence[entry["id"]] = shared_references
+        changelog[group] = retained
+    changelog["evidence"] = retained_evidence
+    changelog["testflightNotes"] = []
+    for references in changelog.get("evidence", {}).values():
+        for reference in references:
+            item = original_by_id.get(reference)
+            if item is None:
+                continue
+            if not all("/ios/" in path or "/android/" in path for path in item.get("paths", [])):
+                new_by_id[reference] = dict(
+                    item, channels=sorted(set(item.get("channels", [])) | requested))
+    changelog["buildNumber"] = manifest["buildNumber"]
+    changelog["version"] = manifest["version"]
+    if manifest.get("displayBuild"):
+        changelog["displayBuild"] = manifest["displayBuild"]
+    else:
+        changelog.pop("displayBuild", None)
+    from notes import render_changelog, render_structured
+    while True:
+        rendered = render_changelog(changelog, "harmony-apptest")
+        if not rendered or len(rendered) <= 1024:
+            break
+        for group in ("highlights", "breaking", "requiredActions"):
+            if changelog[group]:
+                removed = changelog[group].pop()
+                retained_evidence.pop(removed["id"], None)
+                break
+        else:
+            break
+    changelog["evidence"] = retained_evidence
+    referenced_ids = {reference for references in retained_evidence.values()
+                      for reference in references}
+    evidence["evidence"] = [item for item_id, item in new_by_id.items()
+                            if item_id in collected_ids or item_id in referenced_ids]
+    write_json(folder / CHANGELOG, changelog)
+    write_json(folder / "evidence.json", evidence)
+    render_structured(manifest, folder, replace=True)
 
 
 def notes_banner(manifest, status):
     """Summarize the automated draft; incomplete notes stay blocked by candidate validation."""
+    if manifest.get("operation") == "extend":
+        return (f"Release notes: reused shared entries from `{manifest['existingRelease']['candidateId']}`. "
+                "Platform-specific original entries were omitted; review the generated channel note before Confirm.")
     if status and status["status"] == "complete":
         return (f"Release notes: Oryn drafted every channel (attempt {len(status['attempts'])}). "
                 "Review wording, kind and evidence before approval.")
@@ -259,8 +377,31 @@ def verify_reservation(manifest, binding, github, existing=None):
     require(git('rev-parse', f'refs/tags/{tag}^{{commit}}') == manifest['sourceSha'], 'Existing tag has different source')
     annotation = github.api(f"git/tags/{existing['object']['sha']}")
     metadata = json.loads(annotation['message'])
-    require(metadata.get('version') == manifest['version'] and metadata.get('buildNumber') == manifest['buildNumber'],
-            'Tag version/build identity differs from approved request')
+    require(metadata.get('version') == manifest['version'], 'Tag version identity differs from approved request')
+    if manifest['operation'] == 'extend':
+        require(manifest['channels'] == ['harmony-apptest'],
+                'Channel extension currently supports only HarmonyOS')
+        require(metadata.get('candidateId') == manifest['existingRelease']['candidateId'],
+                'Existing tag belongs to another original release')
+        with tempfile.TemporaryDirectory() as temporary:
+            original, _ = load_candidate(
+                manifest['existingRelease']['candidateId'], 'origin/main', Path(temporary))
+        require(original['operation'] == 'release' and original['schemaVersion'] == 4
+                and original['sourceSha'] == manifest['sourceSha']
+                and original['version'] == manifest['version']
+                and original['tag'] == manifest['tag']
+                and not set(original['channels']) & set(manifest['channels']),
+                'Channel extension differs from the original release')
+        receipts = [latest_receipt(github, original['candidateId'], channel)
+                    for channel in original['channels']]
+        require(any(receipt and receipt.get('status', {}).get('state') == 'success'
+                    for receipt in receipts),
+                'Channel extension requires a successfully published original release')
+        require(not successful_tag_receipt(github, manifest['channels'][0], manifest['tag']),
+                'This marketing version already has a successful receipt for the requested channel')
+        return
+    require(metadata.get('buildNumber') == manifest['buildNumber'],
+            'Tag build identity differs from approved request')
     if manifest['operation'] != 'promote-ios':
         require(metadata.get('candidateId') == manifest['candidateId'] and metadata.get('contentDigest') == binding['contentDigest'],
                 'Existing tag belongs to another approval identity')
@@ -274,7 +415,8 @@ def reserve(manifest, binding, github):
     if existing:
         verify_reservation(manifest, binding, github, existing)
         return
-    require(manifest["operation"] == "release", "Promotion requires its original immutable tag")
+    require(manifest["operation"] == "release",
+            "Missing original immutable tag for promotion or channel extension")
     metadata = {"schema": 1, "version": manifest["version"], "buildNumber": manifest["buildNumber"],
                 "candidateId": manifest["candidateId"], "contentDigest": binding["contentDigest"]}
     if manifest['schemaVersion'] >= 4:

@@ -1,6 +1,6 @@
 ---
 name: yourtj-release-notes
-description: Draft, edit or review separate YourTJ Web, Android, iOS App Store and TestFlight notes using a frozen release request's evidence. Use for release-note wording and platform attribution, not release authorization or distribution.
+description: Draft, edit or review separate YourTJ Web, Android, iOS App Store, TestFlight and HarmonyOS APP Test notes using a frozen release request's evidence. Use for release-note wording, shared-version channel extensions and platform attribution, not release authorization or distribution.
 ---
 
 # YourTJ release notes
