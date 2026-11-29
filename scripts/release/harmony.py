@@ -80,9 +80,12 @@ def publish_original(client, app, receipt, source, sha, group, notes, share=True
     packages = current.get('packageList') or []
     require(len(packages) == 1 and str(packages[0].get('packageId')) == record['packageId'],
             'Huawei package binding changed')
-    require(current['state'] in {0, 3, 4, 12}, 'Huawei did not accept the test submission')
+    state = current.get('state')
+    require(state not in {1, 2, 10, 11, 13},
+            f'Huawei rejected the test submission (state {state})')
     return {'appId': APP_ID, 'versionId': version_id, 'packageId': record['packageId'],
-            'appSha256': sha, 'sourceSha': source, 'availability': 'APPROVED' if current['state'] == 0 else 'SUBMITTED'}
+            'appSha256': sha, 'sourceSha': source, 'huaweiState': state,
+            'availability': 'APPROVED' if state == 0 else 'SUBMITTED'}
 
 
 def main():

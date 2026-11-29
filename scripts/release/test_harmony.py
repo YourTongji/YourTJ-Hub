@@ -150,6 +150,27 @@ class HarmonyTests(unittest.TestCase):
                 publish_original(client, Path('unused'), receipt, 'b' * 40, 'c' * 64, 'a' * 32, '更新')
             client.request.assert_called_once()
 
+    def test_submitted_unknown_review_state_remains_in_progress(self):
+        with tempfile.TemporaryDirectory() as temp:
+            app = Path(temp) / 'original.app'
+            with ZipFile(app, 'w') as archive:
+                archive.writestr('pack.info', json.dumps({'summary': {'app': {'bundleName': BUNDLE}}}))
+            sha = hashlib.sha256(app.read_bytes()).hexdigest()
+            receipt = Path(temp) / 'receipt.json'
+            receipt.write_text(json.dumps({
+                'appId': APP_ID, 'versionId': '123', 'sha256': sha,
+                'sourceSha': 'b' * 40, 'groupId': 'a' * 32,
+                'packageId': '456', 'phase': 'submitted',
+            }))
+            client = Mock()
+            client.invitation.return_value = {
+                'state': 5, 'packageList': [{'packageId': '456'}],
+            }
+            result = publish_original(
+                client, app, receipt, 'b' * 40, sha, 'a' * 32, '更新')
+        self.assertEqual(result['availability'], 'SUBMITTED')
+        self.assertEqual(result['huaweiState'], 5)
+
     def test_rc_requires_signed_original_digest(self):
         with self.assertRaises(ReleaseError):
             reusable({'platforms': {'harmonyos': {}}}, 'harmony-apptest')
