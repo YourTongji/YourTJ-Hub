@@ -61,6 +61,18 @@ def successful_baseline(github, channel):
     return None
 
 
+def successful_tag_receipt(github, channel, tag):
+    """A marketing tag may publish one successful artifact per channel."""
+    for deployment in github.pages(f"deployments?environment=release-{channel}"):
+        payload = deployment.get("payload")
+        if not isinstance(payload, dict) or payload.get("tag") != tag:
+            continue
+        statuses = github.pages(f"deployments/{deployment['id']}/statuses")
+        if statuses and statuses[0].get("state") == "success":
+            return True
+    return False
+
+
 def baselines(github, channels, tags, apple=None):
     by_tag = {r["tag"]: r for r in tags}
     result = {}

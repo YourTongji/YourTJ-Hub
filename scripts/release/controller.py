@@ -11,7 +11,7 @@ from model import (CHANGELOG, FILES, ID, SHA, NOTES_FORMAT_VERSION, REPOSITORY, 
                    next_identity, validate_candidate, validate_approval, validate_note_text, validate_request_paths)
 from github import GitHub, git, run
 from collect import collect
-from state import reservations, baselines, latest_receipt, record
+from state import reservations, baselines, latest_receipt, record, successful_tag_receipt
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -103,6 +103,8 @@ def plan(scope, bump, source, destination, github, apple=None, version=None, ext
                 "Channel extension requires a successfully published original release")
         require(not set(channels) & set(original["channels"]),
                 "Channel extension must add only channels absent from the original release")
+        require(not successful_tag_receipt(github, channels[0], original["tag"]),
+                "This marketing version already has a successful receipt for the requested channel")
         require(version in {None, "", original["version"]},
                 "Channel extension cannot change the original marketing version")
         source = original["sourceSha"]
@@ -241,9 +243,21 @@ def seed_extended_notes(manifest, evidence, folder):
     else:
         changelog.pop("displayBuild", None)
     evidence["evidence"] = list(new_by_id.values())
+    from notes import render_changelog, render_structured
+    while True:
+        rendered = render_changelog(changelog, "harmony-apptest")
+        if not rendered or len(rendered) <= 1024:
+            break
+        for group in ("highlights", "breaking", "requiredActions"):
+            if changelog[group]:
+                removed = changelog[group].pop()
+                retained_evidence.pop(removed["id"], None)
+                break
+        else:
+            break
+    changelog["evidence"] = retained_evidence
     write_json(folder / CHANGELOG, changelog)
     write_json(folder / "evidence.json", evidence)
-    from notes import render_structured
     render_structured(manifest, folder, replace=True)
 
 
@@ -379,6 +393,8 @@ def verify_reservation(manifest, binding, github, existing=None):
         require(any(receipt and receipt.get('status', {}).get('state') == 'success'
                     for receipt in receipts),
                 'Channel extension requires a successfully published original release')
+        require(not successful_tag_receipt(github, manifest['channels'][0], manifest['tag']),
+                'This marketing version already has a successful receipt for the requested channel')
         return
     require(metadata.get('buildNumber') == manifest['buildNumber'],
             'Tag build identity differs from approved request')
