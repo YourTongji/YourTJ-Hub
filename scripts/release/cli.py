@@ -20,18 +20,19 @@ CONTROL_ACTIONS = ['start', 'admit', 'advance', 'qa', 'production-qa', 'extend',
 def parser():
     root = argparse.ArgumentParser(description=__doc__)
     sub = root.add_subparsers(dest="command", required=True)
-    for name in ["status", "doctor", "plan", "prepare", "validate", "publish", "retry", "promote-ios", 'cycle', 'prerelease', 'control', 'rc', 'confirm', 'dev']:
+    for name in ["status", "doctor", "plan", "prepare", "validate", "publish", "retry", "promote-ios", 'cycle', 'prerelease', 'control', 'rc', 'extend', 'confirm', 'dev']:
         cmd = sub.add_parser(name)
         cmd.add_argument("--json", action="store_true", help="stable schemaVersion=1 JSON output")
-        if name in {"plan", "prepare", "doctor", 'rc'}:
-            cmd.add_argument("--scope", choices=["web", "android", "ios", "harmonyos", "mobile"], default='mobile' if name == 'rc' else 'web')
-        if name in {"plan", "prepare", 'rc'}:
+        if name in {"plan", "prepare", "doctor", 'rc', 'extend'}:
+            cmd.add_argument("--scope", choices=["web", "android", "ios", "harmonyos", "mobile"],
+                             default='mobile' if name == 'rc' else 'harmonyos' if name == 'extend' else 'web')
+        if name in {"plan", "prepare", 'rc', 'extend'}:
             cmd.add_argument('--version', default='', help='Optional final X.Y.Z, including a replacement RC of an unpublished version')
             cmd.add_argument("--source", default="main", help="main or full SHA already in main history")
             cmd.add_argument("--bump", choices=["patch", "minor", "major"], default="patch")
             cmd.add_argument("--ios-destination", choices=["testflight", "app-store"], default='app-store' if name == 'rc' else 'testflight')
             cmd.add_argument("--apple-state", type=Path, help="read-only ASC discovery JSON for local planning")
-        if name in {"status", "validate", "publish", "retry", "rc", 'confirm'}:
+        if name in {"status", "validate", "publish", "retry", "rc", 'extend', 'confirm'}:
             cmd.add_argument("--candidate", required=name not in {'status', 'rc'})
         if name == 'dev':
             cmd.add_argument('--source', default='', help='Current dev SHA; empty resolves dev once')
@@ -57,7 +58,7 @@ def parser():
                 cmd.add_argument('--' + field, default='')
         if name in {'prepare', 'rc'}:
             cmd.add_argument('--draft-notes', action='store_true', help='Opt in to AI note drafting; default opens an editable request immediately')
-        if name in {"prepare", "publish", "retry", "promote-ios", 'prerelease', 'control', 'rc', 'confirm', 'dev'}:
+        if name in {"prepare", "publish", "retry", "promote-ios", 'prerelease', 'control', 'rc', 'extend', 'confirm', 'dev'}:
             mode = cmd.add_mutually_exclusive_group()
             mode.add_argument("--apply", action="store_true", help="perform the user-authorized dispatch on main")
             mode.add_argument("--dry-run", action="store_true", help="show request; default, no remote writes")
@@ -83,6 +84,14 @@ def execute(args, github):
             channels_for(args.scope, destination)
             inputs = {'scope': args.scope, 'source': args.source, 'bump': args.bump, 'version': args.version,
                       'ios_destination': destination, 'draft_notes': str(args.draft_notes).lower()}
+        return github.dispatch('release-rc.yml', inputs) if args.apply else {
+            'dryRun': True, 'workflow': 'release-rc.yml', 'ref': 'main', 'inputs': inputs}
+    if args.command == 'extend':
+        destination = args.ios_destination if args.scope == 'ios' else 'testflight'
+        channels_for(args.scope, destination)
+        require(args.scope != 'mobile', 'Channel extension selects one missing mobile channel')
+        inputs = {'extend_candidate': args.candidate, 'scope': args.scope,
+                  'ios_destination': destination}
         return github.dispatch('release-rc.yml', inputs) if args.apply else {
             'dryRun': True, 'workflow': 'release-rc.yml', 'ref': 'main', 'inputs': inputs}
     if args.command == 'cycle':

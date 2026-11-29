@@ -164,6 +164,36 @@ class RCTests(unittest.TestCase):
             result = plan('web', 'patch', 'main', 'testflight', remote, version='0.0.54')
             self.assertEqual(result['candidateId'], 'web-0.0.54-100')
 
+    def test_channel_extension_reuses_original_source_version_and_notes(self):
+        from controller import plan
+        remote = Mock()
+        remote.pages.return_value = []
+        original = candidate() | {
+            "schemaVersion": 4, "rcRun": "100", "displayBuild": "202611290001",
+            "iosBuildNumber": "202611290001", "version": "1.0.20", "tag": "mobile-v1.0.20",
+            "buildNumber": 119, "candidateId": "mobile-1.0.20-119",
+            "channels": ["ios-testflight", "ios-app-store"],
+        }
+        with tempfile.TemporaryDirectory() as temp, \
+             patch("controller.open_request", return_value=None), \
+             patch("controller.load_candidate", return_value=(original, Path(temp))), \
+             patch("controller.latest_receipt", return_value={"status": {"state": "success"}}), \
+             patch("controller.source_sha", return_value=original["sourceSha"]), \
+             patch("controller.reservations", return_value=[
+                 {"tag": "mobile-v1.0.20", "buildNumber": 119},
+                 {"tag": "mobile-build-120", "buildNumber": 120},
+             ]), patch("controller.git", return_value="version: 1.0.20+119"), \
+             patch("controller.baselines", return_value={
+                 "harmony-apptest": {"tag": "mobile-v1.0.18", "sourceSha": "b" * 40}}):
+            result = plan("harmonyos", "patch", "main", "testflight", remote,
+                          extend_candidate="mobile-1.0.20-119")
+        self.assertEqual(result["candidateId"], "mobile-1.0.20-121")
+        self.assertEqual((result["version"], result["tag"], result["buildNumber"]),
+                         ("1.0.20", "mobile-v1.0.20", 121))
+        self.assertEqual(result["operation"], "extend")
+        self.assertEqual(result["existingRelease"], {"candidateId": "mobile-1.0.20-119"})
+        self.assertEqual(result["channels"], ["harmony-apptest"])
+
     def test_cli_rc_is_explicit_and_dry_by_default(self):
         remote = Mock()
         args = parser().parse_args(['rc', '--candidate', 'mobile-1.0.19-42'])
@@ -174,6 +204,20 @@ class RCTests(unittest.TestCase):
         args.apply = True
         execute(args, remote)
         remote.dispatch.assert_called_once_with('release-rc.yml', result['inputs'])
+
+    def test_cli_extend_is_explicit_and_selects_one_missing_channel(self):
+        remote = Mock()
+        args = parser().parse_args(["extend", "--candidate", "mobile-1.0.20-119"])
+        result = execute(args, remote)
+        self.assertEqual(result["inputs"], {
+            "extend_candidate": "mobile-1.0.20-119",
+            "scope": "harmonyos",
+            "ios_destination": "testflight",
+        })
+        remote.dispatch.assert_not_called()
+        args.apply = True
+        execute(args, remote)
+        remote.dispatch.assert_called_once_with("release-rc.yml", result["inputs"])
 
     def test_new_release_start_skips_cycle_qa_and_reuses_the_rc_build_run(self):
         base = candidate() | {'schemaVersion': 3, 'rcRun': '100'}

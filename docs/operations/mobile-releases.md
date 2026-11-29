@@ -35,6 +35,16 @@ RC 的 `scope=harmonyos` 只构建鸿蒙；`mobile` 同时选择移动三端。�
 上传并送审；不会调用正式上架接口。旧 `Release / HarmonyOS APP Test entry` 仅提示新入口。
 应用身份和本地开发工具见[鸿蒙开发文档](../development/mobile-harmonyos.md)。
 
+若某次生产发布先只选择了 Android 或 iOS，可对已发布候选追加缺失渠道：
+
+```sh
+python3 scripts/release/cli.py extend \
+  --candidate mobile-<version>-<build> --scope harmonyos --apply
+```
+
+追加请求复用原候选的源码、营销版本和结构化更新说明，只新增缺失渠道的原生构建号并执行该渠道。
+已发布渠道不会重建；共享代码的说明条目进入新渠道，平台专属条目不会复制过去。
+
 工作流只从 `main` 控制面运行，签名和华为凭据仍在 `mobile-release` 受保护环境。
 草稿继承控制台现有分类、标签、品牌和审核资料；仅更新本次原包、已审核更新说明、测试时间和
 指定群组。测试开始时间取提交时刻，有效期 30 天；审核完成前不能安装。

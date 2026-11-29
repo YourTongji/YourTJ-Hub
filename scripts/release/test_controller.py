@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
-from controller import authorize, load_candidate, verify_reservation, emit_outputs
+from controller import authorize, load_candidate, seed_extended_notes, verify_reservation, emit_outputs
 from model import ReleaseError
 from test_model import candidate
 
@@ -56,6 +56,84 @@ class ControllerTests(unittest.TestCase):
             for field, value in [('contentDigest', 'changed'), ('buildNumber', 123), ('version', '1.0.16')]:
                 with patch.dict(metadata, {field: value}), self.assertRaises(ReleaseError):
                     verify_reservation(self.manifest, {'contentDigest': 'reviewed'}, Remote())
+
+    def test_channel_extension_reuses_the_original_version_tag(self):
+        manifest = self.manifest | {
+            "buildNumber": 16, "operation": "extend", "channels": ["harmony-apptest"],
+            "existingRelease": {"candidateId": self.manifest["candidateId"]},
+        }
+        original = self.manifest | {"operation": "release", "schemaVersion": 4,
+                                    "tag": manifest["tag"]}
+        metadata = {"version": manifest["version"], "buildNumber": self.manifest["buildNumber"],
+                    "candidateId": self.manifest["candidateId"], "contentDigest": "original"}
+        class Remote:
+            def api(self, endpoint, **kwargs):
+                return {"message": json.dumps(metadata)} if endpoint.startswith("git/tags/") else {
+                    "object": {"type": "tag", "sha": "tag-id"}}
+        with tempfile.TemporaryDirectory() as temporary, \
+             patch("controller.git", return_value=self.source), \
+             patch("controller.load_candidate", return_value=(original, Path(temporary))), \
+             patch("controller.latest_receipt",
+                   return_value={"status": {"state": "success"}}):
+            verify_reservation(manifest, {"contentDigest": "extension"}, Remote())
+            with patch.dict(metadata, {"candidateId": "mobile-1.0.15-14"}):
+                with self.assertRaises(ReleaseError):
+                    verify_reservation(manifest, {"contentDigest": "extension"}, Remote())
+
+    def test_channel_extension_copies_only_shared_reviewed_notes(self):
+        manifest = candidate() | {
+            "schemaVersion": 4, "rcRun": "100", "displayBuild": "202611290001",
+            "iosBuildNumber": None, "candidateId": "mobile-1.0.20-120",
+            "sourceSha": self.source, "version": "1.0.20", "tag": "mobile-v1.0.20", "buildNumber": 120,
+            "channels": ["harmony-apptest"],
+            "notes": {"harmony-apptest": "harmony.zh-CN.md"},
+            "baselines": {"harmony-apptest": {"tag": "mobile-v1.0.18", "sourceSha": "b" * 40}},
+            "operation": "extend", "existingRelease": {"candidateId": "mobile-1.0.20-119"},
+        }
+        original = manifest | {
+            "candidateId": "mobile-1.0.20-119", "version": "1.0.20", "tag": "mobile-v1.0.20",
+            "buildNumber": 119, "iosBuildNumber": "202611290001",
+            "channels": ["ios-testflight"], "notes": {"ios-testflight": "testflight.en-US.txt"},
+            "operation": "release", "existingRelease": None,
+        }
+        original_folder = self.root / "original"
+        original_folder.mkdir()
+        (original_folder / "manifest.json").write_text(json.dumps(original), encoding="utf-8")
+        (original_folder / "changelog.json").write_text(json.dumps({
+            "schemaVersion": 1, "version": "1.0.20", "buildNumber": 119,
+            "displayBuild": "202611290001",
+            "highlights": [
+                {"id": "shared", "title": "共享更新", "summary": "共享移动代码更新。",
+                 "platforms": ["ios"], "kind": "improvement"},
+                {"id": "ios-only", "title": "iOS 专属", "summary": "仅 Apple 客户端更新。",
+                 "platforms": ["ios"], "kind": "fix"},
+            ],
+            "breaking": [], "requiredActions": [],
+            "evidence": {"shared": ["shared-proof"], "ios-only": ["ios-proof"]},
+            "testflightNotes": [],
+        }), encoding="utf-8")
+        (original_folder / "evidence.json").write_text(json.dumps({
+            "schemaVersion": 1, "sourceSha": self.source,
+            "evidence": [
+                {"id": "shared-proof", "channels": ["ios-testflight"],
+                 "paths": ["apps/mobile/packages/core/lib/shared.dart"]},
+                {"id": "ios-proof", "channels": ["ios-testflight"],
+                 "paths": ["apps/mobile/packages/forum_app/ios/Runner/AppDelegate.swift"]},
+            ],
+        }), encoding="utf-8")
+        target = self.root / "extension"
+        target.mkdir()
+        (target / "harmony.zh-CN.md").write_text("[DRAFT: notes]\n", encoding="utf-8")
+        evidence = {"schemaVersion": 1, "sourceSha": self.source, "evidence": []}
+        with patch("controller.load_candidate", return_value=(original, original_folder)):
+            seed_extended_notes(manifest, evidence, target)
+        changelog = json.loads((target / "changelog.json").read_text(encoding="utf-8"))
+        entries = {entry["id"]: entry for entry in changelog["highlights"]}
+        self.assertEqual(entries["shared"]["platforms"], ["harmony-apptest"])
+        self.assertNotIn("ios-only", entries)
+        note = (target / "harmony.zh-CN.md").read_text(encoding="utf-8")
+        self.assertIn("共享更新", note)
+        self.assertNotIn("iOS 专属", note)
 
     def test_materialization_preserves_exact_reviewed_bytes_and_rejects_stale_files(self):
         destination = self.root / 'candidate'

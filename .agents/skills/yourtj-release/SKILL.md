@@ -1,6 +1,6 @@
 ---
 name: yourtj-release
-description: Inspect release readiness or prepare reviewed Web, Android or iOS release requests in YourTJ Hub. Use for version planning, Release PRs, channel status and promoting an existing iOS build. Source development and ordinary PR publication use yourtj-development.
+description: Inspect release readiness or prepare reviewed Web, Android, iOS or HarmonyOS release requests in YourTJ Hub. Use for version planning, Release PRs, adding a missing mobile channel, channel status and promoting an existing iOS build. Source development and ordinary PR publication use yourtj-development.
 ---
 
 # YourTJ release
@@ -17,6 +17,9 @@ runtime stay in Actions. No Codex-specific tool is required.
 - Select scope and destination from user intent. RC defaults to mobile/App Store; explicitly choose
   TestFlight-only for beta-only intent. Source must already be in main; promote source through a
   separately authorized code PR, never implicitly inside release preparation.
+- When a published mobile version omitted one channel, use `extend --candidate ID --scope <channel>`.
+  It reuses the original source, marketing version and shared structured notes, allocates one new
+  native build number and never rebuilds an already published channel.
 - Run `doctor`, then `rc --scope ... --apply`. Apple baseline discovery stays in authenticated Actions.
   RC prepares an editable release-data PR and builds final production configuration/version once.
 - Use [yourtj-release-notes](../yourtj-release-notes/SKILL.md), validate final notes and inspect the
