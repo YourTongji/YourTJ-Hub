@@ -213,7 +213,6 @@ class RCTests(unittest.TestCase):
         self.assertEqual(result["inputs"], {
             "extend_candidate": "mobile-1.0.20-119",
             "scope": "harmonyos",
-            "ios_destination": "testflight",
         })
         remote.dispatch.assert_not_called()
         args.apply = True

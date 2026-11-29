@@ -395,7 +395,8 @@ def reserve(manifest, binding, github):
     if existing:
         verify_reservation(manifest, binding, github, existing)
         return
-    require(manifest["operation"] == "release", "Promotion requires its original immutable tag")
+    require(manifest["operation"] == "release",
+            "Missing original immutable tag for promotion or channel extension")
     metadata = {"schema": 1, "version": manifest["version"], "buildNumber": manifest["buildNumber"],
                 "candidateId": manifest["candidateId"], "contentDigest": binding["contentDigest"]}
     if manifest['schemaVersion'] >= 4:

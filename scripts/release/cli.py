@@ -32,8 +32,6 @@ def parser():
             cmd.add_argument("--bump", choices=["patch", "minor", "major"], default="patch")
             cmd.add_argument("--ios-destination", choices=["testflight", "app-store"], default='app-store' if name == 'rc' else 'testflight')
             cmd.add_argument("--apple-state", type=Path, help="read-only ASC discovery JSON for local planning")
-        elif name == 'extend':
-            cmd.add_argument("--ios-destination", choices=["testflight", "app-store"], default='testflight')
         if name in {"status", "validate", "publish", "retry", "rc", 'extend', 'confirm'}:
             cmd.add_argument("--candidate", required=name not in {'status', 'rc'})
         if name == 'dev':
@@ -89,12 +87,10 @@ def execute(args, github):
         return github.dispatch('release-rc.yml', inputs) if args.apply else {
             'dryRun': True, 'workflow': 'release-rc.yml', 'ref': 'main', 'inputs': inputs}
     if args.command == 'extend':
-        destination = args.ios_destination if args.scope == 'ios' else 'testflight'
-        channels_for(args.scope, destination)
+        channels_for(args.scope, 'testflight')
         require(args.scope == 'harmonyos',
                 'Channel extension currently adds only the HarmonyOS channel')
-        inputs = {'extend_candidate': args.candidate, 'scope': args.scope,
-                  'ios_destination': destination}
+        inputs = {'extend_candidate': args.candidate, 'scope': args.scope}
         return github.dispatch('release-rc.yml', inputs) if args.apply else {
             'dryRun': True, 'workflow': 'release-rc.yml', 'ref': 'main', 'inputs': inputs}
     if args.command == 'cycle':
