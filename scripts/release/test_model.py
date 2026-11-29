@@ -81,6 +81,28 @@ class CandidateTests(unittest.TestCase):
         with self.assertRaises(ReleaseError):
             channels_for("android", "app-store")
 
+    def test_channel_extension_requires_the_original_release_identity(self):
+        manifest = candidate() | {
+            "schemaVersion": 4, "rcRun": "100", "displayBuild": "202611290001",
+            "iosBuildNumber": None, "channels": ["harmony-apptest"],
+            "notes": {"harmony-apptest": "harmony.zh-CN.md"},
+            "baselines": {"harmony-apptest": {"tag": "mobile-v1.0.18", "sourceSha": "b" * 40}},
+            "operation": "extend", "existingRelease": {"candidateId": "mobile-1.0.20-119"},
+        }
+        (self.path / "harmony.zh-CN.md").write_text("[DRAFT: notes]\n", encoding="utf-8")
+        (self.path / "changelog.json").write_text(json.dumps({
+            "schemaVersion": 1, "version": manifest["version"], "buildNumber": manifest["buildNumber"],
+            "displayBuild": manifest["displayBuild"], "highlights": [], "breaking": [],
+            "requiredActions": [], "evidence": {}, "testflightNotes": [],
+        }), encoding="utf-8")
+        (self.path / "evidence.json").write_text(json.dumps({
+            "schemaVersion": 1, "sourceSha": SHA, "evidence": [],
+        }), encoding="utf-8")
+        validate_candidate(manifest, self.path, draft=True)
+        for existing in [None, {}, {"candidateId": "bad"}, {"candidateId": manifest["candidateId"]}]:
+            with self.subTest(existing=existing), self.assertRaises(ReleaseError):
+                validate_candidate(manifest | {"existingRelease": existing}, self.path, draft=True)
+
     def test_version_namespaces_and_build_high_water(self):
         tags = [{"tag": "mobile-v1.2.3", "buildNumber": 80}, {"tag": "v9.9.9", "buildNumber": 999}]
         self.assertEqual(next_identity("mobile", "patch", tags), ("1.2.4", 81))

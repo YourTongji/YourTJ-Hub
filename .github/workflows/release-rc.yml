@@ -5,6 +5,9 @@ on:
       candidate:
         description: Optional already-prepared request; empty prepares a new RC
         type: string
+      extend_candidate:
+        description: Optional completed release candidate receiving one missing channel
+        type: string
       scope: {description: 'RC platforms', type: choice, options: [mobile, web, android, ios, harmonyos], default: mobile}
       source: {description: 'Fixed main-history SHA; main resolves once', type: string, default: main}
       version: {description: 'Optional final X.Y.Z', type: string}
@@ -35,6 +38,7 @@ jobs:
       ios_destination: ${{ (inputs.scope == 'ios' || inputs.scope == 'mobile') && inputs.ios_destination || 'testflight' }}
       draft_notes: ${{ inputs.draft_notes }}
       existing_release: ${{ inputs.existing_release }}
+      extend_candidate: ${{ inputs.extend_candidate }}
     secrets: inherit
   identity:
     needs: prepare

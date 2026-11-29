@@ -100,7 +100,8 @@ def main():
             cycle = None
             manifest = plan(os.environ["SCOPE"], os.environ["BUMP"], source,
                             os.environ.get("IOS_DESTINATION", "testflight"), github, apple,
-                            version=os.environ.get('VERSION') or None)
+                            version=os.environ.get('VERSION') or None,
+                            extend_candidate=os.environ.get('EXTEND_CANDIDATE') or None)
             if manifest['schemaVersion'] >= 4:
                 manifest['displayBuild'] = reserve_display_id(github, manifest['sourceSha'], 'production')
                 manifest['iosBuildNumber'] = manifest['displayBuild'] if any(c.startswith('ios-') for c in manifest['channels']) else None
@@ -302,7 +303,7 @@ def main():
             build_run = os.environ["GITHUB_RUN_ID"]
         prior_details = prior["deployment"]["payload"]["details"] if prior else {}
         build_required = not recover and manifest['operation'] != 'promote-ios'
-        reuse_rc = manifest.get('rcRun') and manifest['operation'] == 'release'
+        reuse_rc = manifest.get('rcRun') and manifest['operation'] in {'release', 'extend'}
         if reuse_rc:
             from rc import read_record, reusable
             selected = reusable(read_record(github, manifest['rcRun'], manifest), channel)
@@ -326,7 +327,8 @@ def main():
             out.write(f"build_run_id={build_run}\n")
             out.write(f"receipt_run_id={prior_details.get('receiptRunId', prior_details.get('runId', build_run))}\n")
             out.write(f"app_sha256={prior_details.get('appSha256', '')}\n")
-            out.write(f"existing_build_id={manifest['existingRelease']['buildId'] if manifest['existingRelease'] else prior_details.get('buildId', '')}\n")
+            existing_build = manifest['existingRelease'] or {}
+            out.write(f"existing_build_id={existing_build.get('buildId', prior_details.get('buildId', ''))}\n")
     elif args.command == "receipt":
         channel = os.environ["CHANNEL"]
         details_file = Path(os.environ.get("RECEIPT_DETAILS", ".release-result.json"))

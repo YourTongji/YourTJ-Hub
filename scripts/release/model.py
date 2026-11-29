@@ -188,15 +188,20 @@ def validate_candidate(manifest, folder, draft=False):
     stem = f"{product}-{version}" + (f"-{number}" if product == "mobile" else "")
     release_id = manifest['candidateId'] == stem or (manifest['schemaVersion'] >= 3 and product == 'web'
                   and re.fullmatch(re.escape(stem) + r'-[1-9]\d*', manifest['candidateId']))
-    require(release_id if manifest["operation"] == "release" else
+    require(release_id if manifest["operation"] in {"release", "extend"} else
             manifest["candidateId"].startswith(stem + "-store-"), "Candidate ID does not match release identity")
-    require(manifest["operation"] in {"release", "promote-ios"}, "Invalid operation")
+    require(manifest["operation"] in {"release", "promote-ios", "extend"}, "Invalid operation")
     existing = manifest["existingRelease"]
     if manifest["operation"] == "promote-ios":
         require(channels == ["ios-app-store"] and isinstance(existing, dict)
                 and set(existing) == {"candidateId", "buildId"}
                 and ID.fullmatch(existing["candidateId"]) and re.fullmatch(r"[A-Za-z0-9-]+", existing["buildId"]),
                 "Promotion requires an exact existing Apple build and only App Store")
+    elif manifest["operation"] == "extend":
+        require(isinstance(existing, dict) and set(existing) == {"candidateId"}
+                and ID.fullmatch(existing["candidateId"])
+                and existing["candidateId"] != manifest["candidateId"],
+                "Channel extension requires the original release candidate")
     else:
         require(existing is None, "New release cannot replace an existing build")
     require(isinstance(manifest["baselines"], dict) and set(manifest["baselines"]) == set(channels), "Baseline/channel mismatch")

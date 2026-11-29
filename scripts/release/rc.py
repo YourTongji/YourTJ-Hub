@@ -126,7 +126,7 @@ def resolve(github, candidate, folder, linked_run=None):
     require(all(latest_receipt(github, candidate, c) is None for c in manifest['channels']),
             'Formal publication already started; recover its original artifacts instead of building an RC')
     existing = github.api('git/ref/tags/' + manifest['tag'], missing=True)
-    if manifest['operation'] == 'promote-ios':
+    if manifest['operation'] in {'promote-ios', 'extend'}:
         from controller import verify_reservation
         verify_reservation(manifest, {}, github, existing)
     else:
