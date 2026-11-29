@@ -23,17 +23,17 @@ distribution work and makes the same product change appear as multiple releases.
 
 ## Considered Options
 
-1. Add a controlled `extend` operation for one missing mobile channel.
+1. Add a controlled `extend` operation for a missing HarmonyOS channel.
 2. Rebuild every platform under a new marketing version.
 3. Mutate the merged original release request after one channel has published.
 
 ## Decision Outcome
 
-Choose option 1. `extend` accepts a completed original release candidate and one missing mobile
-channel. It resolves the original source and marketing version, allocates one new native build
-number, and creates a new RC request. Shared changelog entries are copied to the new channel;
-platform-specific entries are omitted. The original immutable version tag remains the shared
-marketing identity, while a new `mobile-build-*` reservation identifies the added binary.
+Choose option 1. `extend` accepts a completed original release candidate without
+`harmony-apptest`. It resolves the original source and marketing version, allocates one new native
+build number, and creates a new RC request. Shared changelog entries are copied to the HarmonyOS
+note; platform-specific entries and wording are omitted. The original immutable version tag remains
+the shared marketing identity, while a new `mobile-build-*` reservation identifies the added binary.
 
 The extension still requires a production RC, exact operator Confirm and original-artifact
 publication. It cannot add a channel already present, change the source or version, replace the

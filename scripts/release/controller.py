@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 import time
 from model import (CHANGELOG, FILES, ID, SHA, NOTES_FORMAT_VERSION, REPOSITORY, ReleaseError, require, digest, channels_for,
-                   next_identity, validate_candidate, validate_approval, validate_request_paths)
+                   next_identity, validate_candidate, validate_approval, validate_note_text, validate_request_paths)
 from github import GitHub, git, run
 from collect import collect
 from state import reservations, baselines, latest_receipt, record
@@ -89,8 +89,8 @@ def plan(scope, bump, source, destination, github, apple=None, version=None, ext
     require(pending is None, f"An undecided {product} release request already exists: {pending}")
     original = None
     if extend_candidate:
-        require(product == "mobile" and scope != "mobile",
-                "Channel extension selects one missing mobile channel")
+        require(product == "mobile" and scope == "harmonyos",
+                "Channel extension currently adds only the HarmonyOS channel")
         with tempfile.TemporaryDirectory() as temporary:
             original, _ = load_candidate(extend_candidate, "origin/main", Path(temporary))
         require(original["operation"] == "release" and original["rcRun"]
@@ -211,7 +211,14 @@ def seed_extended_notes(manifest, evidence, folder):
                 and not all("/ios/" in path or "/android/" in path
                             for path in original_by_id[reference].get("paths", []))
             ]
-            if shared_references:
+            safe_for_channel = True
+            try:
+                validate_note_text(
+                    f"{entry.get('title', '')}\n{entry.get('summary', '')}",
+                    f"extension {entry['id']}", "harmony-apptest", draft=True)
+            except ReleaseError:
+                safe_for_channel = False
+            if shared_references and safe_for_channel:
                 entry["platforms"] = sorted(requested)
                 retained.append(entry)
                 retained_ids.add(entry["id"])
@@ -354,6 +361,8 @@ def verify_reservation(manifest, binding, github, existing=None):
     metadata = json.loads(annotation['message'])
     require(metadata.get('version') == manifest['version'], 'Tag version identity differs from approved request')
     if manifest['operation'] == 'extend':
+        require(manifest['channels'] == ['harmony-apptest'],
+                'Channel extension currently supports only HarmonyOS')
         require(metadata.get('candidateId') == manifest['existingRelease']['candidateId'],
                 'Existing tag belongs to another original release')
         with tempfile.TemporaryDirectory() as temporary:

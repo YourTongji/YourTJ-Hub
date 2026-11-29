@@ -223,6 +223,10 @@ class RCTests(unittest.TestCase):
             parser().parse_args([
                 "extend", "--candidate", "mobile-1.0.20-119", "--version", "1.0.21",
             ])
+        with self.assertRaises(ReleaseError):
+            execute(parser().parse_args([
+                "extend", "--candidate", "mobile-1.0.20-119", "--scope", "android",
+            ]), remote)
 
     def test_new_release_start_skips_cycle_qa_and_reuses_the_rc_build_run(self):
         base = candidate() | {'schemaVersion': 3, 'rcRun': '100'}

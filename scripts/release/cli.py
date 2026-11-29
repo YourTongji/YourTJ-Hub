@@ -91,8 +91,8 @@ def execute(args, github):
     if args.command == 'extend':
         destination = args.ios_destination if args.scope == 'ios' else 'testflight'
         channels_for(args.scope, destination)
-        require(args.scope in {'android', 'ios', 'harmonyos'},
-                'Channel extension selects one missing mobile channel')
+        require(args.scope == 'harmonyos',
+                'Channel extension currently adds only the HarmonyOS channel')
         inputs = {'extend_candidate': args.candidate, 'scope': args.scope,
                   'ios_destination': destination}
         return github.dispatch('release-rc.yml', inputs) if args.apply else {

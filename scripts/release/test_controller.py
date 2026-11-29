@@ -107,10 +107,13 @@ class ControllerTests(unittest.TestCase):
                  "platforms": ["ios"], "kind": "improvement"},
                 {"id": "ios-only", "title": "iOS 专属", "summary": "仅 Apple 客户端更新。",
                  "platforms": ["ios"], "kind": "fix"},
+                {"id": "android-wording", "title": "Android 专属",
+                 "summary": "仅 Android 客户端更新。", "platforms": ["ios"], "kind": "fix"},
             ],
             "breaking": [], "requiredActions": [],
             "evidence": {"shared": ["shared-proof", "mixed-ios-proof"],
-                         "ios-only": ["ios-proof"]},
+                         "ios-only": ["ios-proof"],
+                         "android-wording": ["android-wording-proof"]},
             "testflightNotes": [],
         }), encoding="utf-8")
         (original_folder / "evidence.json").write_text(json.dumps({
@@ -122,6 +125,8 @@ class ControllerTests(unittest.TestCase):
                  "paths": ["apps/mobile/packages/forum_app/ios/Runner/AppDelegate.swift"]},
                 {"id": "ios-proof", "channels": ["ios-testflight"],
                  "paths": ["apps/mobile/packages/forum_app/ios/Runner/AppDelegate.swift"]},
+                {"id": "android-wording-proof", "channels": ["ios-testflight"],
+                 "paths": ["apps/mobile/packages/core/lib/shared.dart"]},
             ],
         }), encoding="utf-8")
         target = self.root / "extension"
@@ -134,10 +139,12 @@ class ControllerTests(unittest.TestCase):
         entries = {entry["id"]: entry for entry in changelog["highlights"]}
         self.assertEqual(entries["shared"]["platforms"], ["harmony-apptest"])
         self.assertNotIn("ios-only", entries)
+        self.assertNotIn("android-wording", entries)
         self.assertEqual(changelog["evidence"]["shared"], ["shared-proof"])
         note = (target / "harmony.zh-CN.md").read_text(encoding="utf-8")
         self.assertIn("共享更新", note)
         self.assertNotIn("iOS 专属", note)
+        self.assertNotIn("Android 专属", note)
 
     def test_materialization_preserves_exact_reviewed_bytes_and_rejects_stale_files(self):
         destination = self.root / 'candidate'

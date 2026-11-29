@@ -17,9 +17,9 @@ runtime stay in Actions. No Codex-specific tool is required.
 - Select scope and destination from user intent. RC defaults to mobile/App Store; explicitly choose
   TestFlight-only for beta-only intent. Source must already be in main; promote source through a
   separately authorized code PR, never implicitly inside release preparation.
-- When a published mobile version omitted one channel, use `extend --candidate ID --scope <channel>`.
+- When a published mobile version omitted HarmonyOS, use `extend --candidate ID --scope harmonyos`.
   It reuses the original source, marketing version and shared structured notes, allocates one new
-  native build number and never rebuilds an already published channel.
+  native build number and never rebuilds an already published Android or iOS channel.
 - Run `doctor`, then `rc --scope ... --apply`. Apple baseline discovery stays in authenticated Actions.
   RC prepares an editable release-data PR and builds final production configuration/version once.
 - Use [yourtj-release-notes](../yourtj-release-notes/SKILL.md), validate final notes and inspect the

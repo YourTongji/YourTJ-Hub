@@ -32,10 +32,10 @@ that scope. The RC entry defaults to all mobile platforms and App Store (includi
 explicitly choose TestFlight for beta-only distribution. The iOS destination selector is ignored for
 non-iOS scopes.
 
-`extend` adds one missing channel to an already published mobile version. It reuses the original
+`extend` adds HarmonyOS APP Test to an already published mobile version. It reuses the original
 candidate's source, marketing version and reviewed structured changelog, allocates a new native build
-number, and builds only the selected channel. Existing channels are not rebuilt. Shared changelog
-entries are copied to the new channel; platform-specific entries remain outside its note.
+number, and builds only HarmonyOS. Existing channels are not rebuilt. Shared changelog entries are
+copied to the HarmonyOS note; platform-specific entries and wording remain outside it.
 
 Source must already be in main history. `main` resolves once to a full application SHA; preparing an RC
 never implicitly merges dev. Source promotion uses an ordinary reviewed code PR. Dev delivery is
