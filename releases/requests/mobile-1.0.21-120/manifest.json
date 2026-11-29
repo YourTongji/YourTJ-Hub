@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 4,
+  "candidateId": "mobile-1.0.21-120",
+  "sourceSha": "6b1c384a0ad8efb8c38bd4eb949dc1d3efb50cb9",
+  "rcRun": null,
+  "displayBuild": "202611290002",
+  "iosBuildNumber": null,
+  "product": "mobile",
+  "version": "1.0.21",
+  "tag": "mobile-v1.0.21",
+  "buildNumber": 120,
+  "channels": [
+    "harmony-apptest"
+  ],
+  "operation": "release",
+  "existingRelease": null,
+  "baselines": {
+    "harmony-apptest": {
+      "tag": null,
+      "sourceSha": null
+    }
+  },
+  "notes": {
+    "harmony-apptest": "harmony.zh-CN.md"
+  },
+  "serverRequirement": null,
+  "requiredDisclosures": []
+}
