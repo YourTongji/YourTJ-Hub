@@ -327,7 +327,8 @@ def main():
             out.write(f"build_run_id={build_run}\n")
             out.write(f"receipt_run_id={prior_details.get('receiptRunId', prior_details.get('runId', build_run))}\n")
             out.write(f"app_sha256={prior_details.get('appSha256', '')}\n")
-            out.write(f"existing_build_id={manifest['existingRelease']['buildId'] if manifest['existingRelease'] else prior_details.get('buildId', '')}\n")
+            existing_build = manifest['existingRelease'] or {}
+            out.write(f"existing_build_id={existing_build.get('buildId', prior_details.get('buildId', ''))}\n")
     elif args.command == "receipt":
         channel = os.environ["CHANNEL"]
         details_file = Path(os.environ.get("RECEIPT_DETAILS", ".release-result.json"))

@@ -256,6 +256,43 @@ class RCTests(unittest.TestCase):
                     if channel == 'ios-testflight':
                         self.assertIn('existing_build_id=apple-42', output.read_text())
 
+    def test_harmony_extension_start_has_no_apple_build_identity(self):
+        manifest = candidate() | {
+            'schemaVersion': 4, 'rcRun': '100', 'displayBuild': '202611290003',
+            'iosBuildNumber': None, 'candidateId': 'mobile-1.0.20-122',
+            'version': '1.0.20', 'tag': 'mobile-v1.0.20', 'buildNumber': 122,
+            'channels': ['harmony-apptest'], 'operation': 'extend',
+            'existingRelease': {'candidateId': 'mobile-1.0.20-119'},
+            'baselines': {'harmony-apptest': {'tag': 'mobile-v1.0.18', 'sourceSha': 'b' * 40}},
+            'notes': {'harmony-apptest': 'harmony.zh-CN.md'},
+        }
+        record_identity = identity() | {
+            'candidateId': manifest['candidateId'], 'version': manifest['version'],
+            'buildNumber': manifest['buildNumber'], 'platforms': ['harmonyos'],
+        }
+        record = {'identity': record_identity, 'platforms': {
+            'harmonyos': {'buildRunId': '100', 'artifact': 'harmonyos-1.0.20-122',
+                          'appSha256': 'a' * 64},
+        }}
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / 'output'
+            env = {'CANDIDATE': manifest['candidateId'], 'CHANNEL': 'harmony-apptest',
+                   'GITHUB_RUN_ID': '200', 'GITHUB_OUTPUT': str(output), 'RECOVER': 'false'}
+            with patch.dict(os.environ, env), patch('sys.argv', ['workflow.py', 'start']), \
+                 patch('workflow.GitHub'), \
+                 patch('workflow.authorize', return_value=(manifest, {'contentDigest': 'notes'})), \
+                 patch('build_identity.verify_production_number'), \
+                 patch('workflow.latest_receipt', return_value=None), \
+                 patch('workflow.baselines', return_value=manifest['baselines']), \
+                 patch('workflow.reservations', return_value=[]), \
+                 patch('rc.read_record', return_value=record), \
+                 patch('workflow.record'):
+                workflow.main()
+            values = output.read_text()
+            self.assertIn('build_required=false\n', values)
+            self.assertIn('reuse_rc=true\n', values)
+            self.assertIn('existing_build_id=\n', values)
+
     def test_direct_schema_three_release_builds_without_rc_or_cycle(self):
         manifest = candidate() | {'schemaVersion': 3, 'rcRun': None}
         remote = Mock()
