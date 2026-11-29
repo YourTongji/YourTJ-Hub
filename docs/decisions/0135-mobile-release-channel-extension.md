@@ -39,6 +39,11 @@ The extension still requires a production RC, exact operator Confirm and origina
 publication. It cannot add a channel already present, change the source or version, replace the
 original tag, or publish an existing channel again.
 
+The display-only release catalog keys records by version and native build number. A channel extension
+therefore appears as a second build row under the same marketing version. Channel-filtered clients
+and status endpoints select only the row carrying their channel, so the shared version name does not
+create a cross-channel overwrite.
+
 ## Pros and Cons of the Options
 
 ### Channel extension

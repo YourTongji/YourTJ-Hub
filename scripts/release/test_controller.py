@@ -179,13 +179,15 @@ class ControllerTests(unittest.TestCase):
             "schemaVersion": 1, "version": "1.0.20", "buildNumber": 119,
             "displayBuild": "202611290001", "highlights": highlights,
             "breaking": [], "requiredActions": [],
-            "evidence": {entry["id"]: ["shared-proof"] for entry in highlights},
+            "evidence": {entry["id"]: [f"proof-{index}"]
+                         for index, entry in enumerate(highlights)},
             "testflightNotes": [],
         }), encoding="utf-8")
         (original_folder / "evidence.json").write_text(json.dumps({
             "schemaVersion": 1, "sourceSha": self.source,
-            "evidence": [{"id": "shared-proof", "channels": ["ios-testflight"],
-                          "paths": ["apps/mobile/packages/core/lib/shared.dart"]}],
+            "evidence": [{"id": f"proof-{index}", "channels": ["ios-testflight"],
+                          "paths": ["apps/mobile/packages/core/lib/shared.dart"]}
+                         for index in range(len(highlights))],
         }), encoding="utf-8")
         target = self.root / "large-extension"
         target.mkdir()
@@ -198,6 +200,12 @@ class ControllerTests(unittest.TestCase):
         note = (target / "harmony.zh-CN.md").read_text(encoding="utf-8")
         self.assertLessEqual(len(note.strip()), 1024)
         self.assertIn("共享更新", note)
+        changelog = json.loads((target / "changelog.json").read_text(encoding="utf-8"))
+        retained = {reference for references in changelog["evidence"].values()
+                    for reference in references}
+        evidence_ids = {item["id"] for item in json.loads(
+            (target / "evidence.json").read_text(encoding="utf-8"))["evidence"]}
+        self.assertEqual(evidence_ids, retained)
 
     def test_materialization_preserves_exact_reviewed_bytes_and_rejects_stale_files(self):
         destination = self.root / 'candidate'

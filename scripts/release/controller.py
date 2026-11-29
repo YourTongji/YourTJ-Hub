@@ -200,6 +200,7 @@ def seed_extended_notes(manifest, evidence, folder):
                       if isinstance(item, dict) and isinstance(item.get("id"), str)}
     new_by_id = {item["id"]: item for item in evidence.get("evidence", [])
                  if isinstance(item, dict) and isinstance(item.get("id"), str)}
+    collected_ids = set(new_by_id)
     requested = set(manifest["channels"])
     retained_ids = set()
     retained_evidence = {}
@@ -242,7 +243,6 @@ def seed_extended_notes(manifest, evidence, folder):
         changelog["displayBuild"] = manifest["displayBuild"]
     else:
         changelog.pop("displayBuild", None)
-    evidence["evidence"] = list(new_by_id.values())
     from notes import render_changelog, render_structured
     while True:
         rendered = render_changelog(changelog, "harmony-apptest")
@@ -256,6 +256,10 @@ def seed_extended_notes(manifest, evidence, folder):
         else:
             break
     changelog["evidence"] = retained_evidence
+    referenced_ids = {reference for references in retained_evidence.values()
+                      for reference in references}
+    evidence["evidence"] = [item for item_id, item in new_by_id.items()
+                            if item_id in collected_ids or item_id in referenced_ids]
     write_json(folder / CHANGELOG, changelog)
     write_json(folder / "evidence.json", evidence)
     render_structured(manifest, folder, replace=True)
