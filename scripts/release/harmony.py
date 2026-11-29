@@ -40,7 +40,8 @@ def configuration(detail, group, notes, now, share=True):
         languages.append({'language': language['lang'], 'appDesc': language['appDesc'], 'newFeatures': notes})
     require(languages, 'Inherited app languages are missing')
     inherited = (detail.get('openTestInfo') or {}).get('testTaskInfo', {}).get('groupInfos', [])
-    groups = [{'groupId': old['groupId'], 'bind': 0} for old in inherited if old.get('groupId') != group]
+    groups = ([{'groupId': old['groupId'], 'bind': 0}
+               for old in inherited if old.get('groupId') != group] if not share else [])
     groups.append({'groupId': group, 'bind': 1})
     return {'languagesList': languages, 'openTestInfo': {
         'startTime': now * 1000, 'endTime': (now + 30 * 86400) * 1000,

@@ -13,8 +13,10 @@ from harmony_api import APP_ID, BUNDLE, Client
 def verify_group(client, version_id, group_id):
     detail = client.request('GET', '/api/publish/v3/app-info', query={'releaseType': 6, 'versionId': version_id})
     groups = (detail.get('openTestInfo') or {}).get('testTaskInfo', {}).get('groupInfos', [])
-    if {group.get('groupId') for group in groups if group.get('bind') == 1} != {group_id}:
-        raise ValueError('APP Test must bind only the explicitly selected group')
+    bound = {group.get('groupId') for group in groups if group.get('bind') == 1}
+    if bound != {group_id}:
+        shown = ','.join(sorted(str(value) for value in bound)) or 'none'
+        raise ValueError(f'APP Test must bind only the explicitly selected group (bound: {shown})')
 
 
 def publish(client, app, version_id, receipt, source):
