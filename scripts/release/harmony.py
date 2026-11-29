@@ -121,5 +121,6 @@ def main():
 if __name__ == '__main__':
     try:
         main()
-    except (ValueError, KeyError, OSError, TypeError):
-        raise SystemExit('Harmony publication stopped; preserve original APP/receipt and reconcile Huawei status')
+    except (ValueError, KeyError, OSError, TypeError) as error:
+        print(f'Harmony publication stopped: {error}')
+        raise SystemExit(1) from None
