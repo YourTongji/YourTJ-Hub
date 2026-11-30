@@ -3,7 +3,7 @@ import UserAvatar from '@/site/components/UserAvatar.vue'
 import UserNickname from '@/site/components/UserNickname.vue'
 import { userDisplayName } from '@/runtime/private-notes'
 import { useRouter } from 'vue-router'
-import { computed, ref, watch } from 'vue'
+import { computed, onActivated, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { BookOpen, FolderOpen, Search, UsersRound } from '@lucide/vue'
 import { formatNumber } from '@/runtime/format'
@@ -79,6 +79,29 @@ function pageURL(nextPage: number) {
   const qs = params.toString()
   return qs ? `/search?${qs}` : '/search'
 }
+
+const topicResults = ref<HTMLElement>()
+let returnFocus: { href: string; position: number } | undefined
+
+function rememberTopicLink(event: MouseEvent) {
+  returnFocus = undefined
+  if (event.detail !== 0 || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return
+  const link = event.target instanceof Element ? event.target.closest('a') : null
+  const href = link?.getAttribute('href')
+  const position = window.history.state?.position
+  if (typeof position === 'number' && link === document.activeElement && href && topics.value.some(topic => topic.url === href)) {
+    returnFocus = { href, position }
+  }
+}
+
+// The cached search page can also be revisited by a new navigation to the same URL.
+onActivated(() => {
+  const target = returnFocus
+  returnFocus = undefined
+  if (!target || window.history.state?.position !== target.position || document.activeElement !== document.body) return
+  const link = topicResults.value?.querySelector<HTMLAnchorElement>(`a[href="${CSS.escape(target.href)}"]`)
+  link?.focus({ preventScroll: true })
+})
 
 function userUrl(user: { id: number }) {
   return `/u/${user.id}`
@@ -190,7 +213,7 @@ watch(
             </ul>
           </div>
 
-          <div v-if="(hasTopicResults || hasTopicPagination) && (scope === 'all' || scope === 'topics')" class="border-b border-line">
+          <div v-if="(hasTopicResults || hasTopicPagination) && (scope === 'all' || scope === 'topics')" ref="topicResults" class="border-b border-line" @click="rememberTopicLink">
             <h2 v-if="scope === 'all'" class="flex items-center gap-2 px-4 pt-3 text-sm font-semibold text-base-content/70">
               {{ t('searchPage.topicsSection') }}
               <span class="text-xs font-normal text-base-content/45">{{ t('searchPage.topicsCount', { count: formatNumber(page.props.total) }) }}</span>
