@@ -449,8 +449,8 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
                 ),
               ),
               SizedBox(
-                width: wide ? 1 : 0,
-                child: ColoredBox(color: GfTheme.colorsOf(context).line),
+                width: wide ? gfHairline(context) : 0,
+                child: ColoredBox(color: GfTheme.colorsOf(context).separator),
               ),
               Expanded(
                 child: Column(
@@ -632,9 +632,7 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
 
   Widget _resetChip(AppLocalizations l10n) {
     final GfColors colors = GfTheme.colorsOf(context);
-    final BorderRadius radius = BorderRadius.circular(
-      GfTheme.radiiOf(context).selector,
-    );
+    final BorderRadius radius = BorderRadius.circular(GfRadius.full);
     return Tooltip(
       message: l10n.coursesResetSearch,
       excludeFromSemantics: true,
@@ -657,11 +655,10 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: colors.base200,
+                    color: colors.surfaceTonal,
                     borderRadius: radius,
-                    border: Border.all(color: colors.line),
                   ),
-                  child: GfSymbol('x', size: 16, color: colors.iconMuted),
+                  child: GfSymbol('x', size: 16, color: colors.textSecondary),
                 ),
               ),
             ),
@@ -680,12 +677,10 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
     bool dropdown = false,
   }) {
     final GfColors colors = GfTheme.colorsOf(context);
-    final BorderRadius radius = BorderRadius.circular(
-      GfTheme.radiiOf(context).selector,
-    );
+    final BorderRadius radius = BorderRadius.circular(GfRadius.full);
     final bool reducedMotion = GfMotion.reducedOf(context);
-    final Color unselectedFill = colors.base100;
-    final Color selectedFill = colors.primary.withValues(alpha: 0.1);
+    final Color unselectedFill = colors.surfaceTonal;
+    final Color selectedFill = colors.primarySoft;
     final Color foreground = selected ? colors.primary : colors.textSecondary;
     return Semantics(
       container: true,
@@ -712,20 +707,11 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
                 duration: GfMotion.duration(context, GfMotion.selection),
                 curve: GfMotion.enterCurve,
                 builder: (context, fill, child) => Ink(
-                  decoration: BoxDecoration(
-                    color: fill,
-                    borderRadius: radius,
-                    border: Border.all(
-                      color: selected
-                          ? colors.primary.withValues(alpha: 0.5)
-                          : colors.line,
-                    ),
-                  ),
+                  decoration: BoxDecoration(color: fill, borderRadius: radius),
                   child: child,
                 ),
                 child: ConstrainedBox(
-                  // Ink 把 1dp 描边计入 padding：30 + 2 = 可见 32dp。
-                  constraints: const BoxConstraints(minHeight: 30),
+                  constraints: const BoxConstraints(minHeight: 32),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Row(
@@ -739,7 +725,9 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
                           label,
                           style: TextStyle(
                             fontSize: 13,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: selected
+                                ? FontWeight.w600
+                                : FontWeight.w500,
                             color: foreground,
                           ),
                         ),
@@ -827,7 +815,10 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
             ),
           SliverList.separated(
             itemCount: _courses.length,
-            separatorBuilder: (_, _) => const GfDivider(),
+            separatorBuilder: (context, _) => GfDivider(
+              inset: 16,
+              color: GfTheme.colorsOf(context).separator,
+            ),
             itemBuilder: (context, index) {
               final course = _courses[index];
               return _CourseRow(
@@ -866,10 +857,11 @@ class _CourseListSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final separator = GfTheme.colorsOf(context).separator;
     return ListView.separated(
       physics: const NeverScrollableScrollPhysics(),
       itemCount: 7,
-      separatorBuilder: (_, _) => const GfDivider(),
+      separatorBuilder: (_, _) => GfDivider(inset: 16, color: separator),
       itemBuilder: (_, _) => const Padding(
         padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Column(
@@ -1194,7 +1186,7 @@ class _InstructorPickerSheetState extends State<_InstructorPickerSheet> {
               ],
             ),
           ),
-          const GfDivider(),
+          GfDivider(color: colors.separator),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: GfInput(
@@ -1230,7 +1222,7 @@ class _InstructorPickerSheetState extends State<_InstructorPickerSheet> {
                               vertical: 6,
                             ),
                             decoration: BoxDecoration(
-                              color: colors.base200,
+                              color: colors.surfaceTonal,
                               borderRadius: BorderRadius.circular(
                                 GfRadius.full,
                               ),

@@ -344,22 +344,26 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
     final Widget lead = Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        Container(
-          width: 22,
-          height: 22,
-          decoration: BoxDecoration(
-            color: colors.error.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(GfRadius.xs),
-          ),
-          alignment: Alignment.center,
-          child: Semantics(
-            label: showBadge ? null : l10n.topicPinned,
-            child: GfSymbol('pin-filled', size: 12, color: colors.error),
-          ),
+        Semantics(
+          label: showBadge ? null : l10n.topicPinned,
+          child: GfSymbol('pin-filled', size: 14, color: colors.error),
         ),
         if (showBadge) ...<Widget>[
+          const SizedBox(width: 6),
+          GfText(
+            l10n.topicPinned,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: colors.error,
+            ),
+          ),
           const SizedBox(width: 8),
-          GfBadge(label: l10n.topicPinned, variant: GfBadgeVariant.error),
+          Container(
+            width: gfHairline(context),
+            height: 11,
+            color: colors.separator,
+          ),
         ],
       ],
     );
@@ -373,9 +377,9 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
         onTap: single
             ? () => _openTopic(context, topics.first, widget.onReturn)
             : () => setState(() => _expanded = !_expanded),
-        borderRadius: BorderRadius.circular(GfRadius.md),
+        borderRadius: BorderRadius.circular(12),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           child: Row(
             children: <Widget>[
               lead,
@@ -388,10 +392,10 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
                           textAlign: TextAlign.end,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11, color: muted),
+                          style: TextStyle(fontSize: 11.5, color: muted),
                         ),
                       )
-                    : pinnedTitle(context, topics.first, colors, fontSize: 12),
+                    : pinnedTitle(context, topics.first, colors, fontSize: 13),
               ),
               if (!single) ...<Widget>[
                 if (!expanded) ...<Widget>[
@@ -400,9 +404,12 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
                     child: GfText(
                       '${topics.length}',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: muted,
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
                       ),
                     ),
                   ),
@@ -412,7 +419,7 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
                   turns: expanded ? .5 : 0,
                   duration: GfMotion.duration(context, GfMotion.selection),
                   curve: GfMotion.layoutCurve,
-                  child: GfSymbol('chevron-down', size: 13, color: muted),
+                  child: GfSymbol('chevron-down', size: 14, color: muted),
                 ),
               ],
             ],
@@ -427,9 +434,8 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
         key: ValueKey<String>('pinned-strip-${topic.id}'),
         onTap: () => _openTopic(context, topic, widget.onReturn),
         child: Padding(
-          // The author's avatar sits under the pin tile; titles start under
-          // the badge.
-          padding: const EdgeInsetsDirectional.fromSTEB(11, 8, 12, 8),
+          // The author's avatar sits under the pin icon; titles align cleanly.
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
           child: Row(
             children: <Widget>[
               ExcludeSemantics(
@@ -483,11 +489,10 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
     );
 
     return Container(
-      margin: EdgeInsets.fromLTRB(16, widget.topMargin, 16, 6),
+      margin: EdgeInsets.fromLTRB(16, widget.topMargin, 16, 4),
       decoration: BoxDecoration(
-        color: colors.base200,
-        borderRadius: BorderRadius.circular(GfRadius.md),
-        border: Border.all(color: colors.line),
+        color: colors.surfaceTonal,
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -501,6 +506,7 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
             children: <Widget>[
               line,
               if (expanded) ...<Widget>[
+                GfDivider(inset: 12, color: colors.separator),
                 for (final TopicPayload topic in topics) titleRow(topic),
                 const SizedBox(height: 4),
               ],

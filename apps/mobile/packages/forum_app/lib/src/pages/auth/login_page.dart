@@ -1227,6 +1227,8 @@ class _LoginPageState extends ConsumerState<LoginPage>
     final bool registrationHeader = _mode == _AuthMode.register;
     final emailOccupancy = _occupancyMessage('auth.email.exists');
     final bool showBrand = !compactHeader;
+    final double fieldGap = compactHeader ? 8 : 12;
+    final double sectionGap = compactHeader ? 12 : 14;
     final bool showCaptcha =
         _authController.phase == LoginPhase.needsCaptcha ||
         (_mode == _AuthMode.login && _loginCaptchaRevealed);
@@ -1267,7 +1269,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
           ],
           GfText(_title(l10n), style: GfTheme.typographyOf(context).display),
           if (!compactHeader) ...[
@@ -1281,7 +1283,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
               ).small.copyWith(color: colors.textSecondary),
             ),
           ],
-          SizedBox(height: registrationHeader ? 16 : 12),
+          SizedBox(height: registrationHeader ? 16 : sectionGap),
           if (_mode != _AuthMode.forgotPassword) ...<Widget>[
             GfSegmented<_AuthMode>(
               segments: <(String, _AuthMode)>[
@@ -1291,7 +1293,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
               selected: _mode,
               onSelected: _switchMode,
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: sectionGap),
           ],
           if (_mode == _AuthMode.register &&
               (_registrationLoading ||
@@ -1354,7 +1356,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                   prefixIcon: const GfSymbol('user-round', size: 20),
                 ),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: fieldGap),
             ],
             if (_mode != _AuthMode.login) ...<Widget>[
               _withAuthInputRegion(
@@ -1630,6 +1632,13 @@ class _LoginPageState extends ConsumerState<LoginPage>
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 key: const Key('login-passkey'),
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: colors.surfaceTonal,
+                  foregroundColor: colors.textPrimary,
+                  side: BorderSide.none,
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size.fromHeight(GfControl.large),
+                ),
                 icon: _passkeyBusy
                     ? const SizedBox.square(
                         dimension: 18,
@@ -1696,6 +1705,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
       loginMode: _mode == _AuthMode.login,
     );
     if (methods.isEmpty) return const SizedBox.shrink();
+    final GfColors colors = GfTheme.colorsOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -1703,7 +1713,14 @@ class _LoginPageState extends ConsumerState<LoginPage>
         OutlinedButton.icon(
           key: const Key('login-more-methods'),
           focusNode: _moreMethodsFocusNode,
-          icon: const GfSymbol('chevron-down', size: 22),
+          style: OutlinedButton.styleFrom(
+            backgroundColor: colors.surfaceTonal,
+            foregroundColor: colors.textPrimary,
+            side: BorderSide.none,
+            shape: const StadiumBorder(),
+            minimumSize: const Size.fromHeight(GfControl.large),
+          ),
+          icon: const GfSymbol('chevron-down', size: 20),
           label: GfText(
             l10n.authMoreSignInMethods,
             textAlign: TextAlign.center,

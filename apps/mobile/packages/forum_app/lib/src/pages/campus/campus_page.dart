@@ -120,14 +120,16 @@ class _CampusAccount extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
+    final colors = GfTheme.colorsOf(context);
+    final type = GfTheme.typographyOf(context);
     Widget publicSurface(Widget content) => RootSurface(
       title: l.campusTitle,
       showComposeAction: false,
       body: (top, bottom) => ListView(
-        padding: EdgeInsets.fromLTRB(20, top + 24, 20, bottom + 16),
+        padding: EdgeInsets.fromLTRB(16, top + 16, 16, bottom + 16),
         children: [
           const CampusShortcuts(),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           content,
           const SizedBox(height: 24),
           const CampusCoursePicks(),
@@ -151,21 +153,39 @@ class _CampusAccount extends ConsumerWidget {
             }
             return user == null
                 ? publicSurface(
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        GfText(
-                          l.campusOfficialSubtitle,
-                          style: GfTheme.typographyOf(context).title2,
+                    Material(
+                      color: colors.surfaceTonal,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(GfRadius.lg),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Padding(
+                        padding: const EdgeInsets.all(20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            GfText(
+                              l.campusOfficialSubtitle,
+                              style: type.title2.copyWith(
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            GfText(
+                              l.campusPrivacy,
+                              style: type.body.copyWith(
+                                color: colors.textSecondary,
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            GfButton(
+                              label: l.authLoginTitle,
+                              expanded: true,
+                              onPressed: () => context.push('/login'),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 16),
-                        GfText(l.campusPrivacy),
-                        const SizedBox(height: 24),
-                        GfButton(
-                          label: l.authLoginTitle,
-                          onPressed: () => context.push('/login'),
-                        ),
-                      ],
+                      ),
                     ),
                   )
                 : _CampusWorkspace(
@@ -546,45 +566,62 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
     final query = _queryFor(tab);
     final sorted = [...data.messages]
       ..sort((a, b) => b.publishedAt.compareTo(a.publishedAt));
-    final messages = recent
-        ? sorted.take(5)
-        : sorted.where(
-            (m) => '${m.title} ${m.publisher}'.toLowerCase().contains(
-              query.toLowerCase(),
-            ),
-          );
+    final messages =
+        (recent
+                ? sorted.take(5)
+                : sorted.where(
+                    (m) => '${m.title} ${m.publisher}'.toLowerCase().contains(
+                      query.toLowerCase(),
+                    ),
+                  ))
+            .toList();
     if (messages.isEmpty) return GfText(l.campusNoNotices);
+    final colors = GfTheme.colorsOf(context);
+    final type = GfTheme.typographyOf(context);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final m in messages)
-          GfCard(
-            onTap: () => Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) =>
-                    ReadingPageWindow(child: CampusMessagePage(id: m.id)),
+        for (var i = 0; i < messages.length; i++) ...[
+          if (i > 0) const SizedBox(height: 10),
+          Material(
+            color: colors.surfaceTonal,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(GfRadius.lg),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => ReadingPageWindow(
+                    child: CampusMessagePage(id: messages[i].id),
+                  ),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    GfText(
+                      messages[i].title,
+                      style: type.heading.copyWith(color: colors.textPrimary),
+                      maxLines: recent ? 2 : null,
+                      overflow: recent ? TextOverflow.ellipsis : null,
+                    ),
+                    const SizedBox(height: 8),
+                    GfText(
+                      [
+                        messages[i].publisher,
+                        messages[i].publishedAt,
+                      ].where((s) => s.isNotEmpty).join(' · '),
+                      style: type.caption.copyWith(color: colors.textSecondary),
+                    ),
+                  ],
+                ),
               ),
             ),
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                GfText(
-                  m.title,
-                  style: GfTheme.typographyOf(context).heading,
-                  maxLines: recent ? 2 : null,
-                  overflow: recent ? TextOverflow.ellipsis : null,
-                ),
-                const SizedBox(height: 8),
-                GfText(
-                  [
-                    m.publisher,
-                    m.publishedAt,
-                  ].where((s) => s.isNotEmpty).join(' · '),
-                  style: GfTheme.typographyOf(context).caption,
-                ),
-              ],
-            ),
           ),
+        ],
       ],
     );
   }
@@ -650,41 +687,89 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
             day.sectionCount,
             _times.isEmpty ? null : _times,
           );
+          final colors = GfTheme.colorsOf(context);
+          final type = GfTheme.typographyOf(context);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (notice.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: GfText(notice),
-                ),
-              if (today.isEmpty) GfText(l.campusNoClasses),
-              for (final e in today)
-                GfCard(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      GfText(
-                        '${times[e.start - 1].start}–${times[e.end - 1].end} · ${l.schedulePeriodRange('${e.start}–${e.end}')}',
-                        style: GfTheme.typographyOf(context).caption,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.primarySoft,
+                      borderRadius: BorderRadius.circular(GfRadius.md),
+                    ),
+                    child: GfText(
+                      notice,
+                      style: type.small.copyWith(
+                        color: colors.toneOnSoft(GfTone.primary),
+                        fontWeight: FontWeight.w500,
                       ),
-                      const SizedBox(height: 8),
-                      GfText(
-                        e.name,
-                        style: GfTheme.typographyOf(context).heading,
-                      ),
-                      const SizedBox(height: 6),
-                      GfText(
-                        [
-                          e.room,
-                          e.campus,
-                          e.teacher,
-                        ].where((s) => s.isNotEmpty).join(' · '),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
+              if (today.isEmpty) GfText(l.campusNoClasses),
+              for (var i = 0; i < today.length; i++) ...[
+                if (i > 0) const SizedBox(height: 10),
+                Material(
+                  color: colors.surfaceTonal,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(GfRadius.lg),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.primarySoft,
+                            borderRadius: BorderRadius.circular(GfRadius.full),
+                          ),
+                          child: GfText(
+                            '${times[today[i].start - 1].start}–${times[today[i].end - 1].end} · ${l.schedulePeriodRange('${today[i].start}–${today[i].end}')}',
+                            style: type.caption.copyWith(
+                              color: colors.toneOnSoft(GfTone.primary),
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        GfText(
+                          today[i].name,
+                          style: type.heading.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        GfText(
+                          [
+                            today[i].room,
+                            today[i].campus,
+                            today[i].teacher,
+                          ].where((s) => s.isNotEmpty).join(' · '),
+                          style: type.small.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ],
           );
         }),
@@ -1127,7 +1212,7 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
                             inline,
                             bottom + 12,
                           )
-                        : EdgeInsets.fromLTRB(20, top + 24, 20, bottom + 16);
+                        : EdgeInsets.fromLTRB(16, top + 16, 16, bottom + 16);
                     return ListView(
                       key: PageStorageKey<String>('campus-list-$tab'),
                       controller: controller,
@@ -1209,9 +1294,7 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
                         selected: _tab == entry.key,
                         child: Material(
                           color: _tab == entry.key
-                              ? GfTheme.colorsOf(
-                                  context,
-                                ).primary.withValues(alpha: .08)
+                              ? GfTheme.colorsOf(context).primarySoft
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(GfRadius.md),
                           clipBehavior: Clip.antiAlias,
@@ -1228,10 +1311,9 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
                 ],
               ),
             ),
-            VerticalDivider(
-              width: 1,
-              thickness: 1,
-              color: GfTheme.colorsOf(context).line,
+            Container(
+              width: gfHairline(context),
+              color: GfTheme.colorsOf(context).separator,
             ),
           ],
           Expanded(child: scrollPage(_tab, top, bottom)),
@@ -1346,14 +1428,23 @@ class _CampusRefreshSkeletonState extends State<_CampusRefreshSkeleton>
     ),
   );
 
-  Widget _courseCard() => GfCard(
-    padding: const EdgeInsets.symmetric(vertical: 16),
-    child: _shine(
+  Widget _tonalSkeletonCard(Widget child) => Material(
+    color: GfTheme.colorsOf(context).surfaceTonal,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(GfRadius.lg),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(padding: const EdgeInsets.all(16), child: _shine(child)),
+  );
+
+  Widget _courseCard() => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: _tonalSkeletonCard(
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _bone(width: 176, height: 12, radius: 5),
-          const SizedBox(height: 8),
+          _bone(width: 176, height: 22, radius: GfRadius.full),
+          const SizedBox(height: 10),
           _bone(width: 232, height: 18, radius: 5),
           const SizedBox(height: 6),
           _bone(width: 196, height: 14, radius: 5),
@@ -1362,9 +1453,9 @@ class _CampusRefreshSkeletonState extends State<_CampusRefreshSkeleton>
     ),
   );
 
-  Widget _messageCard({bool recent = false}) => GfCard(
-    padding: const EdgeInsets.symmetric(vertical: 16),
-    child: _shine(
+  Widget _messageCard({bool recent = false}) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: _tonalSkeletonCard(
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1398,18 +1489,14 @@ class _CampusRefreshSkeletonState extends State<_CampusRefreshSkeleton>
           for (var i = 0; i < 4; i++)
             SizedBox(
               width: width,
-              child: GfCard(
-                emphasized: true,
-                padding: const EdgeInsets.all(16),
-                child: _shine(
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _bone(width: 84 + (i % 2) * 24, height: 12, radius: 5),
-                      const SizedBox(height: 8),
-                      _bone(width: 56, height: 22, radius: 5),
-                    ],
-                  ),
+              child: _tonalSkeletonCard(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _bone(width: 84 + (i % 2) * 24, height: 12, radius: 5),
+                    const SizedBox(height: 8),
+                    _bone(width: 56, height: 22, radius: 5),
+                  ],
                 ),
               ),
             ),
@@ -1440,9 +1527,9 @@ class _CampusRefreshSkeletonState extends State<_CampusRefreshSkeleton>
   Widget _records() => Column(
     children: [
       for (var i = 0; i < 3; i++)
-        GfCard(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: _shine(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: _tonalSkeletonCard(
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

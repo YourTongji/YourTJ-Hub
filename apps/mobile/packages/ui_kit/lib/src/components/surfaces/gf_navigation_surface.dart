@@ -61,11 +61,15 @@ class GfNavigationSurface extends StatelessWidget {
           ),
         );
       }
+      final bool highContrast = MediaQuery.highContrastOf(context);
       return DecoratedBox(
         decoration: BoxDecoration(
           color: colors.surfaceRaised,
           borderRadius: radius,
-          border: Border.all(color: colors.outline),
+          border: Border.all(
+            color: highContrast ? colors.outline : colors.separator,
+            width: highContrast ? 1 : gfHairline(context),
+          ),
           boxShadow: colors.elevation(GfElevation.mid),
         ),
       );
@@ -76,8 +80,8 @@ class GfNavigationSurface extends StatelessWidget {
         borderRadius: radius,
         child: BackdropFilter(
           filter: ImageFilter.compose(
-            outer: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            inner: ColorFilter.matrix(_saturation(colors.isDark ? 1.4 : 1.7)),
+            outer: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+            inner: ColorFilter.matrix(_saturation(colors.isDark ? 1.15 : 1.2)),
           ),
           child: CustomPaint(
             painter: prominent
@@ -117,8 +121,8 @@ class GfNavigationBarSurface extends StatelessWidget {
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.compose(
-          outer: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-          inner: ColorFilter.matrix(_saturation(colors.isDark ? 1.5 : 1.8)),
+          outer: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+          inner: ColorFilter.matrix(_saturation(colors.isDark ? 1.15 : 1.2)),
         ),
         child: CustomPaint(
           painter: _BarGlassPainter(colors, hairline),
@@ -173,10 +177,8 @@ class GfNavigationMorphSurface extends StatelessWidget {
         borderRadius: borderRadius,
         child: BackdropFilter(
           filter: ImageFilter.compose(
-            outer: ImageFilter.blur(sigmaX: 18 + 6 * t, sigmaY: 18 + 6 * t),
-            inner: ColorFilter.matrix(
-              _saturation(colors.isDark ? 1.4 + 0.1 * t : 1.7 + 0.1 * t),
-            ),
+            outer: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+            inner: ColorFilter.matrix(_saturation(colors.isDark ? 1.15 : 1.2)),
           ),
           child: CustomPaint(
             painter: _MorphGlassPainter(colors, hairline, borderRadius, t),
@@ -271,45 +273,14 @@ class _GlassPainter extends CustomPainter {
     canvas.drawRRect(
       pill,
       Paint()
-        ..color = colors.surfaceRaised.withValues(alpha: dark ? 0.66 : 0.64),
+        ..color = colors.surfaceRaised.withValues(alpha: dark ? 0.84 : 0.86),
     );
-    // Light falls from above: a sheen across the upper half...
-    canvas.drawRRect(
-      pill,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.center,
-          colors: <Color>[
-            Colors.white.withValues(alpha: dark ? 0.05 : 0.3),
-            Colors.white.withValues(alpha: 0),
-          ],
-        ).createShader(bounds),
-    );
-    // ...a rim that is brightest where it faces the light...
-    canvas.drawRRect(
-      pill.deflate(0.75),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[
-            Colors.white.withValues(alpha: dark ? 0.16 : 0.9),
-            Colors.white.withValues(alpha: dark ? 0.03 : 0.3),
-          ],
-        ).createShader(bounds),
-    );
-    // ...and an outer edge that keeps the pill distinct on a matching page.
     canvas.drawRRect(
       pill.deflate(hairline / 2),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = hairline
-        ..color = dark
-            ? colors.line
-            : colors.baseContent.withValues(alpha: 0.07),
+        ..color = colors.separator,
     );
   }
 
@@ -332,34 +303,11 @@ class _BarGlassPainter extends CustomPainter {
     final Rect bounds = Offset.zero & size;
     canvas.drawRect(
       bounds,
-      Paint()..color = colors.canvas.withValues(alpha: dark ? 0.72 : 0.76),
+      Paint()..color = colors.canvas.withValues(alpha: dark ? 0.84 : 0.86),
     );
-    // A faint sheen settles from the top edge, so the glass reads lit from
-    // above rather than as a flat tint.
-    canvas.drawRect(
-      bounds,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.center,
-          colors: <Color>[
-            Colors.white.withValues(alpha: dark ? 0.04 : 0.2),
-            Colors.white.withValues(alpha: 0),
-          ],
-        ).createShader(bounds),
-    );
-    // The lit line sits just inside the edge...
-    canvas.drawRect(
-      Rect.fromLTWH(0, hairline, size.width, 1),
-      Paint()..color = Colors.white.withValues(alpha: dark ? 0.06 : 0.55),
-    );
-    // ...and the hairline keeps the bar distinct on a matching page.
     canvas.drawRect(
       Rect.fromLTWH(0, 0, size.width, hairline),
-      Paint()
-        ..color = dark
-            ? colors.line
-            : colors.baseContent.withValues(alpha: 0.1),
+      Paint()..color = colors.separator,
     );
   }
 
@@ -368,9 +316,8 @@ class _BarGlassPainter extends CustomPainter {
       oldDelegate.colors != colors || oldDelegate.hairline != hairline;
 }
 
-/// Primary-tinted glass, read as a thick lens: light from above lights the
-/// top of the rim and pools again along the bottom inside edge, where a real
-/// lens focuses it.
+/// Flat matte primary pill for floating compose actions: crisp solid primary
+/// fill with zero inner bevel or rim sheen.
 class _ProminentGlassPainter extends CustomPainter {
   const _ProminentGlassPainter(this.colors, this.hairline, this.radius);
 
@@ -380,67 +327,8 @@ class _ProminentGlassPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bool dark = colors.isDark;
-    final Rect bounds = Offset.zero & size;
-    final RRect pill = radius.toRRect(bounds).scaleRadii();
-    // Dense enough that the glyph keeps 3:1 over white or black content.
-    canvas.drawRRect(
-      pill,
-      Paint()..color = colors.primary.withValues(alpha: dark ? 0.84 : 0.88),
-    );
-    canvas.drawRRect(
-      pill,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.center,
-          colors: <Color>[
-            Colors.white.withValues(alpha: dark ? 0.14 : 0.24),
-            Colors.white.withValues(alpha: 0),
-          ],
-        ).createShader(bounds),
-    );
-    canvas.drawRRect(
-      pill,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: const Alignment(0, 0.3),
-          colors: <Color>[
-            Colors.white.withValues(alpha: dark ? 0.1 : 0.14),
-            Colors.white.withValues(alpha: 0),
-          ],
-        ).createShader(bounds),
-    );
-    canvas.drawRRect(
-      pill.deflate(0.75),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          stops: const <double>[0, 0.55, 1],
-          colors: <Color>[
-            Colors.white.withValues(alpha: dark ? 0.34 : 0.6),
-            Colors.white.withValues(alpha: dark ? 0.04 : 0.1),
-            Colors.white.withValues(alpha: dark ? 0.14 : 0.26),
-          ],
-        ).createShader(bounds),
-    );
-    canvas.drawRRect(
-      pill.deflate(hairline / 2),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = hairline
-        ..color = dark
-            ? Colors.black.withValues(alpha: 0.4)
-            : Color.lerp(
-                colors.primary,
-                Colors.black,
-                0.35,
-              )!.withValues(alpha: 0.4),
-    );
+    final RRect pill = radius.toRRect(Offset.zero & size).scaleRadii();
+    canvas.drawRRect(pill, Paint()..color = colors.primary);
   }
 
   @override

@@ -550,7 +550,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     // Scope navigation only: the body keeps the empty-state discovery panel.
     return Material(
       key: const ValueKey('search-sidebar'),
-      color: colors.base200,
+      color: colors.surfaceTonal,
       child: ListView(
         children: [
           Padding(
@@ -603,7 +603,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               ],
             ),
           ),
-          Offstage(offstage: wide, child: const GfDivider()),
+          Offstage(
+            offstage: wide,
+            child: GfDivider(color: GfTheme.colorsOf(context).separator),
+          ),
           Expanded(
             child: TabPageTransition(
               index: index,
@@ -789,41 +792,44 @@ class _ElsewhereTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
     final bool dark = Theme.of(context).brightness == Brightness.dark;
-    final double tintAlpha = dark ? 0.16 : 0.08;
-    // The glyph sits on the tile's own wash; keep it readable against that
-    // blended surface, matching the category-mark rule.
+    final double tintAlpha = dark ? 0.14 : 0.08;
+    // The glyph sits on the tile's own wash over surfaceTonal; keep it readable
+    // against that blended surface, matching the category-mark rule.
     final Color tileTone = _readableTone(
       tone,
-      surface: colors.base100,
+      surface: colors.surfaceTonal,
       ink: colors.baseContent,
       tintAlpha: tintAlpha,
     );
     return Semantics(
       button: true,
       child: Material(
-        color: tileTone.withValues(alpha: tintAlpha),
+        color: Color.alphaBlend(
+          tileTone.withValues(alpha: tintAlpha),
+          colors.surfaceTonal,
+        ),
         borderRadius: BorderRadius.circular(GfRadius.lg),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: 56),
+            constraints: const BoxConstraints(minHeight: 54),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  GfSymbol(symbol, size: 20, color: tileTone),
+                  GfSymbol(symbol, size: 19, color: tileTone),
                   const SizedBox(width: 8),
                   Flexible(
                     child: GfText(
                       label,
                       textAlign: TextAlign.center,
                       style: GfTheme.typographyOf(context).caption.copyWith(
-                        fontSize: 15,
+                        fontSize: 14.5,
                         height: 1.3,
                         fontWeight: FontWeight.w600,
-                        color: colors.baseContent,
+                        color: colors.textPrimary,
                       ),
                     ),
                   ),
@@ -877,26 +883,37 @@ class _Discovery extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: GfText(
               l10n.searchIdleHint,
-              style: type.small.copyWith(color: colors.iconMuted),
+              style: type.small.copyWith(
+                fontSize: 13.5,
+                height: 1.5,
+                color: colors.textSecondary,
+              ),
             ),
           )
         else ...<Widget>[
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 4, 0),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 4, 4),
             child: Row(
               children: <Widget>[
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: GfText(l10n.searchRecent, style: type.heading),
+                    child: GfText(
+                      l10n.searchRecent,
+                      style: type.heading.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: colors.textPrimary,
+                      ),
+                    ),
                   ),
                 ),
                 TextButton(
                   onPressed: onClearRecent,
                   style: TextButton.styleFrom(
-                    foregroundColor: colors.iconMuted,
+                    foregroundColor: colors.textSecondary,
                     textStyle: type.caption.copyWith(
-                      fontSize: 14,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -905,21 +922,94 @@ class _Discovery extends StatelessWidget {
               ],
             ),
           ),
-          for (final query in recent)
-            _SuggestionRow(
-              key: ValueKey('search-recent-$query'),
-              symbol: 'history',
-              label: query,
-              onTap: () => onRecent(query),
-              trailing: GfIconButton(
-                symbol: 'x',
-                iconSize: 16,
-                tooltip: l10n.searchRemoveRecent,
-                onPressed: () => onForget(query),
-              ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                for (final query in recent)
+                  _RecentHistoryPill(
+                    key: ValueKey('search-recent-$query'),
+                    label: query,
+                    removeLabel: l10n.searchRemoveRecent,
+                    onTap: () => onRecent(query),
+                    onForget: () => onForget(query),
+                  ),
+              ],
             ),
+          ),
         ],
       ],
+    );
+  }
+}
+
+class _RecentHistoryPill extends StatelessWidget {
+  const _RecentHistoryPill({
+    super.key,
+    required this.label,
+    required this.removeLabel,
+    required this.onTap,
+    required this.onForget,
+  });
+
+  final String label;
+  final String removeLabel;
+  final VoidCallback onTap;
+  final VoidCallback onForget;
+
+  @override
+  Widget build(BuildContext context) {
+    final GfColors colors = GfTheme.colorsOf(context);
+    return Material(
+      color: colors.surfaceTonal,
+      borderRadius: BorderRadius.circular(GfRadius.full),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Flexible(
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(12, 7, 6, 7),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: <Widget>[
+                    GfSymbol('history', size: 14, color: colors.textSecondary),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: GfText(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          height: 1.35,
+                          fontWeight: FontWeight.w500,
+                          color: colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Tooltip(
+            message: removeLabel,
+            child: InkWell(
+              onTap: onForget,
+              customBorder: const CircleBorder(),
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(4, 7, 10, 7),
+                child: GfSymbol('x', size: 14, color: colors.textSecondary),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -1003,14 +1093,12 @@ class _SuggestionRow extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.strong = false,
-    this.trailing,
   });
 
   final String symbol;
   final String label;
   final VoidCallback onTap;
   final bool strong;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -1020,12 +1108,7 @@ class _SuggestionRow extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 52),
         child: Padding(
-          padding: EdgeInsetsDirectional.fromSTEB(
-            16,
-            6,
-            trailing == null ? 16 : 4,
-            6,
-          ),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 16, 6),
           child: Row(
             children: <Widget>[
               GfSymbol(
@@ -1045,7 +1128,6 @@ class _SuggestionRow extends StatelessWidget {
                   ),
                 ),
               ),
-              if (trailing != null) ...[const SizedBox(width: 4), trailing!],
             ],
           ),
         ),
@@ -1339,21 +1421,25 @@ class _PartialFailure extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: colors.warning.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(GfTheme.radiiOf(context).field),
+          color: colors.toneSoft(GfTone.warning),
+          borderRadius: BorderRadius.circular(GfRadius.md),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: <Widget>[
-              GfSymbol('circle-alert', size: 18, color: colors.warning),
+              GfSymbol(
+                'circle-alert',
+                size: 18,
+                color: colors.toneOnSoft(GfTone.warning),
+              ),
               const SizedBox(width: 10),
               Expanded(
                 child: GfText(
                   '${l10n.searchUnavailable}: ${scopes.map((scope) => _scopeLabel(scope, l10n)).join(', ')}',
                   style: GfTheme.typographyOf(
                     context,
-                  ).caption.copyWith(fontSize: 14, color: colors.textSecondary),
+                  ).caption.copyWith(fontSize: 13.5, color: colors.textSecondary),
                 ),
               ),
             ],
@@ -1558,39 +1644,88 @@ class _CourseRow extends StatelessWidget {
   const _CourseRow({required this.course});
   final CourseSearchPayload course;
   @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    leading: const GfSymbol('book-open'),
-    title: GfText(course.name),
-    subtitle: GfText(
-      [
-        course.primaryCode,
-        course.teacherName ?? '',
-        course.department,
-      ].where((s) => s.isNotEmpty).join(' · '),
-    ),
-    onTap: () => context.push('/courses/${course.id}'),
-  );
+  Widget build(BuildContext context) {
+    final GfColors colors = GfTheme.colorsOf(context);
+    final GfTypography type = GfTheme.typographyOf(context);
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      leading: Container(
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: colors.surfaceTonal,
+          borderRadius: BorderRadius.circular(GfRadius.sm),
+        ),
+        child: GfSymbol('book-open', size: 19, color: colors.primary),
+      ),
+      title: GfText(
+        course.name,
+        style: type.bodyStrong.copyWith(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: colors.textPrimary,
+        ),
+      ),
+      subtitle: GfText(
+        [
+          course.primaryCode,
+          course.teacherName ?? '',
+          course.department,
+        ].where((s) => s.isNotEmpty).join(' · '),
+        style: type.caption.copyWith(
+          fontSize: 13,
+          color: colors.textSecondary,
+        ),
+      ),
+      onTap: () => context.push('/courses/${course.id}'),
+    );
+  }
 }
 
 class _WikiRow extends StatelessWidget {
   const _WikiRow({required this.item});
   final WikiSearchItem item;
   @override
-  Widget build(BuildContext context) => ListTile(
-    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-    title: GfText(item.title),
-    subtitle: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        GfText(
-          [item.namespace, item.heading].where((s) => s.isNotEmpty).join(' · '),
+  Widget build(BuildContext context) {
+    final GfColors colors = GfTheme.colorsOf(context);
+    final GfTypography type = GfTheme.typographyOf(context);
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      title: GfText(
+        item.title,
+        style: type.bodyStrong.copyWith(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: colors.textPrimary,
         ),
-        GfText(parseFragment(item.snippet).text ?? ''),
-      ],
-    ),
-    onTap: () => context.push(
-      '/wiki/${encodeWikiPath(item.path)}${item.anchors.isEmpty ? '' : '#${Uri.encodeComponent(item.anchors.first)}'}',
-    ),
-  );
+      ),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GfText(
+            [
+              item.namespace,
+              item.heading,
+            ].where((s) => s.isNotEmpty).join(' · '),
+            style: type.caption.copyWith(
+              fontSize: 12.5,
+              color: colors.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          GfText(
+            parseFragment(item.snippet).text ?? '',
+            style: type.caption.copyWith(
+              fontSize: 13.5,
+              color: colors.textPrimary.withValues(alpha: 0.78),
+            ),
+          ),
+        ],
+      ),
+      onTap: () => context.push(
+        '/wiki/${encodeWikiPath(item.path)}${item.anchors.isEmpty ? '' : '#${Uri.encodeComponent(item.anchors.first)}'}',
+      ),
+    );
+  }
 }

@@ -949,8 +949,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ),
                 ),
                 SizedBox(
-                  width: hasDirectory ? 1 : 0,
-                  child: ColoredBox(color: colors.line),
+                  width: hasDirectory ? gfHairline(context) : 0,
+                  child: ColoredBox(color: colors.separator),
                 ),
                 Expanded(
                   child: Align(
@@ -1070,77 +1070,69 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         _settingsSection(
           context,
           title: l10n.settingsYourAccount,
-          child: Column(
-            children: [
-              for (final section in [
-                _SettingsTab.account,
-                _SettingsTab.privacy,
-                _SettingsTab.notifications,
-              ]) ...[
-                if (section != _SettingsTab.account) const GfDivider(),
-                _categoryRow(
-                  key: ValueKey('settings-category-${section.name}'),
-                  section: section,
-                  symbol: switch (section) {
-                    _SettingsTab.account => 'shield-check',
-                    _SettingsTab.privacy => 'eye',
-                    _ => 'bell',
-                  },
-                  title: section.label(l10n),
-                  onTap: () => _openSection(section),
-                ),
-              ],
-            ],
-          ),
+          dividerIndent: GfListSection.iconRowIndent,
+          children: [
+            for (final section in [
+              _SettingsTab.account,
+              _SettingsTab.privacy,
+              _SettingsTab.notifications,
+            ])
+              _categoryRow(
+                key: ValueKey('settings-category-${section.name}'),
+                section: section,
+                symbol: switch (section) {
+                  _SettingsTab.account => 'shield-check',
+                  _SettingsTab.privacy => 'eye',
+                  _ => 'bell',
+                },
+                title: section.label(l10n),
+                onTap: () => _openSection(section),
+              ),
+          ],
         ),
         const SizedBox(height: 20),
       ],
       _settingsSection(
         context,
         title: l10n.settingsDevice,
-        child: Column(
-          children: [
-            for (final section in [
-              _SettingsTab.appearance,
-              _SettingsTab.textSize,
-              _SettingsTab.widgets,
-              _SettingsTab.data,
-            ]) ...[
-              if (section != _SettingsTab.appearance) const GfDivider(),
-              _categoryRow(
-                key: ValueKey('settings-category-${section.name}'),
-                section: section,
-                symbol: switch (section) {
-                  _SettingsTab.appearance => 'palette',
-                  _SettingsTab.textSize => 'type',
-                  _SettingsTab.widgets => 'calendar-days',
-                  _ => 'folder',
-                },
-                title: section.label(l10n),
-                onTap: () => _openSection(section),
-              ),
-            ],
-            const GfDivider(),
+        dividerIndent: GfListSection.iconRowIndent,
+        children: [
+          for (final section in [
+            _SettingsTab.appearance,
+            _SettingsTab.textSize,
+            _SettingsTab.widgets,
+            _SettingsTab.data,
+          ])
             _categoryRow(
-              key: const Key('settings-category-language'),
-              symbol: 'languages',
-              title: l10n.settingsAppLanguage,
-              description:
-                  appLanguageNames[ref
-                      .watch(appLocaleProvider)
-                      ?.languageCode] ??
-                  l10n.settingsLanguageSystem,
-              onTap: () => showAppLanguagePicker(context),
+              key: ValueKey('settings-category-${section.name}'),
+              section: section,
+              symbol: switch (section) {
+                _SettingsTab.appearance => 'palette',
+                _SettingsTab.textSize => 'type',
+                _SettingsTab.widgets => 'calendar-days',
+                _ => 'folder',
+              },
+              title: section.label(l10n),
+              onTap: () => _openSection(section),
             ),
-            const GfDivider(),
-            _categoryRow(
-              key: const Key('settings-category-about'),
-              symbol: 'info',
-              title: l10n.siteInfoTitle,
-              onTap: () => context.push('/about'),
-            ),
-          ],
-        ),
+          _categoryRow(
+            key: const Key('settings-category-language'),
+            symbol: 'languages',
+            title: l10n.settingsAppLanguage,
+            description:
+                appLanguageNames[ref
+                    .watch(appLocaleProvider)
+                    ?.languageCode] ??
+                l10n.settingsLanguageSystem,
+            onTap: () => showAppLanguagePicker(context),
+          ),
+          _categoryRow(
+            key: const Key('settings-category-about'),
+            symbol: 'info',
+            title: l10n.siteInfoTitle,
+            onTap: () => context.push('/about'),
+          ),
+        ],
       ),
       if (_signedIn == false) ...[
         const SizedBox(height: 20),
@@ -1178,7 +1170,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       selected: section == null ? null : selected,
       child: ColoredBox(
         color: selected
-            ? GfTheme.colorsOf(context).primary.withValues(alpha: .08)
+            ? GfTheme.colorsOf(context).primarySoft
             : Colors.transparent,
         child: GfSettingRow(
           key: key,
@@ -1343,47 +1335,44 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         else
           _settingsSection(
             context,
-            child: Column(
-              children: [
-                GfSettingRow(
-                  symbol: 'at-sign',
-                  title: l10n.authUsername,
-                  description: _user.value?.username ?? '',
-                  trailing: const GfSymbol('chevron-right', size: 18),
-                  onTap: _user.value == null ? null : _changeUsername,
-                ),
-                const GfDivider(),
-                GfSettingRow(
-                  symbol: 'mail',
-                  title: l10n.settingsEmail,
-                  // 两阶段换绑（issue #678）：暂存期内展示待确认的新邮箱与当前邮箱，
-                  // 否则展示常规的「修改绑定邮箱」入口描述。
-                  subtitleWidget: _user.when(
-                    data: (u) => GfText(
-                      u.pendingEmail.isNotEmpty
-                          ? '${u.email}\n${l10n.settingsEmailPending(u.pendingEmail)}'
-                          : u.email.isNotEmpty
-                          ? u.email
-                          : l10n.settingsEmailEdit,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    loading: () => GfText(l10n.commonLoading),
-                    error: (_, _) => GfText(l10n.settingsEmailEdit),
+            dividerIndent: GfListSection.iconRowIndent,
+            children: [
+              GfSettingRow(
+                symbol: 'at-sign',
+                title: l10n.authUsername,
+                description: _user.value?.username ?? '',
+                trailing: const GfSymbol('chevron-right', size: 18),
+                onTap: _user.value == null ? null : _changeUsername,
+              ),
+              GfSettingRow(
+                symbol: 'mail',
+                title: l10n.settingsEmail,
+                // 两阶段换绑（issue #678）：暂存期内展示待确认的新邮箱与当前邮箱，
+                // 否则展示常规的「修改绑定邮箱」入口描述。
+                subtitleWidget: _user.when(
+                  data: (u) => GfText(
+                    u.pendingEmail.isNotEmpty
+                        ? '${u.email}\n${l10n.settingsEmailPending(u.pendingEmail)}'
+                        : u.email.isNotEmpty
+                        ? u.email
+                        : l10n.settingsEmailEdit,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  trailing: const GfSymbol('chevron-right', size: 18),
-                  onTap: _changeEmail,
+                  loading: () => GfText(l10n.commonLoading),
+                  error: (_, _) => GfText(l10n.settingsEmailEdit),
                 ),
-                const GfDivider(),
-                GfSettingRow(
-                  symbol: 'key-round',
-                  title: l10n.settingsChangePassword,
-                  description: l10n.settingsChangePasswordSub,
-                  trailing: const GfSymbol('chevron-right', size: 18),
-                  onTap: _changePassword,
-                ),
-              ],
-            ),
+                trailing: const GfSymbol('chevron-right', size: 18),
+                onTap: _changeEmail,
+              ),
+              GfSettingRow(
+                symbol: 'key-round',
+                title: l10n.settingsChangePassword,
+                description: l10n.settingsChangePasswordSub,
+                trailing: const GfSymbol('chevron-right', size: 18),
+                onTap: _changePassword,
+              ),
+            ],
           ),
         const SizedBox(height: 16),
         _settingsSection(
@@ -1448,65 +1437,75 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
         ),
         const SizedBox(height: 12),
-        _settingsSection(
-          context,
-          title: l10n.settingsSessions,
-          child: _sessions.when(
-            loading: () => const _SettingsSessionsSkeleton(),
-            error: (e, _) => GfErrorRetry(
+        _sessions.when(
+          loading: () => _settingsSection(
+            context,
+            title: l10n.settingsSessions,
+            child: const _SettingsSessionsSkeleton(),
+          ),
+          error: (e, _) => _settingsSection(
+            context,
+            title: l10n.settingsSessions,
+            child: GfErrorRetry(
               message: resolveErrorMessage(l10n, e),
               onRetry: _loadSessions,
             ),
-            data: (sessions) {
-              if (sessions.isEmpty) {
-                return Padding(
+          ),
+          data: (sessions) {
+            if (sessions.isEmpty) {
+              return _settingsSection(
+                context,
+                title: l10n.settingsSessions,
+                child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: GfEmpty(message: l10n.settingsSessionsEmpty),
-                );
-              }
-              return Column(
-                children: [
-                  for (final s in sessions)
-                    GfSettingRow(
-                      symbol: s.isCurrent ? 'smartphone' : 'monitor',
-                      title: sessionDeviceLabel(
-                        s.userAgent,
-                        l10n,
-                        isCurrent: s.isCurrent,
-                      ),
-                      subtitleWidget: GfText(
-                        '${s.ipMasked} · ${_formatTs(s.createdAt)}',
-                        style: GfTheme.typographyOf(context).caption,
-                      ),
-                      trailing: s.isCurrent
-                          ? GfText(
-                              l10n.commonCurrent,
-                              style: GfTheme.typographyOf(context).caption
-                                  .copyWith(
-                                    color: GfTheme.colorsOf(context).iconMuted,
-                                  ),
-                            )
-                          : GfIconButton(
-                              symbol: 'trash-2',
-                              tooltip: l10n.settingsRevokeSession,
-                              iconSize: 18,
-                              onPressed: () => _revokeSession(s.id),
-                            ),
-                    ),
-                  const GfDivider(),
-                  Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: GfButton(
-                      label: l10n.settingsRevokeAll,
-                      variant: GfButtonVariant.danger,
-                      size: GfButtonSize.small,
-                      onPressed: _revokeAll,
-                    ),
-                  ),
-                ],
+                ),
               );
-            },
-          ),
+            }
+            return _settingsSection(
+              context,
+              title: l10n.settingsSessions,
+              dividerIndent: GfListSection.iconRowIndent,
+              children: [
+                for (final s in sessions)
+                  GfSettingRow(
+                    symbol: s.isCurrent ? 'smartphone' : 'monitor',
+                    title: sessionDeviceLabel(
+                      s.userAgent,
+                      l10n,
+                      isCurrent: s.isCurrent,
+                    ),
+                    subtitleWidget: GfText(
+                      '${s.ipMasked} · ${_formatTs(s.createdAt)}',
+                      style: GfTheme.typographyOf(context).caption,
+                    ),
+                    trailing: s.isCurrent
+                        ? GfText(
+                            l10n.commonCurrent,
+                            style: GfTheme.typographyOf(context).caption
+                                .copyWith(
+                                  color: GfTheme.colorsOf(context).iconMuted,
+                                ),
+                          )
+                        : GfIconButton(
+                            symbol: 'trash-2',
+                            tooltip: l10n.settingsRevokeSession,
+                            iconSize: 18,
+                            onPressed: () => _revokeSession(s.id),
+                          ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: GfButton(
+                    label: l10n.settingsRevokeAll,
+                    variant: GfButtonVariant.danger,
+                    size: GfButtonSize.small,
+                    onPressed: _revokeAll,
+                  ),
+                ),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 24),
         _settingsSection(
@@ -1530,38 +1529,34 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         children: [
           _settingsSection(
             context,
-            child: Column(
-              children: [
-                GfSettingRow(
-                  key: const ValueKey('settings-account-profile-privacy'),
-                  symbol: 'eye',
-                  title: l10n.profilePrivacyTitle,
-                  description: l10n.profilePrivacyDescription,
-                  onTap: () => context.push('/settings/profile-privacy'),
-                ),
-                const GfDivider(),
-                GfSettingRow(
-                  key: const ValueKey('settings-chat-permissions'),
-                  symbol: 'message-circle',
-                  title: l10n.chatMessagePolicyTitle,
-                  description: l10n.chatMessagePolicyHint,
-                  onTap: () => context.push('/settings/chat-permissions'),
-                ),
-                const GfDivider(),
-                GfSettingRow(
-                  symbol: 'eye-off',
-                  title: l10n.userBlocks,
-                  onTap: () => showBlockedUsers(context),
-                ),
-                const GfDivider(),
-                GfSettingRow(
-                  symbol: 'circle-user-round',
-                  title: l10n.anonymousIdentity,
-                  description: l10n.anonymousSettingsHint,
-                  onTap: () => context.push('/settings/anonymous-identity'),
-                ),
-              ],
-            ),
+            dividerIndent: GfListSection.iconRowIndent,
+            children: [
+              GfSettingRow(
+                key: const ValueKey('settings-account-profile-privacy'),
+                symbol: 'eye',
+                title: l10n.profilePrivacyTitle,
+                description: l10n.profilePrivacyDescription,
+                onTap: () => context.push('/settings/profile-privacy'),
+              ),
+              GfSettingRow(
+                key: const ValueKey('settings-chat-permissions'),
+                symbol: 'message-circle',
+                title: l10n.chatMessagePolicyTitle,
+                description: l10n.chatMessagePolicyHint,
+                onTap: () => context.push('/settings/chat-permissions'),
+              ),
+              GfSettingRow(
+                symbol: 'eye-off',
+                title: l10n.userBlocks,
+                onTap: () => showBlockedUsers(context),
+              ),
+              GfSettingRow(
+                symbol: 'circle-user-round',
+                title: l10n.anonymousIdentity,
+                description: l10n.anonymousSettingsHint,
+                onTap: () => context.push('/settings/anonymous-identity'),
+              ),
+            ],
           ),
         ],
       );
@@ -1599,54 +1594,55 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           return _settingsSection(
             context,
             title: l10n.settingsPush,
-            child: Column(
-              children: [
-                GfSwitchRow(
-                  symbol: 'bell',
-                  title: l10n.settingsPushPreference,
-                  description: isIOS
-                      ? l10n.settingsPushIOSConsent
-                      : l10n.settingsPushAndroidConsent,
-                  value: preferenceOn,
-                  onChanged: (value) async {
-                    final controller = ref.read(
-                      pushControllerProvider.notifier,
-                    );
-                    if (value) {
-                      await controller.enable();
-                    } else {
-                      await controller.disable();
-                    }
-                  },
-                ),
-                const GfDivider(),
-                GfSettingRow(
-                  symbol: 'smartphone',
-                  title: l10n.settingsPushDelivery,
-                  description: delivery,
-                  onTap: push == PushChannelStatus.permissionDenied
-                      ? () => ref
-                            .read(pushControllerProvider.notifier)
-                            .openSystemSettings()
-                      : push == PushChannelStatus.serverDisabled ||
-                            push == PushChannelStatus.registrationFailed
-                      ? () => ref.read(pushControllerProvider.notifier).enable()
-                      : null,
-                ),
-                const PushPreferencesPanel(),
-                if (!isIOS) ...[
-                  const GfDivider(),
+            dividerIndent: GfListSection.iconRowIndent,
+            children: [
+              GfSwitchRow(
+                symbol: 'bell',
+                title: l10n.settingsPushPreference,
+                description: isIOS
+                    ? l10n.settingsPushIOSConsent
+                    : l10n.settingsPushAndroidConsent,
+                value: preferenceOn,
+                onChanged: (value) async {
+                  final controller = ref.read(
+                    pushControllerProvider.notifier,
+                  );
+                  if (value) {
+                    await controller.enable();
+                  } else {
+                    await controller.disable();
+                  }
+                },
+              ),
+              Column(
+                children: [
                   GfSettingRow(
-                    symbol: 'info',
-                    title: l10n.settingsPushPrivacy,
-                    onTap: () => launchUrl(
-                      Uri.parse('https://www.jiguang.cn/license/privacy'),
-                      mode: LaunchMode.externalApplication,
-                    ),
+                    symbol: 'smartphone',
+                    title: l10n.settingsPushDelivery,
+                    description: delivery,
+                    onTap: push == PushChannelStatus.permissionDenied
+                        ? () => ref
+                              .read(pushControllerProvider.notifier)
+                              .openSystemSettings()
+                        : push == PushChannelStatus.serverDisabled ||
+                              push == PushChannelStatus.registrationFailed
+                        ? () =>
+                              ref.read(pushControllerProvider.notifier).enable()
+                        : null,
                   ),
+                  const PushPreferencesPanel(),
                 ],
-              ],
-            ),
+              ),
+              if (!isIOS)
+                GfSettingRow(
+                  symbol: 'info',
+                  title: l10n.settingsPushPrivacy,
+                  onTap: () => launchUrl(
+                    Uri.parse('https://www.jiguang.cn/license/privacy'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
+            ],
           );
         },
       ),
@@ -1782,12 +1778,13 @@ class _SettingsSessionsSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ExcludeSemantics(
+    final separator = GfTheme.colorsOf(context).separator;
+    return ExcludeSemantics(
       child: Padding(
-        padding: EdgeInsets.all(16),
+        padding: const EdgeInsets.all(16),
         child: Column(
           children: <Widget>[
-            Row(
+            const Row(
               children: <Widget>[
                 GfSkeleton(width: 36, height: 36, radius: 8),
                 SizedBox(width: 12),
@@ -1803,10 +1800,10 @@ class _SettingsSessionsSkeleton extends StatelessWidget {
                 ),
               ],
             ),
-            SizedBox(height: 16),
-            GfDivider(),
-            SizedBox(height: 16),
-            Row(
+            const SizedBox(height: 16),
+            GfDivider(inset: GfListSection.iconRowIndent, color: separator),
+            const SizedBox(height: 16),
+            const Row(
               children: <Widget>[
                 GfSkeleton(width: 36, height: 36, radius: 8),
                 SizedBox(width: 12),
@@ -1833,8 +1830,18 @@ class _SettingsSessionsSkeleton extends StatelessWidget {
 Widget _settingsSection(
   BuildContext context, {
   String? title,
-  required Widget child,
-}) => GfListSection(header: title, margin: EdgeInsets.zero, children: [child]);
+  Widget? child,
+  List<Widget>? children,
+  double dividerIndent = GfSpace.lg,
+}) {
+  assert((child != null) ^ (children != null));
+  return GfListSection(
+    header: title,
+    dividerIndent: dividerIndent,
+    margin: EdgeInsets.zero,
+    children: children ?? [child!],
+  );
+}
 
 /// Dialog routes outlive their settings subtree. Remove exactly this route on
 /// an account switch, including while a credential write is still pending.

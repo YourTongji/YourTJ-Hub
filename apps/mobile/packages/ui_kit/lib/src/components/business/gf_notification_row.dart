@@ -60,7 +60,7 @@ class GfNotificationRow extends StatelessWidget {
     };
     final Color background = unread
         ? Color.alphaBlend(
-            colors.primary.withValues(alpha: colors.isDark ? 0.08 : 0.04),
+            colors.primary.withValues(alpha: colors.isDark ? 0.07 : 0.035),
             colors.canvas,
           )
         : colors.canvas;
@@ -69,7 +69,7 @@ class GfNotificationRow extends StatelessWidget {
       width: 40,
       height: 40,
       decoration: BoxDecoration(
-        color: toneColor.withValues(alpha: colors.isDark ? 0.18 : 0.1),
+        color: toneColor.withValues(alpha: colors.isDark ? 0.16 : 0.09),
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,

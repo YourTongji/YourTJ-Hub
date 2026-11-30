@@ -1115,7 +1115,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         SliverToBoxAdapter(
                           child: _profileCard(_headerProps ?? props),
                         ),
-                      const SliverToBoxAdapter(child: GfDivider()),
+                      SliverToBoxAdapter(
+                        child: GfDivider(
+                          color: GfTheme.colorsOf(context).separator,
+                        ),
+                      ),
                       SliverOverlapAbsorber(
                         handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
                           context,
@@ -1567,7 +1571,8 @@ class _ProfileStreamSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SliverList.separated(
     itemCount: 3,
-    separatorBuilder: (_, _) => const GfDivider(),
+    separatorBuilder: (context, _) =>
+        GfDivider(inset: 16, color: GfTheme.colorsOf(context).separator),
     itemBuilder: (_, _) =>
         GfProfileStreamRowSkeleton(connectionsOnly: connectionsOnly),
   );

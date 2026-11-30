@@ -6,7 +6,7 @@
 >
 > Owner: Platform maintainers
 >
-> Last verified: 2026-10-23
+> Last verified: 2026-11-30
 
 This standard applies the native reading direction in [0037](../decisions/0037-adaptive-mobile-reading-window.md)
 to the Flutter app. [Mobile experience](mobile-experience.md) records implemented behavior. Rules marked
@@ -21,11 +21,14 @@ uses 16/24; the 12 named typography roles cover display titles through metadata.
 its separate reading-size preference. Compact/regular/large controls paint at 32/40/48dp, fields use
 52dp, and interactive controls retain at least 44dp targets independently of their painted size.
 
-`Current`: primary/secondary/placeholder/disabled text, neutral fill, grouped canvas, grouped card and
-raised surface are derived from the active palette. Light floating surfaces use soft elevations; dark
-surfaces use brighter fills and separators. Semantic labels derive a foreground with at least 4.5:1
-contrast on supported neutral surfaces; export cards retain their own theme-specific contrast rules.
-Destructive actions use the error role. `GfListSection` provides inset groups and aligned separators;
+`Current`: primary/secondary/placeholder/disabled text, neutral fill, grouped canvas, grouped card,
+raised surface, borderless tonal surfaces (`surfaceTonal`, `surfaceTonalStrong`), section divider
+band (`surfaceBand`), whisper `separator` hairlines and subtle rounded media rings (`mediaBorder`)
+are derived from the active palette. Light floating surfaces use subtle ambient elevations; dark
+surfaces stay shadowless and use brighter tonal fills and whisper separators. Semantic labels derive a foreground with at least 4.5:1
+contrast on supported neutral surfaces (including `surfaceTonal`); export cards retain their own theme-specific contrast rules.
+Destructive actions use the error role. `GfListSection` provides inset groups and whisper separators
+aligned via `iconRowIndent` so Settings dividers align to text labels rather than crossing leading icons;
 settings symbols share a 24dp icon column; custom avatars retain their intrinsic square dimensions. Source rationale is recorded in
 [0112](../decisions/0112-mobile-component-geometry-and-color-roles.md).
 
@@ -37,9 +40,10 @@ replace them. Acceptance captures remain outside Git under the existing
 ## Content and visual hierarchy
 
 `Current`: the first viewport prioritizes readable posts. Home uses one compact identity/search header
-and persistent sort tabs with an immediately visible horizontal category row. Category buttons have
-compact rounded surfaces, full single-line labels and touch targets that grow with system text.
-Selection uses a tinted surface and check mark. Announcements remain reachable through an expandable summary;
+and persistent sort tabs with an immediately visible horizontal category row. Category buttons are
+borderless capsule pills (`surfaceTonal` idle, `primarySoft` with check mark when selected), with
+full single-line labels and touch targets that grow with system text. Announcements remain reachable
+through a borderless `surfaceTonal` expandable summary;
 category selection filters Home in place, with a visible current filter and a clear-to-all action. Returning to a stream
 restores its items, cursor and reading position. Latest, popular, trending and following are distinct
 streams; following contains posts from followed authors in `created_at DESC, id DESC` order, with
@@ -271,16 +275,15 @@ height with 44-pixel targets; destination names stay in the accessibility label 
 tooltip, except where a long press opens that destination's shortcut menu. Its floating shape, glass material, lens selection, drag gestures and accessibility
 fallbacks follow the
 [shell navigation entry](mobile-experience.md#navigation-and-reading). The root
-header keeps the one-physical-pixel `line` hairline instead of a logical-pixel rule; the floating
-dock separates from content by elevation instead. The floating dock and wide rail share the same
-glass surface — a translucent raised surface over a blurred, saturated backdrop on iOS and Android —
-while high-contrast mode, reduced motion and accessible-navigation mode use the opaque theme
-surface. The compose action and its menu are the same glass ([0120](../decisions/0120-glass-compose-action.md)):
-the action is primary-tinted glass dense enough to keep its glyph at 3:1 on any content, menu items
-are dock-tinted capsules over a frosted, lightly dimmed page, and the close button sits exactly over
-the action while its plus turns into the close mark. A press swells the glass around steady content
-and a soft light follows the finger; the same accessibility fallbacks give an opaque surface that
-tints on press. This does not claim adoption of a native iOS Liquid Glass API. Selecting a destination
+header keeps a one-physical-pixel whisper `separator` hairline instead of a logical-pixel rule; the floating
+dock separates from content by subtle ambient elevation and a single one-physical-pixel `separator` edge.
+The floating dock and wide rail share the same flat frosted translucent surface over a blurred backdrop
+on iOS and Android (without bevel specular rims), while high-contrast mode, reduced motion and
+accessible-navigation mode use the opaque theme surface. The compose action uses a solid matte primary
+circle (keeping ≥3:1 glyph contrast on any content without glossy bevel rings), while its expanded menu
+items use flat frosted dock-tinted capsules over a frosted, lightly dimmed page ([0120](../decisions/0120-glass-compose-action.md)),
+and the close button sits directly over the action while its plus turns into the close mark; the same
+accessibility fallbacks give an opaque surface that tints on press. This does not claim adoption of a native iOS Liquid Glass API. Selecting a destination
 springs a lens between destinations, and reduced motion settles it at once; the rail keeps ordinary
 button activation and its selected icon and label. Selected ratings use a filled counterpart. Brand marks and functional radio and
 strikethrough glyphs retain their source artwork, as recorded in the

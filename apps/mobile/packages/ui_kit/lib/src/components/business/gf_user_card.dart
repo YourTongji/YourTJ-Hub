@@ -98,8 +98,21 @@ class GfUserCardHeader extends StatelessWidget {
                   key: const Key('profile-cover-image'),
                   width: double.infinity,
                   height: coverHeight,
-                  child: ColoredBox(
-                    color: colors.base300,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.surfaceTonal,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: <Color>[
+                          Color.alphaBlend(
+                            colors.primarySoft,
+                            colors.surfaceTonal,
+                          ),
+                          colors.surfaceTonal,
+                        ],
+                      ),
+                    ),
                     child: coverUrl?.isNotEmpty == true
                         ? GfNetworkImage(
                             coverUrl!,
@@ -131,7 +144,7 @@ class GfUserCardHeader extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: colors.base100,
+                  color: colors.canvas,
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(4),

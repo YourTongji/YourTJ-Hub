@@ -211,8 +211,16 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('嵌套回复'), findsOneWidget);
-    expect(find.text('@bob'), findsOneWidget);
     expect(find.text('移动端测试话题'), findsWidgets);
+
+    // 切回扁平视图验证引用块仍展示 @bob。
+    final flatToggle = find.byKey(const Key('comment-view-mode-flat'));
+    await tester.ensureVisible(flatToggle);
+    await tester.tap(flatToggle);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('嵌套回复'));
+    await tester.pumpAndSettle();
+    expect(find.text('@bob'), findsOneWidget);
 
     // markdown_widget 的 VisibilityDetector 会创建 500ms 延迟 Timer,
     // 需推进时钟让其过期,避免 "Timer is still pending"。

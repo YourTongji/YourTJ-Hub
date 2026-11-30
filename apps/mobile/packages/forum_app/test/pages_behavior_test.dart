@@ -2222,6 +2222,8 @@ void main() {
     );
     await tester.pumpWidget(app(container, const TopicPage(topicId: 100)));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('comment-view-mode-flat')));
+    await tester.pumpAndSettle();
     const preview = 'one\ntwo\nthree\nfour\nfive\nsix';
     await tester.ensureVisible(find.text(preview));
     expect(tester.widget<Text>(find.text(preview)).maxLines, 4);
@@ -3885,6 +3887,9 @@ void main() {
         topicRepo: windowRepo,
       );
       await tester.pumpWidget(app(container, const TopicPage(topicId: 100)));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('comment-view-mode-flat')));
       await tester.pumpAndSettle();
 
       // 正序:二楼在三楼之上。

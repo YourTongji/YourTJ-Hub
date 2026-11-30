@@ -1082,7 +1082,7 @@ void main() {
   });
 
   testWidgets('深链中间楼层切换倒序时直接读取最新尾窗', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.physicalSize = const Size(1080, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -1105,7 +1105,7 @@ void main() {
   });
 
   testWidgets('普通首屏切换倒序时直接读取最新尾窗', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.physicalSize = const Size(1080, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final Map<String, dynamic> page = anchoredPageJson(
@@ -1127,7 +1127,7 @@ void main() {
   });
 
   testWidgets('倒序下静默刷新重新读取最新尾窗', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.physicalSize = const Size(1080, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final Map<String, dynamic> page = anchoredPageJson(
@@ -1397,7 +1397,7 @@ void main() {
   });
 
   testWidgets('快速切换排序会丢弃过期的倒序窗口响应', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.physicalSize = const Size(1080, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final Map<String, dynamic> page = anchoredPageJson(
@@ -1486,6 +1486,8 @@ void main() {
       hasAfter: false,
     );
     await pumpTopic(tester, page: page, postNo: 8);
+    await tester.tap(find.byKey(const Key('comment-view-mode-flat')));
+    await tester.pumpAndSettle();
     expect(find.text('8楼内容'), findsOneWidget);
     expect(find.text(l10nOf(tester).topicReplyTargetUnavailable), findsNothing);
 

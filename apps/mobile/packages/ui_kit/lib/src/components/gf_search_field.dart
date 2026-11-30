@@ -78,7 +78,7 @@ class _GfSearchFieldState extends State<GfSearchField> {
           counterText: '',
           hintStyle: typography.body.copyWith(color: colors.textPlaceholder),
           filled: true,
-          fillColor: colors.fill,
+          fillColor: colors.surfaceTonal,
           isDense: true,
           constraints: const BoxConstraints(minHeight: GfControl.touch),
           contentPadding: const EdgeInsets.symmetric(

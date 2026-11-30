@@ -63,6 +63,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        final flatToggle = find.byKey(const Key('comment-view-mode-flat'));
+        await tester.ensureVisible(flatToggle);
+        await tester.tap(flatToggle);
+        await tester.pumpAndSettle();
         final actions = find.byType(PostActions).first;
         await tester.ensureVisible(actions);
         await tester.pumpAndSettle();

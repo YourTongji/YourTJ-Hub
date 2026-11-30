@@ -826,14 +826,15 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
                   .clamp(1.0, 1.5);
               final sidebarWidth = 340 * scale;
               final wide = constraints.maxWidth >= sidebarWidth + 560 * scale;
+              final colors = GfTheme.colorsOf(context);
               final summary = Column(
                 children: [
                   _CourseHeader(detail: detail),
-                  const GfDivider(),
+                  GfDivider(color: colors.separator),
                   _RatingSection(detail: detail),
-                  const GfDivider(),
+                  GfDivider(color: colors.separator),
                   _AiSummaryCard(courseId: widget.courseId),
-                  const GfDivider(),
+                  GfDivider(color: colors.separator),
                 ],
               );
               final offerings = Column(
@@ -856,7 +857,7 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
                     ),
                     copy: copy,
                   ),
-                  const GfDivider(),
+                  GfDivider(color: colors.separator),
                   _RelatedSection(
                     related: _related,
                     courseId: widget.courseId,
@@ -880,8 +881,8 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
                     ),
                   ),
                   SizedBox(
-                    width: wide ? 1 : 0,
-                    child: ColoredBox(color: GfTheme.colorsOf(context).line),
+                    width: wide ? gfHairline(context) : 0,
+                    child: ColoredBox(color: colors.separator),
                   ),
                   Expanded(
                     child: AppRefreshIndicator(
@@ -1036,7 +1037,9 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
       if (_reviewsLoaded && _reviews.isNotEmpty)
         SliverList(
           delegate: SliverChildBuilderDelegate((context, index) {
-            if (index.isOdd) return const GfDivider();
+            if (index.isOdd) {
+              return GfDivider(inset: 16, color: colors.separator);
+            }
             final review = _reviews[index ~/ 2];
             final offeringMeta = _offeringMeta(detail, review.offeringId);
             return _ReviewRow(
@@ -1266,9 +1269,8 @@ class _CourseHeader extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: colors.base100,
+        color: colors.surfaceTonal,
         borderRadius: BorderRadius.circular(GfRadius.full),
-        border: Border.all(color: colors.line),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -1315,9 +1317,8 @@ class _OfferingFocusBanner extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: colors.info.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(GfRadius.sm),
-        border: Border.all(color: colors.primary.withValues(alpha: 0.25)),
+        color: colors.primarySoft,
+        borderRadius: BorderRadius.circular(GfRadius.md),
       ),
       child: Row(
         children: <Widget>[
@@ -2463,7 +2464,7 @@ class _ReviewRow extends StatelessWidget {
                   onTap: () => onImageTap(resolved),
                   child: Container(
                     decoration: BoxDecoration(
-                      border: Border.all(color: colors.line),
+                      border: Border.all(color: colors.mediaBorder, width: 0.5),
                       borderRadius: BorderRadius.circular(
                         GfTheme.radiiOf(context).box,
                       ),
@@ -2659,13 +2660,8 @@ class _ReviewActionBar extends StatelessWidget {
               decoration: BoxDecoration(
                 color: active
                     ? (tint ?? colors.primary).withValues(alpha: 0.1)
-                    : colors.base100,
+                    : colors.surfaceTonal,
                 borderRadius: BorderRadius.circular(GfRadius.full),
-                border: Border.all(
-                  color: active
-                      ? (tint ?? colors.primary).withValues(alpha: 0.4)
-                      : colors.line.withValues(alpha: 0.7),
-                ),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -2746,12 +2742,11 @@ class _CourseInfoCard extends StatelessWidget {
     final int lineageCount = rel?.lineage?.length ?? 0;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      child: Container(
-        decoration: BoxDecoration(
-          color: colors.base100,
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+      child: Material(
+        color: colors.surfaceTonal,
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(GfRadius.lg),
-          border: Border.all(color: colors.line),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -2771,7 +2766,7 @@ class _CourseInfoCard extends StatelessWidget {
                       width: 34,
                       height: 34,
                       decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: 0.12),
+                        color: colors.primarySoft,
                         borderRadius: BorderRadius.circular(GfRadius.sm),
                       ),
                       child: Center(
@@ -2817,7 +2812,7 @@ class _CourseInfoCard extends StatelessWidget {
               ),
             ),
             if (expanded) ...[
-              const GfDivider(),
+              GfDivider(inset: 16, color: colors.separator),
               _OfferingsSection(
                 offerings: detail.offerings ?? const <CourseOfferingPayload>[],
                 activeOfferingId: activeOfferingId,
@@ -2825,7 +2820,7 @@ class _CourseInfoCard extends StatelessWidget {
                 onPlan: onPlan,
                 copy: copy,
               ),
-              const GfDivider(),
+              GfDivider(inset: 16, color: colors.separator),
               _RelatedSection(
                 related: related,
                 courseId: detail.id,
@@ -3031,11 +3026,8 @@ class _OfferingRow extends StatelessWidget {
         margin: const EdgeInsets.fromLTRB(16, 2, 16, 2),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: active ? colors.info.withValues(alpha: 0.08) : null,
+          color: active ? colors.primarySoft : null,
           borderRadius: BorderRadius.circular(GfRadius.sm),
-          border: active
-              ? Border.all(color: colors.primary.withValues(alpha: 0.35))
-              : null,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -3367,10 +3359,11 @@ class _CourseDetailSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final separator = GfTheme.colorsOf(context).separator;
     return ListView(
       physics: const NeverScrollableScrollPhysics(),
-      children: const <Widget>[
-        Padding(
+      children: <Widget>[
+        const Padding(
           padding: EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -3385,8 +3378,8 @@ class _CourseDetailSkeleton extends StatelessWidget {
             ],
           ),
         ),
-        GfDivider(),
-        Padding(
+        GfDivider(color: separator),
+        const Padding(
           padding: EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -3413,8 +3406,8 @@ class _CourseDetailSkeleton extends StatelessWidget {
             ],
           ),
         ),
-        GfDivider(),
-        Padding(
+        GfDivider(color: separator),
+        const Padding(
           padding: EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

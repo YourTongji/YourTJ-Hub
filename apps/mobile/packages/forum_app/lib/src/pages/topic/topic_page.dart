@@ -29,6 +29,7 @@ import '../../asset_url.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../format.dart';
 import '../../providers.dart';
+import '../../reading_preferences.dart';
 import '../../images/image_upload.dart';
 import '../../images/image_save.dart';
 import '../../server_messages.dart';
@@ -38,6 +39,8 @@ import '../../widgets/status_views.dart';
 import '../../widgets/skeletons.dart';
 import '../../widgets/user_badge.dart';
 import '../../widgets/user_profile_preview.dart';
+import 'comment_tree.dart';
+import 'comment_tree_widgets.dart';
 import 'post_actions.dart';
 import 'topic_actions.dart';
 import 'topic_side_actions.dart';
@@ -70,6 +73,9 @@ class _TopicPageState extends ConsumerState<TopicPage>
   /// 揭示新回复时最多推进的帧数:新回复之后最多有 afterLimit(≤14)个
   /// 楼层,逐屏检索足以覆盖;步数有界,不依赖定时器。
   static const int _revealAttempts = 14;
+
+  /// 树状模式下每个一级楼层默认展示的二级回复数。
+  static const int _defaultVisibleChildren = 2;
 
   final GlobalKey _titleKey = GlobalKey();
   bool _showHeaderTitle = false;
@@ -208,6 +214,8 @@ class _TopicPageState extends ConsumerState<TopicPage>
   // 引用目标缓存:post id → replyTarget,供平铺引用块渲染被引用内容。
   final Map<int, ReplyTargetPayload> _replyTargets =
       <int, ReplyTargetPayload>{};
+  // 树状模式下已展开全部二级回复的一级楼层 postId 集合。
+  final Set<int> _expandedThreadIds = <int>{};
 
   @override
   void initState() {
@@ -247,6 +255,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
       _composerOpen = false;
       _replyAccessory = GfInputAccessory.none;
       _mentionSession.close();
+      _expandedThreadIds.clear();
       _restoreReplyDraft();
     }
     if (widget.topicId != oldWidget.topicId ||
@@ -417,6 +426,34 @@ class _TopicPageState extends ConsumerState<TopicPage>
     super.dispose();
   }
 
+  /// 如果目标楼层/回复嵌套在某个一级评论下,展开该一级评论使其立即可见。
+  void _autoExpandThreadFor({int? postId, int? postNo}) {
+    final PostPayload? mainPost = _mainPost(_posts);
+    final List<PostPayload> replies = _visiblePosts(mainPost: mainPost);
+    final List<CommentThread> threads = buildCommentThreads(
+      replies,
+      mainPostId: mainPost?.id,
+      replyTargets: _replyTargets,
+      sortDescending: _sort == CommentSort.desc,
+    );
+    final int? rootId = findCommentThreadRootId(
+      threads,
+      postId: postId,
+      postNo: postNo,
+    );
+    if (rootId == null) return;
+    for (final CommentThread thread in threads) {
+      if (thread.root.id != rootId) continue;
+      final bool isChild =
+          (postId != null && thread.root.id != postId) ||
+          (postNo != null && thread.root.postNo != postNo);
+      if (isChild) {
+        _expandedThreadIds.add(rootId);
+      }
+      return;
+    }
+  }
+
   void _showPage(
     PagePayload payload,
     TopicDetailProps props, {
@@ -424,6 +461,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
     int? postNo,
     bool mainPostUnavailable = false,
     bool mainPostLoadedSeparately = false,
+    bool revealTarget = false,
   }) {
     setState(() {
       _fromCache = cached;
@@ -448,6 +486,17 @@ class _TopicPageState extends ConsumerState<TopicPage>
             (ReplyTargetPayload t) => MapEntry(t.id, t),
           ),
         );
+      if (postNo != null && postNo > 1) {
+        _autoExpandThreadFor(postNo: postNo);
+        if (revealTarget) {
+          final PostPayload? target = _posts
+              .where((PostPayload p) => p.postNo == postNo)
+              .firstOrNull;
+          _revealPostId = target?.id ?? 0;
+        }
+      } else if (revealTarget) {
+        _revealPostId = 0;
+      }
       _currentFloor = postNo != null && postNo > 1
           ? postNo
           : props.postStream.posts.firstOrNull?.postNo ?? 1;
@@ -479,7 +528,11 @@ class _TopicPageState extends ConsumerState<TopicPage>
     );
   }
 
-  Future<void> _load({bool silent = false, int? postNo}) async {
+  Future<void> _load({
+    bool silent = false,
+    int? postNo,
+    bool revealTarget = false,
+  }) async {
     if (silent && _cacheCleared) return;
     final generation = ++_windowGeneration;
     final epoch = ref.read(offlineCacheEpochProvider);
@@ -594,6 +647,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
         postNo: postNo,
         mainPostUnavailable: mainPostUnavailable,
         mainPostLoadedSeparately: mainPostLoadedSeparately,
+        revealTarget: revealTarget,
       );
       _recordPostReturnStates(props.postStream.posts);
       if (defaultWindow && _sort == CommentSort.desc && current()) {
@@ -890,10 +944,14 @@ class _TopicPageState extends ConsumerState<TopicPage>
       _railOpen = false;
     });
     try {
-      await _load(silent: true, postNo: floor);
+      await _load(silent: true, postNo: floor, revealTarget: floor > 1);
       if (mounted && _currentFloor == floor) {
         if (_splitView && floor == 1) await _bodyScrollToTop.scrollToTop();
-        await _scrollToTop.scrollToTop();
+        if (floor > 1 && _revealPostId != 0) {
+          await _revealCreatedReply(_windowGeneration);
+        } else {
+          await _scrollToTop.scrollToTop();
+        }
       }
     } finally {
       if (mounted) setState(() => _jumping = false);
@@ -1525,6 +1583,9 @@ class _TopicPageState extends ConsumerState<TopicPage>
             ),
           );
         }
+        if (created != null) {
+          _autoExpandThreadFor(postId: created.id);
+        }
         _revealPostId = created?.id ?? 0;
         if (created != null) {
           _currentFloor =
@@ -1742,6 +1803,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
       _page = const AsyncValue.loading();
       _posts.clear();
       _replyTargets.clear();
+      _expandedThreadIds.clear();
       _composerOpen = false;
       _replyAccessory = GfInputAccessory.none;
       _railOpen = false;
@@ -1843,6 +1905,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
           _jumping = false;
           _posts.clear();
           _replyTargets.clear();
+          _expandedThreadIds.clear();
           _composerOpen = false;
           _page = const AsyncValue.loading();
         });
@@ -1911,7 +1974,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
             : math.min(720.0, constraints.maxWidth);
         final commentsWidth = math.min(420.0, width * .42);
         return ColoredBox(
-          color: GfTheme.colorsOf(context).base200,
+          color: GfTheme.colorsOf(context).canvasGrouped,
           child: Align(
             alignment: Alignment.topCenter,
             child: SizedBox(
@@ -1981,6 +2044,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
   }) {
     final GfColors colors = GfTheme.colorsOf(context);
     final AppLocalizations l10n = AppLocalizations.of(context);
+    final CommentViewMode viewMode = ref.watch(commentViewModeProvider);
 
     // 无标题瞬间（标题为空串）不显示空标题，回退到通用的「话题」标签。
     final String topicTitle = _page.valueOrNull?.topic.title.trim() ?? '';
@@ -2029,6 +2093,17 @@ class _TopicPageState extends ConsumerState<TopicPage>
             final List<PostPayload> replyPosts = _visiblePosts(
               mainPost: mainPost,
             );
+            final List<_CommentTreeRow> treeRows =
+                viewMode == CommentViewMode.tree && replyPosts.isNotEmpty
+                ? _buildTreeRows(
+                    buildCommentThreads(
+                      replyPosts,
+                      mainPostId: mainPost?.id,
+                      replyTargets: _replyTargets,
+                      sortDescending: _sort == CommentSort.desc,
+                    ),
+                  )
+                : const <_CommentTreeRow>[];
 
             final mainContent = Column(
               key: _mainContentKey,
@@ -2047,13 +2122,18 @@ class _TopicPageState extends ConsumerState<TopicPage>
                   mainPostUnavailable: _mainPostUnavailable,
                   isOwnTopic: props.permissions.isOwnTopic,
                 ),
-                const GfDivider(),
                 if (_topicAvailable)
                   AgentReplySetting(
                     topicId: props.topic.id,
                     disabled: props.topic.agentRepliesDisabled,
                     canManage: props.permissions.canManageAgentReplies,
                     onChanged: () => _load(silent: true, postNo: _currentFloor),
+                  ),
+                if (!split)
+                  SizedBox(
+                    height: 8,
+                    width: double.infinity,
+                    child: ColoredBox(color: colors.surfaceBand),
                   ),
               ],
             );
@@ -2092,6 +2172,13 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                   key: _discussionKey,
                                   child: _ReplySectionHeader(
                                     count: props.topic.replyCount,
+                                    viewMode: viewMode,
+                                    onViewModeChanged: (CommentViewMode next) =>
+                                        ref
+                                            .read(
+                                              commentViewModeProvider.notifier,
+                                            )
+                                            .setMode(next),
                                     sort: _sort,
                                     onSortChanged: _setCommentSort,
                                   ),
@@ -2126,6 +2213,131 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                         : l10n.topicReplies(0),
                                     description: l10n.topicReplyHint,
                                   ),
+                                )
+                              else if (viewMode == CommentViewMode.tree)
+                                SliverList.builder(
+                                  itemCount: treeRows.length,
+                                  itemBuilder:
+                                      (BuildContext context, int index) {
+                                        final _CommentTreeRow row =
+                                            treeRows[index];
+                                        return switch (row) {
+                                          _TreeRootRow(:final thread) =>
+                                            RepaintBoundary(
+                                              key: thread.root.id == _revealPostId
+                                                  ? _revealPostKey
+                                                  : ValueKey<int>(
+                                                      thread.root.id,
+                                                    ),
+                                              child: Column(
+                                                children: <Widget>[
+                                                  TreeRootCommentTile(
+                                                    thread: thread,
+                                                    topicTitle: topicTitle,
+                                                    topicAvailable:
+                                                        _topicAvailable,
+                                                    isOp: isTopicAuthorPost(
+                                                      thread.root,
+                                                      props.topic,
+                                                    ),
+                                                    hasChildren: thread
+                                                        .children
+                                                        .isNotEmpty,
+                                                    readOnly: _fromCache,
+                                                    onReply: _canReply
+                                                        ? () => _openComposer(
+                                                            replyTo:
+                                                                thread.root,
+                                                          )
+                                                        : null,
+                                                    onReport: () => _reportPost(
+                                                      thread.root,
+                                                    ),
+                                                    onPostPatched: _patchPost,
+                                                    onChanged: () => _load(
+                                                      silent: true,
+                                                      postNo: _currentFloor,
+                                                    ),
+                                                  ),
+                                                  if (row.showDividerAfter)
+                                                    GfDivider(
+                                                      inset:
+                                                          kCommentTreeContentInset,
+                                                      color: colors.separator,
+                                                    ),
+                                                ],
+                                              ),
+                                            ),
+                                          _TreeChildRow(:final child) =>
+                                            RepaintBoundary(
+                                              key: child.post.id == _revealPostId
+                                                  ? _revealPostKey
+                                                  : ValueKey<int>(
+                                                      child.post.id,
+                                                    ),
+                                              child: Column(
+                                                children: <Widget>[
+                                                  TreeChildCommentTile(
+                                                    child: child,
+                                                    topicTitle: topicTitle,
+                                                    topicAvailable:
+                                                        _topicAvailable,
+                                                    isOp: isTopicAuthorPost(
+                                                      child.post,
+                                                      props.topic,
+                                                    ),
+                                                    readOnly: _fromCache,
+                                                    onReply: _canReply
+                                                        ? () => _openComposer(
+                                                            replyTo: child.post,
+                                                          )
+                                                        : null,
+                                                    onReport: () =>
+                                                        _reportPost(child.post),
+                                                    onPostPatched: _patchPost,
+                                                    onChanged: () => _load(
+                                                      silent: true,
+                                                      postNo: _currentFloor,
+                                                    ),
+                                                  ),
+                                                  if (row.showDividerAfter)
+                                                    GfDivider(
+                                                      inset:
+                                                          kCommentTreeContentInset,
+                                                      color: colors.separator,
+                                                    ),
+                                                ],
+                                              ),
+                                            ),
+                                          _TreeToggleRow(
+                                            :final rootPostId,
+                                            :final expanded,
+                                            :final hiddenCount,
+                                          ) =>
+                                            Column(
+                                              key: ValueKey<String>(
+                                                'thread-toggle-row-$rootPostId',
+                                              ),
+                                              children: <Widget>[
+                                                ThreadExpandToggle(
+                                                  rootPostId: rootPostId,
+                                                  expanded: expanded,
+                                                  hiddenCount: hiddenCount,
+                                                  onToggle: () =>
+                                                      _toggleThreadExpanded(
+                                                        rootPostId,
+                                                      ),
+                                                ),
+                                                if (row.showDividerAfter)
+                                                  GfDivider(
+                                                    inset:
+                                                        kCommentTreeContentInset,
+                                                    color: colors.separator,
+                                                  ),
+                                              ],
+                                            ),
+                                        };
+                                      },
                                 )
                               else
                                 SliverList.builder(
@@ -2167,7 +2379,10 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                                 ),
                                               ),
                                               if (index < replyPosts.length - 1)
-                                                const GfDivider(),
+                                                GfDivider(
+                                                  inset: 16,
+                                                  color: colors.separator,
+                                                ),
                                             ],
                                           ),
                                         );
@@ -2558,6 +2773,55 @@ class _TopicPageState extends ConsumerState<TopicPage>
     );
   }
 
+  List<_CommentTreeRow> _buildTreeRows(List<CommentThread> threads) {
+    final List<_CommentTreeRow> rows = <_CommentTreeRow>[];
+    for (int t = 0; t < threads.length; t++) {
+      final CommentThread thread = threads[t];
+      final bool isLastThread = t == threads.length - 1;
+      final int totalChildren = thread.children.length;
+      final bool hasToggle = totalChildren > _defaultVisibleChildren;
+      final bool expanded = _expandedThreadIds.contains(thread.root.id);
+      final int visibleChildren = hasToggle && !expanded
+          ? _defaultVisibleChildren
+          : totalChildren;
+
+      rows.add(
+        _TreeRootRow(
+          thread: thread,
+          showDividerAfter: !isLastThread && visibleChildren == 0 && !hasToggle,
+        ),
+      );
+      for (int c = 0; c < visibleChildren; c++) {
+        final bool isLastVisibleChild = c == visibleChildren - 1;
+        rows.add(
+          _TreeChildRow(
+            child: thread.children[c],
+            showDividerAfter: !isLastThread && isLastVisibleChild && !hasToggle,
+          ),
+        );
+      }
+      if (hasToggle) {
+        rows.add(
+          _TreeToggleRow(
+            rootPostId: thread.root.id,
+            expanded: expanded,
+            hiddenCount: totalChildren - _defaultVisibleChildren,
+            showDividerAfter: !isLastThread,
+          ),
+        );
+      }
+    }
+    return rows;
+  }
+
+  void _toggleThreadExpanded(int rootPostId) {
+    setState(() {
+      if (!_expandedThreadIds.remove(rootPostId)) {
+        _expandedThreadIds.add(rootPostId);
+      }
+    });
+  }
+
   PostPayload? _mainPost(List<PostPayload> posts) {
     for (final PostPayload post in posts) {
       if (post.postNo == 1) return post;
@@ -2604,7 +2868,7 @@ class _TopicHeader extends StatelessWidget {
     final available = !topic.authorDeleted && !topic.moderatorRemoved;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -2619,7 +2883,7 @@ class _TopicHeader extends StatelessWidget {
             const SizedBox(height: 12),
           ],
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               InkWell(
                 onTap: topic.author.publicUid != null
@@ -2656,7 +2920,7 @@ class _TopicHeader extends StatelessWidget {
                       : UserWornBadge(topic.author.wornBadge!, avatarSize: 40),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2675,15 +2939,22 @@ class _TopicHeader extends StatelessWidget {
                                 context,
                                 topic.author.decoration?.nicknameStyle,
                               ),
-                        style: GfTheme.typographyOf(context).bodyStrong,
+                        style: GfTheme.typographyOf(context).bodyStrong
+                            .copyWith(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              height: 1.33,
+                              color: colors.textPrimary,
+                            ),
                       ),
                     ),
                     const SizedBox(height: 2),
                     GfText(
                       '${topic.author.publicUid != null ? (isOwnTopic ? l10n.anonymousTagOwn : l10n.anonymousTag) : '@${topic.author.username}'} · ${timeAgo(topic.createdAt, l10n: l10n)}',
-                      style: GfTheme.typographyOf(
-                        context,
-                      ).caption.copyWith(color: colors.iconMuted),
+                      style: GfTheme.typographyOf(context).caption.copyWith(
+                        fontSize: 12.5,
+                        color: colors.textSecondary,
+                      ),
                     ),
                   ],
                 ),
@@ -2710,7 +2981,13 @@ class _TopicHeader extends StatelessWidget {
             GfText(
               topic.title,
               key: titleKey,
-              style: GfTheme.typographyOf(context).title1,
+              style: GfTheme.typographyOf(context).title1.copyWith(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                height: 1.32,
+                letterSpacing: -0.3,
+                color: colors.textPrimary,
+              ),
             ),
           ],
           if (available &&
@@ -2769,39 +3046,94 @@ class _TopicHeader extends StatelessWidget {
 class _ReplySectionHeader extends StatelessWidget {
   const _ReplySectionHeader({
     required this.count,
+    required this.viewMode,
+    required this.onViewModeChanged,
     required this.sort,
     required this.onSortChanged,
   });
 
   final int count;
+  final CommentViewMode viewMode;
+  final ValueChanged<CommentViewMode> onViewModeChanged;
   final CommentSort sort;
   final ValueChanged<CommentSort> onSortChanged;
 
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
+    final GfColors colors = GfTheme.colorsOf(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
-        children: <Widget>[
-          GfText(
-            l10n.topicReplies(count),
-            style: GfTheme.typographyOf(context).title3,
-          ),
-          _CommentSortCapsule(sort: sort, onChanged: onSortChanged),
-        ],
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+      child: SizedBox(
+        width: double.infinity,
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: <Widget>[
+            GfText(
+              l10n.topicReplies(count),
+              style: GfTheme.typographyOf(context).title3.copyWith(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.2,
+                color: colors.textPrimary,
+              ),
+            ),
+            Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              runSpacing: 6,
+              children: <Widget>[
+                CommentViewModeToggle(
+                  mode: viewMode,
+                  onChanged: onViewModeChanged,
+                ),
+                _CommentSortCapsule(sort: sort, onChanged: onSortChanged),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-/// 评论排序胶囊(正序/倒序/只看楼主):镜像 GfSegmented 的视觉规格
-/// (base-200 轨道 + field 圆角 + 32px 项 + 选中态 base100/primary),
-/// 但按内容自适应宽度,可与标题同排展示。
+sealed class _CommentTreeRow {
+  const _CommentTreeRow({required this.showDividerAfter});
+
+  final bool showDividerAfter;
+}
+
+final class _TreeRootRow extends _CommentTreeRow {
+  const _TreeRootRow({required this.thread, required super.showDividerAfter});
+
+  final CommentThread thread;
+}
+
+final class _TreeChildRow extends _CommentTreeRow {
+  const _TreeChildRow({required this.child, required super.showDividerAfter});
+
+  final CommentTreeChild child;
+}
+
+final class _TreeToggleRow extends _CommentTreeRow {
+  const _TreeToggleRow({
+    required this.rootPostId,
+    required this.expanded,
+    required this.hiddenCount,
+    required super.showDividerAfter,
+  });
+
+  final int rootPostId;
+  final bool expanded;
+  final int hiddenCount;
+}
+
+/// 评论排序胶囊(正序/倒序/只看楼主):单行无边框胶囊轨道 + 实心高亮滑块,
+/// 按内容自适应宽度,可与标题同排展示且永不纵向堆叠。
 class _CommentSortCapsule extends StatelessWidget {
   const _CommentSortCapsule({required this.sort, required this.onChanged});
 
@@ -2812,25 +3144,54 @@ class _CommentSortCapsule extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final GfColors colors = GfTheme.colorsOf(context);
-    final GfRadii radii = GfTheme.radiiOf(context);
+    final Duration duration = GfMotion.duration(context, GfMotion.selection);
 
     Widget item(CommentSort value, String label) {
       final bool selected = value == sort;
       return Semantics(
         selected: selected,
         button: true,
-        child: InkWell(
-          onTap: selected ? null : () => onChanged(value),
-          borderRadius: BorderRadius.circular(radii.field - 2),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 32),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: GfText(
-              label,
-              style: TextStyle(
-                color: selected ? colors.primary : colors.textSecondary,
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
+        child: AnimatedContainer(
+          duration: duration,
+          curve: GfMotion.enterCurve,
+          decoration: BoxDecoration(
+            color: selected ? gfSegmentThumbColor(colors) : Colors.transparent,
+            borderRadius: BorderRadius.circular(GfRadius.full),
+            boxShadow: selected
+                ? colors.elevation(GfElevation.low)
+                : const <BoxShadow>[],
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: selected ? null : () => onChanged(value),
+              customBorder: const StadiumBorder(),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 28),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: GfText(
+                      label,
+                      softWrap: false,
+                      style: TextStyle(
+                        color: selected
+                            ? colors.textPrimary
+                            : colors.textSecondary,
+                        fontSize: 12,
+                        height: 1.25,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -2839,18 +3200,21 @@ class _CommentSortCapsule extends StatelessWidget {
     }
 
     return Container(
-      padding: const EdgeInsets.all(2),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: colors.base200,
-        borderRadius: BorderRadius.circular(radii.field),
-        border: Border.all(color: colors.line),
+        color: colors.fill,
+        borderRadius: BorderRadius.circular(GfRadius.full),
       ),
-      child: Wrap(
-        children: <Widget>[
-          item(CommentSort.asc, l10n.commentSortAsc),
-          item(CommentSort.desc, l10n.commentSortDesc),
-          item(CommentSort.onlyOp, l10n.commentSortOnlyOp),
-        ],
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            item(CommentSort.asc, l10n.commentSortAsc),
+            item(CommentSort.desc, l10n.commentSortDesc),
+            item(CommentSort.onlyOp, l10n.commentSortOnlyOp),
+          ],
+        ),
       ),
     );
   }
@@ -2868,7 +3232,7 @@ class _TopicStat extends StatelessWidget {
   final String label;
   @override
   Widget build(BuildContext context) {
-    final color = GfTheme.colorsOf(context).iconMuted;
+    final color = GfTheme.colorsOf(context).textSecondary;
     return Semantics(
       label: label,
       child: ExcludeSemantics(
@@ -2879,9 +3243,13 @@ class _TopicStat extends StatelessWidget {
             const SizedBox(width: 5),
             GfText(
               value,
-              style: GfTheme.typographyOf(
-                context,
-              ).caption.copyWith(color: color),
+              style: GfTheme.typographyOf(context).caption.copyWith(
+                fontSize: 12.5,
+                color: color,
+                fontFeatures: const <FontFeature>[
+                  FontFeature.tabularFigures(),
+                ],
+              ),
             ),
           ],
         ),
@@ -2922,9 +3290,10 @@ class _PostCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
+    final GfColors colors = GfTheme.colorsOf(context);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -2943,7 +3312,7 @@ class _PostCard extends StatelessWidget {
                         wornBadge: post.author.wornBadge,
                       )
                     : null,
-                borderRadius: BorderRadius.circular(GfRadius.xl),
+                borderRadius: BorderRadius.circular(GfRadius.full),
                 child: GfAvatar(
                   frameColors: post.isAnonymous
                       ? const <Color>[]
@@ -2959,13 +3328,13 @@ class _PostCard extends StatelessWidget {
                   frameScale:
                       post.author.decoration?.avatarFrame?.assetScale ?? 1.25,
                   src: resolveApiAssetUrl(post.author.avatarUrl),
-                  size: 32,
+                  size: 34,
                   badge: post.isAnonymous || post.author.wornBadge == null
                       ? null
-                      : UserWornBadge(post.author.wornBadge!, avatarSize: 32),
+                      : UserWornBadge(post.author.wornBadge!, avatarSize: 34),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Expanded(
                 child: InkWell(
                   onTap: post.author.publicUid != null
@@ -2988,26 +3357,51 @@ class _PostCard extends StatelessWidget {
                             context,
                             post.author.decoration?.nicknameStyle,
                           ),
-                    style: GfTheme.typographyOf(context).bodyStrong,
+                    style: GfTheme.typographyOf(context).bodyStrong.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      height: 1.33,
+                      color: colors.textPrimary,
+                    ),
                   ),
                 ),
               ),
-              if (post.author.publicUid != null)
-                GfText(
-                  post.isOwnPost ? l10n.anonymousTagOwn : l10n.anonymousTag,
-                  style: GfTheme.typographyOf(context).caption,
+              if (post.author.publicUid != null) ...[
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceTonal,
+                    borderRadius: BorderRadius.circular(GfRadius.full),
+                  ),
+                  child: GfText(
+                    post.isOwnPost ? l10n.anonymousTagOwn : l10n.anonymousTag,
+                    style: GfTheme.typographyOf(context).caption.copyWith(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: colors.textSecondary,
+                    ),
+                  ),
                 ),
+                if (post.postNo > 0) const SizedBox(width: 6),
+              ],
               if (post.postNo > 0)
                 GfText(
                   '#${post.postNo}',
                   style: GfTheme.typographyOf(context).caption.copyWith(
-                    color: GfTheme.colorsOf(context).iconMuted,
+                    fontSize: 12,
+                    color: colors.textSecondary,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
                   ),
                 ),
             ],
           ),
           if (post.replyToUsername != null) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             if (showReplyQuote)
               _ReplyQuote(
                 username: privateDisplayName(
@@ -3028,10 +3422,10 @@ class _PostCard extends StatelessWidget {
                 '${l10n.topicReply} @${post.replyToUsername}',
                 style: GfTheme.typographyOf(
                   context,
-                ).caption.copyWith(color: GfTheme.colorsOf(context).iconMuted),
+                ).caption.copyWith(color: colors.textSecondary),
               ),
           ],
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           if (post.isAuthorDeleted || post.isModeratorRemoved)
             GfText(l10n.topicRemoved)
           else
@@ -3054,12 +3448,12 @@ class _PostCard extends StatelessWidget {
               compact: true,
             ),
           ],
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           GfText(
             timeAgo(post.createdAt, l10n: l10n),
             style: GfTheme.typographyOf(
               context,
-            ).caption.copyWith(color: GfTheme.colorsOf(context).iconMuted),
+            ).caption.copyWith(fontSize: 12, color: colors.textSecondary),
           ),
           // Actions use the complete reading column. Sharing a flex row with
           // the date needlessly forced a phone's five actions onto two lines.
@@ -3139,92 +3533,104 @@ class _ReplyQuoteState extends State<_ReplyQuote> {
     final style = GfTheme.typographyOf(
       context,
     ).small.copyWith(color: colors.textSecondary, height: 1.45);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: colors.base200.withValues(alpha: 0.4),
-        border: Border(
-          left: BorderSide(
-            color: colors.primary.withValues(alpha: 0.45),
-            width: 2,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(GfRadius.sm),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: colors.surfaceTonal,
+          border: Border(
+            left: BorderSide(
+              color: colors.primary.withValues(alpha: 0.65),
+              width: 2.5,
+            ),
           ),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              if (!widget.unavailable) ...[
-                GfAvatar(src: resolveApiAssetUrl(widget.avatarUrl), size: 20),
-                const SizedBox(width: 8),
-              ],
-              Expanded(
-                child: GfText(
-                  '@${widget.username}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: style.copyWith(fontWeight: FontWeight.w600),
-                ),
-              ),
-              if (widget.postNo != null)
-                GfText(
-                  '#${widget.postNo}',
-                  style: style.copyWith(color: colors.iconMuted),
-                ),
-            ],
-          ),
-          if (widget.unavailable) ...[
-            const SizedBox(height: 6),
-            GfText(l10n.topicReplyTargetUnavailable, style: style),
-          ] else if (hasPreview) ...[
-            const SizedBox(height: 6),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final painter = TextPainter(
-                  text: TextSpan(text: preview, style: style),
-                  maxLines: 4,
-                  textDirection: Directionality.of(context),
-                  textScaler: MediaQuery.textScalerOf(context),
-                )..layout(maxWidth: constraints.maxWidth);
-                final overflowing = painter.didExceedMaxLines;
-                painter.dispose();
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    GfText(
-                      preview,
-                      maxLines: _expanded ? null : 4,
-                      overflow: _expanded
-                          ? TextOverflow.clip
-                          : TextOverflow.ellipsis,
-                      style: style,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                if (!widget.unavailable) ...[
+                  GfAvatar(src: resolveApiAssetUrl(widget.avatarUrl), size: 20),
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: GfText(
+                    '@${widget.username}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: style.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: colors.textPrimary,
                     ),
-                    if (overflowing)
-                      TextButton.icon(
-                        style: TextButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          minimumSize: const Size(44, 44),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        ),
-                        onPressed: () => setState(() => _expanded = !_expanded),
-                        icon: GfSymbol(
-                          _expanded ? 'chevron-up' : 'chevron-down',
-                          size: 16,
-                        ),
-                        label: GfText(
-                          _expanded
-                              ? l10n.replyQuoteCollapse
-                              : l10n.replyQuoteExpand,
-                        ),
-                      ),
-                  ],
-                );
-              },
+                  ),
+                ),
+                if (widget.postNo != null)
+                  GfText(
+                    '#${widget.postNo}',
+                    style: style.copyWith(
+                      color: colors.textSecondary,
+                      fontFeatures: const <FontFeature>[
+                        FontFeature.tabularFigures(),
+                      ],
+                    ),
+                  ),
+              ],
             ),
+            if (widget.unavailable) ...[
+              const SizedBox(height: 6),
+              GfText(l10n.topicReplyTargetUnavailable, style: style),
+            ] else if (hasPreview) ...[
+              const SizedBox(height: 6),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final painter = TextPainter(
+                    text: TextSpan(text: preview, style: style),
+                    maxLines: 4,
+                    textDirection: Directionality.of(context),
+                    textScaler: MediaQuery.textScalerOf(context),
+                  )..layout(maxWidth: constraints.maxWidth);
+                  final overflowing = painter.didExceedMaxLines;
+                  painter.dispose();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      GfText(
+                        preview,
+                        maxLines: _expanded ? null : 4,
+                        overflow: _expanded
+                            ? TextOverflow.clip
+                            : TextOverflow.ellipsis,
+                        style: style,
+                      ),
+                      if (overflowing)
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(44, 44),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          onPressed: () =>
+                              setState(() => _expanded = !_expanded),
+                          icon: GfSymbol(
+                            _expanded ? 'chevron-up' : 'chevron-down',
+                            size: 16,
+                          ),
+                          label: GfText(
+                            _expanded
+                                ? l10n.replyQuoteCollapse
+                                : l10n.replyQuoteExpand,
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

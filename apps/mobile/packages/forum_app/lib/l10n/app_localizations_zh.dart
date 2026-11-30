@@ -4585,4 +4585,26 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get unreadBadgeCategoriesHint =>
       '仅选中的分类计入通知角标。包含直接 @ 的回复归入“提及”。不会标记已读，也不改变推送或私信角标。';
+
+  @override
+  String get commentViewTree => '树状';
+
+  @override
+  String get commentViewFlat => '扁平';
+
+  @override
+  String get commentAuthorOp => '作者';
+
+  @override
+  String commentTreeReplyTo(String name) {
+    return '回复 $name';
+  }
+
+  @override
+  String commentTreeExpandReplies(int count) {
+    return '展开 $count 条回复';
+  }
+
+  @override
+  String get commentTreeCollapseReplies => '收起';
 }

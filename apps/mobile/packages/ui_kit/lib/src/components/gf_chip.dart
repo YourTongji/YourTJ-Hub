@@ -25,7 +25,7 @@ class GfChip extends StatelessWidget {
   /// Positions the visible chip within its unchanged accessible tap target.
   final Alignment tapTargetAlignment;
 
-  static const _fontSize = 12.0;
+  static const _fontSize = 11.5;
   static const _lineHeight = 1.25;
   static const _verticalPadding = 2.0;
 

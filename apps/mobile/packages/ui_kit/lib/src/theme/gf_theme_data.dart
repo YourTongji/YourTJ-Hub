@@ -52,9 +52,9 @@ ThemeData gfThemeData(
     surface: colors.base100,
     onSurface: colors.baseContent,
     surfaceContainerLow: colors.canvasGrouped,
-    surfaceContainer: colors.surfaceRaised,
+    surfaceContainer: colors.surfaceTonal,
     surfaceContainerHigh: colors.surfaceRaised,
-    surfaceContainerHighest: colors.base300,
+    surfaceContainerHighest: colors.surfaceTonalStrong,
     surfaceDim: colors.base200,
     surfaceBright: colors.base100,
     onSurfaceVariant: colors.textSecondary,
@@ -67,7 +67,7 @@ ThemeData gfThemeData(
     inverseSurface: colors.neutral,
     onInverseSurface: colors.neutralContent,
     inversePrimary: colors.primary,
-    surfaceTint: colors.primary,
+    surfaceTint: Colors.transparent,
   );
 
   const inputBorder = GfFilledInputBorder();
@@ -256,13 +256,15 @@ ThemeData gfThemeData(
         padding: const WidgetStatePropertyAll(
           EdgeInsets.symmetric(horizontal: 18),
         ),
+        backgroundColor: disabledAware(colors.surfaceTonal, Colors.transparent),
         foregroundColor: disabledAware(colors.textPrimary, colors.textDisabled),
         overlayColor: _softTouchOverlay(colors.baseContent),
         side: WidgetStateProperty.resolveWith(
           (states) => BorderSide(
             color: states.contains(WidgetState.disabled)
                 ? colors.fill
-                : colors.outline,
+                : colors.separator,
+            width: 0.75,
           ),
         ),
         shape: const WidgetStatePropertyAll(StadiumBorder()),
@@ -360,7 +362,7 @@ ThemeData gfThemeData(
       ),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: colors.fill,
+      backgroundColor: colors.surfaceTonal,
       selectedColor: colors.primarySoft,
       labelStyle: typography.meta.copyWith(color: colors.textPrimary),
       side: BorderSide.none,
@@ -369,6 +371,7 @@ ThemeData gfThemeData(
     ),
     cardTheme: CardThemeData(
       color: colors.surfaceGrouped,
+      surfaceTintColor: Colors.transparent,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
@@ -382,6 +385,9 @@ ThemeData gfThemeData(
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(GfRadius.xl),
+        side: colors.isDark
+            ? BorderSide(color: colors.separator, width: 0.5)
+            : BorderSide.none,
       ),
       titleTextStyle: typography.title2,
       contentTextStyle: typography.small.copyWith(color: colors.textSecondary),
@@ -390,6 +396,7 @@ ThemeData gfThemeData(
     bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: colors.surfaceRaised,
       surfaceTintColor: Colors.transparent,
+      elevation: 0,
       modalBarrierColor: colors.scrim,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(GfRadius.xl)),
@@ -403,22 +410,25 @@ ThemeData gfThemeData(
       position: PopupMenuPosition.under,
       color: colors.surfaceRaised,
       surfaceTintColor: Colors.transparent,
-      elevation: colors.isDark ? 0 : 6,
-      shadowColor: const Color(0x330F172A),
+      elevation: colors.isDark ? 0 : 4,
+      shadowColor: const Color(0x1F0F172A),
       menuPadding: const EdgeInsets.all(6),
       textStyle: typography.body,
       labelTextStyle: WidgetStatePropertyAll(typography.body),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(GfRadius.lg),
-        side: colors.isDark
-            ? BorderSide(color: colors.separator, width: 0.5)
-            : BorderSide.none,
+        side: BorderSide(color: colors.separator, width: 0.5),
       ),
     ),
     dropdownMenuTheme: DropdownMenuThemeData(
       menuStyle: MenuStyle(
         backgroundColor: WidgetStatePropertyAll(colors.surfaceRaised),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+        elevation: WidgetStatePropertyAll(colors.isDark ? 0 : 4),
+        shadowColor: const WidgetStatePropertyAll(Color(0x1F0F172A)),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: colors.separator, width: 0.5),
+        ),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(GfRadius.lg),

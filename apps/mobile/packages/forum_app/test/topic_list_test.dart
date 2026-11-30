@@ -725,7 +725,7 @@ void main() {
     );
     await pumpList(tester, topic);
 
-    // 摘要作为行标题（15px）出现一次，而不是作为 13px 的摘要行重复出现。
+    // 摘要作为行标题（15px）出现一次，而不是作为 13.5px 的摘要行重复出现。
     expect(
       find.byWidgetPredicate(
         (Widget w) =>
@@ -736,7 +736,7 @@ void main() {
     expect(
       find.byWidgetPredicate(
         (Widget w) =>
-            w is Text && w.data == '只有正文的瞬间摘要' && w.style?.fontSize == 13,
+            w is Text && w.data == '只有正文的瞬间摘要' && w.style?.fontSize == 13.5,
       ),
       findsNothing,
     );
@@ -1350,7 +1350,7 @@ void main() {
         find.descendant(
           of: find.byType(GfTopicRow),
           matching: find.byWidgetPredicate(
-            (Widget w) => w is Text && w.style?.fontSize == 13,
+            (Widget w) => w is Text && w.style?.fontSize == 13.5,
           ),
         ),
         findsNothing,
@@ -1365,7 +1365,7 @@ void main() {
       final Text description = tester.widget<Text>(
         find.byWidgetPredicate((Widget w) => w is Text && w.data == '普通摘要'),
       );
-      expect(description.style?.fontSize, 13);
+      expect(description.style?.fontSize, 13.5);
       expect(description.maxLines, 1);
       expect(description.overflow, TextOverflow.ellipsis);
     });

@@ -123,14 +123,15 @@ class GfTopicRow extends StatelessWidget {
         _titleFontSize * _enlargedTextScaleCeiling;
     final bool hasTitle = title.isNotEmpty;
     final TextStyle titleStyle = TextStyle(
-      color: colors.baseContent,
+      color: colors.textPrimary,
       fontSize: _titleFontSize,
-      fontWeight: FontWeight.w500,
-      height: 1.5,
+      fontWeight: FontWeight.w600,
+      height: 1.4,
+      letterSpacing: -0.15,
     );
     final TextStyle descriptionStyle = TextStyle(
-      color: colors.baseContent.withValues(alpha: 0.55),
-      fontSize: 13,
+      color: colors.textSecondary,
+      fontSize: 13.5,
       height: 1.4,
     );
     return InkWell(
@@ -141,14 +142,19 @@ class GfTopicRow extends StatelessWidget {
         child: Stack(
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                10,
+                16,
+                categories.isEmpty ? 10 : 2,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (feedContext case final feedContext?)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 2),
+                      padding: const EdgeInsets.only(bottom: 4),
                       child: Row(
                         children: [
                           feedContext.mark(context, size: 14),
@@ -223,7 +229,7 @@ class GfTopicRow extends StatelessWidget {
                     ),
                   if (description.isNotEmpty || descriptionSpan != null)
                     Padding(
-                      padding: EdgeInsets.only(top: hasTitle ? 2 : 0),
+                      padding: EdgeInsets.only(top: hasTitle ? 4 : 0),
                       // Sticker spans carry their own tappable image; the row
                       // owns taps and long presses, so the excerpt must not
                       // compete for them.
@@ -244,7 +250,7 @@ class GfTopicRow extends StatelessWidget {
                             ),
                     ),
                   Padding(
-                    padding: const EdgeInsets.only(top: 2),
+                    padding: EdgeInsets.only(top: categories.isEmpty ? 6 : 2),
                     child: _metadata(context),
                   ),
                 ],
@@ -257,8 +263,8 @@ class GfTopicRow extends StatelessWidget {
                 bottom: 0,
                 child: IgnorePointer(
                   child: Container(
-                    height: 1,
-                    color: colors.line.withValues(alpha: 0.7),
+                    height: gfHairline(context),
+                    color: colors.separator,
                   ),
                 ),
               ),

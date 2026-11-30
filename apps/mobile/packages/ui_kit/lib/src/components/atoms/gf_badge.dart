@@ -31,7 +31,7 @@ class GfBadge extends StatelessWidget {
     this.variant = GfBadgeVariant.muted,
     this.icon,
     this.color,
-    this.radius = GfRadius.xs,
+    this.radius = GfRadius.full,
   });
 
   final String label;
@@ -48,7 +48,7 @@ class GfBadge extends StatelessWidget {
     final (Color background, Color foreground) = _palette(colors);
     return Container(
       constraints: const BoxConstraints(minHeight: 20),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(radius),
@@ -61,16 +61,16 @@ class GfBadge extends StatelessWidget {
               data: IconThemeData(size: 12, color: foreground),
               child: SizedBox.square(dimension: 12, child: icon!),
             ),
-            const SizedBox(width: 3),
+            const SizedBox(width: 4),
           ],
           Flexible(
             child: GfText(
               label,
               style: TextStyle(
                 color: foreground,
-                fontSize: 12,
-                height: 16 / 12,
-                fontWeight: FontWeight.w500,
+                fontSize: 11.5,
+                height: 16 / 11.5,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),

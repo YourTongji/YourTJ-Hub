@@ -70,7 +70,7 @@ class ProfileTabsHeader extends SliverPersistentHeaderDelegate {
     child: Column(
       children: [
         Expanded(child: child),
-        const GfDivider(),
+        GfDivider(color: GfTheme.colorsOf(context).separator),
       ],
     ),
   );

@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
@@ -243,36 +241,13 @@ class _GlassTouchPainter extends CustomPainter {
       );
     }
     if (press <= 0) return;
-    if (!glass) {
-      canvas.drawRRect(
-        capsule,
-        Paint()
-          ..color = (prominent ? Colors.black : colors.baseContent).withValues(
-            alpha: (colors.isDark ? 0.12 : 0.08) * press,
-          ),
-      );
-      return;
-    }
-    final Offset point = (light.value ?? bounds.center - origin) + origin;
-    final bool dark = colors.isDark;
-    final double peak = prominent ? (dark ? 0.22 : 0.3) : (dark ? 0.1 : 0.5);
-    canvas
-      ..save()
-      ..clipRRect(capsule);
-    canvas.drawRect(
-      bounds,
+    canvas.drawRRect(
+      capsule,
       Paint()
-        ..shader = ui.Gradient.radial(
-          point,
-          // Local to the finger, so a long capsule lights where it is held.
-          size.shortestSide * 1.1,
-          <Color>[
-            Colors.white.withValues(alpha: peak * press),
-            Colors.white.withValues(alpha: 0),
-          ],
+        ..color = (prominent ? Colors.black : colors.baseContent).withValues(
+          alpha: (colors.isDark ? 0.12 : 0.08) * press,
         ),
     );
-    canvas.restore();
   }
 
   @override

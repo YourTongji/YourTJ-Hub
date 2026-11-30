@@ -1808,10 +1808,10 @@ class _PublishPageState extends ConsumerState<PublishPage>
               Expanded(
                 child: AnimatedContainer(
                   duration: duration,
-                  height: 1,
+                  height: focused ? 1.5 : gfHairline(context),
                   color: focused
                       ? colors.primary.withValues(alpha: .55)
-                      : colors.line,
+                      : colors.separator,
                 ),
               ),
               if (focused)
@@ -1839,17 +1839,17 @@ class _PublishPageState extends ConsumerState<PublishPage>
     final colors = GfTheme.colorsOf(context);
     return Material(
       key: const Key('publish-settings'),
-      color: colors.base200.withValues(alpha: .6),
+      color: colors.surfaceTonal,
       borderRadius: BorderRadius.circular(GfRadius.lg),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildCategoryMenu(l10n),
-          const GfDivider(inset: 16),
+          GfDivider(inset: 16, color: colors.separator),
           _buildIdentityRow(l10n),
           if (_currentTopicId == 0) ...[
-            const GfDivider(inset: 16),
+            GfDivider(inset: 16, color: colors.separator),
             IgnorePointer(
               ignoring: _submitting,
               child: GfSwitchRow(
@@ -1886,13 +1886,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
         ?_categories.where((c) => c.id == id).firstOrNull,
     ];
     final full = _categoryIds.length >= limit;
-    // Dark surfaces read elevation from lightness, not shadow.
-    final menuColor = Theme.of(context).brightness == Brightness.dark
-        ? Color.alphaBlend(
-            colors.baseContent.withValues(alpha: .06),
-            colors.base100,
-          )
-        : colors.base100;
+    final menuColor = colors.surfaceRaised;
     Widget swatch(String hex) {
       final color = colorFromHex(hex);
       return Container(
@@ -1923,14 +1917,13 @@ class _PublishPageState extends ConsumerState<PublishPage>
           style: MenuStyle(
             backgroundColor: WidgetStatePropertyAll(menuColor),
             surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-            elevation: const WidgetStatePropertyAll(10),
+            elevation: WidgetStatePropertyAll(colors.isDark ? 0 : 8),
             shadowColor: WidgetStatePropertyAll(
-              Colors.black.withValues(alpha: .14),
+              Colors.black.withValues(alpha: .10),
             ),
             shape: WidgetStatePropertyAll(
               RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(GfRadius.lg),
-                side: BorderSide(color: colors.line.withValues(alpha: .6)),
               ),
             ),
             padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
@@ -2424,7 +2417,12 @@ class _PublishPageState extends ConsumerState<PublishPage>
         key: const Key('publish-writing-tools'),
         decoration: BoxDecoration(
           color: colors.base100,
-          border: Border(top: BorderSide(color: colors.line)),
+          border: Border(
+            top: BorderSide(
+              color: colors.separator,
+              width: gfHairline(context),
+            ),
+          ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2468,10 +2466,10 @@ class _PublishPageState extends ConsumerState<PublishPage>
                   ),
                   if (_contentType == 3) ...[
                     Container(
-                      width: 1,
+                      width: gfHairline(context),
                       height: 24,
                       margin: const EdgeInsets.symmetric(horizontal: 4),
-                      color: colors.line,
+                      color: colors.separator,
                     ),
                     Expanded(child: _buildToolbar(l10n)),
                   ],
@@ -2614,7 +2612,6 @@ class _PublishPageState extends ConsumerState<PublishPage>
   Widget _buildPreview(AppLocalizations l10n, {bool framed = false}) {
     final GfColors colors = GfTheme.colorsOf(context);
     final GfRadii radii = GfTheme.radiiOf(context);
-    final GfBorders borders = GfTheme.bordersOf(context);
     final GfTypography type = GfTheme.typographyOf(context);
 
     final publishType = PublishType.fromValue(_contentType);
@@ -2625,9 +2622,8 @@ class _PublishPageState extends ConsumerState<PublishPage>
       constraints: BoxConstraints(minHeight: framed ? 390 : 160),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: colors.base100,
-        border: Border.all(color: colors.line, width: borders.width),
-        borderRadius: BorderRadius.circular(framed ? radii.box : 20),
+        color: colors.surfaceTonal,
+        borderRadius: BorderRadius.circular(framed ? radii.box : GfRadius.lg),
       ),
       child: _previewMarkdown.isEmpty && _images.isEmpty
           ? Center(

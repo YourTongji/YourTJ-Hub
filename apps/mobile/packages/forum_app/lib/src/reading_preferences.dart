@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'pages/topic/comment_tree.dart';
+
 /// 字号偏好的共同持久化逻辑(默认 100%)。
 ///
 /// 持久化沿用 [ThemeModeNotifier] 的范式:revision 守卫防止恢复与用户选择
@@ -133,6 +135,60 @@ class AppFontScaleNotifier extends FontScaleNotifier {
 final appFontScaleProvider =
     NotifierProvider<AppFontScaleNotifier, double>(
       AppFontScaleNotifier.new,
+    );
+
+/// 评论列表视图模式偏好(默认树状,可切换为扁平),通过 SharedPreferences 持久化。
+class CommentViewModeNotifier extends Notifier<CommentViewMode> {
+  static const String prefsKey = 'comment_view_mode';
+  static const CommentViewMode defaultMode = CommentViewMode.tree;
+
+  int _revision = 0;
+  bool _disposed = false;
+  Future<void> _writes = Future<void>.value();
+
+  @override
+  CommentViewMode build() {
+    ref.onDispose(() => _disposed = true);
+    _restore();
+    return defaultMode;
+  }
+
+  Future<void> _restore() async {
+    final int revision = _revision;
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      if (_disposed || revision != _revision) return;
+      final String? saved = prefs.getString(prefsKey);
+      if (saved == null) return;
+      final CommentViewMode mode = CommentViewMode.values.firstWhere(
+        (CommentViewMode m) => m.name == saved,
+        orElse: () => defaultMode,
+      );
+      state = mode;
+    } catch (_) {
+      // 无本地存储(如测试环境)时静默保持默认。
+    }
+  }
+
+  void setMode(CommentViewMode mode) {
+    _revision++;
+    state = mode;
+    _writes = _writes.then((_) => _persist(mode));
+  }
+
+  Future<void> _persist(CommentViewMode mode) async {
+    try {
+      final SharedPreferences prefs = await SharedPreferences.getInstance();
+      await prefs.setString(prefsKey, mode.name);
+    } catch (_) {
+      // 持久化失败不影响本次会话内的切换。
+    }
+  }
+}
+
+final commentViewModeProvider =
+    NotifierProvider<CommentViewModeNotifier, CommentViewMode>(
+      CommentViewModeNotifier.new,
     );
 
 /// Layers the device-adapted default and the app text size preference

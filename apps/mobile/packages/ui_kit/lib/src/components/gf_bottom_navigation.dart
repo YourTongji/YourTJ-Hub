@@ -1178,31 +1178,20 @@ class _LensPainter extends CustomPainter {
       canvas.drawRRect(lens, Paint()..color = colors.primarySoft);
       return;
     }
-    if (t > 0 && !dark) {
+    final Color resting = colors.primarySoft;
+    final Color lifted = dark
+        ? Colors.white.withValues(alpha: 0.12)
+        : colors.primary.withValues(alpha: 0.14);
+    canvas.drawRRect(lens, Paint()..color = Color.lerp(resting, lifted, t)!);
+    if (t > 0.01) {
       canvas.drawRRect(
-        lens.shift(const Offset(0, 2)),
+        lens.deflate(0.25),
         Paint()
-          ..color = const Color(0xFF0F172A).withValues(alpha: 0.12 * t)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.5
+          ..color = colors.separator.withValues(alpha: colors.separator.a * t),
       );
     }
-    final Color resting = colors.primary.withValues(alpha: dark ? 0.2 : 0.11);
-    final Color clear = Colors.white.withValues(alpha: dark ? 0.1 : 0.55);
-    canvas.drawRRect(lens, Paint()..color = Color.lerp(resting, clear, t)!);
-    canvas.drawRRect(
-      lens.deflate(0.5),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: <Color>[
-            Colors.white.withValues(alpha: (dark ? 0.1 : 0.5) + 0.35 * t),
-            Colors.white.withValues(alpha: dark ? 0.02 : 0.08),
-          ],
-        ).createShader(lens.outerRect),
-    );
   }
 
   @override

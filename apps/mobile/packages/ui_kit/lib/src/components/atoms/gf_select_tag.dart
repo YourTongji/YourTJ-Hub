@@ -32,7 +32,7 @@ class GfSelectTag extends StatelessWidget {
             onPressed: onChanged == null ? null : () => onChanged!(!selected),
             style: ButtonStyle(
               backgroundColor: WidgetStatePropertyAll(
-                selected ? colors.primarySoft : colors.fill,
+                selected ? colors.primarySoft : colors.surfaceTonal,
               ),
               foregroundColor: WidgetStatePropertyAll(foreground),
               overlayColor: WidgetStatePropertyAll(colors.pressed),
@@ -45,11 +45,11 @@ class GfSelectTag extends StatelessWidget {
               tapTargetSize: MaterialTapTargetSize.padded,
               visualDensity: VisualDensity.standard,
               shape: const WidgetStatePropertyAll(StadiumBorder()),
-              textStyle: const WidgetStatePropertyAll(
+              textStyle: WidgetStatePropertyAll(
                 TextStyle(
-                  fontSize: 14,
-                  height: 20 / 14,
-                  fontWeight: FontWeight.w500,
+                  fontSize: 13.5,
+                  height: 20 / 13.5,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),
             ),
