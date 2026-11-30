@@ -325,7 +325,9 @@ async function handleForgot() {
     forgotForm.captcha = ''
     refreshCaptcha()
   } catch (err) {
-    error.value = errorMessage(err, t('auth.validation.resetEmailFailed'))
+    error.value = err instanceof TypeError
+      ? t('auth.validation.resetEmailNetworkRetry')
+      : errorMessage(err, t('auth.validation.resetEmailFailed'))
     forgotForm.captcha = ''
     refreshCaptcha()
   } finally {

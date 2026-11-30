@@ -1675,6 +1675,7 @@ export default {
       registerFailed: '登録に失敗しました',
       registerSuccess: '登録が完了しました',
       resetEmailFailed: '再設定メールの送信に失敗しました',
+      resetEmailNetworkRetry: 'ネットワーク接続を確認して、パスワード再設定メールをもう一度送信してください。',
       twoFactorRequired: '二段階認証コードを入力してください',
     },
   },
