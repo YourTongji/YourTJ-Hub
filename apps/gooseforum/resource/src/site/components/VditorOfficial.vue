@@ -244,6 +244,44 @@ function handleSelectionChange() {
   })
 }
 
+// Selecting text in the rendered preview replaces the document selection.
+// Keep the editor's range and direction until the editable surface is visible.
+let previewSelection: { range: Range, backwards: boolean } | null = null
+
+function handlePreviewToggle(event: Event) {
+  const button = event.target instanceof Element
+    ? event.target.closest('.vditor-toolbar [data-type="preview"]')
+    : null
+  if (!button) return
+  const element = currentModeElement()
+  const selection = window.getSelection()
+  if (!element || !selection) return
+
+  if (!button.classList.contains('vditor-menu--current')) {
+    const range = selection.rangeCount ? selection.getRangeAt(0) : null
+    previewSelection = range && element.contains(range.commonAncestorContainer)
+      ? {
+          range: range.cloneRange(),
+          backwards: selection.anchorNode === range.endContainer && selection.anchorOffset === range.endOffset,
+        }
+      : null
+    return
+  }
+
+  // Run directly after Vditor handles this activation on the button. A touch
+  // that did not toggle preview must leave the saved range alone.
+  button.addEventListener(event.type, () => {
+    if (button.classList.contains('vditor-menu--current')) return
+    const saved = previewSelection
+    previewSelection = null
+    if (!saved || element !== currentModeElement() || !element.contains(saved.range.commonAncestorContainer)) return
+    const { startContainer, startOffset, endContainer, endOffset } = saved.range
+    element.focus({ preventScroll: true })
+    if (saved.backwards) selection.setBaseAndExtent(endContainer, endOffset, startContainer, startOffset)
+    else selection.setBaseAndExtent(startContainer, startOffset, endContainer, endOffset)
+  }, { once: true })
+}
+
 function handleEditorFocusOut(event: FocusEvent) {
   const next = event.relatedTarget as Node | null
   if (next && root.value?.contains(next)) return
@@ -2265,6 +2303,8 @@ defineExpose({ editorFailed, editorReady, focus, getValue, setValue, insertMarkd
     :class="{ 'vditor-official--slim': slimMobile }"
     :data-locale="locale"
     :data-gf-rich-profile="profile ?? 'post'"
+    @click.capture="handlePreviewToggle"
+    @touchstart.capture.passive="handlePreviewToggle"
   />
   <StickerSuggestions
     v-if="stickerPicker"
