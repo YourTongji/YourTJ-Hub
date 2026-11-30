@@ -4,11 +4,12 @@
 // 导致整页白屏。修复后页面必须容错挂载，注册表单退化为自由邮箱输入。
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { register } from '../src/runtime/api'
+import { ApiResponseError, register } from '../src/runtime/api'
 import { i18n } from '../src/runtime/i18n'
 import type { LayoutPayload, LoginPageProps } from '@gooseforum/client'
 
-vi.mock('../src/runtime/api', () => ({
+vi.mock('../src/runtime/api', async (importOriginal) => ({
+  ApiResponseError: (await importOriginal<typeof import('../src/runtime/api')>()).ApiResponseError,
   getCaptcha: vi.fn(async () => ({ captchaId: 'captcha-id', captchaImg: 'data:image/png;base64,x' })),
   getPasskeyStatus: vi.fn(async () => ({ enabled: false })),
   login: vi.fn(async () => ({})),
@@ -126,11 +127,15 @@ describe('LoginPage captcha refresh ownership (#1220 F14)', () => {
     w.unmount()
   })
   test('failed refresh retains both the usable image and answer', async () => {
-    vi.mocked(getCaptcha).mockResolvedValueOnce(challenge('first')).mockRejectedValueOnce(new Error('offline'))
+    const error = new ApiResponseError('Challenge service temporarily unavailable')
+    vi.mocked(getCaptcha).mockResolvedValueOnce(challenge('first')).mockRejectedValueOnce(error)
     const w = render('forgot'); await flushPromises()
     await w.find('input[type="email"]').setValue('owner@example.test')
     await code(w).setValue('OLD-CODE')
     await refresh(w).trigger('click'); await flushPromises()
+    const alert = w.get('#auth-captcha-error[role="alert"]')
+    expect(alert.isVisible()).toBe(true)
+    expect(alert.text()).toContain(error.message)
     expect(w.find('.gf-captcha-image').attributes('src')).toContain('first')
     expect((code(w).element as HTMLInputElement).value).toBe('OLD-CODE')
     await w.find('form').trigger('submit'); await flushPromises()
@@ -154,13 +159,18 @@ describe('LoginPage captcha refresh ownership (#1220 F14)', () => {
   test('an initial failure offers a named retry without accepting a missing challenge', async () => {
     vi.mocked(getCaptcha).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(challenge('retry'))
     const w = render('forgot'); await flushPromises()
+    const alert = w.get('#auth-captcha-error[role="alert"]')
+    expect(alert.isVisible()).toBe(true)
+    expect(alert.text()).toContain(i18n.global.t('auth.validation.captchaLoadFailed'))
+    expect(w.get('button[aria-busy]').attributes('aria-label')).toBe(i18n.global.t('auth.refreshCaptcha'))
     await w.find('input[type="email"]').setValue('owner@example.test')
     await code(w).setValue('not-a-challenge')
     await w.find('form').trigger('submit'); await flushPromises()
     expect(forgotPassword).not.toHaveBeenCalled()
-    const retry = w.find('button[aria-busy]')
-    expect(retry.attributes('aria-label')).toBe(i18n.global.t('auth.refreshCaptcha'))
+    const retry = alert.get('button')
+    expect(retry.text()).toBe(i18n.global.t('auth.refreshCaptcha'))
     await retry.trigger('click'); await flushPromises()
+    expect(w.find('#auth-captcha-error').exists()).toBe(false)
     expect(w.find('.gf-captcha-image').attributes('src')).toContain('retry')
     expect((code(w).element as HTMLInputElement).value).toBe('')
     w.unmount()
