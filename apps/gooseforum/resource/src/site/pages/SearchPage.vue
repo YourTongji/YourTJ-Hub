@@ -168,7 +168,7 @@ watch(
         <p>{{ t('searchPage.partialFailureDescription', { scopes: scopeLabels }) }}</p>
       </div>
 
-      <section class="gf-card overflow-hidden">
+      <section id="search-results" tabindex="-1" :aria-label="searchDescription" class="gf-card overflow-hidden">
         <template v-if="hasResults || hasTopicPagination">
           <div v-if="hasUserResults && (scope === 'all' || scope === 'users')" class="border-b border-line">
             <h2 class="flex items-center gap-2 px-4 pt-3 text-sm font-semibold text-base-content/70">
