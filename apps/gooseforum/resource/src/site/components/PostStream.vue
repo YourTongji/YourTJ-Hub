@@ -225,6 +225,7 @@ const postMaxNo = ref(initialPostStream.maxPostNo || initialMaxPostNo())
 const postAutoLoadAfter = ref(true)
 const loadingPostWindow = ref(false)
 const loadingPostDirection = ref<'before' | 'after' | 'anchor' | null>(null)
+const earlierPostWindowError = ref('')
 const postWindowError = ref('')
 const deleteErrorMessage = ref('')
 const errorMessage = ref('')
@@ -732,6 +733,7 @@ function resetPostsFromProps() {
   navigationTargetPostId.value = 0
   activePostNo.value = firstPostNo(initialPosts) || 1
   syncProgressForPostNo(activePostNo.value)
+  earlierPostWindowError.value = ''
   postWindowError.value = ''
   editingPostId.value = 0
 }
@@ -1059,6 +1061,7 @@ function applyPostWindowPayload(payload: Awaited<ReturnType<typeof getPostWindow
   const appendBoundaryPostNo = mergeMode === 'append' ? postAfterPostNo.value : 0
   mergePosts(payload.posts, mergeMode)
   if (mergeMode === 'replace') {
+    earlierPostWindowError.value = ''
     postPageStarts.value = pageStartPostNo ? [pageStartPostNo] : []
     qaForceFlatPostIds.value = new Set()
   } else if (pageStartPostNo && !postPageStarts.value.includes(pageStartPostNo)) {
@@ -1125,7 +1128,8 @@ async function loadPostWindow(direction: 'before' | 'after') {
 
   loadingPostWindow.value = true
   loadingPostDirection.value = direction
-  postWindowError.value = ''
+  const windowError = direction === 'before' ? earlierPostWindowError : postWindowError
+  windowError.value = ''
   try {
     if (direction === 'before') {
       // An explicit page load takes over the viewport from a settling deep link.
@@ -1157,7 +1161,7 @@ async function loadPostWindow(direction: 'before' | 'after') {
     }
     scheduleActivePostFromScroll()
   } catch (error) {
-    postWindowError.value = error instanceof Error ? error.message : t('api.repliesLoadFailed')
+    windowError.value = error instanceof Error ? error.message : t('api.repliesLoadFailed')
   } finally {
     loadingPostWindow.value = false
     loadingPostDirection.value = null
@@ -2047,8 +2051,8 @@ defineExpose({ openFloatingPostComposer, focusPostComposer })
         <span v-if="posts.length" id="posts" class="block scroll-mt-20" aria-hidden="true" />
 
         <div v-if="postHasBefore" class="relative px-4 py-3 text-center">
+          <p v-if="earlierPostWindowError" role="status" class="text-xs text-error">{{ earlierPostWindowError }}</p>
           <button
-            v-if="postHasBefore"
             type="button"
             class="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-primary transition-colors hover:bg-info/10 hover:text-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
             :disabled="loadingPostWindow"
@@ -2056,7 +2060,7 @@ defineExpose({ openFloatingPostComposer, focusPostComposer })
           >
             <Loader2 v-if="loadingPostDirection === 'before'" class="h-3.5 w-3.5 animate-spin" />
             <ChevronsUp v-else class="h-3.5 w-3.5" />
-            {{ t('topic.loadEarlierReplies') }}
+            {{ earlierPostWindowError ? t('topic.retryLoadReplies') : t('topic.loadEarlierReplies') }}
           </button>
         </div>
         <!-- 视图切换胶囊：按内容类型默认（提问=树状，其余=扁平），用户选择按类型记忆 -->
