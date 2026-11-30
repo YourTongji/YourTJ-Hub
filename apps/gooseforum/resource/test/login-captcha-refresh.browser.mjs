@@ -81,7 +81,7 @@ for (const failure of ['offline', '503']) {
     let reads = 0
     const writes = []
     try {
-      await page.route('**/*', route => {
+      await page.route('**/*', async route => {
         const url = new URL(route.request().url())
         if (url.origin !== origin) return route.abort()
         if (route.request().method() !== 'GET') {
@@ -101,6 +101,10 @@ for (const failure of ['offline', '503']) {
             : route.fulfill({ status: 503, contentType: 'text/plain', body: 'Temporarily unavailable' })
           return route.fulfill({ json: { code: 0, result: { captchaId: `fixture-${reads}`, captchaImg: image(reads) } } })
         }
+        // Keep the first failure on the Chinese fallback until the English catalog arrives.
+        if (url.pathname.endsWith('/src/locales/en.ts')) {
+          await page.locator('#auth-captcha-error').getByRole('button', { name: '刷新验证码' }).waitFor()
+        }
         if (url.pathname.startsWith('/assets/')) return route.continue()
         return route.fulfill({ status: 404 })
       })
@@ -114,7 +118,7 @@ for (const failure of ['offline', '503']) {
       const alert = page.locator('#auth-captcha-error')
       const retry = alert.getByRole('button', { name: 'Refresh captcha' })
       const submit = form.getByRole('button', { name: 'Create account' })
-      await alert.waitFor()
+      await retry.waitFor()
       assert.match(await alert.innerText(), /Failed to load captcha/)
       assert.equal(await form.locator('img.gf-captcha-image').count(), 0)
       assert.ok(await submit.isDisabled())

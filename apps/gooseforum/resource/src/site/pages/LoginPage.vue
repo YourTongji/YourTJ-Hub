@@ -39,7 +39,7 @@ const totpCode = ref('')
 const captchaImg = ref('')
 const captchaId = ref('')
 const captchaLoading = ref(false)
-const captchaError = ref('')
+const captchaError = ref<{ apiMessage?: string }>()
 let captchaGeneration = 0
 const captchaUnavailable = computed(() => captchaRequired.value && (captchaLoading.value || !captchaId.value))
 const notice = ref('')
@@ -153,7 +153,7 @@ function switchMode(next: Mode) {
   if (next === mode.value) return
   captchaGeneration++
   captchaLoading.value = false
-  captchaError.value = ''
+  captchaError.value = undefined
   mode.value = next
   error.value = ''
   registerErrorCode.value = ''
@@ -178,10 +178,10 @@ async function refreshCaptcha() {
     }
     captchaId.value = captcha.captchaId
     captchaImg.value = captcha.captchaImg
-    captchaError.value = ''
+    captchaError.value = undefined
   } catch (err) {
     if (generation !== captchaGeneration) return
-    captchaError.value = err instanceof ApiResponseError ? err.message : t('auth.validation.captchaLoadFailed')
+    captchaError.value = err instanceof ApiResponseError ? { apiMessage: err.message } : {}
   } finally {
     if (generation === captchaGeneration) captchaLoading.value = false
   }
@@ -456,7 +456,7 @@ function onToggleTheme() {
           <p v-if="tongjiNotice" class="gf-status-message gf-status-message-error mb-4">{{ tongjiNotice }}</p>
           <p v-if="error && !registerFieldError" id="auth-form-error" role="alert" class="gf-status-message gf-status-message-error mb-4">{{ error }}</p>
           <p v-if="captchaError" id="auth-captcha-error" role="alert" class="gf-status-message gf-status-message-error mb-4">
-            {{ captchaError }}
+            {{ captchaError.apiMessage || t('auth.validation.captchaLoadFailed') }}
             <button type="button" class="font-semibold underline" :disabled="captchaLoading" @click="refreshCaptcha">
               {{ t('auth.refreshCaptcha') }}
             </button>
