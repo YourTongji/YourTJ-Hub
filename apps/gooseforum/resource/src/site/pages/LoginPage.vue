@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 import TongjiLoginButton from '@/site/components/TongjiLoginButton.vue'
 import PasswordInput from '@/site/components/PasswordInput.vue'
 import SiteSelect from '@/site/components/SiteSelect.vue'
-import { forgotPassword, getCaptcha, getPasskeyStatus, login, loginWithPasskey, register, verifyTotp } from '@/runtime/api'
+import { ApiResponseError, forgotPassword, getCaptcha, getPasskeyStatus, login, loginWithPasskey, register, verifyTotp } from '@/runtime/api'
 import { resolveApiMessage } from '@/runtime/api-message'
 import { queueFlashMessage } from '@/runtime/flash-message'
 import { setLocale, supportedLocales, type Locale } from '@/runtime/i18n'
@@ -181,7 +181,7 @@ async function refreshCaptcha() {
     captchaError.value = ''
   } catch (err) {
     if (generation !== captchaGeneration) return
-    captchaError.value = errorMessage(err, t('auth.validation.captchaLoadFailed'))
+    captchaError.value = err instanceof ApiResponseError ? err.message : t('auth.validation.captchaLoadFailed')
   } finally {
     if (generation === captchaGeneration) captchaLoading.value = false
   }
@@ -455,7 +455,12 @@ function onToggleTheme() {
 
           <p v-if="tongjiNotice" class="gf-status-message gf-status-message-error mb-4">{{ tongjiNotice }}</p>
           <p v-if="error && !registerFieldError" id="auth-form-error" role="alert" class="gf-status-message gf-status-message-error mb-4">{{ error }}</p>
-          <p v-if="captchaError" id="auth-captcha-error" role="alert" class="gf-status-message gf-status-message-error mb-4">{{ captchaError }}</p>
+          <p v-if="captchaError" id="auth-captcha-error" role="alert" class="gf-status-message gf-status-message-error mb-4">
+            {{ captchaError }}
+            <button type="button" class="font-semibold underline" :disabled="captchaLoading" @click="refreshCaptcha">
+              {{ t('auth.refreshCaptcha') }}
+            </button>
+          </p>
           <p v-if="notice" class="gf-status-message gf-status-message-success mb-4">{{ notice }}</p>
           <div v-if="page.props.oauthNotice && mode === 'register'" class="gf-status-message gf-status-message-info mb-4">
             <p>{{ t('auth.oauthNoAccount') }}</p>
