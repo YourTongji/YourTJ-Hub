@@ -388,6 +388,7 @@ const postNavigationTargetTop = 160
 // 树状视图折叠态：仅会话内有效，切换话题时重置（不持久化，默认全展开）。
 const collapsedIds = ref(new Set<number>())
 
+let cancelPostHashLookup: (() => void) | undefined
 let contentRefreshSequence = 0
 onBeforeUnmount(() => { contentRefreshSequence += 1 })
 
@@ -501,6 +502,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  cancelPostHashLookup?.()
   snapshotReplyDraft()
   window.removeEventListener('pagehide', snapshotReplyDraft)
   postLoadObserver?.disconnect()
@@ -821,10 +823,19 @@ async function syncInitialPostTarget() {
 }
 
 async function syncPostHash() {
+  cancelPostHashLookup?.()
   const postId = findPostHashId()
   if (!postId) return
 
   if (!posts.value.some((post) => post.id === postId)) {
+    let superseded = false
+    cancelPostHashLookup = () => {
+      superseded = true
+      cancelPostHashLookup = undefined
+      loadingPostWindow.value = false
+      loadingPostDirection.value = null
+      navigationPhase.value = 'idle'
+    }
     navigationPhase.value = 'loading'
     loadingPostWindow.value = true
     loadingPostDirection.value = 'anchor'
@@ -835,15 +846,16 @@ async function syncPostHash() {
         anchorPostId: postId,
         limit: 20,
       })
+      if (superseded) return
       applyPostWindowPayload(payload, 'replace')
       await nextTick()
+      if (superseded) return
       collectPostElements()
     } catch (error) {
+      if (superseded) return
       postWindowError.value = error instanceof Error ? error.message : t('api.repliesLoadFailed')
     } finally {
-      loadingPostWindow.value = false
-      loadingPostDirection.value = null
-      navigationPhase.value = 'idle'
+      if (!superseded) cancelPostHashLookup?.()
     }
   }
 
@@ -2039,7 +2051,7 @@ function lastEditedLabel(post: PostPayload) {
   })
 }
 
-defineExpose({ openFloatingPostComposer, focusPostComposer })
+defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
 </script>
 
 <template>

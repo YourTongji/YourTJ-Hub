@@ -24,7 +24,13 @@ const page = defineProps<{
 
 const view = ref(page.props)
 const router = useRouter()
-watch(() => page.props, next => { view.value = next })
+const postStreamRef = ref<InstanceType<typeof PostStream> | null>(null)
+watch(() => page.props, async next => {
+  view.value = next
+  // A fragment-only navigation reuses this topic page. Its server payload has no fragment.
+  await nextTick()
+  await postStreamRef.value?.syncPostHash()
+})
 let refreshingContent = false
 useContentUpdates(async () => {
   if (refreshingContent) return
@@ -48,7 +54,6 @@ const shellState = useShellState()
 const likeCount = ref(view.value.topic.likeCount)
 const isLiked = ref(view.value.topic.isLiked)
 const isBookmarked = ref(view.value.topic.isBookmarked)
-const postStreamRef = ref<InstanceType<typeof PostStream> | null>(null)
 
 const topicHeaderEl = ref<HTMLElement | null>(null)
 const titleEl = ref<HTMLElement | null>(null)
