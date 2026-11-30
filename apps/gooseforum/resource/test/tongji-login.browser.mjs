@@ -35,3 +35,55 @@ for (const lang of ['zh', 'en', 'ja', 'de']) for (const width of [320, 1280]) {
     } finally { await page.close() }
   })
 }
+
+for (const captcha of ['off', 'on']) {
+  test(`keyboard submission focuses each missing registration field (captcha ${captcha})`, async () => {
+    const page = await browser.newPage({ viewport: { width: 320, height: 480 }, locale: 'zh-CN' })
+    const unexpectedRequests = []
+    try {
+      await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
+      await page.route('**/api/**', route => {
+        const path = new URL(route.request().url()).pathname
+        if (captcha === 'on' && path === '/api/get-captcha' && route.request().method() === 'GET') {
+          return route.fulfill({ json: { code: 0, result: { captchaId: 'fixture', captchaImg: 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==' } } })
+        }
+        if (path === '/api/auth/passkey/status' && route.request().method() === 'GET') {
+          return route.fulfill({ json: { code: 0, result: { enabled: false } } })
+        }
+        unexpectedRequests.push(route.request().url())
+        return route.abort()
+      })
+      await page.goto(`${origin}/assets/test/fixtures/browser/tongji-login.html?mode=register&captcha=${captcha}&lang=zh`)
+      const form = page.locator('form')
+      const submit = form.locator('button[type="submit"]')
+      await form.locator('button[type="submit"]:enabled').waitFor()
+      for (let i = 0; i < 40 && !await submit.evaluate(el => el === document.activeElement); i++) {
+        await page.keyboard.press('Tab')
+      }
+      assert.ok(await submit.evaluate(el => el === document.activeElement), 'submit is keyboard reachable')
+      const fields = [
+        [form.locator('input[autocomplete="username"]'), 'sample_reader'],
+        [form.locator('#register-email'), 'sample_reader'],
+        [form.locator('input[autocomplete="new-password"]').first(), captcha === 'on' ? 'Fixture-Pass1' : ''],
+      ]
+      if (captcha === 'on') fields.push([form.locator('input[aria-label]:not([type])'), ''])
+      for (const [field, value] of fields) {
+        await page.keyboard.press('Enter')
+        const state = await field.evaluate(el => {
+          const rect = el.getBoundingClientRect()
+          return { focused: document.activeElement === el, missing: el.validity.valueMissing,
+            message: el.validationMessage, visible: rect.top >= -1 && rect.bottom <= innerHeight + 1,
+            hit: document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === el,
+            active: document.activeElement?.tagName, top: rect.top, bottom: rect.bottom }
+        })
+        assert.ok(state.focused && state.visible && state.hit && state.missing && state.message, JSON.stringify(state))
+        if (value) await page.keyboard.type(value)
+      }
+      assert.equal(await fields[0][0].inputValue(), 'sample_reader')
+      assert.equal(await fields[1][0].inputValue(), 'sample_reader')
+      assert.deepEqual(unexpectedRequests, [])
+    } finally {
+      await page.close()
+    }
+  })
+}
