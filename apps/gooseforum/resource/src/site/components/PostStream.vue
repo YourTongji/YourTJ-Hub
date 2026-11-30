@@ -1109,8 +1109,10 @@ async function keepScrollPositionWhilePrepending<T>(operation: () => Promise<T>)
   const result = await operation()
   await nextTick()
   collectPostElements()
-  if (anchor) {
-    const afterTop = anchor.getBoundingClientRect().top
+  // Loading its parent can remount a tree root as a nested reply.
+  const renderedAnchor = anchor && document.getElementById(anchor.id)
+  if (renderedAnchor) {
+    const afterTop = renderedAnchor.getBoundingClientRect().top
     window.scrollBy({ top: afterTop - beforeTop, behavior: 'auto' })
   }
   return result
@@ -1126,6 +1128,8 @@ async function loadPostWindow(direction: 'before' | 'after') {
   postWindowError.value = ''
   try {
     if (direction === 'before') {
+      // An explicit page load takes over the viewport from a settling deep link.
+      navigationTargetPostId.value = 0
       await keepScrollPositionWhilePrepending(async () => {
         const payload = await getPostWindow({
           topicId: props.topicId,
