@@ -13,12 +13,11 @@ import {
   setExternalLinkGuardTrustedDomains,
   trustExternalDomain,
 } from '../src/runtime/external-link-guard'
-import { createLinkPreviewHintController, formatLinkPreviewHintDomains } from '../src/runtime/link-preview-hint'
+import { createLinkPreviewHintController, formatLinkPreviewHintDomains, scanMarkdownLinkCandidates } from '../src/runtime/link-preview-hint'
 import {
   findRenderedLinkCandidates,
   LINK_PREVIEW_REQUEST_LIMIT,
   MAX_LINK_PREVIEWS,
-  scanMarkdownLinkCandidates,
   usableLinkPreview,
 } from '../src/runtime/link-preview'
 import { disposeLinkPreviews, enhanceLinkPreviews } from '../src/runtime/content-enhancements/link-preview'
