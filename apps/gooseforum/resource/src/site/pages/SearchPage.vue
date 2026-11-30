@@ -104,7 +104,9 @@ async function submitSearch(event: SubmitEvent) {
   if (scope.value !== 'all') params.set('scope', scope.value)
   const qs = params.toString()
   try {
-    await router.push(qs ? `/search?${qs}` : '/search')
+    const failure = await router.push(qs ? `/search?${qs}` : '/search')
+    // Keep the cached results page's input in sync when Back reactivates it.
+    if (!failure) query.value = page.props.query
   } catch {
     form.submit()
   }
