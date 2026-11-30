@@ -102,3 +102,77 @@ for (const locale of ['zh', 'de']) for (const width of [375, 1280]) {
     } finally { await page.close() }
   })
 }
+
+test('a failed first page of mentions waits for a manual retry', async () => {
+  const page = await browser.newPage({ locale: 'zh-CN' })
+  const requests = []
+  const secondRequest = Promise.withResolvers()
+  const allowSecondResponse = Promise.withResolvers()
+  try {
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url())
+      if (url.origin === origin && url.pathname.startsWith('/assets/')) return route.continue()
+      return route.abort()
+    })
+    await page.route('**/api/forum/notifications?**', async route => {
+      const params = new URL(route.request().url()).searchParams
+      requests.push([params.get('category'), params.get('filter'), params.get('cursor')])
+      if (requests.length === 1) return route.abort('internetdisconnected')
+      if (requests.length === 2) {
+        secondRequest.resolve()
+        await allowSecondResponse.promise
+      }
+      const items = params.get('filter') === 'unread' ? [] : [{
+        id: 21, eventType: 'post_reply', isRead: true, createdAt: '2026-11-01T09:00:00Z',
+        actor: { id: 2, username: 'Alice' }, topic: { id: 42, title: 'Recovered mention', url: '/p/post/42/2' },
+        payload: { hasDirectMention: true }, content: '', title: '',
+      }]
+      return route.fulfill({ json: { code: 0, result: { items, nextCursor: 0, hasNext: false, unreadCount: 0 } } })
+    })
+    await page.route('**/api/forum/unread-status', route => route.fulfill({
+      json: { code: 0, result: { notifications: false, messages: false } },
+    }))
+    const payload = {
+      component: 'notifications.index', url: '/notifications', version: '1', meta: { title: '通知' },
+      layout: {
+        site: { name: 'yourtj', brandType: 'text' },
+        viewer: { id: 7, username: 'fixture', isAuthenticated: true, adminPermissions: [] },
+        sidebar: { main: [], resources: [], groups: [], categories: [] }, footer: { links: [], primary: [] },
+        unread: { notifications: false, messages: false }, posting: {}, theme: { current: 'gf-light' },
+      },
+      props: { notifications: [], total: 0, unreadCount: 0, pagination: { page: 1, hasNext: false } },
+    }
+    await page.route(origin + '/notifications', route => route.fulfill({
+      contentType: 'text/html; charset=utf-8',
+      body: `<!doctype html><html lang="zh"><body>
+        <script id="goose-payload" type="application/json">${JSON.stringify(payload)}</script>
+        <div id="goose-app"></div><script type="module" src="/assets/src/site/main.ts"></script></body></html>`,
+    }))
+    await page.goto(origin + '/notifications')
+    await page.getByRole('heading', { name: '暂无通知' }).waitFor()
+    await page.getByRole('button', { name: '@我', exact: true }).click()
+
+    const retry = page.getByRole('button', { name: '重试', exact: true })
+    assert.equal(await Promise.race([
+      retry.waitFor().then(() => 'manual'),
+      secondRequest.promise.then(() => 'automatic'),
+    ]), 'manual', 'an exposed footer must not replay a failed first page')
+    await page.getByRole('heading', { name: '通知加载失败', exact: true }).waitFor()
+    assert.equal(await page.getByText('暂无通知', { exact: true }).count(), 0)
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+    assert.deepEqual(requests, [['mentions', 'all', '0']])
+
+    await retry.click()
+    await secondRequest.promise
+    allowSecondResponse.resolve()
+    await page.getByRole('link', { name: 'Recovered mention' }).waitFor()
+    assert.equal(await page.locator('article').count(), 1)
+    assert.deepEqual(requests, [['mentions', 'all', '0'], ['mentions', 'all', '0']])
+    await page.getByRole('checkbox').check()
+    await page.getByRole('heading', { name: '暂无未读通知' }).waitFor()
+    assert.equal(await retry.count(), 0)
+  } finally {
+    allowSecondResponse.resolve()
+    await page.close()
+  }
+})
