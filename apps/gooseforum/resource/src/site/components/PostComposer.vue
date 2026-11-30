@@ -163,6 +163,15 @@ const submitText = computed(() => {
   return editing.value ? t('common.save') : t('topic.publishReply')
 })
 
+// A disabled submit button drops focus to the document. Restore a reply's existing
+// caret only if the reader has left the selection inside this editor.
+watch(() => props.submitting, (busy) => {
+  if (busy || editing.value || !props.open || !props.errorMessage || props.captchaRequired) return
+  if (document.activeElement === document.body && editorArea.value?.contains(window.getSelection()?.anchorNode ?? null)) {
+    editor.value?.focus()
+  }
+}, { flush: 'post' })
+
 // 访客登录门的登录链接引用：打开面板时把键盘焦点移过去（访客态没有编辑器可聚焦）
 const loginLinkRef = ref<HTMLAnchorElement | null>(null)
 // 访客门进场叙事：先呈现"开锁"，短暂停留后切换为"闭锁"——登录后才能解锁评论
