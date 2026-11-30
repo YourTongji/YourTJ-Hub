@@ -715,6 +715,7 @@ final GoRouter appRouter = GoRouter(
     _readingPageRoute(
       path: '/c/:slug/:id',
       builder: (BuildContext context, GoRouterState state) => CategoryPage(
+        key: ValueKey(state.pathParameters['id']),
         slug: state.pathParameters['slug']!,
         categoryId: int.parse(state.pathParameters['id']!),
       ),
