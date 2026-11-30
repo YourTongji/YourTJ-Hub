@@ -80,6 +80,23 @@ for (const section of ['bookmarks', 'activity'] as const) {
       expect(bookmarkNodes(page.vm.$.subTree).map(node => node.key)).toEqual(['post:7', 'topic:7'])
     })
 
+    test('shows the empty state only after the last bookmark page', async () => {
+      const page = mountPage(section, [])
+      const emptyMessage = i18n.global.t('user.emptyData')
+      expect(page.text()).not.toContain(emptyMessage)
+
+      vi.mocked(fetchPage).mockRejectedValueOnce(new Error('Page unavailable'))
+      await page.findComponent(TopicListFooter).get('button').trigger('click')
+      await flushPromises()
+      expect(page.text()).toContain(i18n.global.t('topicList.autoLoadFailed'))
+      expect(page.text()).not.toContain(emptyMessage)
+
+      await append([])
+      expect(page.text()).toContain(emptyMessage)
+      expect(page.text()).not.toContain(i18n.global.t('topicList.autoLoadFailed'))
+      expect(fetchPage).toHaveBeenCalledTimes(2)
+    })
+
     test('retains the original row after a failed page and accepts a retry', async () => {
       const page = mountPage(section, [topic])
       vi.mocked(fetchPage).mockRejectedValueOnce(new Error('Page unavailable'))
