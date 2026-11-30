@@ -52,9 +52,21 @@ function topicDocument(total) {
     <div id="goose-app"></div><script type="module" src="/assets/${entry.file}"></script></body></html>`
 }
 
+async function deepLinkedFloorIsStable() {
+  const target = document.querySelector('[data-post-no="21"]')
+  if (!target || !window.scrollY) return false
+  const top = target.getBoundingClientRect().top
+  if (top < 0 || top >= innerHeight) return false
+  for (let i = 0; i < 12; i++) {
+    if (Math.abs(target.getBoundingClientRect().top - top) > 1) return false
+    await new Promise(resolve => requestAnimationFrame(resolve))
+  }
+  return true
+}
+
 for (const mode of ['flat', 'tree']) {
   for (const total of [60, 40]) {
-    test(`retry loads earlier replies from a floor link in ${mode} view (${total} floors)`, async () => {
+    test(`retry loads earlier replies from a floor link in ${mode} view (${total} floors)`, async t => {
       const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, locale: 'en-US', serviceWorkers: 'block' })
       try {
         const requests = []
@@ -73,20 +85,13 @@ for (const mode of ['flat', 'tree']) {
         await page.goto(origin + deepLink)
         const floors = () => page.locator('[data-post-no]').evaluateAll(rows => rows.map(row => Number(row.dataset.postNo)))
         // Let deep-link scrolling settle before Playwright brings the earlier button into view.
-        await page.waitForFunction(async () => {
-          const target = document.querySelector('[data-post-no="21"]')
-          if (!target || !window.scrollY) return false
-          const top = target.getBoundingClientRect().top
-          if (top < 0 || top >= innerHeight) return false
-          for (let i = 0; i < 12; i++) {
-            if (Math.abs(target.getBoundingClientRect().top - top) > 1) return false
-            await new Promise(resolve => requestAnimationFrame(resolve))
-          }
-          return true
-        })
+        const earlier = page.getByRole('button', { name: 'Load earlier replies', exact: true })
+        await earlier.waitFor()
+        await t.waitFor(async () => {
+          assert.ok(await page.evaluate(deepLinkedFloorIsStable), 'floor 21 must be visible and stable')
+        }, { timeout: 30_000 })
         const selected = page.getByRole('button', { name: mode === 'tree' ? 'Tree' : 'Flat', exact: true, pressed: true })
         assert.equal(await selected.count(), 1)
-        const earlier = page.getByRole('button', { name: 'Load earlier replies', exact: true })
         const retry = page.getByRole('button', { name: 'Retry loading replies', exact: true })
         const failed = page.waitForEvent('requestfailed', r => new URL(r.url()).pathname === '/api/forum/posts/window')
         await earlier.click()
