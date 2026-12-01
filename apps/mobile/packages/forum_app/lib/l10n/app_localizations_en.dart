@@ -4836,6 +4836,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Only selected categories count toward notification badges. Replies containing a direct @ mention count as Mentions. This does not mark notifications read or change push or private message badges.';
 
   @override
+  String get settingsCommentView => 'Comment view';
+
+  @override
+  String get settingsCommentViewTreeDesc => 'Group replies under each comment';
+
+  @override
+  String get settingsCommentViewFlatDesc =>
+      'List replies chronologically with quoted parents';
+
+  @override
   String get commentViewTree => 'Tree';
 
   @override

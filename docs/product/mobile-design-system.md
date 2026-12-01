@@ -148,7 +148,10 @@ directory and compact index share the same groups, with one profile editor and a
 badge editor. Standard setting-row icons use a 24-pixel slot; custom avatars and artwork preserve
 their dimensions, with a 24-pixel minimum column for smaller marks;
 destructive rows use error text and omit navigation chevrons. Appearance offers System,
-Light and Dark, and an already open choice sheet updates with the selected theme.
+Light and Dark, and an already open choice sheet updates with the selected theme. Device
+preferences also include Comment view (Tree default or Flat, persisted on-device), so Topic
+Detail's replies header keeps the reply count on the left and the right-aligned sort capsule
+on one row at standard phone widths.
 
 `Current`: the profile editor's single-line nickname input, label and trailing length counter share
 the row's vertical center. The counter updates by grapheme cluster without reserving a second line

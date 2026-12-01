@@ -24,7 +24,9 @@ void main() {
     testWidgets(
       'reply footer keeps full content width at ${size.$1}/${size.$2}',
       (tester) async {
-        SharedPreferences.setMockInitialValues({});
+        SharedPreferences.setMockInitialValues({
+          'comment_view_mode': 'flat',
+        });
         tester.view.physicalSize = Size(size.$1, 1600);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
@@ -62,10 +64,6 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
-        final flatToggle = find.byKey(const Key('comment-view-mode-flat'));
-        await tester.ensureVisible(flatToggle);
-        await tester.tap(flatToggle);
         await tester.pumpAndSettle();
         final actions = find.byType(PostActions).first;
         await tester.ensureVisible(actions);

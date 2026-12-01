@@ -33,12 +33,14 @@ import 'package:forum_app/src/pages/notifications/notifications_page.dart';
 import 'package:forum_app/src/pages/profile/profile_page.dart';
 import 'package:forum_app/src/pages/search/search_page.dart';
 import 'package:forum_app/src/pages/settings/settings_page.dart';
+import 'package:forum_app/src/pages/topic/comment_tree.dart';
 import 'package:forum_app/src/pages/topic/topic_page.dart';
 import 'package:forum_app/src/pages/topic/topic_actions.dart';
 import 'package:forum_app/src/pages/topic/mention_panel.dart';
 import 'package:forum_app/src/pages/topic/mention_search.dart';
 import 'package:forum_app/src/pages/topic/mention_session.dart';
 import 'package:forum_app/src/providers.dart';
+import 'package:forum_app/src/reading_preferences.dart';
 import 'package:forum_app/src/router.dart';
 import 'package:forum_app/src/realtime/realtime_updates.dart';
 import 'package:forum_app/src/navigation/tab_scroll_registry.dart';
@@ -2222,7 +2224,9 @@ void main() {
     );
     await tester.pumpWidget(app(container, const TopicPage(topicId: 100)));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('comment-view-mode-flat')));
+    container
+        .read(commentViewModeProvider.notifier)
+        .setMode(CommentViewMode.flat);
     await tester.pumpAndSettle();
     const preview = 'one\ntwo\nthree\nfour\nfive\nsix';
     await tester.ensureVisible(find.text(preview));
@@ -3889,7 +3893,9 @@ void main() {
       await tester.pumpWidget(app(container, const TopicPage(topicId: 100)));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const Key('comment-view-mode-flat')));
+      container
+          .read(commentViewModeProvider.notifier)
+          .setMode(CommentViewMode.flat);
       await tester.pumpAndSettle();
 
       // 正序:二楼在三楼之上。

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:forum_app/src/current_user.dart';
 import 'package:forum_app/src/local/writing_store.dart';
+import 'package:forum_app/src/pages/settings/settings_page.dart';
 import 'package:forum_app/src/pages/topic/comment_tree.dart';
 import 'package:forum_app/src/pages/topic/comment_tree_widgets.dart';
 import 'package:forum_app/src/pages/topic/post_actions.dart';
@@ -582,20 +583,225 @@ void main() {
         expect(find.text('第三条子回复'), findsNothing);
         expect(find.byKey(const Key('thread-expand-1002')), findsOneWidget);
 
-        // Toggle to Flat View -> persists 'flat' and switches off Tree tiles.
-        await tester.tap(find.byKey(const Key('comment-view-mode-flat')));
+        // Tree/Flat toggle no longer lives on TopicPage (moved to Settings).
+        expect(find.byKey(const Key('comment-view-mode-tree')), findsNothing);
+        expect(find.byKey(const Key('comment-view-mode-flat')), findsNothing);
+
+        // Switching to Flat View via provider persists 'flat' and switches off Tree tiles.
+        final ProviderContainer container = ProviderScope.containerOf(
+          tester.element(find.byType(TopicPage)),
+        );
+        container
+            .read(commentViewModeProvider.notifier)
+            .setMode(CommentViewMode.flat);
         await tester.pumpAndSettle();
         expect(find.byType(TreeRootCommentTile), findsNothing);
         expect(find.byType(TreeChildCommentTile), findsNothing);
         final SharedPreferences prefs = await SharedPreferences.getInstance();
         expect(prefs.getString(CommentViewModeNotifier.prefsKey), 'flat');
 
-        // Toggle back to Tree View -> persists 'tree'.
-        await tester.tap(find.byKey(const Key('comment-view-mode-tree')));
+        // Switching back to Tree View persists 'tree'.
+        container
+            .read(commentViewModeProvider.notifier)
+            .setMode(CommentViewMode.tree);
         await tester.pumpAndSettle();
         expect(find.byType(TreeRootCommentTile), findsNWidgets(2));
         expect(prefs.getString(CommentViewModeNotifier.prefsKey), 'tree');
 
+        expect(tester.takeException(), isNull);
+        await tearDownMarkdownTimers(tester);
+      },
+    );
+
+    for (final Locale locale in const <Locale>[Locale('en'), Locale('zh')]) {
+      testWidgets(
+        'places replies count and sort capsule on the same row right-aligned at 390px (${locale.languageCode})',
+        (WidgetTester tester) async {
+          final Map<String, dynamic> payload = _topicPayloadJson(
+            posts: <Map<String, dynamic>>[
+              _postJson(
+                id: 1001,
+                postNo: 1,
+                content: 'Main topic body',
+                authorId: 1,
+                username: 'alice',
+              ),
+              _postJson(
+                id: 1002,
+                postNo: 2,
+                content: 'First reply',
+                authorId: 2,
+                username: 'bob',
+              ),
+            ],
+          );
+          ((payload['props'] as Map<String, dynamic>)['topic']
+                  as Map<String, dynamic>)['replyCount'] =
+              83;
+
+          await pumpTopicPage(
+            tester,
+            payload: payload,
+            size: const Size(390, 900),
+            locale: locale,
+          );
+
+          expect(find.byKey(const Key('comment-view-mode-tree')), findsNothing);
+          expect(find.byKey(const Key('comment-view-mode-flat')), findsNothing);
+
+          final Finder countFinder = find.byKey(
+            const Key('topic-replies-count'),
+          );
+          final Finder capsuleFinder = find.byKey(
+            const Key('topic-comment-sort-capsule'),
+          );
+          expect(countFinder, findsOneWidget);
+          expect(capsuleFinder, findsOneWidget);
+
+          final Rect countRect = tester.getRect(countFinder);
+          final Rect capsuleRect = tester.getRect(capsuleFinder);
+          // Same horizontal row, non-overlapping, and flush right inside 16dp gutter.
+          expect(capsuleRect.center.dy, closeTo(countRect.center.dy, 2));
+          expect(capsuleRect.left, greaterThanOrEqualTo(countRect.right));
+          expect(capsuleRect.right, closeTo(390 - 16, 1));
+          expect(tester.takeException(), isNull);
+          await tearDownMarkdownTimers(tester);
+        },
+      );
+    }
+
+    testWidgets(
+      'Settings toggles commentViewModeProvider between Tree and Flat and updates TopicPage',
+      (WidgetTester tester) async {
+        SharedPreferences.setMockInitialValues(<String, Object>{});
+        tester.view.physicalSize = const Size(390, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        final Map<String, dynamic> payload = _topicPayloadJson(
+          posts: <Map<String, dynamic>>[
+            _postJson(id: 1001, postNo: 1, content: '主帖', authorId: 1, username: 'alice'),
+            _postJson(id: 1002, postNo: 2, content: '一级评论', authorId: 2, username: 'bob'),
+            _postJson(id: 1003, postNo: 3, content: '二级回复', authorId: 3, username: 'cat', replyToPostId: 1002, replyToUsername: 'bob'),
+          ],
+        );
+        final MemoryTokenStorage storage = MemoryTokenStorage();
+        final GfApiClient client = GfApiClient(
+          dio: Dio(),
+          tokenStorage: storage,
+          baseUrl: 'http://fake.local',
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              tokenStorageProvider.overrideWithValue(storage),
+              currentUserProvider.overrideWith((_) async => null),
+              writingStoreProvider.overrideWithValue(WritingStore()),
+              pageRepositoryProvider.overrideWithValue(
+                _TreeFakePageRepository(client, payload),
+              ),
+              topicRepositoryProvider.overrideWithValue(
+                _TreeFakeTopicRepository(client),
+              ),
+              postRepositoryProvider.overrideWithValue(
+                _TreeFakePostRepository(client),
+              ),
+              offlineTopicCacheProvider.overrideWithValue(NoopOfflineCache()),
+            ],
+            child: MaterialApp(
+              theme: gfThemeData(Brightness.light),
+              locale: const Locale('zh'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Builder(
+                builder: (BuildContext context) => Scaffold(
+                  body: Column(
+                    children: <Widget>[
+                      TextButton(
+                        key: const Key('open-settings-btn'),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const SettingsPage(),
+                          ),
+                        ),
+                        child: const Text('Settings'),
+                      ),
+                      const Expanded(child: TopicPage(topicId: 100)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // TopicPage defaults to Tree View.
+        expect(find.byType(TreeRootCommentTile), findsOneWidget);
+        expect(find.byType(TreeChildCommentTile), findsOneWidget);
+
+        // Open Settings and verify Comment view row shows Tree (`树状`).
+        await tester.tap(find.byKey(const Key('open-settings-btn')));
+        await tester.pumpAndSettle();
+        final Finder row = find.byKey(
+          const Key('settings-category-comment-view'),
+        );
+        expect(row, findsOneWidget);
+        expect(
+          find.descendant(of: row, matching: find.text('评论视图')),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(of: row, matching: find.text('树状')),
+          findsOneWidget,
+        );
+
+        // Pick Flat (`扁平`) in the choice sheet.
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('settings-comment-view-tree')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('settings-comment-view-flat')),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('settings-comment-view-flat')));
+        await tester.pumpAndSettle();
+
+        // Row updates to Flat (`扁平`) and SharedPreferences persists 'flat'.
+        expect(
+          find.descendant(of: row, matching: find.text('扁平')),
+          findsOneWidget,
+        );
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        expect(prefs.getString(CommentViewModeNotifier.prefsKey), 'flat');
+
+        // Returning to TopicPage reflects Flat view immediately.
+        Navigator.of(tester.element(find.byType(SettingsPage))).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(TreeRootCommentTile), findsNothing);
+        expect(find.byType(TreeChildCommentTile), findsNothing);
+
+        // Switch back to Tree via Settings.
+        await tester.tap(find.byKey(const Key('open-settings-btn')));
+        await tester.pumpAndSettle();
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('settings-comment-view-tree')));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: row, matching: find.text('树状')),
+          findsOneWidget,
+        );
+        expect(prefs.getString(CommentViewModeNotifier.prefsKey), 'tree');
+
+        Navigator.of(tester.element(find.byType(SettingsPage))).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(TreeRootCommentTile), findsOneWidget);
+        expect(find.byType(TreeChildCommentTile), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tearDownMarkdownTimers(tester);
       },
@@ -1011,8 +1217,12 @@ void main() {
             brightness: brightness,
           );
 
-          expect(find.byKey(const Key('comment-view-mode-tree')), findsOneWidget);
-          expect(find.byKey(const Key('comment-view-mode-flat')), findsOneWidget);
+          expect(find.byKey(const Key('comment-view-mode-tree')), findsNothing);
+          expect(find.byKey(const Key('comment-view-mode-flat')), findsNothing);
+          expect(
+            find.byKey(const Key('topic-comment-sort-capsule')),
+            findsOneWidget,
+          );
           await tester.scrollUntilVisible(
             find.byKey(const Key('thread-expand-1002')),
             200,

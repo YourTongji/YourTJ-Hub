@@ -2172,13 +2172,6 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                   key: _discussionKey,
                                   child: _ReplySectionHeader(
                                     count: props.topic.replyCount,
-                                    viewMode: viewMode,
-                                    onViewModeChanged: (CommentViewMode next) =>
-                                        ref
-                                            .read(
-                                              commentViewModeProvider.notifier,
-                                            )
-                                            .setMode(next),
                                     sort: _sort,
                                     onSortChanged: _setCommentSort,
                                   ),
@@ -3046,15 +3039,11 @@ class _TopicHeader extends StatelessWidget {
 class _ReplySectionHeader extends StatelessWidget {
   const _ReplySectionHeader({
     required this.count,
-    required this.viewMode,
-    required this.onViewModeChanged,
     required this.sort,
     required this.onSortChanged,
   });
 
   final int count;
-  final CommentViewMode viewMode;
-  final ValueChanged<CommentViewMode> onViewModeChanged;
   final CommentSort sort;
   final ValueChanged<CommentSort> onSortChanged;
 
@@ -3062,40 +3051,57 @@ class _ReplySectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final GfColors colors = GfTheme.colorsOf(context);
+    final Widget title = GfText(
+      l10n.topicReplies(count),
+      key: const Key('topic-replies-count'),
+      softWrap: false,
+      style: GfTheme.typographyOf(context).title3.copyWith(
+        fontSize: 16,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.2,
+        color: colors.textPrimary,
+      ),
+    );
+    final Widget capsule = _CommentSortCapsule(
+      key: const Key('topic-comment-sort-capsule'),
+      sort: sort,
+      onChanged: onSortChanged,
+    );
+    final double textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-      child: SizedBox(
-        width: double.infinity,
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: <Widget>[
-            GfText(
-              l10n.topicReplies(count),
-              style: GfTheme.typographyOf(context).title3.copyWith(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -0.2,
-                color: colors.textPrimary,
+      child: LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints constraints) {
+          // Extreme text scale or very narrow screens wrap cleanly onto two rows;
+          // standard phone widths keep the reply count and right-aligned sort
+          // capsule on one horizontal row.
+          if (textScale > 1.35 || constraints.maxWidth < 330) {
+            return SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[title, capsule],
               ),
-            ),
-            Wrap(
-              alignment: WrapAlignment.end,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 6,
-              runSpacing: 6,
-              children: <Widget>[
-                CommentViewModeToggle(
-                  mode: viewMode,
-                  onChanged: onViewModeChanged,
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: <Widget>[
+              title,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: capsule,
                 ),
-                _CommentSortCapsule(sort: sort, onChanged: onSortChanged),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -3135,7 +3141,11 @@ final class _TreeToggleRow extends _CommentTreeRow {
 /// 评论排序胶囊(正序/倒序/只看楼主):单行无边框胶囊轨道 + 实心高亮滑块,
 /// 按内容自适应宽度,可与标题同排展示且永不纵向堆叠。
 class _CommentSortCapsule extends StatelessWidget {
-  const _CommentSortCapsule({required this.sort, required this.onChanged});
+  const _CommentSortCapsule({
+    super.key,
+    required this.sort,
+    required this.onChanged,
+  });
 
   final CommentSort sort;
   final ValueChanged<CommentSort> onChanged;
@@ -3170,7 +3180,7 @@ class _CommentSortCapsule extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: 28),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
+                    horizontal: 8,
                     vertical: 4,
                   ),
                   child: Center(

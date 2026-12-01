@@ -10,8 +10,10 @@ import 'package:forum_app/src/offline/drift_cache.dart';
 import 'package:forum_app/src/pages/category/category_page.dart';
 import 'package:forum_app/src/pages/home/home_page.dart';
 import 'package:forum_app/src/pages/profile/profile_page.dart';
+import 'package:forum_app/src/pages/topic/comment_tree.dart';
 import 'package:forum_app/src/pages/topic/topic_page.dart';
 import 'package:forum_app/src/providers.dart';
+import 'package:forum_app/src/reading_preferences.dart';
 import 'package:forum_app/src/widgets/status_views.dart';
 
 import 'fixtures/page_fixtures.dart';
@@ -214,9 +216,9 @@ void main() {
     expect(find.text('移动端测试话题'), findsWidgets);
 
     // 切回扁平视图验证引用块仍展示 @bob。
-    final flatToggle = find.byKey(const Key('comment-view-mode-flat'));
-    await tester.ensureVisible(flatToggle);
-    await tester.tap(flatToggle);
+    container
+        .read(commentViewModeProvider.notifier)
+        .setMode(CommentViewMode.flat);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('嵌套回复'));
     await tester.pumpAndSettle();

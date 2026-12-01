@@ -502,9 +502,9 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   clearing them; the reply appears once approved. Deep-link windows — such as a notification
   pointing at one reply — keep both continuation controls on the anchored floors.
 - `Current`: Topic Detail separates the opening post from replies with an 8dp full-width `surfaceBand`
-  and defaults to a 2-level Xiaohongshu-style comment tree view alongside a persisted `[Tree | Flat]`
-  capsule toggle grouped beside the `[Oldest first | Newest first | OP only]` sort capsule next to the
-  reply count. Direct topic replies (including replies targeting the opening post) form root threads
+  and defaults to a 2-level Xiaohongshu-style comment tree view, while the persisted Tree/Flat comment
+  view preference lives in Settings (`Comment view`, default `Tree`). Direct topic replies (including
+  replies targeting the opening post) form root threads
   ordered by the active sort, while nested replies collapse into one chronological child level aligned
   under the root text column (`60dp` inset, `22px` child avatars without worn badges). Child replies
   targeting another child comment prepend an inline `回复 Name:` prefix on the first paragraph baseline
@@ -513,9 +513,10 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   (timestamp and reply button on the left; heart like count and overflow menu containing bookmark and
   secondary actions on the right). Threads with more than two children show the first two replies and a
   `—— 展开 N 条回复` / `—— 收起` toggle; floor jumps and newly posted replies automatically expand their
-  containing thread. Switching to Flat view shows the linear chronological reply list with rounded
-  `surfaceTonal` quoted parent blocks, and the chosen mode persists on the device.
-- `Current`: replies offer a compact borderless capsule sort toggle beside the reply count — oldest first, newest
+  containing thread. Switching to Flat view in Settings shows the linear chronological reply list with
+  rounded `surfaceTonal` quoted parent blocks, and the chosen mode persists on the device.
+- `Current`: replies place the reply count on the left and a compact borderless capsule sort toggle
+  right-aligned on the same row at standard phone widths — oldest first, newest
   first, author only. Entering newest-first fetches one bounded tail window through the existing
   post-window endpoint — including on deep-linked topics — and refreshing the default window does
   the same, so both the first page and deep links reach the latest floor once newest-first is
@@ -525,7 +526,7 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   stream — later windows first, then earlier ones — for at most five windows per automatic scan.
   Loading more continues the search. While windows remain, an empty filtered view invites further
   loading; it only reports no author replies once both directions are exhausted. Switching back
-  restores every loaded floor. Sort controls wrap with narrow screens and enlarged text.
+  restores every loaded floor. Sort controls wrap cleanly on narrow screens and enlarged text.
 
 - `Current`: tapping a topic-author or non-anonymous reply avatar opens a top-docked profile
   preview; tapping the name still opens the public profile directly. The preview matches Web's

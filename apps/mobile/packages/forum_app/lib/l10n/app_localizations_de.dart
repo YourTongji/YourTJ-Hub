@@ -4887,6 +4887,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Nur ausgewählte Kategorien zählen zum Abzeichen. Antworten mit direkter @-Erwähnung zählen als Erwähnungen. Lesestatus, Push-Mitteilungen und Abzeichen privater Nachrichten bleiben unverändert.';
 
   @override
+  String get settingsCommentView => 'Kommentaransicht';
+
+  @override
+  String get settingsCommentViewTreeDesc =>
+      'Antworten unter jedem Kommentar gruppieren';
+
+  @override
+  String get settingsCommentViewFlatDesc =>
+      'Antworten chronologisch mit Zitat anzeigen';
+
+  @override
   String get commentViewTree => 'Baum';
 
   @override

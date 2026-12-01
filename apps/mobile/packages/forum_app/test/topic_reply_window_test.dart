@@ -1485,9 +1485,10 @@ void main() {
       hasBefore: true,
       hasAfter: false,
     );
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'comment_view_mode': 'flat',
+    });
     await pumpTopic(tester, page: page, postNo: 8);
-    await tester.tap(find.byKey(const Key('comment-view-mode-flat')));
-    await tester.pumpAndSettle();
     expect(find.text('8楼内容'), findsOneWidget);
     expect(find.text(l10nOf(tester).topicReplyTargetUnavailable), findsNothing);
 

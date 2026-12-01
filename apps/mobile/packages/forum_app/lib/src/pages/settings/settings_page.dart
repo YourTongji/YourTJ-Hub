@@ -24,6 +24,8 @@ import '../../asset_url.dart';
 import '../../server_messages.dart';
 import '../../theme_mode.dart';
 import '../../navigation_style.dart';
+import '../../reading_preferences.dart';
+import '../topic/comment_tree.dart';
 import 'navigation_style_picker.dart';
 import '../../app_locale.dart';
 import '../../widgets/language_picker.dart';
@@ -1100,18 +1102,34 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           for (final section in [
             _SettingsTab.appearance,
             _SettingsTab.textSize,
+          ])
+            _categoryRow(
+              key: ValueKey('settings-category-${section.name}'),
+              section: section,
+              symbol: section == _SettingsTab.appearance ? 'palette' : 'type',
+              title: section.label(l10n),
+              onTap: () => _openSection(section),
+            ),
+          _categoryRow(
+            key: const Key('settings-category-comment-view'),
+            symbol: 'message-circle',
+            title: l10n.settingsCommentView,
+            description: switch (ref.watch(commentViewModeProvider)) {
+              CommentViewMode.tree => l10n.commentViewTree,
+              CommentViewMode.flat => l10n.commentViewFlat,
+            },
+            onTap: () => _showCommentViewModePicker(context),
+          ),
+          for (final section in [
             _SettingsTab.widgets,
             _SettingsTab.data,
           ])
             _categoryRow(
               key: ValueKey('settings-category-${section.name}'),
               section: section,
-              symbol: switch (section) {
-                _SettingsTab.appearance => 'palette',
-                _SettingsTab.textSize => 'type',
-                _SettingsTab.widgets => 'calendar-days',
-                _ => 'folder',
-              },
+              symbol: section == _SettingsTab.widgets
+                  ? 'calendar-days'
+                  : 'folder',
               title: section.label(l10n),
               onTap: () => _openSection(section),
             ),
@@ -1825,6 +1843,63 @@ class _SettingsSessionsSkeleton extends StatelessWidget {
     );
   }
 }
+
+Future<void> _showCommentViewModePicker(BuildContext context) =>
+    showGfBottomSheet<void>(
+      context,
+      builder: (_) => Consumer(
+        builder: (context, ref, _) {
+          final l10n = AppLocalizations.of(context);
+          final selected = ref.watch(commentViewModeProvider);
+          final options = [
+            (
+              mode: CommentViewMode.tree,
+              key: const Key('settings-comment-view-tree'),
+              title: l10n.commentViewTree,
+              subtitle: l10n.settingsCommentViewTreeDesc,
+            ),
+            (
+              mode: CommentViewMode.flat,
+              key: const Key('settings-comment-view-flat'),
+              title: l10n.commentViewFlat,
+              subtitle: l10n.settingsCommentViewFlatDesc,
+            ),
+          ];
+          return SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GfText(
+                    l10n.settingsCommentView,
+                    style: GfTheme.typographyOf(context).title2,
+                  ),
+                  const SizedBox(height: 12),
+                  for (final option in options)
+                    ListTile(
+                      key: option.key,
+                      title: GfText(option.title),
+                      subtitle: GfText(option.subtitle),
+                      selected: selected == option.mode,
+                      trailing: selected == option.mode
+                          ? const GfSymbol('check')
+                          : null,
+                      onTap: () {
+                        ref
+                            .read(commentViewModeProvider.notifier)
+                            .setMode(option.mode);
+                        Navigator.pop(context);
+                      },
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
 
 /// Settings share the same grouped surface as profile and account forms.
 Widget _settingsSection(

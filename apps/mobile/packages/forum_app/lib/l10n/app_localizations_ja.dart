@@ -4647,6 +4647,15 @@ class AppLocalizationsJa extends AppLocalizations {
       '選択した種類のみ通知バッジに含めます。直接 @ を含む返信は「メンション」に分類されます。既読状態、プッシュ通知、個別メッセージのバッジは変わりません。';
 
   @override
+  String get settingsCommentView => 'コメント表示';
+
+  @override
+  String get settingsCommentViewTreeDesc => '各コメントの下に返信をまとめて表示';
+
+  @override
+  String get settingsCommentViewFlatDesc => '返信を引用付きで時系列に並べて表示';
+
+  @override
   String get commentViewTree => 'ツリー';
 
   @override
