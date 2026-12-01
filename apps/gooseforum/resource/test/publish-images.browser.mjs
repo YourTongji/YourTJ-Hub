@@ -12,6 +12,59 @@ before(async () => {
   browser = await chromium.launch()
 })
 after(async () => { await browser?.close(); await server?.close() })
+
+for (const selectedWord of [true, false]) {
+  test(`returning from article preview restores the ${selectedWord ? 'backward selection' : 'caret'}`, async () => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+    try {
+      await page.route('**/*', route => {
+        const url = new URL(route.request().url())
+        if (url.origin !== origin) return route.abort()
+        if (url.pathname.startsWith('/api/')) {
+          return route.fulfill({ status: 503, json: {} })
+        }
+        return route.continue()
+      })
+      await page.goto(`${origin}/assets/test/fixtures/browser/publish-images.html?type=3&lang=en`)
+      const body = page.locator('.vditor-wysiwyg [contenteditable="true"]')
+      await body.fill('before TARGET after')
+      await body.press('Home')
+      const offset = selectedWord ? 13 : 7
+      for (let n = 0; n < offset; n++) await body.press('ArrowRight')
+      if (selectedWord) {
+        for (let n = 0; n < 6; n++) await body.press('Shift+ArrowLeft')
+      }
+      const editingSelection = () => body.evaluate(el => {
+        const { anchorNode, anchorOffset, focusNode, focusOffset } = window.getSelection()
+        const offsetInBody = (node, offset) => {
+          if (!el.contains(node)) return null
+          const prefix = document.createRange()
+          prefix.selectNodeContents(el)
+          prefix.setEnd(node, offset)
+          return prefix.toString().length
+        }
+        return [offsetInBody(anchorNode, anchorOffset), offsetInBody(focusNode, focusOffset)]
+      })
+      assert.deepEqual(await editingSelection(), [offset, 7])
+
+      const preview = page.locator('.vditor-toolbar [data-type="preview"]')
+      async function togglePreview() {
+        if (!(await preview.isVisible())) await page.locator('.vditor-toolbar [data-type="more"]').click()
+        await preview.click()
+      }
+      await togglePreview()
+      const paragraph = page.locator('.vditor-preview:visible').getByText('before TARGET after', { exact: true })
+      await paragraph.dblclick({ position: { x: 8, y: 8 } })
+      assert.equal(await page.evaluate(() => window.getSelection().toString().trim()), 'before')
+      await togglePreview()
+      await body.waitFor({ state: 'visible' })
+      assert.deepEqual(await editingSelection(), [offset, 7])
+      await page.keyboard.insertText('REPLACED')
+      assert.equal((await body.innerText()).trim(), selectedWord ? 'before REPLACED after' : 'before REPLACEDTARGET after')
+    } finally { await page.close() }
+  })
+}
+
 for (const theme of ['gf-light', 'gf-dark']) {
   test(`managed moment opens and submits as a moment (${theme})`, async () => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
