@@ -1675,6 +1675,7 @@ export default {
       registerFailed: 'Registrierung fehlgeschlagen',
       registerSuccess: 'Registrierung erfolgreich',
       resetEmailFailed: 'Die Zurücksetzungs-E-Mail konnte nicht gesendet werden',
+      resetEmailNetworkRetry: 'Prüfe deine Internetverbindung und versuche erneut, die E-Mail zum Zurücksetzen des Passworts zu senden.',
       twoFactorRequired: 'Bitte den Zwei-Faktor-Code eingeben',
     },
   },
