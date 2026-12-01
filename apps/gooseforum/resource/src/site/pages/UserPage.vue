@@ -874,7 +874,7 @@ function safeProfileUrl(value?: string) {
                   <time class="mt-1 block text-xs text-base-content/55">{{ formatDateTime(bookmark.bookmarkedAt) }}</time>
                 </span>
               </a>
-              <EmptyState v-if="!hasBookmarks" :icon="Bookmark" :title="t('user.emptyData')" />
+              <EmptyState v-if="!hasBookmarks && !pagination.hasNext" :icon="Bookmark" :title="t('user.emptyData')" />
             </div>
             <div v-if="pagination.hasNext || hasBookmarks" ref="loadMoreSentinel">
               <TopicListFooter
@@ -932,7 +932,7 @@ function safeProfileUrl(value?: string) {
                 <time class="mt-1 block text-xs text-base-content/55">{{ formatDateTime(bookmark.bookmarkedAt) }}</time>
               </span>
             </a>
-            <EmptyState v-if="!hasBookmarks" :icon="Bookmark" :title="t('user.emptyData')" />
+            <EmptyState v-if="!hasBookmarks && !pagination.hasNext" :icon="Bookmark" :title="t('user.emptyData')" />
           </div>
           <div v-if="pagination.hasNext || hasBookmarks" ref="loadMoreSentinel">
             <TopicListFooter
