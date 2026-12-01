@@ -302,6 +302,7 @@ watch(categoryScrollRef, (newEl, oldEl) => {
 })
 
 onBeforeUnmount(() => {
+  searchGeneration++
   categoryResizeObserver?.disconnect()
   categoryResizeObserver = null
 })
@@ -340,6 +341,7 @@ const searchForm = ref({
 })
 const searchResults = ref<PkCourse[]>([])
 const searchLoading = ref(false)
+let searchGeneration = 0
 const searchFilterCollapsed = ref(false)
 const campuses = ref<PkDictItem[]>([])
 const faculties = ref<PkDictItem[]>([])
@@ -371,6 +373,8 @@ const searchSummaryText = computed(() => {
 })
 
 function resetSearch() {
+  searchGeneration++
+  searchLoading.value = false
   searchForm.value = {
     courseName: '',
     courseCode: '',
@@ -592,10 +596,11 @@ function toggleGroupSelection(group: { grade: number; courses: PkCourse[] }) {
 async function runSearch() {
   const calendarId = store.state.majorSelected.calendarId
   if (calendarId === undefined) return
+  const generation = ++searchGeneration
   searchLoading.value = true
   error.value = ''
   try {
-    searchResults.value = await searchPkCourses({
+    const courses = await searchPkCourses({
       calendarId,
       courseName: searchForm.value.courseName?.trim() || undefined,
       courseCode: searchForm.value.courseCode?.trim() || undefined,
@@ -604,15 +609,18 @@ async function runSearch() {
       campus: campusValue.value || undefined,
       faculty: facultyValue.value || undefined,
     })
+    if (generation !== searchGeneration) return
+    searchResults.value = courses
     // 结果写入 store，提交时从 searchCourses 还原课程基本信息（否则添加会静默失败）。
-    store.setSearchedCourses(searchResults.value)
-    if (searchResults.value.length > 0) {
+    store.setSearchedCourses(courses)
+    if (courses.length > 0) {
       searchFilterCollapsed.value = true
     }
   } catch (err) {
+    if (generation !== searchGeneration) return
     error.value = err instanceof Error ? err.message : t('schedule.loadFailed')
   } finally {
-    searchLoading.value = false
+    if (generation === searchGeneration) searchLoading.value = false
   }
 }
 
