@@ -16,6 +16,7 @@ defineProps<{
   /** 可访问名称（sr-only label 的文本），同时作为切换按钮的 aria-label 来源 */
   label?: string
   descriptionId?: string
+  required?: boolean
 }>()
 
 const { t } = useI18n()
@@ -31,6 +32,7 @@ const show = ref(false)
       class="gf-input pl-10 pr-11"
       :placeholder="placeholder"
       :autocomplete="autocomplete"
+      :required="required"
       :aria-label="label"
       :aria-describedby="descriptionId"
     />

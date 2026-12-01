@@ -64,3 +64,88 @@ for(const lang of ['zh','en','ja','de']) for(const width of [320,1280]) for(cons
  assert.deepEqual(errors,[])
  }finally{await page.close()}
 })
+
+for (const failure of ['offline', '503']) {
+  test(`registration can recover from a captcha ${failure} without losing form input`, async () => {
+    const page = await browser.newPage({ locale: 'en-US', viewport: { width: 375, height: 850 } })
+    const path = '/login?register=true'
+    const payload = {
+      component: 'auth.login', url: path, version: '1', meta: { title: 'Registration' },
+      layout: {
+        site: { name: 'yourtj', brandType: 'text' }, viewer: { id: 0, isAuthenticated: false },
+        sidebar: { main: [], resources: [], groups: [], categories: [] }, footer: { links: [], primary: [] },
+        unread: {}, posting: {}, theme: { current: 'gf-light' },
+      },
+      props: { initialMode: 'register', allowedDomains: [], captchaRequired: true, termsOfServiceEnabled: true },
+    }
+    let reads = 0
+    const writes = []
+    try {
+      await page.route('**/*', async route => {
+        const url = new URL(route.request().url())
+        if (url.origin !== origin) return route.abort()
+        if (route.request().method() !== 'GET') {
+          writes.push(url.pathname)
+          return route.abort()
+        }
+        if (url.pathname === '/login') {
+          return route.fulfill({ contentType: 'text/html', body: `<!doctype html><html><head>
+            <meta name="viewport" content="width=device-width, initial-scale=1"></head><body>
+            <script type="application/json" id="goose-payload">${JSON.stringify(payload)}</script>
+            <div id="goose-app"></div><script type="module" src="/assets/src/site/main.ts"></script></body></html>` })
+        }
+        if (url.pathname === '/api/get-captcha') {
+          reads++
+          if (reads === 1 || reads === 3) return failure === 'offline'
+            ? route.abort('internetdisconnected')
+            : route.fulfill({ status: 503, contentType: 'text/plain', body: 'Temporarily unavailable' })
+          return route.fulfill({ json: { code: 0, result: { captchaId: `fixture-${reads}`, captchaImg: image(reads) } } })
+        }
+        // Keep the first failure on the Chinese fallback until the English catalog arrives.
+        if (url.pathname.endsWith('/src/locales/en.ts')) {
+          await page.locator('#auth-captcha-error').getByRole('button', { name: '刷新验证码' }).waitFor()
+        }
+        if (url.pathname.startsWith('/assets/')) return route.continue()
+        return route.fulfill({ status: 404 })
+      })
+      await page.goto(origin + path)
+      const form = page.locator('form').filter({ has: page.locator('#register-email') })
+      const captcha = form.getByRole('textbox', { name: 'Captcha', exact: true })
+      const refresh = form.getByRole('button', { name: 'Refresh captcha' })
+      const username = form.locator('[autocomplete="username"]')
+      const email = form.locator('#register-email')
+      const passwords = form.locator('[autocomplete="new-password"]')
+      const alert = page.locator('#auth-captcha-error')
+      const retry = alert.getByRole('button', { name: 'Refresh captcha' })
+      const submit = form.getByRole('button', { name: 'Create account' })
+      await retry.waitFor()
+      assert.match(await alert.innerText(), /Failed to load captcha/)
+      assert.equal(await form.locator('img.gf-captcha-image').count(), 0)
+      assert.ok(await submit.isDisabled())
+      await username.fill('fixture_reader')
+      await email.fill('reader@example.test')
+      for (const field of await passwords.all()) await field.fill('FixturePass123')
+      await form.getByRole('checkbox').check()
+      await retry.click()
+      await alert.waitFor({ state: 'detached' })
+      await captcha.fill('old answer')
+      await refresh.click()
+
+      await alert.waitFor()
+      assert.match(await alert.innerText(), /Failed to load captcha/)
+      assert.equal(await captcha.inputValue(), 'old answer')
+      assert.equal(await form.locator('img.gf-captcha-image').getAttribute('src'), image(2))
+      await retry.click()
+      await alert.waitFor({ state: 'detached' })
+      assert.equal(await form.locator('img.gf-captcha-image').getAttribute('src'), image(4))
+      assert.equal(await captcha.inputValue(), '')
+      assert.equal(await username.inputValue(), 'fixture_reader')
+      assert.equal(await email.inputValue(), 'reader@example.test')
+      for (const field of await passwords.all()) assert.equal(await field.inputValue(), 'FixturePass123')
+      assert.ok(await form.getByRole('checkbox').isChecked())
+      assert.ok(await submit.isEnabled())
+      assert.equal(reads, 4)
+      assert.deepEqual(writes, [])
+    } finally { await page.close() }
+  })
+}
