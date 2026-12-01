@@ -509,6 +509,14 @@ async function submitSearch() {
   const target = `/search?q=${encodeURIComponent(query)}`
   try {
     await router.push(target)
+    await nextTick()
+    // A slow response must not interrupt a newer query or a new focus choice.
+    if (
+      route.path === '/search' && route.query.q === query &&
+      searchQuery.value.trim() === query && document.activeElement === searchInput.value
+    ) {
+      document.getElementById('search-results')?.focus()
+    }
   } catch {
     window.location.assign(target)
   }
