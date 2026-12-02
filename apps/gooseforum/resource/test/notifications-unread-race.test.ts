@@ -476,3 +476,30 @@ test('mark-all waits out an old badge poll before fetching fresh notifications',
   expect(api.fetchNotifications).toHaveBeenCalledTimes(1)
   expect(api.fetchNotifications).toHaveBeenCalledWith('unread', 0, 20, 'all')
 })
+
+test.each([0, 1])('mark-all rechecks the active unread list without any overlapping reads (%s new)', async count => {
+  const mark = deferred<boolean>()
+  const itemAfterCommit = { ...item, id: 42, topic: { ...item.topic!, title: 'Arrived before confirmation' } }
+  const fetchBadge = vi.fn().mockResolvedValue(response(count))
+  api.markAllNotificationsRead.mockReturnValueOnce(mark.promise)
+  api.fetchNotifications.mockResolvedValueOnce({ ...payload(count), items: count ? [itemAfterCommit] : [] })
+  vi.stubGlobal('fetch', fetchBadge)
+
+  await mountPage(3, [item], 'unread')
+  await click('Mark all read')
+  expect(api.fetchNotifications).not.toHaveBeenCalled()
+  expect(fetchBadge).not.toHaveBeenCalled()
+  mark.resolve(true)
+  await flushPromises()
+
+  if (count) {
+    expect(wrapper!.text()).toContain('Arrived before confirmation')
+    expect(wrapper!.get('[data-unread-summary]').text()).toBe('1 unread')
+  } else {
+    expect(wrapper!.text()).toContain('No unread notifications')
+  }
+  expectCount(count)
+  expect(wrapper!.text()).not.toContain('Campus')
+  expect(api.fetchNotifications).toHaveBeenCalledExactlyOnceWith('unread', 0, 20, 'all')
+  expect(fetchBadge).toHaveBeenCalledTimes(1)
+})

@@ -370,9 +370,9 @@ async function markAllRead() {
       lists.unread.firstPageError = undefined
       unreadCount.value = 0
     }
-    if (listChanged || badgeNeedsReconciliation) {
-      // A newer list can already contain new rows; even with no list update,
-      // an overlapping badge poll and the current list need fresh, independent reads.
+    if (listChanged || badgeNeedsReconciliation || activeFilter.value === 'unread') {
+      // A notification can arrive after the server marks everything read
+      // without any local read overlapping the still-pending confirmation.
       categoryGeneration++
       for (const list of Object.values(lists)) {
         list.loaded = false
