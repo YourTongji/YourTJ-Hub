@@ -733,6 +733,12 @@ class _ShortProfileStreams extends RedesignPageRepository {
       props['topics'] = [];
       props['activities'] = [];
     } else {
+      final home = homePayloadJson()['props'] as Map<String, dynamic>;
+      final baseTopic = (home['topics'] as List).first as Map<String, dynamic>;
+      props['topics'] = List.generate(
+        30,
+        (i) => {...baseTopic, 'id': i + 1, 'title': '短流话题-$i'},
+      );
       final activities = props['activities'] as List;
       props['activities'] = List.generate(
         30,
@@ -1934,7 +1940,7 @@ void main() {
       await tester.pumpAndSettle();
       final path = switch (stream) {
         'bookmarks' => '/u/1/bookmarks',
-        'invalid' => '/u/1/activity',
+        'invalid' => '/u/1/activity/topics',
         _ => '/u/1/$stream',
       };
       expect(repo.paths, contains(path));
@@ -1942,7 +1948,7 @@ void main() {
         'following' => '关注',
         'followers' => '粉丝',
         'bookmarks' => '收藏',
-        _ => '动态',
+        _ => '内容',
       };
       expect(
         find.byWidgetPredicate(
@@ -2406,50 +2412,63 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
   });
 
-  testWidgets('profile activity types have distinct semantic icons', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(390, 1000);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final client = GfApiClient(
-      dio: Dio(),
-      tokenStorage: MemTokenStorage(),
-      baseUrl: 'http://fake.local',
-    );
-    for (final entry in <int, String>{
-      1: 'user-round',
-      2: 'square-pen',
-      3: 'heart',
-      4: 'user-round-plus',
-      5: 'message-circle',
-      999: 'sparkles',
-    }.entries) {
+  testWidgets(
+    'profile replies tab renders parent thread context and legacy fallback',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final client = GfApiClient(
+        dio: Dio(),
+        tokenStorage: MemTokenStorage(),
+        baseUrl: 'http://fake.local',
+      );
       final payload = redesignedProfilePayloadJson();
       final props = payload['props'] as Map<String, dynamic>;
-      final activity =
-          (props['activities'] as List).first as Map<String, dynamic>;
-      activity['action'] = entry.key;
-      activity['label'] = 'unknown';
-      activity['contentPreview'] = '活动内容';
+      props['activityTab'] = 'replies';
+      props['replies'] = [
+        {
+          'id': 301,
+          'topicId': 100,
+          'postNo': 2,
+          'url': '/p/post/100/2#post-301',
+          'excerpt': '这是一条带上下文的回复',
+          'createdAt': '2025-01-15T09:30:00+08:00',
+          'topicTitle': '父级主题标题',
+          'parentAuthor': {
+            'id': 2,
+            'username': 'bob',
+            'nickname': 'Bob',
+            'avatarUrl': '',
+          },
+          'parentExcerpt': '父级内容摘要',
+          'parentCreatedAt': '2025-01-15T08:30:00+08:00',
+          'parentPostNo': 1,
+          'topicReplyCount': 4,
+          'topicViewCount': 30,
+        },
+      ];
       final container = await makeContainer(
         pageRepo: RedesignPageRepository(client, profilePayload: payload),
       );
       await tester.pumpWidget(
-        app(container, ProfilePage(key: UniqueKey(), userId: 1)),
+        app(
+          container,
+          ProfilePage(key: UniqueKey(), userId: 1, initialStream: 'replies'),
+        ),
       );
       await tester.pumpAndSettle();
-      final rows = tester.widgetList<GfContentRow>(find.byType(GfContentRow));
+      expect(find.byType(GfReplyThreadCard), findsOneWidget);
+      expect(find.text('父级主题标题'), findsOneWidget);
+      expect(find.text('这是一条带上下文的回复'), findsOneWidget);
       expect(
-        rows.singleWhere((r) => r.text.contains('活动内容')).contextSymbol,
-        entry.value,
+        find.byKey(const ValueKey('reply-thread-connector')),
+        findsOneWidget,
       );
-      // Unmount each container's page before starting the next icon case so
-      // auto-disposed profile providers can finish their scheduled cleanup.
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
-    }
-  });
+    },
+  );
 
   testWidgets(
     'notifications resolve template keys instead of showing raw titles',
@@ -2576,7 +2595,7 @@ void main() {
       await tester.pumpAndSettle();
       final avatar = tester
           .widgetList<GfAvatar>(find.byType(GfAvatar))
-          .firstWhere((a) => a.size == 88);
+          .firstWhere((a) => a.size == GfUserCardHeader.avatarSize);
       expect(avatar.badge, isNotNull);
       expect(
         find.byWidgetPredicate((w) => w is GfSymbol && w.name == 'github'),
@@ -2633,8 +2652,8 @@ void main() {
     expect(visible(find.text('暂无点赞')), isTrue);
     expect(scroll.offset, greaterThan(0));
     repo.fail = true;
-    await tester.ensureVisible(find.byTooltip('内容'));
-    await tester.tap(find.byTooltip('内容'));
+    await tester.ensureVisible(find.byTooltip('回复'));
+    await tester.tap(find.byTooltip('回复'));
     await tester.pumpAndSettle();
     expect(find.byType(GfErrorRetry), findsOneWidget);
     expect(visible(find.byType(GfErrorRetry)), isTrue);
@@ -2717,7 +2736,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(scroll.offset, offset);
       repo.fail = true;
-      await tester.tap(find.byTooltip('内容'));
+      await tester.tap(find.byTooltip('回复'));
       await tester.pumpAndSettle();
       expect(find.byType(GfUserCard), findsOneWidget);
       expect(scroll.offset, offset);
@@ -3057,14 +3076,14 @@ void main() {
         addTearDown(router.dispose);
         await tester.pumpWidget(routerApp(container, router));
         await tester.pumpAndSettle();
-        expect(find.text('Alice'), findsNWidgets(2));
+        expect(find.text('Alice'), findsOneWidget);
         await tester.tap(find.text('编辑资料'));
         await tester.pumpAndSettle();
         expect(find.text('settings-page'), findsOneWidget);
         repo.nickname = 'Updated profile';
         router.pop();
         await tester.pumpAndSettle();
-        expect(find.text('Updated profile'), findsNWidgets(2));
+        expect(find.text('Updated profile'), findsOneWidget);
         expect(find.text('Alice'), findsNothing);
       },
     );
@@ -5084,7 +5103,7 @@ void main() {
       await tester.pumpWidget(routerApp(container, router));
       await tester.pumpAndSettle();
 
-      expect(find.text('Bob'), findsNWidgets(2));
+      expect(find.text('Bob'), findsOneWidget);
       await tester.tap(find.byTooltip('新私信'));
       await tester.pumpAndSettle();
 
@@ -5100,7 +5119,7 @@ void main() {
       router.pop();
       await tester.pumpAndSettle();
       expect(router.state.uri.path, '/u/2');
-      expect(find.text('Bob'), findsNWidgets(2));
+      expect(find.text('Bob'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
     });
@@ -6375,7 +6394,7 @@ void main() {
       repo.complete(userProfilePayloadJson());
       await tester.pumpAndSettle();
       expect(find.byType(GfProfileSkeleton), findsNothing);
-      expect(find.text('Alice'), findsNWidgets(2));
+      expect(find.text('Alice'), findsOneWidget);
     });
   });
 
@@ -6992,7 +7011,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.text('Alice'),
-        findsNWidgets(2),
+        findsOneWidget,
         reason: 'A 的 profile 应显示 Alice',
       );
 
@@ -7011,7 +7030,7 @@ void main() {
       // B 打开 profile:必须用 B 的 id(=2)请求,显示 Bob,而非缓存的 A。
       router.go('/profile');
       await tester.pumpAndSettle();
-      expect(find.text('Bob'), findsNWidgets(2), reason: 'B 的 profile 应显示 Bob');
+      expect(find.text('Bob'), findsOneWidget, reason: 'B 的 profile 应显示 Bob');
       expect(find.text('Alice'), findsNothing, reason: '不得残留 A 的 profile');
 
       await tester.pumpWidget(const SizedBox.shrink());

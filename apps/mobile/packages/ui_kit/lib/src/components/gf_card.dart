@@ -21,6 +21,7 @@ class GfCard extends StatelessWidget {
     this.padding = EdgeInsets.zero,
     this.emphasized = false,
     this.showDivider = true,
+    this.dividerInset = GfSpace.gutter,
   });
 
   final Widget child;
@@ -30,6 +31,9 @@ class GfCard extends StatelessWidget {
 
   /// Whether the mobile hairline bottom divider is rendered.
   final bool showDivider;
+
+  /// Horizontal inset applied to the mobile bottom hairline divider.
+  final double dividerInset;
 
   @override
   Widget build(BuildContext context) {
@@ -44,7 +48,7 @@ class GfCard extends StatelessWidget {
         if (!emphasized && showDivider)
           Container(
             height: hairline,
-            margin: const EdgeInsets.symmetric(horizontal: GfSpace.gutter),
+            margin: EdgeInsets.symmetric(horizontal: dividerInset),
             color: colors.separator,
           ),
       ],

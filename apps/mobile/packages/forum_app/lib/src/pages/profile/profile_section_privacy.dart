@@ -14,7 +14,7 @@ ProfileSectionVisibilityPayload? profileStreamVisibility(
   UserProfileProps props,
   String stream,
 ) => switch (stream) {
-  'timeline' => props.visibility.profileActivity,
+  'replies' || 'timeline' => props.visibility.profileActivity,
   'topics' => props.visibility.profileTopics,
   'likes' => props.visibility.profileLikes,
   'following' => props.visibility.followingList,
@@ -88,8 +88,8 @@ Map<String, String> profileTabLocks(
 ) {
   final locks = <String, String>{};
   for (final key in const [
-    'timeline',
     'topics',
+    'replies',
     'likes',
     'following',
     'followers',

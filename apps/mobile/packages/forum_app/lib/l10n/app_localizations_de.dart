@@ -540,6 +540,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get profileEmptyTopics => 'Noch keine Themen';
 
   @override
+  String get profileEmptyReplies => 'Noch keine Antworten';
+
+  @override
   String get profileEmptyLikes => 'Noch keine Likes';
 
   @override

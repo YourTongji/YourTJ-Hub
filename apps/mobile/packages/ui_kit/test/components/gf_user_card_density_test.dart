@@ -195,13 +195,24 @@ void main() {
           final avatar = tester.getRect(find.byType(GfAvatar));
           final action = tester.getRect(find.byType(OutlinedButton));
           expect(cover.height, GfUserCard.coverHeightFor(320));
-          // GfAvatar is inside a 4px outer ring on every side.
-          expect(name.top, greaterThanOrEqualTo(avatar.bottom + 4 + 8));
+          // GfAvatar is inside a 3px outer ring on every side.
+          expect(
+            name.top,
+            greaterThanOrEqualTo(
+              avatar.bottom + GfUserCardHeader.avatarRing + 8,
+            ),
+          );
           // The test font can wrap "Edit profile" even at 1x. Natural action
-          // height must win over the 56px minimum instead of clipping the label.
+          // height must win over the 50px minimum instead of clipping the label.
           expect(
             name.top - cover.bottom,
-            closeTo((action.height + 8).clamp(56, double.infinity), .01),
+            closeTo(
+              (action.height + GfUserCardHeader.actionPadding.vertical).clamp(
+                GfUserCardHeader.minimumActionHeight,
+                double.infinity,
+              ),
+              .01,
+            ),
           );
           expect(username.top - name.bottom, closeTo(2, .01));
           expect(bio.top - username.bottom, closeTo(8, .01));

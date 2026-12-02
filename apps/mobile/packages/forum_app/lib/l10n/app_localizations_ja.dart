@@ -522,6 +522,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileEmptyTopics => 'まだトピックはありません';
 
   @override
+  String get profileEmptyReplies => 'まだ返信はありません';
+
+  @override
   String get profileEmptyLikes => 'まだ「いいね」はありません';
 
   @override

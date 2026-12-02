@@ -78,6 +78,31 @@ abstract class UserActivityPayload with _$UserActivityPayload {
 }
 
 @freezed
+abstract class UserReplyPayload with _$UserReplyPayload {
+  const factory UserReplyPayload({
+    bool? liked,
+    bool? bookmarked,
+    int? likeCount,
+    required int id,
+    required int topicId,
+    required int postNo,
+    required String url,
+    required String excerpt,
+    required String createdAt,
+    required String topicTitle,
+    UserBriefPayload? parentAuthor,
+    @Default('') String parentExcerpt,
+    @Default('') String parentCreatedAt,
+    int? parentPostNo,
+    @Default(0) int topicReplyCount,
+    @Default(0) int topicViewCount,
+  }) = _UserReplyPayload;
+
+  factory UserReplyPayload.fromJson(Map<String, dynamic> json) =>
+      _$UserReplyPayloadFromJson(json);
+}
+
+@freezed
 abstract class UserLikePayload with _$UserLikePayload {
   const factory UserLikePayload({
     UserBriefPayload? author,
@@ -149,6 +174,7 @@ abstract class UserProfileProps with _$UserProfileProps {
     @JsonKey(defaultValue: []) required List<UserBadgePayload> badges,
     required List<TopicPayload> topics,
     required List<UserActivityPayload> activities,
+    @JsonKey(defaultValue: []) @Default([]) List<UserReplyPayload> replies,
     required List<UserLikePayload> likes,
     required List<UserBookmarkPayload> bookmarks,
     required List<UserConnectionPayload> following,

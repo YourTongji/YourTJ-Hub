@@ -48,7 +48,7 @@ _ContentKey? _activityKey(UserActivityPayload activity) {
 /// User profile aligned with the web identity card while keeping mobile
 /// navigation, actions and content streams clear and thumb-friendly.
 class ProfilePage extends ConsumerStatefulWidget {
-  const ProfilePage({super.key, this.userId, this.initialStream = 'timeline'})
+  const ProfilePage({super.key, this.userId, this.initialStream = 'topics'})
     : connectionsOnly = false;
 
   const ProfilePage.connections({
@@ -92,7 +92,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   }
 
   UserProfileProps? _headerProps;
-  String _stream = 'timeline';
+  String _stream = 'topics';
   int _profileGeneration = 0;
   final _seenTopicReturns = <int, TopicReturnState>{};
   final _seenPostReturns = <int, PostReturnState>{};
@@ -104,10 +104,13 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   bool get _isShellProfile => widget.userId == null;
 
+  static String _normalizeStream(String raw) =>
+      raw == 'timeline' ? 'topics' : raw;
+
   @override
   void initState() {
     super.initState();
-    _stream = widget.initialStream;
+    _stream = _normalizeStream(widget.initialStream);
     _seenTopicReturns.addAll(ref.read(topicReturnStatesProvider));
     _seenPostReturns.addAll(ref.read(postReturnStatesProvider));
 
@@ -120,7 +123,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     if (oldWidget.userId != widget.userId ||
         oldWidget.initialStream != widget.initialStream ||
         oldWidget.connectionsOnly != widget.connectionsOnly) {
-      _stream = widget.initialStream;
+      _stream = _normalizeStream(widget.initialStream);
       _resetStreams();
       _load();
     }
@@ -271,6 +274,14 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           activity.likeCount ?? 0,
         );
       }
+      for (final reply in props.replies) {
+        accept(
+          (true, reply.id),
+          reply.liked,
+          reply.bookmarked,
+          reply.likeCount ?? 0,
+        );
+      }
       if (nextUrl != null && previous != null) {
         props = props.copyWith(
           topics: _merge(previous.topics, props.topics, (item) => item.id),
@@ -279,6 +290,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             props.activities,
             (item) => item.id,
           ),
+          replies: _merge(previous.replies, props.replies, (item) => item.id),
           likes: _merge(previous.likes, props.likes, (item) => item.id),
           bookmarks: _merge(
             previous.bookmarks,
@@ -346,7 +358,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   String _streamPath(int uid, String key) => switch (key) {
     'bookmarks' || 'badges' || 'following' || 'followers' => '/u/$uid/$key',
-    'timeline' => '/u/$uid/activity',
+    'replies' => '/u/$uid/activity/replies',
     _ => '/u/$uid/activity/$key',
   };
 
@@ -358,8 +370,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 ('followers', l10n.profileFollowers),
               ]
             : [
-                ('timeline', l10n.profileActivity),
                 ('topics', l10n.profilePosts),
+                ('replies', l10n.profileReplies),
                 ('likes', l10n.profileLikedPosts),
                 if (props.isOwnProfile) ('bookmarks', l10n.profileBookmarks),
                 ('badges', l10n.profileBadges),
@@ -376,11 +388,16 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       return;
     }
     final uri = Uri.tryParse(props.pagination.nextUrl);
+    final expectedPath = _streamPath(props.user.userId, streamKey);
+    final legacyFallbackPath =
+        streamKey == 'replies' && props.activityTab == 'timeline'
+        ? '/u/${props.user.userId}/activity'
+        : null;
     // Follow only relative pagination URLs for this exact user and stream.
     if (uri == null ||
         uri.hasScheme ||
         uri.hasAuthority ||
-        uri.path != _streamPath(props.user.userId, streamKey)) {
+        (uri.path != expectedPath && uri.path != legacyFallbackPath)) {
       return;
     }
     await _load(streamKey: streamKey, nextUrl: uri.toString());
@@ -502,6 +519,17 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             )
           else
             activity,
+      ],
+      replies: [
+        for (final reply in props.replies)
+          if (state((true, reply.id)) case final update?)
+            reply.copyWith(
+              liked: update.liked,
+              bookmarked: update.bookmarked,
+              likeCount: update.likeCount,
+            )
+          else
+            reply,
       ],
     );
   }
@@ -658,6 +686,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       : Builder(
           builder: (context) {
             final user = (_headerProps ?? _page.valueOrNull!).user;
+            final inheritedColor = DefaultTextStyle.of(context).style.color;
+            final onCover = inheritedColor == Colors.white;
+            final subtitleColor = onCover
+                ? Colors.white.withValues(alpha: 0.8)
+                : GfTheme.colorsOf(context).textSecondary;
             return Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -669,14 +702,19 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     user.username,
                     user.nickname,
                   ),
-                  colors: decorationColors(
-                    context,
-                    user.decoration?.nicknameStyle,
-                  ),
+                  colors: onCover
+                      ? const <Color>[]
+                      : decorationColors(
+                          context,
+                          user.decoration?.nicknameStyle,
+                        ),
+                  style: onCover
+                      ? const TextStyle(color: Colors.white)
+                      : null,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                if (MediaQuery.textScalerOf(context).scale(13) <= 18)
+                if (MediaQuery.textScalerOf(context).scale(12.5) <= 18)
                   GfText(
                     widget.connectionsOnly
                         ? '@${user.username}'
@@ -684,10 +722,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 12.5,
                       height: 1.2,
                       fontWeight: FontWeight.w400,
-                      color: GfTheme.colorsOf(context).iconMuted,
+                      color: subtitleColor,
                     ),
                   ),
               ],
@@ -1029,7 +1067,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
 
   Widget? _wornBadge(UserCardPayload user) => user.wornBadge == null
       ? null
-      : UserWornBadge(user.wornBadge!, avatarSize: 88);
+      : UserWornBadge(user.wornBadge!, avatarSize: GfUserCardHeader.avatarSize);
 
   Widget _immersiveHeader(
     BuildContext context,
@@ -1127,10 +1165,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         sliver: SliverPersistentHeader(
                           pinned: true,
                           delegate: ProfileTabsHeader(
-                            height: math.max(
-                              52,
-                              MediaQuery.textScalerOf(context).scale(16) * 1.4 +
-                                  24,
+                            height: ProfileTabs.heightFor(
+                              MediaQuery.textScalerOf(context),
                             ),
                             child: ProfileTabs(
                               tabs: tabs,
@@ -1516,8 +1552,6 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       stats: <(String, String)>[
         (l10n.profileFollowingCount, formatNumber(user.followingCount)),
         (l10n.profileFollowers, formatNumber(user.followerCount)),
-        (l10n.profileTopics, formatNumber(user.topicCount)),
-        (l10n.profileReplies, formatNumber(user.replyCount)),
         (l10n.profileLikes, formatNumber(user.likeReceivedCount)),
       ],
       statActions: {
@@ -1631,6 +1665,7 @@ class _ProfileBody extends StatelessWidget {
             ? _empty('award', l10n.profileNoBadges)
             : _badgeGallery(context),
       'topics' => _topicRows(context, l10n, removed),
+      'replies' => _replyRows(context, l10n, removed),
       'likes' => _likeRows(context, l10n, removed),
       'bookmarks' => _bookmarkRows(context, l10n, removed),
       'following' => _connectionRows(
@@ -1643,7 +1678,7 @@ class _ProfileBody extends StatelessWidget {
         props.followers,
         l10n.profileEmptyFollowers,
       ),
-      _ => _activityRows(context, l10n, removed),
+      _ => _topicRows(context, l10n, removed),
     };
   }
 
@@ -1702,150 +1737,190 @@ class _ProfileBody extends StatelessWidget {
     );
   }
 
-  Widget _activityRows(
+  Widget _replyRows(
     BuildContext context,
     AppLocalizations l10n,
     Set<int> removed,
   ) {
-    bool visible(UserActivityPayload item) {
-      if (_activityKey(item)?.$1 == true) return true;
-      final parts =
-          Uri.tryParse(_activityRoute(item) ?? '')?.pathSegments ??
-          const <String>[];
-      return parts.firstOrNull != 'p' ||
-          !removed.contains(int.tryParse(parts.elementAtOrNull(1) ?? ''));
+    final user = props.user;
+    final replyAuthorName = privateDisplayName(
+      context,
+      user.userId,
+      user.username,
+      user.nickname,
+    );
+    final replyAvatarUrl = resolveApiAssetUrl(user.avatarUrl);
+    final replyFrameColors = decorationColors(
+      context,
+      user.decoration?.avatarFrame,
+    );
+    final replyFrameAssetUrl = decorationFrameAssetUrl(
+      user.decoration?.avatarFrame,
+    );
+    final replyFrameScale = user.decoration?.avatarFrame?.assetScale ?? 1.25;
+    final replyNicknameColors = decorationColors(
+      context,
+      user.decoration?.nicknameStyle,
+    );
+
+    // Option B: server supports /u/:id/activity/replies with full parent context.
+    if (props.activityTab == 'replies' || props.replies.isNotEmpty) {
+      final replies = props.replies
+          .where((item) => !removed.contains(item.topicId))
+          .toList();
+      if (replies.isEmpty) {
+        return _empty('message-circle', l10n.profileEmptyReplies);
+      }
+      return SliverList.builder(
+        itemCount: replies.length,
+        itemBuilder: (BuildContext context, int index) {
+          final reply = replies[index];
+          final key = (true, reply.id);
+          final parent = reply.parentAuthor;
+          final parentName = parent == null
+              ? ''
+              : privateDisplayName(
+                  context,
+                  parent.id,
+                  parent.username,
+                  parent.nickname,
+                );
+          final route =
+              profileActivityRoute(reply.url) ??
+              (reply.postNo > 0
+                  ? '/p/${reply.topicId}?postNo=${reply.postNo}'
+                  : '/p/${reply.topicId}');
+          final parentRoute =
+              reply.parentPostNo != null && reply.parentPostNo! > 1
+              ? '/p/${reply.topicId}?postNo=${reply.parentPostNo}'
+              : '/p/${reply.topicId}';
+          final replyingTo =
+              reply.parentPostNo != null &&
+                  reply.parentPostNo! > 1 &&
+                  parent != null &&
+                  parent.username.trim().isNotEmpty
+              ? l10n.topicReplyTarget('@${parent.username}')
+              : '';
+          final known = reply.liked != null && reply.bookmarked != null;
+          final state = (
+            liked: reply.liked ?? false,
+            bookmarked: reply.bookmarked ?? false,
+            likeCount: reply.likeCount ?? 0,
+          );
+          return GfReplyThreadCard(
+            replyAuthorName: replyAuthorName,
+            replyAuthorUsername: user.username,
+            replyAvatarUrl: replyAvatarUrl,
+            replyAvatarFrameColors: replyFrameColors,
+            replyAvatarFrameAssetUrl: replyFrameAssetUrl,
+            replyAvatarFrameScale: replyFrameScale,
+            replyNicknameColors: replyNicknameColors,
+            replyExcerpt: reply.excerpt,
+            replyTime: timeAgo(reply.createdAt, l10n: l10n),
+            parentAuthorName: parentName,
+            parentAuthorUsername: parent?.username ?? '',
+            parentAvatarUrl: resolveApiAssetUrl(parent?.avatarUrl ?? ''),
+            parentAvatarFrameColors: decorationColors(
+              context,
+              parent?.decoration?.avatarFrame,
+            ),
+            parentAvatarFrameAssetUrl: decorationFrameAssetUrl(
+              parent?.decoration?.avatarFrame,
+            ),
+            parentAvatarFrameScale:
+                parent?.decoration?.avatarFrame?.assetScale ?? 1.25,
+            parentNicknameColors: decorationColors(
+              context,
+              parent?.decoration?.nicknameStyle,
+            ),
+            parentTime: reply.parentCreatedAt.trim().isEmpty
+                ? ''
+                : timeAgo(reply.parentCreatedAt, l10n: l10n),
+            parentExcerpt: reply.parentExcerpt,
+            topicTitle: reply.topicTitle,
+            replyingToLabel: replyingTo,
+            topicReplyCount: reply.topicReplyCount,
+            topicViewCount: reply.topicViewCount,
+            likeCount: reply.likeCount,
+            liked: reply.liked,
+            bookmarked: reply.bookmarked,
+            likeLabel: l10n.topicLike,
+            bookmarkLabel: reply.bookmarked == true
+                ? l10n.topicBookmarked
+                : l10n.topicBookmark,
+            replyActionLabel: l10n.profileReplies,
+            interactionBusy: interactionBusy.contains(key),
+            onLike: known
+                ? () => onInteraction(key, state, false, !reply.liked!)
+                : null,
+            onBookmark: known
+                ? () => onInteraction(key, state, true, !reply.bookmarked!)
+                : null,
+            onParentAuthorTap: parent == null || parent.id <= 0
+                ? null
+                : () => context.push('/u/${parent.id}'),
+            onParentTap: () async {
+              await context.push(parentRoute);
+              onReturn();
+            },
+            onTap: () async {
+              await context.push(route);
+              onReturn();
+            },
+          );
+        },
+      );
     }
 
-    final activities = props.activities.where(visible).toList();
-    if (activities.isEmpty) {
-      return _empty('sparkles', l10n.profileEmptyActivity);
+    // Graceful old-server fallback: server returned timeline activities; filter
+    // comment actions (action == 5) and render with compact context upper node.
+    final fallbackReplies = props.activities
+        .where((item) => item.action == 5)
+        .toList();
+    if (fallbackReplies.isEmpty) {
+      return _empty('message-circle', l10n.profileEmptyReplies);
     }
     return SliverList.builder(
-      itemCount: activities.length,
+      itemCount: fallbackReplies.length,
       itemBuilder: (BuildContext context, int index) {
-        final UserActivityPayload activity = activities[index];
-        final String? route = _activityRoute(activity);
-        final action = switch (activity.action) {
-          1 => 'signup',
-          2 => 'post',
-          3 => 'like',
-          4 => 'follow',
-          5 => 'comment',
-          _ => activity.label,
-        };
-        return GfContentRow(
-          author: privateDisplayName(
-            context,
-            props.user.userId,
-            props.user.username,
-            props.user.nickname,
-          ),
-          avatarUrl: resolveApiAssetUrl(props.user.avatarUrl),
-          avatarFrameColors: decorationColors(
-            context,
-            props.user.decoration?.avatarFrame,
-          ),
-          avatarFrameAssetUrl: decorationFrameAssetUrl(
-            props.user.decoration?.avatarFrame,
-          ),
-          avatarFrameScale:
-              props.user.decoration?.avatarFrame?.assetScale ?? 1.25,
-          nicknameColors: decorationColors(
-            context,
-            props.user.decoration?.nicknameStyle,
-          ),
-          contextSymbol: switch (action) {
-            'signup' => 'user-round',
-            'post' => 'square-pen',
-            'like' => 'heart',
-            'follow' => 'user-round-plus',
-            'comment' => 'message-circle',
-            _ => 'sparkles',
-          },
-          contextLabel: switch (action) {
-            'signup' => l10n.profileActionSignup,
-            'post' => l10n.profileActionPost,
-            'like' => l10n.profileActionLike,
-            'follow' => l10n.profileActionFollow,
-            'comment' => l10n.profileActionComment,
-            _ => activity.label,
-          },
-          text: activity.contentPreview,
-          time: timeAgo(activity.createdAt, l10n: l10n),
-          footer:
-              _activityKey(activity) == null ||
-                  activity.liked == null ||
-                  activity.bookmarked == null
-              ? null
-              : Wrap(
-                  alignment: WrapAlignment.start,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    Tooltip(
-                      message: l10n.topicLike,
-                      child: TextButton.icon(
-                        onPressed:
-                            interactionBusy.contains(_activityKey(activity))
-                            ? null
-                            : () => onInteraction(
-                                _activityKey(activity)!,
-                                (
-                                  liked: activity.liked!,
-                                  bookmarked: activity.bookmarked!,
-                                  likeCount: activity.likeCount ?? 0,
-                                ),
-                                false,
-                                !activity.liked!,
-                              ),
-                        icon: GfSymbol(
-                          activity.liked! ? 'heart-filled' : 'heart',
-                          size: 18,
-                          color: activity.liked!
-                              ? GfTheme.colorsOf(context).error
-                              : GfTheme.colorsOf(context).iconMuted,
-                        ),
-                        label: GfText(
-                          formatNumber(activity.likeCount ?? 0),
-                          semanticsLabel: '${activity.likeCount ?? 0}',
-                        ),
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(44, 44),
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          textStyle: const TextStyle(fontSize: 13),
-                          foregroundColor: GfTheme.colorsOf(context).iconMuted,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: activity.bookmarked!
-                          ? l10n.topicBookmarked
-                          : l10n.topicBookmark,
-                      onPressed:
-                          interactionBusy.contains(_activityKey(activity))
-                          ? null
-                          : () => onInteraction(
-                              _activityKey(activity)!,
-                              (
-                                liked: activity.liked!,
-                                bookmarked: activity.bookmarked!,
-                                likeCount: activity.likeCount ?? 0,
-                              ),
-                              true,
-                              !activity.bookmarked!,
-                            ),
-                      icon: GfSymbol(
-                        activity.bookmarked! ? 'bookmark-filled' : 'bookmark',
-                        size: 18,
-                        color: activity.bookmarked!
-                            ? GfTheme.colorsOf(context).primary
-                            : GfTheme.colorsOf(context).iconMuted,
-                      ),
-                    ),
-                  ],
-                ),
+        final activity = fallbackReplies[index];
+        final route = _activityRoute(activity);
+        final key = _activityKey(activity);
+        final known =
+            key != null &&
+            activity.liked != null &&
+            activity.bookmarked != null;
+        final state = (
+          liked: activity.liked ?? false,
+          bookmarked: activity.bookmarked ?? false,
+          likeCount: activity.likeCount ?? 0,
+        );
+        return GfReplyThreadCard(
+          replyAuthorName: replyAuthorName,
+          replyAuthorUsername: user.username,
+          replyAvatarUrl: replyAvatarUrl,
+          replyAvatarFrameColors: replyFrameColors,
+          replyAvatarFrameAssetUrl: replyFrameAssetUrl,
+          replyAvatarFrameScale: replyFrameScale,
+          replyNicknameColors: replyNicknameColors,
+          replyExcerpt: activity.contentPreview,
+          replyTime: timeAgo(activity.createdAt, l10n: l10n),
+          fallbackContextLabel: l10n.profileActionComment,
+          likeCount: activity.likeCount,
+          liked: activity.liked,
+          bookmarked: activity.bookmarked,
+          likeLabel: l10n.topicLike,
+          bookmarkLabel: activity.bookmarked == true
+              ? l10n.topicBookmarked
+              : l10n.topicBookmark,
+          replyActionLabel: l10n.profileReplies,
+          interactionBusy: key != null && interactionBusy.contains(key),
+          onLike: known
+              ? () => onInteraction(key, state, false, !activity.liked!)
+              : null,
+          onBookmark: known
+              ? () => onInteraction(key, state, true, !activity.bookmarked!)
+              : null,
           onTap: route == null
               ? null
               : () async {

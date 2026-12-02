@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:forum_app/src/current_user.dart';
+import 'package:forum_app/src/pages/profile/profile_tabs.dart';
 import 'package:forum_app/src/providers.dart';
 import 'package:forum_app/src/router.dart';
 import 'package:go_router/go_router.dart';
@@ -57,8 +58,11 @@ class _Content extends ContentRepository {
 }
 
 /// A profile tab by the first line of its tooltip (locked tabs add a reason).
-Finder _tab(String label) => find.byWidgetPredicate(
-  (w) => w is Tooltip && w.message?.split('\n').first == label,
+Finder _tab(String label) => find.descendant(
+  of: find.byType(ProfileTabs),
+  matching: find.byWidgetPredicate(
+    (w) => w is Tooltip && w.message?.split('\n').first == label,
+  ),
 );
 
 Future<void> _select(WidgetTester tester, String label) async {
@@ -107,7 +111,11 @@ void main() {
     tester,
   ) async {
     final (router, profiles, content) = await _pump(tester, own: true);
-    // The mixed activity stream has no single management filter.
+    // Default stream is topics, so content management is immediately available.
+    expect(_manage, findsOneWidget);
+
+    // Non-topics streams (e.g. replies) hide the topics management bar.
+    await _select(tester, '回复');
     expect(_manage, findsNothing);
 
     await _select(tester, '内容');

@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:core/core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -246,9 +245,8 @@ class _AnonymousProfilePageState extends ConsumerState<AnonymousProfilePage> {
                     SliverPersistentHeader(
                       pinned: true,
                       delegate: ProfileTabsHeader(
-                        height: math.max(
-                          52,
-                          MediaQuery.textScalerOf(context).scale(16) * 1.4 + 24,
+                        height: ProfileTabs.heightFor(
+                          MediaQuery.textScalerOf(context),
                         ),
                         child: ProfileTabs(
                           tabs: tabs,

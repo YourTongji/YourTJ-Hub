@@ -57,9 +57,9 @@ class ProfileTabsHeader extends SliverPersistentHeaderDelegate {
   final double height;
   final Widget child;
   @override
-  double get minExtent => height;
+  double get minExtent => height + 1;
   @override
-  double get maxExtent => height;
+  double get maxExtent => height + 1;
   @override
   Widget build(
     BuildContext context,
@@ -86,6 +86,9 @@ class ProfileTabs extends StatefulWidget {
     required this.onChanged,
     this.locks = const {},
   });
+
+  static double heightFor(TextScaler textScaler) =>
+      math.max(48.0, textScaler.scale(15) * 1.4 + 20);
 
   final List<TabItemPayload> tabs;
   final int index;
@@ -284,7 +287,7 @@ class _ProfileTabsState extends State<ProfileTabs>
   double _labelWidth(BuildContext context, String label) {
     final style = DefaultTextStyle.of(
       context,
-    ).style.copyWith(fontSize: 16, fontWeight: FontWeight.w600);
+    ).style.copyWith(fontSize: 15, fontWeight: FontWeight.w700);
     final painter = TextPainter(
       text: TextSpan(text: label, style: style),
       maxLines: 1,
@@ -490,9 +493,8 @@ class _ProfileTabsState extends State<ProfileTabs>
           _displayedIndicatorCenterShare = indicatorCenter / rowWidth;
           _displayedIndicatorWidthShare = indicatorWidth / rowWidth;
           final indicatorLeft = indicatorCenter - indicatorWidth / 2;
-          final height = math.max(
-            52.0,
-            MediaQuery.textScalerOf(context).scale(16) * 1.4 + 24,
+          final height = ProfileTabs.heightFor(
+            MediaQuery.textScalerOf(context),
           );
 
           return SingleChildScrollView(
@@ -584,11 +586,11 @@ class _ProfileTabsState extends State<ProfileTabs>
                                                           DefaultTextStyle.of(
                                                             context,
                                                           ).style.copyWith(
-                                                            fontSize: 16,
+                                                            fontSize: 15,
                                                             fontWeight:
-                                                                FontWeight.w600,
+                                                                FontWeight.w700,
                                                             color: colors
-                                                                .baseContent,
+                                                                .textPrimary,
                                                           ),
                                                     ),
                                                   ),
@@ -611,12 +613,12 @@ class _ProfileTabsState extends State<ProfileTabs>
                     left: indicatorLeft,
                     bottom: 0,
                     width: indicatorWidth,
-                    height: 3,
+                    height: 2.5,
                     child: DecoratedBox(
                       key: const ValueKey('profile-tab-indicator'),
                       decoration: BoxDecoration(
                         color: colors.primary,
-                        borderRadius: BorderRadius.circular(3),
+                        borderRadius: BorderRadius.circular(2.5),
                       ),
                     ),
                   ),

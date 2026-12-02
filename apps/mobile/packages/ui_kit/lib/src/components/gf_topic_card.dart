@@ -208,10 +208,10 @@ class _GfTopicCardState extends State<GfTopicCard> {
   /// content must not compete for them.
   Widget _excerpt(GfColors colors, {required bool hasMedia}) {
     final TextStyle style = TextStyle(
-      color: colors.textPrimary.withValues(alpha: colors.isDark ? 0.76 : 0.72),
-      fontSize: 14.5,
+      color: colors.textPrimary.withValues(alpha: colors.isDark ? 0.78 : 0.74),
+      fontSize: 14,
       fontWeight: FontWeight.w400,
-      height: 1.48,
+      height: 1.4,
     );
     final int maxLines = hasMedia ? 2 : 3;
     final InlineSpan? span = widget.descriptionSpan;
@@ -257,13 +257,13 @@ class _GfTopicCardState extends State<GfTopicCard> {
         widget.titleSpan != null || widget.title.isNotEmpty;
     final TextStyle titleStyle = TextStyle(
       color: colors.textPrimary,
-      fontSize: 16.5,
+      fontSize: 15.5,
       fontWeight: FontWeight.w600,
-      height: 1.38,
+      height: 1.32,
       letterSpacing: -0.2,
     );
 
-    Widget photo(int index, {double? width, double height = 112}) => Semantics(
+    Widget photo(int index, {double? width, double height = 100}) => Semantics(
       button: true,
       label:
           widget.imageSemanticLabelBuilder?.call(index + 1, allImages.length) ??
@@ -294,7 +294,6 @@ class _GfTopicCardState extends State<GfTopicCard> {
           pinned: widget.pinned,
           onAuthorTap: widget.onAuthorTap,
         ),
-        const SizedBox(height: 4),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -334,7 +333,7 @@ class _GfTopicCardState extends State<GfTopicCard> {
                           Container(
                             width: 8,
                             height: 8,
-                            margin: const EdgeInsets.only(top: 7),
+                            margin: const EdgeInsets.only(top: 6),
                             decoration: BoxDecoration(
                               color: colors.primary,
                               shape: BoxShape.circle,
@@ -345,20 +344,20 @@ class _GfTopicCardState extends State<GfTopicCard> {
                     ),
                   if (widget.description.isNotEmpty ||
                       widget.descriptionSpan != null) ...<Widget>[
-                    if (hasTitle) const SizedBox(height: 5),
+                    if (hasTitle) const SizedBox(height: 3),
                     _excerpt(colors, hasMedia: images.isNotEmpty),
                   ],
                 ],
               ),
             ),
             if (singlePortrait) ...<Widget>[
-              const SizedBox(width: 12),
-              photo(0, width: 88, height: 104),
+              const SizedBox(width: 10),
+              photo(0, width: 80, height: 96),
             ],
           ],
         ),
         if (images.isNotEmpty && !singlePortrait) ...<Widget>[
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           LayoutBuilder(
             builder: (context, constraints) {
               if (images.length == 1) {
@@ -367,12 +366,12 @@ class _GfTopicCardState extends State<GfTopicCard> {
                   0,
                   width: constraints.maxWidth,
                   height: (constraints.maxWidth / clampedRatio).clamp(
-                    150.0,
-                    220.0,
+                    136.0,
+                    196.0,
                   ),
                 );
               }
-              final double tileHeight = images.length == 2 ? 140.0 : 112.0;
+              final double tileHeight = images.length == 2 ? 128.0 : 100.0;
               return Row(
                 children: [
                   for (int i = 0; i < images.length; i++) ...[
@@ -400,7 +399,6 @@ class _GfTopicCardState extends State<GfTopicCard> {
             },
           ),
         ],
-        const SizedBox(height: 8),
       ],
     );
 
@@ -444,37 +442,41 @@ class _GfTopicCardState extends State<GfTopicCard> {
     final Widget byline = Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(
-          button: (widget.onAvatarTap ?? widget.onAuthorTap) != null,
-          label: widget.authorName,
-          child: InkWell(
-            onTap: widget.onAvatarTap ?? widget.onAuthorTap,
-            borderRadius: BorderRadius.circular(GfRadius.full),
-            child: SizedBox(
-              width: 44,
-              height: 44,
-              child: Center(
-                child: GfAvatar(
-                  frameColors: widget.avatarFrameColors,
-                  frameAssetUrl: widget.avatarFrameAssetUrl,
-                  frameScale: widget.avatarFrameScale,
-                  src: widget.authorAvatarUrl,
-                  size: 38,
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Semantics(
+            button: (widget.onAvatarTap ?? widget.onAuthorTap) != null,
+            label: widget.authorName,
+            child: InkWell(
+              onTap: widget.onAvatarTap ?? widget.onAuthorTap,
+              borderRadius: BorderRadius.circular(GfRadius.full),
+              child: SizedBox(
+                width: 44,
+                height: 44,
+                child: Center(
+                  child: GfAvatar(
+                    frameColors: widget.avatarFrameColors,
+                    frameAssetUrl: widget.avatarFrameAssetUrl,
+                    frameScale: widget.avatarFrameScale,
+                    src: widget.authorAvatarUrl,
+                    size: 40,
+                  ),
                 ),
               ),
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
         Expanded(child: textContent),
       ],
     );
     final Widget footerLine = Padding(
-      padding: const EdgeInsetsDirectional.only(start: 52),
+      padding: const EdgeInsetsDirectional.only(start: 50),
       child: footer,
     );
     return GfCard(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.fromLTRB(12, 0, 14, 0),
+      dividerInset: 0,
       onTap: widget.onTap,
       child: feedContext == null
           ? Column(
@@ -533,10 +535,10 @@ class _FeedReasonState extends State<_FeedReason>
     with SingleTickerProviderStateMixin {
   static const double _seal = 28;
   static const double _gap = 6;
-  // The like control's padded tap target sets the footer line's height.
-  static const double _line = kMinInteractiveDimension;
-  // The avatar's 38px disc sits centered in a 44px box, ending at y = 41.
-  static const double _trailTop = 41 + _gap;
+  // The like control's shrink-wrapped 44px tap target sets the footer height.
+  static const double _line = GfControl.touch;
+  // The avatar's 40px disc sits centered in a 44px box offset by 8px, ending at y = 50.
+  static const double _trailTop = 50 + _gap;
   static const double _trailBottom = (_line + _seal) / 2 + _gap;
   static const Duration _hold = Duration(seconds: 2);
 
@@ -625,6 +627,7 @@ class _FeedReasonState extends State<_FeedReason>
               child: AnimatedBuilder(
                 animation: _progress,
                 builder: (context, child) => Container(
+                  key: const Key('gf-topic-card-reason-seal'),
                   width: _seal,
                   height: _seal,
                   alignment: Alignment.center,
@@ -741,23 +744,30 @@ class _LikeAction extends StatelessWidget {
     return GfActionFeedback(
       active: liked,
       onPressed: onPressed,
-      child: GfSymbol(liked ? 'heart-filled' : 'heart', size: 18, color: color),
+      child: GfSymbol(
+        liked ? 'heart-filled' : 'heart',
+        size: GfIconSize.sm,
+        color: color,
+      ),
       builder: (activate, visual) => IconButton(
         tooltip: tooltip,
         onPressed: activate,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        style: const ButtonStyle(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
         icon: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             visual,
-            const SizedBox(width: 5),
+            const SizedBox(width: 4),
             GfText(
               '$count',
               style: TextStyle(
                 color: color,
-                fontSize: 12.5,
-                height: 18 / 12.5,
+                fontSize: 12,
+                height: 16 / 12,
                 fontFeatures: const <FontFeature>[
                   FontFeature.tabularFigures(),
                 ],
@@ -790,7 +800,7 @@ class _BookmarkAction extends StatelessWidget {
     onPressed: onPressed,
     child: GfSymbol(
       bookmarked ? 'bookmark-filled' : 'bookmark',
-      size: 18,
+      size: GfIconSize.sm,
       color: bookmarked ? activeColor : inactiveColor,
     ),
     builder: (activate, visual) => SizedBox(
@@ -802,6 +812,9 @@ class _BookmarkAction extends StatelessWidget {
         icon: visual,
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+        style: const ButtonStyle(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
       ),
     ),
   );
@@ -828,13 +841,21 @@ class _AuthorMeta extends StatelessWidget {
   final bool pinned;
   final VoidCallback? onAuthorTap;
 
+  // Bottom-biases the visual author line inside the 44px hit band so it shares
+  // the 40px avatar's vertical center (y = 30) and sits ~4.5px above the title.
+  static const double _slotY = 0.64;
+  static const AlignmentDirectional _slotAlignment = AlignmentDirectional(
+    -1,
+    _slotY,
+  );
+
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
     Widget metadataSlot(Widget child) => ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 44),
       child: Align(
-        alignment: Alignment.centerLeft,
+        alignment: _slotAlignment,
         widthFactor: 1,
         heightFactor: 1,
         child: child,
@@ -843,7 +864,7 @@ class _AuthorMeta extends StatelessWidget {
     final dateStyle = DefaultTextStyle.of(context).style.copyWith(
       color: colors.textSecondary,
       fontSize: 12.5,
-      height: 18 / 12.5,
+      height: 19 / 12.5,
     );
     final markers = <Widget>[
       for (final category in categories)
@@ -852,34 +873,38 @@ class _AuthorMeta extends StatelessWidget {
             label: category.name,
             color: category.color,
             onTap: category.onTap,
+            compact: true,
+            tapTargetAlignment: const Alignment(0, _slotY),
           ),
         ),
       if (hot)
-        Container(
-          height: 20,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(
-            color: colors.toneSoft(GfTone.warning),
-            borderRadius: BorderRadius.circular(GfRadius.full),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              GfSymbol(
-                'sparkles',
-                size: 12,
-                color: colors.toneOnSoft(GfTone.warning),
-              ),
-              const SizedBox(width: 3),
-              GfText(
-                'hot',
-                style: TextStyle(
+        metadataSlot(
+          Container(
+            height: 20,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              color: colors.toneSoft(GfTone.warning),
+              borderRadius: BorderRadius.circular(GfRadius.full),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                GfSymbol(
+                  'sparkles',
+                  size: 12,
                   color: colors.toneOnSoft(GfTone.warning),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
                 ),
-              ),
-            ],
+                const SizedBox(width: 3),
+                GfText(
+                  'hot',
+                  style: TextStyle(
+                    color: colors.toneOnSoft(GfTone.warning),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
     ];
@@ -942,7 +967,7 @@ class _AuthorMeta extends StatelessWidget {
                           minHeight: 44,
                         ),
                         child: Align(
-                          alignment: Alignment.centerLeft,
+                          alignment: _slotAlignment,
                           widthFactor: 1,
                           heightFactor: 1,
                           child: GfDecoratedName(
@@ -952,9 +977,9 @@ class _AuthorMeta extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: GfTheme.typographyOf(context).bodyStrong
                                 .copyWith(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                  height: 20 / 15,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  height: 19 / 14.5,
                                   color: colors.textPrimary,
                                 ),
                           ),
@@ -1004,11 +1029,15 @@ class _AuthorMeta extends StatelessWidget {
           ),
         ),
         if (pinned)
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Semantics(
-              label: 'pinned',
-              child: GfSymbol('pin-filled', size: 16, color: colors.error),
+          metadataSlot(
+            SizedBox(
+              height: 20,
+              child: Center(
+                child: Semantics(
+                  label: 'pinned',
+                  child: GfSymbol('pin-filled', size: 15, color: colors.error),
+                ),
+              ),
             ),
           ),
       ],
@@ -1166,18 +1195,18 @@ class _Metric extends StatelessWidget {
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          GfSymbol(icon, size: 18, color: color ?? colors.textSecondary),
-          const SizedBox(width: 5),
+          GfSymbol(icon, size: GfIconSize.sm, color: color ?? colors.textSecondary),
+          const SizedBox(width: 4),
           GfText(
             value,
             style: TextStyle(
               color: color ?? colors.textSecondary,
-              fontSize: 12.5,
-              height: 18 / 12.5,
+              fontSize: 12,
+              height: 16 / 12,
               fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
             ),
           ),
