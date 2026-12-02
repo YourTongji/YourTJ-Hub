@@ -352,11 +352,25 @@ async function markAllRead() {
   if (!hasUnread.value || markingAllRead.value) return
 
   const request = unreadStatus.captureNotificationRequest()
+  const generation = categoryGeneration
+  const snapshotRevision = listRevision
   markingAllRead.value = true
   actionError.value = ''
   try {
     await markAllNotificationsRead()
     if (!unreadStatus.isCurrentNotificationOwner(request)) return
+    unreadStatus.clearNotifications(request)
+    if (generation !== categoryGeneration || snapshotRevision !== listRevision) {
+      // A newer list might include notifications received after the server marked all read.
+      // Invalidate outstanding list requests and reconcile the current view instead of clearing it.
+      categoryGeneration++
+      for (const list of Object.values(lists)) {
+        list.loaded = false
+        list.loading = false
+      }
+      void loadNotifications(activeFilter.value, true)
+      return
+    }
     lists.all.items = lists.all.items.map((item) => ({ ...item, isRead: true }))
     lists.unread.items = []
     lists.unread.nextCursor = 0
@@ -364,7 +378,6 @@ async function markAllRead() {
     lists.unread.loaded = true
     lists.unread.firstPageError = undefined
     unreadCount.value = 0
-    unreadStatus.clearNotifications(request)
   } catch (error) {
     if (!unreadStatus.isCurrentNotificationOwner(request)) return
     actionError.value = error instanceof Error ? error.message : t('notifications.markAllReadFailed')

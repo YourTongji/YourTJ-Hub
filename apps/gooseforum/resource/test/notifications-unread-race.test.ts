@@ -416,3 +416,54 @@ test('a failed optimistic read restores only the decrement actually applied to a
   expect(wrapper!.find('[data-unread-summary]').exists()).toBe(false)
   expectCount(0)
 })
+
+test('mark-all reconciles notifications that arrived after the server applied it', async () => {
+  const mark = deferred<boolean>()
+  const postCommitList = deferred<ReturnType<typeof payload>>()
+  const freshItem = { ...item, id: 42, topic: { ...item.topic!, title: 'New after mark all' } }
+  const fresh = { ...payload(1), items: [freshItem] }
+  api.markAllNotificationsRead.mockReturnValueOnce(mark.promise)
+  api.fetchNotifications.mockReturnValueOnce(postCommitList.promise).mockResolvedValueOnce(fresh)
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(1)))
+
+  await mountPage(3, [item], 'unread')
+  await click('Mark all read')
+  await click('Mentions')
+  postCommitList.resolve(fresh)
+  await flushPromises()
+  expectCount(1)
+  expect(wrapper!.text()).toContain('New after mark all')
+
+  mark.resolve(true)
+  await flushPromises()
+  expectCount(1)
+  expect(wrapper!.get('[data-unread-summary]').text()).toBe('1 unread')
+  expect(wrapper!.text()).toContain('New after mark all')
+  expect(api.fetchNotifications).toHaveBeenCalledTimes(2)
+  expect(api.fetchNotifications).toHaveBeenLastCalledWith('unread', 0, 20, 'mentions')
+})
+
+test('mark-all waits out an old badge poll before fetching fresh notifications', async () => {
+  const mark = deferred<boolean>()
+  const oldPoll = deferred<ReturnType<typeof response>>()
+  const newPoll = deferred<ReturnType<typeof response>>()
+  const fetchMock = vi.fn().mockReturnValueOnce(oldPoll.promise).mockReturnValueOnce(newPoll.promise)
+  api.markAllNotificationsRead.mockReturnValueOnce(mark.promise)
+  vi.stubGlobal('fetch', fetchMock)
+  await mountPage()
+  const refresh = status.refresh(true)
+  await click('Mark all read')
+  mark.resolve(true)
+  await flushPromises()
+  expectCount(0)
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+
+  oldPoll.resolve(response(3))
+  await refresh
+  await flushPromises()
+  expectCount(0)
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  newPoll.resolve(response(1))
+  await flushPromises()
+  expectCount(1)
+})
