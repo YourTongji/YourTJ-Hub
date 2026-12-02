@@ -519,6 +519,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get profileEmptyTopics => '暂无主题';
 
   @override
+  String get profileEmptyReplies => '暂无回复';
+
+  @override
   String get profileEmptyLikes => '暂无点赞';
 
   @override

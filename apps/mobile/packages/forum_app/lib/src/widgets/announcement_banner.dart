@@ -153,10 +153,10 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
     final l10n = AppLocalizations.of(context);
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 3),
       decoration: BoxDecoration(
         color: colors.surfaceTonal,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -197,9 +197,9 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
     return InkWell(
       key: const Key('announcement-collapsed-tap'),
       onTap: () => _setCollapsed(false),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         child: Row(
           children: [
             ExcludeSemantics(

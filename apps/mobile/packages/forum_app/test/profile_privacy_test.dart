@@ -30,7 +30,7 @@ GfApiClient _client() => GfApiClient(
   baseUrl: 'http://fake.local',
 );
 
-const _activityRow = '发布了话题 移动端测试话题';
+const _replyRow = '这是一条回复内容';
 
 class _Profile extends PageRepository {
   _Profile({required this.own, this.visibility}) : super(_client());
@@ -43,6 +43,29 @@ class _Profile extends PageRepository {
     fetches++;
     final json = own ? userProfilePayloadJson() : peerProfilePayloadJson();
     final props = json['props'] as Map<String, dynamic>;
+    props['activityTab'] = 'replies';
+    props['replies'] = [
+      {
+        'id': 501,
+        'topicId': 100,
+        'postNo': 2,
+        'url': '/p/post/100/2#post-501',
+        'excerpt': _replyRow,
+        'createdAt': '2025-01-15T09:30:00+08:00',
+        'topicTitle': '移动端测试话题',
+        'parentAuthor': {
+          'id': 2,
+          'username': 'bob',
+          'nickname': 'Bob',
+          'avatarUrl': '',
+        },
+        'parentExcerpt': '原帖内容',
+        'parentCreatedAt': '2025-01-15T08:30:00+08:00',
+        'parentPostNo': 1,
+        'topicReplyCount': 3,
+        'topicViewCount': 20,
+      },
+    ];
     if (visibility != null) props['visibility'] = visibility;
     return parsePayload(json);
   }
@@ -134,7 +157,7 @@ Future<void> _profile(
       pageRepositoryProvider.overrideWithValue(
         _Profile(own: own, visibility: visibility),
       ),
-    ], ProfilePage(userId: own ? 1 : 2)),
+    ], ProfilePage(userId: own ? 1 : 2, initialStream: 'replies')),
   );
   await tester.pumpAndSettle();
 }
@@ -185,9 +208,9 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('profile-section-sign-in')), findsOne);
-      expect(find.text(_activityRow), findsNothing);
+      expect(find.text(_replyRow), findsNothing);
       // The tab is marked before it is opened; other tabs stay plain.
-      expect(find.byKey(const ValueKey('profile-tab-lock-timeline')), findsOne);
+      expect(find.byKey(const ValueKey('profile-tab-lock-replies')), findsOne);
       expect(
         find.byKey(const ValueKey('profile-tab-lock-topics')),
         findsNothing,
@@ -240,7 +263,7 @@ void main() {
         find.byKey(const ValueKey('profile-section-sign-in')),
         findsNothing,
       );
-      expect(find.text(_activityRow), findsNothing);
+      expect(find.text(_replyRow), findsNothing);
     });
 
     testWidgets('following reveals a followers-only section in place', (
@@ -261,7 +284,7 @@ void main() {
           ),
           pageRepositoryProvider.overrideWithValue(profile),
           topicRepositoryProvider.overrideWithValue(follows),
-        ], const ProfilePage(userId: 2)),
+        ], const ProfilePage(userId: 2, initialStream: 'replies')),
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('profile-section-hidden')), findsOne);
@@ -277,9 +300,9 @@ void main() {
         find.byKey(const ValueKey('profile-section-hidden')),
         findsNothing,
       );
-      expect(find.text(_activityRow), findsOneWidget);
+      expect(find.text(_replyRow), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('profile-tab-lock-timeline')),
+        find.byKey(const ValueKey('profile-tab-lock-replies')),
         findsNothing,
       );
     });
@@ -294,18 +317,18 @@ void main() {
         signedIn: true,
         visibility: _visibility({'visible': true, 'audience': 'self'}),
       );
-      expect(find.text(_activityRow), findsOneWidget);
+      expect(find.text(_replyRow), findsOneWidget);
       expect(
         find.byKey(const ValueKey('profile-section-hidden')),
         findsNothing,
       );
       // No banner above the list: the audience lives on the tab.
       expect(find.text('Only you can see this.'), findsNothing);
-      final lock = find.byKey(const ValueKey('profile-tab-lock-timeline'));
+      final lock = find.byKey(const ValueKey('profile-tab-lock-replies'));
       expect(lock, findsOne);
       expect(
         find.bySemanticsLabel(RegExp(r'\nOnly you can see this\.$')),
-        findsNWidgets(2), // activity and the always-private bookmarks
+        findsNWidgets(2), // replies and the always-private bookmarks
       );
 
       await tester.longPress(lock);
@@ -326,7 +349,7 @@ void main() {
         visibility: _visibility({'visible': true, 'audience': 'everyone'}),
       );
       expect(
-        find.byKey(const ValueKey('profile-tab-lock-timeline')),
+        find.byKey(const ValueKey('profile-tab-lock-replies')),
         findsNothing,
       );
     });
@@ -335,9 +358,9 @@ void main() {
       tester,
     ) async {
       await _profile(tester, own: true, signedIn: true);
-      expect(find.text(_activityRow), findsOneWidget);
+      expect(find.text(_replyRow), findsOneWidget);
       expect(
-        find.byKey(const ValueKey('profile-tab-lock-timeline')),
+        find.byKey(const ValueKey('profile-tab-lock-replies')),
         findsNothing,
       );
       // Bookmarks were always owner-only, so they stay marked either way.

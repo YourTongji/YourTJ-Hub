@@ -100,7 +100,14 @@ class GfProfileSkeleton extends StatelessWidget {
                         padding: GfUserCardHeader.actionPadding,
                         child: Align(
                           alignment: Alignment.topRight,
-                          child: GfSkeleton(width: 104, height: 44, radius: 22),
+                          child: Padding(
+                            padding: EdgeInsets.only(top: 6),
+                            child: GfSkeleton(
+                              width: 96,
+                              height: 36,
+                              radius: 18,
+                            ),
+                          ),
                         ),
                       ),
                     ),
@@ -108,15 +115,19 @@ class GfProfileSkeleton extends StatelessWidget {
                 ),
                 Positioned(
                   left: 16,
-                  top: coverHeight - 48,
+                  top: coverHeight - GfUserCardHeader.avatarOverlap,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: GfTheme.colorsOf(context).base100,
+                      color: GfTheme.colorsOf(context).canvas,
                     ),
                     child: const Padding(
-                      padding: EdgeInsets.all(4),
-                      child: GfSkeleton(width: 88, height: 88, radius: 999),
+                      padding: EdgeInsets.all(GfUserCardHeader.avatarRing),
+                      child: GfSkeleton(
+                        width: GfUserCardHeader.avatarSize,
+                        height: GfUserCardHeader.avatarSize,
+                        radius: 999,
+                      ),
                     ),
                   ),
                 ),
@@ -129,37 +140,37 @@ class GfProfileSkeleton extends StatelessWidget {
                 children: [
                   GfSkeleton(
                     width: 132,
-                    height: scaler.scale(22) * 1.2,
+                    height: scaler.scale(21) * 1.24,
                     radius: 6,
                   ),
                   const SizedBox(height: 2),
                   GfSkeleton(
                     width: 88,
-                    height: scaler.scale(16) * 1.2,
+                    height: scaler.scale(14) * 1.35,
                     radius: 5,
                   ),
                   const SizedBox(height: 8),
-                  GfSkeleton(height: scaler.scale(16) * 1.4, radius: 5),
+                  GfSkeleton(height: scaler.scale(15) * 1.4, radius: 5),
                   const SizedBox(height: 6),
                   FractionallySizedBox(
                     widthFactor: .62,
                     child: GfSkeleton(
-                      height: scaler.scale(16) * 1.4,
+                      height: scaler.scale(15) * 1.4,
                       radius: 5,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   Wrap(
-                    spacing: 20,
+                    spacing: 14,
                     children: [
-                      for (final width in [48.0, 48.0, 40.0, 40.0, 40.0])
+                      for (final width in [64.0, 64.0, 56.0])
                         SizedBox(
-                          height: 48,
+                          height: 44,
                           child: Center(
                             widthFactor: 1,
                             child: GfSkeleton(
                               width: width,
-                              height: 16,
+                              height: 15,
                               radius: 5,
                             ),
                           ),
@@ -210,7 +221,7 @@ class _ProfileTabsSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-    height: math.max(52, MediaQuery.textScalerOf(context).scale(16) * 1.4 + 24),
+    height: math.max(48, MediaQuery.textScalerOf(context).scale(15) * 1.4 + 20),
     child: Row(
       children: [
         for (var index = 0; index < count; index++)

@@ -536,6 +536,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileEmptyTopics => 'No topics yet';
 
   @override
+  String get profileEmptyReplies => 'No replies yet';
+
+  @override
   String get profileEmptyLikes => 'No likes yet';
 
   @override

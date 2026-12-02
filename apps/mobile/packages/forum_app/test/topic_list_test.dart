@@ -767,9 +767,12 @@ void main() {
       'newreply': 'message-circle',
       'recent': 'clock',
     };
-    Finder seal(String glyph) => find.byWidgetPredicate(
-      (widget) =>
-          widget is GfSymbol && widget.name == glyph && widget.size == 16,
+    Finder seal(String glyph) => find.descendant(
+      of: find.byKey(const Key('gf-topic-card-reason-seal')),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is GfSymbol && widget.name == glyph && widget.size == 16,
+      ),
     );
     Future<void> pump(String? reason) async {
       await tester.pumpWidget(

@@ -13,6 +13,7 @@ class GfChip extends StatelessWidget {
     required this.color,
     this.onTap,
     this.tapTargetAlignment = Alignment.center,
+    this.compact = false,
   });
 
   final String label;
@@ -24,6 +25,10 @@ class GfChip extends StatelessWidget {
 
   /// Positions the visible chip within its unchanged accessible tap target.
   final Alignment tapTargetAlignment;
+
+  /// Uses a tighter 20px visual height for high-density metadata rows while
+  /// keeping the 44px accessible touch target intact.
+  final bool compact;
 
   static const _fontSize = 11.5;
   static const _lineHeight = 1.25;
@@ -42,9 +47,9 @@ class GfChip extends StatelessWidget {
     final GfColors colors = GfTheme.colorsOf(context);
 
     final Widget chip = Container(
-      constraints: const BoxConstraints(minHeight: 24),
-      padding: const EdgeInsets.symmetric(
-        horizontal: GfSpace.sm + 1,
+      constraints: BoxConstraints(minHeight: compact ? 20 : 24),
+      padding: EdgeInsets.symmetric(
+        horizontal: compact ? GfSpace.sm - 1 : GfSpace.sm + 1,
         vertical: _verticalPadding,
       ),
       decoration: BoxDecoration(
@@ -55,11 +60,11 @@ class GfChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Container(
-            width: 6,
-            height: 6,
+            width: compact ? 5.5 : 6,
+            height: compact ? 5.5 : 6,
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-          const SizedBox(width: GfSpace.xs + 1),
+          SizedBox(width: compact ? GfSpace.xs : GfSpace.xs + 1),
           Flexible(
             child: GfText(
               label,

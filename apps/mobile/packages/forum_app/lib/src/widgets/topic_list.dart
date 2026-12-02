@@ -144,8 +144,8 @@ class GfTopicList extends ConsumerWidget {
               key: const ValueKey('pinned-topic-strip'),
               stickerUrlByName: stickerUrlByName,
               topics: pinned,
-              // Under a header (the announcement strip) keep one 6-pixel gap.
-              topMargin: header == null ? 6 : 0,
+              // Under a header (the announcement strip) keep one tight gap.
+              topMargin: header == null ? 4 : 0,
               onReturn: onReturnFromTopic,
             );
           }
@@ -377,9 +377,9 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
         onTap: single
             ? () => _openTopic(context, topics.first, widget.onReturn)
             : () => setState(() => _expanded = !_expanded),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           child: Row(
             children: <Widget>[
               lead,
@@ -435,7 +435,7 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
         onTap: () => _openTopic(context, topic, widget.onReturn),
         child: Padding(
           // The author's avatar sits under the pin icon; titles align cleanly.
-          padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 12, 8),
+          padding: const EdgeInsetsDirectional.fromSTEB(10, 7, 10, 7),
           child: Row(
             children: <Widget>[
               ExcludeSemantics(
@@ -489,10 +489,10 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
     );
 
     return Container(
-      margin: EdgeInsets.fromLTRB(16, widget.topMargin, 16, 4),
+      margin: EdgeInsets.fromLTRB(12, widget.topMargin, 12, 3),
       decoration: BoxDecoration(
         color: colors.surfaceTonal,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -506,9 +506,9 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
             children: <Widget>[
               line,
               if (expanded) ...<Widget>[
-                GfDivider(inset: 12, color: colors.separator),
+                GfDivider(inset: 10, color: colors.separator),
                 for (final TopicPayload topic in topics) titleRow(topic),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
               ],
             ],
           ),

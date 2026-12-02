@@ -1056,6 +1056,12 @@ abstract class AppLocalizations {
   /// **'No topics yet'**
   String get profileEmptyTopics;
 
+  /// No description provided for @profileEmptyReplies.
+  ///
+  /// In en, this message translates to:
+  /// **'No replies yet'**
+  String get profileEmptyReplies;
+
   /// No description provided for @profileEmptyLikes.
   ///
   /// In en, this message translates to:

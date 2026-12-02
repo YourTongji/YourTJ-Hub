@@ -488,6 +488,31 @@ func GetActiveByUserPage(userId uint64, cursorID uint64, limit int) (entities []
 	return
 }
 
+// GetPublicRepliesByUserBeforeID returns cursor-paginated public, non-anonymous
+// replies authored by userId in public active topics (newest id first).
+// Callers typically request pageSize+1 rows to compute hasNext.
+func GetPublicRepliesByUserBeforeID(userId uint64, cursorID uint64, limit int) (entities []*Entity, err error) {
+	if limit <= 0 {
+		return []*Entity{}, nil
+	}
+	b := builder().
+		Where(queryopt.Eq("user_id", userId)).
+		Where(queryopt.Gt("post_no", 1)).
+		Where(queryopt.Eq("process_status", ProcessStatusNormal)).
+		Where(queryopt.Eq("visibility_status", VisibilityActive)).
+		Where("deleted_at IS NULL").
+		Where("persona_uid = ''").
+		Where("is_anonymous = ?", false).
+		Where("topic_id IN (SELECT id FROM topics WHERE status = 1 AND process_status = 0 AND visibility_status = ? AND deleted_at IS NULL)", VisibilityActive)
+	if cursorID != 0 {
+		b = b.Where(queryopt.Lt("id", cursorID))
+	}
+	err = b.Order(queryopt.Desc("id")).
+		Limit(limit).
+		Find(&entities).Error
+	return
+}
+
 // RestoreCascadeDeletedByTopicID restores only user-deleted rows changed by
 // the current topic deletion operation. Moderator removals and independently
 // deleted replies remain untouched.

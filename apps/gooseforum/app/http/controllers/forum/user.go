@@ -17,6 +17,7 @@ const (
 
 	userProfileActivityTimeline  = "timeline"
 	userProfileActivityTopics    = "topics"
+	userProfileActivityReplies   = "replies"
 	userProfileActivityLikes     = "likes"
 	userProfileActivityBookmarks = "bookmarks"
 	userProfileActivityFollowing = "following"
@@ -78,7 +79,7 @@ func isUserConnectionSection(section string) bool {
 
 func resolveUserProfileActivitySection(raw string) string {
 	switch raw {
-	case userProfileActivityTopics, userProfileActivityLikes, userProfileActivityBookmarks, userProfileActivityFollowing, userProfileActivityFollowers:
+	case userProfileActivityTopics, userProfileActivityReplies, userProfileActivityLikes, userProfileActivityBookmarks, userProfileActivityFollowing, userProfileActivityFollowers:
 		return raw
 	default:
 		return userProfileActivityTimeline

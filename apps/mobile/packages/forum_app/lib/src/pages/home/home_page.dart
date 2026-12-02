@@ -30,7 +30,7 @@ import '../../offline/drift_cache.dart';
 import '../../startup_metrics.dart';
 
 double _categoryRailHeight(BuildContext context) =>
-    math.max(48, MediaQuery.textScalerOf(context).scale(13.5) * 1.35 + 16);
+    math.max(48, MediaQuery.textScalerOf(context).scale(13) * 1.3 + 16);
 
 List<TabItemPayload> _homeSortTabs(
   HomeProps? props,
@@ -494,7 +494,7 @@ class _HomePageState extends ConsumerState<HomePage>
         ?GfAvatar.imageProviderFor(
           url,
           context: context,
-          size: 38,
+          size: 40,
           devicePixelRatio: devicePixelRatio,
         ),
     ];
@@ -1353,11 +1353,11 @@ class _CategoryRailState extends State<_CategoryRail> {
           key: const ValueKey('home-category-rail'),
           controller: _controller,
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Row(
             children: [
               for (var index = 0; index < items.length; index++) ...[
-                if (index > 0) const SizedBox(width: 8),
+                if (index > 0) const SizedBox(width: 6),
                 KeyedSubtree(
                   key: _itemKeys.putIfAbsent(items[index]?.id, GlobalKey.new),
                   child: _CategoryPill(
@@ -1403,8 +1403,8 @@ class _CategoryPill extends StatelessWidget {
         ? Duration.zero
         : GfMotion.content;
     final pillHeight = math.max(
-      32.0,
-      MediaQuery.textScalerOf(context).scale(13.5) * 1.35 + 12,
+      28.0,
+      MediaQuery.textScalerOf(context).scale(13) * 1.3 + 10,
     );
     return Semantics(
       button: true,
@@ -1421,7 +1421,7 @@ class _CategoryPill extends StatelessWidget {
                 duration: duration,
                 curve: GfMotion.enterCurve,
                 height: pillHeight,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
                 decoration: BoxDecoration(
                   color: selected ? colors.primarySoft : colors.surfaceTonal,
                   borderRadius: BorderRadius.circular(GfRadius.full),
@@ -1430,23 +1430,23 @@ class _CategoryPill extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (selected)
-                      GfSymbol('check', size: 13, color: colors.primary)
+                      GfSymbol('check', size: 12.5, color: colors.primary)
                     else
                       Container(
-                        width: 6.5,
-                        height: 6.5,
+                        width: 6,
+                        height: 6,
                         decoration: BoxDecoration(
                           color: color,
                           shape: BoxShape.circle,
                         ),
                       ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 5),
                     GfText(
                       label,
                       softWrap: false,
                       style: TextStyle(
-                        fontSize: 13.5,
-                        height: 1.35,
+                        fontSize: 13,
+                        height: 1.3,
                         fontWeight: selected
                             ? FontWeight.w600
                             : FontWeight.w500,

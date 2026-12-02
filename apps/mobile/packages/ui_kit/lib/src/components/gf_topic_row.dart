@@ -137,16 +137,16 @@ class GfTopicRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        constraints: BoxConstraints(minHeight: home ? 88 : 44),
+        constraints: BoxConstraints(minHeight: home ? 76 : 44),
         color: colors.canvas,
         child: Stack(
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(
-                16,
-                10,
-                16,
-                categories.isEmpty ? 10 : 2,
+                14,
+                8,
+                14,
+                categories.isEmpty ? 8 : 2,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -154,7 +154,7 @@ class GfTopicRow extends StatelessWidget {
                 children: [
                   if (feedContext case final feedContext?)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
+                      padding: const EdgeInsets.only(bottom: 3),
                       child: Row(
                         children: [
                           feedContext.mark(context, size: 14),
@@ -229,7 +229,7 @@ class GfTopicRow extends StatelessWidget {
                     ),
                   if (description.isNotEmpty || descriptionSpan != null)
                     Padding(
-                      padding: EdgeInsets.only(top: hasTitle ? 4 : 0),
+                      padding: EdgeInsets.only(top: hasTitle ? 3 : 0),
                       // Sticker spans carry their own tappable image; the row
                       // owns taps and long presses, so the excerpt must not
                       // compete for them.
@@ -250,7 +250,7 @@ class GfTopicRow extends StatelessWidget {
                             ),
                     ),
                   Padding(
-                    padding: EdgeInsets.only(top: categories.isEmpty ? 6 : 2),
+                    padding: EdgeInsets.only(top: categories.isEmpty ? 4 : 0),
                     child: _metadata(context),
                   ),
                 ],
@@ -258,8 +258,8 @@ class GfTopicRow extends StatelessWidget {
             ),
             if (showDivider)
               PositionedDirectional(
-                start: 16,
-                end: 16,
+                start: 0,
+                end: 0,
                 bottom: 0,
                 child: IgnorePointer(
                   child: Container(

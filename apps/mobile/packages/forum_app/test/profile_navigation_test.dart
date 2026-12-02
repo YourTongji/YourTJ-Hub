@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:forum_app/src/current_user.dart';
 import 'package:forum_app/src/pages/profile/profile_page.dart';
+import 'package:forum_app/src/pages/profile/profile_tabs.dart';
 import 'package:forum_app/src/private_notes.dart';
 import 'package:forum_app/src/providers.dart';
 import 'package:forum_app/src/router.dart';
@@ -48,6 +49,17 @@ class _Profiles extends PageRepository {
   PagePayload response(String path) {
     final json = userProfilePayloadJson();
     final props = json['props'] as Map<String, dynamic>;
+    final home = homePayloadJson()['props'] as Map<String, dynamic>;
+    final baseTopic = (home['topics'] as List).first as Map<String, dynamic>;
+    props['topics'] = List.generate(
+      40,
+      (i) => {
+        ...baseTopic,
+        'id': i + 1,
+        'title': 'topic-$i',
+        'url': '/p/${i + 1}',
+      },
+    );
     final activities = props['activities'] as List;
     props['activities'] = List.generate(
       40,
@@ -55,6 +67,32 @@ class _Profiles extends PageRepository {
         ...activities.first as Map<String, dynamic>,
         'id': i + 1,
         'contentPreview': 'activity-$i',
+      },
+    );
+    if (path.contains('/replies')) {
+      props['activityTab'] = 'replies';
+    }
+    props['replies'] = List.generate(
+      40,
+      (i) => {
+        'id': i + 1,
+        'topicId': i + 1,
+        'postNo': 2,
+        'url': '/p/post/${i + 1}/2#post-${i + 1}',
+        'excerpt': 'reply-$i',
+        'createdAt': '2026-01-01T00:00:00Z',
+        'topicTitle': 'parent-topic-$i',
+        'parentAuthor': {
+          'id': 2,
+          'username': 'bob',
+          'nickname': 'Bob',
+          'avatarUrl': '',
+        },
+        'parentExcerpt': 'parent-excerpt-$i',
+        'parentCreatedAt': '2026-01-01T00:00:00Z',
+        'parentPostNo': 1,
+        'topicReplyCount': 4,
+        'topicViewCount': 32,
       },
     );
     props['likes'] = List.generate(
@@ -181,20 +219,52 @@ class _UserBlocks extends UserRepository {
 
 void _contentFixture(String path, Map<String, dynamic> props) {
   final home = homePayloadJson()['props'] as Map<String, dynamic>;
-  props['topics'] = [
-    {
-      ...(home['topics'] as List).first as Map<String, dynamic>,
-      'id': 100,
-      'liked': false,
-      'bookmarked': false,
-      'likeCount': 2,
-    },
-  ];
+  props['topics'] = path.contains('/replies')
+      ? <Map<String, dynamic>>[]
+      : [
+          {
+            ...(home['topics'] as List).first as Map<String, dynamic>,
+            'id': 100,
+            'liked': false,
+            'bookmarked': false,
+            'likeCount': 2,
+          },
+        ];
+  if (path.contains('/replies')) {
+    props['activityTab'] = 'replies';
+  }
+  props['replies'] = path.contains('/topics')
+      ? <Map<String, dynamic>>[]
+      : [
+          {
+            'id': 100,
+            'topicId': 200,
+            'postNo': 2,
+            'url': '/p/post/200/2#post-100',
+            'excerpt': 'reply-0',
+            'createdAt': '2026-01-01T00:00:00Z',
+            'liked': false,
+            'bookmarked': false,
+            'likeCount': 2,
+            'topicTitle': 'Parent Discussion',
+            'parentAuthor': {
+              'id': 2,
+              'username': 'bob',
+              'nickname': 'Bob',
+              'avatarUrl': '',
+            },
+            'parentExcerpt': 'Opening post excerpt',
+            'parentCreatedAt': '2026-01-01T00:00:00Z',
+            'parentPostNo': 1,
+            'topicReplyCount': 5,
+            'topicViewCount': 40,
+          },
+        ];
   props['activities'] = [
     {
       ...(props['activities'] as List).first as Map<String, dynamic>,
-      'action': 2,
-      'subjectType': 'Topic',
+      'action': 5,
+      'subjectType': 'Post',
       'subjectId': 100,
       'liked': false,
       'bookmarked': false,
@@ -281,8 +351,11 @@ Future<ProviderContainer> _pump(
 
 /// A profile tab by its label. Locked tabs (issue #1124) add the reason on
 /// a second tooltip line, so match the first line only.
-Finder _tab(String label) => find.byWidgetPredicate(
-  (w) => w is Tooltip && w.message?.split('\n').first == label,
+Finder _tab(String label) => find.descendant(
+  of: find.byType(ProfileTabs),
+  matching: find.byWidgetPredicate(
+    (w) => w is Tooltip && w.message?.split('\n').first == label,
+  ),
 );
 
 void _select(WidgetTester tester, String label) {
@@ -354,36 +427,45 @@ void main() {
   }
 
   testWidgets(
-    'topic deletion retains reply activities in surviving discussions',
+    'topic deletion retains replies in surviving discussions while hiding deleted topic replies',
     (tester) async {
       final pages = _Profiles()
         ..configure = (_, props) {
-          props['activities'] = [
+          props['activityTab'] = 'replies';
+          props['replies'] = [
             {
               'id': 1,
-              'action': 2,
-              'subjectType': 'Topic',
-              'subjectId': 100,
-              'contentPreview': 'Removed topic activity',
-              'url': '/p/100',
-              'label': 'Topic',
+              'topicId': 100,
+              'postNo': 2,
+              'url': '/p/post/100/2#post-1',
+              'excerpt': 'Removed topic reply',
               'createdAt': '2026-01-01T00:00:00Z',
+              'topicTitle': 'Deleted Topic',
+              'parentPostNo': 1,
+              'topicReplyCount': 1,
+              'topicViewCount': 5,
             },
             {
               'id': 2,
-              'action': 5,
-              'subjectType': 'Post',
-              'subjectId': 200,
-              'contentPreview': 'Retained reply activity',
-              'url': '/p/100?postNo=2',
-              'label': 'Reply',
+              'topicId': 200,
+              'postNo': 2,
+              'url': '/p/post/200/2#post-2',
+              'excerpt': 'Retained reply in surviving topic',
               'createdAt': '2026-01-01T00:00:00Z',
+              'topicTitle': 'Surviving Topic',
+              'parentPostNo': 1,
+              'topicReplyCount': 2,
+              'topicViewCount': 10,
             },
           ];
         };
-      final container = await _pump(tester, pages);
+      final container = await _pump(
+        tester,
+        pages,
+        home: const ProfilePage(userId: 1, initialStream: 'replies'),
+      );
       await tester.scrollUntilVisible(
-        find.text('Retained reply activity'),
+        find.text('Retained reply in surviving topic'),
         250,
         scrollable: find
             .descendant(
@@ -393,11 +475,61 @@ void main() {
             .first,
       );
       await tester.pumpAndSettle();
-      expect(find.text('Retained reply activity'), findsOneWidget);
+      expect(find.text('Retained reply in surviving topic'), findsOneWidget);
       container.read(removedTopicsProvider.notifier).add(100);
       await tester.pumpAndSettle();
-      expect(find.text('Removed topic activity'), findsNothing);
-      expect(find.text('Retained reply activity'), findsOneWidget);
+      expect(find.text('Removed topic reply'), findsNothing);
+      expect(find.text('Retained reply in surviving topic'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'replies tab gracefully falls back to comment activities on older servers',
+    (tester) async {
+      final pages = _Profiles()
+        ..configure = (_, props) {
+          props['activityTab'] = 'timeline';
+          props['replies'] = [];
+          props['activities'] = [
+            {
+              'id': 1,
+              'action': 2,
+              'subjectType': 'Topic',
+              'subjectId': 100,
+              'contentPreview': 'Published a topic (filtered out)',
+              'url': '/p/100',
+              'label': 'post',
+              'createdAt': '2026-01-01T00:00:00Z',
+            },
+            {
+              'id': 2,
+              'action': 5,
+              'subjectType': 'Post',
+              'subjectId': 201,
+              'contentPreview': 'Legacy server reply body',
+              'url': '/p/post/100/2#post-201',
+              'label': 'comment',
+              'createdAt': '2026-01-01T00:00:00Z',
+            },
+          ];
+        };
+      await _pump(
+        tester,
+        pages,
+        home: const ProfilePage(userId: 1, initialStream: 'replies'),
+      );
+      await _showContent(tester, GfReplyThreadCard);
+      expect(find.text('Legacy server reply body'), findsOneWidget);
+      expect(find.text('Published a topic (filtered out)'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('reply-thread-parent-fallback-badge')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('reply-thread-connector')),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -526,7 +658,7 @@ void main() {
       addTearDown(tester.view.reset);
       final repo = _Profiles();
       final pending = Completer<PagePayload>();
-      repo.pending['/u/1/activity'] = pending;
+      repo.pending['/u/1/activity/topics'] = pending;
       await _pump(
         tester,
         repo,
@@ -555,20 +687,20 @@ void main() {
           )
           .first;
       final avatarRect = tester.getRect(avatar);
-      expect(avatarRect.size, const Size.square(88));
-      expect(avatarRect.top, cover.bottom - 44);
-      expect(avatarRect.bottom, cover.bottom + 44);
+      expect(avatarRect.size, const Size.square(GfUserCardHeader.avatarSize));
+      expect(avatarRect.top, cover.bottom - GfUserCardHeader.avatarSize / 2);
+      expect(avatarRect.bottom, cover.bottom + GfUserCardHeader.avatarSize / 2);
       expect(
         tester
             .getSize(find.descendant(of: skeleton, matching: find.byType(Wrap)))
             .height,
-        48,
+        44,
         reason: 'Compact profile statistics remain on one line at 390px',
       );
       for (var i = 0; i < 5; i++) {
         expect(find.byKey(ValueKey('profile-skeleton-tab-$i')), findsOneWidget);
       }
-      pending.complete(repo.response('/u/1/activity'));
+      pending.complete(repo.response('/u/1/activity/topics'));
       await tester.pumpAndSettle();
       expect(
         tester.getRect(find.byKey(const Key('profile-cover-image'))),
@@ -576,7 +708,9 @@ void main() {
       );
       expect(
         tester.getRect(
-          find.byWidgetPredicate((w) => w is GfAvatar && w.size == 88),
+          find.byWidgetPredicate(
+            (w) => w is GfAvatar && w.size == GfUserCardHeader.avatarSize,
+          ),
         ),
         avatarRect,
       );
@@ -631,24 +765,38 @@ void main() {
     );
     final cover = tester.getRect(find.byKey(const Key('profile-cover-image')));
     final avatar = tester.getRect(
-      find.byWidgetPredicate((w) => w is GfAvatar && w.size == 88),
+      find.byWidgetPredicate(
+        (w) => w is GfAvatar && w.size == GfUserCardHeader.avatarSize,
+      ),
     );
     expect(cover.top, 0);
     expect(cover.width, 390);
     expect(cover.height, GfUserCard.coverHeightFor(390, topInset: 47));
-    expect(avatar.top, cover.bottom - 44);
-    expect(avatar.bottom, cover.bottom + 44);
+    expect(avatar.top, cover.bottom - GfUserCardHeader.avatarSize / 2);
+    expect(avatar.bottom, cover.bottom + GfUserCardHeader.avatarSize / 2);
     final name = tester.getRect(
       find.descendant(
         of: find.byType(GfUserCard),
         matching: find.text('Alice'),
       ),
     );
-    expect(name.top - cover.bottom, 56);
-    expect(name.top - avatar.bottom - 4, 8);
+    expect(
+      name.top - cover.bottom,
+      closeTo(GfUserCardHeader.actionHeightFor(TextScaler.noScaling), .01),
+    );
+    expect(
+      name.top - avatar.bottom - GfUserCardHeader.avatarRing,
+      closeTo(
+        GfUserCardHeader.actionHeightFor(TextScaler.noScaling) -
+            GfUserCardHeader.avatarOverlap,
+        .01,
+      ),
+    );
     expect(
       find.ancestor(
-        of: find.byWidgetPredicate((w) => w is GfAvatar && w.size == 88),
+        of: find.byWidgetPredicate(
+          (w) => w is GfAvatar && w.size == GfUserCardHeader.avatarSize,
+        ),
         matching: find.byType(SliverAppBar),
       ),
       findsOneWidget,
@@ -691,7 +839,7 @@ void main() {
     );
     final avatar = tester.getRect(
       find.byWidgetPredicate(
-        (widget) => widget is GfAvatar && widget.size == 88,
+        (widget) => widget is GfAvatar && widget.size == GfUserCardHeader.avatarSize,
       ),
     );
     final edit = tester.getRect(
@@ -701,7 +849,10 @@ void main() {
       ),
     );
     expect(edit.height, greaterThanOrEqualTo(44));
-    expect(name.top, greaterThanOrEqualTo(avatar.bottom + 4 + 8));
+    expect(
+      name.top,
+      greaterThanOrEqualTo(avatar.bottom + GfUserCardHeader.avatarRing + 8),
+    );
     expect(name.top, greaterThanOrEqualTo(edit.bottom + 4 - .01));
     expect(tester.takeException(), isNull);
   });
@@ -731,7 +882,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.byType(GfGlassSurface), findsNothing);
-    expect(tester.getRect(_tab('动态')).top, greaterThanOrEqualTo(103));
+    expect(tester.getRect(_tab('内容')).top, greaterThanOrEqualTo(103));
     _select(tester, '徽章');
     await tester.pumpAndSettle();
     expect(tester.getRect(_tab('徽章')).top, greaterThanOrEqualTo(103));
@@ -858,7 +1009,7 @@ void main() {
 
   for (final (width, scale) in [(390.0, 1.0), (320.0, 2.0)]) {
     testWidgets(
-      'activity actions align together beneath the body at $width/$scale',
+      'reply thread actions align together beneath the body at $width/$scale',
       (tester) async {
         tester.view.physicalSize = Size(width, 900);
         tester.view.devicePixelRatio = 1;
@@ -869,27 +1020,26 @@ void main() {
           _Profiles()..configure = _contentFixture,
           scale: scale,
           currentUser: const CurrentUser(id: 1, username: 'alice'),
+          home: const ProfilePage(userId: 1, initialStream: 'replies'),
         );
-        await _showContent(tester, GfContentRow);
+        await _showContent(tester, GfReplyThreadCard);
         expect(tester.takeException(), isNull);
-        final row = find.byType(GfContentRow).first;
+        final card = find.byType(GfReplyThreadCard).first;
         final body = tester.getRect(
-          find.descendant(of: row, matching: find.text('activity-0')),
+          find.descendant(of: card, matching: find.text('reply-0')),
         );
         final like = tester.getRect(
-          find.descendant(of: row, matching: find.byTooltip('点赞')),
+          find.descendant(of: card, matching: find.byTooltip('点赞')),
         );
         final bookmark = tester.getRect(
           find.descendant(
-            of: row,
+            of: card,
             matching: find.byWidgetPredicate(
               (widget) => widget is IconButton && widget.tooltip == '收藏',
             ),
           ),
         );
-        expect(like.left, body.left);
-        expect(bookmark.left - like.right, closeTo(8, .01));
-        expect(bookmark.center.dy, like.center.dy);
+        expect(bookmark.center.dy, closeTo(like.center.dy, .5));
         expect(like.top, greaterThanOrEqualTo(body.bottom));
         for (final target in [like, bookmark]) {
           expect(target.width, greaterThanOrEqualTo(44));
@@ -898,7 +1048,7 @@ void main() {
         expect(like.overlaps(bookmark), isFalse);
         expect(
           find.descendant(
-            of: find.byType(GfContentRow),
+            of: card,
             matching: find.byWidgetPredicate(
               (widget) => widget is GfSymbol && widget.name == 'heart',
             ),
@@ -968,6 +1118,43 @@ void main() {
       },
     );
   }
+  testWidgets('reply parent avatar opens the anonymous profile', (tester) async {
+    final repo = _Profiles()
+      ..configure = (path, props) {
+        _contentFixture(path, props);
+        final reply = (props['replies'] as List).first as Map<String, dynamic>;
+        reply['parentAuthor'] = {
+          'id': 0,
+          'username': 'Anonymous',
+          'publicUid': 'persona-parent',
+          'avatarUrl': '',
+        };
+      };
+    final router = GoRouter(
+      initialLocation: '/u/1',
+      routes: [
+        GoRoute(
+          path: '/u/1',
+          builder: (_, _) => const ProfilePage(userId: 1, initialStream: 'replies'),
+        ),
+        GoRoute(
+          path: '/a/:uid',
+          builder: (_, state) => Scaffold(body: Text(state.pathParameters['uid']!)),
+        ),
+        GoRoute(
+          path: '/p/:route(.*)',
+          builder: (_, _) => const Scaffold(body: Text('Parent discussion')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await _pump(tester, repo, router: router);
+    await _showContent(tester, GfReplyThreadCard);
+    await tester.tap(find.byKey(const ValueKey('reply-thread-parent-avatar')));
+    await tester.pumpAndSettle();
+    expect(find.text('persona-parent'), findsOneWidget);
+  });
+
   testWidgets(
     'detail return updates retained topics and activity without refetch or scroll reset',
     (tester) async {
@@ -1014,26 +1201,25 @@ void main() {
       expect(card.likeCount, 3);
       expect(position.pixels, offset);
       expect(repo.paths, ['/u/1/activity/topics']);
-      _select(tester, '动态');
+      _select(tester, '回复');
       await tester.pumpAndSettle();
-      await _showContent(tester, GfContentRow);
+      await _showContent(tester, GfReplyThreadCard);
       // This fresh read is authoritative, then the next detail handoff updates it.
-      tester.widget<GfContentRow>(find.byType(GfContentRow).first).onTap!();
+      tester
+          .widget<GfReplyThreadCard>(find.byType(GfReplyThreadCard).first)
+          .onTap!();
       await tester.pumpAndSettle();
-      container.read(topicReturnStatesProvider)[100] = (
-        unseen: false,
+      container.read(postReturnStatesProvider)[100] = (
         liked: true,
         bookmarked: false,
         likeCount: 4,
-        replyCount: 0,
-        viewCount: 1,
       );
       router.pop();
       await tester.pumpAndSettle();
-      final row = find.byType(GfContentRow).first;
+      final replyCard = find.byType(GfReplyThreadCard).first;
       expect(
         find.descendant(
-          of: row,
+          of: replyCard,
           matching: find.byWidgetPredicate(
             (widget) => widget is GfSymbol && widget.name == 'heart-filled',
           ),
@@ -1041,14 +1227,14 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.descendant(of: row, matching: find.text('4')),
+        find.descendant(of: replyCard, matching: find.text('4')),
         findsOneWidget,
       );
       _select(tester, '内容');
       await tester.pumpAndSettle();
       expect(
         tester.widget<GfTopicCard>(find.byType(GfTopicCard).first).bookmarked,
-        isFalse,
+        isTrue,
       );
     },
   );
@@ -1056,18 +1242,14 @@ void main() {
   testWidgets(
     'reply return state stays separate from a topic with the same ID',
     (tester) async {
-      final repo = _Profiles()
-        ..configure = (path, props) {
-          _contentFixture(path, props);
-          (props['activities'] as List).first['action'] = 5;
-          (props['activities'] as List).first['subjectType'] = 'Post';
-        };
+      final repo = _Profiles()..configure = _contentFixture;
       final router = GoRouter(
         initialLocation: '/u/1',
         routes: [
           GoRoute(
             path: '/u/1',
-            builder: (_, _) => const ProfilePage(userId: 1),
+            builder: (_, _) =>
+                const ProfilePage(userId: 1, initialStream: 'replies'),
           ),
           GoRoute(
             path: '/p/:id',
@@ -1082,8 +1264,10 @@ void main() {
         router: router,
         currentUser: const CurrentUser(id: 1, username: 'alice'),
       );
-      await _showContent(tester, GfContentRow);
-      tester.widget<GfContentRow>(find.byType(GfContentRow).first).onTap!();
+      await _showContent(tester, GfReplyThreadCard);
+      tester
+          .widget<GfReplyThreadCard>(find.byType(GfReplyThreadCard).first)
+          .onTap!();
       await tester.pumpAndSettle();
       container.read(postReturnStatesProvider)[100] = (
         liked: true,
@@ -1094,7 +1278,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         find.descendant(
-          of: find.byType(GfContentRow).first,
+          of: find.byType(GfReplyThreadCard).first,
           matching: find.byWidgetPredicate(
             (widget) => widget is GfSymbol && widget.name == 'heart-filled',
           ),
@@ -1420,14 +1604,14 @@ void main() {
         expect(tester.getSize(cell).height, greaterThanOrEqualTo(48));
       }
 
-      expectLabel('动态', expanded: true);
-      for (final label in ['内容', '赞过', '收藏', '徽章']) {
+      expectLabel('内容', expanded: true);
+      for (final label in ['回复', '赞过', '收藏', '徽章']) {
         expectLabel(label, expanded: false);
       }
-      _select(tester, '内容');
+      _select(tester, '回复');
       await tester.pumpAndSettle();
-      expectLabel('动态', expanded: false);
-      expectLabel('内容', expanded: true);
+      expectLabel('内容', expanded: false);
+      expectLabel('回复', expanded: true);
     },
   );
 
@@ -1453,7 +1637,7 @@ void main() {
     'profile tab segments stay contiguous as the active segment moves',
     (tester) async {
       await _pump(tester, _Profiles());
-      const labels = ['动态', '内容', '赞过', '收藏', '徽章'];
+      const labels = ['内容', '回复', '赞过', '收藏', '徽章'];
       Finder cell(String label) => find
           .descendant(of: _tab(label), matching: find.byType(InkWell))
           .first;
@@ -1488,7 +1672,7 @@ void main() {
     tester,
   ) async {
     await _pump(tester, _Profiles());
-    final from = _tab('动态').first;
+    final from = _tab('内容').first;
     final to = _tab('赞过').first;
     final indicator = find.byKey(const ValueKey('profile-tab-indicator')).first;
     final start = tester.getRect(indicator).center.dx;
@@ -1537,7 +1721,7 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 16));
 
-    final nextTab = _tab('内容').first;
+    final nextTab = _tab('回复').first;
     final label = tester.widget<AnimatedOpacity>(
       find
           .descendant(of: nextTab, matching: find.byType(AnimatedOpacity))
@@ -1598,9 +1782,12 @@ void main() {
       scroll = _innerPosition(tester);
       scroll.jumpTo(850);
       await tester.pump();
-      _select(tester, '动态');
+      _select(tester, '内容');
       await tester.pumpAndSettle();
-      expect(repo.paths.where((path) => path == '/u/1/activity'), hasLength(1));
+      expect(
+        repo.paths.where((path) => path == '/u/1/activity/topics'),
+        hasLength(1),
+      );
       scroll = _innerPosition(tester);
       expect(scroll.pixels, 1100);
       _select(tester, '赞过');
@@ -1666,7 +1853,7 @@ void main() {
       (tester) async {
         final repo = _Profiles();
         final pending = Completer<PagePayload>();
-        if (!loaded) repo.pending['/u/1/activity'] = pending;
+        if (!loaded) repo.pending['/u/1/activity/topics'] = pending;
         final router = GoRouter(
           initialLocation: '/notifications',
           routes: [
@@ -1710,8 +1897,11 @@ void main() {
         expect(find.byType(ProfilePage), findsNothing);
         expect(find.text('notification branch'), findsOneWidget);
         if (!loaded) {
-          expect(repo.readTokens['/u/1/activity']!.single!.isCancelled, isTrue);
-          pending.complete(repo.response('/u/1/activity'));
+          expect(
+            repo.readTokens['/u/1/activity/topics']!.single!.isCancelled,
+            isTrue,
+          );
+          pending.complete(repo.response('/u/1/activity/topics'));
           await tester.pump();
         }
         expect(tester.takeException(), isNull);
@@ -1802,7 +1992,10 @@ void main() {
       expect(find.text('Bob'), findsOneWidget);
       router.pop();
       await tester.pumpAndSettle();
-      expect(repo.paths.where((p) => p == '/u/1/activity'), hasLength(1));
+      expect(
+        repo.paths.where((p) => p == '/u/1/activity/topics'),
+        hasLength(1),
+      );
     },
   );
 
@@ -2041,14 +2234,14 @@ void main() {
       await tester.tap(find.widgetWithText(GfFollowButton, '关注'));
       await tester.pump();
       final refresh = Completer<PagePayload>();
-      repo.pending['/u/1/activity'] = refresh;
+      repo.pending['/u/1/activity/topics'] = refresh;
       final refreshDone = tester
           .widget<AppRefreshIndicator>(find.byType(AppRefreshIndicator))
           .onRefresh();
       await tester.pump();
       actions.pending.complete(true);
       await tester.pump();
-      refresh.complete(repo.response('/u/1/activity'));
+      refresh.complete(repo.response('/u/1/activity/topics'));
       await refreshDone;
       await tester.pumpAndSettle();
       expect(find.widgetWithText(GfFollowButton, '已关注'), findsOneWidget);
