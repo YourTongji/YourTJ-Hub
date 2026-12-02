@@ -67,7 +67,7 @@ class TreeRootCommentTile extends StatelessWidget {
     );
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 14, 16, hasChildren ? 8 : 12),
+      padding: EdgeInsets.fromLTRB(16, 14, 16, hasChildren ? 4 : 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -175,7 +175,7 @@ class TreeChildCommentTile extends StatelessWidget {
     );
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(kCommentTreeContentInset, 6, 16, 6),
+      padding: const EdgeInsets.fromLTRB(kCommentTreeContentInset, 4, 16, 2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -266,7 +266,7 @@ class ThreadExpandToggle extends StatelessWidget {
         : l10n.commentTreeExpandReplies(hiddenCount);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(kCommentTreeContentInset, 2, 16, 8),
+      padding: const EdgeInsets.fromLTRB(kCommentTreeContentInset, 0, 16, 2),
       child: Align(
         alignment: Alignment.centerLeft,
         child: Material(
@@ -280,7 +280,10 @@ class ThreadExpandToggle extends StatelessWidget {
             onTap: onToggle,
             borderRadius: BorderRadius.circular(GfRadius.xs),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 36),
+              constraints: const BoxConstraints(
+                minWidth: GfControl.touch,
+                minHeight: GfControl.touch,
+              ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
                 child: Row(

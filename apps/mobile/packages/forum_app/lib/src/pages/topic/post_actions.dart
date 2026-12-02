@@ -345,13 +345,16 @@ class _PostActionsState extends ConsumerState<PostActions> {
                       child: TextButton(
                         onPressed: _busy ? null : widget.onReply,
                         style: TextButton.styleFrom(
-                          minimumSize: const Size(36, 36),
+                          minimumSize: const Size(
+                            GfControl.touch,
+                            GfControl.touch,
+                          ),
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
+                            horizontal: 8,
                             vertical: 4,
                           ),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          visualDensity: VisualDensity.compact,
+                          visualDensity: VisualDensity.standard,
                           foregroundColor: mutedColor,
                         ),
                         child: GfText(
@@ -375,8 +378,12 @@ class _PostActionsState extends ConsumerState<PostActions> {
       data: IconButtonThemeData(
         style: (IconButtonTheme.of(context).style ?? const ButtonStyle())
             .copyWith(
-              minimumSize: const WidgetStatePropertyAll(Size.square(36)),
-              maximumSize: const WidgetStatePropertyAll(Size.square(36)),
+              minimumSize: const WidgetStatePropertyAll(
+                Size.square(GfControl.touch),
+              ),
+              maximumSize: const WidgetStatePropertyAll(
+                Size.square(GfControl.touch),
+              ),
               padding: const WidgetStatePropertyAll(EdgeInsets.zero),
               foregroundColor: WidgetStateProperty.resolveWith(
                 (states) => colors.textSecondary.withValues(
@@ -384,7 +391,7 @@ class _PostActionsState extends ConsumerState<PostActions> {
                 ),
               ),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.compact,
+              visualDensity: VisualDensity.standard,
             ),
       ),
       child: Row(
@@ -400,13 +407,13 @@ class _PostActionsState extends ConsumerState<PostActions> {
                   child: TextButton(
                     onPressed: _busy ? null : _toggleLike,
                     style: TextButton.styleFrom(
-                      minimumSize: const Size(36, 36),
+                      minimumSize: const Size(GfControl.touch, GfControl.touch),
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
+                        horizontal: 8,
                         vertical: 4,
                       ),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
+                      visualDensity: VisualDensity.standard,
                       foregroundColor: likeColor,
                     ),
                     child: Row(

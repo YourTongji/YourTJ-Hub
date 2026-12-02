@@ -925,8 +925,8 @@ class _Discovery extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
+              spacing: 0,
+              runSpacing: 0,
               children: <Widget>[
                 for (final query in recent)
                   _RecentHistoryPill(
@@ -962,53 +962,115 @@ class _RecentHistoryPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
+    // Keep the painted tonal capsule compact (~32dp) while giving both the
+    // query action and the remove button independent, non-overlapping >=44x44
+    // hit targets (docs/product/mobile-design-system.md).
     return Material(
-      color: colors.surfaceTonal,
-      borderRadius: BorderRadius.circular(GfRadius.full),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          Flexible(
-            child: InkWell(
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(12, 7, 6, 7),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    GfSymbol('history', size: 14, color: colors.textSecondary),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: GfText(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          height: 1.35,
-                          fontWeight: FontWeight.w500,
-                          color: colors.textPrimary,
+      type: MaterialType.transparency,
+      child: IntrinsicHeight(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Flexible(
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: const BorderRadiusDirectional.horizontal(
+                  start: Radius.circular(GfRadius.full),
+                ).resolve(Directionality.of(context)),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: GfControl.touch,
+                    minHeight: GfControl.touch,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.surfaceTonal,
+                        borderRadius: const BorderRadiusDirectional.horizontal(
+                          start: Radius.circular(GfRadius.full),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          12,
+                          6,
+                          6,
+                          6,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            GfSymbol(
+                              'history',
+                              size: 14,
+                              color: colors.textSecondary,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: GfText(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  height: 1.35,
+                                  fontWeight: FontWeight.w500,
+                                  color: colors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-          Tooltip(
-            message: removeLabel,
-            child: InkWell(
-              onTap: onForget,
-              customBorder: const CircleBorder(),
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(4, 7, 10, 7),
-                child: GfSymbol('x', size: 14, color: colors.textSecondary),
+            Tooltip(
+              message: removeLabel,
+              child: InkWell(
+                onTap: onForget,
+                customBorder: const CircleBorder(),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minWidth: GfControl.touch,
+                    minHeight: GfControl.touch,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(0, 6, 12, 6),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.surfaceTonal,
+                        borderRadius: const BorderRadiusDirectional.horizontal(
+                          end: Radius.circular(GfRadius.full),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.fromSTEB(
+                          6,
+                          6,
+                          10,
+                          6,
+                        ),
+                        child: Center(
+                          widthFactor: 1,
+                          child: GfSymbol(
+                            'x',
+                            size: 14,
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

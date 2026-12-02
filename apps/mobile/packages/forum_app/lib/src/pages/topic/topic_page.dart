@@ -15,6 +15,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import '../../offline/drift_cache.dart';
 import '../../widgets/cache_snapshot_hint.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -70,9 +71,10 @@ class _TopicPageState extends ConsumerState<TopicPage>
   /// 回复完成后按新回复锚点取得的窗口大小(对齐 web revealCreatedPost)。
   static const int _createdReplyWindowLimit = 20;
 
-  /// 揭示新回复时最多推进的帧数:新回复之后最多有 afterLimit(≤14)个
-  /// 楼层,逐屏检索足以覆盖;步数有界,不依赖定时器。
-  static const int _revealAttempts = 14;
+  /// 揭示新回复或跳楼目标时最多推进的帧数:按当前扁平化可见行序
+  /// (树状行或扁平楼层,兼容正序/倒序)结合已构建行索引做双向定位与二分收敛,
+  /// 步数有界且不依赖定时器。
+  static const int _revealAttempts = 32;
 
   /// 树状模式下每个一级楼层默认展示的二级回复数。
   static const int _defaultVisibleChildren = 2;
@@ -117,6 +119,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
   bool _lastScrollWasReplies = false;
   int _paneLayoutGeneration = 0;
   final GlobalKey _discussionKey = GlobalKey();
+  final GlobalKey _replyListSliverKey = GlobalKey();
   final GlobalKey _revealPostKey = GlobalKey();
   final List<PostPayload> _posts = [];
   // 回复成功后要滚入视野的楼层;0 表示没有待揭示的新回复。
@@ -1622,43 +1625,221 @@ class _TopicPageState extends ConsumerState<TopicPage>
     return loadedLastPostNo > 0 && first.postNo <= loadedLastPostNo + 1;
   }
 
-  /// 把新回复本身滚入视野(合并与替换窗口共用,对齐 web revealCreatedPost):
-  /// 目标已构建就直接对齐;尚未构建时逐帧推进——懒构建列表的末尾长度会
-  /// 随布局增长,先追当前末尾直到估算稳定,再逐屏向上检索(新回复之后
-  /// 最多 afterLimit 个楼层),目标一旦构建即精确对齐。步数有界。
+  /// 解析目标楼层在当前渲染列表(树状扁平行或扁平楼层,含正序/倒序与过滤)中的
+  /// 行索引与总行数;若目标不在当前可见行中(如只看楼主隐藏了非楼主楼层),返回 null。
+  ({int index, int total})? _revealTargetLocation(int postId) {
+    if (postId <= 0) return null;
+    final PostPayload? mainPost = _mainPost(_posts);
+    final List<PostPayload> replyPosts = _visiblePosts(mainPost: mainPost);
+    if (replyPosts.isEmpty) return null;
+    if (ref.read(commentViewModeProvider) == CommentViewMode.tree) {
+      final List<_CommentTreeRow> rows = _buildTreeRows(
+        buildCommentThreads(
+          replyPosts,
+          mainPostId: mainPost?.id,
+          replyTargets: _replyTargets,
+          sortDescending: _sort == CommentSort.desc,
+        ),
+      );
+      for (int i = 0; i < rows.length; i++) {
+        final _CommentTreeRow row = rows[i];
+        final bool match = switch (row) {
+          _TreeRootRow(:final thread) => thread.root.id == postId,
+          _TreeChildRow(:final child) => child.post.id == postId,
+          _TreeToggleRow() => false,
+        };
+        if (match) return (index: i, total: rows.length);
+      }
+      return null;
+    }
+    final int index = replyPosts.indexWhere(
+      (PostPayload post) => post.id == postId,
+    );
+    if (index < 0) return null;
+    return (index: index, total: replyPosts.length);
+  }
+
+  /// 把目标楼层(新回复或跳楼目标)滚入视野:
+  /// 1. 按当前视图(树状/扁平,正序/倒序)的扁平化可见行序定位目标行索引;
+  ///    若目标不在可见行中,立即安全返回而不扰动滚动位置。
+  /// 2. 目标已挂载时直接 `Scrollable.ensureVisible`;否则读取当前 `SliverList`
+  ///    已构建行范围 `[firstIndex, lastIndex]` 与目标索引比较,双向推进并结合
+  ///    区间二分在有界帧数内收敛(支持早期线程、长评论与倒序模式)。
+  /// 3. 若预算耗尽仍未能构建目标行,回退到初始滚动位置,不静默停在错误尾部。
   Future<void> _revealCreatedReply(int generation) async {
     await WidgetsBinding.instance.endOfFrame;
     final ScrollController? controller = _listScrollController;
-    if (controller == null || !controller.hasClients) return;
-    double? settledExtent;
-    for (int attempt = 0; attempt < _revealAttempts; attempt++) {
-      if (!mounted || !_writingCurrent || generation != _windowGeneration) {
-        return;
-      }
+    if (!mounted ||
+        !_writingCurrent ||
+        generation != _windowGeneration ||
+        controller == null ||
+        !controller.hasClients) {
+      return;
+    }
+    final ({int index, int total})? location = _revealTargetLocation(
+      _revealPostId,
+    );
+    if (location == null) return;
+
+    final double initialOffset = controller.position.pixels;
+    double? lowerBound;
+    double? upperBound;
+    double? lastMaxExtent;
+
+    Future<bool> alignIfMounted() async {
       final BuildContext? target = _revealPostKey.currentContext;
-      if (target != null && target.mounted) {
-        await Scrollable.ensureVisible(
-          target,
-          duration: GfMotion.duration(context, GfMotion.layout),
-          curve: GfMotion.enterCurve,
-        );
+      if (target == null || !target.mounted) return false;
+      await Scrollable.ensureVisible(
+        target,
+        duration: GfMotion.duration(context, GfMotion.layout),
+        curve: GfMotion.enterCurve,
+      );
+      return true;
+    }
+
+    for (int attempt = 0; attempt < _revealAttempts; attempt++) {
+      if (!mounted ||
+          !_writingCurrent ||
+          generation != _windowGeneration ||
+          !controller.hasClients) {
         return;
       }
+      if (await alignIfMounted()) return;
+
       final ScrollPosition position = controller.position;
-      final bool chaseEnd =
-          settledExtent == null ||
-          (position.maxScrollExtent - settledExtent).abs() > 1;
-      settledExtent = position.maxScrollExtent;
-      controller.jumpTo(
-        chaseEnd
-            ? position.maxScrollExtent
-            : math.max(
-                position.minScrollExtent,
-                position.pixels - position.viewportDimension,
-              ),
+      final double current = position.pixels;
+      final double minExtent = position.minScrollExtent;
+      final double maxExtent = position.maxScrollExtent;
+      final double viewport = position.viewportDimension > 0
+          ? position.viewportDimension
+          : 600.0;
+
+      final RenderObject? ro = _replyListSliverKey.currentContext
+          ?.findRenderObject();
+      if (ro is! RenderSliverMultiBoxAdaptor ||
+          ro.firstChild == null ||
+          ro.lastChild == null) {
+        final double listStart = ro is RenderSliver
+            ? ro.constraints.precedingScrollExtent
+            : 0.0;
+        final double next = (listStart > current + 1
+                ? listStart
+                : current + viewport)
+            .clamp(minExtent, maxExtent);
+        final bool stuckAtEnd =
+            (next - current).abs() <= 0.5 &&
+            lastMaxExtent != null &&
+            (maxExtent - lastMaxExtent).abs() <= 1;
+        lastMaxExtent = maxExtent;
+        if (stuckAtEnd) break;
+        controller.jumpTo(next);
+        await WidgetsBinding.instance.endOfFrame;
+        continue;
+      }
+
+      final RenderBox first = ro.firstChild!;
+      final RenderBox last = ro.lastChild!;
+      final int firstIndex = ro.indexOf(first);
+      final int lastIndex = ro.indexOf(last);
+      final double listStart = ro.constraints.precedingScrollExtent;
+      final double firstOffset = ro.childScrollOffset(first) ?? 0.0;
+      final double lastExtent = last.hasSize ? last.size.height : 80.0;
+      final double lastOffset =
+          (ro.childScrollOffset(last) ?? firstOffset) + lastExtent;
+      final int builtCount = math.max(1, lastIndex - firstIndex + 1);
+      final double avgHeight = ((lastOffset - firstOffset) / builtCount).clamp(
+        48.0,
+        viewport * 2.0,
       );
+
+      double nextOffset;
+      if (location.index > lastIndex) {
+        lowerBound = current;
+        if (upperBound != null && upperBound > current + 1) {
+          if (upperBound - current < viewport * 0.25) {
+            upperBound = null;
+            final int remaining = location.index - lastIndex;
+            final double step = math.max(
+              remaining * avgHeight,
+              math.min(viewport * 0.65, 240.0),
+            );
+            nextOffset = (current + step).clamp(minExtent, maxExtent);
+          } else {
+            nextOffset = ((current + upperBound) / 2).clamp(
+              minExtent,
+              maxExtent,
+            );
+          }
+        } else {
+          final int remaining = location.index - lastIndex;
+          final double step = math.max(
+            remaining * avgHeight,
+            math.min(viewport * 0.65, 240.0),
+          );
+          nextOffset = (current + step).clamp(minExtent, maxExtent);
+        }
+        final bool stuckAtEnd =
+            (nextOffset - current).abs() <= 0.5 &&
+            current >= maxExtent - 1 &&
+            lastMaxExtent != null &&
+            (maxExtent - lastMaxExtent).abs() <= 1;
+        lastMaxExtent = maxExtent;
+        if (stuckAtEnd) break;
+      } else if (location.index < firstIndex) {
+        upperBound = current;
+        if (location.index == 0) {
+          nextOffset = listStart.clamp(minExtent, maxExtent);
+        } else if (lowerBound != null && lowerBound < current - 1) {
+          if (current - lowerBound < viewport * 0.25) {
+            lowerBound = null;
+            final int remaining = firstIndex - location.index;
+            final double step = math.max(
+              remaining * avgHeight,
+              math.min(viewport * 0.65, 240.0),
+            );
+            nextOffset = (current - step).clamp(minExtent, maxExtent);
+          } else {
+            nextOffset = ((lowerBound + current) / 2).clamp(
+              minExtent,
+              maxExtent,
+            );
+          }
+        } else {
+          final int remaining = firstIndex - location.index;
+          final double step = math.max(
+            remaining * avgHeight,
+            math.min(viewport * 0.65, 240.0),
+          );
+          nextOffset = (current - step).clamp(minExtent, maxExtent);
+        }
+        final bool stuckAtStart =
+            (nextOffset - current).abs() <= 0.5 && current <= minExtent + 1;
+        lastMaxExtent = maxExtent;
+        if (stuckAtStart) break;
+      } else {
+        // 目标行已在 [firstIndex, lastIndex] 区间内,微调到其估算偏移等待挂载。
+        nextOffset =
+            (listStart + firstOffset + (location.index - firstIndex) * avgHeight)
+                .clamp(minExtent, maxExtent);
+        lastMaxExtent = maxExtent;
+      }
+
+      controller.jumpTo(nextOffset);
       await WidgetsBinding.instance.endOfFrame;
     }
+
+    if (!mounted ||
+        !_writingCurrent ||
+        generation != _windowGeneration ||
+        !controller.hasClients) {
+      return;
+    }
+    if (await alignIfMounted()) return;
+    // 有界定位未能构建目标行时回退到初始位置,避免静默停留在错误尾部。
+    final ScrollPosition position = controller.position;
+    controller.jumpTo(
+      initialOffset.clamp(position.minScrollExtent, position.maxScrollExtent),
+    );
   }
 
   Future<void> _reportPost(PostPayload post) async {
@@ -2209,6 +2390,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                 )
                               else if (viewMode == CommentViewMode.tree)
                                 SliverList.builder(
+                                  key: _replyListSliverKey,
                                   itemCount: treeRows.length,
                                   itemBuilder:
                                       (BuildContext context, int index) {
@@ -2334,6 +2516,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                 )
                               else
                                 SliverList.builder(
+                                  key: _replyListSliverKey,
                                   itemCount: replyPosts.length,
                                   itemBuilder:
                                       (BuildContext context, int index) {
@@ -3070,7 +3253,7 @@ class _ReplySectionHeader extends StatelessWidget {
     final double textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+      padding: const EdgeInsets.fromLTRB(16, 9, 16, 5),
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           // Extreme text scale or very narrow screens wrap cleanly onto two rows;
@@ -3161,27 +3344,34 @@ class _CommentSortCapsule extends StatelessWidget {
       return Semantics(
         selected: selected,
         button: true,
-        child: AnimatedContainer(
-          duration: duration,
-          curve: GfMotion.enterCurve,
-          decoration: BoxDecoration(
-            color: selected ? gfSegmentThumbColor(colors) : Colors.transparent,
-            borderRadius: BorderRadius.circular(GfRadius.full),
-            boxShadow: selected
-                ? colors.elevation(GfElevation.low)
-                : const <BoxShadow>[],
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: selected ? null : () => onChanged(value),
-              customBorder: const StadiumBorder(),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 28),
-                child: Padding(
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: selected ? null : () => onChanged(value),
+            customBorder: const StadiumBorder(),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: GfControl.touch,
+                minHeight: GfControl.touch,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: AnimatedContainer(
+                  duration: duration,
+                  curve: GfMotion.enterCurve,
+                  constraints: const BoxConstraints(minHeight: 28),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
                     vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? gfSegmentThumbColor(colors)
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(GfRadius.full),
+                    boxShadow: selected
+                        ? colors.elevation(GfElevation.low)
+                        : const <BoxShadow>[],
                   ),
                   child: Center(
                     widthFactor: 1,
@@ -3209,22 +3399,33 @@ class _CommentSortCapsule extends StatelessWidget {
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: colors.fill,
-        borderRadius: BorderRadius.circular(GfRadius.full),
-      ),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            item(CommentSort.asc, l10n.commentSortAsc),
-            item(CommentSort.desc, l10n.commentSortDesc),
-            item(CommentSort.onlyOp, l10n.commentSortOnlyOp),
-          ],
-        ),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Stack(
+        alignment: Alignment.center,
+        children: <Widget>[
+          Positioned.fill(
+            top: 5,
+            bottom: 5,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.fill,
+                borderRadius: BorderRadius.circular(GfRadius.full),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                item(CommentSort.asc, l10n.commentSortAsc),
+                item(CommentSort.desc, l10n.commentSortDesc),
+                item(CommentSort.onlyOp, l10n.commentSortOnlyOp),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

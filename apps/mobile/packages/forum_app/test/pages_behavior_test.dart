@@ -2821,6 +2821,61 @@ void main() {
   });
 
   testWidgets(
+    'recent search history pills keep >= 44x44 non-overlapping touch targets',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final client = GfApiClient(
+        dio: Dio(),
+        tokenStorage: MemTokenStorage(),
+        baseUrl: 'http://fake.local',
+      );
+      final container = await makeContainer(
+        pageRepo: CountingPageRepository(client),
+        extraOverrides: [
+          writingScopeProvider.overrideWith((ref) async => 'site:1'),
+        ],
+      );
+      final store = container.read(writingStoreProvider);
+      const String longQuery = '这是一条非常长的同济大学选课与宿舍指南历史搜索记录用于测试胶囊省略号与热区';
+      await store.remember('site:1', '选课');
+      await store.remember('site:1', '宿舍');
+      await store.remember('site:1', longQuery);
+      await tester.pumpWidget(app(container, const SearchPage()));
+      await tester.pumpAndSettle();
+
+      final List<Rect> pillBounds = <Rect>[];
+      for (final String query in const <String>[longQuery, '宿舍', '选课']) {
+        final Finder pill = find.byKey(ValueKey('search-recent-$query'));
+        expect(pill, findsOneWidget);
+        final Finder queryTap = find.ancestor(
+          of: find.descendant(of: pill, matching: find.text(query)),
+          matching: find.byType(InkWell),
+        );
+        final Finder removeTap = find.descendant(
+          of: pill,
+          matching: find.byTooltip('从最近搜索中移除'),
+        );
+        final Rect queryRect = tester.getRect(queryTap.first);
+        final Rect removeRect = tester.getRect(removeTap);
+        expect(queryRect.width, greaterThanOrEqualTo(44));
+        expect(queryRect.height, greaterThanOrEqualTo(44));
+        expect(removeRect.width, greaterThanOrEqualTo(44));
+        expect(removeRect.height, greaterThanOrEqualTo(44));
+        expect(queryRect.overlaps(removeRect), isFalse);
+        pillBounds.add(tester.getRect(pill));
+      }
+      for (int i = 0; i < pillBounds.length; i++) {
+        for (int j = i + 1; j < pillBounds.length; j++) {
+          expect(pillBounds[i].overlaps(pillBounds[j]), isFalse);
+        }
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'a failed recent-search removal during an account switch does not toast',
     (tester) async {
       final client = GfApiClient(

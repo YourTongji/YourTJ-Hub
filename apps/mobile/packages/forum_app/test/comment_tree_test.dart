@@ -1235,5 +1235,131 @@ void main() {
         },
       );
     }
+
+    testWidgets(
+      'compact tree controls and sort capsule retain >= 44x44 non-overlapping touch targets',
+      (WidgetTester tester) async {
+        final Map<String, dynamic> payload = _topicPayloadJson(
+          posts: <Map<String, dynamic>>[
+            _postJson(
+              id: 1001,
+              postNo: 1,
+              content: '主帖内容',
+              authorId: 1,
+              username: 'alice',
+            ),
+            _postJson(
+              id: 1002,
+              postNo: 2,
+              content: '一级评论',
+              authorId: 2,
+              username: 'bob',
+              likeCount: 3,
+            ),
+            _postJson(
+              id: 1003,
+              postNo: 3,
+              content: '第一条子回复',
+              authorId: 3,
+              username: 'carol',
+              replyToPostId: 1002,
+            ),
+            _postJson(
+              id: 1004,
+              postNo: 4,
+              content: '第二条子回复',
+              authorId: 4,
+              username: 'dave',
+              replyToPostId: 1002,
+            ),
+            _postJson(
+              id: 1005,
+              postNo: 5,
+              content: '第三条被折叠子回复',
+              authorId: 5,
+              username: 'erin',
+              replyToPostId: 1002,
+            ),
+          ],
+        );
+
+        await pumpTopicPage(
+          tester,
+          payload: payload,
+          size: const Size(390, 1200),
+        );
+
+        final AppLocalizations l10n = AppLocalizations.of(
+          tester.element(find.byType(TopicPage)),
+        );
+
+        // 1. Sort capsule segments each retain >= 44x44 non-overlapping hit regions.
+        final Finder capsule = find.byKey(const Key('topic-comment-sort-capsule'));
+        final List<Rect> sortRects = <Rect>[];
+        for (final String label in <String>[
+          l10n.commentSortAsc,
+          l10n.commentSortDesc,
+          l10n.commentSortOnlyOp,
+        ]) {
+          final Finder inkWell = find.ancestor(
+            of: find.descendant(of: capsule, matching: find.text(label)),
+            matching: find.byType(InkWell),
+          );
+          final Rect rect = tester.getRect(inkWell.first);
+          expect(rect.width, greaterThanOrEqualTo(44));
+          expect(rect.height, greaterThanOrEqualTo(44));
+          sortRects.add(rect);
+        }
+        for (int i = 0; i < sortRects.length; i++) {
+          for (int j = i + 1; j < sortRects.length; j++) {
+            expect(sortRects[i].overlaps(sortRects[j]), isFalse);
+          }
+        }
+
+        // 2. Compact PostActions on both root and child tiles retain >= 44x44
+        //    non-overlapping hit regions for Reply, Like, and More controls.
+        final Finder allActions = find.byType(PostActions);
+        expect(allActions, findsAtLeastNWidgets(2));
+        for (int idx = 0; idx < 2; idx++) {
+          final Finder actions = allActions.at(idx);
+          final Rect replyRect = tester.getRect(
+            find.descendant(
+              of: actions,
+              matching: find.byTooltip(l10n.topicReply),
+            ),
+          );
+          final Rect likeRect = tester.getRect(
+            find.descendant(
+              of: actions,
+              matching: find.byTooltip(l10n.topicLike),
+            ),
+          );
+          final Rect moreRect = tester.getRect(
+            find.descendant(
+              of: actions,
+              matching: find.byTooltip(l10n.profileMore),
+            ),
+          );
+          for (final Rect r in <Rect>[replyRect, likeRect, moreRect]) {
+            expect(r.width, greaterThanOrEqualTo(44));
+            expect(r.height, greaterThanOrEqualTo(44));
+          }
+          expect(replyRect.overlaps(likeRect), isFalse);
+          expect(replyRect.overlaps(moreRect), isFalse);
+          expect(likeRect.overlaps(moreRect), isFalse);
+        }
+
+        // 3. Thread expand/collapse toggle retains >= 44x44 hit region.
+        final Finder expandToggle = find.byKey(const Key('thread-expand-1002'));
+        await tester.ensureVisible(expandToggle);
+        await tester.pumpAndSettle();
+        final Rect toggleRect = tester.getRect(expandToggle);
+        expect(toggleRect.width, greaterThanOrEqualTo(44));
+        expect(toggleRect.height, greaterThanOrEqualTo(44));
+
+        expect(tester.takeException(), isNull);
+        await tearDownMarkdownTimers(tester);
+      },
+    );
   });
 }
