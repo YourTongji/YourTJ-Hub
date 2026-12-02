@@ -288,7 +288,7 @@ class _GfChatInputState extends State<GfChatInput> with WidgetsBindingObserver {
                             style: IconButton.styleFrom(
                               fixedSize: const Size.square(44),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              backgroundColor: colors.fill,
+                              backgroundColor: colors.surfaceTonal,
                               foregroundColor: colors.textPrimary,
                               disabledForegroundColor: colors.textDisabled,
                               shape: const CircleBorder(),
@@ -306,7 +306,7 @@ class _GfChatInputState extends State<GfChatInput> with WidgetsBindingObserver {
                             ),
                             curve: GfMotion.enterCurve,
                             decoration: BoxDecoration(
-                              color: colors.fill,
+                              color: colors.surfaceTonal,
                               borderRadius: BorderRadius.circular(GfRadius.xl),
                               border: Border.all(
                                 color: _inputFocus.hasFocus
@@ -341,14 +341,14 @@ class _GfChatInputState extends State<GfChatInput> with WidgetsBindingObserver {
                                         fontSize: _fieldFontSize,
                                         height: _fieldLineHeight,
                                         color: widget.enabled
-                                            ? colors.baseContent
-                                            : colors.iconMuted,
+                                            ? colors.textPrimary
+                                            : colors.textDisabled,
                                       ),
                                       cursorColor: colors.primary,
                                       decoration: InputDecoration(
                                         hintText: widget.hintText,
                                         hintStyle: TextStyle(
-                                          color: colors.iconMuted,
+                                          color: colors.textPlaceholder,
                                         ),
                                         filled: false,
                                         isDense: true,

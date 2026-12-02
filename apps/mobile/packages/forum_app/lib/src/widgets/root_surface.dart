@@ -217,7 +217,10 @@ class RootSurface extends ConsumerWidget {
                             ),
                             if (toolbar != null)
                               SizedBox(height: toolbarHeight, child: toolbar),
-                            const Divider(height: 1, thickness: 0),
+                            Container(
+                              height: gfHairline(context),
+                              color: colors.separator,
+                            ),
                           ],
                         ),
                       ),

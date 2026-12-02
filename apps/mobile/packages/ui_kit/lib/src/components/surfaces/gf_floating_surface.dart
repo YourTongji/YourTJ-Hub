@@ -31,21 +31,17 @@ class GfFloatingSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
-    final GfBorders borders = GfTheme.bordersOf(context);
-
+    final double hairline = gfHairline(context);
     final double corner = radius ?? GfRadius.lg;
 
     Widget surface = Container(
       padding: padding,
       decoration: BoxDecoration(
         color: blur
-            ? colors.surfaceRaised.withValues(alpha: 0.92)
+            ? colors.surfaceRaised.withValues(alpha: colors.isDark ? 0.9 : 0.94)
             : colors.surfaceRaised,
         borderRadius: BorderRadius.circular(corner),
-        border: Border.all(
-          color: colors.separator.withValues(alpha: colors.isDark ? 1 : 0.6),
-          width: borders.width / 2,
-        ),
+        border: Border.all(color: colors.separator, width: hairline),
         boxShadow: colors.elevation(GfElevation.mid),
       ),
       child: child,
@@ -55,7 +51,7 @@ class GfFloatingSurface extends StatelessWidget {
       surface = ClipRRect(
         borderRadius: BorderRadius.circular(corner),
         child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
           child: surface,
         ),
       );

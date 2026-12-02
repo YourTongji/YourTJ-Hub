@@ -54,7 +54,7 @@ class GfConversationRow extends StatelessWidget {
         ),
         padding: const EdgeInsets.symmetric(
           horizontal: GfSpace.gutter,
-          vertical: GfSpace.md,
+          vertical: 14,
         ),
         child: Row(
           children: <Widget>[
@@ -125,6 +125,9 @@ class GfConversationRow extends StatelessWidget {
                               maxLines: largeText ? 2 : 1,
                               overflow: TextOverflow.ellipsis,
                               style: typography.small.copyWith(
+                                fontWeight: unreadCount > 0
+                                    ? FontWeight.w500
+                                    : FontWeight.w400,
                                 color: unreadCount > 0
                                     ? colors.textPrimary
                                     : colors.textSecondary,

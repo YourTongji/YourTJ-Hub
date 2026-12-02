@@ -108,19 +108,35 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
           onRetry: _load,
         ),
         data: (props) {
+          final GfColors colors = GfTheme.colorsOf(context);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (props.category.description.isNotEmpty)
+              if (props.category.description.isNotEmpty) ...[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                  child: GfText(
-                    props.category.description,
-                    style: GfTheme.typographyOf(context).small.copyWith(
-                      color: GfTheme.colorsOf(context).iconMuted,
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceTonal,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: GfText(
+                      props.category.description,
+                      style: GfTheme.typographyOf(context).small.copyWith(
+                        fontSize: 13.5,
+                        height: 1.45,
+                        color: colors.textSecondary,
+                      ),
                     ),
                   ),
                 ),
+                GfDivider(color: colors.separator),
+              ],
               Expanded(
                 child: GfScrollToTop(
                   controller: _scrollToTopController,

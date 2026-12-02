@@ -33,12 +33,14 @@ import 'package:forum_app/src/pages/notifications/notifications_page.dart';
 import 'package:forum_app/src/pages/profile/profile_page.dart';
 import 'package:forum_app/src/pages/search/search_page.dart';
 import 'package:forum_app/src/pages/settings/settings_page.dart';
+import 'package:forum_app/src/pages/topic/comment_tree.dart';
 import 'package:forum_app/src/pages/topic/topic_page.dart';
 import 'package:forum_app/src/pages/topic/topic_actions.dart';
 import 'package:forum_app/src/pages/topic/mention_panel.dart';
 import 'package:forum_app/src/pages/topic/mention_search.dart';
 import 'package:forum_app/src/pages/topic/mention_session.dart';
 import 'package:forum_app/src/providers.dart';
+import 'package:forum_app/src/reading_preferences.dart';
 import 'package:forum_app/src/router.dart';
 import 'package:forum_app/src/realtime/realtime_updates.dart';
 import 'package:forum_app/src/navigation/tab_scroll_registry.dart';
@@ -2222,6 +2224,10 @@ void main() {
     );
     await tester.pumpWidget(app(container, const TopicPage(topicId: 100)));
     await tester.pumpAndSettle();
+    container
+        .read(commentViewModeProvider.notifier)
+        .setMode(CommentViewMode.flat);
+    await tester.pumpAndSettle();
     const preview = 'one\ntwo\nthree\nfour\nfive\nsix';
     await tester.ensureVisible(find.text(preview));
     expect(tester.widget<Text>(find.text(preview)).maxLines, 4);
@@ -2813,6 +2819,61 @@ void main() {
     expect(find.text('选课'), findsOneWidget);
     expect(await store.history('site:1'), ['选课']);
   });
+
+  testWidgets(
+    'recent search history pills keep >= 44x44 non-overlapping touch targets',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final client = GfApiClient(
+        dio: Dio(),
+        tokenStorage: MemTokenStorage(),
+        baseUrl: 'http://fake.local',
+      );
+      final container = await makeContainer(
+        pageRepo: CountingPageRepository(client),
+        extraOverrides: [
+          writingScopeProvider.overrideWith((ref) async => 'site:1'),
+        ],
+      );
+      final store = container.read(writingStoreProvider);
+      const String longQuery = '这是一条非常长的同济大学选课与宿舍指南历史搜索记录用于测试胶囊省略号与热区';
+      await store.remember('site:1', '选课');
+      await store.remember('site:1', '宿舍');
+      await store.remember('site:1', longQuery);
+      await tester.pumpWidget(app(container, const SearchPage()));
+      await tester.pumpAndSettle();
+
+      final List<Rect> pillBounds = <Rect>[];
+      for (final String query in const <String>[longQuery, '宿舍', '选课']) {
+        final Finder pill = find.byKey(ValueKey('search-recent-$query'));
+        expect(pill, findsOneWidget);
+        final Finder queryTap = find.ancestor(
+          of: find.descendant(of: pill, matching: find.text(query)),
+          matching: find.byType(InkWell),
+        );
+        final Finder removeTap = find.descendant(
+          of: pill,
+          matching: find.byTooltip('从最近搜索中移除'),
+        );
+        final Rect queryRect = tester.getRect(queryTap.first);
+        final Rect removeRect = tester.getRect(removeTap);
+        expect(queryRect.width, greaterThanOrEqualTo(44));
+        expect(queryRect.height, greaterThanOrEqualTo(44));
+        expect(removeRect.width, greaterThanOrEqualTo(44));
+        expect(removeRect.height, greaterThanOrEqualTo(44));
+        expect(queryRect.overlaps(removeRect), isFalse);
+        pillBounds.add(tester.getRect(pill));
+      }
+      for (int i = 0; i < pillBounds.length; i++) {
+        for (int j = i + 1; j < pillBounds.length; j++) {
+          expect(pillBounds[i].overlaps(pillBounds[j]), isFalse);
+        }
+      }
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'a failed recent-search removal during an account switch does not toast',
@@ -3885,6 +3946,11 @@ void main() {
         topicRepo: windowRepo,
       );
       await tester.pumpWidget(app(container, const TopicPage(topicId: 100)));
+      await tester.pumpAndSettle();
+
+      container
+          .read(commentViewModeProvider.notifier)
+          .setMode(CommentViewMode.flat);
       await tester.pumpAndSettle();
 
       // 正序:二楼在三楼之上。

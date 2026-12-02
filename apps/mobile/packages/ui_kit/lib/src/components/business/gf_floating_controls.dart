@@ -158,12 +158,12 @@ class GfFloatingControls extends StatelessWidget {
                     ),
                   ),
                 ),
-                GfDivider(inset: _dividerInset, color: colors.line),
+                GfDivider(inset: _dividerInset, color: colors.separator),
               ],
               for (final GfTopicAction action in actions)
                 _RoundAction(action: action),
               if (openReply != null) ...<Widget>[
-                GfDivider(inset: _dividerInset, color: colors.line),
+                GfDivider(inset: _dividerInset, color: colors.separator),
                 Flexible(
                   child: _ReplyControl(label: joinLabel, onTap: openReply),
                 ),
@@ -198,11 +198,12 @@ class _ReplyControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = GfTheme.colorsOf(context).textSecondary;
-    final style = TextStyle(
-      fontSize: 14,
+    final GfColors colors = GfTheme.colorsOf(context);
+    final Color iconColor = colors.textSecondary;
+    final TextStyle style = TextStyle(
+      fontSize: 13.5,
       fontWeight: FontWeight.w600,
-      color: color,
+      color: colors.textPrimary,
     );
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -214,27 +215,32 @@ class _ReplyControl extends StatelessWidget {
           child: Semantics(
             label: label,
             button: true,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: BorderRadius.circular(GfRadius.full),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: _hPadding),
-                child: SizedBox(
-                  height: 36,
-                  child: ExcludeSemantics(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        GfSymbol(
-                          'comment-plus',
-                          size: _symbolExtent,
-                          color: color,
-                        ),
-                        if (showLabel) ...[
-                          const SizedBox(width: _labelGap),
-                          GfText(label, style: style),
+            child: Material(
+              color: colors.fill,
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                customBorder: const StadiumBorder(),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: _hPadding),
+                  child: SizedBox(
+                    height: 36,
+                    child: ExcludeSemantics(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          GfSymbol(
+                            'comment-plus',
+                            size: _symbolExtent,
+                            color: iconColor,
+                          ),
+                          if (showLabel) ...[
+                            const SizedBox(width: _labelGap),
+                            GfText(label, style: style),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                 ),

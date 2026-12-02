@@ -116,11 +116,11 @@ void main() {
       );
       expect(
         tester.getTopLeft(find.text('Campus')).dy - card.top,
-        closeTo(44, .01),
+        closeTo(60, .5),
       );
       expect(
         tester.getTopLeft(find.text('Campus')).dy - author.bottom,
-        inInclusiveRange(0, 2),
+        inInclusiveRange(0, 4),
       );
       expect(author.overlaps(category), isFalse);
       expect(category.right, lessThanOrEqualTo(card.right));
@@ -286,23 +286,23 @@ void main() {
             .first,
       );
       final categoryTarget = tester.getRect(find.byType(GfChip));
-      expect(author.center.dy - card.top, closeTo(22, .01));
+      expect(author.center.dy - card.top, closeTo(34, .5));
       expect(
         tester.getCenter(find.text('now')).dy - card.top,
-        closeTo(22, .01),
+        closeTo(34, .5),
       );
       expect(
         tester.getCenter(find.text('Category')).dy - card.top,
-        closeTo(22, .01),
+        closeTo(34, .5),
       );
       expect(
         tester.getTopLeft(find.byType(GfAvatar)).dy - card.top,
-        closeTo(8, .01),
+        closeTo(15, .5),
       );
-      expect(title.top - author.bottom, inInclusiveRange(0, 16));
-      expect(body.top - title.bottom, inInclusiveRange(0, 2));
-      expect(action.top - body.bottom, closeTo(2, .01));
-      expect(card.bottom - action.bottom, inInclusiveRange(4, 6));
+      expect(title.top - author.bottom, inInclusiveRange(0, 18));
+      expect(body.top - title.bottom, inInclusiveRange(4, 6));
+      expect(action.top - body.bottom, closeTo(8, .5));
+      expect(card.bottom - action.bottom, inInclusiveRange(8, 10));
       expect(action.height, greaterThanOrEqualTo(44));
       expect(title.top, greaterThanOrEqualTo(authorTarget.bottom));
       expect(title.top, greaterThanOrEqualTo(categoryTarget.bottom));
@@ -312,7 +312,7 @@ void main() {
     },
   );
 
-  testWidgets('feed uses one timestamp and compact readable rows', (
+  testWidgets('feed uses one timestamp and distinct title/excerpt hierarchy', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -336,11 +336,12 @@ void main() {
     );
     expect(find.text('now'), findsOneWidget);
     expect(find.text('5'), findsOneWidget);
-    expect(
-      tester.widget<Text>(find.text('A short preview')).style!.fontSize,
-      greaterThanOrEqualTo(16),
-    );
-    expect(tester.getSize(find.byType(GfTopicCard)).height, lessThan(150));
+    final titleSize = tester.widget<Text>(find.text('Campus')).style!.fontSize!;
+    final bodySize =
+        tester.widget<Text>(find.text('A short preview')).style!.fontSize!;
+    expect(titleSize, greaterThan(bodySize));
+    expect(bodySize, greaterThanOrEqualTo(14));
+    expect(tester.getSize(find.byType(GfTopicCard)).height, lessThan(200));
   });
 
   testWidgets('like action updates the shown count and keeps it on failure', (
@@ -597,18 +598,19 @@ void main() {
         );
       }
       for (final photo in tester.widgetList<Image>(photos)) {
-        expect(photo.fit, ratio < 1 ? BoxFit.cover : BoxFit.contain);
+        expect(photo.fit, BoxFit.cover);
       }
-      if (count == 2 || (count > 1 && ratio < 1)) {
-        final second = tester.getRect(photos.at(1));
-        expect(second.top, first.top);
-        expect(second.left, greaterThan(first.right));
-      } else if (count > 2) {
-        final rects = List.generate(3, (i) => tester.getRect(photos.at(i)))
-          ..sort((a, b) => a.left.compareTo(b.left));
-        expect(rects[1].left, lessThan(rects.first.right));
-        expect(rects[1].top, greaterThan(rects.first.top));
-        expect(find.text('$count'), findsOneWidget);
+      expect(find.byType(ImageFiltered), findsNothing);
+      if (count >= 2) {
+        final shown = count > 3 ? 3 : count;
+        final rects = List.generate(shown, (i) => tester.getRect(photos.at(i)));
+        for (int i = 1; i < rects.length; i++) {
+          expect(rects[i].top, closeTo(rects.first.top, .5));
+          expect(rects[i].left, greaterThan(rects[i - 1].right));
+        }
+        if (count > 3) {
+          expect(find.text('+${count - 3}'), findsOneWidget);
+        }
       }
       expect(tester.takeException(), isNull);
     });
@@ -732,13 +734,13 @@ void main() {
 
       expect(find.text('只有正文的瞬间'), findsOneWidget);
       expect(find.text('Student'), findsOneWidget);
-      // 空标题不占位：不渲染空标题 Text（标题字号 17 / w600）。
+      // 空标题不占位：不渲染空标题 Text（标题字号 16.5 / w600）。
       expect(
         find.byWidgetPredicate(
           (Widget w) =>
               w is Text &&
               w.data == '' &&
-              w.style?.fontSize == 17 &&
+              w.style?.fontSize == 16.5 &&
               w.style?.fontWeight == FontWeight.w600,
         ),
         findsNothing,

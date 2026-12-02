@@ -30,7 +30,7 @@ import '../../offline/drift_cache.dart';
 import '../../startup_metrics.dart';
 
 double _categoryRailHeight(BuildContext context) =>
-    math.max(48, MediaQuery.textScalerOf(context).scale(14) * 1.4 + 16);
+    math.max(48, MediaQuery.textScalerOf(context).scale(13.5) * 1.35 + 16);
 
 List<TabItemPayload> _homeSortTabs(
   HomeProps? props,
@@ -494,7 +494,7 @@ class _HomePageState extends ConsumerState<HomePage>
         ?GfAvatar.imageProviderFor(
           url,
           context: context,
-          size: 36,
+          size: 38,
           devicePixelRatio: devicePixelRatio,
         ),
     ];
@@ -1353,7 +1353,7 @@ class _CategoryRailState extends State<_CategoryRail> {
           key: const ValueKey('home-category-rail'),
           controller: _controller,
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             children: [
               for (var index = 0; index < items.length; index++) ...[
@@ -1381,7 +1381,7 @@ class _CategoryRailState extends State<_CategoryRail> {
   }
 }
 
-/// Compact category surface; its touch target stays at least 48 pixels high.
+/// Compact borderless category capsule; its touch target stays at least 44px high.
 class _CategoryPill extends StatelessWidget {
   const _CategoryPill({
     super.key,
@@ -1403,8 +1403,8 @@ class _CategoryPill extends StatelessWidget {
         ? Duration.zero
         : GfMotion.content;
     final pillHeight = math.max(
-      36.0,
-      MediaQuery.textScalerOf(context).scale(14) * 1.4 + 16,
+      32.0,
+      MediaQuery.textScalerOf(context).scale(13.5) * 1.35 + 12,
     );
     return Semantics(
       button: true,
@@ -1413,50 +1413,48 @@ class _CategoryPill extends StatelessWidget {
         color: Colors.transparent,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(GfRadius.md),
-          child: Center(
-            child: AnimatedContainer(
-              duration: duration,
-              curve: GfMotion.enterCurve,
-              height: pillHeight,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: selected
-                    ? colors.primary.withValues(alpha: .10)
-                    : colors.base200,
-                borderRadius: BorderRadius.circular(GfRadius.md),
-                border: Border.all(
-                  color: selected
-                      ? colors.primary.withValues(alpha: .35)
-                      : Colors.transparent,
+          borderRadius: BorderRadius.circular(GfRadius.full),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: GfControl.touch),
+            child: Center(
+              child: AnimatedContainer(
+                duration: duration,
+                curve: GfMotion.enterCurve,
+                height: pillHeight,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  color: selected ? colors.primarySoft : colors.surfaceTonal,
+                  borderRadius: BorderRadius.circular(GfRadius.full),
                 ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (selected)
-                    GfSymbol('check', size: 14, color: colors.primary)
-                  else
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: color,
-                        shape: BoxShape.circle,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (selected)
+                      GfSymbol('check', size: 13, color: colors.primary)
+                    else
+                      Container(
+                        width: 6.5,
+                        height: 6.5,
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    const SizedBox(width: 6),
+                    GfText(
+                      label,
+                      softWrap: false,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.35,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        color: selected ? colors.primary : colors.textPrimary,
                       ),
                     ),
-                  const SizedBox(width: 8),
-                  GfText(
-                    label,
-                    softWrap: false,
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 1.4,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: selected ? colors.primary : colors.baseContent,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

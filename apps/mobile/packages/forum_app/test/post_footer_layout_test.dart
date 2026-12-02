@@ -24,7 +24,9 @@ void main() {
     testWidgets(
       'reply footer keeps full content width at ${size.$1}/${size.$2}',
       (tester) async {
-        SharedPreferences.setMockInitialValues({});
+        SharedPreferences.setMockInitialValues({
+          'comment_view_mode': 'flat',
+        });
         tester.view.physicalSize = Size(size.$1, 1600);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);

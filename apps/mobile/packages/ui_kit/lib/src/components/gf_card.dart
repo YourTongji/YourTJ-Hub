@@ -68,9 +68,7 @@ class GfCard extends StatelessWidget {
         color: colors.isDark ? colors.surfaceGrouped : colors.base100,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(GfRadius.lg),
-          side: colors.isDark
-              ? BorderSide(color: colors.separator, width: hairline)
-              : BorderSide.none,
+          side: BorderSide(color: colors.separator, width: hairline),
         ),
         clipBehavior: Clip.antiAlias,
         child: onTap == null ? content : InkWell(onTap: onTap, child: content),

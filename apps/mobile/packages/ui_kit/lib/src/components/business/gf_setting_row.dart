@@ -57,7 +57,9 @@ class GfSettingRow extends StatelessWidget {
             : GfSymbol(
                 symbol!,
                 size: 22,
-                color: iconColor ?? (destructive ? colors.error : titleColor),
+                color:
+                    iconColor ??
+                    (destructive ? colors.error : colors.textSecondary),
               ));
     final Widget? chevron = onTap == null || destructive
         ? null

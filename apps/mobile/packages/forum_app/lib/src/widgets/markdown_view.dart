@@ -64,6 +64,8 @@ class GfMarkdownView extends ConsumerStatefulWidget {
     this.screenshot = false,
     this.colors,
     this.compact = false,
+    this.bodyFontSize,
+    this.leadingSpan,
   });
 
   final String data;
@@ -88,6 +90,17 @@ class GfMarkdownView extends ConsumerStatefulWidget {
   /// Palette override for share cards; ordinary reading uses the app theme.
   final GfColors? colors;
   final bool compact;
+
+  /// Optional baseline body font size for compact comment surfaces (e.g.
+  /// Xiaohongshu Tree View comments) while still honoring reader scale and
+  /// system [TextScaler]. Null uses the standard [GfRichContentTypography]
+  /// reading/compact baseline.
+  final double? bodyFontSize;
+
+  /// Optional inline span prepended before the first paragraph (e.g.
+  /// Xiaohongshu-style `Reply Target: `) without mutating [data] or shifting
+  /// [mentions] offsets. Falls back to a tight line above non-paragraph blocks.
+  final InlineSpan? leadingSpan;
 
   @override
   ConsumerState<GfMarkdownView> createState() => _GfMarkdownViewState();
@@ -126,6 +139,8 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
         oldWidget.screenshot != widget.screenshot ||
         oldWidget.colors != widget.colors ||
         oldWidget.compact != widget.compact ||
+        oldWidget.bodyFontSize != widget.bodyFontSize ||
+        oldWidget.leadingSpan != widget.leadingSpan ||
         !listEquals(oldWidget.images, widget.images) ||
         !listEquals(oldWidget.mentions, widget.mentions)) {
       if (oldWidget.data != widget.data) {
@@ -221,13 +236,46 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
         : null;
     final GfBorders borders = GfTheme.bordersOf(context);
     // One profile drives every rich-content branch, including link previews.
-    final GfRichContentTypography profile = GfRichContentTypography.of(
-      context,
-      userScale: userScale,
-      // Compact callers (table embeds) and screenshot exports share the
-      // course-review baseline so exports stay within capture bounds.
-      compact: widget.compact || widget.screenshot,
-    );
+    final bool hasCustomBodySize =
+        widget.bodyFontSize != null && !widget.screenshot;
+    final GfRichContentTypography profile;
+    if (hasCustomBodySize) {
+      final double bodySize = widget.bodyFontSize!;
+      final TextScaler scaler = MediaQuery.textScalerOf(context);
+      final double renderedScale =
+          scaler.scale(
+            bodySize * GfRichContentTypography.clampUserScale(userScale),
+          ) /
+          bodySize;
+      profile = GfRichContentTypography.standard(
+        typography: GfTheme.typographyOf(context),
+        colors: colors,
+        bodySize: bodySize,
+        userScale: userScale,
+        headingEmphasis: GfRichContentTypography.headingEmphasisFor(
+          renderedScale: renderedScale,
+          width: MediaQuery.sizeOf(context).width,
+        ),
+        listIndent: GfRichContentTypography.listIndentFor(
+          scaler.scale(GfRichContentTypography.readingBodySize) /
+              GfRichContentTypography.readingBodySize,
+        ),
+      );
+    } else {
+      profile = GfRichContentTypography.of(
+        context,
+        userScale: userScale,
+        // Compact callers (table embeds) and screenshot exports share the
+        // course-review baseline so exports stay within capture bounds.
+        compact: widget.compact || widget.screenshot,
+      );
+    }
+    final TextStyle paragraphStyle = hasCustomBodySize
+        ? profile.body.copyWith(height: 1.48)
+        : profile.body;
+    final double paragraphMargin = hasCustomBodySize
+        ? 2.0
+        : profile.paragraphSpacing;
     // Only token expansion receives these private image sources. Image alt,
     // titles and even a matching public asset URL remain ordinary user input.
     final stickerImages = <String, ({String name, String url})>{};
@@ -352,7 +400,7 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
     // 代码里的占位还原为原文，正文文字里的占位渲染为公式。
     MarkdownConfig configFor(ProtectedMath math) => MarkdownConfig(
       configs: <WidgetConfig>[
-        PConfig(textStyle: profile.body),
+        PConfig(textStyle: paragraphStyle),
         // 列表缩进与行距同属 profile,避免各链路各写一套数字。
         ListConfig(
           marginLeft: profile.listIndent,
@@ -429,8 +477,26 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
       ],
     );
 
-    Widget buildMarkdown(String markdown) {
+    Widget buildMarkdown(String markdown, {InlineSpan? leadingSpan}) {
+      if (leadingSpan != null && markdown.trim().isEmpty) {
+        return Padding(
+          padding: EdgeInsets.symmetric(vertical: paragraphMargin),
+          child: GfText.rich(
+            TextSpan(
+              style: paragraphStyle,
+              children: <InlineSpan>[leadingSpan],
+            ),
+          ),
+        );
+      }
       final ProtectedMath math = ProtectedMath.of(markdown);
+      // Reset per-pass flags whenever visitor processes the first top-level
+      // block (`index == 0`). `WidgetVisitor.visit` wraps each top-level block
+      // in a `ConcreteElementNode`, so unwrap `children.first` when checking
+      // whether the first block is an inline-eligible `ParagraphNode`.
+      bool handledFirstSpan = false;
+      bool inlinedLeading = false;
+      bool renderedFirstBlock = false;
       return MarkdownWidget(
         data: math.source,
         // The shared selection area below owns selection across every Markdown
@@ -438,7 +504,16 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
         selectable: false,
         shrinkWrap: true,
         markdownGenerator: MarkdownGenerator(
-          linesMargin: EdgeInsets.symmetric(vertical: profile.paragraphSpacing),
+          linesMargin: EdgeInsets.symmetric(vertical: paragraphMargin),
+          onNodeAccepted: leadingSpan == null
+              ? null
+              : (SpanNode node, int index) {
+                  if (index == 0) {
+                    handledFirstSpan = false;
+                    inlinedLeading = false;
+                    renderedFirstBlock = false;
+                  }
+                },
           generators: [
             SpanNodeGeneratorWithTag(
               tag: MarkdownTag.p.name,
@@ -468,7 +543,7 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
                 return _StickerSpanNode(
                   name: sticker.name,
                   url: sticker.url,
-                  fallbackFontSize: profile.body.fontSize ?? 16,
+                  fallbackFontSize: paragraphStyle.fontSize ?? 16,
                   size: widget.stickerSize,
                 );
               },
@@ -491,7 +566,51 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
                       ? null
                       : _MathTextNode(pieces, config.p.textStyle);
                 },
-          richTextBuilder: (span) => GfText.rich(span),
+          spanNodeBuilder: leadingSpan == null
+              ? null
+              : (SpanNode span) {
+                  final InlineSpan built = span.build();
+                  if (!handledFirstSpan) {
+                    handledFirstSpan = true;
+                    final SpanNode inner =
+                        span is ConcreteElementNode && span.children.isNotEmpty
+                        ? span.children.first
+                        : span;
+                    if (inner is ParagraphNode &&
+                        inner.children.any((SpanNode c) => c is! ImageNode)) {
+                      inlinedLeading = true;
+                      return TextSpan(
+                        style: inner.style ?? paragraphStyle,
+                        children: <InlineSpan>[leadingSpan, built],
+                      );
+                    }
+                  }
+                  return built is TextSpan
+                      ? built
+                      : TextSpan(children: <InlineSpan>[built]);
+                },
+          richTextBuilder: (InlineSpan span) {
+            if (leadingSpan != null && !renderedFirstBlock) {
+              renderedFirstBlock = true;
+              if (!inlinedLeading) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    GfText.rich(
+                      TextSpan(
+                        style: paragraphStyle,
+                        children: <InlineSpan>[leadingSpan],
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    GfText.rich(span),
+                  ],
+                );
+              }
+            }
+            return GfText.rich(span);
+          },
         ),
         // Embedded in the page scroll view: never repeat its safe-area insets.
         padding: EdgeInsets.zero,
@@ -509,8 +628,10 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
       final String entityText = data.contains('&#')
           ? parseFragment(data).text ?? ''
           : '';
+      final String leadingText = widget.leadingSpan?.toPlainText() ?? '';
       return GfSelectionArea(
-        selectionSource: '$data$entityText$_linkPreviewSelectionSource',
+        selectionSource:
+            '$leadingText$data$entityText$_linkPreviewSelectionSource',
         onTap: widget.onTap,
         child: child,
       );
@@ -524,27 +645,46 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
         .map((LinkPreviewMarkdownBlock block) => block.url!)
         .toList(growable: false);
     if (previewUrls.isEmpty || widget.screenshot) {
-      return withMarkdownSelection(buildMarkdown(rendered));
+      return withMarkdownSelection(
+        buildMarkdown(rendered, leadingSpan: widget.leadingSpan),
+      );
     }
 
     Future<List<LinkPreviewPayload>> loadPreviews() => _linkPreviews ??=
         _loadLinkPreviews(previewUrls, _linkPreviewGeneration);
 
+    final bool leadingAbovePreview =
+        widget.leadingSpan != null && blocks.isNotEmpty && blocks.first.isPreview;
     return withMarkdownSelection(
       Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          for (final LinkPreviewMarkdownBlock block in blocks)
-            if (block.isPreview)
+          if (leadingAbovePreview)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: GfText.rich(
+                TextSpan(
+                  style: paragraphStyle,
+                  children: <InlineSpan>[widget.leadingSpan!],
+                ),
+              ),
+            ),
+          for (int i = 0; i < blocks.length; i++)
+            if (blocks[i].isPreview)
               _DeferredLinkPreview(
-                url: block.url!,
+                url: blocks[i].url!,
                 sourceRevision: _linkPreviewGeneration,
-                fallback: buildMarkdown(block.markdown),
+                fallback: buildMarkdown(blocks[i].markdown),
                 load: loadPreviews,
               )
             else
-              buildMarkdown(block.markdown),
+              buildMarkdown(
+                blocks[i].markdown,
+                leadingSpan: !leadingAbovePreview && i == 0
+                    ? widget.leadingSpan
+                    : null,
+              ),
         ],
       ),
     );

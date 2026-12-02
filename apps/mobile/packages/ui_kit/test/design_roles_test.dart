@@ -12,6 +12,7 @@ void main() {
           colors.base200,
           colors.base300,
           colors.surfaceRaised,
+          colors.surfaceTonal,
         ]) {
           final background = Color.alphaBlend(colors.toneSoft(tone), surface);
           final foreground = colors.toneOnSoft(tone);
@@ -24,6 +25,26 @@ void main() {
             reason: '${colors.isDark}/$tone',
           );
         }
+      }
+    }
+  });
+
+  test('flat-modern surface roles and elevation stay distinct per brightness', () {
+    for (final colors in [GfColors.light, GfColors.dark]) {
+      expect(colors.canvas, colors.base100);
+      expect(colors.surfaceTonal, isNot(colors.canvas));
+      expect(colors.surfaceTonalStrong, isNot(colors.surfaceTonal));
+      expect(colors.surfaceBand, isNot(colors.canvas));
+      expect(colors.separator.a, lessThan(0.15));
+      expect(colors.mediaBorder.a, lessThan(0.15));
+      if (colors.isDark) {
+        expect(colors.elevation(GfElevation.low), isEmpty);
+        expect(colors.elevation(GfElevation.mid), isEmpty);
+        expect(colors.elevation(GfElevation.high), isEmpty);
+      } else {
+        expect(colors.elevation(GfElevation.low), isNotEmpty);
+        expect(colors.elevation(GfElevation.mid), isNotEmpty);
+        expect(colors.elevation(GfElevation.high), isNotEmpty);
       }
     }
   });

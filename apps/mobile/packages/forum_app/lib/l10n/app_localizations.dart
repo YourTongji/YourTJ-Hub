@@ -8623,6 +8623,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Only selected categories count toward notification badges. Replies containing a direct @ mention count as Mentions. This does not mark notifications read or change push or private message badges.'**
   String get unreadBadgeCategoriesHint;
+
+  /// No description provided for @settingsCommentView.
+  ///
+  /// In en, this message translates to:
+  /// **'Comment view'**
+  String get settingsCommentView;
+
+  /// No description provided for @settingsCommentViewTreeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Group replies under each comment'**
+  String get settingsCommentViewTreeDesc;
+
+  /// No description provided for @settingsCommentViewFlatDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'List replies chronologically with quoted parents'**
+  String get settingsCommentViewFlatDesc;
+
+  /// No description provided for @commentViewTree.
+  ///
+  /// In en, this message translates to:
+  /// **'Tree'**
+  String get commentViewTree;
+
+  /// No description provided for @commentViewFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get commentViewFlat;
+
+  /// No description provided for @commentAuthorOp.
+  ///
+  /// In en, this message translates to:
+  /// **'OP'**
+  String get commentAuthorOp;
+
+  /// No description provided for @commentTreeReplyTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply {name}'**
+  String commentTreeReplyTo(String name);
+
+  /// No description provided for @commentTreeExpandReplies.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Expand 1 reply} other{Expand {count} replies}}'**
+  String commentTreeExpandReplies(int count);
+
+  /// No description provided for @commentTreeCollapseReplies.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse'**
+  String get commentTreeCollapseReplies;
 }
 
 class _AppLocalizationsDelegate

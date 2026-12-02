@@ -4885,4 +4885,43 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get unreadBadgeCategoriesHint =>
       'Nur ausgewählte Kategorien zählen zum Abzeichen. Antworten mit direkter @-Erwähnung zählen als Erwähnungen. Lesestatus, Push-Mitteilungen und Abzeichen privater Nachrichten bleiben unverändert.';
+
+  @override
+  String get settingsCommentView => 'Kommentaransicht';
+
+  @override
+  String get settingsCommentViewTreeDesc =>
+      'Antworten unter jedem Kommentar gruppieren';
+
+  @override
+  String get settingsCommentViewFlatDesc =>
+      'Antworten chronologisch mit Zitat anzeigen';
+
+  @override
+  String get commentViewTree => 'Baum';
+
+  @override
+  String get commentViewFlat => 'Flach';
+
+  @override
+  String get commentAuthorOp => 'Autor';
+
+  @override
+  String commentTreeReplyTo(String name) {
+    return 'Antwort an $name';
+  }
+
+  @override
+  String commentTreeExpandReplies(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Antworten anzeigen',
+      one: '1 Antwort anzeigen',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get commentTreeCollapseReplies => 'Einklappen';
 }
