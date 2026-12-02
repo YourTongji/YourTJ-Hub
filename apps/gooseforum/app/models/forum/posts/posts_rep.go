@@ -63,6 +63,23 @@ func GetWithContext(ctx context.Context, id uint64) (entity Entity, err error) {
 	return
 }
 
+// GetContentsByIDsContext reads only the content needed by maintenance commands.
+func GetContentsByIDsContext(ctx context.Context, ids []uint64) (map[uint64]string, error) {
+	contents := make(map[uint64]string, len(ids))
+	if len(ids) == 0 {
+		return contents, nil
+	}
+	var posts []Entity
+	err := db.ConnectContext(ctx).Table(tableName).Select("id", "content").Where("id IN ?", ids).Find(&posts).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, post := range posts {
+		contents[post.Id] = post.Content
+	}
+	return contents, nil
+}
+
 func GetMaxId() uint64 {
 	var entity Entity
 	builder().Order(queryopt.Desc("id")).Limit(1).First(&entity)

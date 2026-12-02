@@ -187,6 +187,17 @@ func TestBackfillImagesFirstPostReadFailure(t *testing.T) {
 		if tx.Statement.Table != "posts" {
 			return
 		}
+		if _, bulk := tx.Statement.Dest.(*[]posts.Entity); bulk {
+			if failRead {
+				_ = tx.AddError(errors.New("injected batch query failure"))
+				return
+			}
+			// Simulate one post disappearing after the public topic scan.
+			tx.Statement.AddClause(clause.Where{Exprs: []clause.Expression{
+				clause.Neq{Column: clause.Column{Name: "id"}, Value: missing},
+			}})
+			return
+		}
 		where, _ := tx.Statement.Clauses["WHERE"].Expression.(clause.Where)
 		for _, expr := range where.Exprs {
 			in, ok := expr.(clause.IN)
@@ -460,5 +471,53 @@ func TestBackfillImagesPreservesConcurrentTopicUpdates(t *testing.T) {
 	}
 	if imageUpdateCount != 1 {
 		t.Fatalf("unchanged rerun performed %d image URL updates, want 0 additional", imageUpdateCount-1)
+	}
+}
+
+func TestBackfillImagesBatchesFirstPostReads(t *testing.T) {
+	conn := dbconnect.Connect()
+	if err := conn.AutoMigrate(&topics.Entity{}, &posts.Entity{}); err != nil {
+		t.Fatal(err)
+	}
+	const count = 513
+	rows := make([]topics.Entity, count)
+	firstPosts := make([]posts.Entity, count)
+	ids := make([]uint64, count)
+	for i := range rows {
+		id := uint64(9200000001000 + i)
+		ids[i] = id
+		rows[i] = topics.Entity{Id: id, FirstPostId: id, Status: 1, ProcessStatus: topics.ProcessStatusNormal, VisibilityStatus: topics.VisibilityActive}
+		firstPosts[i] = posts.Entity{Id: id, TopicId: id, PostNo: 1, Content: "image-free post", ProcessStatus: posts.ProcessStatusNormal, VisibilityStatus: posts.VisibilityActive}
+	}
+	t.Cleanup(func() {
+		conn.Unscoped().Where("id IN ?", ids).Delete(&topics.Entity{})
+		conn.Unscoped().Where("id IN ?", ids).Delete(&posts.Entity{})
+	})
+	if err := conn.CreateInBatches(&firstPosts, 20).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.CreateInBatches(&rows, 20).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	var reads int
+	const callback = "test:backfill_images_batch_reads"
+	if err := conn.Callback().Query().Before("gorm:query").Register(callback, func(tx *gorm.DB) {
+		if tx.Statement.Table == "posts" {
+			reads++
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := conn.Callback().Query().Remove(callback); err != nil {
+			t.Error(err)
+		}
+	})
+	if output, err := executeBackfillImages(t); err != nil {
+		t.Fatalf("backfill command: %v, output=%q", err, output)
+	}
+	if reads != 2 {
+		t.Fatalf("first-post queries = %d; want 2 for %d topics", reads, count)
 	}
 }
