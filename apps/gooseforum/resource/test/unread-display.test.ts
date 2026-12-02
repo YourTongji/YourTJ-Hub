@@ -96,7 +96,10 @@ test('an old account response and cache cannot replace the next account snapshot
 
 test.each(['notifications', 'messages'] as const)('a delayed poll cannot undo clearing %s or discard the other domain', async domain => {
   let finish!: (value: unknown) => void
-  vi.stubGlobal('fetch', vi.fn(() => new Promise(resolve => { finish = resolve })))
+  const fetch = vi.fn()
+    .mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    .mockResolvedValue(response({ ...initial, notificationCount: 1, messageCount: 1 }))
+  vi.stubGlobal('fetch', fetch)
   status.startPolling(initial, 1024)
   const poll = status.refresh(true)
   if (domain === 'notifications') status.clearNotifications(status.captureNotificationRequest())
@@ -108,8 +111,12 @@ test.each(['notifications', 'messages'] as const)('a delayed poll cannot undo cl
   const cache = JSON.parse(localStorage.getItem('goose:unread-status:1024')!).data
   expect(cache.notificationCount).toBe(status.notificationCount.value)
   expect(cache.messageCount).toBe(status.messageCount.value)
-  vi.mocked(fetch).mockResolvedValue(response({ ...initial, notificationCount: 1, messageCount: 1 }) as Response)
-  await status.refresh(true)
+  await flushPromises()
+  if (domain === 'messages') {
+    expect(fetch).toHaveBeenCalledTimes(1)
+    await status.refresh(true)
+  }
+  expect(fetch).toHaveBeenCalledTimes(2)
   expect(status.notificationCount.value).toBe(1)
   expect(status.messageCount.value).toBe(1)
 })
