@@ -9,6 +9,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../../l10n/app_localizations.dart';
 import '../link_navigation.dart';
 import '../providers.dart';
+import 'rich_content/gf_html_content.dart';
 
 /// 首页公告栏：轻量信息条，保留展开、折叠与多公告导航。
 class AnnouncementBanner extends ConsumerStatefulWidget {
@@ -351,7 +352,11 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
                       color: colors.textPrimary,
                     ),
                     customStylesBuilder: (element) =>
-                        element.localName == 'p' ? {'margin': '0 0 4px'} : null,
+                        switch (element.localName) {
+                          'a' => gfHtmlLinkStyles(colors),
+                          'p' => {'margin': '0 0 4px'},
+                          _ => null,
+                        },
                     onTapUrl: _open,
                   ),
                 if (items.length > 1) ...[

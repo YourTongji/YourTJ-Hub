@@ -158,6 +158,34 @@ void main() {
     },
   );
 
+  testWidgets('policy links use the theme colour without an underline', (
+    tester,
+  ) async {
+    const label = 'Contact the privacy team';
+    final api = client();
+    await pump(
+      tester,
+      _Pages(api, SiteInfoKind.privacy, {
+        'enabled': true,
+        'contentHtml':
+            '<p><a href="https://example.test/contact">$label</a></p>',
+      }),
+      api,
+    );
+    final rich = tester.widget<RichText>(
+      find.byWidgetPredicate(
+        (widget) => widget is RichText && widget.text.toPlainText() == label,
+      ),
+    );
+    final link =
+        rich.text.getSpanForPosition(const TextPosition(offset: 0)) as TextSpan;
+    expect(link.style?.color, GfColors.light.primary);
+    expect(
+      link.style?.decoration?.contains(TextDecoration.underline),
+      isNot(true),
+    );
+  });
+
   testWidgets('disabled policy does not expose stale stored HTML', (
     tester,
   ) async {

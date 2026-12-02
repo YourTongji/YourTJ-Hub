@@ -194,7 +194,8 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   space. Multiple announcements rotate automatically and expose capsule indicators plus previous/
   next controls when expanded. The banner starts as an expandable single-line ticker; its state
   is shared across the latest, popular and trending tabs. Assistive navigation and reduced motion
-  disable automatic rotation. Refresh replaces the active announcement safely.
+  disable automatic rotation. Refresh replaces the active announcement safely. Links in announcement
+  text, terms and privacy content use the theme link colour without an underline.
 - `Current`: feed body text uses 17 logical pixels. Post Markdown, server-rendered Wiki HTML and
   course-review HTML all derive their reading typography from one shared rich-content profile rather
   than from per-surface hard-coded sizes: body text keeps the 17-pixel design baseline, headings are

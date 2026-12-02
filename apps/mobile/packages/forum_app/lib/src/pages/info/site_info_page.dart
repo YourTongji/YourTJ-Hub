@@ -15,6 +15,7 @@ import '../../widgets/status_views.dart';
 import '../../updates/update_host.dart';
 import '../../updates/release_notes_page.dart';
 import '../../navigation/reading_window.dart';
+import '../../widgets/rich_content/gf_html_content.dart';
 
 enum SiteInfoKind { links, sponsors, terms, privacy }
 
@@ -329,6 +330,7 @@ class _SiteInfoContentState extends ConsumerState<_SiteInfoContent> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final type = GfTheme.typographyOf(context);
+    final colors = GfTheme.colorsOf(context);
     final body = _content.when(
       loading: () => const GfLoading(),
       error: (_, _) =>
@@ -397,6 +399,9 @@ class _SiteInfoContentState extends ConsumerState<_SiteInfoContent> {
                   baseUrl: Uri.parse(ref.read(apiClientProvider).baseUrl),
                   onTapUrl: _open,
                   textStyle: type.body,
+                  customStylesBuilder: (element) => element.localName == 'a'
+                      ? gfHtmlLinkStyles(colors)
+                      : null,
                 ),
             ],
             _ => [GfText(l10n.commonLoadFailed)],
