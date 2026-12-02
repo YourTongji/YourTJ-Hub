@@ -352,19 +352,32 @@ async function markAllRead() {
   if (!hasUnread.value || markingAllRead.value) return
 
   const request = unreadStatus.captureNotificationRequest()
+  const generation = categoryGeneration
+  const snapshotRevision = listRevision
   markingAllRead.value = true
   actionError.value = ''
   try {
     await markAllNotificationsRead()
     if (!unreadStatus.isCurrentNotificationOwner(request)) return
-    lists.all.items = lists.all.items.map((item) => ({ ...item, isRead: true }))
-    lists.unread.items = []
-    lists.unread.nextCursor = 0
-    lists.unread.hasNext = false
-    lists.unread.loaded = true
-    lists.unread.firstPageError = undefined
-    unreadCount.value = 0
     unreadStatus.clearNotifications(request)
+    const listChanged = generation !== categoryGeneration || snapshotRevision !== listRevision
+    if (!listChanged) {
+      lists.all.items = lists.all.items.map((item) => ({ ...item, isRead: true }))
+      lists.unread.items = []
+      lists.unread.nextCursor = 0
+      lists.unread.hasNext = false
+      lists.unread.loaded = true
+      lists.unread.firstPageError = undefined
+      unreadCount.value = 0
+    }
+    // Reconcile either filter after confirmation. New notifications can arrive
+    // after the write commits even when no read overlaps it in this browser.
+    categoryGeneration++
+    for (const list of Object.values(lists)) {
+      list.loaded = false
+      list.loading = false
+    }
+    void loadNotifications(activeFilter.value, true)
   } catch (error) {
     if (!unreadStatus.isCurrentNotificationOwner(request)) return
     actionError.value = error instanceof Error ? error.message : t('notifications.markAllReadFailed')

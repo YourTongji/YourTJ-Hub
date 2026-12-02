@@ -92,7 +92,8 @@ test('global mark-all applies to a category loaded while the request is pending'
  await setLocale('en')
  let finish!: () => void
  vi.mocked(markAllNotificationsRead).mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve }))
- fetchNotifications.mockResolvedValue({items:[item('system')],nextCursor:0,hasNext:false,unreadCount:1})
+ fetchNotifications.mockResolvedValueOnce({items:[item('system')],nextCursor:0,hasNext:false,unreadCount:1})
+  .mockResolvedValueOnce({items:[{...item('system'),isRead:true}],nextCursor:0,hasNext:false,unreadCount:0})
  const wrapper=mount(NotificationsPage,{props:{layout:{} as any,props:{notifications:[item()],total:1,unreadCount:1,pagination:{page:1,nextPage:0,hasNext:false,nextUrl:''}}},global:{plugins:[i18n]}})
  await wrapper.findAll('button').find(button=>button.text()===i18n.global.t('notifications.markAllRead'))!.trigger('click')
  await wrapper.findAll('button').find(button=>button.text()==='System')!.trigger('click')
@@ -100,6 +101,7 @@ test('global mark-all applies to a category loaded while the request is pending'
  expect(wrapper.findAll('article button')).toHaveLength(1)
  finish(); await flushPromises()
  expect(wrapper.findAll('article button')).toHaveLength(0)
+ expect(fetchNotifications).toHaveBeenCalledTimes(2)
  wrapper.unmount()
 })
 
