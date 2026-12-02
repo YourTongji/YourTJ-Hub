@@ -259,7 +259,7 @@ function applyNotificationCount(hasUnread: boolean, count?: number) {
     latestNotificationType: hasUnread ? latestNotificationType.value : '', latestUnreadId: hasUnread ? latestUnreadId.value : 0 })
 }
 function clearNotifications(request: NotificationRequest) {
-  if (!isCurrentNotificationOwner(request)) return false
+  if (!isCurrentNotificationOwner(request)) return
   notificationRevision++
   applyUnread({ ...snapshot(), notifications: false, notificationCount: 0, latestNotificationType: '', latestUnreadId: 0 })
   const pending = inFlight
@@ -271,7 +271,6 @@ function clearNotifications(request: NotificationRequest) {
       if (isCurrentNotificationOwner(request)) return refresh(true)
     }).catch(() => undefined)
   }
-  return needsReconciliation
 }
 // Call only after a single read succeeds, using the owner captured before the request.
 function confirmNotificationRead(request: NotificationRequest) {

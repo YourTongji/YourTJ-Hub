@@ -359,7 +359,7 @@ async function markAllRead() {
   try {
     await markAllNotificationsRead()
     if (!unreadStatus.isCurrentNotificationOwner(request)) return
-    const badgeNeedsReconciliation = unreadStatus.clearNotifications(request)
+    unreadStatus.clearNotifications(request)
     const listChanged = generation !== categoryGeneration || snapshotRevision !== listRevision
     if (!listChanged) {
       lists.all.items = lists.all.items.map((item) => ({ ...item, isRead: true }))
@@ -370,16 +370,14 @@ async function markAllRead() {
       lists.unread.firstPageError = undefined
       unreadCount.value = 0
     }
-    if (listChanged || badgeNeedsReconciliation || activeFilter.value === 'unread') {
-      // A notification can arrive after the server marks everything read
-      // without any local read overlapping the still-pending confirmation.
-      categoryGeneration++
-      for (const list of Object.values(lists)) {
-        list.loaded = false
-        list.loading = false
-      }
-      void loadNotifications(activeFilter.value, true)
+    // Reconcile either filter after confirmation. New notifications can arrive
+    // after the write commits even when no read overlaps it in this browser.
+    categoryGeneration++
+    for (const list of Object.values(lists)) {
+      list.loaded = false
+      list.loading = false
     }
+    void loadNotifications(activeFilter.value, true)
   } catch (error) {
     if (!unreadStatus.isCurrentNotificationOwner(request)) return
     actionError.value = error instanceof Error ? error.message : t('notifications.markAllReadFailed')
