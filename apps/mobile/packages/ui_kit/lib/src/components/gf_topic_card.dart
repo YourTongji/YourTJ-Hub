@@ -145,6 +145,7 @@ class GfTopicCard extends StatefulWidget {
 }
 
 class _GfTopicCardState extends State<GfTopicCard> {
+  static const double _avatarTop = 8;
   static bool _firstMediaFrameRecorded = false;
 
   bool get _liked => widget.liked;
@@ -443,7 +444,7 @@ class _GfTopicCardState extends State<GfTopicCard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 8),
+          padding: const EdgeInsets.only(top: _avatarTop),
           child: Semantics(
             button: (widget.onAvatarTap ?? widget.onAuthorTap) != null,
             label: widget.authorName,
@@ -451,15 +452,16 @@ class _GfTopicCardState extends State<GfTopicCard> {
               onTap: widget.onAvatarTap ?? widget.onAuthorTap,
               borderRadius: BorderRadius.circular(GfRadius.full),
               child: SizedBox(
-                width: 44,
-                height: 44,
-                child: Center(
+                width: GfControl.touch,
+                height: GfControl.touch,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
                   child: GfAvatar(
                     frameColors: widget.avatarFrameColors,
                     frameAssetUrl: widget.avatarFrameAssetUrl,
                     frameScale: widget.avatarFrameScale,
                     src: widget.authorAvatarUrl,
-                    size: 40,
+                    size: 36,
                   ),
                 ),
               ),
@@ -505,7 +507,7 @@ class _GfTopicCardState extends State<GfTopicCard> {
                   start: 0,
                   top: 0,
                   bottom: 0,
-                  width: 44,
+                  width: GfControl.touch,
                   child: _FeedReason(feedContext: feedContext),
                 ),
               ],
@@ -537,8 +539,9 @@ class _FeedReasonState extends State<_FeedReason>
   static const double _gap = 6;
   // The like control's shrink-wrapped 44px tap target sets the footer height.
   static const double _line = GfControl.touch;
-  // The avatar's 40px disc sits centered in a 44px box offset by 8px, ending at y = 50.
-  static const double _trailTop = 50 + _gap;
+  // The avatar is bottom-aligned inside its touch target.
+  static const double _trailTop =
+      _GfTopicCardState._avatarTop + GfControl.touch + _gap;
   static const double _trailBottom = (_line + _seal) / 2 + _gap;
   static const Duration _hold = Duration(seconds: 2);
 

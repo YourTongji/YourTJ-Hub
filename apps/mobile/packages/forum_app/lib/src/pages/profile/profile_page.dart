@@ -1777,6 +1777,12 @@ class _ProfileBody extends StatelessWidget {
           final reply = replies[index];
           final key = (true, reply.id);
           final parent = reply.parentAuthor;
+          final parentUid = parent?.publicUid;
+          final parentAuthorRoute = parentUid != null && parentUid.isNotEmpty
+              ? '/a/$parentUid'
+              : parent != null && parent.id > 0
+              ? '/u/${parent.id}'
+              : null;
           final parentName = parent == null
               ? ''
               : privateDisplayName(
@@ -1856,9 +1862,9 @@ class _ProfileBody extends StatelessWidget {
             onBookmark: known
                 ? () => onInteraction(key, state, true, !reply.bookmarked!)
                 : null,
-            onParentAuthorTap: parent == null || parent.id <= 0
+            onParentAuthorTap: parentAuthorRoute == null
                 ? null
-                : () => context.push('/u/${parent.id}'),
+                : () => context.push(parentAuthorRoute),
             onParentTap: () async {
               await context.push(parentRoute);
               onReturn();

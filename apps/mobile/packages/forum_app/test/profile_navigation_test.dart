@@ -1118,6 +1118,43 @@ void main() {
       },
     );
   }
+  testWidgets('reply parent avatar opens the anonymous profile', (tester) async {
+    final repo = _Profiles()
+      ..configure = (path, props) {
+        _contentFixture(path, props);
+        final reply = (props['replies'] as List).first as Map<String, dynamic>;
+        reply['parentAuthor'] = {
+          'id': 0,
+          'username': 'Anonymous',
+          'publicUid': 'persona-parent',
+          'avatarUrl': '',
+        };
+      };
+    final router = GoRouter(
+      initialLocation: '/u/1',
+      routes: [
+        GoRoute(
+          path: '/u/1',
+          builder: (_, _) => const ProfilePage(userId: 1, initialStream: 'replies'),
+        ),
+        GoRoute(
+          path: '/a/:uid',
+          builder: (_, state) => Scaffold(body: Text(state.pathParameters['uid']!)),
+        ),
+        GoRoute(
+          path: '/p/:route(.*)',
+          builder: (_, _) => const Scaffold(body: Text('Parent discussion')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await _pump(tester, repo, router: router);
+    await _showContent(tester, GfReplyThreadCard);
+    await tester.tap(find.byKey(const ValueKey('reply-thread-parent-avatar')));
+    await tester.pumpAndSettle();
+    expect(find.text('persona-parent'), findsOneWidget);
+  });
+
   testWidgets(
     'detail return updates retained topics and activity without refetch or scroll reset',
     (tester) async {

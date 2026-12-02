@@ -297,9 +297,13 @@ void main() {
         tester.getCenter(find.text('Category')).dy - card.top,
         closeTo(30, .5),
       );
-      expect(avatar.top - card.top, closeTo(10, .5));
-      expect(avatar.width, 40);
-      expect(avatar.height, 40);
+      expect(avatar.top - card.top, closeTo(16, .5));
+      expect(avatar.size, const Size.square(36));
+      expect(avatar.center.dy - author.center.dy, closeTo(4, .5));
+      final avatarTarget = find
+          .ancestor(of: find.byType(GfAvatar), matching: find.byType(InkWell))
+          .first;
+      expect(tester.getSize(avatarTarget), const Size.square(44));
       expect(title.top - author.bottom, inInclusiveRange(3, 6));
       expect(body.top - title.bottom, inInclusiveRange(2.5, 3.5));
       expect(action.top - body.bottom, closeTo(0, .5));
