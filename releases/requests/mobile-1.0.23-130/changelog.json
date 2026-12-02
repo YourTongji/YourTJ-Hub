@@ -4,9 +4,103 @@
   "version": "1.0.23",
   "displayBuild": "202612030002",
   "buildNumber": 130,
-  "highlights": [],
+  "highlights": [
+    {
+      "id": "pr-1735",
+      "title": "默认树状评论",
+      "summary": "回复按对话展开，可在设置中切换为扁平列表。",
+      "kind": "feature",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "pr-1752",
+      "title": "信息流与个人主页",
+      "summary": "首页卡片更紧凑，头像向标题靠拢；个人主页新增带上下文的回复列表。",
+      "kind": "improvement",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "pr-1753",
+      "title": "正文链接样式",
+      "summary": "首页公告、使用条款和隐私正文中的链接用主题色显示，去掉了下划线。",
+      "kind": "improvement",
+      "platforms": [
+        "ios"
+      ]
+    },
+    {
+      "id": "pr-1736",
+      "title": "分类切换",
+      "summary": "从站内链接切换分类时会载入目标分类及其帖子。",
+      "kind": "fix",
+      "platforms": [
+        "ios"
+      ]
+    }
+  ],
   "breaking": [],
   "requiredActions": [],
-  "evidence": {},
-  "testflightNotes": []
+  "evidence": {
+    "pr-1735": [
+      "342be488435d457954aef384",
+      "3314f23114b989673bcb957f"
+    ],
+    "pr-1752": [
+      "3d82a0c726ec1b45cdbb6d7d",
+      "cf34ae1fe0915f0e38ebd157"
+    ],
+    "pr-1753": [
+      "918a571dc33a8165f9e37d07",
+      "2d1f7af15ed55227c94cb3b5"
+    ],
+    "pr-1736": [
+      "8587cf43c1c60c3549450e5b"
+    ],
+    "beta-feed-avatar": [
+      "1fc0e89382748084a8298c31"
+    ],
+    "beta-comment-navigation": [
+      "5c5ddba5d94b9200d2453792"
+    ],
+    "beta-reply-profile": [
+      "9ab65b9bfbc86fb59710bd0e"
+    ],
+    "beta-announcement-link": [
+      "9cb493c87f0b06f0da7c8418"
+    ]
+  },
+  "testflightNotes": [
+    {
+      "id": "beta-feed-avatar",
+      "text": "Browse Home in compact width and at larger text sizes. Check that avatar and author taps open the intended profile.",
+      "evidenceIds": [
+        "1fc0e89382748084a8298c31"
+      ]
+    },
+    {
+      "id": "beta-comment-navigation",
+      "text": "Open an earlier reply from a floor link and switch between tree and flat comments in Settings.",
+      "evidenceIds": [
+        "5c5ddba5d94b9200d2453792"
+      ]
+    },
+    {
+      "id": "beta-reply-profile",
+      "text": "Open a profile’s Replies tab and check the parent context and anonymous parent avatar link.",
+      "evidenceIds": [
+        "9ab65b9bfbc86fb59710bd0e"
+      ]
+    },
+    {
+      "id": "beta-announcement-link",
+      "text": "Expand a Home announcement and tap a link to check its appearance and destination.",
+      "evidenceIds": [
+        "9cb493c87f0b06f0da7c8418"
+      ]
+    }
+  ]
 }
