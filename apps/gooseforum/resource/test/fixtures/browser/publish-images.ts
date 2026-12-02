@@ -9,9 +9,13 @@ await setLocale((new URLSearchParams(location.search).get('lang') || 'zh') as 'z
 applyThemeTemporary((new URLSearchParams(location.search).get('theme') || 'gf-light') as SiteTheme)
 ;(window as unknown as { testSetLocale: typeof setLocale }).testSetLocale = setLocale
 ;(window as unknown as { testToolbarLabels: () => Record<string,string> }).testToolbarLabels = () => Object.fromEntries(['code','link','list','quote','italic','bold','upload'].map(type => [type, i18n.global.t('editor.menu.' + type)]))
-const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }] })
+const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }, { path: '/leave', component: { template: '<div />' } }] })
 await router.push('/')
 await router.isReady()
+;(window as unknown as { testLeavePublish: () => Promise<string> }).testLeavePublish = async () => {
+  await router.push('/leave')
+  return router.currentRoute.value.path
+}
 createApp({
   render: () => h(PublishPage, {
     layout: { viewer: { id: 7, isAuthenticated: true }, posting: {} } as any,

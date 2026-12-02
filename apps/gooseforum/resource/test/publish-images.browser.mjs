@@ -192,3 +192,80 @@ for (const theme of ['gf-light', 'gf-dark']) {
     }finally{await page.close()}
   })
 }
+
+test('full-page editor protects a final keystroke before the deferred input callback', async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
+  try {
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url())
+      if (url.origin !== origin) return route.abort()
+      if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 503, json: {} })
+      return route.continue()
+    })
+    await page.goto(`${origin}/assets/test/fixtures/browser/publish-images.html?lang=zh`)
+    const body = page.locator('.vditor-wysiwyg [contenteditable="true"]')
+    await body.getByText('修改正文和图片后，可以重新提交审核。', { exact: true }).waitFor()
+    const result = await body.evaluate(element => {
+      function isUnloadProtected() {
+        const event = new Event('beforeunload', { cancelable: true })
+        window.dispatchEvent(event)
+        return event.defaultPrevented
+      }
+      const pristine = isUnloadProtected()
+      element.focus()
+      const selection = window.getSelection()
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      range.collapse(false)
+      selection.removeAllRanges()
+      selection.addRange(range)
+      document.execCommand('insertText', false, '保留这几个字')
+      // In the same browser task, Vditor has edited the DOM but its deferred callback has not run.
+      return { pristine, inserted: element.textContent.includes('保留这几个字'), protected: isUnloadProtected() }
+    })
+    assert.deepEqual(result, { pristine: false, inserted: true, protected: true })
+  } finally {
+    await page.close()
+  }
+})
+
+test('full-page editor can cancel navigation immediately after editing', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  try {
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url())
+      if (url.origin !== origin) return route.abort()
+      if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 503, json: {} })
+      return route.continue()
+    })
+    await page.goto(`${origin}/assets/test/fixtures/browser/publish-images.html?lang=zh`)
+    const body = page.locator('.vditor-wysiwyg [contenteditable="true"]')
+    await body.getByText('修改正文和图片后，可以重新提交审核。', { exact: true }).waitFor()
+    const outcome = await body.evaluate(element => {
+      element.focus()
+      const selection = window.getSelection()
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      range.collapse(false)
+      selection.removeAllRanges()
+      selection.addRange(range)
+      document.execCommand('insertText', false, '保留这几个字')
+      // A router guard runs in microtasks, before the editor's next timer.
+      window.testPublishDestination = window.testLeavePublish()
+      return element.textContent.includes('保留这几个字')
+    })
+    assert.equal(outcome, true)
+    const dialog = page.getByRole('dialog')
+    const continueEditing = dialog.getByRole('button', { name: '继续编辑', exact: true })
+    await continueEditing.waitFor({ timeout: 4000 })
+    if (process.env.YOURTJ_REVIEW_SCREENSHOTS) {
+      await mkdir(process.env.YOURTJ_REVIEW_SCREENSHOTS, { recursive: true })
+      await page.screenshot({ path: `${process.env.YOURTJ_REVIEW_SCREENSHOTS}/publish-immediate-leave-390.png` })
+    }
+    await continueEditing.click()
+    assert.equal(await page.evaluate(() => window.testPublishDestination), '/')
+    assert.ok((await body.innerText()).includes('保留这几个字'))
+  } finally {
+    await page.close()
+  }
+})
