@@ -359,25 +359,27 @@ async function markAllRead() {
   try {
     await markAllNotificationsRead()
     if (!unreadStatus.isCurrentNotificationOwner(request)) return
-    unreadStatus.clearNotifications(request)
-    if (generation !== categoryGeneration || snapshotRevision !== listRevision) {
-      // A newer list might include notifications received after the server marked all read.
-      // Invalidate outstanding list requests and reconcile the current view instead of clearing it.
+    const badgeNeedsReconciliation = unreadStatus.clearNotifications(request)
+    const listChanged = generation !== categoryGeneration || snapshotRevision !== listRevision
+    if (!listChanged) {
+      lists.all.items = lists.all.items.map((item) => ({ ...item, isRead: true }))
+      lists.unread.items = []
+      lists.unread.nextCursor = 0
+      lists.unread.hasNext = false
+      lists.unread.loaded = true
+      lists.unread.firstPageError = undefined
+      unreadCount.value = 0
+    }
+    if (listChanged || badgeNeedsReconciliation) {
+      // A newer list can already contain new rows; even with no list update,
+      // an overlapping badge poll and the current list need fresh, independent reads.
       categoryGeneration++
       for (const list of Object.values(lists)) {
         list.loaded = false
         list.loading = false
       }
       void loadNotifications(activeFilter.value, true)
-      return
     }
-    lists.all.items = lists.all.items.map((item) => ({ ...item, isRead: true }))
-    lists.unread.items = []
-    lists.unread.nextCursor = 0
-    lists.unread.hasNext = false
-    lists.unread.loaded = true
-    lists.unread.firstPageError = undefined
-    unreadCount.value = 0
   } catch (error) {
     if (!unreadStatus.isCurrentNotificationOwner(request)) return
     actionError.value = error instanceof Error ? error.message : t('notifications.markAllReadFailed')
