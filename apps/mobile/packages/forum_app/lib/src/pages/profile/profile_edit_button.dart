@@ -7,21 +7,26 @@ class ProfileEditButton extends StatelessWidget {
   final VoidCallback onPressed;
   final String? label;
   @override
-  Widget build(BuildContext context) => OutlinedButton(
-    style: OutlinedButton.styleFrom(
-      minimumSize: const Size(96, 44),
-      shape: const StadiumBorder(),
-      foregroundColor: GfTheme.colorsOf(context).baseContent,
-      side: BorderSide(color: GfTheme.colorsOf(context).line),
-      textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-        fontSize: 14,
-        fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) {
+    final colors = GfTheme.colorsOf(context);
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(88, 36),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        tapTargetSize: MaterialTapTargetSize.padded,
+        shape: const StadiumBorder(),
+        foregroundColor: colors.textPrimary,
+        side: BorderSide(color: colors.outline),
+        textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
       ),
-    ),
-    onPressed: onPressed,
-    child: GfText(
-      label ?? AppLocalizations.of(context).settingsEditProfile,
-      textAlign: TextAlign.center,
-    ),
-  );
+      onPressed: onPressed,
+      child: GfText(
+        label ?? AppLocalizations.of(context).settingsEditProfile,
+        textAlign: TextAlign.center,
+      ),
+    );
+  }
 }

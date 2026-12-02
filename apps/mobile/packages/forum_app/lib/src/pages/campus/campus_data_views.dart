@@ -14,6 +14,7 @@ class CampusMetrics extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
+      final colors = GfTheme.colorsOf(context);
       final type = GfTheme.typographyOf(context);
       final wide =
           constraints.maxWidth >= 360 &&
@@ -27,21 +28,32 @@ class CampusMetrics extends StatelessWidget {
               width: wide
                   ? (constraints.maxWidth - 12) / 2
                   : constraints.maxWidth,
-              child: GfCard(
-                emphasized: true,
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    GfText(metric.label, style: type.caption),
-                    const SizedBox(height: 8),
-                    GfText(
-                      metric.value.isEmpty
-                          ? '—'
-                          : '${metric.value}${metric.unit}',
-                      style: type.title2,
-                    ),
-                  ],
+              child: Material(
+                color: colors.surfaceTonal,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(GfRadius.lg),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      GfText(
+                        metric.label,
+                        style: type.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      GfText(
+                        metric.value.isEmpty
+                            ? '—'
+                            : '${metric.value}${metric.unit}',
+                        style: type.title2.copyWith(color: colors.textPrimary),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -82,7 +94,7 @@ class CampusChart extends StatelessWidget {
                     minHeight: 8,
                     borderRadius: BorderRadius.circular(GfRadius.xs),
                     color: colors.primary,
-                    backgroundColor: colors.base200,
+                    backgroundColor: colors.fill,
                   ),
                 ),
               ],
@@ -111,38 +123,52 @@ class CampusRecords extends StatelessWidget {
           (r) => r.join(' ').toLowerCase().contains(query.trim().toLowerCase()),
         )
         .toList();
+    final colors = GfTheme.colorsOf(context);
     final type = GfTheme.typographyOf(context);
     if (rows.isEmpty) return GfText(AppLocalizations.of(context).campusNoData);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final row in rows)
-          GfCard(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                GfText(
-                  row.length > titleColumn && row[titleColumn].isNotEmpty
-                      ? row[titleColumn]
-                      : '—',
-                  style: type.heading,
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 16,
-                  runSpacing: 6,
-                  children: [
-                    for (var i = 0; i < data.columns.length; i++)
-                      if (i != titleColumn)
-                        GfText(
-                          '${data.columns[i]}：${i < row.length && row[i].isNotEmpty ? row[i] : '—'}',
-                          style: type.small,
-                        ),
-                  ],
-                ),
-              ],
+        for (var r = 0; r < rows.length; r++) ...[
+          if (r > 0) const SizedBox(height: 10),
+          Material(
+            color: colors.surfaceTonal,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(GfRadius.lg),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  GfText(
+                    rows[r].length > titleColumn &&
+                            rows[r][titleColumn].isNotEmpty
+                        ? rows[r][titleColumn]
+                        : '—',
+                    style: type.heading.copyWith(color: colors.textPrimary),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 16,
+                    runSpacing: 6,
+                    children: [
+                      for (var i = 0; i < data.columns.length; i++)
+                        if (i != titleColumn)
+                          GfText(
+                            '${data.columns[i]}：${i < rows[r].length && rows[r][i].isNotEmpty ? rows[r][i] : '—'}',
+                            style: type.small.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
+        ],
       ],
     );
   }

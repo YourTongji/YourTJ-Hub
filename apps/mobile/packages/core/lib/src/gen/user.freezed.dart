@@ -1422,6 +1422,523 @@ abstract class _UserActivityPayload implements UserActivityPayload {
       throw _privateConstructorUsedError;
 }
 
+UserReplyPayload _$UserReplyPayloadFromJson(Map<String, dynamic> json) {
+  return _UserReplyPayload.fromJson(json);
+}
+
+/// @nodoc
+mixin _$UserReplyPayload {
+  bool? get liked => throw _privateConstructorUsedError;
+  bool? get bookmarked => throw _privateConstructorUsedError;
+  int? get likeCount => throw _privateConstructorUsedError;
+  int get id => throw _privateConstructorUsedError;
+  int get topicId => throw _privateConstructorUsedError;
+  int get postNo => throw _privateConstructorUsedError;
+  String get url => throw _privateConstructorUsedError;
+  String get excerpt => throw _privateConstructorUsedError;
+  String get createdAt => throw _privateConstructorUsedError;
+  String get topicTitle => throw _privateConstructorUsedError;
+  UserBriefPayload? get parentAuthor => throw _privateConstructorUsedError;
+  String get parentExcerpt => throw _privateConstructorUsedError;
+  String get parentCreatedAt => throw _privateConstructorUsedError;
+  int? get parentPostNo => throw _privateConstructorUsedError;
+  int get topicReplyCount => throw _privateConstructorUsedError;
+  int get topicViewCount => throw _privateConstructorUsedError;
+
+  /// Serializes this UserReplyPayload to a JSON map.
+  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+
+  /// Create a copy of UserReplyPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $UserReplyPayloadCopyWith<UserReplyPayload> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $UserReplyPayloadCopyWith<$Res> {
+  factory $UserReplyPayloadCopyWith(
+    UserReplyPayload value,
+    $Res Function(UserReplyPayload) then,
+  ) = _$UserReplyPayloadCopyWithImpl<$Res, UserReplyPayload>;
+  @useResult
+  $Res call({
+    bool? liked,
+    bool? bookmarked,
+    int? likeCount,
+    int id,
+    int topicId,
+    int postNo,
+    String url,
+    String excerpt,
+    String createdAt,
+    String topicTitle,
+    UserBriefPayload? parentAuthor,
+    String parentExcerpt,
+    String parentCreatedAt,
+    int? parentPostNo,
+    int topicReplyCount,
+    int topicViewCount,
+  });
+
+  $UserBriefPayloadCopyWith<$Res>? get parentAuthor;
+}
+
+/// @nodoc
+class _$UserReplyPayloadCopyWithImpl<$Res, $Val extends UserReplyPayload>
+    implements $UserReplyPayloadCopyWith<$Res> {
+  _$UserReplyPayloadCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of UserReplyPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? liked = freezed,
+    Object? bookmarked = freezed,
+    Object? likeCount = freezed,
+    Object? id = null,
+    Object? topicId = null,
+    Object? postNo = null,
+    Object? url = null,
+    Object? excerpt = null,
+    Object? createdAt = null,
+    Object? topicTitle = null,
+    Object? parentAuthor = freezed,
+    Object? parentExcerpt = null,
+    Object? parentCreatedAt = null,
+    Object? parentPostNo = freezed,
+    Object? topicReplyCount = null,
+    Object? topicViewCount = null,
+  }) {
+    return _then(
+      _value.copyWith(
+            liked: freezed == liked
+                ? _value.liked
+                : liked // ignore: cast_nullable_to_non_nullable
+                      as bool?,
+            bookmarked: freezed == bookmarked
+                ? _value.bookmarked
+                : bookmarked // ignore: cast_nullable_to_non_nullable
+                      as bool?,
+            likeCount: freezed == likeCount
+                ? _value.likeCount
+                : likeCount // ignore: cast_nullable_to_non_nullable
+                      as int?,
+            id: null == id
+                ? _value.id
+                : id // ignore: cast_nullable_to_non_nullable
+                      as int,
+            topicId: null == topicId
+                ? _value.topicId
+                : topicId // ignore: cast_nullable_to_non_nullable
+                      as int,
+            postNo: null == postNo
+                ? _value.postNo
+                : postNo // ignore: cast_nullable_to_non_nullable
+                      as int,
+            url: null == url
+                ? _value.url
+                : url // ignore: cast_nullable_to_non_nullable
+                      as String,
+            excerpt: null == excerpt
+                ? _value.excerpt
+                : excerpt // ignore: cast_nullable_to_non_nullable
+                      as String,
+            createdAt: null == createdAt
+                ? _value.createdAt
+                : createdAt // ignore: cast_nullable_to_non_nullable
+                      as String,
+            topicTitle: null == topicTitle
+                ? _value.topicTitle
+                : topicTitle // ignore: cast_nullable_to_non_nullable
+                      as String,
+            parentAuthor: freezed == parentAuthor
+                ? _value.parentAuthor
+                : parentAuthor // ignore: cast_nullable_to_non_nullable
+                      as UserBriefPayload?,
+            parentExcerpt: null == parentExcerpt
+                ? _value.parentExcerpt
+                : parentExcerpt // ignore: cast_nullable_to_non_nullable
+                      as String,
+            parentCreatedAt: null == parentCreatedAt
+                ? _value.parentCreatedAt
+                : parentCreatedAt // ignore: cast_nullable_to_non_nullable
+                      as String,
+            parentPostNo: freezed == parentPostNo
+                ? _value.parentPostNo
+                : parentPostNo // ignore: cast_nullable_to_non_nullable
+                      as int?,
+            topicReplyCount: null == topicReplyCount
+                ? _value.topicReplyCount
+                : topicReplyCount // ignore: cast_nullable_to_non_nullable
+                      as int,
+            topicViewCount: null == topicViewCount
+                ? _value.topicViewCount
+                : topicViewCount // ignore: cast_nullable_to_non_nullable
+                      as int,
+          )
+          as $Val,
+    );
+  }
+
+  /// Create a copy of UserReplyPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $UserBriefPayloadCopyWith<$Res>? get parentAuthor {
+    if (_value.parentAuthor == null) {
+      return null;
+    }
+
+    return $UserBriefPayloadCopyWith<$Res>(_value.parentAuthor!, (value) {
+      return _then(_value.copyWith(parentAuthor: value) as $Val);
+    });
+  }
+}
+
+/// @nodoc
+abstract class _$$UserReplyPayloadImplCopyWith<$Res>
+    implements $UserReplyPayloadCopyWith<$Res> {
+  factory _$$UserReplyPayloadImplCopyWith(
+    _$UserReplyPayloadImpl value,
+    $Res Function(_$UserReplyPayloadImpl) then,
+  ) = __$$UserReplyPayloadImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({
+    bool? liked,
+    bool? bookmarked,
+    int? likeCount,
+    int id,
+    int topicId,
+    int postNo,
+    String url,
+    String excerpt,
+    String createdAt,
+    String topicTitle,
+    UserBriefPayload? parentAuthor,
+    String parentExcerpt,
+    String parentCreatedAt,
+    int? parentPostNo,
+    int topicReplyCount,
+    int topicViewCount,
+  });
+
+  @override
+  $UserBriefPayloadCopyWith<$Res>? get parentAuthor;
+}
+
+/// @nodoc
+class __$$UserReplyPayloadImplCopyWithImpl<$Res>
+    extends _$UserReplyPayloadCopyWithImpl<$Res, _$UserReplyPayloadImpl>
+    implements _$$UserReplyPayloadImplCopyWith<$Res> {
+  __$$UserReplyPayloadImplCopyWithImpl(
+    _$UserReplyPayloadImpl _value,
+    $Res Function(_$UserReplyPayloadImpl) _then,
+  ) : super(_value, _then);
+
+  /// Create a copy of UserReplyPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? liked = freezed,
+    Object? bookmarked = freezed,
+    Object? likeCount = freezed,
+    Object? id = null,
+    Object? topicId = null,
+    Object? postNo = null,
+    Object? url = null,
+    Object? excerpt = null,
+    Object? createdAt = null,
+    Object? topicTitle = null,
+    Object? parentAuthor = freezed,
+    Object? parentExcerpt = null,
+    Object? parentCreatedAt = null,
+    Object? parentPostNo = freezed,
+    Object? topicReplyCount = null,
+    Object? topicViewCount = null,
+  }) {
+    return _then(
+      _$UserReplyPayloadImpl(
+        liked: freezed == liked
+            ? _value.liked
+            : liked // ignore: cast_nullable_to_non_nullable
+                  as bool?,
+        bookmarked: freezed == bookmarked
+            ? _value.bookmarked
+            : bookmarked // ignore: cast_nullable_to_non_nullable
+                  as bool?,
+        likeCount: freezed == likeCount
+            ? _value.likeCount
+            : likeCount // ignore: cast_nullable_to_non_nullable
+                  as int?,
+        id: null == id
+            ? _value.id
+            : id // ignore: cast_nullable_to_non_nullable
+                  as int,
+        topicId: null == topicId
+            ? _value.topicId
+            : topicId // ignore: cast_nullable_to_non_nullable
+                  as int,
+        postNo: null == postNo
+            ? _value.postNo
+            : postNo // ignore: cast_nullable_to_non_nullable
+                  as int,
+        url: null == url
+            ? _value.url
+            : url // ignore: cast_nullable_to_non_nullable
+                  as String,
+        excerpt: null == excerpt
+            ? _value.excerpt
+            : excerpt // ignore: cast_nullable_to_non_nullable
+                  as String,
+        createdAt: null == createdAt
+            ? _value.createdAt
+            : createdAt // ignore: cast_nullable_to_non_nullable
+                  as String,
+        topicTitle: null == topicTitle
+            ? _value.topicTitle
+            : topicTitle // ignore: cast_nullable_to_non_nullable
+                  as String,
+        parentAuthor: freezed == parentAuthor
+            ? _value.parentAuthor
+            : parentAuthor // ignore: cast_nullable_to_non_nullable
+                  as UserBriefPayload?,
+        parentExcerpt: null == parentExcerpt
+            ? _value.parentExcerpt
+            : parentExcerpt // ignore: cast_nullable_to_non_nullable
+                  as String,
+        parentCreatedAt: null == parentCreatedAt
+            ? _value.parentCreatedAt
+            : parentCreatedAt // ignore: cast_nullable_to_non_nullable
+                  as String,
+        parentPostNo: freezed == parentPostNo
+            ? _value.parentPostNo
+            : parentPostNo // ignore: cast_nullable_to_non_nullable
+                  as int?,
+        topicReplyCount: null == topicReplyCount
+            ? _value.topicReplyCount
+            : topicReplyCount // ignore: cast_nullable_to_non_nullable
+                  as int,
+        topicViewCount: null == topicViewCount
+            ? _value.topicViewCount
+            : topicViewCount // ignore: cast_nullable_to_non_nullable
+                  as int,
+      ),
+    );
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _$UserReplyPayloadImpl implements _UserReplyPayload {
+  const _$UserReplyPayloadImpl({
+    this.liked,
+    this.bookmarked,
+    this.likeCount,
+    required this.id,
+    required this.topicId,
+    required this.postNo,
+    required this.url,
+    required this.excerpt,
+    required this.createdAt,
+    required this.topicTitle,
+    this.parentAuthor,
+    this.parentExcerpt = '',
+    this.parentCreatedAt = '',
+    this.parentPostNo,
+    this.topicReplyCount = 0,
+    this.topicViewCount = 0,
+  });
+
+  factory _$UserReplyPayloadImpl.fromJson(Map<String, dynamic> json) =>
+      _$$UserReplyPayloadImplFromJson(json);
+
+  @override
+  final bool? liked;
+  @override
+  final bool? bookmarked;
+  @override
+  final int? likeCount;
+  @override
+  final int id;
+  @override
+  final int topicId;
+  @override
+  final int postNo;
+  @override
+  final String url;
+  @override
+  final String excerpt;
+  @override
+  final String createdAt;
+  @override
+  final String topicTitle;
+  @override
+  final UserBriefPayload? parentAuthor;
+  @override
+  @JsonKey()
+  final String parentExcerpt;
+  @override
+  @JsonKey()
+  final String parentCreatedAt;
+  @override
+  final int? parentPostNo;
+  @override
+  @JsonKey()
+  final int topicReplyCount;
+  @override
+  @JsonKey()
+  final int topicViewCount;
+
+  @override
+  String toString() {
+    return 'UserReplyPayload(liked: $liked, bookmarked: $bookmarked, likeCount: $likeCount, id: $id, topicId: $topicId, postNo: $postNo, url: $url, excerpt: $excerpt, createdAt: $createdAt, topicTitle: $topicTitle, parentAuthor: $parentAuthor, parentExcerpt: $parentExcerpt, parentCreatedAt: $parentCreatedAt, parentPostNo: $parentPostNo, topicReplyCount: $topicReplyCount, topicViewCount: $topicViewCount)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$UserReplyPayloadImpl &&
+            (identical(other.liked, liked) || other.liked == liked) &&
+            (identical(other.bookmarked, bookmarked) ||
+                other.bookmarked == bookmarked) &&
+            (identical(other.likeCount, likeCount) ||
+                other.likeCount == likeCount) &&
+            (identical(other.id, id) || other.id == id) &&
+            (identical(other.topicId, topicId) || other.topicId == topicId) &&
+            (identical(other.postNo, postNo) || other.postNo == postNo) &&
+            (identical(other.url, url) || other.url == url) &&
+            (identical(other.excerpt, excerpt) || other.excerpt == excerpt) &&
+            (identical(other.createdAt, createdAt) ||
+                other.createdAt == createdAt) &&
+            (identical(other.topicTitle, topicTitle) ||
+                other.topicTitle == topicTitle) &&
+            (identical(other.parentAuthor, parentAuthor) ||
+                other.parentAuthor == parentAuthor) &&
+            (identical(other.parentExcerpt, parentExcerpt) ||
+                other.parentExcerpt == parentExcerpt) &&
+            (identical(other.parentCreatedAt, parentCreatedAt) ||
+                other.parentCreatedAt == parentCreatedAt) &&
+            (identical(other.parentPostNo, parentPostNo) ||
+                other.parentPostNo == parentPostNo) &&
+            (identical(other.topicReplyCount, topicReplyCount) ||
+                other.topicReplyCount == topicReplyCount) &&
+            (identical(other.topicViewCount, topicViewCount) ||
+                other.topicViewCount == topicViewCount));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode => Object.hash(
+    runtimeType,
+    liked,
+    bookmarked,
+    likeCount,
+    id,
+    topicId,
+    postNo,
+    url,
+    excerpt,
+    createdAt,
+    topicTitle,
+    parentAuthor,
+    parentExcerpt,
+    parentCreatedAt,
+    parentPostNo,
+    topicReplyCount,
+    topicViewCount,
+  );
+
+  /// Create a copy of UserReplyPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$UserReplyPayloadImplCopyWith<_$UserReplyPayloadImpl> get copyWith =>
+      __$$UserReplyPayloadImplCopyWithImpl<_$UserReplyPayloadImpl>(
+        this,
+        _$identity,
+      );
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$$UserReplyPayloadImplToJson(this);
+  }
+}
+
+abstract class _UserReplyPayload implements UserReplyPayload {
+  const factory _UserReplyPayload({
+    final bool? liked,
+    final bool? bookmarked,
+    final int? likeCount,
+    required final int id,
+    required final int topicId,
+    required final int postNo,
+    required final String url,
+    required final String excerpt,
+    required final String createdAt,
+    required final String topicTitle,
+    final UserBriefPayload? parentAuthor,
+    final String parentExcerpt,
+    final String parentCreatedAt,
+    final int? parentPostNo,
+    final int topicReplyCount,
+    final int topicViewCount,
+  }) = _$UserReplyPayloadImpl;
+
+  factory _UserReplyPayload.fromJson(Map<String, dynamic> json) =
+      _$UserReplyPayloadImpl.fromJson;
+
+  @override
+  bool? get liked;
+  @override
+  bool? get bookmarked;
+  @override
+  int? get likeCount;
+  @override
+  int get id;
+  @override
+  int get topicId;
+  @override
+  int get postNo;
+  @override
+  String get url;
+  @override
+  String get excerpt;
+  @override
+  String get createdAt;
+  @override
+  String get topicTitle;
+  @override
+  UserBriefPayload? get parentAuthor;
+  @override
+  String get parentExcerpt;
+  @override
+  String get parentCreatedAt;
+  @override
+  int? get parentPostNo;
+  @override
+  int get topicReplyCount;
+  @override
+  int get topicViewCount;
+
+  /// Create a copy of UserReplyPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$UserReplyPayloadImplCopyWith<_$UserReplyPayloadImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
 UserLikePayload _$UserLikePayloadFromJson(Map<String, dynamic> json) {
   return _UserLikePayload.fromJson(json);
 }
@@ -2556,6 +3073,8 @@ mixin _$UserProfileProps {
   List<TopicPayload> get topics => throw _privateConstructorUsedError;
   List<UserActivityPayload> get activities =>
       throw _privateConstructorUsedError;
+  @JsonKey(defaultValue: [])
+  List<UserReplyPayload> get replies => throw _privateConstructorUsedError;
   List<UserLikePayload> get likes => throw _privateConstructorUsedError;
   List<UserBookmarkPayload> get bookmarks => throw _privateConstructorUsedError;
   List<UserConnectionPayload> get following =>
@@ -2601,6 +3120,7 @@ abstract class $UserProfilePropsCopyWith<$Res> {
     @JsonKey(defaultValue: []) List<UserBadgePayload> badges,
     List<TopicPayload> topics,
     List<UserActivityPayload> activities,
+    @JsonKey(defaultValue: []) List<UserReplyPayload> replies,
     List<UserLikePayload> likes,
     List<UserBookmarkPayload> bookmarks,
     List<UserConnectionPayload> following,
@@ -2642,6 +3162,7 @@ class _$UserProfilePropsCopyWithImpl<$Res, $Val extends UserProfileProps>
     Object? badges = null,
     Object? topics = null,
     Object? activities = null,
+    Object? replies = null,
     Object? likes = null,
     Object? bookmarks = null,
     Object? following = null,
@@ -2692,6 +3213,10 @@ class _$UserProfilePropsCopyWithImpl<$Res, $Val extends UserProfileProps>
                 ? _value.activities
                 : activities // ignore: cast_nullable_to_non_nullable
                       as List<UserActivityPayload>,
+            replies: null == replies
+                ? _value.replies
+                : replies // ignore: cast_nullable_to_non_nullable
+                      as List<UserReplyPayload>,
             likes: null == likes
                 ? _value.likes
                 : likes // ignore: cast_nullable_to_non_nullable
@@ -2781,6 +3306,7 @@ abstract class _$$UserProfilePropsImplCopyWith<$Res>
     @JsonKey(defaultValue: []) List<UserBadgePayload> badges,
     List<TopicPayload> topics,
     List<UserActivityPayload> activities,
+    @JsonKey(defaultValue: []) List<UserReplyPayload> replies,
     List<UserLikePayload> likes,
     List<UserBookmarkPayload> bookmarks,
     List<UserConnectionPayload> following,
@@ -2823,6 +3349,7 @@ class __$$UserProfilePropsImplCopyWithImpl<$Res>
     Object? badges = null,
     Object? topics = null,
     Object? activities = null,
+    Object? replies = null,
     Object? likes = null,
     Object? bookmarks = null,
     Object? following = null,
@@ -2873,6 +3400,10 @@ class __$$UserProfilePropsImplCopyWithImpl<$Res>
             ? _value._activities
             : activities // ignore: cast_nullable_to_non_nullable
                   as List<UserActivityPayload>,
+        replies: null == replies
+            ? _value._replies
+            : replies // ignore: cast_nullable_to_non_nullable
+                  as List<UserReplyPayload>,
         likes: null == likes
             ? _value._likes
             : likes // ignore: cast_nullable_to_non_nullable
@@ -2935,6 +3466,7 @@ class _$UserProfilePropsImpl implements _UserProfileProps {
     @JsonKey(defaultValue: []) required final List<UserBadgePayload> badges,
     required final List<TopicPayload> topics,
     required final List<UserActivityPayload> activities,
+    @JsonKey(defaultValue: []) final List<UserReplyPayload> replies = const [],
     required final List<UserLikePayload> likes,
     required final List<UserBookmarkPayload> bookmarks,
     required final List<UserConnectionPayload> following,
@@ -2951,6 +3483,7 @@ class _$UserProfilePropsImpl implements _UserProfileProps {
        _badges = badges,
        _topics = topics,
        _activities = activities,
+       _replies = replies,
        _likes = likes,
        _bookmarks = bookmarks,
        _following = following,
@@ -3015,6 +3548,15 @@ class _$UserProfilePropsImpl implements _UserProfileProps {
     return EqualUnmodifiableListView(_activities);
   }
 
+  final List<UserReplyPayload> _replies;
+  @override
+  @JsonKey(defaultValue: [])
+  List<UserReplyPayload> get replies {
+    if (_replies is EqualUnmodifiableListView) return _replies;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_replies);
+  }
+
   final List<UserLikePayload> _likes;
   @override
   List<UserLikePayload> get likes {
@@ -3069,7 +3611,7 @@ class _$UserProfilePropsImpl implements _UserProfileProps {
 
   @override
   String toString() {
-    return 'UserProfileProps(user: $user, section: $section, activityTab: $activityTab, tabs: $tabs, activityTabs: $activityTabs, pagination: $pagination, badges: $badges, topics: $topics, activities: $activities, likes: $likes, bookmarks: $bookmarks, following: $following, followers: $followers, isOwnProfile: $isOwnProfile, canManageAgent: $canManageAgent, canMessage: $canMessage, canFollow: $canFollow, messageUrl: $messageUrl, settingsUrl: $settingsUrl, visibility: $visibility)';
+    return 'UserProfileProps(user: $user, section: $section, activityTab: $activityTab, tabs: $tabs, activityTabs: $activityTabs, pagination: $pagination, badges: $badges, topics: $topics, activities: $activities, replies: $replies, likes: $likes, bookmarks: $bookmarks, following: $following, followers: $followers, isOwnProfile: $isOwnProfile, canManageAgent: $canManageAgent, canMessage: $canMessage, canFollow: $canFollow, messageUrl: $messageUrl, settingsUrl: $settingsUrl, visibility: $visibility)';
   }
 
   @override
@@ -3094,6 +3636,7 @@ class _$UserProfilePropsImpl implements _UserProfileProps {
               other._activities,
               _activities,
             ) &&
+            const DeepCollectionEquality().equals(other._replies, _replies) &&
             const DeepCollectionEquality().equals(other._likes, _likes) &&
             const DeepCollectionEquality().equals(
               other._bookmarks,
@@ -3136,6 +3679,7 @@ class _$UserProfilePropsImpl implements _UserProfileProps {
     const DeepCollectionEquality().hash(_badges),
     const DeepCollectionEquality().hash(_topics),
     const DeepCollectionEquality().hash(_activities),
+    const DeepCollectionEquality().hash(_replies),
     const DeepCollectionEquality().hash(_likes),
     const DeepCollectionEquality().hash(_bookmarks),
     const DeepCollectionEquality().hash(_following),
@@ -3177,6 +3721,7 @@ abstract class _UserProfileProps implements UserProfileProps {
     @JsonKey(defaultValue: []) required final List<UserBadgePayload> badges,
     required final List<TopicPayload> topics,
     required final List<UserActivityPayload> activities,
+    @JsonKey(defaultValue: []) final List<UserReplyPayload> replies,
     required final List<UserLikePayload> likes,
     required final List<UserBookmarkPayload> bookmarks,
     required final List<UserConnectionPayload> following,
@@ -3215,6 +3760,9 @@ abstract class _UserProfileProps implements UserProfileProps {
   List<TopicPayload> get topics;
   @override
   List<UserActivityPayload> get activities;
+  @override
+  @JsonKey(defaultValue: [])
+  List<UserReplyPayload> get replies;
   @override
   List<UserLikePayload> get likes;
   @override

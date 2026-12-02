@@ -64,7 +64,7 @@ class _Badges extends PageRepository {
 
 Future<void> _pump(
   WidgetTester tester, {
-  String stream = 'timeline',
+  String stream = 'topics',
   double scale = 1,
   Brightness brightness = Brightness.light,
 }) async {

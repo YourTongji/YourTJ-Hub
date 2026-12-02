@@ -416,13 +416,13 @@ class _GfTabBarState extends State<GfTabBar> with TickerProviderStateMixin {
                   duration: noAnimation ? Duration.zero : duration,
                   curve: curve,
                   style: measureStyle.copyWith(
-                    color: active ? colors.baseContent : colors.iconMuted,
-                    fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                    color: active ? colors.textPrimary : colors.textSecondary,
+                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                   ),
                   // The glyph shares the label's color transition.
                   child: TweenAnimationBuilder<Color?>(
                     tween: ColorTween(
-                      end: active ? colors.baseContent : colors.iconMuted,
+                      end: active ? colors.textPrimary : colors.textSecondary,
                     ),
                     duration: noAnimation ? Duration.zero : duration,
                     curve: curve,
@@ -438,10 +438,10 @@ class _GfTabBarState extends State<GfTabBar> with TickerProviderStateMixin {
                   duration: noAnimation ? Duration.zero : duration,
                   curve: curve,
                   width: 28,
-                  height: 4,
+                  height: 3,
                   decoration: BoxDecoration(
                     color: active ? colors.primary : Colors.transparent,
-                    borderRadius: BorderRadius.circular(2),
+                    borderRadius: BorderRadius.circular(1.5),
                   ),
                 ),
               ],
@@ -501,14 +501,14 @@ class _GfTabBarState extends State<GfTabBar> with TickerProviderStateMixin {
             ),
             dividerColor: Colors.transparent,
             dividerHeight: 0,
-            labelColor: colors.baseContent,
-            labelStyle: measureStyle.copyWith(fontWeight: FontWeight.w600),
+            labelColor: colors.textPrimary,
+            labelStyle: measureStyle.copyWith(fontWeight: FontWeight.w700),
             labelPadding: EdgeInsets.symmetric(
               horizontal: fill ? _fillLabelPadding : 16,
             ),
-            unselectedLabelColor: colors.iconMuted,
+            unselectedLabelColor: colors.textSecondary,
             unselectedLabelStyle: measureStyle.copyWith(
-              fontWeight: FontWeight.w400,
+              fontWeight: FontWeight.w500,
             ),
             tabs: [
               for (var i = 0; i < tabs.length; i++)
@@ -625,8 +625,8 @@ class _FixedWidthTabIndicator extends Decoration {
     this.trailing = 0,
   });
 
-  static const double _height = 4;
-  static const double _radius = 2;
+  static const double _height = 3;
+  static const double _radius = 1.5;
 
   final Color color;
   final double width;
@@ -668,12 +668,6 @@ class _FixedWidthTabIndicatorPainter extends BoxPainter {
     final RRect rounded = RRect.fromRectAndRadius(
       rect,
       const Radius.circular(_FixedWidthTabIndicator._radius),
-    );
-    canvas.drawRRect(
-      rounded,
-      Paint()
-        ..color = decoration.color.withValues(alpha: .18)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
     );
     canvas.drawRRect(rounded, Paint()..color = decoration.color);
   }

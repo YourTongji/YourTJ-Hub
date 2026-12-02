@@ -522,6 +522,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileEmptyTopics => 'まだトピックはありません';
 
   @override
+  String get profileEmptyReplies => 'まだ返信はありません';
+
+  @override
   String get profileEmptyLikes => 'まだ「いいね」はありません';
 
   @override
@@ -4645,4 +4648,35 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get unreadBadgeCategoriesHint =>
       '選択した種類のみ通知バッジに含めます。直接 @ を含む返信は「メンション」に分類されます。既読状態、プッシュ通知、個別メッセージのバッジは変わりません。';
+
+  @override
+  String get settingsCommentView => 'コメント表示';
+
+  @override
+  String get settingsCommentViewTreeDesc => '各コメントの下に返信をまとめて表示';
+
+  @override
+  String get settingsCommentViewFlatDesc => '返信を引用付きで時系列に並べて表示';
+
+  @override
+  String get commentViewTree => 'ツリー';
+
+  @override
+  String get commentViewFlat => 'フラット';
+
+  @override
+  String get commentAuthorOp => '投稿者';
+
+  @override
+  String commentTreeReplyTo(String name) {
+    return '$nameへ返信';
+  }
+
+  @override
+  String commentTreeExpandReplies(int count) {
+    return '$count 件の返信を表示';
+  }
+
+  @override
+  String get commentTreeCollapseReplies => '折りたたむ';
 }

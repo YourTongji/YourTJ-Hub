@@ -40,9 +40,13 @@ class GfContentRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GfTheme.colorsOf(context);
-    final muted = TextStyle(fontSize: 13, height: 1.4, color: colors.iconMuted);
+    final muted = TextStyle(
+      fontSize: 12.5,
+      height: 1.35,
+      color: colors.textSecondary,
+    );
     return Material(
-      color: colors.base100,
+      color: colors.canvas,
       child: InkWell(
         onTap: onTap,
         child: Column(
@@ -50,7 +54,7 @@ class GfContentRow extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, footer == null ? 12 : 4),
+              padding: EdgeInsets.fromLTRB(14, 10, 14, footer == null ? 10 : 2),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -68,82 +72,87 @@ class GfContentRow extends StatelessWidget {
                             frameAssetUrl: avatarFrameAssetUrl,
                             frameScale: avatarFrameScale,
                             src: avatarUrl,
-                            size: 40,
+                            size: 38,
                           ),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 2,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            if (author.isNotEmpty)
-                              GfDecoratedName(
-                                author,
-                                colors: nicknameColors,
-                                style: TextStyle(
-                                  fontSize: 15,
-                                  height: 1.4,
-                                  fontWeight: FontWeight.w700,
-                                  color: colors.baseContent,
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 2,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (author.isNotEmpty)
+                                GfDecoratedName(
+                                  author,
+                                  colors: nicknameColors,
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    height: 1.35,
+                                    fontWeight: FontWeight.w700,
+                                    color: colors.textPrimary,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            if (contextLabel.isNotEmpty)
-                              GfText.rich(
-                                TextSpan(
-                                  children: [
-                                    if (contextSymbol != null)
-                                      WidgetSpan(
-                                        alignment: PlaceholderAlignment.middle,
-                                        child: Padding(
-                                          padding:
-                                              const EdgeInsetsDirectional.only(
-                                                end: 4,
-                                              ),
-                                          child: GfSymbol(
-                                            contextSymbol!,
-                                            size: 13,
-                                            color: colors.iconMuted,
+                              if (contextLabel.isNotEmpty)
+                                GfText.rich(
+                                  TextSpan(
+                                    children: [
+                                      if (contextSymbol != null)
+                                        WidgetSpan(
+                                          alignment:
+                                              PlaceholderAlignment.middle,
+                                          child: Padding(
+                                            padding:
+                                                const EdgeInsetsDirectional.only(
+                                                  end: 4,
+                                                ),
+                                            child: GfSymbol(
+                                              contextSymbol!,
+                                              size: 13,
+                                              color: colors.textSecondary,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    TextSpan(text: contextLabel),
-                                  ],
+                                      TextSpan(text: contextLabel),
+                                    ],
+                                  ),
+                                  style: muted,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
-                                style: muted,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            if (time.isNotEmpty) GfText(time, style: muted),
-                          ],
+                              if (time.isNotEmpty) GfText(time, style: muted),
+                            ],
+                          ),
                         ),
                         if (title.isNotEmpty)
                           Padding(
-                            padding: const EdgeInsets.only(top: 5),
+                            padding: const EdgeInsets.only(top: 3),
                             child: GfText(
                               title,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 16,
-                                height: 1.4,
+                                fontSize: 15,
+                                height: 1.35,
                                 fontWeight: FontWeight.w600,
-                                color: colors.baseContent,
+                                letterSpacing: -0.15,
+                                color: colors.textPrimary,
                               ),
                             ),
                           ),
                         if (text.isNotEmpty || thumbnailUrl.isNotEmpty)
                           Padding(
-                            padding: const EdgeInsets.only(top: 5),
+                            padding: const EdgeInsets.only(top: 3),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -153,34 +162,44 @@ class GfContentRow extends StatelessWidget {
                                     maxLines: 3,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      fontSize: 16,
-                                      height: 1.45,
+                                      fontSize: 14,
+                                      height: 1.42,
                                       color: title.isEmpty
-                                          ? colors.baseContent
-                                          : colors.iconMuted,
+                                          ? colors.textPrimary
+                                          : colors.textSecondary,
                                     ),
                                   ),
                                 ),
                                 if (thumbnailUrl.isNotEmpty) ...[
                                   const SizedBox(width: 10),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(
-                                      GfRadius.md,
+                                  DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(
+                                        GfRadius.sm,
+                                      ),
+                                      border: Border.all(
+                                        color: colors.mediaBorder,
+                                      ),
                                     ),
-                                    child: GfNetworkImage(
-                                      thumbnailUrl,
-                                      width: 64,
-                                      height: 64,
-                                      fit: BoxFit.cover,
-                                      excludeFromSemantics: true,
-                                      cacheWidth:
-                                          (64 *
-                                                  MediaQuery.devicePixelRatioOf(
-                                                    context,
-                                                  ))
-                                              .round(),
-                                      errorBuilder: (_, _, _) =>
-                                          const SizedBox.shrink(),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(
+                                        GfRadius.sm,
+                                      ),
+                                      child: GfNetworkImage(
+                                        thumbnailUrl,
+                                        width: 60,
+                                        height: 60,
+                                        fit: BoxFit.cover,
+                                        excludeFromSemantics: true,
+                                        cacheWidth:
+                                            (60 *
+                                                    MediaQuery.devicePixelRatioOf(
+                                                      context,
+                                                    ))
+                                                .round(),
+                                        errorBuilder: (_, _, _) =>
+                                            const SizedBox.shrink(),
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -198,12 +217,9 @@ class GfContentRow extends StatelessWidget {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsetsDirectional.only(start: 70, end: 16),
-              child: SizedBox(
-                height: .5,
-                child: ColoredBox(color: colors.line),
-              ),
+            SizedBox(
+              height: gfHairline(context),
+              child: ColoredBox(color: colors.separator),
             ),
           ],
         ),

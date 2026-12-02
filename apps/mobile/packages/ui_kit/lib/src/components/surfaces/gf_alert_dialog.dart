@@ -13,23 +13,29 @@ Future<T?> showGfAlertDialog<T>(
     animationStyle: GfMotion.dialogStyle(context),
     useRootNavigator: true,
     barrierColor: Theme.of(context).colorScheme.scrim,
-    builder: (context) => Dialog(
-      backgroundColor: GfTheme.colorsOf(context).surfaceRaised,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(GfRadius.xl),
-      ),
-      clipBehavior: Clip.antiAlias,
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: GfSpace.xxl,
-        vertical: GfSpace.xxl,
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: Builder(builder: builder),
-      ),
-    ),
+    builder: (context) {
+      final colors = GfTheme.colorsOf(context);
+      return Dialog(
+        backgroundColor: colors.surfaceRaised,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(GfRadius.xl),
+          side: colors.isDark
+              ? BorderSide(color: colors.separator, width: gfHairline(context))
+              : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: GfSpace.xxl,
+          vertical: GfSpace.xxl,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Builder(builder: builder),
+        ),
+      );
+    },
     barrierDismissible: barrierDismissible,
   );
 }
@@ -147,8 +153,8 @@ class GfDialogAction extends StatelessWidget {
     )) {
       (true, true) => (colors.error, colors.errorContent),
       (true, false) => (colors.primary, colors.primaryContent),
-      (false, true) => (colors.fill, colors.error),
-      (false, false) => (colors.fill, colors.textPrimary),
+      (false, true) => (colors.surfaceTonal, colors.error),
+      (false, false) => (colors.surfaceTonal, colors.textPrimary),
     };
     return FilledButton(
       onPressed: onPressed,

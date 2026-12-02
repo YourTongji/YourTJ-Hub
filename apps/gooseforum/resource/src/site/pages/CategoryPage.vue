@@ -80,7 +80,7 @@ function observeSentinel() {
   if (!loadMoreSentinel.value || !('IntersectionObserver' in window)) return
   observer = new IntersectionObserver(
     (entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) void loadMore()
+      if (!loadError.value && entries.some((entry) => entry.isIntersecting)) void loadMore()
     },
     { rootMargin: '480px 0px' },
   )

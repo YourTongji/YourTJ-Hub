@@ -532,7 +532,10 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                             physics: const AlwaysScrollableScrollPhysics(),
                             padding: EdgeInsets.only(top: top, bottom: bottom),
                             itemCount: _items.length + 1,
-                            separatorBuilder: (_, _) => const GfDivider(),
+                            separatorBuilder: (context, _) => GfDivider(
+                              inset: 16,
+                              color: GfTheme.colorsOf(context).separator,
+                            ),
                             itemBuilder: (context, i) {
                               if (i == _items.length) {
                                 return GfListFooter(

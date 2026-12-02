@@ -63,6 +63,23 @@ func GetWithContext(ctx context.Context, id uint64) (entity Entity, err error) {
 	return
 }
 
+// GetContentsByIDsContext reads only the content needed by maintenance commands.
+func GetContentsByIDsContext(ctx context.Context, ids []uint64) (map[uint64]string, error) {
+	contents := make(map[uint64]string, len(ids))
+	if len(ids) == 0 {
+		return contents, nil
+	}
+	var posts []Entity
+	err := db.ConnectContext(ctx).Table(tableName).Select("id", "content").Where("id IN ?", ids).Find(&posts).Error
+	if err != nil {
+		return nil, err
+	}
+	for _, post := range posts {
+		contents[post.Id] = post.Content
+	}
+	return contents, nil
+}
+
 func GetMaxId() uint64 {
 	var entity Entity
 	builder().Order(queryopt.Desc("id")).Limit(1).First(&entity)
@@ -468,6 +485,31 @@ func GetActiveByUserPage(userId uint64, cursorID uint64, limit int) (entities []
 	b.Order(queryopt.Desc("id")).
 		Limit(pageutil.BoundPageSize(limit) + 1).
 		Find(&entities)
+	return
+}
+
+// GetPublicRepliesByUserBeforeID returns cursor-paginated public, non-anonymous
+// replies authored by userId in public active topics (newest id first).
+// Callers typically request pageSize+1 rows to compute hasNext.
+func GetPublicRepliesByUserBeforeID(userId uint64, cursorID uint64, limit int) (entities []*Entity, err error) {
+	if limit <= 0 {
+		return []*Entity{}, nil
+	}
+	b := builder().
+		Where(queryopt.Eq("user_id", userId)).
+		Where(queryopt.Gt("post_no", 1)).
+		Where(queryopt.Eq("process_status", ProcessStatusNormal)).
+		Where(queryopt.Eq("visibility_status", VisibilityActive)).
+		Where("deleted_at IS NULL").
+		Where("persona_uid = ''").
+		Where("is_anonymous = ?", false).
+		Where("topic_id IN (SELECT id FROM topics WHERE status = 1 AND process_status = 0 AND visibility_status = ? AND deleted_at IS NULL)", VisibilityActive)
+	if cursorID != 0 {
+		b = b.Where(queryopt.Lt("id", cursorID))
+	}
+	err = b.Order(queryopt.Desc("id")).
+		Limit(limit).
+		Find(&entities).Error
 	return
 }
 

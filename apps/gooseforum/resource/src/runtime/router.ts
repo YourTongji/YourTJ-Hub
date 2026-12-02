@@ -21,6 +21,7 @@ export function installNavigation(initialPage: PreparedPage, routeComponent: Com
   let committedPosition = window.history.state?.position
   let restoringKey = ""
   let initialNavigation = true
+  let navigationSequence = 0
   const pagesByRoute = new Map<string, { page: PreparedPage; feedRequest?: number }>()
 
   const router = createRouter({
@@ -61,6 +62,7 @@ export function installNavigation(initialPage: PreparedPage, routeComponent: Com
   })
 
   router.beforeEach(async (to, from) => {
+    const sequence = ++navigationSequence
     if (initialNavigation) {
       initialNavigation = false
       pagesByRoute.set(to.fullPath, { page: initialPage })
@@ -116,7 +118,8 @@ export function installNavigation(initialPage: PreparedPage, routeComponent: Com
         homeFeedNavigation.fail(feedRequest, to.fullPath)
         return false
       }
-      window.location.href = url.toString()
+      // A failed page fetch may reload the document only while its navigation is current.
+      if (sequence === navigationSequence) window.location.href = url.toString()
       return false
     }
   })

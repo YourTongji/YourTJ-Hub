@@ -1,6 +1,34 @@
 import type { LinkPreview } from '@gooseforum/client'
 import { resolveLinkPreviews } from '@/runtime/api'
-import { scanMarkdownLinkCandidates, usableLinkPreview } from '@/runtime/link-preview'
+import { MAX_LINK_PREVIEWS, usableLinkPreview } from '@/runtime/link-preview'
+import { markdownPreview } from '@/runtime/markdown'
+import { safeUrl } from '@/runtime/safe-url'
+
+export function scanMarkdownLinkCandidates(markdown: string): string[] {
+  const source = markdown ?? ''
+  if (!source.trim()) return []
+  const lines = source.replace(/\r\n?/g, '\n').split('\n')
+  const tokens = markdownPreview.parse(source, {})
+  const urls: string[] = []
+
+  for (let index = 0; index < tokens.length && urls.length < MAX_LINK_PREVIEWS; index += 1) {
+    const token = tokens[index]
+    const inline = tokens[index + 1]
+    if (token.type !== 'paragraph_open' || inline?.type !== 'inline' || !token.map) continue
+    const raw = lines.slice(token.map[0], token.map[1]).join('\n').trim()
+    // URI parsers encode spaces in paths; prose after a URL is not a bare-link paragraph.
+    if (/\s/u.test(raw)) continue
+    const url = safeUrl(raw, 'external')
+    if (!url) continue
+    const children = inline.children ?? []
+    const text = children.filter(child => child.type === 'text').map(child => child.content).join('')
+    const links = children.filter(child => child.type === 'link_open')
+    if (links.length !== 1 || text !== raw) continue
+    urls.push(url)
+  }
+
+  return urls
+}
 
 export interface LinkPreviewHint {
   domains: string[]

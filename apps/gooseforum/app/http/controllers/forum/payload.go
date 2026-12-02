@@ -494,6 +494,7 @@ type UserProfileProps struct {
 	Badges         []badgeservice.UserBadge `json:"badges"`
 	Topics         []TopicPayload           `json:"topics"`
 	Activities     []UserActivityPayload    `json:"activities"`
+	Replies        []UserReplyPayload       `json:"replies"`
 	Likes          []UserLikePayload        `json:"likes"`
 	Bookmarks      []UserBookmarkPayload    `json:"bookmarks"`
 	Following      []UserConnectionPayload  `json:"following"`
@@ -539,6 +540,26 @@ type UserActivityPayload struct {
 	URL            string `json:"url"`
 	Label          string `json:"label"`
 	CreatedAt      string `json:"createdAt"`
+}
+
+type UserReplyPayload struct {
+	// Viewer interaction state is absent for guests, unavailable targets and older servers.
+	Liked           *bool               `json:"liked,omitempty"`
+	Bookmarked      *bool               `json:"bookmarked,omitempty"`
+	LikeCount       *int64              `json:"likeCount,omitempty"`
+	ParentAuthor    *TopicAuthorPayload `json:"parentAuthor,omitempty"`
+	URL             string              `json:"url"`
+	Excerpt         string              `json:"excerpt"`
+	CreatedAt       string              `json:"createdAt"`
+	TopicTitle      string              `json:"topicTitle"`
+	ParentExcerpt   string              `json:"parentExcerpt,omitempty"`
+	ParentCreatedAt string              `json:"parentCreatedAt,omitempty"`
+	ID              uint64              `json:"id"`
+	TopicID         uint64              `json:"topicId"`
+	PostNo          uint64              `json:"postNo"`
+	ParentPostNo    uint64              `json:"parentPostNo,omitempty"`
+	TopicReplyCount uint64              `json:"topicReplyCount"`
+	TopicViewCount  uint64              `json:"topicViewCount"`
 }
 
 type UserLikePayload struct {
@@ -2154,6 +2175,7 @@ func buildUserProfileProps(c *gin.Context, user users.EntityComplete, section st
 	badges := []badgeservice.UserBadge{}
 	topicPayloads := []TopicPayload{}
 	activities := []UserActivityPayload{}
+	replies := []UserReplyPayload{}
 	likes := []UserLikePayload{}
 	bookmarks := []UserBookmarkPayload{}
 	following := []UserConnectionPayload{}
@@ -2186,6 +2208,18 @@ func buildUserProfileProps(c *gin.Context, user users.EntityComplete, section st
 			}
 			topicPayloads = buildTrackedTopicPayloads(currentUserID, topicViews)
 			pagination = buildUserActivityTopicPagination(user.Id, topicPage, hasNext)
+		case userProfileActivityReplies:
+			if !privacy.Visible(profileprivacyservice.SectionActivity) {
+				break
+			}
+			cursor := positiveUint(c.Query("cursor"))
+			replyPage, _ := posts.GetPublicRepliesByUserBeforeID(user.Id, cursor, userProfileTimelinePageSize+1)
+			hasNext := len(replyPage) > userProfileTimelinePageSize
+			if hasNext {
+				replyPage = replyPage[:userProfileTimelinePageSize]
+			}
+			replies = buildUserReplies(replyPage, currentUserID)
+			pagination = buildUserActivityReplyPagination(user.Id, replyPage, hasNext)
 		case userProfileActivityLikes:
 			if !privacy.Visible(profileprivacyservice.SectionLikes) {
 				break
@@ -2262,6 +2296,7 @@ func buildUserProfileProps(c *gin.Context, user users.EntityComplete, section st
 		Badges:         badges,
 		Topics:         topicPayloads,
 		Activities:     activities,
+		Replies:        replies,
 		Likes:          likes,
 		Bookmarks:      bookmarks,
 		Following:      following,
@@ -2319,6 +2354,19 @@ func buildUserActivityTopicPagination(userID uint64, topics []*topics.Entity, ha
 	}
 }
 
+func buildUserActivityReplyPagination(userID uint64, replies []*posts.Entity, hasNext bool) PaginationPayload {
+	nextCursor := uint64(0)
+	if hasNext && len(replies) > 0 {
+		nextCursor = replies[len(replies)-1].Id
+	}
+	return PaginationPayload{
+		Page:     1,
+		NextPage: 0,
+		HasNext:  nextCursor > 0,
+		NextURL:  buildUserActivityReplyCursorURL(userID, nextCursor),
+	}
+}
+
 func buildUserActivityLikePagination(userID uint64, nextCursor string) PaginationPayload {
 	return PaginationPayload{
 		Page:     1,
@@ -2363,6 +2411,13 @@ func buildUserActivityTopicCursorURL(userID uint64, cursor uint64) string {
 		return ""
 	}
 	return fmt.Sprintf("/u/%d/%s/%s?cursor=%d", userID, userProfileSectionActivity, userProfileActivityTopics, cursor)
+}
+
+func buildUserActivityReplyCursorURL(userID uint64, cursor uint64) string {
+	if cursor == 0 {
+		return ""
+	}
+	return fmt.Sprintf("/u/%d/%s/%s?cursor=%d", userID, userProfileSectionActivity, userProfileActivityReplies, cursor)
 }
 
 func buildUserActivityLikeCursorURL(userID uint64, cursor string) string {
@@ -2696,7 +2751,7 @@ func profilePreviewAuthors(topicMap map[uint64]*topics.Entity, replies []*posts.
 		}
 	}
 	for _, post := range replies {
-		if post != nil && !post.IsAnonymous {
+		if post != nil && !post.IsAnonymous && post.PersonaUID == "" {
 			ids = append(ids, post.UserId)
 		}
 	}
@@ -2716,6 +2771,120 @@ func bookmarkExcerpt(content string) string { return markdown2html.ExtractPrevie
 // buildPostAnchorURL 楼层锚点链接：/p/post/{topicId}/{postNo}#post-{postId}
 func buildPostAnchorURL(topicID, postNo, postID uint64) string {
 	return fmt.Sprintf("/p/post/%d/%d#post-%d", topicID, postNo, postID)
+}
+
+func buildUserReplies(list []*posts.Entity, viewerID uint64) []UserReplyPayload {
+	if len(list) == 0 {
+		return []UserReplyPayload{}
+	}
+	topicIDs := make([]uint64, 0, len(list))
+	parentIDs := make([]uint64, 0, len(list))
+	seenTopics := make(map[uint64]struct{}, len(list))
+	seenParents := make(map[uint64]struct{}, len(list))
+	for _, post := range list {
+		if post == nil || !publicPreviewPost(post) || post.IsAnonymous || post.PersonaUID != "" {
+			continue
+		}
+		if post.TopicId > 0 {
+			if _, ok := seenTopics[post.TopicId]; !ok {
+				seenTopics[post.TopicId] = struct{}{}
+				topicIDs = append(topicIDs, post.TopicId)
+			}
+		}
+		if post.ReplyToPostId > 0 {
+			if _, ok := seenParents[post.ReplyToPostId]; !ok {
+				seenParents[post.ReplyToPostId] = struct{}{}
+				parentIDs = append(parentIDs, post.ReplyToPostId)
+			}
+		}
+	}
+	topicMap := publicPreviewTopics(topicIDs)
+	parentPostMap := posts.GetMapByIds(parentIDs)
+
+	validParents := make([]*posts.Entity, 0, len(parentPostMap))
+	visiblePostIDs := make([]uint64, 0, len(list))
+	for _, post := range list {
+		if post == nil || !publicPreviewPost(post) || post.IsAnonymous || post.PersonaUID != "" {
+			continue
+		}
+		if topicMap[post.TopicId] == nil {
+			continue
+		}
+		visiblePostIDs = append(visiblePostIDs, post.Id)
+		if post.ReplyToPostId > 0 {
+			if parent := parentPostMap[post.ReplyToPostId]; publicPreviewPost(parent) && parent.TopicId == post.TopicId {
+				validParents = append(validParents, parent)
+			}
+		}
+	}
+
+	authors := profilePreviewAuthors(topicMap, validParents)
+	likeCounts := postUserAction.CountLikesByPostIds(visiblePostIDs)
+	var postStates map[uint64]postUserAction.Entity
+	if viewerID > 0 {
+		postStates = postUserAction.GetStateMapByUserAndPostIds(viewerID, visiblePostIDs)
+	}
+
+	res := make([]UserReplyPayload, 0, len(visiblePostIDs))
+	for _, post := range list {
+		if post == nil || !publicPreviewPost(post) || post.IsAnonymous || post.PersonaUID != "" {
+			continue
+		}
+		topic := topicMap[post.TopicId]
+		if topic == nil {
+			continue
+		}
+
+		var parentAuthor *TopicAuthorPayload
+		var parentExcerpt string
+		var parentCreatedAt string
+		var parentPostNo uint64
+
+		parent := parentPostMap[post.ReplyToPostId]
+		if post.ReplyToPostId > 0 && publicPreviewPost(parent) && parent.TopicId == post.TopicId {
+			if parent.PersonaUID != "" {
+				p := personaAuthor(parent.PersonaUID)
+				parentAuthor = &p
+			} else if !parent.IsAnonymous {
+				parentAuthor = authors[parent.UserId]
+			}
+			parentExcerpt = bookmarkExcerpt(parent.Content)
+			parentCreatedAt = parent.CreatedAt.Format(time.RFC3339)
+			parentPostNo = parent.PostNo
+		} else {
+			parentAuthor = previewTopicAuthor(topic, authors)
+			parentExcerpt = markdown2html.StripStickerTokens(topic.Excerpt)
+			parentCreatedAt = topic.CreatedAt.Format(time.RFC3339)
+			parentPostNo = 1
+		}
+
+		likeCount := int64(likeCounts[post.Id])
+		item := UserReplyPayload{
+			ID:              post.Id,
+			TopicID:         post.TopicId,
+			PostNo:          post.PostNo,
+			URL:             buildPostAnchorURL(post.TopicId, post.PostNo, post.Id),
+			Excerpt:         bookmarkExcerpt(post.Content),
+			CreatedAt:       post.CreatedAt.Format(time.RFC3339),
+			LikeCount:       &likeCount,
+			TopicTitle:      topic.Title,
+			ParentAuthor:    parentAuthor,
+			ParentExcerpt:   parentExcerpt,
+			ParentCreatedAt: parentCreatedAt,
+			ParentPostNo:    parentPostNo,
+			TopicReplyCount: topic.ReplyCount,
+			TopicViewCount:  topic.ViewCount,
+		}
+		if viewerID > 0 {
+			state := postStates[post.Id]
+			liked := state.LikedAt != nil
+			bookmarked := state.BookmarkedAt != nil
+			item.Liked = &liked
+			item.Bookmarked = &bookmarked
+		}
+		res = append(res, item)
+	}
+	return res
 }
 
 func buildUserActivities(activities []*userActivities.Entity, viewerID uint64) []UserActivityPayload {

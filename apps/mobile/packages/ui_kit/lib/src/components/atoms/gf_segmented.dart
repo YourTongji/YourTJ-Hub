@@ -32,7 +32,7 @@ class GfSegmented<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: colors.fill,
+        color: colors.surfaceTonal,
         borderRadius: BorderRadius.circular(GfRadius.full),
       ),
       child: LayoutBuilder(
@@ -107,7 +107,7 @@ class _SegmentedItem<T> extends StatelessWidget {
                   child: AnimatedDefaultTextStyle(
                     duration: duration,
                     style: typography.subhead.copyWith(
-                      fontWeight: FontWeight.w600,
+                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                       color: selected
                           ? colors.textPrimary
                           : colors.textSecondary,
@@ -125,6 +125,5 @@ class _SegmentedItem<T> extends StatelessWidget {
 }
 
 /// Selected thumb colour shared by [GfSegmented] and `GfPillSwitch`.
-Color gfSegmentThumbColor(GfColors colors) => colors.isDark
-    ? Color.alphaBlend(const Color(0x29FFFFFF), colors.base100)
-    : colors.base100;
+Color gfSegmentThumbColor(GfColors colors) =>
+    colors.isDark ? colors.surfaceTonalStrong : colors.base100;

@@ -80,39 +80,34 @@ abstract final class GfElevation {
   /// Resting raised surface: segmented thumbs, emphasized cards.
   static final List<BoxShadow> low = <BoxShadow>[
     BoxShadow(
-      color: _ink.withValues(alpha: 0.06),
-      offset: const Offset(0, 1),
-      blurRadius: 2,
-    ),
-    BoxShadow(
       color: _ink.withValues(alpha: 0.04),
-      offset: const Offset(0, 2),
-      blurRadius: 8,
+      offset: const Offset(0, 1),
+      blurRadius: 6,
     ),
   ];
 
   /// Floating UI: menus, toasts, floating bars and actions.
   static final List<BoxShadow> mid = <BoxShadow>[
     BoxShadow(
-      color: _ink.withValues(alpha: 0.14),
-      offset: const Offset(0, 10),
-      blurRadius: 28,
-      spreadRadius: -8,
+      color: _ink.withValues(alpha: 0.08),
+      offset: const Offset(0, 8),
+      blurRadius: 20,
+      spreadRadius: -4,
     ),
     BoxShadow(
-      color: _ink.withValues(alpha: 0.06),
+      color: _ink.withValues(alpha: 0.04),
       offset: const Offset(0, 2),
-      blurRadius: 6,
+      blurRadius: 4,
     ),
   ];
 
   /// Modal surfaces above a scrim.
   static final List<BoxShadow> high = <BoxShadow>[
     BoxShadow(
-      color: _ink.withValues(alpha: 0.24),
-      offset: const Offset(0, 24),
-      blurRadius: 56,
-      spreadRadius: -16,
+      color: _ink.withValues(alpha: 0.14),
+      offset: const Offset(0, 16),
+      blurRadius: 36,
+      spreadRadius: -8,
     ),
   ];
 }
@@ -139,30 +134,51 @@ extension GfColorRoles on GfColors {
   Color get canvas => base100;
 
   /// Canvas behind inset groups (settings, forms, profile editing).
-  Color get canvasGrouped => isDark ? base200 : base300;
+  Color get canvasGrouped => isDark ? base200 : const Color(0xFFF4F5F7);
 
   /// Card and inset-group surface on [canvasGrouped].
-  Color get surfaceGrouped => isDark ? base300 : base100;
+  Color get surfaceGrouped => isDark ? const Color(0xFF18181B) : base100;
 
   /// Raised surface for menus, sheets, dialogs and toasts.
-  Color get surfaceRaised =>
-      isDark ? Color.alphaBlend(const Color(0x14FFFFFF), base100) : base100;
+  Color get surfaceRaised => isDark ? const Color(0xFF1E1E22) : base100;
+
+  /// Borderless tonal surface for banners, shortcuts, cards, quotes and search
+  /// discovery tiles on [canvas].
+  Color get surfaceTonal =>
+      isDark ? const Color(0xFF1A1A1E) : const Color(0xFFF5F6F8);
+
+  /// Pressed tonal state, active neutral chips, and secondary pill tracks.
+  Color get surfaceTonalStrong =>
+      isDark ? const Color(0xFF242429) : const Color(0xFFECEDF1);
+
+  /// Subtle section divider band between major regions (e.g. topic body and
+  /// replies).
+  Color get surfaceBand =>
+      isDark ? const Color(0xFF0A0A0C) : const Color(0xFFF3F4F6);
 
   /// Quiet fill for fields, chips, tracks, incoming bubbles and secondary
   /// buttons. Translucent so it adapts to the surface beneath.
-  Color get fill => baseContent.withValues(alpha: isDark ? 0.08 : 0.05);
+  Color get fill => baseContent.withValues(alpha: isDark ? 0.07 : 0.045);
 
   /// Pressed or emphasized fill.
-  Color get fillStrong => baseContent.withValues(alpha: isDark ? 0.14 : 0.09);
+  Color get fillStrong => baseContent.withValues(alpha: isDark ? 0.13 : 0.085);
 
-  /// Hairline separators and outlines.
-  Color get separator => line;
+  /// Whisper-thin hairline separators.
+  Color get separator => isDark
+      ? Colors.white.withValues(alpha: 0.09)
+      : baseContent.withValues(alpha: 0.07);
+
+  /// Subtle hairline ring around rounded feed media so light screenshots keep
+  /// clean edges on white canvases.
+  Color get mediaBorder => isDark
+      ? Colors.white.withValues(alpha: 0.08)
+      : baseContent.withValues(alpha: 0.06);
 
   /// Visible outline for outline buttons and selected cards.
-  Color get outline => baseContent.withValues(alpha: isDark ? 0.2 : 0.14);
+  Color get outline => baseContent.withValues(alpha: isDark ? 0.16 : 0.11);
 
   /// Selected chip and soft primary backgrounds.
-  Color get primarySoft => primary.withValues(alpha: isDark ? 0.18 : 0.1);
+  Color get primarySoft => primary.withValues(alpha: isDark ? 0.18 : 0.09);
 
   /// Press overlay for content-coloured controls.
   Color get pressed => baseContent.withValues(alpha: isDark ? 0.1 : 0.06);
@@ -183,13 +199,13 @@ extension GfColorRoles on GfColors {
   /// Soft background for a tone.
   Color toneSoft(GfTone value) => value == GfTone.neutral
       ? fill
-      : tone(value).withValues(alpha: isDark ? 0.18 : 0.1);
+      : tone(value).withValues(alpha: isDark ? 0.18 : 0.09);
 
   /// Small status labels keep 4.5:1 contrast on the neutral surfaces that
   /// host them. Derive the foreground without altering shared palette tokens.
   Color toneOnSoft(GfTone value) {
     final base = tone(value);
-    final surfaces = [base100, base200, base300, surfaceRaised];
+    final surfaces = [base100, base200, base300, surfaceRaised, surfaceTonal];
     for (var step = 0; step <= 20; step++) {
       final foreground = Color.lerp(base, baseContent, step / 20)!;
       final readable = surfaces.every((surface) {

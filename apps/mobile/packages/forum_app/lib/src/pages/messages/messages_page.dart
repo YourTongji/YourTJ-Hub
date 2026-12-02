@@ -711,8 +711,8 @@ class _MessagesPageState extends ConsumerState<MessagesPage>
               ),
             ),
             SizedBox(
-              width: _wideLayout ? 1 : 0,
-              child: ColoredBox(color: GfTheme.colorsOf(context).line),
+              width: _wideLayout ? gfHairline(context) : 0,
+              child: ColoredBox(color: GfTheme.colorsOf(context).separator),
             ),
             Expanded(
               child: MediaQuery.removePadding(
@@ -2609,7 +2609,7 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
                               ),
-                              side: BorderSide(color: colors.line),
+                              side: BorderSide(color: colors.separator),
                               shape: const RoundedRectangleBorder(
                                 borderRadius: BorderRadius.horizontal(
                                   left: Radius.circular(GfRadius.xl),
@@ -2822,7 +2822,8 @@ class _ConversationList extends ConsumerWidget {
       padding: padding,
       controller: controller,
       itemCount: filtered.length,
-      separatorBuilder: (_, _) => const GfDivider(),
+      separatorBuilder: (context, _) =>
+          GfDivider(inset: 76, color: GfTheme.colorsOf(context).separator),
       itemBuilder: (BuildContext context, int index) {
         final ChatItemPayload conversation = filtered[index];
         final draft = drafts[conversation.peerId];
@@ -3061,7 +3062,12 @@ class _NewChatSheetState extends State<_NewChatSheet> {
           Container(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
             decoration: BoxDecoration(
-              border: Border(bottom: BorderSide(color: colors.line)),
+              border: Border(
+                bottom: BorderSide(
+                  color: colors.separator,
+                  width: gfHairline(context),
+                ),
+              ),
             ),
             child: GfSearchField(
               controller: _search,

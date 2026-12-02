@@ -415,10 +415,14 @@ class AccountDrawer extends ConsumerWidget {
       minTileHeight: 56,
       minLeadingWidth: 24,
       horizontalTitleGap: 16,
-      leading: GfSymbol(icon, size: 24, color: colors.baseContent),
+      leading: GfSymbol(icon, size: 24, color: colors.textPrimary),
       title: GfText(
         title,
-        style: type.bodyStrong.copyWith(fontSize: 18, height: 1.3),
+        style: type.bodyStrong.copyWith(
+          fontSize: 18,
+          height: 1.3,
+          color: colors.textPrimary,
+        ),
       ),
       trailing: trailing,
       onTap: onTap ?? (path == null ? null : () => open(path)),
@@ -432,7 +436,7 @@ class AccountDrawer extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(vertical: 12),
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+              padding: const EdgeInsets.fromLTRB(24, 14, 24, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -461,7 +465,7 @@ class AccountDrawer extends ConsumerWidget {
                       size: 56,
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   GfDecoratedName(
                     signedIn
                         ? (user?.nickname.isNotEmpty == true
@@ -473,15 +477,20 @@ class AccountDrawer extends ConsumerWidget {
                       user?.decoration?.nicknameStyle ??
                           viewer?.decoration?.nicknameStyle,
                     ),
-                    style: type.title2.copyWith(fontSize: 20),
+                    style: type.title2.copyWith(
+                      fontSize: 20,
+                      color: colors.textPrimary,
+                    ),
                   ),
-                  if (signedIn)
+                  if (signedIn) ...[
+                    const SizedBox(height: 2),
                     GfText(
                       '@${viewer!.username}',
-                      style: type.small.copyWith(color: colors.iconMuted),
+                      style: type.small.copyWith(color: colors.textSecondary),
                     ),
+                  ],
                   if (signedIn) ...[
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     Wrap(
                       spacing: 18,
                       crossAxisAlignment: WrapCrossAlignment.center,

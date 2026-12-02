@@ -130,6 +130,50 @@ Map<String, dynamic> _$$UserActivityPayloadImplToJson(
   'createdAt': instance.createdAt,
 };
 
+_$UserReplyPayloadImpl _$$UserReplyPayloadImplFromJson(
+  Map<String, dynamic> json,
+) => _$UserReplyPayloadImpl(
+  liked: json['liked'] as bool?,
+  bookmarked: json['bookmarked'] as bool?,
+  likeCount: (json['likeCount'] as num?)?.toInt(),
+  id: (json['id'] as num).toInt(),
+  topicId: (json['topicId'] as num).toInt(),
+  postNo: (json['postNo'] as num).toInt(),
+  url: json['url'] as String,
+  excerpt: json['excerpt'] as String,
+  createdAt: json['createdAt'] as String,
+  topicTitle: json['topicTitle'] as String,
+  parentAuthor: json['parentAuthor'] == null
+      ? null
+      : UserBriefPayload.fromJson(json['parentAuthor'] as Map<String, dynamic>),
+  parentExcerpt: json['parentExcerpt'] as String? ?? '',
+  parentCreatedAt: json['parentCreatedAt'] as String? ?? '',
+  parentPostNo: (json['parentPostNo'] as num?)?.toInt(),
+  topicReplyCount: (json['topicReplyCount'] as num?)?.toInt() ?? 0,
+  topicViewCount: (json['topicViewCount'] as num?)?.toInt() ?? 0,
+);
+
+Map<String, dynamic> _$$UserReplyPayloadImplToJson(
+  _$UserReplyPayloadImpl instance,
+) => <String, dynamic>{
+  'liked': instance.liked,
+  'bookmarked': instance.bookmarked,
+  'likeCount': instance.likeCount,
+  'id': instance.id,
+  'topicId': instance.topicId,
+  'postNo': instance.postNo,
+  'url': instance.url,
+  'excerpt': instance.excerpt,
+  'createdAt': instance.createdAt,
+  'topicTitle': instance.topicTitle,
+  'parentAuthor': instance.parentAuthor,
+  'parentExcerpt': instance.parentExcerpt,
+  'parentCreatedAt': instance.parentCreatedAt,
+  'parentPostNo': instance.parentPostNo,
+  'topicReplyCount': instance.topicReplyCount,
+  'topicViewCount': instance.topicViewCount,
+};
+
 _$UserLikePayloadImpl _$$UserLikePayloadImplFromJson(
   Map<String, dynamic> json,
 ) => _$UserLikePayloadImpl(
@@ -250,6 +294,11 @@ _$UserProfilePropsImpl _$$UserProfilePropsImplFromJson(
   activities: (json['activities'] as List<dynamic>)
       .map((e) => UserActivityPayload.fromJson(e as Map<String, dynamic>))
       .toList(),
+  replies:
+      (json['replies'] as List<dynamic>?)
+          ?.map((e) => UserReplyPayload.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
   likes: (json['likes'] as List<dynamic>)
       .map((e) => UserLikePayload.fromJson(e as Map<String, dynamic>))
       .toList(),
@@ -287,6 +336,7 @@ Map<String, dynamic> _$$UserProfilePropsImplToJson(
   'badges': instance.badges,
   'topics': instance.topics,
   'activities': instance.activities,
+  'replies': instance.replies,
   'likes': instance.likes,
   'bookmarks': instance.bookmarks,
   'following': instance.following,

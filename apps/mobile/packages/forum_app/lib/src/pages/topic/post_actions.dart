@@ -12,6 +12,7 @@ import 'post_history_sheet.dart';
 import 'post_share_image.dart';
 
 const double _postActionIconSize = 20;
+const double _compactActionIconSize = 16;
 
 class PostActions extends ConsumerStatefulWidget {
   const PostActions({
@@ -23,6 +24,8 @@ class PostActions extends ConsumerStatefulWidget {
     this.onPostPatched,
     required this.onReply,
     required this.onReport,
+    this.compact = false,
+    this.leadingMeta,
   });
   final PostPayload post;
   final String topicTitle;
@@ -34,6 +37,14 @@ class PostActions extends ConsumerStatefulWidget {
   final ValueChanged<PostPayload>? onPostPatched;
   final VoidCallback? onReply;
   final VoidCallback onReport;
+
+  /// Compact Xiaohongshu-style single-row footer used in Tree View.
+  /// Keeps `compact: false` unchanged for Flat View.
+  final bool compact;
+
+  /// Optional leading metadata widget (e.g. muted timestamp) shown on the left
+  /// in [compact] mode beside the inline Reply text button.
+  final Widget? leadingMeta;
   @override
   ConsumerState<PostActions> createState() => _PostActionsState();
 }
@@ -98,11 +109,48 @@ class _PostActionsState extends ConsumerState<PostActions> {
     }
   }
 
+  Future<void> _toggleLike() {
+    final post = widget.post;
+    return _run(() async {
+      final bool next = !post.isLiked;
+      final int nextCount = next
+          ? post.likeCount + 1
+          : (post.likeCount > 0 ? post.likeCount - 1 : 0);
+      await ref
+          .read(postRepositoryProvider)
+          .likePost(postId: post.id, action: post.isLiked ? 2 : 1);
+      _recordState(liked: next, likeCount: nextCount);
+      if (_actionEpoch == ref.read(offlineCacheEpochProvider)) {
+        widget.onPostPatched?.call(
+          post.copyWith(isLiked: next, likeCount: nextCount),
+        );
+      }
+    }, reload: false);
+  }
+
+  Future<void> _toggleBookmark() {
+    final post = widget.post;
+    return _run(() async {
+      final bool next = !post.isBookmarked;
+      await ref
+          .read(postRepositoryProvider)
+          .bookmarkPost(postId: post.id, action: post.isBookmarked ? 2 : 1);
+      _recordState(bookmarked: next);
+      if (_actionEpoch == ref.read(offlineCacheEpochProvider)) {
+        widget.onPostPatched?.call(post.copyWith(isBookmarked: next));
+      }
+    }, reload: false);
+  }
+
   Future<void> _action(String action) async {
     if (_busy) return;
     final l10n = AppLocalizations.of(context);
     final post = widget.post;
     final epoch = ref.read(offlineCacheEpochProvider);
+    if (action == 'bookmark') {
+      if (_available) await _toggleBookmark();
+      return;
+    }
     if ((action == 'share' || action == 'shareImage') && !_available) return;
     if (action == 'history') {
       await showGfBottomSheet<void>(
@@ -206,12 +254,231 @@ class _PostActionsState extends ConsumerState<PostActions> {
     });
   }
 
+  GfPopupMenuButton<String> _buildMoreMenu({
+    required AppLocalizations l10n,
+    required PostPayload post,
+    required bool available,
+    required double iconSize,
+    required Color iconColor,
+  }) {
+    return GfPopupMenuButton<String>(
+      icon: GfSymbol('ellipsis', size: iconSize, color: iconColor),
+      tooltip: l10n.profileMore,
+      useRootNavigator: true,
+      enabled: !_busy,
+      onSelected: _action,
+      itemBuilder: (_) => [
+        if (widget.compact && available)
+          GfPopupMenuItem(
+            value: 'bookmark',
+            child: GfText(
+              post.isBookmarked ? l10n.topicBookmarked : l10n.topicBookmark,
+            ),
+          ),
+        if (post.isOwnPost &&
+            widget.topicAvailable &&
+            !_removed &&
+            (!post.isHidden || post.processStatus == 2))
+          GfPopupMenuItem(value: 'edit', child: GfText(l10n.commonEdit)),
+        if (post.isOwnPost && available)
+          GfPopupMenuItem(
+            destructive: true,
+            value: 'delete',
+            child: GfText(l10n.contentDelete),
+          ),
+        GfPopupMenuItem(value: 'history', child: GfText(l10n.topicHistory)),
+        if (available) ...[
+          GfPopupMenuItem(value: 'share', child: GfText(l10n.topicShare)),
+          GfPopupMenuItem(
+            value: 'shareImage',
+            child: GfText(l10n.topicShareImage),
+          ),
+        ],
+        if (!post.isOwnPost && available)
+          GfPopupMenuItem(value: 'report', child: GfText(l10n.topicReport)),
+        if (post.canModerate && post.processStatus == 0)
+          GfPopupMenuItem(
+            destructive: true,
+            value: 'ban',
+            child: GfText(l10n.topicModerateBan),
+          ),
+        if (post.canModerate && post.processStatus == 1)
+          GfPopupMenuItem(
+            value: 'unban',
+            child: GfText(l10n.topicModerateUnban),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildCompact(
+    BuildContext context,
+    AppLocalizations l10n,
+    GfColors colors,
+    PostPayload post,
+    bool available,
+  ) {
+    final Color mutedColor = colors.textSecondary.withValues(
+      alpha: _busy ? .38 : 1,
+    );
+    final Color likeColor = (post.isLiked ? colors.error : colors.textSecondary)
+        .withValues(alpha: _busy ? .38 : 1);
+    final bool showReply = available && widget.onReply != null;
+    final bool hasLeft = widget.leadingMeta != null || showReply;
+
+    final Widget? leftGroup = hasLeft
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              if (widget.leadingMeta != null)
+                Flexible(child: widget.leadingMeta!),
+              if (widget.leadingMeta != null && showReply)
+                const SizedBox(width: 6),
+              if (showReply)
+                MergeSemantics(
+                  child: Semantics(
+                    button: true,
+                    label: l10n.topicReply,
+                    child: Tooltip(
+                      message: l10n.topicReply,
+                      excludeFromSemantics: true,
+                      child: TextButton(
+                        onPressed: _busy ? null : widget.onReply,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(
+                            GfControl.touch,
+                            GfControl.touch,
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.standard,
+                          foregroundColor: mutedColor,
+                        ),
+                        child: GfText(
+                          l10n.topicReply,
+                          style: GfTheme.typographyOf(context).caption.copyWith(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            height: 1.2,
+                            color: mutedColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          )
+        : null;
+
+    final Widget rightGroup = IconButtonTheme(
+      data: IconButtonThemeData(
+        style: (IconButtonTheme.of(context).style ?? const ButtonStyle())
+            .copyWith(
+              minimumSize: const WidgetStatePropertyAll(
+                Size.square(GfControl.touch),
+              ),
+              maximumSize: const WidgetStatePropertyAll(
+                Size.square(GfControl.touch),
+              ),
+              padding: const WidgetStatePropertyAll(EdgeInsets.zero),
+              foregroundColor: WidgetStateProperty.resolveWith(
+                (states) => colors.textSecondary.withValues(
+                  alpha: states.contains(WidgetState.disabled) ? .38 : 1,
+                ),
+              ),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.standard,
+            ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          if (available)
+            MergeSemantics(
+              child: Semantics(
+                label: l10n.topicLike,
+                child: Tooltip(
+                  message: l10n.topicLike,
+                  excludeFromSemantics: true,
+                  child: TextButton(
+                    onPressed: _busy ? null : _toggleLike,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(GfControl.touch, GfControl.touch),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.standard,
+                      foregroundColor: likeColor,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        GfSymbol(
+                          post.isLiked ? 'heart-filled' : 'heart',
+                          size: _compactActionIconSize,
+                          color: likeColor,
+                        ),
+                        if (post.likeCount > 0) ...<Widget>[
+                          const SizedBox(width: 4),
+                          GfText(
+                            formatNumber(post.likeCount),
+                            style: GfTheme.typographyOf(context).caption
+                                .copyWith(
+                                  fontSize: 12.5,
+                                  height: 1.2,
+                                  color: likeColor,
+                                  fontFeatures: const <FontFeature>[
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          _buildMoreMenu(
+            l10n: l10n,
+            post: post,
+            available: available,
+            iconSize: _compactActionIconSize,
+            iconColor: mutedColor,
+          ),
+        ],
+      ),
+    );
+
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: leftGroup == null
+            ? WrapAlignment.end
+            : WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 2,
+        children: <Widget>[?leftGroup, rightGroup],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final post = widget.post;
     final available = _available;
     final colors = GfTheme.colorsOf(context);
+    if (widget.compact) {
+      return _buildCompact(context, l10n, colors, post, available);
+    }
     final likeColor = (post.isLiked ? colors.error : colors.iconMuted)
         .withValues(alpha: _busy ? .38 : 1);
     final controls = <Widget>[
@@ -223,27 +490,7 @@ class _PostActionsState extends ConsumerState<PostActions> {
               message: l10n.topicLike,
               excludeFromSemantics: true,
               child: TextButton(
-                onPressed: _busy
-                    ? null
-                    : () => _run(() async {
-                        final bool next = !post.isLiked;
-                        final int nextCount = next
-                            ? post.likeCount + 1
-                            : (post.likeCount > 0 ? post.likeCount - 1 : 0);
-                        await ref
-                            .read(postRepositoryProvider)
-                            .likePost(
-                              postId: post.id,
-                              action: post.isLiked ? 2 : 1,
-                            );
-                        _recordState(liked: next, likeCount: nextCount);
-                        if (_actionEpoch ==
-                            ref.read(offlineCacheEpochProvider)) {
-                          widget.onPostPatched?.call(
-                            post.copyWith(isLiked: next, likeCount: nextCount),
-                          );
-                        }
-                      }, reload: false),
+                onPressed: _busy ? null : _toggleLike,
                 style: TextButton.styleFrom(
                   minimumSize: const Size(44, 44),
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -263,9 +510,12 @@ class _PostActionsState extends ConsumerState<PostActions> {
                     GfText(
                       formatNumber(post.likeCount),
                       style: GfTheme.typographyOf(context).caption.copyWith(
-                        fontSize: 14,
+                        fontSize: 13,
                         height: 1.2,
                         color: likeColor,
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
                       ),
                     ),
                   ],
@@ -278,23 +528,7 @@ class _PostActionsState extends ConsumerState<PostActions> {
           tooltip: post.isBookmarked
               ? l10n.topicBookmarked
               : l10n.topicBookmark,
-          onPressed: _busy
-              ? null
-              : () => _run(() async {
-                  final bool next = !post.isBookmarked;
-                  await ref
-                      .read(postRepositoryProvider)
-                      .bookmarkPost(
-                        postId: post.id,
-                        action: post.isBookmarked ? 2 : 1,
-                      );
-                  _recordState(bookmarked: next);
-                  if (_actionEpoch == ref.read(offlineCacheEpochProvider)) {
-                    widget.onPostPatched?.call(
-                      post.copyWith(isBookmarked: next),
-                    );
-                  }
-                }, reload: false),
+          onPressed: _busy ? null : _toggleBookmark,
           icon: GfSymbol(
             post.isBookmarked ? 'bookmark-filled' : 'bookmark',
             size: _postActionIconSize,
@@ -310,50 +544,12 @@ class _PostActionsState extends ConsumerState<PostActions> {
             icon: const GfSymbol('comment-plus', size: _postActionIconSize),
           ),
       ],
-      GfPopupMenuButton<String>(
-        icon: GfSymbol(
-          'ellipsis',
-          size: _postActionIconSize,
-          color: colors.iconMuted.withValues(alpha: _busy ? .38 : 1),
-        ),
-        tooltip: l10n.profileMore,
-        useRootNavigator: true,
-        enabled: !_busy,
-        onSelected: _action,
-        itemBuilder: (_) => [
-          if (post.isOwnPost &&
-              widget.topicAvailable &&
-              !_removed &&
-              (!post.isHidden || post.processStatus == 2))
-            GfPopupMenuItem(value: 'edit', child: GfText(l10n.commonEdit)),
-          if (post.isOwnPost && available)
-            GfPopupMenuItem(
-              destructive: true,
-              value: 'delete',
-              child: GfText(l10n.contentDelete),
-            ),
-          GfPopupMenuItem(value: 'history', child: GfText(l10n.topicHistory)),
-          if (available) ...[
-            GfPopupMenuItem(value: 'share', child: GfText(l10n.topicShare)),
-            GfPopupMenuItem(
-              value: 'shareImage',
-              child: GfText(l10n.topicShareImage),
-            ),
-          ],
-          if (!post.isOwnPost && available)
-            GfPopupMenuItem(value: 'report', child: GfText(l10n.topicReport)),
-          if (post.canModerate && post.processStatus == 0)
-            GfPopupMenuItem(
-              destructive: true,
-              value: 'ban',
-              child: GfText(l10n.topicModerateBan),
-            ),
-          if (post.canModerate && post.processStatus == 1)
-            GfPopupMenuItem(
-              value: 'unban',
-              child: GfText(l10n.topicModerateUnban),
-            ),
-        ],
+      _buildMoreMenu(
+        l10n: l10n,
+        post: post,
+        available: available,
+        iconSize: _postActionIconSize,
+        iconColor: colors.iconMuted.withValues(alpha: _busy ? .38 : 1),
       ),
     ];
     return IconButtonTheme(

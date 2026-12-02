@@ -262,6 +262,15 @@ function clearNotifications(request: NotificationRequest) {
   if (!isCurrentNotificationOwner(request)) return
   notificationRevision++
   applyUnread({ ...snapshot(), notifications: false, notificationCount: 0, latestNotificationType: '', latestUnreadId: 0 })
+  const pending = inFlight
+  const needsReconciliation = !!pending || appliedNotificationSequence !== request.applied
+  if (needsReconciliation) {
+    // A concurrent poll may have seen new notifications after mark-all committed.
+    // Let the old request settle so refresh starts a post-confirmation read.
+    void Promise.resolve(pending).catch(() => undefined).then(() => {
+      if (isCurrentNotificationOwner(request)) return refresh(true)
+    }).catch(() => undefined)
+  }
 }
 // Call only after a single read succeeds, using the owner captured before the request.
 function confirmNotificationRead(request: NotificationRequest) {

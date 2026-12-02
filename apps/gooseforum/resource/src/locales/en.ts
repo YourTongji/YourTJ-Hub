@@ -1676,6 +1676,7 @@ export default {
       registerFailed: 'Registration failed',
       registerSuccess: 'Registration successful',
       resetEmailFailed: 'Failed to send reset email',
+      resetEmailNetworkRetry: 'Check your connection, then try sending the reset email again.',
       twoFactorRequired: 'Enter your two-factor code',
     },
   },

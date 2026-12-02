@@ -332,7 +332,7 @@ class _CreatedReplyPostRepository extends PostRepository {
     this.postNo = 16,
   });
 
-  final void Function(String content) onCreated;
+  final void Function(String content, int replyToPostId) onCreated;
   final bool requireCaptcha;
   final String captchaAction;
   final int postNo;
@@ -372,7 +372,7 @@ class _CreatedReplyPostRepository extends PostRepository {
         messageCode: 'auth.captcha.invalid',
       );
     }
-    onCreated(content);
+    onCreated(content, replyToPostId);
     return CreatePostResult(id: postId, postNo: postNo, renderedContent: '');
   }
 }
@@ -414,6 +414,7 @@ void main() {
     Map<String, Map<String, dynamic>> pageByPath =
         const <String, Map<String, dynamic>>{},
     int floors = 15,
+    List<PostPayload>? serverPosts,
     Set<int> hiddenFloors = const <int>{},
     int? postNo,
     bool pendingReply = false,
@@ -421,6 +422,7 @@ void main() {
     String replyCaptchaAction = 'post.create',
     bool trailingReplies = false,
     int createdPostNo = 16,
+    bool preserveReplyTo = false,
     double textScale = 1,
     WindowReservedRegions? reservedRegions,
     String mainPostContent = '1楼内容',
@@ -435,10 +437,13 @@ void main() {
       baseUrl: 'http://fake.local',
     );
     server = TopicWindowServer(client)
-      ..posts.addAll(<PostPayload>[
-        for (int floor = 1; floor <= floors; floor++)
-          floorPost(floor, content: floor == 1 ? mainPostContent : null),
-      ])
+      ..posts.addAll(
+        serverPosts ??
+            <PostPayload>[
+              for (int floor = 1; floor <= floors; floor++)
+                floorPost(floor, content: floor == 1 ? mainPostContent : null),
+            ],
+      )
       ..hiddenPostIds.addAll(hiddenFloors.map((floor) => 9000 + floor));
     if (failMainPostRequest) server.failFirstPostRequests = 1;
     server.delayFirstPostRequest = delayMainPostRequest;
@@ -458,8 +463,16 @@ void main() {
             requireCaptcha: requireReplyCaptcha,
             captchaAction: replyCaptchaAction,
             postNo: createdPostNo,
-            onCreated: (String content) {
-              server.posts.add(floorPost(createdPostNo, content: content));
+            onCreated: (String content, int replyToPostId) {
+              server.posts.add(
+                floorPost(
+                  createdPostNo,
+                  content: content,
+                  replyToPostId: preserveReplyTo && replyToPostId > 0
+                      ? replyToPostId
+                      : null,
+                ),
+              );
               // 待审回复对非版主不可见:服务端窗口会过滤掉它。
               if (pendingReply) {
                 server.hiddenPostIds.add(9000 + createdPostNo);
@@ -1082,7 +1095,7 @@ void main() {
   });
 
   testWidgets('深链中间楼层切换倒序时直接读取最新尾窗', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.physicalSize = const Size(1080, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -1105,7 +1118,7 @@ void main() {
   });
 
   testWidgets('普通首屏切换倒序时直接读取最新尾窗', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.physicalSize = const Size(1080, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final Map<String, dynamic> page = anchoredPageJson(
@@ -1127,7 +1140,7 @@ void main() {
   });
 
   testWidgets('倒序下静默刷新重新读取最新尾窗', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.physicalSize = const Size(1080, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final Map<String, dynamic> page = anchoredPageJson(
@@ -1397,7 +1410,7 @@ void main() {
   });
 
   testWidgets('快速切换排序会丢弃过期的倒序窗口响应', (tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.physicalSize = const Size(1080, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final Map<String, dynamic> page = anchoredPageJson(
@@ -1485,6 +1498,9 @@ void main() {
       hasBefore: true,
       hasAfter: false,
     );
+    SharedPreferences.setMockInitialValues(<String, Object>{
+      'comment_view_mode': 'flat',
+    });
     await pumpTopic(tester, page: page, postNo: 8);
     expect(find.text('8楼内容'), findsOneWidget);
     expect(find.text(l10nOf(tester).topicReplyTargetUnavailable), findsNothing);
@@ -1718,4 +1734,208 @@ void main() {
     expect(find.byKey(const Key('topic-reply-composer')), findsNothing);
     await disposePage(tester);
   });
+
+  testWidgets(
+    '树状模式下回复早期线程且其后有大量长评论时仍滚动揭示新回复',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      // 2 楼是早期根线程(已有 12 条较长子回复 3..14 楼,默认折叠只显示前 2 条),
+      // 其后还有 35 条很长的独立根线程(15..49 楼),总高度远超 14 屏。
+      // 回复 2 楼后展开线程会把新回复 50 楼推到当前视口与 cacheExtent 之外,
+      // 且其后有大量内容,尾部回溯 14 屏无法到达。
+      final String tallBody = List<String>.generate(
+        18,
+        (int i) => '长评论段落 $i：用于确保后续根线程占据超过二十个视口高度。',
+      ).join('\n\n');
+      final String childBody = List<String>.generate(
+        4,
+        (int i) => '子回复段落 $i：展开早期线程后把新回复推到首屏之外。',
+      ).join('\n\n');
+      final List<PostPayload> initialPosts = <PostPayload>[
+        floorPost(1, content: '1楼主题正文'),
+        floorPost(2, content: '早期根线程正文'),
+        for (int floor = 3; floor <= 14; floor++)
+          floorPost(
+            floor,
+            content: '早期线程子回复$floor\n\n$childBody',
+            replyToPostId: 9002,
+            replyToUsername: 'user2',
+          ),
+        for (int floor = 15; floor <= 49; floor++)
+          floorPost(floor, content: '后续线程$floor\n\n$tallBody'),
+      ];
+      final Map<String, dynamic> page = anchoredPageJson(
+        posts: initialPosts,
+        hasBefore: false,
+        hasAfter: false,
+      );
+
+      await pumpTopic(
+        tester,
+        page: page,
+        serverPosts: List<PostPayload>.of(initialPosts),
+        createdPostNo: 50,
+        preserveReplyTo: true,
+      );
+
+      expect(find.text('早期根线程正文'), findsOneWidget);
+      await replyToFloor(tester, 2, '早期线程的新回复内容');
+
+      // 早期线程应自动展开,且新回复被准确滚入视野、可点击。
+      expect(find.text('早期线程的新回复内容').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await disposePage(tester);
+    },
+  );
+
+  testWidgets(
+    '树状倒序模式下跳楼到长线程内早期子回复时可双向定位并展开',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final String tallBody = List<String>.generate(
+        16,
+        (int i) => '倒序长评段落 $i：把较早根线程推到远离倒序列表顶部的位置。',
+      ).join('\n\n');
+      final List<PostPayload> posts = <PostPayload>[
+        floorPost(1, content: '1楼主题正文'),
+        floorPost(2, content: '2楼早期根线程'),
+        for (int floor = 3; floor <= 7; floor++)
+          floorPost(
+            floor,
+            content: floor == 6 ? '目标早期嵌套子回复6楼' : '早期线程子回复$floor',
+            replyToPostId: 9002,
+            replyToUsername: 'user2',
+          ),
+        for (int floor = 8; floor <= 35; floor++)
+          floorPost(floor, content: '较晚根线程$floor\n\n$tallBody'),
+      ];
+      final Map<String, dynamic> fullPage = anchoredPageJson(
+        posts: posts,
+        hasBefore: false,
+        hasAfter: false,
+      );
+
+      await pumpTopic(
+        tester,
+        page: fullPage,
+        pageByPath: <String, Map<String, dynamic>>{
+          '/p/post/100/6': fullPage,
+          '/p/post/100/35': fullPage,
+        },
+        serverPosts: List<PostPayload>.of(posts),
+      );
+
+      // 切换为倒序模式:35 楼在最上方,2 楼早期线程在最底部(超过 20 屏之下)。
+      final AppLocalizations l10n = l10nOf(tester);
+      await tester.tap(find.text(l10n.commentSortDesc));
+      await tester.pumpAndSettle();
+
+      // 1) 倒序下跳到靠底部早期线程的第 6 楼(原本折叠在 2 楼下)。
+      tester
+          .widget<GfFloatingControls>(find.byType(GfFloatingControls))
+          .onFloorTap!();
+      await tester.pumpAndSettle();
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(6);
+      tester.widget<Slider>(find.byType(Slider)).onChangeEnd!(6);
+      await tester.pumpAndSettle();
+
+      expect(find.text('目标早期嵌套子回复6楼').hitTestable(), findsOneWidget);
+
+      // 2) 再从底部跳回倒序靠顶部的第 35 楼(远超 14 屏之上)。
+      tester
+          .widget<GfFloatingControls>(find.byType(GfFloatingControls))
+          .onFloorTap!();
+      await tester.pumpAndSettle();
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(35);
+      tester.widget<Slider>(find.byType(Slider)).onChangeEnd!(35);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('较晚根线程35').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await disposePage(tester);
+    },
+  );
+
+  testWidgets(
+    '树状只看楼主模式下跳楼到非楼主楼层时安全回退且不盲跳列表尾',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final String tallBody = List<String>.generate(
+        18,
+        (int i) => '楼主长回复段落 $i：用于制造超过二十屏的只看楼主列表。',
+      ).join('\n\n');
+      final List<PostPayload> posts = <PostPayload>[
+        floorPost(1, content: '1楼楼主正文'),
+        // 非楼主第 2 楼
+        floorPost(2, content: '非楼主评论2楼'),
+        // 楼主自己的多条回复(author.id == 1)
+        for (int floor = 3; floor <= 32; floor++)
+          PostPayload(
+            id: 9000 + floor,
+            topicId: 100,
+            postNo: floor,
+            content: '楼主回复$floor\n\n$tallBody',
+            renderedContent: '',
+            processStatus: 0,
+            isHidden: false,
+            canModerate: false,
+            author: const UserBriefPayload(
+              id: 1,
+              username: 'alice',
+              avatarUrl: '',
+            ),
+            createdAt: '2025-01-15T09:00:00+08:00',
+            isOwnPost: true,
+            revisionCount: 1,
+            likeCount: 0,
+            isLiked: false,
+            isBookmarked: false,
+          ),
+      ];
+      final Map<String, dynamic> fullPage = anchoredPageJson(
+        posts: posts,
+        hasBefore: false,
+        hasAfter: false,
+      );
+
+      await pumpTopic(
+        tester,
+        page: fullPage,
+        pageByPath: <String, Map<String, dynamic>>{'/p/post/100/2': fullPage},
+        serverPosts: List<PostPayload>.of(posts),
+      );
+
+      final AppLocalizations l10n = l10nOf(tester);
+      await tester.tap(find.text(l10n.commentSortOnlyOp));
+      await tester.pumpAndSettle();
+
+      // 记录跳楼前位置(顶部附近)。
+      final ScrollableState scrollable = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      final double beforeJump = scrollable.position.pixels;
+
+      tester
+          .widget<GfFloatingControls>(find.byType(GfFloatingControls))
+          .onFloorTap!();
+      await tester.pumpAndSettle();
+      tester.widget<Slider>(find.byType(Slider)).onChanged!(2);
+      tester.widget<Slider>(find.byType(Slider)).onChangeEnd!(2);
+      await tester.pumpAndSettle();
+
+      // 非楼主第 2 楼在只看楼主视图中不存在:不应盲目跳到列表尾部。
+      expect(scrollable.position.pixels, closeTo(beforeJump, 24));
+      expect(tester.takeException(), isNull);
+      await disposePage(tester);
+    },
+  );
 }

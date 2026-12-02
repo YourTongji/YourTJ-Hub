@@ -30,6 +30,16 @@ void _tapLink(WidgetTester tester, String label) {
   );
   final TapGestureRecognizer? recognizer = _linkRecognizer(rich.text);
   expect(recognizer, isNotNull, reason: '$label should be tappable');
+  final link =
+      rich.text.getSpanForPosition(
+            TextPosition(offset: rich.text.toPlainText().indexOf(label)),
+          )
+          as TextSpan;
+  expect(link.style?.color, GfColors.light.primary);
+  expect(
+    link.style?.decoration?.contains(TextDecoration.underline),
+    isNot(true),
+  );
   recognizer!.onTap!();
 }
 

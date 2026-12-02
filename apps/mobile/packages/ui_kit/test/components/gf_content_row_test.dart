@@ -30,7 +30,7 @@ void main() {
       final body = tester.getRect(find.text('A readable preview'));
       expect((name.center.dy - time.center.dy).abs(), lessThan(1));
       expect(body.left, name.left);
-      expect(body.top - name.bottom, inInclusiveRange(4, 6));
+      expect(body.top - name.bottom, inInclusiveRange(2, 5));
       expect(tester.getSize(find.byType(GfContentRow)).height, lessThan(80));
       expect(tester.takeException(), isNull);
     }

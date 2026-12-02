@@ -729,16 +729,36 @@ export interface UserCardPayload {
   isAccountClosed: boolean
 }
 
+export interface UserReplyPayload {
+  id: number
+  topicId: number
+  postNo: number
+  url: string
+  excerpt: string
+  createdAt: string
+  liked?: boolean
+  bookmarked?: boolean
+  likeCount?: number
+  topicTitle: string
+  parentAuthor?: TopicPayload['author'] | null
+  parentExcerpt?: string
+  parentCreatedAt?: string
+  parentPostNo?: number
+  topicReplyCount: number
+  topicViewCount: number
+}
+
 export interface UserProfileProps {
   user: UserCardPayload
   section: 'summary' | 'activity' | 'badges' | 'bookmarks' | 'following' | 'followers'
-  activityTab: 'timeline' | 'topics' | 'likes' | 'bookmarks' | 'following' | 'followers'
+  activityTab: 'timeline' | 'topics' | 'replies' | 'likes' | 'bookmarks' | 'following' | 'followers'
   tabs: Array<{ key: string; label?: string; url: string; active: boolean }>
   activityTabs: Array<{ key: string; label?: string; url: string; active: boolean }>
   pagination: PaginationPayload
   badges: UserBadgePayload[]
   topics: TopicPayload[]
   activities: UserActivityPayload[]
+  replies?: UserReplyPayload[]
   likes: UserLikePayload[]
   bookmarks: UserBookmarkPayload[]
   following: UserConnectionPayload[]

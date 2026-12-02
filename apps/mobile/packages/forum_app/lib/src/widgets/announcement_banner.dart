@@ -9,6 +9,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../../l10n/app_localizations.dart';
 import '../link_navigation.dart';
 import '../providers.dart';
+import 'rich_content/gf_html_content.dart';
 
 /// 首页公告栏：轻量信息条，保留展开、折叠与多公告导航。
 class AnnouncementBanner extends ConsumerStatefulWidget {
@@ -152,33 +153,35 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
     final l10n = AppLocalizations.of(context);
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 3),
       decoration: BoxDecoration(
-        color: colors.base200,
-        borderRadius: BorderRadius.circular(GfRadius.md),
-        border: Border.all(color: colors.line),
+        color: colors.surfaceTonal,
+        borderRadius: BorderRadius.circular(10),
       ),
-      child: GestureDetector(
-        onHorizontalDragEnd: (details) {
-          if (items.length <= 1) return;
-          final velocity = details.primaryVelocity ?? 0;
-          if (velocity < -120) {
-            setState(() => _current = (_current + 1) % items.length);
-            _restart();
-          } else if (velocity > 120) {
-            setState(
-              () => _current = (_current - 1 + items.length) % items.length,
-            );
-            _restart();
-          }
-        },
-        child: AnimatedSize(
-          duration: GfMotion.duration(context, GfMotion.layout),
-          curve: GfMotion.layoutCurve,
-          alignment: Alignment.topCenter,
-          child: _collapsed
-              ? _buildCollapsed(context, item, colors, l10n)
-              : _buildExpanded(context, item, items, colors, type, l10n),
+      child: Material(
+        type: MaterialType.transparency,
+        child: GestureDetector(
+          onHorizontalDragEnd: (details) {
+            if (items.length <= 1) return;
+            final velocity = details.primaryVelocity ?? 0;
+            if (velocity < -120) {
+              setState(() => _current = (_current + 1) % items.length);
+              _restart();
+            } else if (velocity > 120) {
+              setState(
+                () => _current = (_current - 1 + items.length) % items.length,
+              );
+              _restart();
+            }
+          },
+          child: AnimatedSize(
+            duration: GfMotion.duration(context, GfMotion.layout),
+            curve: GfMotion.layoutCurve,
+            alignment: Alignment.topCenter,
+            child: _collapsed
+                ? _buildCollapsed(context, item, colors, l10n)
+                : _buildExpanded(context, item, items, colors, type, l10n),
+          ),
         ),
       ),
     );
@@ -194,27 +197,28 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
     return InkWell(
       key: const Key('announcement-collapsed-tap'),
       onTap: () => _setCollapsed(false),
-      borderRadius: BorderRadius.circular(GfRadius.md),
+      borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         child: Row(
           children: [
-            Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(GfRadius.xs),
-              ),
-              alignment: Alignment.center,
-              child: ExcludeSemantics(
-                child: GfSymbol('bell', size: 12, color: colors.primary),
+            ExcludeSemantics(
+              child: GfSymbol('bell', size: 15, color: colors.primary),
+            ),
+            const SizedBox(width: 6),
+            GfText(
+              l10n.announcementLabel,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: colors.primary,
               ),
             ),
             const SizedBox(width: 8),
-            GfBadge(
-              label: l10n.announcementLabel,
-              variant: GfBadgeVariant.info,
+            Container(
+              width: gfHairline(context),
+              height: 11,
+              color: colors.separator,
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -223,7 +227,7 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w500,
                   color: colors.textPrimary,
                 ),
@@ -237,7 +241,7 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
                 padding: const EdgeInsets.all(2),
                 child: GfSymbol(
                   'chevron-down',
-                  size: 13,
+                  size: 14,
                   color: colors.textSecondary,
                 ),
               ),
@@ -257,23 +261,17 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
     AppLocalizations l10n,
   ) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(13, 11, 13, 12),
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(GfRadius.sm),
-            ),
-            alignment: Alignment.center,
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
             child: ExcludeSemantics(
-              child: GfSymbol('bell', size: 14, color: colors.primary),
+              child: GfSymbol('bell', size: 16, color: colors.primary),
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -281,9 +279,13 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
               children: [
                 Row(
                   children: [
-                    GfBadge(
-                      label: l10n.announcementLabel,
-                      variant: GfBadgeVariant.info,
+                    GfText(
+                      l10n.announcementLabel,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: colors.primary,
+                      ),
                     ),
                     if (item.title.trim().isNotEmpty) ...[
                       const SizedBox(width: 8),
@@ -291,9 +293,10 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
                         child: GfText(
                           item.title.trim(),
                           style: type.bodyStrong.copyWith(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
                             letterSpacing: -0.1,
+                            color: colors.textPrimary,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -319,7 +322,7 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
                               GfText(
                                 l10n.announcementCollapseAction,
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w500,
                                   color: colors.textSecondary,
                                 ),
@@ -329,7 +332,7 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
                                 quarterTurns: 2,
                                 child: GfSymbol(
                                   'chevron-down',
-                                  size: 11,
+                                  size: 12,
                                   color: colors.textSecondary,
                                 ),
                               ),
@@ -351,7 +354,11 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
                       color: colors.textPrimary,
                     ),
                     customStylesBuilder: (element) =>
-                        element.localName == 'p' ? {'margin': '0 0 4px'} : null,
+                        switch (element.localName) {
+                          'a' => gfHtmlLinkStyles(colors),
+                          'p' => {'margin': '0 0 4px'},
+                          _ => null,
+                        },
                     onTapUrl: _open,
                   ),
                 if (items.length > 1) ...[

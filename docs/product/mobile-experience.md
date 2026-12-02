@@ -6,7 +6,7 @@
 >
 > Owner: Platform maintainers
 >
-> Last verified: 2026-10-13
+> Last verified: 2026-12-02
 
 The Flutter app combines the forum, course catalog, scheduler and Wiki. Ordinary browsing and
 writing use native pages. Management uses the same first-party workspaces and permission checks as
@@ -194,7 +194,8 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   space. Multiple announcements rotate automatically and expose capsule indicators plus previous/
   next controls when expanded. The banner starts as an expandable single-line ticker; its state
   is shared across the latest, popular and trending tabs. Assistive navigation and reduced motion
-  disable automatic rotation. Refresh replaces the active announcement safely.
+  disable automatic rotation. Refresh replaces the active announcement safely. Links in announcement
+  text, terms and privacy content use the theme link colour without an underline.
 - `Current`: feed body text uses 17 logical pixels. Post Markdown, server-rendered Wiki HTML and
   course-review HTML all derive their reading typography from one shared rich-content profile rather
   than from per-surface hard-coded sizes: body text keeps the 17-pixel design baseline, headings are
@@ -229,14 +230,15 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   their own region, so the page itself never scrolls sideways and an outer card cannot swallow the
   gesture. Wiki bodies keep consuming the server `rendered_html` (heading ids, table of contents
   anchors and relative URLs unchanged), and course reviews render the API's `contentHtml`, so the
-  server stays the only place that normalizes legacy review headings. Feed cards use
-  compact vertical padding and one timestamp. Author, time and category labels share one metadata
-  row. Long author names ellipsize, and the category group scrolls horizontally when space is tight,
-  retaining separate touch targets.
-  Metadata is vertically centered in its 44-pixel targets, aligned near the avatar top without
-  overlapping the title below. Titles use a compact 1.35 line height with a 2-pixel gap before the
-  excerpt. A 2-pixel gap leads into the action row, followed by a 4-pixel bottom inset, keeping
-  consecutive posts close while preserving separate touch targets.
+  server stays the only place that normalizes legacy review headings. Feed cards use a high-density
+  X-aligned layout (12dp leading and 14dp trailing padding) with 36-pixel avatars aligned toward
+  the title at the bottom of their 44-pixel targets
+  and one timestamp. Author, time and compact category pills (20px visual height inside 44-pixel targets)
+  share one metadata row aligned along the avatar axis without overlapping the title below. Long author
+  names ellipsize, and the category group scrolls horizontally when space is tight, retaining separate
+  non-overlapping touch targets. Titles use 15.5px semibold (`1.32` line height) above a lighter 14px
+  excerpt (`1.40` line height), followed by an aligned action row (≥44 × 44 targets) and a full-bleed
+  whisper `separator` hairline divider.
   Embedded Markdown uses smaller paragraph margins
   so short replies do not acquire a large empty footer. Notification rows, conversation rows and
   chat bubbles use 16 px body text; conversation and notification rows use 16 px titles, 15 px secondary text and 13 px timestamps,
@@ -331,8 +333,9 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   slightly. Dragging along the dock lifts the lens into clear glass that magnifies its icon, ticks
   a selection haptic at each destination crossed, resists past either end and selects where it is
   released (a flick carries at most one destination further); releasing on the current destination
-  selects nothing, while tapping it still returns that page to the top. The dock is translucent
-  raised surface over a blurred, saturated backdrop with a top-lit rim on iOS and Android;
+  selects nothing, while tapping it still returns that page to the top. The dock uses a flat frosted
+  translucent surface over a blurred backdrop with a single one-physical-pixel `separator` edge on iOS
+  and Android;
   high-contrast mode, reduced motion and accessible-navigation mode use the opaque raised surface,
   and reduced motion settles the lens at once. This is a Flutter treatment built on the existing
   theme and does not adopt a native iOS Liquid Glass API. Search is a pushed
@@ -343,10 +346,11 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
 - `Current`: with the account drawer open, Android system Back (button or gesture) closes only
   the drawer, preserving the current destination and reading position. Scrim taps and panel swipes
   likewise close the drawer without navigating.
-- `Current`: Home cards retain both images for two-image topics. A portrait single image sits beside
-  the text; a landscape image appears below the text with aspect-preserving fit. Portrait galleries
-  show up to three columns; two landscape images share a row; larger landscape galleries overlap
-  up to three previews with a total count. Tapping a member avatar opens the same profile preview
+- `Current`: Home cards frame feed media with `BoxFit.cover` inside rounded 12dp containers and a
+  subtle 0.5px `mediaBorder` ring. A single portrait image sits beside the text (`80×96`); a single
+  landscape image appears below the text with aspect-clamped fit (`1.25`–`2.0`, height clamped to
+  `136`–`196`dp). Two images share a 2-column grid (4dp gap, `128`dp height); three or more images
+  display in a 3-column grid (4dp gap, `100`dp height) with a `+N` overflow badge on the third tile. Tapping a member avatar opens the same profile preview
   used in topic details; the author name opens the full profile. Persona avatars and names open
   their independent anonymous profile, while legacy anonymous avatars disclose no identity.
   Tapping text opens the topic. Tapping a preview opens the shared lightbox at that image
@@ -499,7 +503,22 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   every window for non-moderators, so the app keeps the loaded floors and cursors instead of
   clearing them; the reply appears once approved. Deep-link windows — such as a notification
   pointing at one reply — keep both continuation controls on the anchored floors.
-- `Current`: replies offer a compact sort capsule beside the reply count — oldest first, newest
+- `Current`: Topic Detail separates the opening post from replies with an 8dp full-width `surfaceBand`
+  and defaults to a 2-level Xiaohongshu-style comment tree view, while the persisted Tree/Flat comment
+  view preference lives in Settings (`Comment view`, default `Tree`). Direct topic replies (including
+  replies targeting the opening post) form root threads
+  ordered by the active sort, while nested replies collapse into one chronological child level aligned
+  under the root text column (`60dp` inset, `22px` child avatars without worn badges). Child replies
+  targeting another child comment prepend an inline `回复 Name:` prefix on the first paragraph baseline
+  (falling back above non-paragraph blocks), while orphan replies whose parent lies outside the loaded
+  window render as root threads with a compact parent-reference hint. Tree comments use compact footers
+  (timestamp and reply button on the left; heart like count and overflow menu containing bookmark and
+  secondary actions on the right). Threads with more than two children show the first two replies and a
+  `—— 展开 N 条回复` / `—— 收起` toggle; floor jumps and newly posted replies automatically expand their
+  containing thread. Switching to Flat view in Settings shows the linear chronological reply list with
+  rounded `surfaceTonal` quoted parent blocks, and the chosen mode persists on the device.
+- `Current`: replies place the reply count on the left and a compact borderless capsule sort toggle
+  right-aligned on the same row at standard phone widths — oldest first, newest
   first, author only. Entering newest-first fetches one bounded tail window through the existing
   post-window endpoint — including on deep-linked topics — and refreshing the default window does
   the same, so both the first page and deep links reach the latest floor once newest-first is
@@ -509,7 +528,7 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   stream — later windows first, then earlier ones — for at most five windows per automatic scan.
   Loading more continues the search. While windows remain, an empty filtered view invites further
   loading; it only reports no author replies once both directions are exhausted. Switching back
-  restores every loaded floor. Sort controls wrap with narrow screens and enlarged text.
+  restores every loaded floor. Sort controls wrap cleanly on narrow screens and enlarged text.
 
 - `Current`: tapping a topic-author or non-anonymous reply avatar opens a top-docked profile
   preview; tapping the name still opens the public profile directly. The preview matches Web's
@@ -1073,9 +1092,11 @@ retain separate identities and detail links. Identity text wraps with enlarged t
   The export-only adjustment switch does not disable this display. GPA is loaded only
   on the academic tab. The timetable shares the planner renderer without its editing or storage.
   The Campus bottom destination opens this page directly. Course reviews, the scheduler and Wiki
-  have visible shortcuts at the top of its home view, also available to guests, unbound users and
-  when school services fail. Pushed tools return to the Campus destination. Today and the guest
-  landing view include public course previews. An unconnected school-timetable tab explains the
+  appear as equal-height borderless `surfaceTonal` shortcut tiles at the top of its home view
+  (stretching uniformly across lines and text scales), also available to guests, unbound users and
+  when school services fail. Pushed tools return to the Campus destination. Today classes, notices,
+  guest connect prompts and grouped public course previews (with tinted rating pills) use borderless
+  `surfaceTonal` cards, and course catalog filters use borderless capsule pills. An unconnected school-timetable tab explains the
   required Tongji identity and the personal timetable shown after connection. It retains the existing
   connection confirmation flow, adds direct catalog/planner paths without school binding, and does
   not fetch personal datasets in the unconnected state.
@@ -1612,18 +1633,22 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
   administrator identity has a localized role label. Returning
   from settings refreshes profile identity and media immediately.
 
-- `Current`: public profile covers extend behind the status bar and navigation. Back and the peer
-  overflow menu use circular frosted controls with 44-pixel targets. Scrolling reveals an opaque
-  title bar with the name and topic count left-aligned beside the back control, and keeps content
-  tabs below it; a status-area scrim protects white system indicators during collapse. The application supplies a theme-aware status-bar fallback, so returning from
-  an immersive cover to a plain feed restores legible system indicators. Cover, avatar and profile actions share one header layer so the avatar stays
-  fully visible. The compact action band keeps the display name eight pixels below the avatar
-  ring. Other users' profiles show the same top-right overflow control; its menu offers block or
-  unblock for that profile. Own-profile management destinations live in the account drawer, and the
-  own profile has no duplicate overflow menu or notification bell. Account ID,
-  bio and statistics use tighter related-content spacing. The band grows for
-  wrapped actions and larger text. Pull-to-refresh starts below the safe area and toolbar. The native
-  cropper marks the public profile's visible area independently of the editor's cover thumbnail.
+- `Current`: public profile covers use a 3:1 banner (capped at 168dp, minimum `topInset + 92`dp) that
+  extends behind the status bar and navigation. Back and the peer overflow menu use circular frosted
+  controls with 44-pixel targets. Scrolling collapses the cover into a blurred-cover scrim bar (or an
+  opaque canvas bar when no cover is set) with the name (pure white over the cover scrim in both themes)
+  and topic count left-aligned beside the back control, keeping content tabs pinned below it; a
+  status-area scrim protects white system indicators during collapse. The application supplies a
+  theme-aware status-bar fallback, so returning from an immersive cover to a plain feed restores legible
+  system indicators. Cover, 76-pixel overlapping avatar (with a 3-pixel `canvas` ring) and profile
+  actions share one header layer so the avatar stays fully visible. The compact action band places a
+  36-pixel pill CTA inside a 48-pixel touch target and keeps the display name below the avatar ring.
+  Other users' profiles show the same top-right overflow control; its menu offers block or unblock for
+  that profile. Own-profile management destinations live in the account drawer, and the own profile has
+  no duplicate overflow menu or notification bell. Account ID, bio and statistics use tighter
+  related-content spacing. The band grows for wrapped actions and larger text. Pull-to-refresh starts
+  below the safe area and toolbar. The native cropper marks the public profile's visible area
+  independently of the editor's cover thumbnail.
 
 - `Current`: the profile's role and display badges use icon-only circular medallions with a fine rim,
   subtle highlight and inset face. Names remain available to screen readers and hover/long-press
@@ -1651,17 +1676,23 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
   The appearance shortcut opens System/Light/Dark choices; the open sheet follows theme changes
   immediately. The profile overflow retains its infrequent entries.
   Account controls are outside the public profile.
-- `Current`: initial public-profile loading shares the resolved cover and avatar geometry, keeps
-  the overlaid navigation available, and uses inline statistics plus the five-item content rail.
+- `Current`: initial public-profile loading shares the resolved 3:1 cover and 76-pixel avatar geometry,
+  keeps the overlaid navigation available, and uses inline statistics plus the profile content rail.
   Connection lists use their own two-tab/person-row skeleton without a cover. Stream placeholders
-  follow the same compact avatar and reading column as loaded activity.
-- `Current`: activity entries distinguish signup, post, like, follow and comment with matching
-  icons and localized captions in flat rows with a content preview and compact timestamp.
+  follow the same compact avatar and reading column as loaded streams.
+- `Current`: the profile Replies stream renders X-style vertical-connector thread cards
+  (`GfReplyThreadCard`): an upper 38-pixel parent node (parent post or topic opening context) linked
+  by a centered 2-pixel vertical rail (`minHeight: 16`dp) directly down to the lower 38-pixel user reply
+  avatar, reply body, and ≥44 × 44 reply/like/bookmark actions, separated by full-bleed hairlines.
+  It is backed by `/u/:id/activity/replies` (`UserReplyPayload`, gated by `profileActivity` visibility)
+  and gracefully falls back on older servers that return `activityTab == "timeline"` by filtering comment
+  activity items into the same connector layout with a fallback context badge. Likes and bookmarks use
+  dense flat rows with full-bleed hairlines.
   A first visit to a stream retains the collapsed profile header so loading, empty states and retry
   actions stay visible; revisiting restores that stream's loaded pages and scroll position. Empty
-  badge lists use badge-specific feedback.
-- `Current`: profile bios trim boundary whitespace; signatures use a mirrored feather and a wave
-  below the complete text block, including wrapped lines.
+  replies and badge lists use stream-specific feedback.
+- `Current`: profile bios trim boundary whitespace; signatures render as a quiet muted line led by a
+  mirrored feather icon without a decorative wave.
   Admin and online chips sit beside the display name. The smaller handle sits below it.
   Joined date, available last-active time and public link icons appear in that order in one
   leading-aligned row, with consistent 8-pixel gaps between groups. Social icons follow the
@@ -1677,10 +1708,11 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
   ordering zero to five owned, enabled badges for the profile header.
   An explicit empty selection hides that row; existing accounts default to their first five badges.
   This selection does not change the avatar badge or the complete earned badge collection.
-  Profile statistics keep all five values in one compact row; overflow scrolls horizontally with
-  the same muted hairline cue.
-  Settings groups use rounded inset surfaces, multiline row
-  labels and consistent trailing arrows; avatar upload copy describes image selection and cropping.
+  Profile statistics keep inline social metrics (`Following`, `Followers`, `Likes`) with bold tabular
+  counts in one compact row; overflow scrolls horizontally with the same muted hairline cue.
+  Settings groups use rounded inset `GfListSection` surfaces with whisper `separator` hairlines
+  inset by `iconRowIndent` so dividers align with text labels without crossing leading icons, multiline
+  row labels and consistent trailing arrows; avatar upload copy describes image selection and cropping.
 - `Current`: Settings opens a scrollable category index, with device preferences separated from
   account settings. Appearance offers system, light and dark modes and the floating-dock or
   classic-bar navigation; language and site information
@@ -1698,12 +1730,14 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
 - `Current`: users with follow permission retain the follow button for already-followed accounts,
   including administrators. It displays the followed state and toggles to unfollow, prevents duplicate
   in-flight requests and restores the previous state when a request fails.
-- `Current`: profile content tabs form a continuous pinned rail. The selected item expands its icon
+- `Current`: profile content tabs form a continuous pinned rail (48dp minimum height, 15px bold active
+  label, 2.5px pill indicator). The selected item expands its icon
   and localized label; during a held horizontal swipe, the old and incoming icons move with their
   labels as the segment widths interpolate, using a subtle scale and fade. Inactive items show icons
   with accessible names. The underline animates with the tab widths, respecting reduced motion.
-  Activity, content, likes, own bookmarks and badges fetch
-  their corresponding streams. The header and tabs stay visible while an unloaded stream displays
+  The mixed Activity tab is omitted; profiles default to `topics` (legacy `timeline` links normalize to
+  `topics`) and present `topics / replies / likes / [bookmarks] / badges`, fetching their corresponding
+  streams. The header and tabs stay visible while an unloaded stream displays
   skeleton rows. Each stream retains loaded pages and scroll position; leaving a stream cancels
   unfinished reads, which restart if needed on return. Inactive reads cannot replace the selected
   stream; refresh and account changes
@@ -1722,11 +1756,10 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
   multi-selection, restore and deletion. Restore/permanent-delete affordances follow the server's
   capabilities; confirmation/password requirements and partial batch failures remain authoritative.
   `/my-content?type=topic|post` opens on that filter; other values open topics.
-- `Current`: the own profile's Posts stream shows a Manage action that opens content management on
-  the topic filter, where the same topics add multi-selection, deletion and review state; returning
-  reloads the stream. Other profiles show no such action. The profile has no reply-only stream, and
-  Activity mixes topics, replies, likes and follows, so it carries no Manage action; replies stay
-  reachable through the content-management filter.
+- `Current`: the own profile's Posts (`topics`) stream shows a Manage action that opens content
+  management on the topic filter, where the same topics add multi-selection, deletion and review state;
+  returning reloads the stream. Other profiles show no such action. The Replies stream carries no inline
+  Manage action; bulk reply management remains reachable through the content-management reply filter.
 - `Current`: privacy settings link to content management and account closure. Closure offers
   anonymized-history and best-effort content-deletion modes, requires the current password and
   clears the native session on success. Retention and authorization rules match Web.
@@ -1925,7 +1958,7 @@ core contract and remain only in a session-scoped memory provider; changing acco
 pending responses and never reuses notes from the offline forum cache. Limits and account-erasure
 semantics are defined in [Identity and access](identity-and-access.md#private-user-notes).
 
-`Current`: personal profile topics and activity entries show the current viewer's like and bookmark
+`Current`: personal profile topics, replies, likes and bookmarks show the current viewer's like and bookmark
 state and allow toggling each action. Topic and reply identifiers are kept separate. Successful
 detail-page actions update all retained profile streams on return without collapsing pagination or
 resetting scroll; pending writes and older reads cannot undo each other. Failed actions roll back,
@@ -2039,9 +2072,10 @@ gallery uses synthetic screens, while workflow acceptance uses the production pa
 
 
 `Current`: Home shows animated feed sort tabs followed by a horizontally scrollable category row.
-Category buttons use 12-pixel corners, a compact 36-pixel visual height and a minimum 48-pixel touch
-target, growing with system text size. Labels remain on one line. The selected category uses a tinted
-background, outline and check mark; the All categories button clears the filter. A newly selected
+Category buttons are borderless capsule pills (`surfaceTonal` idle, `primarySoft` with bold primary text
+and check mark when selected), using a compact 28-pixel visual height inside a minimum 48-pixel touch
+target that grows with system text size. Labels remain on one line; the All categories button clears the
+filter. Announcement and pinned-topic strips use compact single-layer borderless `surfaceTonal` rounded bars. A newly selected
 category scrolls into view, including selections made from a post badge. Selecting a button
 or a Home post badge filters the existing Home stream without pushing a route. The card/list toggle
 sits beside the sorts, while categories remain directly available on Home.
@@ -2053,8 +2087,8 @@ topic card, with the current category omitted from repeated card labels. Topic h
 name, timestamp and categories on one row: long display names ellipsize before metadata can wrap.
 Very narrow or enlarged-text layouts let the category group scroll horizontally; author and category
 touch targets remain separate and at least 44 pixels. Full names remain available to accessibility
-and through the author profile. Feed card previews use the topic gallery's blurred image fill and
-theme-tinted veil behind the uncropped image.
+and through the author profile. Feed card previews use `BoxFit.cover` grids inside rounded 12dp frames
+with a subtle 0.5px `mediaBorder` ring.
 Unread notifications have a filter-specific empty state and no unrelated publishing action.
 Wiki recent items prioritize titles and update times; repository editing stays in the detail header.
 

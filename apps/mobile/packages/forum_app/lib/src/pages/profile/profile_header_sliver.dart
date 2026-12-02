@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ui_kit/ui_kit.dart';
@@ -46,6 +48,8 @@ class ProfileHeaderSliver extends StatelessWidget {
       final actionHeight =
           actionHeightFor?.call(context, width) ??
           GfUserCardHeader.actionHeightFor(MediaQuery.textScalerOf(context));
+      final resolvedCoverUrl = resolveApiAssetUrl(coverUrl);
+      final hasCover = resolvedCoverUrl.isNotEmpty;
       return SliverAppBar(
         key: const Key('profile-cover-navigation'),
         pinned: true,
@@ -53,42 +57,51 @@ class ProfileHeaderSliver extends StatelessWidget {
         toolbarHeight: 56,
         elevation: 0,
         scrolledUnderElevation: 0,
-        backgroundColor: colors.base100,
-        foregroundColor: colors.baseContent,
+        backgroundColor: colors.canvas,
+        foregroundColor: colors.textPrimary,
         automaticallyImplyLeading: false,
         centerTitle: false,
-        titleSpacing: Navigator.canPop(context) ? 0 : 16,
+        titleSpacing: Navigator.canPop(context) ? 4 : 16,
         titleTextStyle: TextStyle(
-          color: colors.baseContent,
-          fontSize: 18,
+          color: colors.textPrimary,
+          fontSize: 17,
           fontWeight: FontWeight.w700,
         ),
-        leadingWidth: 64,
+        leadingWidth: 60,
         leading: Navigator.canPop(context)
             ? Builder(
-                builder: (context) => Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                    start: 12,
-                    top: 6,
-                    bottom: 6,
-                  ),
-                  child: expanded(context)
-                      ? GfGlassIconButton(
-                          symbol: 'arrow-left',
-                          tooltip: l10n.commonBack,
-                          onPressed: () => Navigator.maybePop(context),
-                        )
-                      : GfIconButton(
-                          symbol: 'arrow-left',
-                          tooltip: l10n.commonBack,
-                          onPressed: () => Navigator.maybePop(context),
-                        ),
-                ),
+                builder: (context) {
+                  final useGlass = expanded(context) || hasCover;
+                  return Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 12,
+                      top: 6,
+                      bottom: 6,
+                    ),
+                    child: useGlass
+                        ? GfGlassIconButton(
+                            symbol: 'arrow-left',
+                            tooltip: l10n.commonBack,
+                            onPressed: () => Navigator.maybePop(context),
+                          )
+                        : GfIconButton(
+                            symbol: 'arrow-left',
+                            tooltip: l10n.commonBack,
+                            onPressed: () => Navigator.maybePop(context),
+                          ),
+                  );
+                },
               )
             : null,
         title: Builder(
-          builder: (context) =>
-              expanded(context) ? const SizedBox.shrink() : title,
+          builder: (context) {
+            if (expanded(context)) return const SizedBox.shrink();
+            if (!hasCover) return title;
+            return DefaultTextStyle.merge(
+              style: const TextStyle(color: Colors.white),
+              child: title,
+            );
+          },
         ),
         actions: [
           Builder(
@@ -98,7 +111,10 @@ class ProfileHeaderSliver extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 spacing: 8,
                 children:
-                    navigationActions?.call(context, expanded(context)) ??
+                    navigationActions?.call(
+                      context,
+                      expanded(context) || hasCover,
+                    ) ??
                     const <Widget>[],
               ),
             ),
@@ -109,7 +125,9 @@ class ProfileHeaderSliver extends StatelessWidget {
             final isExpanded = expanded(context);
             return AnnotatedRegion<SystemUiOverlayStyle>(
               value:
-                  isExpanded || Theme.of(context).brightness == Brightness.dark
+                  isExpanded ||
+                      hasCover ||
+                      Theme.of(context).brightness == Brightness.dark
                   ? SystemUiOverlayStyle.light
                   : SystemUiOverlayStyle.dark,
               child: Stack(
@@ -129,7 +147,7 @@ class ProfileHeaderSliver extends StatelessWidget {
                           avatarFrameScale: avatarFrameScale,
                           coverHeight: coverHeight,
                           actionHeight: actionHeight,
-                          coverUrl: resolveApiAssetUrl(coverUrl),
+                          coverUrl: resolvedCoverUrl,
                           avatarUrl: resolveApiAssetUrl(avatarUrl),
                           avatarBadge: avatarBadge,
                           actions: actions,
@@ -137,6 +155,33 @@ class ProfileHeaderSliver extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (!isExpanded && hasCover)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: ClipRect(
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              ImageFiltered(
+                                imageFilter: ImageFilter.blur(
+                                  sigmaX: 16,
+                                  sigmaY: 16,
+                                ),
+                                child: GfNetworkImage(
+                                  resolvedCoverUrl,
+                                  fit: BoxFit.cover,
+                                  excludeFromSemantics: true,
+                                  errorBuilder: (_, _, _) => ColoredBox(
+                                    color: colors.surfaceTonalStrong,
+                                  ),
+                                ),
+                              ),
+                              const ColoredBox(color: Color(0x88000000)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   if (isExpanded)
                     Positioned(
                       left: 0,
@@ -150,11 +195,11 @@ class ProfileHeaderSliver extends StatelessWidget {
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: [
-                                Color(0x99000000),
-                                Color(0x88000000),
+                                Color(0x70000000),
+                                Color(0x38000000),
                                 Colors.transparent,
                               ],
-                              stops: [0, .6, 1],
+                              stops: [0, .55, 1],
                             ),
                           ),
                         ),

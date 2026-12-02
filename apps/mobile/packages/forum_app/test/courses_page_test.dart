@@ -859,7 +859,7 @@ void main() {
               (tester.widget<Ink>(fill).decoration! as BoxDecoration).color;
           final Color expected = GfTheme.colorsOf(
             tester.element(chip),
-          ).primary.withValues(alpha: 0.1);
+          ).primarySoft;
           final SemanticsData beforeSemantics = tester
               .getSemantics(chip)
               .getSemanticsData();
@@ -946,7 +946,7 @@ void main() {
       final Element chipElement = tester.element(chip);
       final Color expected = GfTheme.colorsOf(
         tester.element(chip),
-      ).primary.withValues(alpha: 0.1);
+      ).primarySoft;
       final Color before =
           (tester.widget<Ink>(fill).decoration! as BoxDecoration).color!;
       await tester.tap(chip);
@@ -1112,7 +1112,7 @@ void main() {
         expect(tester.getSize(ink).height, closeTo(32, .5), reason: label);
         expect(
           (tester.widget<Ink>(ink).decoration! as BoxDecoration).borderRadius,
-          BorderRadius.circular(8),
+          BorderRadius.circular(GfRadius.full),
           reason: label,
         );
       }

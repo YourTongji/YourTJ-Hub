@@ -20,7 +20,7 @@ class GfDivider extends StatelessWidget {
 
     return Divider(
       height: 1,
-      thickness: GfTheme.bordersOf(context).width,
+      thickness: gfHairline(context),
       indent: inset,
       endIndent: inset,
       color: color ?? colors.line,

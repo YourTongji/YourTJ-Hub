@@ -1676,6 +1676,7 @@ export default {
       registerFailed: '注册失败',
       registerSuccess: '注册成功',
       resetEmailFailed: '重置邮件发送失败',
+      resetEmailNetworkRetry: '请检查网络连接，然后再次发送重置邮件。',
       twoFactorRequired: '请输入两步验证码',
     },
   },

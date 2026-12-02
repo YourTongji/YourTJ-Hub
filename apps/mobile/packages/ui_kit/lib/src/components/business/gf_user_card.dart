@@ -47,16 +47,22 @@ class GfUserCardHeader extends StatelessWidget {
     this.actionHeight,
   });
 
-  /// Leaves 8px below the avatar's 48px overlap before identity content starts.
-  static const double minimumActionHeight = 56;
+  /// Profile avatar visual diameter and canvas cutout ring.
+  static const double avatarSize = 76;
+  static const double avatarRing = 3;
+  static const double avatarOverlap = avatarSize / 2 + avatarRing; // 41px
+
+  /// Leaves 13px below the avatar's 41px overlap and 4px below a 48px touch
+  /// target before identity content starts.
+  static const double minimumActionHeight = 54;
 
   /// Keep the avatar clear while preserving the action's full touch target.
-  static const EdgeInsets actionPadding = EdgeInsets.fromLTRB(128, 4, 16, 4);
+  static const EdgeInsets actionPadding = EdgeInsets.fromLTRB(112, 2, 16, 4);
 
   /// Reserves room for a two-line action label at larger text sizes.
   static double actionHeightFor(TextScaler textScaler) => math.max(
     minimumActionHeight,
-    textScaler.scale(14) * 2 * 1.4 + actionPadding.vertical,
+    textScaler.scale(14) * 2 * 1.4 + 16 + actionPadding.vertical,
   );
 
   final String avatarUrl;
@@ -98,8 +104,21 @@ class GfUserCardHeader extends StatelessWidget {
                   key: const Key('profile-cover-image'),
                   width: double.infinity,
                   height: coverHeight,
-                  child: ColoredBox(
-                    color: colors.base300,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: colors.surfaceTonal,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: <Color>[
+                          Color.alphaBlend(
+                            colors.primarySoft,
+                            colors.surfaceTonal,
+                          ),
+                          colors.surfaceTonal,
+                        ],
+                      ),
+                    ),
                     child: coverUrl?.isNotEmpty == true
                         ? GfNetworkImage(
                             coverUrl!,
@@ -127,20 +146,20 @@ class GfUserCardHeader extends StatelessWidget {
             ),
             Positioned(
               left: 16,
-              top: coverHeight - 48,
+              top: coverHeight - avatarOverlap,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: colors.base100,
+                  color: colors.canvas,
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(4),
+                  padding: const EdgeInsets.all(avatarRing),
                   child: GfAvatar(
                     frameColors: avatarFrameColors,
                     frameAssetUrl: avatarFrameAssetUrl,
                     frameScale: avatarFrameScale,
                     src: avatarUrl,
-                    size: 88,
+                    size: avatarSize,
                     badge: avatarBadge,
                   ),
                 ),
@@ -188,7 +207,7 @@ class GfUserCard extends StatelessWidget {
   /// The same image crop is used by the public header and its live editor.
   /// Leave room for system insets, 56px navigation and the avatar overlap.
   static double coverHeightFor(double width, {double topInset = 0}) =>
-      math.max((width / 3).clamp(112.0, 200.0), topInset + 104);
+      math.max((width / 3).clamp(112.0, 168.0), topInset + 92);
 
   final String avatarUrl;
   final List<Color> avatarFrameColors;
@@ -245,7 +264,13 @@ class GfUserCard extends StatelessWidget {
       colors: nicknameColors,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: GfTheme.typographyOf(context).title1,
+      style: TextStyle(
+        fontSize: 21,
+        height: 1.24,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.3,
+        color: colors.textPrimary,
+      ),
     );
     final nameRow = compact
         ? Row(
@@ -269,9 +294,11 @@ class GfUserCard extends StatelessWidget {
       '@$username',
       maxLines: compact ? 1 : null,
       overflow: compact ? TextOverflow.ellipsis : null,
-      style: GfTheme.typographyOf(
-        context,
-      ).subhead.copyWith(color: colors.textSecondary),
+      style: TextStyle(
+        fontSize: 14,
+        height: 1.35,
+        color: colors.textSecondary,
+      ),
     );
     final usernameRow = compact || usernameAction != null
         ? Row(
@@ -345,54 +372,44 @@ class GfUserCard extends StatelessWidget {
               if (showUsername) usernameRow,
               if (bio != null && bio!.trim().isNotEmpty) ...<Widget>[
                 SizedBox(height: sectionGap),
-                GfText(bio!.trim(), style: GfTheme.typographyOf(context).body),
+                GfText(
+                  bio!.trim(),
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.4,
+                    color: colors.textPrimary,
+                  ),
+                ),
               ],
               if (signature?.trim().isNotEmpty == true) ...[
-                SizedBox(height: sectionGap),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: IntrinsicWidth(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Transform.flip(
-                              flipX: true,
-                              child: GfSymbol(
-                                'feather',
-                                size: 14,
-                                color: colors.primary.withValues(alpha: .62),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: GfText(
-                                signature!.trim(),
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  height: compact ? 1.45 : 1.55,
-                                  fontWeight: FontWeight.w500,
-                                  color: colors.textSecondary,
-                                ),
-                              ),
-                            ),
-                          ],
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3),
+                      child: Transform.flip(
+                        flipX: true,
+                        child: GfSymbol(
+                          'feather',
+                          size: 13,
+                          color: colors.textSecondary.withValues(alpha: .72),
                         ),
-                        const SizedBox(height: 2),
-                        Padding(
-                          padding: const EdgeInsets.only(left: 20),
-                          child: CustomPaint(
-                            size: const Size(0, 8),
-                            painter: _SignatureSquigglePainter(
-                              colors.primary.withValues(alpha: .45),
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: GfText(
+                        signature!.trim(),
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          height: 1.4,
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
               if (details != null) ...<Widget>[
@@ -439,7 +456,7 @@ class GfUserCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       for (int i = 0; i < stats.length; i++) ...[
-                        if (i > 0) SizedBox(width: compact ? 6 : 8),
+                        if (i > 0) SizedBox(width: compact ? 10 : 14),
                         ConstrainedBox(
                           constraints: BoxConstraints(
                             minWidth: statActions[i] == null ? 0 : 48,
@@ -453,10 +470,10 @@ class GfUserCard extends StatelessWidget {
                                   GfRadius.sm,
                                 ),
                                 child: SizedBox(
-                                  height: 48,
+                                  height: statActions[i] == null ? 44 : 48,
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
+                                      horizontal: 2,
                                     ),
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
@@ -467,11 +484,11 @@ class GfUserCard extends StatelessWidget {
                                           softWrap: false,
                                           style: TextStyle(
                                             fontSize: 15,
-                                            fontWeight: FontWeight.w600,
+                                            fontWeight: FontWeight.w700,
                                             fontFeatures: const [
                                               FontFeature.tabularFigures(),
                                             ],
-                                            color: colors.baseContent,
+                                            color: colors.textPrimary,
                                           ),
                                         ),
                                         const SizedBox(width: 3),
@@ -503,34 +520,4 @@ class GfUserCard extends StatelessWidget {
       ],
     );
   }
-}
-
-class _SignatureSquigglePainter extends CustomPainter {
-  const _SignatureSquigglePainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final x = size.width / 100;
-    final y = size.height / 8;
-    final path = Path()
-      ..moveTo(2 * x, 5 * y)
-      ..cubicTo(10 * x, 0, 18 * x, 8 * y, 26 * x, 5 * y)
-      ..cubicTo(34 * x, 2 * y, 42 * x, 8 * y, 50 * x, 5 * y)
-      ..cubicTo(58 * x, 2 * y, 66 * x, 8 * y, 74 * x, 5 * y)
-      ..cubicTo(82 * x, 2 * y, 90 * x, 8 * y, 98 * x, 5 * y);
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _SignatureSquigglePainter oldDelegate) =>
-      oldDelegate.color != color;
 }

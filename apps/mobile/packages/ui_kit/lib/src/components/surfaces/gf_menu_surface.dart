@@ -18,7 +18,6 @@ class GfMenuSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
-    final GfBorders borders = GfTheme.bordersOf(context);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -29,9 +28,7 @@ class GfMenuSurface extends StatelessWidget {
         color: colors.surfaceRaised,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(GfRadius.lg),
-          side: colors.isDark
-              ? BorderSide(color: colors.separator, width: borders.width / 2)
-              : BorderSide.none,
+          side: BorderSide(color: colors.separator, width: gfHairline(context)),
         ),
         clipBehavior: Clip.antiAlias,
         elevation: 0,

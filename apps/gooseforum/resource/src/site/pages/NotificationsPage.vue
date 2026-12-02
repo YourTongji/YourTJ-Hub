@@ -25,6 +25,7 @@ interface NotificationListState {
   hasNext: boolean
   loading: boolean
   loaded: boolean
+  firstPageError?: string
 }
 
 const pageSize = 20
@@ -96,6 +97,7 @@ watch(
           hasNext: filter === incomingFilter && !awaitingOwnerPayload ? page.props.pagination.hasNext : true,
           loaded: filter === incomingFilter && !awaitingOwnerPayload,
           loading: false,
+          firstPageError: undefined,
         })
       }
       actionError.value = ''
@@ -113,7 +115,7 @@ async function selectCategory(category: NotificationCategory) {
   activeCategory.value = category
   categoryGeneration++
   for (const filter of ['all', 'unread'] as const) {
-    Object.assign(lists[filter], { items: [], nextCursor: 0, hasNext: true, loading: false, loaded: false })
+    Object.assign(lists[filter], { items: [], nextCursor: 0, hasNext: true, loading: false, loaded: false, firstPageError: undefined })
   }
   await loadNotifications(activeFilter.value, true)
 }
@@ -173,12 +175,13 @@ function observeLoadMore() {
 async function loadNotifications(filter: NotificationFilter, reset = false) {
   const list = lists[filter]
   if (list.loading) return
-  if (!reset && !list.hasNext) return
+  if (!reset && (!list.hasNext || list.firstPageError)) return
 
   const generation = categoryGeneration
   const request = unreadStatus.captureNotificationRequest()
   let retry = false
   list.loading = true
+  list.firstPageError = undefined
   actionError.value = ''
   try {
     const payload = await fetchNotifications(filter, reset ? 0 : list.nextCursor, pageSize, activeCategory.value)
@@ -198,7 +201,12 @@ async function loadNotifications(filter: NotificationFilter, reset = false) {
     void unreadStatus.refresh(true).catch(() => undefined)
   } catch (error) {
     if (generation !== categoryGeneration || !unreadStatus.isCurrentNotificationOwner(request)) return
-    actionError.value = error instanceof Error ? error.message : t('api.notificationsLoadFailed')
+    const message = error instanceof Error ? error.message : t('api.notificationsLoadFailed')
+    if (!list.loaded && !list.items.length) {
+      list.firstPageError = error instanceof TypeError || !message ? t('api.notificationsLoadFailed') : message
+    } else {
+      actionError.value = message
+    }
   } finally {
     if (generation !== categoryGeneration || !unreadStatus.isCurrentNotificationOwner(request)) return
     list.loading = false
@@ -344,18 +352,32 @@ async function markAllRead() {
   if (!hasUnread.value || markingAllRead.value) return
 
   const request = unreadStatus.captureNotificationRequest()
+  const generation = categoryGeneration
+  const snapshotRevision = listRevision
   markingAllRead.value = true
   actionError.value = ''
   try {
     await markAllNotificationsRead()
     if (!unreadStatus.isCurrentNotificationOwner(request)) return
-    lists.all.items = lists.all.items.map((item) => ({ ...item, isRead: true }))
-    lists.unread.items = []
-    lists.unread.nextCursor = 0
-    lists.unread.hasNext = false
-    lists.unread.loaded = true
-    unreadCount.value = 0
     unreadStatus.clearNotifications(request)
+    const listChanged = generation !== categoryGeneration || snapshotRevision !== listRevision
+    if (!listChanged) {
+      lists.all.items = lists.all.items.map((item) => ({ ...item, isRead: true }))
+      lists.unread.items = []
+      lists.unread.nextCursor = 0
+      lists.unread.hasNext = false
+      lists.unread.loaded = true
+      lists.unread.firstPageError = undefined
+      unreadCount.value = 0
+    }
+    // Reconcile either filter after confirmation. New notifications can arrive
+    // after the write commits even when no read overlaps it in this browser.
+    categoryGeneration++
+    for (const list of Object.values(lists)) {
+      list.loaded = false
+      list.loading = false
+    }
+    void loadNotifications(activeFilter.value, true)
   } catch (error) {
     if (!unreadStatus.isCurrentNotificationOwner(request)) return
     actionError.value = error instanceof Error ? error.message : t('notifications.markAllReadFailed')
@@ -528,9 +550,15 @@ function markItemReadAndNavigate(item: NotificationPayload) {
 
       <EmptyState v-else-if="activeList.loading" :icon="Bell" :title="t('notifications.loadingMore')" loading />
 
+      <EmptyState v-else-if="activeList.firstPageError" :icon="Bell" :title="activeList.firstPageError">
+        <button type="button" class="gf-button gf-button-sm gf-button-secondary" @click="loadNotifications(activeFilter, true)">
+          {{ t('common.retry') }}
+        </button>
+      </EmptyState>
+
       <EmptyState v-else :icon="Bell" :title="emptyTitle" :description="emptyDescription" />
 
-      <div ref="loadMoreEl" class="border-t border-line px-4 py-3 text-center text-xs font-semibold text-base-content/55">
+      <div v-if="!activeList.firstPageError" ref="loadMoreEl" class="border-t border-line px-4 py-3 text-center text-xs font-semibold text-base-content/55">
         <button
           v-if="activeList.hasNext"
           type="button"

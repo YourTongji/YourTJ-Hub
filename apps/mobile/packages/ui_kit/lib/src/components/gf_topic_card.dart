@@ -2,7 +2,6 @@ import 'atoms/gf_decorated_name.dart';
 import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
 
@@ -146,6 +145,7 @@ class GfTopicCard extends StatefulWidget {
 }
 
 class _GfTopicCardState extends State<GfTopicCard> {
+  static const double _avatarTop = 8;
   static bool _firstMediaFrameRecorded = false;
 
   bool get _liked => widget.liked;
@@ -207,17 +207,19 @@ class _GfTopicCardState extends State<GfTopicCard> {
 
   /// Sticker spans carry their own image widget; the card owns taps, so inline
   /// content must not compete for them.
-  Widget _excerpt(GfColors colors) {
+  Widget _excerpt(GfColors colors, {required bool hasMedia}) {
     final TextStyle style = TextStyle(
-      color: colors.baseContent.withValues(alpha: 0.85),
-      fontSize: 17,
+      color: colors.textPrimary.withValues(alpha: colors.isDark ? 0.78 : 0.74),
+      fontSize: 14,
+      fontWeight: FontWeight.w400,
       height: 1.4,
     );
+    final int maxLines = hasMedia ? 2 : 3;
     final InlineSpan? span = widget.descriptionSpan;
     if (span == null) {
       return GfText(
         widget.description,
-        maxLines: 2,
+        maxLines: maxLines,
         overflow: TextOverflow.ellipsis,
         style: style,
       );
@@ -225,7 +227,7 @@ class _GfTopicCardState extends State<GfTopicCard> {
     return IgnorePointer(
       child: GfText.rich(
         span,
-        maxLines: 2,
+        maxLines: maxLines,
         overflow: TextOverflow.ellipsis,
         style: style,
       ),
@@ -251,22 +253,31 @@ class _GfTopicCardState extends State<GfTopicCard> {
         : null;
     final ratio = widget.imageAspectRatio ?? intrinsicRatio ?? 1.5;
     final portrait = ratio < 1;
-    final singleImage = images.length == 1 && portrait;
+    final singlePortrait = images.length == 1 && portrait;
+    final bool hasTitle =
+        widget.titleSpan != null || widget.title.isNotEmpty;
+    final TextStyle titleStyle = TextStyle(
+      color: colors.textPrimary,
+      fontSize: 15.5,
+      fontWeight: FontWeight.w600,
+      height: 1.32,
+      letterSpacing: -0.2,
+    );
 
-    Widget photo(int index, {double? width, double height = 104}) => Semantics(
+    Widget photo(int index, {double? width, double height = 100}) => Semantics(
       button: true,
       label:
           widget.imageSemanticLabelBuilder?.call(index + 1, allImages.length) ??
           'View image ${index + 1} of ${allImages.length}',
       child: InkWell(
         onTap: () => _openImage(allImages, index),
+        borderRadius: BorderRadius.circular(12),
         child: _TopicImage(
           url: images[index],
           metadata: imageMetadata[images[index]],
           onFirstMediaFrame: widget.onFirstMediaFrame,
           width: width,
           height: height,
-          fit: portrait ? BoxFit.cover : BoxFit.contain,
         ),
       ),
     );
@@ -291,116 +302,93 @@ class _GfTopicCardState extends State<GfTopicCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      // 无标题瞬间（title 为空串）不渲染标题，未读圆点保持右对齐。
-                      if (widget.titleSpan case final InlineSpan span)
-                        Expanded(
-                          child: IgnorePointer(
-                            child: GfText.rich(
-                              span,
+                  if (hasTitle || widget.unseen)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        // 无标题瞬间（title 为空串）不渲染标题，未读圆点保持右对齐。
+                        if (widget.titleSpan case final InlineSpan span)
+                          Expanded(
+                            child: IgnorePointer(
+                              child: GfText.rich(
+                                span,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: titleStyle,
+                              ),
+                            ),
+                          )
+                        else if (widget.title.isNotEmpty)
+                          Expanded(
+                            child: GfText(
+                              widget.title,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
-                              style: GfTheme.typographyOf(context).title3,
+                              style: titleStyle,
+                            ),
+                          )
+                        else
+                          const Spacer(),
+                        if (widget.unseen) ...<Widget>[
+                          const SizedBox(width: 6),
+                          Container(
+                            width: 8,
+                            height: 8,
+                            margin: const EdgeInsets.only(top: 6),
+                            decoration: BoxDecoration(
+                              color: colors.primary,
+                              shape: BoxShape.circle,
                             ),
                           ),
-                        )
-                      else if (widget.title.isNotEmpty)
-                        Expanded(
-                          child: GfText(
-                            widget.title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: GfTheme.typographyOf(context).title3,
-                          ),
-                        )
-                      else
-                        const Spacer(),
-                      if (widget.unseen) ...<Widget>[
-                        const SizedBox(width: 6),
-                        Container(
-                          width: 8,
-                          height: 8,
-                          margin: const EdgeInsets.only(top: 7),
-                          decoration: BoxDecoration(
-                            color: colors.primary,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
+                        ],
                       ],
-                    ],
-                  ),
+                    ),
                   if (widget.description.isNotEmpty ||
                       widget.descriptionSpan != null) ...<Widget>[
-                    const SizedBox(height: 2),
-                    _excerpt(colors),
+                    if (hasTitle) const SizedBox(height: 3),
+                    _excerpt(colors, hasMedia: images.isNotEmpty),
                   ],
                 ],
               ),
             ),
-            if (singleImage) ...<Widget>[
-              const SizedBox(width: 12),
-              photo(0, width: 108, height: 132),
+            if (singlePortrait) ...<Widget>[
+              const SizedBox(width: 10),
+              photo(0, width: 80, height: 96),
             ],
           ],
         ),
-        if (images.isNotEmpty && !singleImage) ...<Widget>[
-          const SizedBox(height: 4),
+        if (images.isNotEmpty && !singlePortrait) ...<Widget>[
+          const SizedBox(height: 6),
           LayoutBuilder(
             builder: (context, constraints) {
               if (images.length == 1) {
+                final clampedRatio = ratio.clamp(1.25, 2.0);
                 return photo(
                   0,
                   width: constraints.maxWidth,
-                  height: (constraints.maxWidth / ratio).clamp(96.0, 240.0),
-                );
-              }
-              if (!portrait && images.length > 2) {
-                return SizedBox(
-                  height: 190,
-                  child: Stack(
-                    children: [
-                      for (int i = images.length - 1; i >= 0; i--)
-                        Positioned(
-                          left: i * 18,
-                          right: (2 - i) * 18,
-                          top: i * 12,
-                          bottom: (2 - i) * 12,
-                          child: photo(i, height: 166),
-                        ),
-                      Positioned(
-                        right: 10,
-                        bottom: 8,
-                        child: IgnorePointer(
-                          child: _ImageCount(count: allImages.length),
-                        ),
-                      ),
-                    ],
+                  height: (constraints.maxWidth / clampedRatio).clamp(
+                    136.0,
+                    196.0,
                   ),
                 );
               }
+              final double tileHeight = images.length == 2 ? 128.0 : 100.0;
               return Row(
                 children: [
                   for (int i = 0; i < images.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 6),
+                    if (i > 0) const SizedBox(width: 4),
                     Expanded(
                       child: Stack(
                         children: [
-                          photo(
-                            i,
-                            width: double.infinity,
-                            height: portrait
-                                ? 132
-                                : ((constraints.maxWidth - 6) / 2 / ratio)
-                                      .clamp(72.0, 160.0),
-                          ),
+                          photo(i, width: double.infinity, height: tileHeight),
                           if (i == images.length - 1 && allImages.length > 3)
                             Positioned(
                               right: 6,
                               bottom: 6,
                               child: IgnorePointer(
-                                child: _ImageCount(count: allImages.length),
+                                child: _ImageOverflowBadge(
+                                  extraCount: allImages.length - 3,
+                                ),
                               ),
                             ),
                         ],
@@ -412,7 +400,6 @@ class _GfTopicCardState extends State<GfTopicCard> {
             },
           ),
         ],
-        const SizedBox(height: 2),
       ],
     );
 
@@ -434,7 +421,7 @@ class _GfTopicCardState extends State<GfTopicCard> {
             count: widget.likeCount,
             liked: _liked,
             activeColor: colors.error,
-            inactiveColor: colors.iconMuted,
+            inactiveColor: colors.textSecondary,
             tooltip: widget.likeTooltip,
             onPressed: _likeBusy ? null : _toggleLike,
           )
@@ -444,7 +431,7 @@ class _GfTopicCardState extends State<GfTopicCard> {
           _BookmarkAction(
             bookmarked: _bookmarked,
             activeColor: colors.primary,
-            inactiveColor: colors.iconMuted,
+            inactiveColor: colors.textSecondary,
             tooltip: _bookmarked
                 ? widget.bookmarkedTooltip
                 : widget.bookmarkTooltip,
@@ -457,17 +444,18 @@ class _GfTopicCardState extends State<GfTopicCard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 4),
+          padding: const EdgeInsets.only(top: _avatarTop),
           child: Semantics(
             button: (widget.onAvatarTap ?? widget.onAuthorTap) != null,
             label: widget.authorName,
             child: InkWell(
               onTap: widget.onAvatarTap ?? widget.onAuthorTap,
-              borderRadius: BorderRadius.circular(GfRadius.xl),
+              borderRadius: BorderRadius.circular(GfRadius.full),
               child: SizedBox(
-                width: 44,
-                height: 44,
-                child: Center(
+                width: GfControl.touch,
+                height: GfControl.touch,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
                   child: GfAvatar(
                     frameColors: widget.avatarFrameColors,
                     frameAssetUrl: widget.avatarFrameAssetUrl,
@@ -480,16 +468,17 @@ class _GfTopicCardState extends State<GfTopicCard> {
             ),
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 6),
         Expanded(child: textContent),
       ],
     );
     final Widget footerLine = Padding(
-      padding: const EdgeInsetsDirectional.only(start: 54),
+      padding: const EdgeInsetsDirectional.only(start: 50),
       child: footer,
     );
     return GfCard(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+      padding: const EdgeInsets.fromLTRB(12, 0, 14, 0),
+      dividerInset: 0,
       onTap: widget.onTap,
       child: feedContext == null
           ? Column(
@@ -518,7 +507,7 @@ class _GfTopicCardState extends State<GfTopicCard> {
                   start: 0,
                   top: 0,
                   bottom: 0,
-                  width: 44,
+                  width: GfControl.touch,
                   child: _FeedReason(feedContext: feedContext),
                 ),
               ],
@@ -548,10 +537,11 @@ class _FeedReasonState extends State<_FeedReason>
     with SingleTickerProviderStateMixin {
   static const double _seal = 28;
   static const double _gap = 6;
-  // The like control's padded tap target sets the footer line's height.
-  static const double _line = kMinInteractiveDimension;
-  // The avatar's 36px disc ends 44px down its column (see the byline).
-  static const double _trailTop = 44 + _gap;
+  // The like control's shrink-wrapped 44px tap target sets the footer height.
+  static const double _line = GfControl.touch;
+  // The avatar is bottom-aligned inside its touch target.
+  static const double _trailTop =
+      _GfTopicCardState._avatarTop + GfControl.touch + _gap;
   static const double _trailBottom = (_line + _seal) / 2 + _gap;
   static const Duration _hold = Duration(seconds: 2);
 
@@ -593,14 +583,14 @@ class _FeedReasonState extends State<_FeedReason>
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
     final bool newReplies = widget.feedContext.newReplies;
-    final Color rest = colors.line;
+    final Color rest = colors.separator;
     final Color traced = newReplies ? colors.primary : colors.iconMuted;
     final Color fill = newReplies
         ? Color.alphaBlend(
-            colors.primary.withValues(alpha: 0.1),
-            colors.base100,
+            colors.primarySoft,
+            colors.canvas,
           )
-        : colors.base200;
+        : colors.surfaceTonal;
     final TextDirection direction = Directionality.of(context);
     // The pill wears the seal's fill and its fully traced ring.
     final ShapeBorder pill = StadiumBorder(side: BorderSide(color: traced));
@@ -640,6 +630,7 @@ class _FeedReasonState extends State<_FeedReason>
               child: AnimatedBuilder(
                 animation: _progress,
                 builder: (context, child) => Container(
+                  key: const Key('gf-topic-card-reason-seal'),
                   width: _seal,
                   height: _seal,
                   alignment: Alignment.center,
@@ -756,18 +747,35 @@ class _LikeAction extends StatelessWidget {
     return GfActionFeedback(
       active: liked,
       onPressed: onPressed,
-      child: GfSymbol(liked ? 'heart-filled' : 'heart', size: 18, color: color),
+      child: GfSymbol(
+        liked ? 'heart-filled' : 'heart',
+        size: GfIconSize.sm,
+        color: color,
+      ),
       builder: (activate, visual) => IconButton(
         tooltip: tooltip,
         onPressed: activate,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+        style: const ButtonStyle(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
         icon: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             visual,
-            const SizedBox(width: 5),
-            GfText('$count', style: TextStyle(color: color, fontSize: 13)),
+            const SizedBox(width: 4),
+            GfText(
+              '$count',
+              style: TextStyle(
+                color: color,
+                fontSize: 12,
+                height: 16 / 12,
+                fontFeatures: const <FontFeature>[
+                  FontFeature.tabularFigures(),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -795,7 +803,7 @@ class _BookmarkAction extends StatelessWidget {
     onPressed: onPressed,
     child: GfSymbol(
       bookmarked ? 'bookmark-filled' : 'bookmark',
-      size: 18,
+      size: GfIconSize.sm,
       color: bookmarked ? activeColor : inactiveColor,
     ),
     builder: (activate, visual) => SizedBox(
@@ -807,6 +815,9 @@ class _BookmarkAction extends StatelessWidget {
         icon: visual,
         padding: EdgeInsets.zero,
         constraints: const BoxConstraints.tightFor(width: 44, height: 44),
+        style: const ButtonStyle(
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
       ),
     ),
   );
@@ -833,13 +844,21 @@ class _AuthorMeta extends StatelessWidget {
   final bool pinned;
   final VoidCallback? onAuthorTap;
 
+  // Bottom-biases the visual author line inside the 44px hit band so it shares
+  // the 40px avatar's vertical center (y = 30) and sits ~4.5px above the title.
+  static const double _slotY = 0.64;
+  static const AlignmentDirectional _slotAlignment = AlignmentDirectional(
+    -1,
+    _slotY,
+  );
+
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
     Widget metadataSlot(Widget child) => ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 44),
       child: Align(
-        alignment: Alignment.centerLeft,
+        alignment: _slotAlignment,
         widthFactor: 1,
         heightFactor: 1,
         child: child,
@@ -847,8 +866,8 @@ class _AuthorMeta extends StatelessWidget {
     );
     final dateStyle = DefaultTextStyle.of(context).style.copyWith(
       color: colors.textSecondary,
-      fontSize: 13,
-      height: 18 / 13,
+      fontSize: 12.5,
+      height: 19 / 12.5,
     );
     final markers = <Widget>[
       for (final category in categories)
@@ -857,34 +876,38 @@ class _AuthorMeta extends StatelessWidget {
             label: category.name,
             color: category.color,
             onTap: category.onTap,
+            compact: true,
+            tapTargetAlignment: const Alignment(0, _slotY),
           ),
         ),
       if (hot)
-        Container(
-          height: 20,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          decoration: BoxDecoration(
-            color: colors.toneSoft(GfTone.warning),
-            borderRadius: BorderRadius.circular(GfRadius.xs),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              GfSymbol(
-                'sparkles',
-                size: 12,
-                color: colors.toneOnSoft(GfTone.warning),
-              ),
-              const SizedBox(width: 3),
-              GfText(
-                'hot',
-                style: TextStyle(
+        metadataSlot(
+          Container(
+            height: 20,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              color: colors.toneSoft(GfTone.warning),
+              borderRadius: BorderRadius.circular(GfRadius.full),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                GfSymbol(
+                  'sparkles',
+                  size: 12,
                   color: colors.toneOnSoft(GfTone.warning),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
                 ),
-              ),
-            ],
+                const SizedBox(width: 3),
+                GfText(
+                  'hot',
+                  style: TextStyle(
+                    color: colors.toneOnSoft(GfTone.warning),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
     ];
@@ -897,6 +920,17 @@ class _AuthorMeta extends StatelessWidget {
               const minimumNameWidth = 64.0;
               const minimumMarkerWidth = 64.0;
               const gap = 8.0;
+              const dotGap = 4.0;
+              final dotPainter = TextPainter(
+                text: TextSpan(text: '·', style: dateStyle),
+                textDirection: Directionality.of(context),
+                textScaler: MediaQuery.textScalerOf(context),
+                maxLines: 1,
+              )..layout();
+              final dotSlotWidth = activityText.isEmpty
+                  ? 0.0
+                  : dotPainter.width.ceilToDouble() + dotGap * 2;
+              dotPainter.dispose();
               final datePainter = TextPainter(
                 text: TextSpan(text: activityText, style: dateStyle),
                 textDirection: Directionality.of(context),
@@ -909,7 +943,8 @@ class _AuthorMeta extends StatelessWidget {
                   0.0,
                   constraints.maxWidth -
                       minimumNameWidth -
-                      (markers.isEmpty ? gap : minimumMarkerWidth + gap * 2),
+                      dotSlotWidth -
+                      (markers.isEmpty ? 0.0 : minimumMarkerWidth + gap),
                 ),
               );
               datePainter.dispose();
@@ -920,7 +955,7 @@ class _AuthorMeta extends StatelessWidget {
                 0.0,
                 constraints.maxWidth -
                     minimumNameWidth -
-                    (activityText.isEmpty ? 0 : dateWidth + gap) -
+                    (activityText.isEmpty ? 0 : dotSlotWidth + dateWidth) -
                     gap,
               );
               return Row(
@@ -928,13 +963,14 @@ class _AuthorMeta extends StatelessWidget {
                   Flexible(
                     child: InkWell(
                       onTap: onAuthorTap,
+                      borderRadius: BorderRadius.circular(GfRadius.xs),
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
                           minWidth: onAuthorTap == null ? 0 : 44,
                           minHeight: 44,
                         ),
                         child: Align(
-                          alignment: Alignment.centerLeft,
+                          alignment: _slotAlignment,
                           widthFactor: 1,
                           heightFactor: 1,
                           child: GfDecoratedName(
@@ -942,16 +978,24 @@ class _AuthorMeta extends StatelessWidget {
                             colors: nicknameColors,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GfTheme.typographyOf(
-                              context,
-                            ).bodyStrong.copyWith(height: 20 / 16),
+                            style: GfTheme.typographyOf(context).bodyStrong
+                                .copyWith(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  height: 19 / 14.5,
+                                  color: colors.textPrimary,
+                                ),
                           ),
                         ),
                       ),
                     ),
                   ),
                   if (activityText.isNotEmpty) ...[
-                    const SizedBox(width: 8),
+                    const SizedBox(width: dotGap),
+                    ExcludeSemantics(
+                      child: metadataSlot(GfText('·', style: dateStyle)),
+                    ),
+                    const SizedBox(width: dotGap),
                     SizedBox(
                       width: dateWidth,
                       child: metadataSlot(
@@ -965,7 +1009,7 @@ class _AuthorMeta extends StatelessWidget {
                     ),
                   ],
                   if (markers.isNotEmpty) ...[
-                    const SizedBox(width: 8),
+                    const SizedBox(width: gap),
                     ConstrainedBox(
                       constraints: BoxConstraints(maxWidth: markerWidth),
                       child: SingleChildScrollView(
@@ -974,7 +1018,7 @@ class _AuthorMeta extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             for (var i = 0; i < markers.length; i++) ...[
-                              if (i > 0) const SizedBox(width: 8),
+                              if (i > 0) const SizedBox(width: 6),
                               markers[i],
                             ],
                           ],
@@ -988,11 +1032,15 @@ class _AuthorMeta extends StatelessWidget {
           ),
         ),
         if (pinned)
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Semantics(
-              label: 'pinned',
-              child: GfSymbol('pin-filled', size: 16, color: colors.error),
+          metadataSlot(
+            SizedBox(
+              height: 20,
+              child: Center(
+                child: Semantics(
+                  label: 'pinned',
+                  child: GfSymbol('pin-filled', size: 15, color: colors.error),
+                ),
+              ),
             ),
           ),
       ],
@@ -1007,7 +1055,6 @@ class _TopicImage extends StatelessWidget {
     this.onFirstMediaFrame,
     this.width,
     required this.height,
-    this.fit = BoxFit.cover,
   });
 
   final String url;
@@ -1015,57 +1062,52 @@ class _TopicImage extends StatelessWidget {
   final VoidCallback? onFirstMediaFrame;
   final double? width;
   final double height;
-  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(GfRadius.md),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final logicalWidth = width != null && width!.isFinite
-              ? width!
-              : constraints.maxWidth.isFinite
-              ? constraints.maxWidth
-              : MediaQuery.sizeOf(context).width;
-          final int pixelWidth =
-              (logicalWidth * MediaQuery.devicePixelRatioOf(context))
-                  .round()
-                  .clamp(1, 1000000)
-                  .toInt();
-          final source = _closestImageSource(metadata, pixelWidth);
-          final int? cacheHeight = source == null
-              ? null
-              : (pixelWidth * source.height / source.width)
-                    .round()
-                    .clamp(1, 1000000)
-                    .toInt();
-          final image = _feedImageProvider(
-            context,
-            source?.url ?? url,
-            pixelWidth,
-            cacheHeight,
-          );
-          return SizedBox(
-            width: width,
-            height: height,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                ImageFiltered(
-                  imageFilter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
-                  child: Image(
-                    image: image,
-                    fit: BoxFit.cover,
-                    gaplessPlayback: false,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                  ),
-                ),
-                ColoredBox(color: colors.base100.withValues(alpha: .46)),
-                Image(
+    final BorderRadius radius = BorderRadius.circular(12);
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: radius,
+        border: Border.all(color: colors.mediaBorder, width: 0.5),
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: ColoredBox(
+          color: colors.surfaceTonal,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final logicalWidth = width != null && width!.isFinite
+                  ? width!
+                  : constraints.maxWidth.isFinite
+                  ? constraints.maxWidth
+                  : MediaQuery.sizeOf(context).width;
+              final int pixelWidth =
+                  (logicalWidth * MediaQuery.devicePixelRatioOf(context))
+                      .round()
+                      .clamp(1, 1000000)
+                      .toInt();
+              final source = _closestImageSource(metadata, pixelWidth);
+              final int? cacheHeight = source == null
+                  ? null
+                  : (pixelWidth * source.height / source.width)
+                        .round()
+                        .clamp(1, 1000000)
+                        .toInt();
+              final image = _feedImageProvider(
+                context,
+                source?.url ?? url,
+                pixelWidth,
+                cacheHeight,
+              );
+              return SizedBox(
+                width: width,
+                height: height,
+                child: Image(
                   image: image,
-                  fit: fit,
+                  fit: BoxFit.cover,
                   frameBuilder:
                       (context, child, frame, wasSynchronouslyLoaded) {
                         if (frame != null) {
@@ -1078,15 +1120,20 @@ class _TopicImage extends StatelessWidget {
                   errorBuilder:
                       (BuildContext context, Object error, StackTrace? stack) {
                         return ColoredBox(
-                          color: colors.base200,
-                          child: GfSymbol('image-off', color: colors.iconMuted),
+                          color: colors.surfaceTonal,
+                          child: Center(
+                            child: GfSymbol(
+                              'image-off',
+                              color: colors.iconMuted,
+                            ),
+                          ),
                         );
                       },
                 ),
-              ],
-            ),
-          );
-        },
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -1151,18 +1198,19 @@ class _Metric extends StatelessWidget {
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          GfSymbol(icon, size: 18, color: color ?? colors.textSecondary),
-          const SizedBox(width: GfSpace.xs),
+          GfSymbol(icon, size: GfIconSize.sm, color: color ?? colors.textSecondary),
+          const SizedBox(width: 4),
           GfText(
             value,
             style: TextStyle(
               color: color ?? colors.textSecondary,
-              fontSize: 13,
-              height: 18 / 13,
+              fontSize: 12,
+              height: 16 / 12,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
             ),
           ),
         ],
@@ -1171,27 +1219,26 @@ class _Metric extends StatelessWidget {
   }
 }
 
-class _ImageCount extends StatelessWidget {
-  const _ImageCount({required this.count});
-  final int count;
+class _ImageOverflowBadge extends StatelessWidget {
+  const _ImageOverflowBadge({required this.extraCount});
+  final int extraCount;
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      color: Colors.black.withValues(alpha: 0.65),
-      borderRadius: BorderRadius.circular(GfRadius.lg),
+      color: Colors.black.withValues(alpha: 0.62),
+      borderRadius: BorderRadius.circular(GfRadius.full),
     ),
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const GfSymbol('images', size: 12, color: Colors.white),
-          const SizedBox(width: 4),
-          GfText(
-            '$count',
-            style: const TextStyle(color: Colors.white, fontSize: 12),
-          ),
-        ],
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      child: GfText(
+        '+$extraCount',
+        style: const TextStyle(
+          color: Colors.white,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          height: 1.2,
+          fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
+        ),
       ),
     ),
   );

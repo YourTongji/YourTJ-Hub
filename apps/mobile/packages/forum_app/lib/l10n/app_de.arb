@@ -166,6 +166,7 @@
   "profileNoBadges": "Keine Abzeichen",
   "profileEmptyActivity": "Noch keine Aktivität",
   "profileEmptyTopics": "Noch keine Themen",
+  "profileEmptyReplies": "Noch keine Antworten",
   "profileEmptyLikes": "Noch keine Likes",
   "profileEmptyBookmarks": "Noch keine Lesezeichen",
   "profileEmptyFollowing": "Folgt noch niemandem",
@@ -1672,6 +1673,15 @@
   "unreadStyleHint": "Ausgeschaltet erscheinen nur Punkte. Die Einstellung gilt für dieses Konto im Web und in der App. Lesestatus und Push-Mitteilungen bleiben gleich.",
   "unreadStyleSaving": "Anzeige wird gespeichert…",
   "previewBuildPending": "Ein neuer Dev-Build wird erstellt. Dies ist noch der neueste verfügbare Build für diese Plattform.",
-"unreadBadgeCategoriesTitle": "Kategorien für Benachrichtigungsabzeichen",
-"unreadBadgeCategoriesHint": "Nur ausgewählte Kategorien zählen zum Abzeichen. Antworten mit direkter @-Erwähnung zählen als Erwähnungen. Lesestatus, Push-Mitteilungen und Abzeichen privater Nachrichten bleiben unverändert."
+  "unreadBadgeCategoriesTitle": "Kategorien für Benachrichtigungsabzeichen",
+  "unreadBadgeCategoriesHint": "Nur ausgewählte Kategorien zählen zum Abzeichen. Antworten mit direkter @-Erwähnung zählen als Erwähnungen. Lesestatus, Push-Mitteilungen und Abzeichen privater Nachrichten bleiben unverändert.",
+  "settingsCommentView": "Kommentaransicht",
+  "settingsCommentViewTreeDesc": "Antworten unter jedem Kommentar gruppieren",
+  "settingsCommentViewFlatDesc": "Antworten chronologisch mit Zitat anzeigen",
+  "commentViewTree": "Baum",
+  "commentViewFlat": "Flach",
+  "commentAuthorOp": "Autor",
+  "commentTreeReplyTo": "Antwort an {name}",
+  "commentTreeExpandReplies": "{count, plural, =1{1 Antwort anzeigen} other{{count} Antworten anzeigen}}",
+  "commentTreeCollapseReplies": "Einklappen"
 }

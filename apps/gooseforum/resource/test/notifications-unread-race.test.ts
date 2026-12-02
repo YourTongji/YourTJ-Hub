@@ -416,3 +416,90 @@ test('a failed optimistic read restores only the decrement actually applied to a
   expect(wrapper!.find('[data-unread-summary]').exists()).toBe(false)
   expectCount(0)
 })
+
+test('mark-all reconciles notifications that arrived after the server applied it', async () => {
+  const mark = deferred<boolean>()
+  const postCommitList = deferred<ReturnType<typeof payload>>()
+  const freshItem = { ...item, id: 42, topic: { ...item.topic!, title: 'New after mark all' } }
+  const fresh = { ...payload(1), items: [freshItem] }
+  api.markAllNotificationsRead.mockReturnValueOnce(mark.promise)
+  api.fetchNotifications.mockReturnValueOnce(postCommitList.promise).mockResolvedValueOnce(fresh)
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(1)))
+
+  await mountPage(3, [item], 'unread')
+  await click('Mark all read')
+  await click('Mentions')
+  postCommitList.resolve(fresh)
+  await flushPromises()
+  expectCount(1)
+  expect(wrapper!.text()).toContain('New after mark all')
+
+  mark.resolve(true)
+  await flushPromises()
+  expectCount(1)
+  expect(wrapper!.get('[data-unread-summary]').text()).toBe('1 unread')
+  expect(wrapper!.text()).toContain('New after mark all')
+  expect(api.fetchNotifications).toHaveBeenCalledTimes(2)
+  expect(api.fetchNotifications).toHaveBeenLastCalledWith('unread', 0, 20, 'mentions')
+})
+
+test('mark-all waits out an old badge poll before fetching fresh notifications', async () => {
+  const mark = deferred<boolean>()
+  const oldPoll = deferred<ReturnType<typeof response>>()
+  const newPoll = deferred<ReturnType<typeof response>>()
+  const freshList = deferred<ReturnType<typeof payload>>()
+  const freshItem = { ...item, id: 42, topic: { ...item.topic!, title: 'New after badge poll' } }
+  const fetchMock = vi.fn().mockReturnValueOnce(oldPoll.promise).mockReturnValueOnce(newPoll.promise)
+  api.markAllNotificationsRead.mockReturnValueOnce(mark.promise)
+  api.fetchNotifications.mockReturnValueOnce(freshList.promise)
+  vi.stubGlobal('fetch', fetchMock)
+  await mountPage(3, [item], 'unread')
+  const refresh = status.refresh(true)
+  await click('Mark all read')
+  mark.resolve(true)
+  await flushPromises()
+  expectCount(0)
+  expect(fetchMock).toHaveBeenCalledTimes(1)
+
+  oldPoll.resolve(response(3))
+  await refresh
+  await flushPromises()
+  expectCount(0)
+  expect(fetchMock).toHaveBeenCalledTimes(2)
+  newPoll.resolve(response(1))
+  await flushPromises()
+  expectCount(1)
+  freshList.resolve({ ...payload(1), items: [freshItem] })
+  await flushPromises()
+  expect(wrapper!.text()).toContain('New after badge poll')
+  expect(wrapper!.get('[data-unread-summary]').text()).toBe('1 unread')
+  expect(api.fetchNotifications).toHaveBeenCalledTimes(1)
+  expect(api.fetchNotifications).toHaveBeenCalledWith('unread', 0, 20, 'all')
+})
+
+test.each([['unread', 0], ['unread', 1], ['all', 1]] as const)('mark-all rechecks the active %s list without overlapping reads (%s new)', async (filter, count) => {
+  const mark = deferred<boolean>()
+  const itemAfterCommit = { ...item, id: 42, topic: { ...item.topic!, title: 'Arrived before confirmation' } }
+  const fetchBadge = vi.fn().mockResolvedValue(response(count))
+  api.markAllNotificationsRead.mockReturnValueOnce(mark.promise)
+  api.fetchNotifications.mockResolvedValueOnce({ ...payload(count), items: count ? [itemAfterCommit] : [] })
+  vi.stubGlobal('fetch', fetchBadge)
+
+  await mountPage(3, [item], filter)
+  await click('Mark all read')
+  expect(api.fetchNotifications).not.toHaveBeenCalled()
+  expect(fetchBadge).not.toHaveBeenCalled()
+  mark.resolve(true)
+  await flushPromises()
+
+  if (count) {
+    expect(wrapper!.text()).toContain('Arrived before confirmation')
+    expect(wrapper!.get('[data-unread-summary]').text()).toBe('1 unread')
+  } else {
+    expect(wrapper!.text()).toContain('No unread notifications')
+  }
+  expectCount(count)
+  expect(wrapper!.text()).not.toContain('Campus')
+  expect(api.fetchNotifications).toHaveBeenCalledExactlyOnceWith(filter, 0, 20, 'all')
+  expect(fetchBadge).toHaveBeenCalledTimes(1)
+})

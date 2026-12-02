@@ -6,7 +6,7 @@ import { useI18n } from 'vue-i18n'
 import TongjiLoginButton from '@/site/components/TongjiLoginButton.vue'
 import PasswordInput from '@/site/components/PasswordInput.vue'
 import SiteSelect from '@/site/components/SiteSelect.vue'
-import { forgotPassword, getCaptcha, getPasskeyStatus, login, loginWithPasskey, register, verifyTotp } from '@/runtime/api'
+import { ApiResponseError, forgotPassword, getCaptcha, getPasskeyStatus, login, loginWithPasskey, register, verifyTotp } from '@/runtime/api'
 import { resolveApiMessage } from '@/runtime/api-message'
 import { queueFlashMessage } from '@/runtime/flash-message'
 import { setLocale, supportedLocales, type Locale } from '@/runtime/i18n'
@@ -39,7 +39,7 @@ const totpCode = ref('')
 const captchaImg = ref('')
 const captchaId = ref('')
 const captchaLoading = ref(false)
-const captchaError = ref('')
+const captchaError = ref<{ apiMessage?: string }>()
 let captchaGeneration = 0
 const captchaUnavailable = computed(() => captchaRequired.value && (captchaLoading.value || !captchaId.value))
 const notice = ref('')
@@ -153,7 +153,7 @@ function switchMode(next: Mode) {
   if (next === mode.value) return
   captchaGeneration++
   captchaLoading.value = false
-  captchaError.value = ''
+  captchaError.value = undefined
   mode.value = next
   error.value = ''
   registerErrorCode.value = ''
@@ -178,10 +178,10 @@ async function refreshCaptcha() {
     }
     captchaId.value = captcha.captchaId
     captchaImg.value = captcha.captchaImg
-    captchaError.value = ''
+    captchaError.value = undefined
   } catch (err) {
     if (generation !== captchaGeneration) return
-    captchaError.value = errorMessage(err, t('auth.validation.captchaLoadFailed'))
+    captchaError.value = err instanceof ApiResponseError ? { apiMessage: err.message } : {}
   } finally {
     if (generation === captchaGeneration) captchaLoading.value = false
   }
@@ -325,7 +325,9 @@ async function handleForgot() {
     forgotForm.captcha = ''
     refreshCaptcha()
   } catch (err) {
-    error.value = errorMessage(err, t('auth.validation.resetEmailFailed'))
+    error.value = err instanceof TypeError
+      ? t('auth.validation.resetEmailNetworkRetry')
+      : errorMessage(err, t('auth.validation.resetEmailFailed'))
     forgotForm.captcha = ''
     refreshCaptcha()
   } finally {
@@ -455,7 +457,12 @@ function onToggleTheme() {
 
           <p v-if="tongjiNotice" class="gf-status-message gf-status-message-error mb-4">{{ tongjiNotice }}</p>
           <p v-if="error && !registerFieldError" id="auth-form-error" role="alert" class="gf-status-message gf-status-message-error mb-4">{{ error }}</p>
-          <p v-if="captchaError" id="auth-captcha-error" role="alert" class="gf-status-message gf-status-message-error mb-4">{{ captchaError }}</p>
+          <p v-if="captchaError" id="auth-captcha-error" role="alert" class="gf-status-message gf-status-message-error mb-4">
+            {{ captchaError.apiMessage || t('auth.validation.captchaLoadFailed') }}
+            <button type="button" class="font-semibold underline" :disabled="captchaLoading" @click="refreshCaptcha">
+              {{ t('auth.refreshCaptcha') }}
+            </button>
+          </p>
           <p v-if="notice" class="gf-status-message gf-status-message-success mb-4">{{ notice }}</p>
           <div v-if="page.props.oauthNotice && mode === 'register'" class="gf-status-message gf-status-message-info mb-4">
             <p>{{ t('auth.oauthNoAccount') }}</p>
@@ -537,7 +544,7 @@ function onToggleTheme() {
               <span class="sr-only">{{ t('auth.username') }}</span>
               <span class="relative block">
                 <UserRound class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-base-content/55" />
-                <input v-model.trim="registerForm.username" :aria-invalid="registerFieldError === 'username' || undefined" :aria-describedby="registerFieldError === 'username' ? 'register-username-error register-username-rules' : 'register-username-rules'" class="gf-input pl-10" :placeholder="t('auth.username')" autocomplete="username" />
+                <input v-model.trim="registerForm.username" required :aria-invalid="registerFieldError === 'username' || undefined" :aria-describedby="registerFieldError === 'username' ? 'register-username-error register-username-rules' : 'register-username-rules'" class="gf-input pl-10" :placeholder="t('auth.username')" autocomplete="username" />
               </span>
             </label>
             <p v-if="registerFieldError === 'username'" id="register-username-error" role="alert" class="text-xs font-medium leading-relaxed text-error [overflow-wrap:anywhere]">{{ error }}</p>
@@ -547,7 +554,7 @@ function onToggleTheme() {
               <span v-if="allowedDomains.length > 0" class="registration-email-control gf-input flex overflow-hidden !p-0 focus-within:border-primary focus-within:ring-4 focus-within:ring-primary/20">
                 <span class="relative min-w-0 flex-1">
                   <Mail class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-base-content/55" />
-                  <input id="register-email" v-model.trim="registerForm.email" type="text" inputmode="email" class="h-full w-full bg-transparent pl-10 pr-2 text-base outline-none sm:text-sm" :placeholder="t('auth.emailPrefix')" :aria-invalid="registerFieldError === 'email' || undefined" :aria-describedby="registerFieldError === 'email' ? 'register-email-error' : undefined" />
+                  <input id="register-email" v-model.trim="registerForm.email" required type="text" inputmode="email" class="h-full w-full bg-transparent pl-10 pr-2 text-base outline-none sm:text-sm" :placeholder="t('auth.emailPrefix')" :aria-invalid="registerFieldError === 'email' || undefined" :aria-describedby="registerFieldError === 'email' ? 'register-email-error' : undefined" />
                 </span>
                 <span v-if="allowedDomains.length === 1" class="registration-email-domain flex shrink-0 items-center border-l border-line bg-base-200/70 px-3 text-sm font-medium text-base-content/70">
                   @{{ allowedDomains[0] }}
@@ -563,13 +570,13 @@ function onToggleTheme() {
               </span>
               <span v-else class="relative block">
                 <Mail class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-base-content/55" />
-                <input id="register-email" v-model.trim="registerForm.email" type="email" class="gf-input pl-10" :placeholder="t('auth.email')" autocomplete="email" :aria-invalid="registerFieldError === 'email' || undefined" :aria-describedby="registerFieldError === 'email' ? 'register-email-error' : undefined" />
+                <input id="register-email" v-model.trim="registerForm.email" required type="email" class="gf-input pl-10" :placeholder="t('auth.email')" autocomplete="email" :aria-invalid="registerFieldError === 'email' || undefined" :aria-describedby="registerFieldError === 'email' ? 'register-email-error' : undefined" />
               </span>
             </div>
             <p v-if="registerFieldError === 'email'" id="register-email-error" role="alert" class="text-xs font-medium leading-relaxed text-error [overflow-wrap:anywhere]">{{ error }}</p>
             <label class="block">
               <span class="sr-only">{{ t('auth.password') }}</span>
-              <PasswordInput v-model="registerForm.password" description-id="register-password-rules" :placeholder="t('auth.password')" autocomplete="new-password" :label="t('auth.password')" />
+              <PasswordInput v-model="registerForm.password" required description-id="register-password-rules" :placeholder="t('auth.password')" autocomplete="new-password" :label="t('auth.password')" />
             </label>
             <p id="register-password-rules" class="text-xs leading-relaxed text-base-content/65 [overflow-wrap:anywhere]">{{ t('auth.registrationPasswordRules') }}</p>
             <label class="block">
@@ -578,7 +585,7 @@ function onToggleTheme() {
             </label>
             <div v-if="captchaRequired" class="flex gap-3">
               <span class="relative min-w-0 flex-1">
-                <input v-model.trim="registerForm.captcha" class="gf-input" :placeholder="t('auth.captcha')" :aria-label="t('auth.captcha')" :aria-describedby="captchaError ? 'auth-captcha-error' : error && !registerFieldError ? 'auth-form-error' : undefined" />
+                <input v-model.trim="registerForm.captcha" required class="gf-input" :placeholder="t('auth.captcha')" :aria-label="t('auth.captcha')" :aria-describedby="captchaError ? 'auth-captcha-error' : error && !registerFieldError ? 'auth-form-error' : undefined" />
               </span>
               <button type="button" class="relative h-10 w-28 overflow-hidden gf-panel" :disabled="captchaLoading" :aria-busy="captchaLoading" :aria-label="t('auth.refreshCaptcha')" @click="refreshCaptcha">
                 <LoaderCircle v-if="captchaLoading" class="mx-auto h-5 w-5 animate-spin text-base-content/55" />

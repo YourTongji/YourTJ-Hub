@@ -33,72 +33,107 @@ class CampusShortcuts extends StatelessWidget {
         final stacked =
             constraints.maxWidth < 320 ||
             MediaQuery.textScalerOf(context).scale(16) > 22;
-        return Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final (symbol, label, route, tone) in entries)
-              SizedBox(
-                width: stacked
-                    ? constraints.maxWidth
-                    : (constraints.maxWidth - 24) / 3,
-                child: Semantics(
-                  button: true,
-                  label: label,
-                  onTap: () => context.push(route),
-                  child: ExcludeSemantics(
-                    child: Material(
-                      color: colors.base200,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(GfRadius.lg),
-                        side: BorderSide(
-                          color: colors.line.withValues(alpha: 0.55),
-                        ),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () => context.push(route),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: stacked
-                              ? Row(
-                                  children: [
-                                    GfIconTile(symbol, color: tone, size: 40),
-                                    const SizedBox(width: 16),
-                                    Expanded(
-                                      child: GfText(
-                                        label,
-                                        style: TextStyle(
-                                          fontSize: 16,
-                                          color: colors.baseContent,
-                                        ),
-                                      ),
-                                    ),
-                                    const GfSymbol('chevron-right', size: 20),
-                                  ],
-                                )
-                              : Column(
-                                  children: [
-                                    GfIconTile(symbol, color: tone, size: 48),
-                                    const SizedBox(height: 16),
-                                    GfText(
-                                      label,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                        color: colors.baseContent,
-                                      ),
-                                    ),
-                                  ],
+        Widget buildTile(
+          String symbol,
+          String label,
+          String route,
+          Color tone,
+        ) => Semantics(
+          button: true,
+          label: label,
+          onTap: () => context.push(route),
+          child: ExcludeSemantics(
+            child: Material(
+              color: colors.surfaceTonal,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(GfRadius.lg),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => context.push(route),
+                child: Padding(
+                  padding: stacked
+                      ? const EdgeInsets.symmetric(horizontal: 14, vertical: 12)
+                      : const EdgeInsets.all(14),
+                  child: stacked
+                      ? Row(
+                          children: [
+                            GfIconTile(symbol, color: tone, size: 40),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: GfText(
+                                label,
+                                style: TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: colors.textPrimary,
                                 ),
+                              ),
+                            ),
+                            GfSymbol(
+                              'chevron-right',
+                              size: 20,
+                              color: colors.textSecondary,
+                            ),
+                          ],
+                        )
+                      : Column(
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          children: [
+                            GfIconTile(symbol, color: tone, size: 44),
+                            const SizedBox(height: 12),
+                            GfText(
+                              label,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                height: 1.3,
+                                fontWeight: FontWeight.w600,
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                    ),
-                  ),
                 ),
               ),
-          ],
+            ),
+          ),
+        );
+
+        if (stacked) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < entries.length; i++) ...[
+                if (i > 0) const SizedBox(height: 10),
+                buildTile(
+                  entries[i].$1,
+                  entries[i].$2,
+                  entries[i].$3,
+                  entries[i].$4,
+                ),
+              ],
+            ],
+          );
+        }
+
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < entries.length; i++) ...[
+                if (i > 0) const SizedBox(width: 12),
+                Expanded(
+                  child: buildTile(
+                    entries[i].$1,
+                    entries[i].$2,
+                    entries[i].$3,
+                    entries[i].$4,
+                  ),
+                ),
+              ],
+            ],
+          ),
         );
       },
     );

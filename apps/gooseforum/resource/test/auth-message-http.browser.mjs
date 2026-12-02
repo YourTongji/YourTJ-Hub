@@ -42,3 +42,56 @@ for (const lang of ['zh','en','ja','de']) for (const width of [320,1280]) for (c
   }finally{await page.close()}
  })
 }
+
+const recoveryMessages = {
+  zh: '请检查网络连接，然后再次发送重置邮件。',
+  en: 'Check your connection, then try sending the reset email again.',
+  ja: 'ネットワーク接続を確認して、パスワード再設定メールをもう一度送信してください。',
+  de: 'Prüfe deine Internetverbindung und versuche erneut, die E-Mail zum Zurücksetzen des Passworts zu senden.',
+}
+
+for (const [lang, retryHint] of Object.entries(recoveryMessages)) {
+  test(`forgot password can retry a network failure in ${lang}`, async () => {
+    const page = await browser.newPage({ locale: lang })
+    const email = 'reader@example.test'
+    const submissions = []
+    try {
+      await page.route('**/api/**', route => {
+        const path = new URL(route.request().url()).pathname
+        if (path === '/api/auth/passkey/status') {
+          return route.fulfill({ json: { code: 0, result: { enabled: false } } })
+        }
+        if (path !== '/api/forgot-password') return route.abort()
+        submissions.push(route.request().postDataJSON().email)
+        if (submissions.length === 1) return route.abort('internetdisconnected')
+        return route.fulfill({ json: { code: 0, messageCode: 'auth.passwordReset.mailQueued' } })
+      })
+      await page.goto(`${origin}/assets/test/fixtures/browser/tongji-login.html?captcha=off&lang=${lang}`)
+      await page.locator('html[data-ready="true"]').waitFor()
+      const labels = await page.evaluate(async () => {
+        const { i18n } = await import('/assets/src/runtime/i18n.ts')
+        return {
+          forgot: i18n.global.t('auth.forgotPassword'),
+          queued: i18n.global.t('server.auth.passwordReset.mailQueued'),
+        }
+      })
+      await page.getByRole('button', { name: labels.forgot, exact: true }).click()
+      const field = page.locator('form input[type=email]')
+      const submit = page.locator('form button[type=submit]')
+      await field.fill(email)
+      await submit.click()
+      const alert = page.locator('#auth-form-error')
+      await alert.waitFor()
+      assert.equal(await field.inputValue(), email)
+      assert.equal(await submit.isEnabled(), true)
+      assert.deepEqual(submissions, [email])
+      assert.equal(await alert.innerText(), retryHint)
+      await submit.click()
+      await page.getByText(labels.queued, { exact: true }).waitFor()
+      assert.equal(await alert.count(), 0)
+      assert.deepEqual(submissions, [email, email])
+    } finally {
+      await page.close()
+    }
+  })
+}

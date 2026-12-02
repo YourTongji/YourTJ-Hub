@@ -268,6 +268,7 @@
   "profileNoBadges": "No badges",
   "profileEmptyActivity": "No activity yet",
   "profileEmptyTopics": "No topics yet",
+  "profileEmptyReplies": "No replies yet",
   "profileEmptyLikes": "No likes yet",
   "profileEmptyBookmarks": "No bookmarks yet",
   "profileEmptyFollowing": "Not following anyone",
@@ -2425,6 +2426,29 @@
   "unreadStyleHint": "Turn off to show dots. This setting syncs between Web and App for this account without marking anything read or changing push delivery.",
   "unreadStyleSaving": "Saving indicator style…",
   "previewBuildPending": "A newer dev build is in progress. This is still the latest available build for this platform.",
-"unreadBadgeCategoriesTitle": "Categories included in badges",
-"unreadBadgeCategoriesHint": "Only selected categories count toward notification badges. Replies containing a direct @ mention count as Mentions. This does not mark notifications read or change push or private message badges."
+  "unreadBadgeCategoriesTitle": "Categories included in badges",
+  "unreadBadgeCategoriesHint": "Only selected categories count toward notification badges. Replies containing a direct @ mention count as Mentions. This does not mark notifications read or change push or private message badges.",
+  "settingsCommentView": "Comment view",
+  "settingsCommentViewTreeDesc": "Group replies under each comment",
+  "settingsCommentViewFlatDesc": "List replies chronologically with quoted parents",
+  "commentViewTree": "Tree",
+  "commentViewFlat": "Flat",
+  "commentAuthorOp": "OP",
+  "commentTreeReplyTo": "Reply {name}",
+  "@commentTreeReplyTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "commentTreeExpandReplies": "{count, plural, =1{Expand 1 reply} other{Expand {count} replies}}",
+  "@commentTreeExpandReplies": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commentTreeCollapseReplies": "Collapse"
 }

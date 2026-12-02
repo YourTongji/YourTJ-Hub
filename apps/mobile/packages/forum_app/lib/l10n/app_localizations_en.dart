@@ -536,6 +536,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileEmptyTopics => 'No topics yet';
 
   @override
+  String get profileEmptyReplies => 'No replies yet';
+
+  @override
   String get profileEmptyLikes => 'No likes yet';
 
   @override
@@ -4834,4 +4837,42 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get unreadBadgeCategoriesHint =>
       'Only selected categories count toward notification badges. Replies containing a direct @ mention count as Mentions. This does not mark notifications read or change push or private message badges.';
+
+  @override
+  String get settingsCommentView => 'Comment view';
+
+  @override
+  String get settingsCommentViewTreeDesc => 'Group replies under each comment';
+
+  @override
+  String get settingsCommentViewFlatDesc =>
+      'List replies chronologically with quoted parents';
+
+  @override
+  String get commentViewTree => 'Tree';
+
+  @override
+  String get commentViewFlat => 'Flat';
+
+  @override
+  String get commentAuthorOp => 'OP';
+
+  @override
+  String commentTreeReplyTo(String name) {
+    return 'Reply $name';
+  }
+
+  @override
+  String commentTreeExpandReplies(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Expand $count replies',
+      one: 'Expand 1 reply',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get commentTreeCollapseReplies => 'Collapse';
 }
