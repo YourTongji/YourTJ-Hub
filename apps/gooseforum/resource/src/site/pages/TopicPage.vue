@@ -4,7 +4,7 @@ import { authorURL } from '@/runtime/anonymous-identity'
 import { useContentUpdates } from '@/runtime/content-updates'
 import AgentReplySetting from '@/site/components/AgentReplySetting.vue'
 import PersonaTag from '@/site/components/PersonaTag.vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { userDisplayName } from '@/runtime/private-notes'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { BookOpen, Clock, Eye, FileText, Heart, HelpCircle, MessageSquare, Sparkles } from '@lucide/vue'
@@ -23,14 +23,12 @@ const page = defineProps<{
 }>()
 
 const view = ref(page.props)
+const route = useRoute()
 const router = useRouter()
 const postStreamRef = ref<InstanceType<typeof PostStream> | null>(null)
-watch(() => page.props, async next => {
-  view.value = next
-  // A fragment-only navigation reuses this topic page. Its server payload has no fragment.
-  await nextTick()
-  await postStreamRef.value?.syncPostHash()
-})
+watch(() => page.props, next => { view.value = next })
+// Only an actual fragment navigation should restore a legacy floor.
+watch(() => route?.hash, () => { void postStreamRef.value?.syncPostHash() }, { flush: 'post' })
 let refreshingContent = false
 useContentUpdates(async () => {
   if (refreshingContent) return

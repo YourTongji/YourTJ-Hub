@@ -16,7 +16,8 @@ function postWindow(first) {
   const posts = Array.from({ length: 20 }, (_, i) => {
     const postNo = first + i
     const content = 'Synthetic floor ' + postNo
-    const link = postNo === 2 ? `<a href="${legacy}">See earlier discussion</a> <a href="${topic}#post-7009">See floor nine</a>` : ''
+    const link = postNo === 2 ? `<a href="${legacy}">See earlier discussion</a> <a href="${topic}#post-7009">See floor nine</a>`
+      : postNo === 42 ? `<a href="${modern}#post-7009">See floor nine</a>` : ''
     return { id: 7000 + postNo, topicId: 42, postNo, author, createdAt, processStatus: 0,
       content, renderedContent: `<p>${content}</p>${link}` }
   })
@@ -51,7 +52,7 @@ before(async () => {
 })
 after(async () => { await browser?.close(); await server?.close() })
 
-async function openTopic(t, url, holdLookup) {
+async function openTopic(t, url, holdLookup, holdEarlier) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' })
   t.after(() => page.close())
   const lookups = []
@@ -72,6 +73,13 @@ async function openTopic(t, url, holdLookup) {
       if (query.get('anchorPostId') === '7042' && query.get('topicId') === '42') {
         await holdLookup
         return route.fulfill({ json: { code: 0, result: postWindow(42) } })
+      }
+      if (query.get('anchorPostId') === '7009') {
+        return route.fulfill({ json: { code: 0, result: postWindow(1) } })
+      }
+      if (holdEarlier && query.get('beforePostNo') === '42') {
+        await holdEarlier
+        return route.fulfill({ json: { code: 0, result: postWindow(22) } })
       }
     }
     if (url.pathname.startsWith('/assets/')) return route.continue()
@@ -130,5 +138,24 @@ test('a late ID lookup keeps the more recently selected floor', async t => {
     await finished
     await expectReadingFloor(t, page, 9)
     assert.deepEqual(lookups, ['7042'])
+  } finally { held.resolve() }
+})
+
+test('a late earlier page cannot mutate the newly anchored window', async t => {
+  const held = Promise.withResolvers()
+  const { page } = await openTopic(t, modern, undefined, held.promise)
+  const isEarlier = request => new URL(request.url()).searchParams.get('beforePostNo') === '42'
+  try {
+    await expectReadingFloor(t, page, 42)
+    const started = page.waitForRequest(isEarlier)
+    await page.getByRole('button', { name: /加载更早|load earlier/i }).click()
+    await started
+    await page.getByRole('link', { name: 'See floor nine' }).click()
+    await expectReadingFloor(t, page, 9)
+    const finished = page.waitForEvent('requestfinished', isEarlier)
+    held.resolve()
+    await finished
+    await expectReadingFloor(t, page, 9)
+    assert.equal(await page.locator('#post-7031').count(), 0)
   } finally { held.resolve() }
 })

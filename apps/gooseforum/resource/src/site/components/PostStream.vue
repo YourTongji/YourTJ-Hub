@@ -388,7 +388,12 @@ const postNavigationTargetTop = 160
 // 树状视图折叠态：仅会话内有效，切换话题时重置（不持久化，默认全展开）。
 const collapsedIds = ref(new Set<number>())
 
-let cancelPostHashLookup: (() => void) | undefined
+let postWindowGeneration = 0
+function finishPostWindow(generation: number) {
+  if (generation !== postWindowGeneration) return
+  loadingPostWindow.value = false
+  loadingPostDirection.value = null
+}
 let contentRefreshSequence = 0
 onBeforeUnmount(() => { contentRefreshSequence += 1 })
 
@@ -502,7 +507,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
-  cancelPostHashLookup?.()
+  postWindowGeneration++
   snapshotReplyDraft()
   window.removeEventListener('pagehide', snapshotReplyDraft)
   postLoadObserver?.disconnect()
@@ -557,6 +562,7 @@ async function loadMoreRepliesManually() {
 async function loadFirstWindow() {
   if (loadingPostWindow.value) return
 
+  const generation = ++postWindowGeneration
   loadingPostWindow.value = true
   loadingPostDirection.value = 'after'
   postWindowError.value = ''
@@ -565,8 +571,10 @@ async function loadFirstWindow() {
       topicId: props.topicId,
       limit: 20,
     })
+    if (generation !== postWindowGeneration) return
     applyPostWindowPayload(payload, 'replace')
     await nextTick()
+    if (generation !== postWindowGeneration) return
     collectPostElements()
     if (!payload.hasAfter) {
       disablePostAutoLoadAfter()
@@ -576,10 +584,11 @@ async function loadFirstWindow() {
     }
     scheduleActivePostFromScroll()
   } catch (error) {
-    postWindowError.value = error instanceof Error ? error.message : t('api.repliesLoadFailed')
+    if (generation === postWindowGeneration) {
+      postWindowError.value = error instanceof Error ? error.message : t('api.repliesLoadFailed')
+    }
   } finally {
-    loadingPostWindow.value = false
-    loadingPostDirection.value = null
+    finishPostWindow(generation)
   }
 }
 
@@ -721,6 +730,7 @@ function measurePostViewportProgress() {
 }
 
 function resetPostsFromProps() {
+  finishPostWindow(++postWindowGeneration)
   posts.value = [...initialPosts]
   postPageStarts.value = initialPosts[0]?.postNo ? [initialPosts[0].postNo] : []
   replyTargets.value = [...(initialPostStream.replyTargets || [])]
@@ -823,19 +833,15 @@ async function syncInitialPostTarget() {
 }
 
 async function syncPostHash() {
-  cancelPostHashLookup?.()
+  const generation = ++postWindowGeneration
+  finishPostWindow(generation)
+  navigationPhase.value = 'idle'
+  navigationTargetPostNo.value = 0
+  navigationTargetPostId.value = 0
   const postId = findPostHashId()
   if (!postId) return
 
   if (!posts.value.some((post) => post.id === postId)) {
-    let superseded = false
-    cancelPostHashLookup = () => {
-      superseded = true
-      cancelPostHashLookup = undefined
-      loadingPostWindow.value = false
-      loadingPostDirection.value = null
-      navigationPhase.value = 'idle'
-    }
     navigationPhase.value = 'loading'
     loadingPostWindow.value = true
     loadingPostDirection.value = 'anchor'
@@ -846,21 +852,23 @@ async function syncPostHash() {
         anchorPostId: postId,
         limit: 20,
       })
-      if (superseded) return
+      if (generation !== postWindowGeneration) return
       applyPostWindowPayload(payload, 'replace')
       await nextTick()
-      if (superseded) return
+      if (generation !== postWindowGeneration) return
       collectPostElements()
     } catch (error) {
-      if (superseded) return
+      if (generation !== postWindowGeneration) return
       postWindowError.value = error instanceof Error ? error.message : t('api.repliesLoadFailed')
     } finally {
-      if (!superseded) cancelPostHashLookup?.()
+      finishPostWindow(generation)
+      if (generation === postWindowGeneration) navigationPhase.value = 'idle'
     }
   }
 
   highlightPost(postId)
   await nextTick()
+  if (generation !== postWindowGeneration) return
   const element = document.getElementById(`post-${postId}`)
   if (element) {
     navigationTargetPostId.value = postId
@@ -1118,26 +1126,12 @@ function firstVisiblePostElement() {
   return postElements[0] || null
 }
 
-async function keepScrollPositionWhilePrepending<T>(operation: () => Promise<T>) {
-  const anchor = firstVisiblePostElement()
-  const beforeTop = anchor?.getBoundingClientRect().top ?? 0
-  const result = await operation()
-  await nextTick()
-  collectPostElements()
-  // Loading its parent can remount a tree root as a nested reply.
-  const renderedAnchor = anchor && document.getElementById(anchor.id)
-  if (renderedAnchor) {
-    const afterTop = renderedAnchor.getBoundingClientRect().top
-    window.scrollBy({ top: afterTop - beforeTop, behavior: 'auto' })
-  }
-  return result
-}
-
 async function loadPostWindow(direction: 'before' | 'after') {
   if (loadingPostWindow.value) return
   if (direction === 'after' && (!postHasAfter.value || !postAutoLoadAfter.value)) return
   if (direction === 'before' && !postHasBefore.value) return
 
+  const generation = ++postWindowGeneration
   loadingPostWindow.value = true
   loadingPostDirection.value = direction
   const windowError = direction === 'before' ? earlierPostWindowError : postWindowError
@@ -1146,23 +1140,33 @@ async function loadPostWindow(direction: 'before' | 'after') {
     if (direction === 'before') {
       // An explicit page load takes over the viewport from a settling deep link.
       navigationTargetPostId.value = 0
-      await keepScrollPositionWhilePrepending(async () => {
-        const payload = await getPostWindow({
-          topicId: props.topicId,
-          beforePostNo: postBeforePostNo.value,
-          limit: 20,
-        })
-        applyPostWindowPayload(payload, 'prepend')
-        return payload
+      const anchor = firstVisiblePostElement()
+      const beforeTop = anchor?.getBoundingClientRect().top ?? 0
+      const payload = await getPostWindow({
+        topicId: props.topicId,
+        beforePostNo: postBeforePostNo.value,
+        limit: 20,
       })
+      if (generation !== postWindowGeneration) return
+      applyPostWindowPayload(payload, 'prepend')
+      await nextTick()
+      if (generation !== postWindowGeneration) return
+      collectPostElements()
+      // Loading its parent can remount a tree root as a nested reply.
+      const renderedAnchor = anchor && document.getElementById(anchor.id)
+      if (renderedAnchor) {
+        window.scrollBy({ top: renderedAnchor.getBoundingClientRect().top - beforeTop, behavior: 'auto' })
+      }
     } else {
       const payload = await getPostWindow({
         topicId: props.topicId,
         afterPostNo: postAfterPostNo.value,
         limit: 20,
       })
+      if (generation !== postWindowGeneration) return
       applyPostWindowPayload(payload, 'append')
       await nextTick()
+      if (generation !== postWindowGeneration) return
       collectPostElements()
       if (!payload.hasAfter) {
         disablePostAutoLoadAfter()
@@ -1173,10 +1177,11 @@ async function loadPostWindow(direction: 'before' | 'after') {
     }
     scheduleActivePostFromScroll()
   } catch (error) {
-    windowError.value = error instanceof Error ? error.message : t('api.repliesLoadFailed')
+    if (generation === postWindowGeneration) {
+      windowError.value = error instanceof Error ? error.message : t('api.repliesLoadFailed')
+    }
   } finally {
-    loadingPostWindow.value = false
-    loadingPostDirection.value = null
+    finishPostWindow(generation)
   }
 }
 
@@ -1188,6 +1193,7 @@ async function jumpToPostNo(postNo: number) {
     return
   }
 
+  const generation = ++postWindowGeneration
   disablePostAutoLoadAfter()
   navigationPhase.value = 'loading'
   navigationTargetPostNo.value = target
@@ -1199,6 +1205,7 @@ async function jumpToPostNo(postNo: number) {
     activePostNo.value = loaded.postNo
     syncProgressForPostNo(loaded.postNo)
     const element = await findPostElementAfterLayout(loaded.id)
+    if (generation !== postWindowGeneration) return
     if (element) {
       navigationTargetPostId.value = loaded.id
       scrollPostIntoComfortView(element)
@@ -1216,14 +1223,17 @@ async function jumpToPostNo(postNo: number) {
       anchorPostNo: target,
       limit: 20,
     })
+    if (generation !== postWindowGeneration) return
     applyPostWindowPayload(payload, 'replace')
     await nextTick()
+    if (generation !== postWindowGeneration) return
     collectPostElements()
     const closest = findClosestLoadedPost(target)
     if (closest) {
       activePostNo.value = closest.postNo
       syncProgressForPostNo(closest.postNo)
       const element = await findPostElementAfterLayout(closest.id)
+      if (generation !== postWindowGeneration) return
       if (element) {
         navigationTargetPostId.value = closest.id
         scrollPostIntoComfortView(element, 'auto')
@@ -1235,13 +1245,13 @@ async function jumpToPostNo(postNo: number) {
       navigationTargetPostId.value = 0
     }
   } catch (error) {
+    if (generation !== postWindowGeneration) return
     postWindowError.value = error instanceof Error ? error.message : t('api.repliesLoadFailed')
     navigationPhase.value = 'idle'
     navigationTargetPostNo.value = 0
     navigationTargetPostId.value = 0
   } finally {
-    loadingPostWindow.value = false
-    loadingPostDirection.value = null
+    finishPostWindow(generation)
   }
 }
 
