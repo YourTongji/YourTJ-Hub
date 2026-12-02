@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import type { PostPayload, PostWindowPayload, ViewerPayload } from '@gooseforum/client'
+import { useFlashMessages } from '../src/runtime/flash-message'
 import { i18n } from '../src/runtime/i18n'
 import PostStream from '../src/site/components/PostStream.vue'
 
@@ -122,6 +123,9 @@ describe('PostStream 回复后保留已加载分页（issue #717 回归）', () 
   afterEach(() => {
     wrapper?.unmount()
     wrapper = null
+    // Reply success messages outlive PostStream; clear their timers before happy-dom tears down.
+    const flash = useFlashMessages()
+    for (const { id } of flash.messages.value) flash.dismiss(id)
     rectSpy.mockRestore()
     vi.restoreAllMocks()
   })
