@@ -23,6 +23,9 @@
   "notes": {
     "android": "android.zh-CN.md"
   },
-  "serverRequirement": null,
+  "serverRequirement": {
+    "sourceSha": "50ea3fba4c274d3e499ed45c3abedb64efc251b3",
+    "reason": "The dedicated profile Replies list uses the matching public reply stream and activity visibility on the production server."
+  },
   "requiredDisclosures": []
 }

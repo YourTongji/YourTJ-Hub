@@ -4,9 +4,62 @@
   "version": "1.0.24",
   "displayBuild": "202612030005",
   "buildNumber": 133,
-  "highlights": [],
+  "highlights": [
+    {
+      "id": "pr-1735",
+      "title": "默认树状评论",
+      "summary": "回复按对话展开，可在设置中切换为扁平列表。",
+      "kind": "feature",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
+      "id": "pr-1752",
+      "title": "信息流与个人主页",
+      "summary": "首页卡片更紧凑，头像向标题靠拢；个人主页新增带上下文的回复列表。",
+      "kind": "improvement",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
+      "id": "pr-1753",
+      "title": "正文链接样式",
+      "summary": "首页公告、使用条款和隐私正文中的链接用主题色显示，去掉了下划线。",
+      "kind": "improvement",
+      "platforms": [
+        "android"
+      ]
+    },
+    {
+      "id": "pr-1736",
+      "title": "分类切换",
+      "summary": "从站内链接切换分类时会载入目标分类及其帖子。",
+      "kind": "fix",
+      "platforms": [
+        "android"
+      ]
+    }
+  ],
   "breaking": [],
   "requiredActions": [],
-  "evidence": {},
+  "evidence": {
+    "pr-1735": [
+      "d2f75b2f9ec95fa64c89686e",
+      "ed397a75f236211c60262bea"
+    ],
+    "pr-1752": [
+      "bd9ee6880f10496432387479",
+      "5ca72e1896d755c7496531ca"
+    ],
+    "pr-1753": [
+      "19dbc92eb1ddfd670aa19d58",
+      "94507bf82573dae4075d9d56"
+    ],
+    "pr-1736": [
+      "bcf7487e17976eade9cd9e67"
+    ]
+  },
   "testflightNotes": []
 }
