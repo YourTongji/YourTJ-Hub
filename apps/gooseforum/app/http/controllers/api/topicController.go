@@ -1453,7 +1453,7 @@ func RepostTopic(req component.BetterRequest[RepostTopicReq]) component.Response
 	state := topicUserAction.GetByTopicId(req.UserId, topicEntity.Id)
 	// Action=1 requires a publicly readable forum topic; action=2 stays allowed
 	// for users who hold an existing action row even if the topic was hidden/deleted.
-	if !isPublicForumTopicForQuoteOrRepost(&topicEntity) && !(req.Params.Action == 2 && state.Id != 0) {
+	if !isPublicForumTopicForQuoteOrRepost(&topicEntity) && (req.Params.Action != 2 || state.Id == 0) {
 		return component.FailResponseCode(component.MessageTopicNotFound, nil)
 	}
 	targetReposted := req.Params.Action == 1
