@@ -2,12 +2,37 @@ package agentservice
 
 import (
 	"errors"
+	"strconv"
+	"time"
+
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/localcache"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/agents"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/permission"
 	"gorm.io/gorm"
 )
+
+const managementAccessCacheTTL = 30 * time.Second
+
+var managementAccessCache localcache.Cache[bool]
+
+func managementAccessCacheKey(userID uint64) string {
+	return strconv.FormatUint(userID, 10)
+}
+
+// InvalidateManagementAccessCache drops a user's cached agent-management eligibility.
+func InvalidateManagementAccessCache(userID uint64) {
+	if userID == 0 {
+		return
+	}
+	managementAccessCache.Delete(managementAccessCacheKey(userID))
+}
+
+// ClearManagementAccessCache resets all cached agent-management eligibility entries.
+func ClearManagementAccessCache() {
+	managementAccessCache.Clear()
+}
 
 var ErrManagementDenied = errors.New("agent management denied")
 
@@ -36,14 +61,19 @@ func CanManageTx(tx *gorm.DB, userID, agentID uint64) bool {
 }
 
 func CanAccessManagement(userID uint64) bool {
-	tx := db.Connect()
-	user, ok := managementUser(tx, userID)
-	if !ok {
+	if userID == 0 {
 		return false
 	}
-	if user.RoleId == 1 || permission.CheckRoleTx(tx, user.RoleId, permission.Admin) {
-		return true
-	}
-	var count int64
-	return tx.Model(&agents.Entity{}).Where("created_by = ?", userID).Count(&count).Error == nil && count > 0
+	return managementAccessCache.GetOrLoad(managementAccessCacheKey(userID), func() (bool, error) {
+		tx := db.Connect()
+		user, ok := managementUser(tx, userID)
+		if !ok {
+			return false, nil
+		}
+		if user.RoleId == 1 || permission.CheckRoleTx(tx, user.RoleId, permission.Admin) {
+			return true, nil
+		}
+		var count int64
+		return tx.Model(&agents.Entity{}).Where("created_by = ?", userID).Count(&count).Error == nil && count > 0, nil
+	}, managementAccessCacheTTL)
 }
