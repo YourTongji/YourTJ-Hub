@@ -171,6 +171,11 @@ func DeleteTopicAs(topic topics.Entity, operatorID uint64, visibility string, re
 
 	// 删除立即生效：全渠道清除 + 通知预览置空 + 附件转入受限恢复态。
 	clearTopicCaches(topic.Id, topic.CategoryIds...)
+	if topic.QuoteTopicId > 0 {
+		if quoted := topics.Get(topic.QuoteTopicId); quoted.Id > 0 {
+			hotdataserve.InvalidateTopicListCacheForCategories(quoted.CategoryIds...)
+		}
+	}
 	notificationservice.NullifyContentPreviews(topic.Id, 0)
 	fileusageservice.HardenTargetFiles(topicsTarget(topic.Id), time.Now().Add(RecoveryWindow))
 	eventbus.Publish(context.Background(), &eventhandlers.ContentDeletedEvent{
@@ -199,11 +204,22 @@ func DeleteTopicAs(topic topics.Entity, operatorID uint64, visibility string, re
 
 func markTopicDeleted(topicID uint64, visibility string, operatorID uint64, reason string) error {
 	return dbconnect.Connect().Transaction(func(tx *gorm.DB) error {
-		if _, err := topics.GetUnscopedTx(tx, topicID); err != nil {
+		loaded, err := topics.GetUnscopedTx(tx, topicID)
+		if err != nil {
 			return err
 		}
+		wasPublicQuote := loaded.QuoteTopicId > 0 &&
+			loaded.Status == 1 &&
+			loaded.ProcessStatus == topics.ProcessStatusNormal &&
+			loaded.VisibilityStatus == topics.VisibilityActive &&
+			!loaded.DeletedAt.Valid
 		if err := topics.MarkDeletedTx(tx, topicID, visibility, operatorID, reason); err != nil {
 			return err
+		}
+		if wasPublicQuote {
+			if err := topics.DecrementRepostTx(tx, loaded.QuoteTopicId); err != nil {
+				return err
+			}
 		}
 		return agenteventservice.WithdrawContentTx(tx, topicID, 0)
 	})
@@ -401,6 +417,12 @@ func RestoreContent(userID uint64, contentType ContentType, contentID uint64) er
 		if err := topics.Restore(contentID); err != nil {
 			return message.NewMessageError(message.MessageContentRestoreFailed, "恢复话题失败", message.MessageParams{"error": err.Error()})
 		}
+		if topic.QuoteTopicId > 0 && topic.Status == 1 && topic.ProcessStatus == topics.ProcessStatusNormal {
+			topics.IncrementRepost(topic.QuoteTopicId)
+			if quoted := topics.Get(topic.QuoteTopicId); quoted.Id > 0 {
+				hotdataserve.InvalidateTopicListCacheForCategories(quoted.CategoryIds...)
+			}
+		}
 		restoreTopicPosts(topic.Id, userID)
 		restoreWikiTopicPages(topic)
 		fileusageservice.RecoverTargetFiles(topicsTarget(contentID))
@@ -558,6 +580,12 @@ func RestoreTopicAsModerator(moderatorID uint64, topicID uint64) error {
 	}
 	if err := topics.Restore(topicID); err != nil {
 		return message.NewMessageError(message.MessageContentRestoreFailed, "恢复话题失败", message.MessageParams{"error": err.Error()})
+	}
+	if topic.QuoteTopicId > 0 && topic.Status == 1 && topic.ProcessStatus == topics.ProcessStatusNormal {
+		topics.IncrementRepost(topic.QuoteTopicId)
+		if quoted := topics.Get(topic.QuoteTopicId); quoted.Id > 0 {
+			hotdataserve.InvalidateTopicListCacheForCategories(quoted.CategoryIds...)
+		}
 	}
 	restoreModeratorRemovedTopicPosts(topic, moderatorID)
 	restoreWikiTopicPages(topic)

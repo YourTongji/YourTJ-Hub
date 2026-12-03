@@ -1553,6 +1553,10 @@
   },
   {
     "method": "POST",
+    "path": "/api/forum/topics/repost"
+  },
+  {
+    "method": "POST",
     "path": "/api/forum/topics/status"
   },
   {

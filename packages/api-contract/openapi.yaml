@@ -212,6 +212,8 @@ paths:
     $ref: ./paths/forum-topic-interactions.yaml#/deleteTopic
   /api/forum/topics/like:
     $ref: ./paths/forum-topic-interactions.yaml#/likeTopic
+  /api/forum/topics/repost:
+    $ref: ./paths/forum-topic-interactions.yaml#/repostTopic
   /api/forum/topics/bookmark:
     $ref: ./paths/forum-topic-interactions.yaml#/bookmarkTopic
   /api/forum/topics/watch:
@@ -1071,6 +1073,12 @@ components:
       $ref: ./components/schemas.yaml#/WriteTopicResponse
     TopicInteractionRequest:
       $ref: ./components/schemas.yaml#/TopicInteractionRequest
+    RepostTopicResult:
+      $ref: ./components/schemas.yaml#/RepostTopicResult
+    RepostTopicSuccess:
+      $ref: ./components/schemas.yaml#/RepostTopicSuccess
+    RepostTopicResponse:
+      $ref: ./components/schemas.yaml#/RepostTopicResponse
     PostInteractionRequest:
       $ref: ./components/schemas.yaml#/PostInteractionRequest
     InteractionSuccess:
@@ -2179,8 +2187,12 @@ components:
       $ref: ./components/schemas.yaml#/ReportHandlerPayload
     TopicCategoryPayload:
       $ref: ./components/schemas.yaml#/TopicCategoryPayload
+    QuotedTopicPayload:
+      $ref: ./components/schemas.yaml#/QuotedTopicPayload
     TopicPayload:
       $ref: ./components/schemas.yaml#/TopicPayload
+    UserRepostPayload:
+      $ref: ./components/schemas.yaml#/UserRepostPayload
     ImageMetadata:
       $ref: ./components/schemas.yaml#/ImageMetadata
     ImageVariant:

@@ -325,6 +325,18 @@ type AnnouncementItemPayload struct {
 	HTML  string `json:"html"`
 }
 
+type QuotedTopicPayload struct {
+	ID          uint64              `json:"id"`
+	Title       string              `json:"title,omitempty"`
+	Description string              `json:"description,omitempty"`
+	URL         string              `json:"url,omitempty"`
+	Author      *TopicAuthorPayload `json:"author,omitempty"`
+	Images      []string            `json:"images,omitempty"`
+	CreatedAt   string              `json:"createdAt,omitempty"`
+	ContentType int8                `json:"contentType,omitempty"`
+	Unavailable bool                `json:"unavailable,omitempty"`
+}
+
 type TopicPayload struct {
 	FeedTrace      string                   `json:"feedTrace,omitempty"`
 	FeedPosition   *int                     `json:"feedPosition,omitempty"`
@@ -344,13 +356,16 @@ type TopicPayload struct {
 	ReplyCount     uint64                   `json:"replyCount"`
 	ViewCount      uint64                   `json:"viewCount"`
 	LikeCount      uint64                   `json:"likeCount"`
+	RepostCount    uint64                   `json:"repostCount"`
 	ActivityText   string                   `json:"activityText"`
 	LastUpdateTime string                   `json:"lastUpdateTime"`
 	Unseen         bool                     `json:"unseen,omitempty"`
 	ContentType    int8                     `json:"contentType"`
 	// Nil means personal state is unavailable, never an assumed false value.
-	Liked      *bool `json:"liked,omitempty"`
-	Bookmarked *bool `json:"bookmarked,omitempty"`
+	Liked       *bool               `json:"liked,omitempty"`
+	Bookmarked  *bool               `json:"bookmarked,omitempty"`
+	Reposted    *bool               `json:"reposted,omitempty"`
+	QuotedTopic *QuotedTopicPayload `json:"quotedTopic,omitempty"`
 }
 
 type TopicAuthorPayload struct {
@@ -398,9 +413,12 @@ type TopicDetailPayload struct {
 	MaxPostNo            uint64                 `json:"maxPostNo"`
 	ViewCount            uint64                 `json:"viewCount"`
 	LikeCount            uint64                 `json:"likeCount"`
+	RepostCount          uint64                 `json:"repostCount"`
 	IsLiked              bool                   `json:"isLiked"`
 	IsBookmarked         bool                   `json:"isBookmarked"`
 	IsWatched            bool                   `json:"isWatched"`
+	IsReposted           bool                   `json:"isReposted"`
+	QuotedTopic          *QuotedTopicPayload    `json:"quotedTopic,omitempty"`
 	CreatedAt            string                 `json:"createdAt"`
 	UpdatedAt            string                 `json:"updatedAt"`
 	ContentType          int8                   `json:"contentType"`
@@ -493,6 +511,7 @@ type UserProfileProps struct {
 	Pagination     PaginationPayload        `json:"pagination"`
 	Badges         []badgeservice.UserBadge `json:"badges"`
 	Topics         []TopicPayload           `json:"topics"`
+	Reposts        []UserRepostPayload      `json:"reposts"`
 	Activities     []UserActivityPayload    `json:"activities"`
 	Replies        []UserReplyPayload       `json:"replies"`
 	Likes          []UserLikePayload        `json:"likes"`
@@ -571,6 +590,12 @@ type UserLikePayload struct {
 	Title        string              `json:"title"`
 	URL          string              `json:"url"`
 	LikedAt      string              `json:"likedAt"`
+}
+
+type UserRepostPayload struct {
+	ID         uint64       `json:"id"`
+	Topic      TopicPayload `json:"topic"`
+	RepostedAt string       `json:"repostedAt"`
 }
 
 type UserBookmarkPayload struct {
@@ -740,10 +765,11 @@ type SettingsStatsPayload struct {
 }
 
 type PublishPageProps struct {
-	TopicID    uint64                   `json:"topicId"`
-	IsEditing  bool                     `json:"isEditing"`
-	Categories []PublishCategoryPayload `json:"categories"`
-	Topic      PublishTopicPayload      `json:"topic"`
+	TopicID     uint64                   `json:"topicId"`
+	IsEditing   bool                     `json:"isEditing"`
+	Categories  []PublishCategoryPayload `json:"categories"`
+	Topic       PublishTopicPayload      `json:"topic"`
+	QuotedTopic *QuotedTopicPayload      `json:"quotedTopic,omitempty"`
 }
 
 type PublishCategoryPayload struct {
@@ -767,6 +793,7 @@ type PublishTopicPayload struct {
 	CategoryIDs          []uint64 `json:"categoryIds"`
 	TopicStatus          int8     `json:"topicStatus"`
 	ContentType          int8     `json:"contentType"`
+	QuoteTopicId         uint64   `json:"quoteTopicId,omitempty"`
 }
 
 type SearchPageProps struct {
@@ -1081,8 +1108,8 @@ func buildTrackedTopicPayloadsContext(ctx context.Context, userID uint64, topics
 	} else {
 		for i := range payloads {
 			state := states[payloads[i].ID]
-			liked, bookmarked := state.LikedAt != nil, state.BookmarkedAt != nil
-			payloads[i].Liked, payloads[i].Bookmarked = &liked, &bookmarked
+			liked, bookmarked, reposted := state.LikedAt != nil, state.BookmarkedAt != nil, state.RepostedAt != nil
+			payloads[i].Liked, payloads[i].Bookmarked, payloads[i].Reposted = &liked, &bookmarked, &reposted
 		}
 	}
 	activities := make([]topicunseenservice.TopicActivity, 0, len(topics))
@@ -1192,12 +1219,16 @@ func buildTopicPayloadsContext(ctx context.Context, topics []*vo.TopicsSimpleVo)
 	res := make([]TopicPayload, 0, len(topics))
 	imageNames := make([]string, 0, len(topics)*2)
 	topicIDs := make([]uint64, 0, len(topics))
+	quoteIDs := make([]uint64, 0)
 	uids := make([]string, 0, len(topics))
 	for _, topic := range topics {
 		if topic == nil {
 			continue
 		}
 		topicIDs = append(topicIDs, topic.Id)
+		if topic.QuoteTopicId > 0 {
+			quoteIDs = append(quoteIDs, topic.QuoteTopicId)
+		}
 		if topic.PersonaUID != "" {
 			uids = append(uids, topic.PersonaUID)
 		}
@@ -1209,6 +1240,7 @@ func buildTopicPayloadsContext(ctx context.Context, topics []*vo.TopicsSimpleVo)
 			imageNames = append(imageNames, fileusageservice.FileNameFromURL(imageURL))
 		}
 	}
+	quotedMap := buildQuotedTopicPayloadsContext(ctx, quoteIDs)
 	publicRows, _ := posts.PersonaParticipants(dbconnect.ConnectContext(ctx), topicIDs)
 	for _, p := range publicRows {
 		uids = append(uids, p.PersonaUID)
@@ -1284,6 +1316,8 @@ func buildTopicPayloadsContext(ctx context.Context, topics []*vo.TopicsSimpleVo)
 			ReplyCount:     topic.CommentCount,
 			ViewCount:      topic.ViewCount,
 			LikeCount:      topic.LikeCount,
+			RepostCount:    topic.RepostCount,
+			QuotedTopic:    quotedMap[topic.QuoteTopicId],
 			ActivityText:   topic.LastUpdateTime,
 			LastUpdateTime: topic.LastUpdateTime,
 			ContentType:    topic.ContentType,
@@ -1819,11 +1853,21 @@ func buildTopicDetailPayload(c *gin.Context, topic *topics.Entity, firstPost *po
 	isLiked := false
 	isBookmarked := false
 	isWatched := false
+	isReposted := false
 	if currentUserID > 0 {
 		state := topicUserAction.GetByTopicId(currentUserID, topic.Id)
 		isLiked = state.LikedAt != nil
 		isBookmarked = state.BookmarkedAt != nil
 		isWatched = state.WatchedAt != nil
+		isReposted = state.RepostedAt != nil
+	}
+	var quotedTopic *QuotedTopicPayload
+	if topic.QuoteTopicId > 0 {
+		ctx := context.Background()
+		if c != nil && c.Request != nil {
+			ctx = c.Request.Context()
+		}
+		quotedTopic = buildQuotedTopicPayloadsContext(ctx, []uint64{topic.QuoteTopicId})[topic.QuoteTopicId]
 	}
 
 	createdAt := topic.CreatedAt
@@ -1868,9 +1912,12 @@ func buildTopicDetailPayload(c *gin.Context, topic *topics.Entity, firstPost *po
 		MaxPostNo:    topic.PostSeq,
 		ViewCount:    topic.ViewCount,
 		LikeCount:    topic.LikeCount,
+		RepostCount:  topic.RepostCount,
 		IsLiked:      isLiked,
 		IsBookmarked: isBookmarked,
 		IsWatched:    isWatched,
+		IsReposted:   isReposted,
+		QuotedTopic:  quotedTopic,
 		CreatedAt:    createdAt.Format(time.RFC3339),
 		UpdatedAt:    updatedAt.Format(time.RFC3339),
 		ContentType:  resolveTopicContentType(firstPost.ContentType),
@@ -2174,6 +2221,7 @@ func buildUserProfileProps(c *gin.Context, user users.EntityComplete, section st
 
 	badges := []badgeservice.UserBadge{}
 	topicPayloads := []TopicPayload{}
+	reposts := []UserRepostPayload{}
 	activities := []UserActivityPayload{}
 	replies := []UserReplyPayload{}
 	likes := []UserLikePayload{}
@@ -2208,6 +2256,17 @@ func buildUserProfileProps(c *gin.Context, user users.EntityComplete, section st
 			}
 			topicPayloads = buildTrackedTopicPayloads(currentUserID, topicViews)
 			pagination = buildUserActivityTopicPagination(user.Id, topicPage, hasNext)
+		case userProfileActivityReposts:
+			if !privacy.Visible(profileprivacyservice.SectionTopics) {
+				break
+			}
+			ctx := context.Background()
+			if c != nil && c.Request != nil {
+				ctx = c.Request.Context()
+			}
+			refs, nextCursor := topicUserAction.ListRepostedTopicRefsBefore(user.Id, c.Query("cursor"), userProfileTimelinePageSize)
+			reposts = buildUserReposts(ctx, refs, currentUserID)
+			pagination = buildUserActivityRepostPagination(user.Id, nextCursor)
 		case userProfileActivityReplies:
 			if !privacy.Visible(profileprivacyservice.SectionActivity) {
 				break
@@ -2295,6 +2354,7 @@ func buildUserProfileProps(c *gin.Context, user users.EntityComplete, section st
 		Pagination:     pagination,
 		Badges:         badges,
 		Topics:         topicPayloads,
+		Reposts:        reposts,
 		Activities:     activities,
 		Replies:        replies,
 		Likes:          likes,
@@ -2376,6 +2436,15 @@ func buildUserActivityLikePagination(userID uint64, nextCursor string) Paginatio
 	}
 }
 
+func buildUserActivityRepostPagination(userID uint64, nextCursor string) PaginationPayload {
+	return PaginationPayload{
+		Page:     1,
+		NextPage: 0,
+		HasNext:  nextCursor != "",
+		NextURL:  buildUserActivityRepostCursorURL(userID, nextCursor),
+	}
+}
+
 func buildUserActivityTimelinePagination(userID uint64, activities []*userActivities.Entity, hasNext bool) PaginationPayload {
 	nextCursor := uint64(0)
 	if hasNext && len(activities) > 0 {
@@ -2425,6 +2494,13 @@ func buildUserActivityLikeCursorURL(userID uint64, cursor string) string {
 		return ""
 	}
 	return fmt.Sprintf("/u/%d/%s/%s?cursor=%s", userID, userProfileSectionActivity, userProfileActivityLikes, url.QueryEscape(cursor))
+}
+
+func buildUserActivityRepostCursorURL(userID uint64, cursor string) string {
+	if cursor == "" {
+		return ""
+	}
+	return fmt.Sprintf("/u/%d/%s/%s?cursor=%s", userID, userProfileSectionActivity, userProfileActivityReposts, url.QueryEscape(cursor))
 }
 
 // buildUserBookmarkCursorURL 一级收藏页的下一页链接
@@ -2478,6 +2554,7 @@ func buildUserProfileActivityTabs(userID uint64, section string, active string) 
 	return []TabPayload{
 		{Key: userProfileActivityTimeline, URL: baseURL, Active: active == userProfileActivityTimeline},
 		{Key: userProfileActivityTopics, URL: baseURL + "/" + userProfileActivityTopics, Active: active == userProfileActivityTopics},
+		{Key: userProfileActivityReposts, URL: baseURL + "/" + userProfileActivityReposts, Active: active == userProfileActivityReposts},
 		{Key: userProfileActivityLikes, URL: baseURL + "/" + userProfileActivityLikes, Active: active == userProfileActivityLikes},
 	}
 }
@@ -2509,6 +2586,138 @@ func publicPreviewPost(post *posts.Entity) bool {
 	// User-deleted replies with children remain as unscoped tombstones, including
 	// their original body; process_status alone does not make that body public.
 	return post != nil && post.ProcessStatus == posts.ProcessStatusNormal && post.VisibilityStatus == posts.VisibilityActive && !post.DeletedAt.Valid
+}
+
+// buildQuotedTopicPayloadsContext batch-hydrates embedded quoted topic cards at
+// depth=1. Anonymous authors are projected via personaAuthorPayload (never
+// leaking real user IDs); missing/hidden/deleted/non-forum targets degrade to a
+// safe unavailable tombstone with zero content fields.
+func buildQuotedTopicPayloadsContext(ctx context.Context, quoteIDs []uint64) map[uint64]*QuotedTopicPayload {
+	uniqueIDs := make([]uint64, 0, len(quoteIDs))
+	seen := make(map[uint64]struct{}, len(quoteIDs))
+	for _, id := range quoteIDs {
+		if id == 0 {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		uniqueIDs = append(uniqueIDs, id)
+	}
+	if len(uniqueIDs) == 0 {
+		return nil
+	}
+
+	visibleTopics := publicPreviewTopics(uniqueIDs)
+	firstPostIDs := make([]uint64, 0, len(visibleTopics))
+	userIDs := make([]uint64, 0, len(visibleTopics))
+	personaUIDs := make([]string, 0)
+	for _, quoted := range visibleTopics {
+		if quoted == nil || quoted.TopicType != topics.TopicTypeForum {
+			continue
+		}
+		if quoted.FirstPostId > 0 {
+			firstPostIDs = append(firstPostIDs, quoted.FirstPostId)
+		}
+		if quoted.PersonaUID != "" {
+			personaUIDs = append(personaUIDs, quoted.PersonaUID)
+		} else if quoted.UserId > 0 {
+			userIDs = append(userIDs, quoted.UserId)
+		}
+	}
+
+	firstPostMap := posts.GetMapByIdsContext(ctx, firstPostIDs)
+	userMap := users.GetMapByIdsContext(ctx, userIDs)
+	personaMap := anonymousidentityservice.LookupContext(ctx, personaUIDs)
+	wornBadges := badgeservice.GetWornBadges(selectedWornBadges(userMap))
+	decorations := decorationservice.EffectiveBatch(ctx, userIDs)
+
+	out := make(map[uint64]*QuotedTopicPayload, len(uniqueIDs))
+	for _, qid := range uniqueIDs {
+		quoted, ok := visibleTopics[qid]
+		if !ok || quoted == nil || quoted.TopicType != topics.TopicTypeForum {
+			out[qid] = &QuotedTopicPayload{
+				ID:          qid,
+				Unavailable: true,
+			}
+			continue
+		}
+		var author TopicAuthorPayload
+		if quoted.PersonaUID != "" {
+			author = personaAuthorPayload(quoted.PersonaUID, personaMap[quoted.PersonaUID])
+		} else {
+			author = userPayloadWithWornBadge(quoted.UserId, userMap, wornBadges[quoted.UserId])
+			applyAuthorDecoration(&author, decorations[quoted.UserId])
+		}
+		contentType := posts.ContentTypeArticle
+		if fp := firstPostMap[quoted.FirstPostId]; fp != nil && fp.ContentType != posts.ContentTypeRegular {
+			contentType = fp.ContentType
+		}
+		gallery := quoted.PublicGallery()
+		if len(gallery) > 3 {
+			gallery = gallery[:3]
+		}
+		out[qid] = &QuotedTopicPayload{
+			ID:          quoted.Id,
+			Title:       quoted.Title,
+			Description: quoted.Excerpt,
+			URL:         urlconfig.PostDetail(quoted.Id),
+			Author:      &author,
+			Images:      gallery,
+			CreatedAt:   quoted.CreatedAt.Format(time.RFC3339),
+			ContentType: contentType,
+		}
+	}
+	return out
+}
+
+func buildUserReposts(ctx context.Context, refs []topicUserAction.RepostedTopicRef, viewerID uint64) []UserRepostPayload {
+	res := make([]UserRepostPayload, 0, len(refs))
+	if len(refs) == 0 {
+		return res
+	}
+	ids := make([]uint64, 0, len(refs))
+	for _, ref := range refs {
+		if ref.TopicID > 0 {
+			ids = append(ids, ref.TopicID)
+		}
+	}
+	topicMap := publicPreviewTopics(ids)
+	orderedTopics := make([]*topics.Entity, 0, len(refs))
+	seenTopic := make(map[uint64]struct{}, len(refs))
+	for _, ref := range refs {
+		topic := topicMap[ref.TopicID]
+		if topic == nil || topic.TopicType != topics.TopicTypeForum {
+			continue
+		}
+		if _, ok := seenTopic[topic.Id]; ok {
+			continue
+		}
+		seenTopic[topic.Id] = struct{}{}
+		orderedTopics = append(orderedTopics, topic)
+	}
+	if len(orderedTopics) == 0 {
+		return res
+	}
+	topicViews := transform.Topics2VoContext(ctx, orderedTopics, hotdataserve.CategoryMap())
+	payloads := buildTrackedTopicPayloadsContext(ctx, viewerID, topicViews)
+	byTopicID := make(map[uint64]TopicPayload, len(payloads))
+	for _, p := range payloads {
+		byTopicID[p.ID] = p
+	}
+	for _, ref := range refs {
+		tp, ok := byTopicID[ref.TopicID]
+		if !ok {
+			continue
+		}
+		res = append(res, UserRepostPayload{
+			ID:         ref.ID,
+			Topic:      tp,
+			RepostedAt: ref.RepostedAt.Format(time.RFC3339),
+		})
+	}
+	return res
 }
 
 func buildUserLikes(refs []topicUserAction.LikedTopicRef) []UserLikePayload {
@@ -3586,6 +3795,10 @@ func settingsTabs() []TabPayload {
 }
 
 func buildPublishPageProps(c *gin.Context, topicID uint64) (PublishPageProps, error) {
+	ctx := context.Background()
+	if c != nil && c.Request != nil {
+		ctx = c.Request.Context()
+	}
 	props := PublishPageProps{
 		TopicID:    topicID,
 		IsEditing:  topicID > 0,
@@ -3598,6 +3811,15 @@ func buildPublishPageProps(c *gin.Context, topicID uint64) (PublishPageProps, er
 			typeParam = c.Query("contentType")
 		}
 		props.Topic.ContentType = parsePublishContentType(typeParam)
+		if quoteTopicID := positiveUint(c.Query("quoteTopicId")); quoteTopicID > 0 {
+			if quoted := buildQuotedTopicPayloadsContext(ctx, []uint64{quoteTopicID})[quoteTopicID]; quoted != nil && !quoted.Unavailable {
+				props.QuotedTopic = quoted
+				props.Topic.QuoteTopicId = quoteTopicID
+				if typeParam == "" {
+					props.Topic.ContentType = posts.ContentTypeThought
+				}
+			}
+		}
 		return props, nil
 	}
 
@@ -3618,12 +3840,16 @@ func buildPublishPageProps(c *gin.Context, topicID uint64) (PublishPageProps, er
 			}
 			return "member"
 		}(),
-		Images:      append([]string{}, topic.ImageUrls...),
-		Title:       topic.Title,
-		Content:     firstPost.Content,
-		CategoryIDs: topic.CategoryIds,
-		TopicStatus: topic.Status,
-		ContentType: firstPost.ContentType,
+		Images:       append([]string{}, topic.ImageUrls...),
+		Title:        topic.Title,
+		Content:      firstPost.Content,
+		CategoryIDs:  topic.CategoryIds,
+		TopicStatus:  topic.Status,
+		ContentType:  firstPost.ContentType,
+		QuoteTopicId: topic.QuoteTopicId,
+	}
+	if topic.QuoteTopicId > 0 {
+		props.QuotedTopic = buildQuotedTopicPayloadsContext(ctx, []uint64{topic.QuoteTopicId})[topic.QuoteTopicId]
 	}
 	return props, nil
 }

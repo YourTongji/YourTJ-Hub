@@ -20,6 +20,8 @@ func TestCopyTableComplete(t *testing.T) {
 		eventNotification.EventTypeFollow,
 		eventNotification.EventTypeBadge,
 		eventNotification.EventTypeLike,
+		eventNotification.EventTypeRepost,
+		eventNotification.EventTypeQuote,
 		eventNotification.EventTypeWikiUpdated,
 		eventNotification.EventTypeSystem,
 		eventNotification.EventTypeReviewPending,

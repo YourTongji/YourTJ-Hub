@@ -3052,6 +3052,220 @@ abstract class _UserConnectionPayload implements UserConnectionPayload {
   get copyWith => throw _privateConstructorUsedError;
 }
 
+UserRepostPayload _$UserRepostPayloadFromJson(Map<String, dynamic> json) {
+  return _UserRepostPayload.fromJson(json);
+}
+
+/// @nodoc
+mixin _$UserRepostPayload {
+  int get id => throw _privateConstructorUsedError;
+  TopicPayload get topic => throw _privateConstructorUsedError;
+  String get repostedAt => throw _privateConstructorUsedError;
+
+  /// Serializes this UserRepostPayload to a JSON map.
+  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+
+  /// Create a copy of UserRepostPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $UserRepostPayloadCopyWith<UserRepostPayload> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $UserRepostPayloadCopyWith<$Res> {
+  factory $UserRepostPayloadCopyWith(
+    UserRepostPayload value,
+    $Res Function(UserRepostPayload) then,
+  ) = _$UserRepostPayloadCopyWithImpl<$Res, UserRepostPayload>;
+  @useResult
+  $Res call({int id, TopicPayload topic, String repostedAt});
+
+  $TopicPayloadCopyWith<$Res> get topic;
+}
+
+/// @nodoc
+class _$UserRepostPayloadCopyWithImpl<$Res, $Val extends UserRepostPayload>
+    implements $UserRepostPayloadCopyWith<$Res> {
+  _$UserRepostPayloadCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of UserRepostPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? id = null,
+    Object? topic = null,
+    Object? repostedAt = null,
+  }) {
+    return _then(
+      _value.copyWith(
+            id: null == id
+                ? _value.id
+                : id // ignore: cast_nullable_to_non_nullable
+                      as int,
+            topic: null == topic
+                ? _value.topic
+                : topic // ignore: cast_nullable_to_non_nullable
+                      as TopicPayload,
+            repostedAt: null == repostedAt
+                ? _value.repostedAt
+                : repostedAt // ignore: cast_nullable_to_non_nullable
+                      as String,
+          )
+          as $Val,
+    );
+  }
+
+  /// Create a copy of UserRepostPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $TopicPayloadCopyWith<$Res> get topic {
+    return $TopicPayloadCopyWith<$Res>(_value.topic, (value) {
+      return _then(_value.copyWith(topic: value) as $Val);
+    });
+  }
+}
+
+/// @nodoc
+abstract class _$$UserRepostPayloadImplCopyWith<$Res>
+    implements $UserRepostPayloadCopyWith<$Res> {
+  factory _$$UserRepostPayloadImplCopyWith(
+    _$UserRepostPayloadImpl value,
+    $Res Function(_$UserRepostPayloadImpl) then,
+  ) = __$$UserRepostPayloadImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({int id, TopicPayload topic, String repostedAt});
+
+  @override
+  $TopicPayloadCopyWith<$Res> get topic;
+}
+
+/// @nodoc
+class __$$UserRepostPayloadImplCopyWithImpl<$Res>
+    extends _$UserRepostPayloadCopyWithImpl<$Res, _$UserRepostPayloadImpl>
+    implements _$$UserRepostPayloadImplCopyWith<$Res> {
+  __$$UserRepostPayloadImplCopyWithImpl(
+    _$UserRepostPayloadImpl _value,
+    $Res Function(_$UserRepostPayloadImpl) _then,
+  ) : super(_value, _then);
+
+  /// Create a copy of UserRepostPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? id = null,
+    Object? topic = null,
+    Object? repostedAt = null,
+  }) {
+    return _then(
+      _$UserRepostPayloadImpl(
+        id: null == id
+            ? _value.id
+            : id // ignore: cast_nullable_to_non_nullable
+                  as int,
+        topic: null == topic
+            ? _value.topic
+            : topic // ignore: cast_nullable_to_non_nullable
+                  as TopicPayload,
+        repostedAt: null == repostedAt
+            ? _value.repostedAt
+            : repostedAt // ignore: cast_nullable_to_non_nullable
+                  as String,
+      ),
+    );
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _$UserRepostPayloadImpl implements _UserRepostPayload {
+  const _$UserRepostPayloadImpl({
+    required this.id,
+    required this.topic,
+    required this.repostedAt,
+  });
+
+  factory _$UserRepostPayloadImpl.fromJson(Map<String, dynamic> json) =>
+      _$$UserRepostPayloadImplFromJson(json);
+
+  @override
+  final int id;
+  @override
+  final TopicPayload topic;
+  @override
+  final String repostedAt;
+
+  @override
+  String toString() {
+    return 'UserRepostPayload(id: $id, topic: $topic, repostedAt: $repostedAt)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$UserRepostPayloadImpl &&
+            (identical(other.id, id) || other.id == id) &&
+            (identical(other.topic, topic) || other.topic == topic) &&
+            (identical(other.repostedAt, repostedAt) ||
+                other.repostedAt == repostedAt));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode => Object.hash(runtimeType, id, topic, repostedAt);
+
+  /// Create a copy of UserRepostPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$UserRepostPayloadImplCopyWith<_$UserRepostPayloadImpl> get copyWith =>
+      __$$UserRepostPayloadImplCopyWithImpl<_$UserRepostPayloadImpl>(
+        this,
+        _$identity,
+      );
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$$UserRepostPayloadImplToJson(this);
+  }
+}
+
+abstract class _UserRepostPayload implements UserRepostPayload {
+  const factory _UserRepostPayload({
+    required final int id,
+    required final TopicPayload topic,
+    required final String repostedAt,
+  }) = _$UserRepostPayloadImpl;
+
+  factory _UserRepostPayload.fromJson(Map<String, dynamic> json) =
+      _$UserRepostPayloadImpl.fromJson;
+
+  @override
+  int get id;
+  @override
+  TopicPayload get topic;
+  @override
+  String get repostedAt;
+
+  /// Create a copy of UserRepostPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$UserRepostPayloadImplCopyWith<_$UserRepostPayloadImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
 UserProfileProps _$UserProfilePropsFromJson(Map<String, dynamic> json) {
   return _UserProfileProps.fromJson(json);
 }
@@ -3071,6 +3285,8 @@ mixin _$UserProfileProps {
   @JsonKey(defaultValue: [])
   List<UserBadgePayload> get badges => throw _privateConstructorUsedError;
   List<TopicPayload> get topics => throw _privateConstructorUsedError;
+  @JsonKey(defaultValue: [])
+  List<UserRepostPayload> get reposts => throw _privateConstructorUsedError;
   List<UserActivityPayload> get activities =>
       throw _privateConstructorUsedError;
   @JsonKey(defaultValue: [])
@@ -3119,6 +3335,7 @@ abstract class $UserProfilePropsCopyWith<$Res> {
     PaginationPayload pagination,
     @JsonKey(defaultValue: []) List<UserBadgePayload> badges,
     List<TopicPayload> topics,
+    @JsonKey(defaultValue: []) List<UserRepostPayload> reposts,
     List<UserActivityPayload> activities,
     @JsonKey(defaultValue: []) List<UserReplyPayload> replies,
     List<UserLikePayload> likes,
@@ -3161,6 +3378,7 @@ class _$UserProfilePropsCopyWithImpl<$Res, $Val extends UserProfileProps>
     Object? pagination = null,
     Object? badges = null,
     Object? topics = null,
+    Object? reposts = null,
     Object? activities = null,
     Object? replies = null,
     Object? likes = null,
@@ -3209,6 +3427,10 @@ class _$UserProfilePropsCopyWithImpl<$Res, $Val extends UserProfileProps>
                 ? _value.topics
                 : topics // ignore: cast_nullable_to_non_nullable
                       as List<TopicPayload>,
+            reposts: null == reposts
+                ? _value.reposts
+                : reposts // ignore: cast_nullable_to_non_nullable
+                      as List<UserRepostPayload>,
             activities: null == activities
                 ? _value.activities
                 : activities // ignore: cast_nullable_to_non_nullable
@@ -3305,6 +3527,7 @@ abstract class _$$UserProfilePropsImplCopyWith<$Res>
     PaginationPayload pagination,
     @JsonKey(defaultValue: []) List<UserBadgePayload> badges,
     List<TopicPayload> topics,
+    @JsonKey(defaultValue: []) List<UserRepostPayload> reposts,
     List<UserActivityPayload> activities,
     @JsonKey(defaultValue: []) List<UserReplyPayload> replies,
     List<UserLikePayload> likes,
@@ -3348,6 +3571,7 @@ class __$$UserProfilePropsImplCopyWithImpl<$Res>
     Object? pagination = null,
     Object? badges = null,
     Object? topics = null,
+    Object? reposts = null,
     Object? activities = null,
     Object? replies = null,
     Object? likes = null,
@@ -3396,6 +3620,10 @@ class __$$UserProfilePropsImplCopyWithImpl<$Res>
             ? _value._topics
             : topics // ignore: cast_nullable_to_non_nullable
                   as List<TopicPayload>,
+        reposts: null == reposts
+            ? _value._reposts
+            : reposts // ignore: cast_nullable_to_non_nullable
+                  as List<UserRepostPayload>,
         activities: null == activities
             ? _value._activities
             : activities // ignore: cast_nullable_to_non_nullable
@@ -3465,6 +3693,7 @@ class _$UserProfilePropsImpl implements _UserProfileProps {
     required this.pagination,
     @JsonKey(defaultValue: []) required final List<UserBadgePayload> badges,
     required final List<TopicPayload> topics,
+    @JsonKey(defaultValue: []) final List<UserRepostPayload> reposts = const [],
     required final List<UserActivityPayload> activities,
     @JsonKey(defaultValue: []) final List<UserReplyPayload> replies = const [],
     required final List<UserLikePayload> likes,
@@ -3482,6 +3711,7 @@ class _$UserProfilePropsImpl implements _UserProfileProps {
        _activityTabs = activityTabs,
        _badges = badges,
        _topics = topics,
+       _reposts = reposts,
        _activities = activities,
        _replies = replies,
        _likes = likes,
@@ -3538,6 +3768,15 @@ class _$UserProfilePropsImpl implements _UserProfileProps {
     if (_topics is EqualUnmodifiableListView) return _topics;
     // ignore: implicit_dynamic_type
     return EqualUnmodifiableListView(_topics);
+  }
+
+  final List<UserRepostPayload> _reposts;
+  @override
+  @JsonKey(defaultValue: [])
+  List<UserRepostPayload> get reposts {
+    if (_reposts is EqualUnmodifiableListView) return _reposts;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_reposts);
   }
 
   final List<UserActivityPayload> _activities;
@@ -3611,7 +3850,7 @@ class _$UserProfilePropsImpl implements _UserProfileProps {
 
   @override
   String toString() {
-    return 'UserProfileProps(user: $user, section: $section, activityTab: $activityTab, tabs: $tabs, activityTabs: $activityTabs, pagination: $pagination, badges: $badges, topics: $topics, activities: $activities, replies: $replies, likes: $likes, bookmarks: $bookmarks, following: $following, followers: $followers, isOwnProfile: $isOwnProfile, canManageAgent: $canManageAgent, canMessage: $canMessage, canFollow: $canFollow, messageUrl: $messageUrl, settingsUrl: $settingsUrl, visibility: $visibility)';
+    return 'UserProfileProps(user: $user, section: $section, activityTab: $activityTab, tabs: $tabs, activityTabs: $activityTabs, pagination: $pagination, badges: $badges, topics: $topics, reposts: $reposts, activities: $activities, replies: $replies, likes: $likes, bookmarks: $bookmarks, following: $following, followers: $followers, isOwnProfile: $isOwnProfile, canManageAgent: $canManageAgent, canMessage: $canMessage, canFollow: $canFollow, messageUrl: $messageUrl, settingsUrl: $settingsUrl, visibility: $visibility)';
   }
 
   @override
@@ -3632,6 +3871,7 @@ class _$UserProfilePropsImpl implements _UserProfileProps {
                 other.pagination == pagination) &&
             const DeepCollectionEquality().equals(other._badges, _badges) &&
             const DeepCollectionEquality().equals(other._topics, _topics) &&
+            const DeepCollectionEquality().equals(other._reposts, _reposts) &&
             const DeepCollectionEquality().equals(
               other._activities,
               _activities,
@@ -3678,6 +3918,7 @@ class _$UserProfilePropsImpl implements _UserProfileProps {
     pagination,
     const DeepCollectionEquality().hash(_badges),
     const DeepCollectionEquality().hash(_topics),
+    const DeepCollectionEquality().hash(_reposts),
     const DeepCollectionEquality().hash(_activities),
     const DeepCollectionEquality().hash(_replies),
     const DeepCollectionEquality().hash(_likes),
@@ -3720,6 +3961,7 @@ abstract class _UserProfileProps implements UserProfileProps {
     required final PaginationPayload pagination,
     @JsonKey(defaultValue: []) required final List<UserBadgePayload> badges,
     required final List<TopicPayload> topics,
+    @JsonKey(defaultValue: []) final List<UserRepostPayload> reposts,
     required final List<UserActivityPayload> activities,
     @JsonKey(defaultValue: []) final List<UserReplyPayload> replies,
     required final List<UserLikePayload> likes,
@@ -3758,6 +4000,9 @@ abstract class _UserProfileProps implements UserProfileProps {
   List<UserBadgePayload> get badges;
   @override
   List<TopicPayload> get topics;
+  @override
+  @JsonKey(defaultValue: [])
+  List<UserRepostPayload> get reposts;
   @override
   List<UserActivityPayload> get activities;
   @override

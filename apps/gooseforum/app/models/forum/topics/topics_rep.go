@@ -636,6 +636,38 @@ func DecrementLike(entity Entity) int64 {
 	return builder().Exec("UPDATE topics SET like_count = like_count - 1 WHERE id = ?", entity.Id).RowsAffected
 }
 
+// IncrementRepost atomically increments a topic's combined repost+quote counter.
+func IncrementRepost(id uint64) int64 {
+	if id == 0 {
+		return 0
+	}
+	return builder().Exec("UPDATE topics SET repost_count = repost_count + 1 WHERE id = ?", id).RowsAffected
+}
+
+// DecrementRepost atomically decrements a topic's repost counter without underflow.
+func DecrementRepost(id uint64) int64 {
+	if id == 0 {
+		return 0
+	}
+	return builder().Exec("UPDATE topics SET repost_count = CASE WHEN repost_count > 0 THEN repost_count - 1 ELSE 0 END WHERE id = ?", id).RowsAffected
+}
+
+// IncrementRepostTx increments repost_count inside a caller-owned transaction.
+func IncrementRepostTx(tx *gorm.DB, id uint64) error {
+	if id == 0 {
+		return nil
+	}
+	return tx.Exec("UPDATE topics SET repost_count = repost_count + 1 WHERE id = ?", id).Error
+}
+
+// DecrementRepostTx decrements repost_count without underflow inside a caller-owned transaction.
+func DecrementRepostTx(tx *gorm.DB, id uint64) error {
+	if id == 0 {
+		return nil
+	}
+	return tx.Exec("UPDATE topics SET repost_count = CASE WHEN repost_count > 0 THEN repost_count - 1 ELSE 0 END WHERE id = ?", id).Error
+}
+
 func IncrementViews(counts map[uint64]uint64) error {
 	for topicID, count := range counts {
 		if topicID == 0 || count == 0 {

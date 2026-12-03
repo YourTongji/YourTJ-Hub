@@ -32,6 +32,8 @@ type Entity struct {
 	ProcessStatus        int8       `gorm:"column:process_status;not null;default:0;index:idx_topics_user_status,priority:3;index:idx_topics_list_default,priority:2;index:idx_topics_list_hot,priority:2;index:idx_topics_list_popular,priority:2;index:idx_topics_list_new,priority:2;" json:"processStatus"`
 	TopicType            int8       `gorm:"column:topic_type;not null;default:0;index:idx_topics_type_status,priority:1;" json:"topicType"`
 	LikeCount            uint64     `gorm:"column:like_count;not null;default:0;" json:"likeCount"`
+	RepostCount          uint64     `gorm:"column:repost_count;not null;default:0;" json:"repostCount"`
+	QuoteTopicId         uint64     `gorm:"column:quote_topic_id;not null;default:0;index:idx_topics_quote_topic;" json:"quoteTopicId,omitempty"`
 	ViewCount            uint64     `gorm:"column:view_count;not null;default:0;index:idx_topics_list_popular,priority:3,sort:desc;" json:"viewCount"`
 	PostCount            uint64     `gorm:"column:post_count;not null;default:0;" json:"postCount"`
 	ReplyCount           uint64     `gorm:"column:reply_count;not null;default:0;index:idx_topics_list_hot,priority:3,sort:desc;" json:"replyCount"`
