@@ -53,7 +53,7 @@ const pinnedLabel = (topic: TopicPayload) =>
         topicRenderableLabel(topic.id, topic.title, topic.description, stickerUrls.value),
         stickerUrls.value,
       )
-watch(() => props.topics.map(topic => topic.description ?? ''), (contents) => {
+watch(() => props.topics.flatMap(topic => [topic.description ?? '', topic.quotedTopic?.description ?? '']), (contents) => {
   void ensureContentStickers(contents)
 }, { immediate: true })
 
@@ -91,7 +91,7 @@ function clearInteractions() {
   interactions.clear()
 }
 watch(() => props.viewerId, clearInteractions, { flush: 'sync' })
-watch(() => props.topics.map(topic => [topic, topic.liked, topic.bookmarked, topic.likeCount]), () => {
+watch(() => props.topics.map(topic => [topic, topic.liked, topic.bookmarked, topic.likeCount, topic.reposted, topic.repostCount]), () => {
   const ids = new Set(props.topics.map(topic => topic.id))
   for (const [id, interaction] of interactions) {
     if (!ids.has(id)) { interaction.dispose(); interactions.delete(id) }
@@ -202,7 +202,7 @@ onBeforeUnmount(clearInteractions)
       v-for="topic in regularTopics"
       :key="topic.id"
       :data-feed-id="feedMode === 'card' ? topic.id : undefined" :data-feed-trace="feedMode === 'card' ? topic.feedTrace : undefined"
-      class="gf-card group relative overflow-hidden [&_a.gf-topic-chip]:pointer-events-auto [&_a.gf-topic-chip]:relative [&_a.gf-topic-chip]:z-10"
+      class="gf-card group relative overflow-hidden [&_a.gf-topic-chip]:pointer-events-auto [&_a.gf-topic-chip]:relative [&_a.gf-topic-chip]:z-10 [&_.gf-quoted-topic-card]:pointer-events-auto [&_.gf-quoted-topic-card]:relative [&_.gf-quoted-topic-card]:z-10"
     >
       <TopicFeedPreview :topic="topic" :show-categories="showCategories" :show-hot="showHot" :show-pinned="showPinned" :sticker-urls="stickerUrls" compact :show-stats="false" class="pointer-events-none" />
       <!-- stretched-link：整卡可点，互动按钮浮于遮罩之上，避免嵌套交互元素 -->

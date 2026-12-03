@@ -17,10 +17,11 @@ import PageHeader from '@/site/components/PageHeader.vue'
 import VditorOfficial from '@/site/components/VditorOfficial.vue'
 import MarkdownImportDialog, { type MarkdownImportPayload } from '@/site/components/MarkdownImportDialog.vue'
 import MentionCandidates from '@/site/components/MentionCandidates.vue'
+import QuotedTopicCard from '@/site/components/QuotedTopicCard.vue'
 import StickerPicker from '@/site/components/StickerPicker.vue'
 import { useMentionAutocomplete } from '@/site/composables/useMentionAutocomplete'
 import { containsSensitiveText } from '@/site/utils/sensitive-highlight'
-import type { LayoutPayload, PublishPageProps } from '@gooseforum/client'
+import type { LayoutPayload, PublishPageProps, QuotedTopicPayload } from '@gooseforum/client'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 
@@ -58,6 +59,20 @@ const submissionImages = computed(() => galleryImages.value.length
   : [])
 const categoryIds = ref<number[]>([...(page.props.topic.categoryIds || [])])
 const currentTopicId = ref(page.props.topicId)
+const quoteTopicId = ref<number>(page.props.topic.quoteTopicId || page.props.quotedTopic?.id || 0)
+const quotedTopic = ref<QuotedTopicPayload | undefined>(page.props.quotedTopic)
+watch(
+  () => [page.props.topic.quoteTopicId, page.props.quotedTopic] as const,
+  ([nextQuoteId, nextQuoted]) => {
+    quoteTopicId.value = nextQuoteId || nextQuoted?.id || 0
+    quotedTopic.value = nextQuoted
+  },
+)
+function detachQuote() {
+  if (page.props.isEditing || currentTopicId.value > 0) return
+  quoteTopicId.value = 0
+  quotedTopic.value = undefined
+}
 const submitting = ref(false)
 const uploading = ref(false)
 const uploadTotal = ref(0)
@@ -244,6 +259,7 @@ function editorSnapshot() {
     content: content.value.trim(),
     images: submissionImages.value,
     categoryIds: [...categoryIds.value].sort((a, b) => a - b),
+    quoteTopicId: quoteTopicId.value,
   })
 }
 
@@ -441,6 +457,7 @@ async function save() {
       captchaId: captchaId.value,
       captchaCode: captchaCode.value,
       contentType: contentType.value,
+      ...(currentTopicId.value === 0 && quoteTopicId.value > 0 ? { quoteTopicId: quoteTopicId.value } : {}),
     })
     clearCaptcha()
     currentTopicId.value = id
@@ -489,6 +506,7 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
       captchaId: captchaId.value,
       captchaCode: captchaCode.value,
       contentType: contentType.value,
+      ...(currentTopicId.value === 0 && quoteTopicId.value > 0 ? { quoteTopicId: quoteTopicId.value } : {}),
     })
     clearCaptcha()
     currentTopicId.value = id
@@ -702,6 +720,16 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
                 @click="galleryImages.splice(index, 1)"
               ><X class="h-4 w-4" /></button>
             </div>
+          </div>
+
+          <div v-if="quotedTopic" class="space-y-1.5" data-test="publish-quoted-topic">
+            <span class="text-xs font-semibold text-base-content/60">{{ t('publish.quotingTopic') }}</span>
+            <QuotedTopicCard
+              :quoted-topic="quotedTopic"
+              :interactive="false"
+              :removable="!props.isEditing && currentTopicId === 0"
+              @remove="detachQuote"
+            />
           </div>
 
           <p v-if="validationError" class="gf-status-message gf-status-message-error">{{ validationError }}</p>

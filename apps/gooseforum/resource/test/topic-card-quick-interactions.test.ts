@@ -12,6 +12,7 @@ import zh from '../src/locales/zh'
 vi.mock('@/runtime/api', () => ({
   likeTopic: vi.fn(),
   bookmarkTopic: vi.fn(),
+  repostTopic: vi.fn(),
   resolveForumStickers: vi.fn(),
 }))
 
@@ -121,7 +122,7 @@ describe('TopicCardActions 卡片快捷互动（issue #380）', () => {
     const view = mountActions(baseTopic())
     await view.find('button[title="点赞"]').trigger('click')
     await view.setProps({ topic: baseTopic({ bookmarked: true, likeCount: 10 }) })
-    expect(view.findAll('button')[1].attributes('aria-pressed')).toBe('true')
+    expect(view.find('button[title="已收藏"]').attributes('aria-pressed')).toBe('true')
     reject(new Error('network failed'))
     await flushPromises()
     expect(view.find('button[title="点赞"]').text()).toBe('10')

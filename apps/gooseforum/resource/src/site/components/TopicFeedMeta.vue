@@ -4,9 +4,10 @@ import UserNickname from '@/site/components/UserNickname.vue'
 import PersonaTag from './PersonaTag.vue'
 import { authorURL } from '@/runtime/anonymous-identity'
 import { userDisplayName } from '@/runtime/private-notes'
-import { BookOpen, Eye, HelpCircle, MessageSquare, Pin, Sparkles } from '@lucide/vue'
+import { BookOpen, Eye, HelpCircle, MessageSquare, Pin, Repeat2, Sparkles } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { formatNumber, timeAgo } from '@/runtime/format'
+import QuotedTopicCard from '@/site/components/QuotedTopicCard.vue'
 import UserAvatar from '@/site/components/UserAvatar.vue'
 import StickerText from '@/site/components/StickerText.vue'
 import { feedReasonKey } from '@/site/utils/feed-reason'
@@ -20,6 +21,7 @@ const props = withDefaults(defineProps<{
   showHot?: boolean
   showPinned?: boolean
   showStats?: boolean
+  showQuote?: boolean
   stickerUrls?: Map<string, string>
 }>(), {
   compact: false,
@@ -27,6 +29,7 @@ const props = withDefaults(defineProps<{
   showHot: true,
   showPinned: true,
   showStats: true,
+  showQuote: true,
   stickerUrls: () => new Map<string, string>(),
 })
 
@@ -128,6 +131,13 @@ const feedReason = (reason?: string | null) => { const key = feedReasonKey(reaso
 
     <slot name="media" />
 
+    <QuotedTopicCard
+      v-if="showQuote && topic.quotedTopic"
+      :quoted-topic="topic.quotedTopic"
+      :sticker-urls="stickerUrls"
+      class="mt-2.5"
+    />
+
     <div v-if="showStats" class="mt-3 flex items-center gap-1 border-t border-line/70 pt-2.5 text-xs text-base-content/55">
       <span
         class="inline-flex h-7 items-center gap-1.5 rounded-md px-2"
@@ -135,6 +145,13 @@ const feedReason = (reason?: string | null) => { const key = feedReasonKey(reaso
       >
         <MessageSquare class="h-4 w-4" />
         <span class="tabular-nums">{{ formatNumber(topic.replyCount) }}</span>
+      </span>
+      <span
+        class="inline-flex h-7 items-center gap-1.5 rounded-md px-2"
+        :title="t('topic.repost') + ': ' + formatNumber(topic.repostCount ?? 0)"
+      >
+        <Repeat2 class="h-4 w-4" />
+        <span class="tabular-nums">{{ formatNumber(topic.repostCount ?? 0) }}</span>
       </span>
       <span class="inline-flex h-7 items-center gap-1.5 rounded-md px-2" :title="t('topicList.columns.views')">
         <Eye class="h-4 w-4" />

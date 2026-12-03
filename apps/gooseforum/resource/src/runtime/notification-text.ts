@@ -15,7 +15,7 @@ export function notificationText(item: Pick<NotificationPayload, 'eventType' | '
   const actor = item.actor?.username || item.payload.actorName || item.payload.metadata?.followerName || t('notifications.actorFallback')
   const topic = item.topic?.title || item.payload.topicTitle || ''
   const event = item.payload.hasDirectMention ? 'mention' : item.eventType
-  const key: Record<string, string> = { mention: 'mention', post_reply: 'reply', comment: 'comment', topic_post: 'topicPost', like: 'like', follow: 'follow', wiki_updated: 'wiki', badge: 'badge', review_pending: 'reviewPending', review_approved: 'reviewApproved', review_rejected: 'reviewRejected' }
+  const key: Record<string, string> = { mention: 'mention', post_reply: 'reply', comment: 'comment', topic_post: 'topicPost', like: 'like', repost: 'repost', quote: 'quote', follow: 'follow', wiki_updated: 'wiki', badge: 'badge', review_pending: 'reviewPending', review_approved: 'reviewApproved', review_rejected: 'reviewRejected' }
   if (!key[event]) {
     const title = (item.title || item.payload.title || '').trim()
     return title && !title.startsWith('notifications.') ? title : t('notifications.fallback')
