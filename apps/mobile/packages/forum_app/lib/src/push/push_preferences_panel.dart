@@ -70,21 +70,36 @@ class _PushPreferencesPanelState extends ConsumerState<PushPreferencesPanel> {
             message: resolveErrorMessage(l10n, error),
             onRetry: () => ref.invalidate(pushPreferencesProvider),
           ),
-          data: (preferences) => AbsorbPointer(
-            absorbing: _saving,
-            child: Column(
-              children: [
-                for (final entry in preferences.toJson().entries) ...[
-                  const GfDivider(),
-                  GfSwitchRow(
-                    title: labels[entry.key]!,
-                    value: entry.value,
-                    onChanged: (value) => _save(entry.key, value),
-                  ),
+          data: (preferences) {
+            final entries = preferences.toJson().entries.toList();
+            final colors = GfTheme.colorsOf(context);
+            final hairline = gfHairline(context);
+            return AbsorbPointer(
+              absorbing: _saving,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < entries.length; i++) ...[
+                    if (i > 0)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: GfSpace.lg,
+                        ),
+                        child: Container(
+                          height: hairline,
+                          color: colors.separator,
+                        ),
+                      ),
+                    GfSwitchRow(
+                      title: labels[entries[i].key]!,
+                      value: entries[i].value,
+                      onChanged: (value) => _save(entries[i].key, value),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
   }
 }

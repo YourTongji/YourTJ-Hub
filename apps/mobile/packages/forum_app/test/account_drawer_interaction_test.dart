@@ -390,22 +390,19 @@ void main() {
           BorderRadius.zero,
         );
         final entry = tester.widget<ListTile>(find.byType(ListTile).first);
-        expect(entry.minTileHeight, 56);
+        expect(entry.minTileHeight, 52);
         expect(entry.horizontalTitleGap, 16);
-        expect((entry.leading! as GfSymbol).size, 24);
-        expect((entry.title! as Text).style!.fontSize, 18);
-        await tester.scrollUntilVisible(
-          find.text('Appearance'),
-          160,
-          scrollable: find.descendant(
-            of: drawer,
-            matching: find.byType(Scrollable),
-          ),
-        );
-        await tester.pumpAndSettle();
+        expect((entry.leading! as GfSymbol).size, 22);
+        expect((entry.title! as Text).style!.fontSize, 17);
+        final themeToggle = find.byKey(drawerThemeToggleKey);
+        expect(themeToggle, findsOneWidget);
         expect(
-          tester.getRect(find.text('Appearance')).bottom,
-          lessThan(rect.bottom),
+          tester.getRect(themeToggle).bottom,
+          lessThanOrEqualTo(rect.bottom),
+        );
+        expect(
+          tester.getRect(find.text('Settings')).bottom,
+          lessThanOrEqualTo(rect.bottom),
         );
         expect(tester.takeException(), isNull);
         _closeDrawer();
@@ -631,7 +628,7 @@ void main() {
     _openDrawer();
     await tester.pumpAndSettle();
     final l10n = AppLocalizations.of(tester.element(find.byType(GfShell)));
-    final appearance = find.text(l10n.settingsAppearance);
+    final appearance = find.byTooltip(l10n.settingsAppearance);
     await tester.ensureVisible(appearance);
     await tester.tap(appearance);
     await tester.pumpAndSettle();

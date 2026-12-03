@@ -13,21 +13,27 @@ import 'campus_state.dart';
 class CampusSettingsPage extends StatelessWidget {
   const CampusSettingsPage({super.key});
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: GfAppBar(
-      title: GfText(AppLocalizations.of(context).campusSettings),
-    ),
-    body: CampusPrivateSurface(
-      builder: (_) => ProviderScope(
-        overrides: [
-          campusControllerProvider.overrideWith(
-            (ref) => createCampusController(ref, initialTab: 'connection'),
-          ),
-        ],
-        child: const _ConnectionSettings(),
+  Widget build(BuildContext context) {
+    final colors = GfTheme.colorsOf(context);
+    return Scaffold(
+      backgroundColor: colors.canvasGrouped,
+      appBar: GfAppBar(
+        backgroundColor: colors.canvasGrouped,
+        showDivider: false,
+        title: GfText(AppLocalizations.of(context).campusSettings),
       ),
-    ),
-  );
+      body: CampusPrivateSurface(
+        builder: (_) => ProviderScope(
+          overrides: [
+            campusControllerProvider.overrideWith(
+              (ref) => createCampusController(ref, initialTab: 'connection'),
+            ),
+          ],
+          child: const _ConnectionSettings(),
+        ),
+      ),
+    );
+  }
 }
 
 class _ConnectionSettings extends ConsumerWidget {
@@ -40,7 +46,10 @@ class _ConnectionSettings extends ConsumerWidget {
     if (user.valueOrNull == null) return GfEmpty(message: l.authLoginTitle);
     final state = ref.watch(campusControllerProvider);
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(
+        horizontal: GfSpace.gutter,
+        vertical: GfSpace.lg,
+      ),
       children: [
         if (state.loading)
           const GfLoading()

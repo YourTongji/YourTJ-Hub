@@ -377,10 +377,10 @@ class _AdminPageState extends ConsumerState<AdminPage> {
       );
     } catch (_) {
       if (mounted && !cancellation.isCancelled) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: GfText(AppLocalizations.of(context).adminDownloadFailed),
-          ),
+        showGfToast(
+          context,
+          AppLocalizations.of(context).adminDownloadFailed,
+          error: true,
         );
       }
     } finally {
@@ -412,14 +412,15 @@ class _AdminPageState extends ConsumerState<AdminPage> {
             content: SingleChildScrollView(child: GfText(message)),
             actions: [
               if (!alert)
-                GfDialogAction(
+                GfButton(
+                  label: l10n.commonCancel,
+                  variant: GfButtonVariant.secondary,
                   onPressed: () => Navigator.pop(context, false),
-                  child: GfText(l10n.commonCancel),
                 ),
-              GfDialogAction(
-                filled: true,
+              GfButton(
+                label: l10n.commonConfirm,
+                variant: GfButtonVariant.primary,
                 onPressed: () => Navigator.pop(context, true),
-                child: GfText(l10n.commonConfirm),
               ),
             ],
           ),
@@ -515,8 +516,8 @@ class _AdminPageState extends ConsumerState<AdminPage> {
             onPressed: _back,
           ),
           actions: [
-            IconButton(
-              icon: const GfSymbol('x'),
+            GfIconButton(
+              symbol: 'x',
               tooltip: l10n.commonClose,
               onPressed: () {
                 setState(() => _allowPop = true);
@@ -533,6 +534,7 @@ class _AdminPageState extends ConsumerState<AdminPage> {
             children: [
               if (_progress < 100 || _downloading)
                 LinearProgressIndicator(
+                  minHeight: 2,
                   value: _downloading ? null : _progress / 100,
                 ),
               Expanded(
@@ -543,7 +545,11 @@ class _AdminPageState extends ConsumerState<AdminPage> {
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const GfSymbol('shield-check', size: 48),
+                              GfSymbol(
+                                'shield-check',
+                                size: 48,
+                                color: GfTheme.colorsOf(context).textSecondary,
+                              ),
                               const SizedBox(height: 16),
                               GfText(
                                 widget.campusAuthorizationUrl == null
@@ -552,9 +558,9 @@ class _AdminPageState extends ConsumerState<AdminPage> {
                                 textAlign: TextAlign.center,
                               ),
                               const SizedBox(height: 16),
-                              FilledButton(
+                              GfButton(
+                                label: l10n.commonRetry,
                                 onPressed: _start,
-                                child: GfText(l10n.commonRetry),
                               ),
                             ],
                           ),

@@ -11,6 +11,15 @@ class ScheduleSyncPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final sync = ref.watch(scheduleSyncControllerProvider);
     final l = AppLocalizations.of(context);
+    final colors = GfTheme.colorsOf(context);
+    final type = GfTheme.typographyOf(context);
+    BoxDecoration tonalCard(BuildContext context) => BoxDecoration(
+      color: colors.surfaceTonal,
+      borderRadius: BorderRadius.circular(GfRadius.lg),
+      border: colors.isDark
+          ? Border.all(color: colors.separator, width: gfHairline(context))
+          : null,
+    );
     return ListenableBuilder(
       listenable: Listenable.merge([
         sync.conflicts,
@@ -22,58 +31,85 @@ class ScheduleSyncPanel extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (sync.needsAdoption.value)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  children: [
-                    GfText(l.planSyncAdoptHint),
-                    TextButton(
-                      onPressed: sync.adoptLocal,
-                      child: GfText(l.planSyncAdopt),
-                    ),
-                  ],
-                ),
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(GfSpace.lg),
+              decoration: tonalCard(context),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GfText(
+                    l.planSyncAdoptHint,
+                    style: type.small.copyWith(color: colors.textSecondary),
+                  ),
+                  const SizedBox(height: 10),
+                  GfButton(
+                    label: l.planSyncAdopt,
+                    variant: GfButtonVariant.tonal,
+                    size: GfButtonSize.small,
+                    onPressed: sync.adoptLocal,
+                  ),
+                ],
               ),
             ),
           if (sync.blocked.value)
-            GfText(
-              sync.blockedReason.value == 'rejected'
-                  ? l.planSyncRejected
-                  : l.planSyncCapacity,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: colors.toneSoft(GfTone.error),
+                borderRadius: BorderRadius.circular(GfRadius.md),
+              ),
+              child: GfText(
+                sync.blockedReason.value == 'rejected'
+                    ? l.planSyncRejected
+                    : l.planSyncCapacity,
+                style: type.small.copyWith(color: colors.error),
+              ),
             ),
           for (final conflict in sync.conflicts.value)
-            _ConflictCard(
-              key: ValueKey('${conflict.id}:${conflict.remote?.revision}'),
-              sync: sync,
-              conflict: conflict,
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _ConflictCard(
+                key: ValueKey('${conflict.id}:${conflict.remote?.revision}'),
+                sync: sync,
+                conflict: conflict,
+              ),
             ),
           if (sync.drafts.value.isNotEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    GfText(
-                      l.planSyncDrafts,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    GfText(l.planSyncDraftHint),
-                    for (final entry in sync.drafts.value.entries)
-                      Wrap(
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(GfSpace.lg),
+              decoration: tonalCard(context),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GfText(l.planSyncDrafts, style: type.title3),
+                  const SizedBox(height: 4),
+                  GfText(
+                    l.planSyncDraftHint,
+                    style: type.caption.copyWith(color: colors.textSecondary),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final entry in sync.drafts.value.entries)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          GfText(entry.value.name),
-                          TextButton(
+                          GfText(entry.value.name, style: type.bodyStrong),
+                          GfButton(
+                            label: l.planSyncRestore,
+                            variant: GfButtonVariant.tonal,
+                            size: GfButtonSize.small,
                             onPressed: () => sync.restoreDraft(entry.key),
-                            child: GfText(l.planSyncRestore),
                           ),
                         ],
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ),
         ],
@@ -134,57 +170,85 @@ class _ConflictCardState extends State<_ConflictCard> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context), c = widget.conflict;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            GfText(
-              '${l.planSyncTitle} · ${c.local?.name ?? c.remote?.plan.name ?? c.base?.name ?? ''}',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            GfText(l.planSyncBody),
-            for (final field in c.fields) ...[
-              const SizedBox(height: 12),
-              GfText(
-                _label(field.path, l),
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              for (final side in ['local', 'remote'])
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  controlAffinity: ListTileControlAffinity.leading,
-                  value: _choices[jsonEncode(field.path)] == side,
-                  onChanged: _busy
-                      ? null
-                      : (_) => setState(
-                          () => _choices[jsonEncode(field.path)] = side,
-                        ),
-                  title: GfText(
-                    side == 'local' ? l.planSyncLocal : l.planSyncRemote,
-                  ),
-                  subtitle: GfText(
-                    _describe(side == 'local' ? field.local : field.remote, l),
+    final colors = GfTheme.colorsOf(context);
+    final type = GfTheme.typographyOf(context);
+    return Container(
+      padding: const EdgeInsets.all(GfSpace.lg),
+      decoration: BoxDecoration(
+        color: colors.surfaceTonal,
+        borderRadius: BorderRadius.circular(GfRadius.lg),
+        border: colors.isDark
+            ? Border.all(color: colors.separator, width: gfHairline(context))
+            : null,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GfText(
+            '${l.planSyncTitle} · ${c.local?.name ?? c.remote?.plan.name ?? c.base?.name ?? ''}',
+            style: type.title3,
+          ),
+          const SizedBox(height: 4),
+          GfText(
+            l.planSyncBody,
+            style: type.small.copyWith(color: colors.textSecondary),
+          ),
+          for (final field in c.fields) ...[
+            const SizedBox(height: 12),
+            GfText(_label(field.path, l), style: type.bodyStrong),
+            const SizedBox(height: 6),
+            for (final side in ['local', 'remote'])
+              Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Material(
+                  color: _choices[jsonEncode(field.path)] == side
+                      ? colors.primarySoft
+                      : colors.surfaceGrouped,
+                  borderRadius: BorderRadius.circular(GfRadius.md),
+                  clipBehavior: Clip.antiAlias,
+                  child: GfSettingRow(
+                    title: side == 'local' ? l.planSyncLocal : l.planSyncRemote,
+                    description: _describe(
+                      side == 'local' ? field.local : field.remote,
+                      l,
+                    ),
+                    onTap: _busy
+                        ? null
+                        : () => setState(
+                            () => _choices[jsonEncode(field.path)] = side,
+                          ),
+                    trailing: Checkbox(
+                      value: _choices[jsonEncode(field.path)] == side,
+                      activeColor: colors.primary,
+                      checkColor: colors.primaryContent,
+                      onChanged: _busy
+                          ? null
+                          : (_) => setState(
+                              () => _choices[jsonEncode(field.path)] = side,
+                            ),
+                    ),
                   ),
                 ),
-            ],
-            FilledButton(
-              onPressed:
-                  _busy ||
-                      c.fields.any(
-                        (f) => !_choices.containsKey(jsonEncode(f.path)),
-                      )
-                  ? null
-                  : () async {
-                      setState(() => _busy = true);
-                      await widget.sync.resolveConflict(c.id, _choices);
-                      if (mounted) setState(() => _busy = false);
-                    },
-              child: GfText(l.planSyncApply),
-            ),
+              ),
           ],
-        ),
+          const SizedBox(height: 10),
+          GfButton(
+            label: l.planSyncApply,
+            loading: _busy,
+            expanded: true,
+            onPressed:
+                _busy ||
+                    c.fields.any(
+                      (f) => !_choices.containsKey(jsonEncode(f.path)),
+                    )
+                ? null
+                : () async {
+                    setState(() => _busy = true);
+                    await widget.sync.resolveConflict(c.id, _choices);
+                    if (mounted) setState(() => _busy = false);
+                  },
+          ),
+        ],
       ),
     );
   }

@@ -32,6 +32,7 @@ class GfConnectionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     final identity = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -40,26 +41,28 @@ class GfConnectionRow extends StatelessWidget {
           colors: nicknameColors,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 16,
+          style: typography.bodyStrong.copyWith(
             fontWeight: FontWeight.w700,
-            color: colors.baseContent,
+            color: colors.textPrimary,
           ),
         ),
         GfText(
           '@$username',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 15, color: colors.iconMuted),
+          style: typography.subhead.copyWith(color: colors.textSecondary),
         ),
       ],
     );
     return Material(
-      color: colors.base100,
+      color: colors.canvas,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          padding: const EdgeInsets.symmetric(
+            horizontal: GfSpace.gutter,
+            vertical: GfSpace.md + 2,
+          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -70,7 +73,7 @@ class GfConnectionRow extends StatelessWidget {
                 src: avatarUrl,
                 size: 48,
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: GfSpace.md),
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -88,26 +91,24 @@ class GfConnectionRow extends StatelessWidget {
                             children: [
                               Expanded(child: identity),
                               if (action != null) ...[
-                                const SizedBox(width: 12),
+                                const SizedBox(width: GfSpace.md),
                                 action!,
                               ],
                             ],
                           ),
                         if (bio.trim().isNotEmpty) ...[
-                          const SizedBox(height: 4),
+                          const SizedBox(height: GfSpace.xs),
                           GfText(
                             bio.trim(),
                             maxLines: 3,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 15,
-                              height: 1.4,
-                              color: colors.baseContent,
+                            style: typography.small.copyWith(
+                              color: colors.textPrimary,
                             ),
                           ),
                         ],
                         if (stackAction && action != null) ...[
-                          const SizedBox(height: 8),
+                          const SizedBox(height: GfSpace.sm),
                           action!,
                         ],
                       ],
@@ -141,17 +142,23 @@ class GfFollowButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     return OutlinedButton(
       onPressed: busy ? null : onPressed,
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size(96, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        minimumSize: const Size(96, GfControl.touch),
+        padding: const EdgeInsets.symmetric(
+          horizontal: GfSpace.lg,
+          vertical: GfSpace.sm,
+        ),
         shape: const StadiumBorder(),
-        backgroundColor: following ? colors.base100 : colors.baseContent,
-        foregroundColor: following ? colors.baseContent : colors.base100,
-        side: BorderSide(color: following ? colors.line : colors.baseContent),
-        textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-          fontSize: 14,
+        backgroundColor: following ? Colors.transparent : colors.baseContent,
+        foregroundColor: following ? colors.textPrimary : colors.base100,
+        side: BorderSide(
+          color: following ? colors.outline : Colors.transparent,
+        ),
+        textStyle: typography.subhead.copyWith(
+          height: 1.2,
           fontWeight: FontWeight.w700,
         ),
       ),

@@ -363,7 +363,7 @@ void main() {
       final pages = _Pages(_client);
       final content = _Content()..onDelete = () => pages.count = 0;
       await _mount(tester, store, content: content, pages: pages);
-      await tester.tap(find.widgetWithText(ChoiceChip, '云端草稿'));
+      await tester.tap(find.widgetWithText(GfSelectTag, '云端草稿'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(_button('删除云端草稿'));
       await tester.tap(_button('删除云端草稿'));
@@ -402,7 +402,7 @@ void main() {
       await _confirmCloudDelete(tester);
       await tester.pumpAndSettle();
       final field = find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byType(GfAlertDialog),
         matching: find.byType(TextField),
       );
       expect(tester.widget<TextField>(field).obscureText, isTrue);
@@ -625,7 +625,7 @@ void main() {
       final store = WritingStore();
       await store.save(_scope, _article);
       await _mount(tester, store);
-      await tester.tap(find.widgetWithText(ChoiceChip, '云端草稿'));
+      await tester.tap(find.widgetWithText(GfSelectTag, '云端草稿'));
       await tester.pumpAndSettle();
       expect(find.text('Campus notes'), findsNothing);
       expect(find.text('云端未完成内容'), findsOneWidget);
@@ -770,7 +770,7 @@ void main() {
       expect(find.text('云端未完成内容'), findsNothing);
       await tester.tap(find.byTooltip('清空搜索'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(ChoiceChip, '回复'));
+      await tester.tap(find.widgetWithText(GfSelectTag, '回复'));
       await tester.pumpAndSettle();
       expect(find.text('回复中的话题'), findsOneWidget);
       expect(find.text('Campus notes'), findsNothing);

@@ -19,7 +19,7 @@ enum PublishType {
       values.firstWhere((type) => type.value == value, orElse: () => article);
 
   Color color(BuildContext context) =>
-      Theme.of(context).brightness == Brightness.dark ? dark : light;
+      GfTheme.colorsOf(context).isDark ? dark : light;
 
   String label(AppLocalizations l10n) => switch (this) {
     moment => l10n.publishMoment,

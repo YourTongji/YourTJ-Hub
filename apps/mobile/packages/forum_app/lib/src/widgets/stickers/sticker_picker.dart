@@ -465,7 +465,7 @@ class _StickerPickerState extends ConsumerState<StickerPicker> {
     StickerCollection state,
     int? marketPack,
   ) {
-    final typography = Theme.of(context).textTheme.labelLarge;
+    final typography = GfTheme.typographyOf(context).subhead;
     return Row(
       key: const ValueKey('sticker-tabs'),
       children: [
@@ -493,7 +493,7 @@ class _StickerPickerState extends ConsumerState<StickerPicker> {
                       ? colors.primary
                       : colors.iconMuted,
                   // Weight marks the selection without relying on color alone.
-                  textStyle: typography?.copyWith(
+                  textStyle: typography.copyWith(
                     fontWeight: _tab == index
                         ? FontWeight.w600
                         : FontWeight.w400,

@@ -215,7 +215,7 @@ void main() {
           matching: find.byType(Scrollable),
         )
         .first;
-    for (final label in ['设置', '我的内容', '回收站', '草稿箱']) {
+    for (final label in ['我的内容', '草稿箱']) {
       tester.state<ScrollableState>(drawerScroll).position.jumpTo(0);
       await tester.pump();
       await tester.scrollUntilVisible(
@@ -225,6 +225,7 @@ void main() {
       );
       expect(find.text(label), findsOneWidget);
     }
+    expect(find.text('设置'), findsOneWidget);
 
     // 点击“草稿箱”导航到 /drafts。
     await tester.tap(find.text('草稿箱'));

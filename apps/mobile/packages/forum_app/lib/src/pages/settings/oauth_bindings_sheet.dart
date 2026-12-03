@@ -157,85 +157,113 @@ class _OAuthBindingsSheetState extends ConsumerState<OAuthBindingsSheet>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     ref.listen(offlineCacheEpochProvider, (_, _) {
       // The sheet labels one account; never reuse it after a session switch.
       if (mounted) Navigator.pop(context);
     });
     return SafeArea(
+      top: false,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.only(bottom: GfSpace.lg),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: GfText(
-                    l10n.settingsOAuthBindings,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                ),
-                IconButton(
-                  onPressed: _busy ? null : _load,
-                  icon: const GfSymbol('refresh-cw'),
-                  tooltip: l10n.commonRefresh,
-                ),
-              ],
+            GfSheetHeader(
+              title: l10n.settingsOAuthBindings,
+              trailing: GfIconButton(
+                symbol: 'refresh-cw',
+                tooltip: l10n.commonRefresh,
+                iconSize: 18,
+                variant: GfIconButtonVariant.tonal,
+                onPressed: _busy ? null : _load,
+              ),
             ),
-            const SizedBox(height: 12),
             _bindings.when(
-              loading: () => const Center(child: GfProgressIndicator()),
-              error: (error, _) => GfErrorRetry(
-                message: resolveErrorMessage(l10n, error),
-                onRetry: _load,
+              loading: () => const Padding(
+                padding: EdgeInsets.all(GfSpace.xxl),
+                child: Center(child: GfLoadingIndicator()),
+              ),
+              error: (error, _) => Padding(
+                padding: const EdgeInsets.symmetric(horizontal: GfSpace.gutter),
+                child: GfErrorRetry(
+                  message: resolveErrorMessage(l10n, error),
+                  onRetry: _load,
+                ),
               ),
               data: (bindings) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final (key, name, supported) in [
-                    ('github', 'GitHub', true),
-                    ('google', 'Google', widget.googleReady),
-                    if (supportsNativeAppleSignIn ||
-                        bindings['apple']?.bound == true)
-                      (
-                        'apple',
-                        'Apple',
-                        widget.appleReady && supportsNativeAppleSignIn,
-                      ),
-                  ])
-                    GfSettingRow(
-                      symbol: key == 'apple' ? 'key-round' : key,
-                      title: name,
-                      description: bindings[key]?.bound == true
-                          ? l10n.settingsBound
-                          : supported
-                          ? l10n.settingsUnbound
-                          : l10n.settingsOAuthUnavailable,
-                      trailing: bindings[key]?.bound == true
-                          ? TextButton(
-                              onPressed: _busy ? null : () => _unbind(key),
-                              child: GfText(l10n.settingsUnbind),
-                            )
-                          : null,
-                    ),
-                  if (supportsNativeAppleSignIn &&
-                      widget.appleReady &&
-                      bindings['apple']?.bound != true) ...[
-                    const SizedBox(height: 12),
-                    AppleSignInButton(onPressed: _busy ? null : _connectApple),
-                  ],
-                  const SizedBox(height: 16),
-                  GfText(
-                    l10n.settingsOAuthBrowserHint(widget.username),
-                    textAlign: TextAlign.center,
+                  GfListSection(
+                    dividerIndent: GfListSection.iconRowIndent,
+                    children: [
+                      for (final (key, name, supported) in [
+                        ('github', 'GitHub', true),
+                        ('google', 'Google', widget.googleReady),
+                        if (supportsNativeAppleSignIn ||
+                            bindings['apple']?.bound == true)
+                          (
+                            'apple',
+                            'Apple',
+                            widget.appleReady && supportsNativeAppleSignIn,
+                          ),
+                      ])
+                        GfSettingRow(
+                          symbol: key == 'apple' ? 'key-round' : key,
+                          title: name,
+                          description: bindings[key]?.bound == true
+                              ? l10n.settingsBound
+                              : supported
+                              ? l10n.settingsUnbound
+                              : l10n.settingsOAuthUnavailable,
+                          trailing: bindings[key]?.bound == true
+                              ? GfButton(
+                                  label: l10n.settingsUnbind,
+                                  variant: GfButtonVariant.ghost,
+                                  size: GfButtonSize.small,
+                                  onPressed: _busy ? null : () => _unbind(key),
+                                )
+                              : null,
+                        ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _busy ? null : _connect,
-                      icon: const GfSymbol('external-link'),
-                      label: GfText(l10n.settingsOAuthOpenBrowser),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      GfSpace.gutter,
+                      GfSpace.lg,
+                      GfSpace.gutter,
+                      0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (supportsNativeAppleSignIn &&
+                            widget.appleReady &&
+                            bindings['apple']?.bound != true) ...[
+                          AppleSignInButton(
+                            onPressed: _busy ? null : _connectApple,
+                          ),
+                          const SizedBox(height: GfSpace.md),
+                        ],
+                        GfText(
+                          l10n.settingsOAuthBrowserHint(widget.username),
+                          textAlign: TextAlign.center,
+                          style: typography.caption.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: GfSpace.md),
+                        GfButton(
+                          label: l10n.settingsOAuthOpenBrowser,
+                          icon: const GfSymbol('external-link', size: 18),
+                          size: GfButtonSize.large,
+                          expanded: true,
+                          loading: _busy,
+                          onPressed: _busy ? null : _connect,
+                        ),
+                      ],
                     ),
                   ),
                 ],

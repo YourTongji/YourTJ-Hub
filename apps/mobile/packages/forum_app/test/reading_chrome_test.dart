@@ -200,7 +200,7 @@ void main() {
     );
     expect(fullSchedulerUri.toString(), 'https://f.yourtj.de/schedule');
     expect(fullSchedulerUri.userInfo, isEmpty);
-    await tester.tap(find.byType(TextButton));
+    await tester.tap(find.byType(GfButton));
     expect(opened, isTrue);
   });
   testWidgets('a page whose scroll view was replaced is left alone', (
