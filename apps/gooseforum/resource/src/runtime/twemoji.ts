@@ -72,6 +72,10 @@ export const TWEMOJI_VERSION = manifest.version
 
 /** Splits by the longest complete sequence in the pinned Twemoji asset manifest. */
 export function parseTwemoji(text: string): TwemojiSegment[] {
+  if (!text) return []
+  if (!/[^\x00-\x7F]/.test(text)) {
+    return [{ type: 'text', value: text }]
+  }
   const codepoints = Array.from(text)
   const segments: TwemojiSegment[] = []
   let plainText = ''
