@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 4,
+  "candidateId": "mobile-1.0.24-133",
+  "sourceSha": "50ea3fba4c274d3e499ed45c3abedb64efc251b3",
+  "rcRun": "47002816380",
+  "displayBuild": "202612030005",
+  "iosBuildNumber": null,
+  "product": "mobile",
+  "version": "1.0.24",
+  "tag": "mobile-v1.0.24",
+  "buildNumber": 133,
+  "channels": [
+    "android"
+  ],
+  "operation": "release",
+  "existingRelease": null,
+  "baselines": {
+    "android": {
+      "tag": "mobile-v1.0.19",
+      "sourceSha": "f70d172a88ed961f0d93e2754ee44548af5fe43a"
+    }
+  },
+  "notes": {
+    "android": "android.zh-CN.md"
+  },
+  "serverRequirement": {
+    "sourceSha": "50ea3fba4c274d3e499ed45c3abedb64efc251b3",
+    "reason": "The dedicated profile Replies list uses the matching public reply stream and activity visibility on the production server."
+  },
+  "requiredDisclosures": []
+}
