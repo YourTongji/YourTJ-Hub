@@ -43,10 +43,30 @@ func withOwnPendingTopics(public []*vo.TopicsSimpleVo, userID uint64, page int) 
 
 // Only call with freshly queried entities, never shared cached topic pointers.
 func ownerTopicViews(candidates []*topics.Entity, userID uint64) []*vo.TopicsSimpleVo {
+	firstPostIDs := make([]uint64, 0, len(candidates))
+	seenPost := make(map[uint64]struct{}, len(candidates))
+	for _, topic := range candidates {
+		if topic == nil || topic.FirstPostId == 0 {
+			continue
+		}
+		if _, ok := seenPost[topic.FirstPostId]; ok {
+			continue
+		}
+		seenPost[topic.FirstPostId] = struct{}{}
+		firstPostIDs = append(firstPostIDs, topic.FirstPostId)
+	}
+	firstPostMap := posts.GetMapByIds(firstPostIDs)
+
 	contentTypes := map[uint64]int8{}
 	for _, topic := range candidates {
-		post := posts.Get(topic.FirstPostId)
-		publicationservice.OwnerSnapshot(topic, &post, userID, false)
+		if topic == nil {
+			continue
+		}
+		post := firstPostMap[topic.FirstPostId]
+		if post == nil {
+			post = &posts.Entity{}
+		}
+		publicationservice.OwnerSnapshot(topic, post, userID, false)
 		contentTypes[topic.Id] = post.ContentType
 	}
 	private := transform.Topics2Vo(candidates, hotdataserve.CategoryMap())
