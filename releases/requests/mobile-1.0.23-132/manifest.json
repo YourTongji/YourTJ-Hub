@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 4,
+  "candidateId": "mobile-1.0.23-132",
+  "sourceSha": "50ea3fba4c274d3e499ed45c3abedb64efc251b3",
+  "rcRun": null,
+  "displayBuild": "202612030004",
+  "iosBuildNumber": "202612030004",
+  "product": "mobile",
+  "version": "1.0.23",
+  "tag": "mobile-v1.0.23",
+  "buildNumber": 132,
+  "channels": [
+    "ios-testflight",
+    "ios-app-store"
+  ],
+  "operation": "release",
+  "existingRelease": null,
+  "baselines": {
+    "ios-testflight": {
+      "tag": "mobile-v1.0.20",
+      "sourceSha": "f70d172a88ed961f0d93e2754ee44548af5fe43a",
+      "buildId": "5cd82c80-417d-47ce-8947-2210c8d6e50a",
+      "state": "IN_BETA_TESTING"
+    },
+    "ios-app-store": {
+      "tag": "mobile-v1.0.20",
+      "sourceSha": "f70d172a88ed961f0d93e2754ee44548af5fe43a",
+      "buildId": "5cd82c80-417d-47ce-8947-2210c8d6e50a",
+      "state": "READY_FOR_SALE"
+    }
+  },
+  "notes": {
+    "ios-testflight": "testflight.en-US.txt",
+    "ios-app-store": "ios.zh-Hans.txt"
+  },
+  "serverRequirement": null,
+  "requiredDisclosures": []
+}
