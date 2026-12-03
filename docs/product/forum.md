@@ -584,3 +584,5 @@ indexes; unknown or failed counts are hidden. The “all” tab has no badge, an
 page description sums topic, member, category and course counts only when every queried
 index succeeds. During partial failure or unavailable search, the description shows the
 query without a count; successful scope badges remain visible during partial failure.
+Submitting the same query again on a failed or partially failed first page retries that
+scope without adding a history entry. Repeated submits share the pending retry.
