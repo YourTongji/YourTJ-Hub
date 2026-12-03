@@ -1,1 +1,4 @@
-[DRAFT: human review required — complete from evidence.json]
+Browse Home in compact width and at larger text sizes. Check that avatar and author taps open the intended profile.
+Open an earlier reply from a floor link and switch between tree and flat comments in Settings.
+Open a profile’s Replies tab and check the parent context and anonymous parent avatar link.
+Expand a Home announcement and tap a link to check its appearance and destination.
