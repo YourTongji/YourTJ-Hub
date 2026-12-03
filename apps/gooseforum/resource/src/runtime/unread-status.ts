@@ -116,7 +116,6 @@ async function refresh(force = false): Promise<UnreadStatusPayload> {
     const cached = readCache()
     if (cached) {
       applyUnread(cached)
-      void refresh(true).catch(() => undefined)
       return cached
     }
   }
