@@ -2450,5 +2450,60 @@
       }
     }
   },
-  "commentTreeCollapseReplies": "Collapse"
+  "commentTreeCollapseReplies": "Collapse",
+  "topicRepost": "Repost",
+  "topicUndoRepost": "Undo repost",
+  "topicQuote": "Quote",
+  "topicReposted": "Reposted",
+  "topicRepostedByYou": "You reposted",
+  "topicRepostedBy": "{name} reposted",
+  "@topicRepostedBy": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "topicQuoteUnavailable": "This post is unavailable",
+  "topicQuoteRemove": "Remove quote",
+  "profileReposts": "Reposts",
+  "profileEmptyReposts": "No reposts yet",
+  "notificationRepost": "{actor} reposted your post",
+  "@notificationRepost": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationRepostTopic": "{actor} reposted “{topic}”",
+  "@notificationRepostTopic": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "topic": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationQuote": "{actor} quoted your post",
+  "@notificationQuote": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      }
+    }
+  },
+  "notificationQuoteTopic": "{actor} quoted “{topic}”",
+  "@notificationQuoteTopic": {
+    "placeholders": {
+      "actor": {
+        "type": "String"
+      },
+      "topic": {
+        "type": "String"
+      }
+    }
+  }
 }

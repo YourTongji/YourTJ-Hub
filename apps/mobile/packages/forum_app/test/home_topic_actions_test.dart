@@ -853,7 +853,9 @@ void main() {
       unseen: false,
       liked: false,
       bookmarked: true,
+      reposted: false,
       likeCount: 9,
+      repostCount: 0,
       replyCount: 8,
       viewCount: 30,
     );
@@ -1206,7 +1208,9 @@ void main() {
       unseen: false,
       liked: true,
       bookmarked: false,
+      reposted: false,
       likeCount: 9,
+      repostCount: 0,
       replyCount: 2,
       viewCount: 10,
     );

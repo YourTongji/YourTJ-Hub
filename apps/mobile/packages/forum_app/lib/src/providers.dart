@@ -60,7 +60,9 @@ typedef TopicReturnState = ({
   bool unseen,
   bool? liked,
   bool? bookmarked,
+  bool? reposted,
   int likeCount,
+  int repostCount,
   int replyCount,
   int viewCount,
 });

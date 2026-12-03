@@ -26,6 +26,7 @@ import '../../images/image_upload.dart';
 import '../../images/composer_upload_queue.dart';
 import '../../server_messages.dart';
 import '../../widgets/markdown_view.dart';
+import '../../widgets/repost_sheet.dart';
 import '../../widgets/editor/editor_caret_follow.dart';
 import '../../widgets/editor/editor_embed_image.dart';
 import '../../widgets/editor/rich_markdown_editor.dart';
@@ -44,6 +45,7 @@ class PublishPage extends ConsumerStatefulWidget {
   const PublishPage({
     super.key,
     this.topicId,
+    this.quoteTopicId,
     this.localDraftKey,
     this.initialContentType = 3,
     this.editTitle,
@@ -53,6 +55,7 @@ class PublishPage extends ConsumerStatefulWidget {
   });
 
   final int? topicId;
+  final int? quoteTopicId;
   final String? localDraftKey;
   final int initialContentType;
 
@@ -132,6 +135,8 @@ class _PublishPageState extends ConsumerState<PublishPage>
   late StreamSubscription<DocChange> _documentChanges;
   late StickerTokenWatcher _stickerTokens;
   late int _currentTopicId;
+  int? _quoteTopicId;
+  QuotedTopicPayload? _quotedTopic;
   bool _agentRepliesDisabled = false;
 
   _ComposeMode _mode = _ComposeMode.edit;
@@ -187,6 +192,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
     _simple.addListener(_textChanged);
     _converter = widget.markdownConverter ?? MarkdownConverter();
     _currentTopicId = widget.topicId ?? 0;
+    _quoteTopicId = widget.quoteTopicId;
     _contentType = widget.initialContentType;
     _simple.text = widget.editContent ?? '';
     _title.text = widget.editTitle ?? '';
@@ -544,8 +550,12 @@ class _PublishPageState extends ConsumerState<PublishPage>
     }
   }
 
-  String get _payloadPath =>
-      _currentTopicId > 0 ? '/publish?id=$_currentTopicId' : '/publish';
+  String get _payloadPath {
+    if (_currentTopicId > 0) return '/publish?id=$_currentTopicId';
+    final int quoteId = _quoteTopicId ?? 0;
+    if (quoteId > 0) return '/publish?quoteTopicId=$quoteId';
+    return '/publish';
+  }
 
   Future<void> _loadEditorData() async {
     if (mounted) {
@@ -612,6 +622,10 @@ class _PublishPageState extends ConsumerState<PublishPage>
       }
       setState(() {
         _currentTopicId = props.topicId > 0 ? props.topicId : _currentTopicId;
+        if (props.isEditing && (props.topic.quoteTopicId ?? 0) > 0) {
+          _quoteTopicId = props.topic.quoteTopicId;
+        }
+        _quotedTopic = props.quotedTopic;
         _categories
           ..clear()
           ..addAll(props.categories);
@@ -1256,6 +1270,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
             agentRepliesDisabled: _agentRepliesDisabled,
             contentType: _contentType,
             images: _contentType == 3 ? null : List.of(_images),
+            quoteTopicId: _currentTopicId > 0 ? null : _quoteTopicId,
           );
       final int id = written.id;
       if (!mounted || !_sessionCurrent) return;
@@ -1635,6 +1650,24 @@ class _PublishPageState extends ConsumerState<PublishPage>
                       _buildEditor(l10n)
                     else
                       _StepEntrance(child: _buildPreview(l10n)),
+                    if (_quotedTopic case final QuotedTopicPayload quoted
+                        when _mode == _ComposeMode.edit || wide) ...[
+                      const SizedBox(height: 12),
+                      GfQuotedTopicCard(
+                        data: buildQuotedTopicData(
+                          context,
+                          quoted,
+                          interactive: false,
+                        ),
+                        onRemove: _currentTopicId > 0
+                            ? null
+                            : () => setState(() {
+                                _quoteTopicId = null;
+                                _quotedTopic = null;
+                              }),
+                        removeTooltip: l10n.topicQuoteRemove,
+                      ),
+                    ],
                     if (_mode == _ComposeMode.edit &&
                         _contentType == 1 &&
                         (!typing ||
@@ -2687,6 +2720,16 @@ class _PublishPageState extends ConsumerState<PublishPage>
                     key: const Key('publish-preview-body'),
                     data: _previewMarkdown,
                     selectable: true,
+                  ),
+                ],
+                if (_quotedTopic case final QuotedTopicPayload quoted) ...[
+                  const SizedBox(height: 14),
+                  GfQuotedTopicCard(
+                    data: buildQuotedTopicData(
+                      context,
+                      quoted,
+                      interactive: false,
+                    ),
                   ),
                 ],
               ],

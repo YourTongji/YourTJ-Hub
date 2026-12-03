@@ -97,12 +97,23 @@ class TopicSideActions extends StatelessWidget {
                               child: SizedBox.square(
                                 dimension: 48,
                                 child: TextButton(
-                                  onPressed: activate,
+                                  onPressed: action.acting ? null : activate,
                                   style: TextButton.styleFrom(
                                     padding: EdgeInsets.zero,
                                     shape: const CircleBorder(),
                                   ),
-                                  child: visual,
+                                  child: action.acting
+                                      ? SizedBox(
+                                          width: 18,
+                                          height: 18,
+                                          child: GfProgressIndicator(
+                                            strokeWidth: 2,
+                                            color: action.active
+                                                ? action.activeColor
+                                                : colors.textSecondary,
+                                          ),
+                                        )
+                                      : visual,
                                 ),
                               ),
                             ),

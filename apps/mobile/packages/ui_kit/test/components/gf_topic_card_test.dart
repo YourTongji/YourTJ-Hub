@@ -995,4 +995,205 @@ void main() {
       }
     });
   });
+
+  group('X-style 5-column action row and quote card', () {
+    for (final (width, scale) in [(390.0, 1.0), (320.0, 1.0), (320.0, 2.0)]) {
+      testWidgets(
+        '5-column action row keeps order, >=44x44 targets, and zero overlap at $width/${scale}x',
+        (tester) async {
+          await tester.pumpWidget(
+            gfApp(
+              MediaQuery(
+                data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+                child: SizedBox(
+                  width: width,
+                  child: GfTopicCard(
+                    title: 'Campus',
+                    description: 'Compact X action bar check',
+                    authorName: 'Student',
+                    authorAvatarUrl: '',
+                    activityText: 'now',
+                    categories: const [],
+                    imageUrls: const [],
+                    replyCount: 1534,
+                    repostCount: 9397,
+                    likeCount: 130000,
+                    viewCount: 2140000,
+                    repostTooltip: 'Repost',
+                    likeTooltip: 'Like',
+                    bookmarkTooltip: 'Bookmark',
+                    onRepost: () {},
+                    onLike: (_) async => true,
+                    onBookmark: (_) async => true,
+                  ),
+                ),
+              ),
+            ),
+          );
+
+          expect(tester.takeException(), isNull);
+          expect(find.text('1.5k'), findsOneWidget);
+          expect(find.text('9.4k'), findsOneWidget);
+          expect(find.text('130k'), findsOneWidget);
+          expect(find.text('2.1m'), findsOneWidget);
+
+          final replyRect = tester.getRect(find.text('1.5k'));
+          final repostRect = tester.getRect(find.byTooltip('Repost'));
+          final likeRect = tester.getRect(find.byTooltip('Like'));
+          final viewsRect = tester.getRect(find.text('2.1m'));
+          final bookmarkRect = tester.getRect(find.byTooltip('Bookmark'));
+
+          // Order: replies | reposts | likes | views | bookmark
+          expect(replyRect.left, lessThan(repostRect.left));
+          expect(repostRect.right, lessThanOrEqualTo(likeRect.left + 0.01));
+          expect(likeRect.right, lessThanOrEqualTo(viewsRect.left + 0.01));
+          expect(viewsRect.right, lessThanOrEqualTo(bookmarkRect.left + 0.01));
+
+          // Every interactive control maintains >=44x44 touch target with zero overlap.
+          for (final rect in [repostRect, likeRect, bookmarkRect]) {
+            expect(rect.width, greaterThanOrEqualTo(44));
+            expect(rect.height, greaterThanOrEqualTo(44));
+          }
+          expect(repostRect.overlaps(likeRect), isFalse);
+          expect(likeRect.overlaps(bookmarkRect), isFalse);
+          expect(repostRect.overlaps(bookmarkRect), isFalse);
+        },
+      );
+    }
+
+    testWidgets('repost active state uses success color and isolates taps', (
+      tester,
+    ) async {
+      var repostTaps = 0;
+      var cardTaps = 0;
+      await forEachBrightness(tester, (tester, brightness) async {
+        await tester.pumpWidget(
+          gfApp(
+            SizedBox(
+              width: 390,
+              child: GfTopicCard(
+                title: 'Campus',
+                description: 'Repost color test',
+                authorName: 'Student',
+                authorAvatarUrl: '',
+                activityText: 'now',
+                categories: const [],
+                imageUrls: const [],
+                replyCount: 1,
+                repostCount: 16,
+                reposted: true,
+                likeCount: 2,
+                viewCount: 3,
+                repostTooltip: 'Undo repost',
+                onRepost: () => repostTaps++,
+                onTap: () => cardTaps++,
+              ),
+            ),
+            brightness: brightness,
+          ),
+        );
+
+        final colors = GfTheme.colorsOf(
+          tester.element(find.byType(GfTopicCard)),
+        );
+        final symbol = tester.widget<GfSymbol>(
+          find.byWidgetPredicate(
+            (w) => w is GfSymbol && w.name == 'repeat-2',
+          ),
+        );
+        expect(symbol.color, colors.success);
+        expect(tester.widget<Text>(find.text('16')).style?.color, colors.success);
+      });
+
+      await tester.tap(find.byTooltip('Undo repost'));
+      await tester.pump();
+      expect(repostTaps, 1);
+      expect(cardTaps, 0);
+    });
+
+    testWidgets('quoted topic card renders cleanly and handles independent tap', (
+      tester,
+    ) async {
+      var cardTaps = 0;
+      var quoteTaps = 0;
+      await tester.pumpWidget(
+        gfApp(
+          SizedBox(
+            width: 390,
+            child: GfTopicCard(
+              title: 'truly true',
+              description: '',
+              authorName: 'yzxoi',
+              authorAvatarUrl: '',
+              activityText: '5d',
+              categories: const [],
+              imageUrls: const [],
+              replyCount: 0,
+              repostCount: 1,
+              likeCount: 3,
+              viewCount: 130,
+              onTap: () => cardTaps++,
+              quotedTopic: GfQuotedTopicData(
+                id: 77,
+                authorName: 'Antonio',
+                activityText: '5d',
+                title: 'Taking over unfinished work',
+                description: 'Open GitHub, there is a PR.',
+                thumbnailUrl: 'https://example.test/thumb.png',
+                onTap: () => quoteTaps++,
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(GfQuotedTopicCard), findsOneWidget);
+      expect(find.text('Antonio'), findsOneWidget);
+      expect(find.text('Taking over unfinished work'), findsOneWidget);
+      expect(find.text('Open GitHub, there is a PR.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byKey(const Key('gf-quoted-topic-card-77')));
+      await tester.pump();
+      expect(quoteTaps, 1);
+      expect(cardTaps, 0);
+    });
+
+    testWidgets('unavailable quoted topic renders muted tombstone and supports remove', (
+      tester,
+    ) async {
+      var removed = 0;
+      await tester.pumpWidget(
+        gfApp(
+          SizedBox(
+            width: 390,
+            child: GfQuotedTopicCard(
+              data: const GfQuotedTopicData(
+                id: 88,
+                title: 'Should stay hidden',
+                authorName: 'Secret',
+                unavailable: true,
+                unavailableLabel: '该帖子已不可用',
+              ),
+              removeTooltip: '移除引用',
+              onRemove: () => removed++,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byKey(const Key('gf-quoted-topic-unavailable-88')), findsOneWidget);
+      expect(find.text('该帖子已不可用'), findsOneWidget);
+      expect(find.text('Should stay hidden'), findsNothing);
+      expect(find.text('Secret'), findsNothing);
+
+      final removeRect = tester.getRect(find.byTooltip('移除引用'));
+      expect(removeRect.width, greaterThanOrEqualTo(44));
+      expect(removeRect.height, greaterThanOrEqualTo(44));
+      await tester.tap(find.byTooltip('移除引用'));
+      await tester.pump();
+      expect(removed, 1);
+      expect(tester.takeException(), isNull);
+    });
+  });
 }
