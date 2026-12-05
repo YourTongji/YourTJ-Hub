@@ -84,11 +84,11 @@ for (const [width, lang, theme] of [[320, 'zh', 'gf-light'], [390, 'de', 'gf-dar
       await page.locator('.chart-bucket').last().focus()
       await page.locator('.chart-tooltip').waitFor()
       await page.locator('.status-range button').nth(1).click()
-      await page.waitForFunction(() => document.querySelectorAll('.status-range button')[1].getAttribute('aria-pressed') === 'true' && !document.querySelector('.status-refresh').disabled)
+      await page.waitForFunction(() => document.querySelectorAll('.status-range button')[1].getAttribute('aria-pressed') === 'true' && document.querySelector('.status-refresh').getAttribute('aria-disabled') === 'false')
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'period change must not overflow')
       for (const index of [2, 3, 0]) {
         await page.locator('.status-resource-range button').nth(index).click()
-        await page.waitForFunction(index => document.querySelectorAll('.status-resource-range button')[index].getAttribute('aria-pressed') === 'true' && !document.querySelector('.status-refresh').disabled, index)
+        await page.waitForFunction(index => document.querySelectorAll('.status-resource-range button')[index].getAttribute('aria-pressed') === 'true' && document.querySelector('.status-refresh').getAttribute('aria-disabled') === 'false', index)
         await page.locator('.resource-history svg').waitFor()
         await page.locator('.resource-point-hit').last().hover()
         await page.locator('.resource-tooltip').waitFor()
@@ -118,7 +118,7 @@ for (const [width, lang, theme] of [[320, 'zh', 'gf-light'], [390, 'de', 'gf-dar
       }
       assert.ok(await page.locator('.device-node text').filter({ hasText: 'HarmonyOS' }).isVisible(), 'small HarmonyOS app traffic remains visible in the existing chart')
       await page.locator('.status-devices .status-range button').nth(2).click()
-      await page.waitForFunction(() => document.querySelector('.status-devices .status-range button:nth-child(3)').getAttribute('aria-pressed') === 'true' && !document.querySelector('.status-refresh').disabled)
+      await page.waitForFunction(() => document.querySelector('.status-devices .status-range button:nth-child(3)').getAttribute('aria-pressed') === 'true' && document.querySelector('.status-refresh').getAttribute('aria-disabled') === 'false')
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'device chart must not overflow')
       assert.deepEqual(errors, [])
     } finally { await page.close() }
