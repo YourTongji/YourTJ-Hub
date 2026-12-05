@@ -12,7 +12,8 @@ const languages: Array<{ value: Locale; label: string }> = [
   { value: 'ja', label: '日本語' },
   { value: 'de', label: 'DE' },
 ]
-const nav = ref<HTMLElement | null>(null)
+const languageControl = ref<HTMLElement | null>(null)
+const languageToggle = ref<HTMLButtonElement | null>(null)
 const languageMenu = ref<HTMLElement | null>(null)
 const languageOpen = ref(false)
 const compactNav = ref(false)
@@ -37,14 +38,25 @@ function toggleLanguage() {
 function selectLanguage(next: Locale) {
   locale.value = next
   document.documentElement.lang = next
-  languageOpen.value = false
+  closeLanguageAndRestoreFocus()
 }
-function closeLanguage(event?: KeyboardEvent) {
-  if (event?.key !== 'Escape' || !languageOpen.value) return
+function closeLanguageAndRestoreFocus() {
   languageOpen.value = false
+  languageToggle.value?.focus({ preventScroll: true })
+}
+function onLanguageEscape(event: KeyboardEvent) {
+  if (!languageOpen.value) return
+  event.preventDefault()
+  event.stopPropagation()
+  closeLanguageAndRestoreFocus()
+}
+function closeLanguageOutside(target: EventTarget | null) {
+  if (!(target instanceof Node) || !languageControl.value?.contains(target)) {
+    languageOpen.value = false
+  }
 }
 function onDocumentPointerDown(event: PointerEvent) {
-  if (!nav.value?.contains(event.target as Node)) languageOpen.value = false
+  closeLanguageOutside(event.target)
 }
 function onMenuKeydown(event: KeyboardEvent) {
   const items = Array.from(languageMenu.value?.querySelectorAll<HTMLButtonElement>('button') ?? [])
@@ -70,7 +82,6 @@ function onMotionPreferenceChange() {
 }
 onMounted(() => {
   document.addEventListener('pointerdown', onDocumentPointerDown)
-  document.addEventListener('keydown', closeLanguage)
   motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
   lastScrollY = window.scrollY
   compactNav.value = !motionPreference.matches && lastScrollY > 96
@@ -79,21 +90,20 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   document.removeEventListener('pointerdown', onDocumentPointerDown)
-  document.removeEventListener('keydown', closeLanguage)
   window.removeEventListener('scroll', onScroll)
   motionPreference?.removeEventListener('change', onMotionPreferenceChange)
 })
 </script>
 <template>
   <div class="site-shell">
-    <nav ref="nav" class="site-nav" :class="{ 'is-compact': compactNav }" aria-label="YourTJ">
+    <nav class="site-nav" :class="{ 'is-compact': compactNav }" aria-label="YourTJ">
       <a href="/" class="brand" aria-label="YourTJ Status">
         <img class="brand-mark" src="/logo-motion.svg" alt="" aria-hidden="true" width="38" height="38" />
         <span class="brand-copy">YourTJ Status</span>
       </a>
       <div class="site-tools">
-        <div class="language-control">
-          <button class="language-toggle" type="button" aria-haspopup="menu" :aria-expanded="languageOpen" :aria-label="`${t('status.language')}: ${currentLanguage.label}`" @click="toggleLanguage">
+        <div ref="languageControl" class="language-control" @keydown.esc="onLanguageEscape" @focusout="closeLanguageOutside($event.relatedTarget)">
+          <button ref="languageToggle" class="language-toggle" type="button" aria-haspopup="menu" :aria-expanded="languageOpen" :aria-label="`${t('status.language')}: ${currentLanguage.label}`" @click="toggleLanguage">
             <Languages :size="18" :stroke-width="1.7" aria-hidden="true" />
             <span class="language-label">{{ currentLanguage.label }}</span>
             <ChevronDown class="language-chevron" :class="{ open: languageOpen }" :size="15" :stroke-width="1.7" aria-hidden="true" />
