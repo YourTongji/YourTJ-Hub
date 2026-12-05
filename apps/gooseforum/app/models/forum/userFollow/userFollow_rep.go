@@ -49,9 +49,16 @@ func IsFollowing(userId, followUserId uint64) bool {
 // 避免相关子查询与表名拼接，SQLite 与 PostgreSQL 行为一致。
 // viewerID 为 0 或 targetIDs 为空时返回空 map，不发查询。
 func MutualFollowingMap(viewerID uint64, targetIDs []uint64) map[uint64]bool {
+	_, mutual := FollowingAndMutualMaps(viewerID, targetIDs)
+	return mutual
+}
+
+// FollowingAndMutualMaps 一次返回 targetIDs 中 viewerID 的单向关注集合与双向互关集合。
+func FollowingAndMutualMaps(viewerID uint64, targetIDs []uint64) (map[uint64]bool, map[uint64]bool) {
+	following := make(map[uint64]bool)
 	mutual := make(map[uint64]bool)
 	if viewerID == 0 || len(targetIDs) == 0 {
-		return mutual
+		return following, mutual
 	}
 
 	var followedIDs []uint64
@@ -61,11 +68,10 @@ func MutualFollowingMap(viewerID uint64, targetIDs []uint64) map[uint64]bool {
 		Where(queryopt.Eq(fieldStatus, 1)).
 		Pluck(fieldFollowUserId, &followedIDs)
 	if len(followedIDs) == 0 {
-		return mutual
+		return following, mutual
 	}
-	followed := make(map[uint64]struct{}, len(followedIDs))
 	for _, id := range followedIDs {
-		followed[id] = struct{}{}
+		following[id] = true
 	}
 
 	var followerIDs []uint64
@@ -75,11 +81,11 @@ func MutualFollowingMap(viewerID uint64, targetIDs []uint64) map[uint64]bool {
 		Where(queryopt.Eq(fieldStatus, 1)).
 		Pluck(fieldUserId, &followerIDs)
 	for _, id := range followerIDs {
-		if _, ok := followed[id]; ok {
+		if following[id] {
 			mutual[id] = true
 		}
 	}
-	return mutual
+	return following, mutual
 }
 
 // GetFollowingList returns followed users for a page.

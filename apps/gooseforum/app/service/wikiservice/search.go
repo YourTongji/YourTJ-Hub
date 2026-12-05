@@ -30,17 +30,62 @@ type PageSearchResponse struct {
 
 // isPagePublic 判断页面是否对公开读可见（与 filterPublicPages 同一条件）：
 // topic 已发布、未封禁/待审、未软删、可见性正常。
-func isPagePublic(page *wikiPages.Entity) bool {
-	if page == nil || page.Id == 0 {
-		return false
-	}
-	topic := topics.Get(page.TopicId)
-	if topic.Id == 0 {
+func isPagePublic(page *wikiPages.Entity, topic *topics.Entity) bool {
+	if page == nil || page.Id == 0 || topic == nil || topic.Id == 0 {
 		return false
 	}
 	return topic.Status == 1 &&
 		topic.VisibilityStatus == topics.VisibilityActive &&
 		topic.ProcessStatus == topics.ProcessStatusNormal
+}
+
+func loadPublicWikiPages(hits []searchservice.WikiPageHit) map[uint64]*wikiPages.Entity {
+	seenPage := make(map[uint64]struct{}, len(hits))
+	pageIDs := make([]uint64, 0, len(hits))
+	for _, hit := range hits {
+		if hit.PageId == 0 {
+			continue
+		}
+		if _, ok := seenPage[hit.PageId]; ok {
+			continue
+		}
+		seenPage[hit.PageId] = struct{}{}
+		pageIDs = append(pageIDs, hit.PageId)
+	}
+	pages := wikiPages.ListByIDs(pageIDs)
+	if len(pages) == 0 {
+		return nil
+	}
+
+	seenTopic := make(map[uint64]struct{}, len(pages))
+	topicIDs := make([]uint64, 0, len(pages))
+	for _, page := range pages {
+		if page == nil || page.TopicId == 0 {
+			continue
+		}
+		if _, ok := seenTopic[page.TopicId]; ok {
+			continue
+		}
+		seenTopic[page.TopicId] = struct{}{}
+		topicIDs = append(topicIDs, page.TopicId)
+	}
+	topicMap, err := topics.GetMapByIds(topicIDs)
+	if err != nil {
+		return nil
+	}
+
+	publicPages := make(map[uint64]*wikiPages.Entity, len(pages))
+	for _, page := range pages {
+		if page == nil {
+			continue
+		}
+		topic, ok := topicMap[page.TopicId]
+		if !ok || !isPagePublic(page, &topic) {
+			continue
+		}
+		publicPages[page.Id] = page
+	}
+	return publicPages
 }
 
 // SearchPages wiki 站内全文搜索：Meilisearch 段落级命中 → 过滤可见性 →
@@ -64,19 +109,25 @@ func SearchPages(query string, limit int) (*PageSearchResponse, error) {
 		return result, nil
 	}
 
+	// 批量预加载命中页面及其 topic，避免按段落命中逐条查库。
+	publicPages := loadPublicWikiPages(resp.Hits)
+	if len(publicPages) == 0 {
+		return result, nil
+	}
+
 	// 页面聚合：同 pageId 的段落命中合并为一条结果；先按 hit 顺序收集，最后
 	// 按最高 score 降序。不可见页面（topic 已删/隐藏）直接剔除。
 	byPage := make(map[uint64]*PageSearchResult)
 	var order []uint64
 	for _, hit := range resp.Hits {
-		page := wikiPages.Get(hit.PageId)
-		if page.Id == 0 || !isPagePublic(&page) {
+		page, ok := publicPages[hit.PageId]
+		if !ok {
 			continue
 		}
 		aggregated, ok := byPage[hit.PageId]
 		if !ok {
 			aggregated = &PageSearchResult{
-				Namespace: displayNamespaceName(&page),
+				Namespace: displayNamespaceName(page),
 				Path:      page.Path,
 				Title:     hit.Title,
 				TitleHit:  hit.TitleHit,
