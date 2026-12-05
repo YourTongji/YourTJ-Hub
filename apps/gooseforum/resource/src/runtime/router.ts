@@ -10,6 +10,17 @@ import { createRouter, createWebHistory, isNavigationFailure, type Router } from
 
 const client = createGooseClient()
 
+// Payloads are prepared by a single catch-all route. Page components cannot
+// rely on per-route leave guards because the matched route stays the same.
+const pageLeaveGuards = new WeakMap<Router, () => boolean | Promise<boolean>>()
+
+export function registerPageLeaveGuard(router: Router, guard: () => boolean | Promise<boolean>) {
+  pageLeaveGuards.set(router, guard)
+  return () => {
+    if (pageLeaveGuards.get(router) === guard) pageLeaveGuards.delete(router)
+  }
+}
+
 export interface PreparedPage {
   payload: PagePayload
   component: Component
@@ -68,6 +79,11 @@ export function installNavigation(initialPage: PreparedPage, routeComponent: Com
       pagesByRoute.set(to.fullPath, { page: initialPage })
       return true
     }
+
+    const leaveGuard = pageLeaveGuards.get(router)
+    // Saving can change the destination payload, so defer the page request
+    // until the editor has accepted navigation and any draft write has settled.
+    if (leaveGuard && (!(await leaveGuard()) || sequence !== navigationSequence)) return false
 
     // Permissions-Policy belongs to the document, so crossing the atlas boundary
     // must load a new document (including programmatic and history navigation).
