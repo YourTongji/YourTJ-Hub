@@ -173,12 +173,9 @@ client_secret = ""
 # pk_calendar.calendar_id_i18n（/api/pk/calendars 的 calendarName）完全一致。
 # start/end 为纯日期，course-pk-sync 同步时写入；公开 API 可补齐尚未写入的日期，
 # 细节见 docs/operations/deployment.md。缺少起始日时仍可手动选周。
-[pk.semester_dates."2025-2026-1"]
-start = "2025-09-08"
-end = "2026-01-18"
-# [pk.semester_dates."2025-2026-2"]
-# start = "2026-03-02"
-# end = "2026-07-11"
+# [pk.semester_dates."2026-2027学年第1学期"]
+# start = "2026-09-14"
+# end = "2027-01-15"
 
 [oidc]
 enabled = true

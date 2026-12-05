@@ -14,9 +14,9 @@ import (
 //
 // 配置形态（键 = calendar_id_i18n，值为 start/end 纯日期）：
 //
-//	[pk.semester_dates."2025-2026-1"]
-//	start = "2025-09-08"
-//	end = "2026-01-18"
+//	[pk.semester_dates."2026-2027学年第1学期"]
+//	start = "2026-09-14"
+//	end = "2027-01-15"
 const semesterDateLayout = "2006-01-02"
 
 // semesterDateRange 单个学期的起止日期（任一端可缺，非法配置静默忽略）。
@@ -95,9 +95,14 @@ func (dates *semesterDateRange) fillMissing(candidate semesterDateRange) {
 }
 
 // publishedUndergraduateSemesterDates supplies verified dates for already-synced, undated calendars.
-// Both the upstream ID and the exact name must match; terms without a verified entry remain undated.
+// Require the upstream ID and a verified spelling for that term, not a broad fuzzy match.
 func publishedUndergraduateSemesterDates(calendarID uint64, name string) semesterDateRange {
-	if calendarID != 122 || name != "2026-2027学年第1学期" {
+	if calendarID != 122 {
+		return semesterDateRange{}
+	}
+	switch strings.TrimSpace(name) {
+	case "2026-2027学年第1学期", "2026-2027学年第一学期":
+	default:
 		return semesterDateRange{}
 	}
 	// 同济大学本科生院 2026–2027 学年第一学期校历（G0030107000-2026-0001）。

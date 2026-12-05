@@ -183,9 +183,9 @@ max_tokens = 1024
 
 # 排课器学期起止日期（可选，默认注释）：一系统同步数据不含学期日期。
 # 键必须和 pk_calendar.calendar_id_i18n（学期接口的 calendarName）完全一致。
-# [pk.semester_dates."2025-2026-1"]
-# start = "2025-09-08"
-# end = "2026-01-18"
+# [pk.semester_dates."2026-2027学年第1学期"]
+# start = "2026-09-14"
+# end = "2027-01-15"
 
 # end #
 

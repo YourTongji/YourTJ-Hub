@@ -189,6 +189,10 @@ func TestListCalendarsCompletesMissingSemesterDates(t *testing.T) {
 		wantTo   string
 	}{
 		{name: "verified existing 122 row", id: 122, term: officialName, wantFrom: "2026-09-14", wantTo: "2027-01-15"},
+		{name: "verified Chinese ordinal label", id: 122, term: "2026-2027学年第一学期", wantFrom: "2026-09-14", wantTo: "2027-01-15"},
+		{name: "verified label with outer whitespace", id: 122, term: "  " + officialName + "  ", wantFrom: "2026-09-14", wantTo: "2027-01-15"},
+		{name: "same calendar ID with unverified decoration", id: 122, term: officialName + "（其他）"},
+		{name: "verified label variant with different ID", id: 123, term: "2026-2027学年第一学期"},
 		{name: "persisted bounds take priority", id: 122, term: officialName,
 			dbStart: "2026-09-21", dbEnd: "2027-01-08", cfgStart: "2026-09-22", cfgEnd: "2027-01-09",
 			wantFrom: "2026-09-21", wantTo: "2027-01-08"},
