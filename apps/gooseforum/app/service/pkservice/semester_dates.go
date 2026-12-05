@@ -80,3 +80,29 @@ func parseSemesterDates(raw any) map[string]semesterDateRange {
 var loadSemesterDates = func() map[string]semesterDateRange {
 	return parseSemesterDates(preferences.GetRaw("pk.semester_dates"))
 }
+
+// fillMissing completes compatible bounds without replacing values from a higher-priority source.
+func (dates *semesterDateRange) fillMissing(candidate semesterDateRange) {
+	if candidate.Start != nil && candidate.End != nil && candidate.Start.After(*candidate.End) {
+		return
+	}
+	if dates.Start == nil && candidate.Start != nil && (dates.End == nil || !candidate.Start.After(*dates.End)) {
+		dates.Start = candidate.Start
+	}
+	if dates.End == nil && candidate.End != nil && (dates.Start == nil || !candidate.End.Before(*dates.Start)) {
+		dates.End = candidate.End
+	}
+}
+
+// publishedUndergraduateSemesterDates supplies verified dates for already-synced, undated calendars.
+// Both the upstream ID and the exact name must match; terms without a verified entry remain undated.
+func publishedUndergraduateSemesterDates(calendarID uint64, name string) semesterDateRange {
+	if calendarID != 122 || name != "2026-2027学年第1学期" {
+		return semesterDateRange{}
+	}
+	// 同济大学本科生院 2026–2027 学年第一学期校历（G0030107000-2026-0001）。
+	return semesterDateRange{
+		Start: parseSemesterDate("2026-09-14"),
+		End:   parseSemesterDate("2027-01-15"),
+	}
+}
