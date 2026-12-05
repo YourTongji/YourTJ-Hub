@@ -7,6 +7,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/feed"
 	"gorm.io/gorm"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/queryopt"
@@ -42,7 +43,7 @@ func GetByTopicIDsContext(ctx context.Context, userID uint64, topicIDs []uint64)
 		return result, nil
 	}
 	var rows []Entity
-	err := builder().WithContext(ctx).Select("topic_id", "liked_at", "bookmarked_at").Where("user_id = ? AND topic_id IN ?", userID, topicIDs).Find(&rows).Error
+	err := builder().WithContext(ctx).Select("topic_id", "liked_at", "bookmarked_at", "reposted_at").Where("user_id = ? AND topic_id IN ?", userID, topicIDs).Find(&rows).Error
 	for _, row := range rows {
 		result[row.TopicId] = row
 	}
@@ -64,6 +65,11 @@ func SetWatched(userId, topicId uint64, watched bool) bool {
 	return setAt(userId, topicId, "watched_at", timeForState(watched))
 }
 
+// SetReposted 设置主题转发状态，返回是否发生了状态迁移。
+func SetReposted(userId, topicId uint64, reposted bool) bool {
+	return setAt(userId, topicId, "reposted_at", timeForState(reposted))
+}
+
 // SetLikedAt 强制设定主题点赞时间（幂等 upsert，仅覆盖点赞字段，不改变迁移语义）。
 func SetLikedAt(userId, topicId uint64, likedAt *time.Time) bool {
 	return upsertAt(userId, topicId, "liked_at", likedAt)
@@ -77,6 +83,11 @@ func SetBookmarkedAt(userId, topicId uint64, bookmarkedAt *time.Time) bool {
 // SetWatchedAt 强制设定主题关注时间（幂等 upsert）。
 func SetWatchedAt(userId, topicId uint64, watchedAt *time.Time) bool {
 	return upsertAt(userId, topicId, "watched_at", watchedAt)
+}
+
+// SetRepostedAt 强制设定主题转发时间（幂等 upsert）。
+func SetRepostedAt(userId, topicId uint64, repostedAt *time.Time) bool {
+	return upsertAt(userId, topicId, "reposted_at", repostedAt)
 }
 
 // upsertAt 按 user+topic 唯一键幂等写入指定状态时间（行不存在则创建）。
@@ -93,6 +104,7 @@ func upsertAt(userId, topicId uint64, field string, value *time.Time) bool {
 		LikedAt:      valueForField(field, "liked_at", value),
 		BookmarkedAt: valueForField(field, "bookmarked_at", value),
 		WatchedAt:    valueForField(field, "watched_at", value),
+		RepostedAt:   valueForField(field, "reposted_at", value),
 	})
 	return result.Error == nil
 }
@@ -114,7 +126,7 @@ func SetState(ctx context.Context, userId, topicId uint64, field string, active 
 	if userId == 0 || topicId == 0 {
 		return false, nil
 	}
-	if field != "liked_at" && field != "bookmarked_at" && field != "watched_at" {
+	if field != "liked_at" && field != "bookmarked_at" && field != "watched_at" && field != "reposted_at" {
 		return false, fmt.Errorf("unsupported topic action")
 	}
 	changed := false
@@ -130,7 +142,7 @@ func SetState(ctx context.Context, userId, topicId uint64, field string, active 
 		}
 		changed = result.RowsAffected > 0
 		if !changed && active {
-			insert := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "user_id"}, {Name: "topic_id"}}, DoNothing: true}).Create(&Entity{UserId: userId, TopicId: topicId, LikedAt: valueForField(field, "liked_at", value), BookmarkedAt: valueForField(field, "bookmarked_at", value), WatchedAt: valueForField(field, "watched_at", value)})
+			insert := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "user_id"}, {Name: "topic_id"}}, DoNothing: true}).Create(&Entity{UserId: userId, TopicId: topicId, LikedAt: valueForField(field, "liked_at", value), BookmarkedAt: valueForField(field, "bookmarked_at", value), WatchedAt: valueForField(field, "watched_at", value), RepostedAt: valueForField(field, "reposted_at", value)})
 			if insert.Error != nil {
 				return insert.Error
 			}
@@ -140,8 +152,11 @@ func SetState(ctx context.Context, userId, topicId uint64, field string, active 
 			return nil
 		}
 		kind := "like"
-		if field == "bookmarked_at" {
+		switch field {
+		case "bookmarked_at":
 			kind = "bookmark"
+		case "reposted_at":
+			kind = "repost"
 		}
 		if err := feed.CreditTx(tx, userId, topicId, kind, active, time.Now()); err != nil {
 			return err
@@ -302,4 +317,74 @@ func formatLikedCursor(id uint64) string {
 		return ""
 	}
 	return strconv.FormatUint(id, 10)
+}
+
+type RepostedTopicRef struct {
+	ID         uint64    `gorm:"column:id"`
+	TopicID    uint64    `gorm:"column:topic_id"`
+	RepostedAt time.Time `gorm:"column:reposted_at"`
+}
+
+// ListRepostedTopicRefsBefore returns a user's reposted topics ordered by
+// reposted_at DESC, id DESC with a composite <unixNano>_<id> cursor so
+// re-reposting an older topic floats it to the top.
+func ListRepostedTopicRefsBefore(userId uint64, cursor string, limit int) ([]RepostedTopicRef, string) {
+	if userId == 0 || limit <= 0 {
+		return nil, ""
+	}
+	rows := make([]RepostedTopicRef, 0, limit+1)
+	beforeTime, beforeID := parseRepostCursor(cursor)
+	query := builder().
+		Select("id", "topic_id", "reposted_at").
+		Where(queryopt.Eq("user_id", userId)).
+		Where("reposted_at IS NOT NULL")
+	if !beforeTime.IsZero() && beforeID > 0 {
+		query = query.Where("reposted_at < ? OR (reposted_at = ? AND id < ?)", beforeTime, beforeTime, beforeID)
+	}
+	query.Order("reposted_at DESC, id DESC").Limit(limit + 1).Find(&rows)
+
+	hasNext := len(rows) > limit
+	if hasNext {
+		rows = rows[:limit]
+	}
+	if hasNext && len(rows) > 0 {
+		last := rows[len(rows)-1]
+		return rows, formatRepostCursor(last.RepostedAt, last.ID)
+	}
+	return rows, ""
+}
+
+// GetRepostedTopicIDsByUser returns the topic IDs and next cursor for a user's reposts.
+func GetRepostedTopicIDsByUser(userId uint64, cursor string, limit int) ([]uint64, string) {
+	refs, nextCursor := ListRepostedTopicRefsBefore(userId, cursor, limit)
+	ids := make([]uint64, 0, len(refs))
+	for _, ref := range refs {
+		if ref.TopicID > 0 {
+			ids = append(ids, ref.TopicID)
+		}
+	}
+	return ids, nextCursor
+}
+
+func parseRepostCursor(raw string) (time.Time, uint64) {
+	if raw == "" {
+		return time.Time{}, 0
+	}
+	parts := strings.Split(raw, "_")
+	if len(parts) != 2 {
+		return time.Time{}, 0
+	}
+	nanos, err := strconv.ParseInt(parts[0], 10, 64)
+	id, idErr := strconv.ParseUint(parts[1], 10, 64)
+	if err != nil || idErr != nil || nanos <= 0 || id == 0 {
+		return time.Time{}, 0
+	}
+	return time.Unix(0, nanos), id
+}
+
+func formatRepostCursor(t time.Time, id uint64) string {
+	if t.IsZero() || id == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d_%d", t.UnixNano(), id)
 }

@@ -1,5 +1,5 @@
 import { feedFetch, feedTopicHeaders } from './feed-telemetry'
-import type { components, TopicPayload } from '@gooseforum/client'
+import type { components, RepostTopicResult, TopicPayload } from '@gooseforum/client'
 // CourseSummaryPayload 以别名导入：本文件 1663 行另有一个同名但形状不同的
 // CourseSummaryPayload（AI 总结：consensus/keywords/pros/cons），二者同名异物。
 // 这里导入的是课程卡片（id/name/ratingAvg/...），故别名为 CourseCatalogItem 避免混淆。
@@ -594,6 +594,21 @@ export async function bookmarkTopic(id: number, action: 1 | 2, topic?: TopicPayl
   return readApiResponse<boolean>(response, t('api.bookmarkFailed'))
 }
 
+export async function repostTopic(id: number, action: 1 | 2, topic?: TopicPayload): Promise<RepostTopicResult> {
+  const response = await feedFetch('/api/forum/topics/repost', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(topic ? feedTopicHeaders(topic) : {}),
+    },
+    body: JSON.stringify({
+      topicId: id,
+      action,
+    }),
+  })
+  return readApiResponse<RepostTopicResult>(response, t('api.repostFailed'))
+}
+
 export async function bookmarkCourse(courseId: number, action: 1 | 2): Promise<boolean> {
   const response = await feedFetch('/api/forum/courses/bookmark', {
     method: 'POST',
@@ -914,6 +929,7 @@ export interface SubmitTopicInput {
   captchaCode?: string
   contentType?: 0 | 1 | 2 | 3 // 0=regular, 1=question, 2=thought, 3=article
   images?: string[]
+  quoteTopicId?: number
 }
 
 export async function submitTopic(topic: SubmitTopicInput): Promise<number> {

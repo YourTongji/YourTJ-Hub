@@ -266,6 +266,22 @@ Map<String, dynamic> _$$UserConnectionPayloadImplToJson(
   'isSelf': instance.isSelf,
 };
 
+_$UserRepostPayloadImpl _$$UserRepostPayloadImplFromJson(
+  Map<String, dynamic> json,
+) => _$UserRepostPayloadImpl(
+  id: (json['id'] as num).toInt(),
+  topic: TopicPayload.fromJson(json['topic'] as Map<String, dynamic>),
+  repostedAt: json['repostedAt'] as String,
+);
+
+Map<String, dynamic> _$$UserRepostPayloadImplToJson(
+  _$UserRepostPayloadImpl instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'topic': instance.topic,
+  'repostedAt': instance.repostedAt,
+};
+
 _$UserProfilePropsImpl _$$UserProfilePropsImplFromJson(
   Map<String, dynamic> json,
 ) => _$UserProfilePropsImpl(
@@ -291,6 +307,11 @@ _$UserProfilePropsImpl _$$UserProfilePropsImplFromJson(
   topics: (json['topics'] as List<dynamic>)
       .map((e) => TopicPayload.fromJson(e as Map<String, dynamic>))
       .toList(),
+  reposts:
+      (json['reposts'] as List<dynamic>?)
+          ?.map((e) => UserRepostPayload.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
   activities: (json['activities'] as List<dynamic>)
       .map((e) => UserActivityPayload.fromJson(e as Map<String, dynamic>))
       .toList(),
@@ -335,6 +356,7 @@ Map<String, dynamic> _$$UserProfilePropsImplToJson(
   'pagination': instance.pagination,
   'badges': instance.badges,
   'topics': instance.topics,
+  'reposts': instance.reposts,
   'activities': instance.activities,
   'replies': instance.replies,
   'likes': instance.likes,

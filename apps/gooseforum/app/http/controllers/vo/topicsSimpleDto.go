@@ -18,6 +18,8 @@ type TopicsSimpleVo struct {
 	AuthorId       uint64     `json:"authorId,omitempty"`
 	ViewCount      uint64     `json:"viewCount"`
 	LikeCount      uint64     `json:"likeCount"`
+	RepostCount    uint64     `json:"repostCount"`
+	QuoteTopicId   uint64     `json:"quoteTopicId,omitempty"`
 	CommentCount   uint64     `json:"commentCount"`
 	PinWeight      int        `json:"pinWeight"`
 	ProcessStatus  int8       `json:"processStatus"`

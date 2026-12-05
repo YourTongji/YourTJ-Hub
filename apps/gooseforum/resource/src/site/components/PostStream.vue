@@ -1,11 +1,14 @@
 <script lang="ts">
-import type { TopicDetailPayload } from '@gooseforum/client'
+import type { QuotedTopicPayload, TopicDetailPayload } from '@gooseforum/client'
 
 export interface PostStreamTopicActions {
   likeCount: number
+  repostCount?: number
   isLiked: boolean
+  isReposted?: boolean
   isBookmarked: boolean
   isWatched: boolean
+  quotedTopic?: QuotedTopicPayload
   processStatus: number
   authorDeleted: boolean
   moderatorRemoved: boolean
@@ -31,7 +34,7 @@ import { userDisplayName } from '@/runtime/private-notes'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, Teleport, useSlots, watch, type ComponentPublicInstance } from 'vue'
 import { AlertTriangle, Ban, Bell, BookOpen, Bookmark, ChevronsUp, Clock, CornerDownLeft, Flag, Heart, HelpCircle, History, Loader2, PencilLine, RotateCcw, Share2, Sparkles, Trash2, X } from '@lucide/vue'
 import { showModerationBlocked } from '@/runtime/moderation-blocked'
-import { ApiResponseError, bookmarkTopic, deletePost, deleteTopic, getPostRevisions, getPostWindow, likeTopic, createPost, sensitiveWordsFromError, submitReport, updateModerationTopicStatus, updateModerationPostStatus, updatePost, watchTopic, likePost, bookmarkPost, reportContentEvent, type PostRevisionResult, pendingReviewMessage } from '@/runtime/api'
+import { ApiResponseError, bookmarkTopic, deletePost, deleteTopic, getPostRevisions, getPostWindow, likeTopic, repostTopic, createPost, sensitiveWordsFromError, submitReport, updateModerationTopicStatus, updateModerationPostStatus, updatePost, watchTopic, likePost, bookmarkPost, reportContentEvent, type PostRevisionResult, pendingReviewMessage } from '@/runtime/api'
 import { formatDateTime, formatNumber } from '@/runtime/format'
 import { useFlashMessages } from '@/runtime/flash-message'
 import { fetchPage } from '@/runtime/router'
@@ -47,6 +50,7 @@ import PostReplyReference from '@/site/components/PostReplyReference.vue'
 import PostReplyRow from '@/site/components/PostReplyRow.vue'
 import TopicFloatingControls from '@/site/components/TopicFloatingControls.vue'
 import TopicActionBar from '@/site/components/TopicActionBar.vue'
+import QuotedTopicCard from '@/site/components/QuotedTopicCard.vue'
 import TopicImageGallery from '@/site/components/TopicImageGallery.vue'
 import TopicList from '@/site/components/TopicList.vue'
 import UserAvatar from '@/site/components/UserAvatar.vue'
@@ -101,6 +105,7 @@ const hasHotTopics = computed(() => Boolean(props.hotTopics?.length) && !props.i
 
 const emit = defineEmits<{
   'topic-state': [likeCount: number]
+  'repost-state': [state: { repostCount: number; isReposted: boolean }]
   'interaction-state': [state: { likeCount: number; isLiked: boolean; isBookmarked: boolean; isWatched: boolean }]
 }>()
 
@@ -126,10 +131,13 @@ const anonymous = ref(false)
 const identity = ref<'member' | 'persona'>(props.initialPostStream.posts.some(p => p.postNo === 1 && p.isOwnPost && p.author.publicUid) ? 'persona' : 'member')
 const likeCount = ref(props.interactions?.likeCount ?? props.topicActions?.likeCount ?? 0)
 const isLiked = ref(props.interactions?.isLiked ?? props.topicActions?.isLiked ?? false)
+const repostCount = ref(props.topicActions?.repostCount ?? 0)
+const isReposted = ref(props.topicActions?.isReposted ?? false)
 const isBookmarked = ref(props.interactions?.isBookmarked ?? props.topicActions?.isBookmarked ?? false)
 const isWatched = ref(props.interactions?.isWatched ?? props.topicActions?.isWatched ?? false)
 const actionMessage = ref('')
 const actingLike = ref(false)
+const actingRepost = ref(false)
 const actingBookmark = ref(false)
 const actingWatch = ref(false)
 const actingModeration = ref(false)
@@ -266,6 +274,8 @@ const postRailEndLabel = computed(() => props.topicActions
 const postRailBusy = computed(() => navigationPhase.value !== 'idle' || (loadingPostWindow.value && loadingPostDirection.value === 'anchor'))
 const actionMessageSuccess = computed(() =>
   [
+    t('topic.repostAdded'),
+    t('topic.repostRemoved'),
     t('topic.bookmarkAdded'),
     t('topic.bookmarkRemoved'),
     t('topic.watchAdded'),
@@ -476,10 +486,19 @@ onMounted(() => {
 })
 
 watch(
+  () => [repostCount.value, isReposted.value] as const,
+  ([nextRepostCount, nextReposted]) => {
+    emit('repost-state', { repostCount: nextRepostCount, isReposted: nextReposted })
+  },
+)
+
+watch(
   () => props.topicId,
   () => {
     likeCount.value = props.interactions?.likeCount ?? props.topicActions?.likeCount ?? 0
     isLiked.value = props.interactions?.isLiked ?? props.topicActions?.isLiked ?? false
+    repostCount.value = props.topicActions?.repostCount ?? 0
+    isReposted.value = props.topicActions?.isReposted ?? false
     isBookmarked.value = props.interactions?.isBookmarked ?? props.topicActions?.isBookmarked ?? false
     isWatched.value = props.interactions?.isWatched ?? props.topicActions?.isWatched ?? false
     topicProcessStatus.value = props.topicActions?.processStatus ?? 0
@@ -1390,6 +1409,34 @@ async function revealCreatedPost(postId: number) {
   navigationTargetPostId.value = 0
   collectPostElements()
   scheduleActivePostFromScroll()
+}
+
+async function toggleRepost() {
+  if (!props.viewer.isAuthenticated) {
+    openLogin()
+    return
+  }
+  if (actingRepost.value || isTopicRemoved()) return
+
+  const nextReposted = !isReposted.value
+  const previousReposted = isReposted.value
+  const previousCount = repostCount.value
+  actingRepost.value = true
+  actionMessage.value = ''
+  isReposted.value = nextReposted
+  repostCount.value = Math.max(0, repostCount.value + (nextReposted ? 1 : -1))
+  try {
+    const result = await repostTopic(props.topicId, nextReposted ? 1 : 2)
+    isReposted.value = result.reposted
+    repostCount.value = result.repostCount
+    actionMessage.value = result.reposted ? t('topic.repostAdded') : t('topic.repostRemoved')
+  } catch (error) {
+    isReposted.value = previousReposted
+    repostCount.value = previousCount
+    actionMessage.value = error instanceof Error ? error.message : t('api.repostFailed')
+  } finally {
+    actingRepost.value = false
+  }
 }
 
 async function toggleLike() {
@@ -2438,6 +2485,11 @@ defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
                 :class="{ 'gf-prose-article': isBlogLikeTopic && isFirstPost(post), 'gf-prose-thought': props.contentType === 2 && isFirstPost(post) }"
                 v-html="renderedPostContent(post)"
               />
+              <QuotedTopicCard
+                v-if="isFirstPost(post) && topicActions?.quotedTopic"
+                :quoted-topic="topicActions.quotedTopic"
+                class="mt-4"
+              />
             </div>
             <div v-if="post.isHidden && post.processStatus !== 2 && !isPostRemoved(post) && post.canModerate" class="mt-2 inline-flex rounded bg-base-200 px-2 py-1 text-xs font-semibold text-base-content/45">
               {{ t('topic.hiddenReplyBadge') }}
@@ -2450,6 +2502,7 @@ defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
             </div>
             <div v-if="isFirstPost(post) && topicActions" class="mt-4 border-t border-line/60 pt-3">
               <TopicActionBar
+                :topic-id="props.topicId"
                 :authenticated="viewer.isAuthenticated"
                 :can-post="canPost"
                 :is-question-topic="isQuestionTopic"
@@ -2459,6 +2512,9 @@ defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
                 :reply-target="firstPost || post"
                 :is-liked="isLiked"
                 :acting-like="actingLike"
+                :is-reposted="isReposted"
+                :repost-count="repostCount"
+                :acting-repost="actingRepost"
                 :is-bookmarked="isBookmarked"
                 :acting-bookmark="actingBookmark"
                 :is-watched="isWatched"
@@ -2467,6 +2523,7 @@ defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
                 :action-message="actionMessage"
                 :action-message-success="actionMessageSuccess"
                 @reply="replyTo(firstPost || post)"
+                @repost="toggleRepost"
                 @like="toggleLike"
                 @bookmark="toggleBookmark"
                 @watch="toggleWatch"

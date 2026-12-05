@@ -44,6 +44,14 @@ import '../../../l10n/app_localizations.dart';
                 : l10n.notificationTopicPostTopic(actor, topic),
           'follow' => l10n.notificationFollow(actor),
           'like' => l10n.notificationLike(actor),
+          'repost' =>
+            topic.isEmpty
+                ? l10n.notificationRepost(actor)
+                : l10n.notificationRepostTopic(actor, topic),
+          'quote' =>
+            topic.isEmpty
+                ? l10n.notificationQuote(actor)
+                : l10n.notificationQuoteTopic(actor, topic),
           'wiki_updated' =>
             topic.isEmpty
                 ? l10n.notificationWikiUpdated
@@ -143,6 +151,8 @@ String notificationEvent(NotificationPayload item) =>
         'notifications.templates.follow' => 'follow',
         'notifications.templates.badge' => 'badge',
         'notifications.templates.like' => 'like',
+        'notifications.templates.repost' => 'repost',
+        'notifications.templates.quote' => 'quote',
         'notifications.templates.wikiUpdated' => 'wiki_updated',
         'notifications.templates.reviewPending' => 'review_pending',
         'notifications.templates.reviewApproved' => 'review_approved',

@@ -1683,5 +1683,19 @@
   "commentAuthorOp": "Autor",
   "commentTreeReplyTo": "Antwort an {name}",
   "commentTreeExpandReplies": "{count, plural, =1{1 Antwort anzeigen} other{{count} Antworten anzeigen}}",
-  "commentTreeCollapseReplies": "Einklappen"
+  "commentTreeCollapseReplies": "Einklappen",
+  "topicRepost": "Reposten",
+  "topicUndoRepost": "Repost rückgängig machen",
+  "topicQuote": "Zitieren",
+  "topicReposted": "Repostet",
+  "topicRepostedByYou": "Du hast repostet",
+  "topicRepostedBy": "{name} hat repostet",
+  "topicQuoteUnavailable": "Dieser Beitrag ist nicht verfügbar",
+  "topicQuoteRemove": "Zitat entfernen",
+  "profileReposts": "Reposts",
+  "profileEmptyReposts": "Noch keine Reposts",
+  "notificationRepost": "{actor} hat deinen Beitrag repostet",
+  "notificationRepostTopic": "{actor} hat „{topic}“ repostet",
+  "notificationQuote": "{actor} hat deinen Beitrag zitiert",
+  "notificationQuoteTopic": "{actor} hat „{topic}“ zitiert"
 }

@@ -14,6 +14,7 @@ import '../format.dart';
 import 'status_views.dart';
 import '../asset_url.dart';
 import '../images/image_save.dart';
+import 'repost_sheet.dart';
 import 'sticker_message_span.dart';
 import 'stickers/sticker_image.dart';
 import 'stickers/sticker_strings.dart';
@@ -31,6 +32,7 @@ class GfTopicList extends ConsumerWidget {
     this.header,
     this.feedMode = GfTopicFeedMode.list,
     this.collapsePinned = false,
+    this.onRepostTopic,
     this.onLikeTopic,
     this.onBookmarkTopic,
     this.onFirstMediaFrame,
@@ -53,6 +55,7 @@ class GfTopicList extends ConsumerWidget {
   /// Home and category latest feeds may group pins; ordered streams keep
   /// server order.
   final bool collapsePinned;
+  final Future<bool> Function(TopicPayload topic, bool target)? onRepostTopic;
   final Future<bool> Function(TopicPayload topic, bool target)? onLikeTopic;
   final Future<bool> Function(TopicPayload topic, bool target)? onBookmarkTopic;
   final VoidCallback? onFirstMediaFrame;
@@ -113,6 +116,9 @@ class GfTopicList extends ConsumerWidget {
           onCategorySelected: onCategorySelected,
           onReturn: onReturnFromTopic,
           onFirstMediaFrame: onFirstMediaFrame,
+          onRepost: onRepostTopic == null || topic.reposted == null
+              ? null
+              : (target) => onRepostTopic!(topic, target),
           onLike: onLikeTopic == null || topic.liked == null
               ? null
               : (target) => onLikeTopic!(topic, target),
@@ -670,6 +676,7 @@ Widget buildTopicFeedCard(
   TopicPayload topic, {
   VoidCallback? onReturn,
   VoidCallback? onFirstMediaFrame,
+  Future<bool> Function(bool target)? onRepost,
   Future<bool> Function(bool target)? onLike,
   Future<bool> Function(bool target)? onBookmark,
   int? hiddenCategoryId,
@@ -807,10 +814,31 @@ Widget buildTopicFeedCard(
           replyCount: topic.replyCount,
           viewCount: topic.viewCount,
           likeCount: topic.likeCount,
+          repostCount: topic.repostCount,
+          reposted: topic.reposted ?? false,
           liked: topic.liked ?? false,
           bookmarked: topic.bookmarked ?? false,
+          quotedTopic: topic.quotedTopic == null
+              ? null
+              : buildQuotedTopicData(
+                  context,
+                  topic.quotedTopic!,
+                  onReturn: onReturn,
+                ),
+          onRepost: onRepost == null
+              ? null
+              : () => openRepostOrQuoteSheet(
+                  context,
+                  topicId: topic.id,
+                  reposted: topic.reposted ?? false,
+                  onToggleRepost: onRepost,
+                  onQuoteReturned: onReturn,
+                ),
           onLike: onLike,
           onBookmark: onBookmark,
+          repostTooltip: topic.reposted == true
+              ? l10n.topicUndoRepost
+              : l10n.topicRepost,
           likeTooltip: l10n.topicLike,
           bookmarkTooltip: l10n.topicBookmark,
           bookmarkedTooltip: l10n.topicBookmarked,

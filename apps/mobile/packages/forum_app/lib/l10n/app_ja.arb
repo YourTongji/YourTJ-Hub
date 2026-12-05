@@ -1683,5 +1683,19 @@
   "commentAuthorOp": "投稿者",
   "commentTreeReplyTo": "{name}へ返信",
   "commentTreeExpandReplies": "{count} 件の返信を表示",
-  "commentTreeCollapseReplies": "折りたたむ"
+  "commentTreeCollapseReplies": "折りたたむ",
+  "topicRepost": "リポスト",
+  "topicUndoRepost": "リポストを取り消す",
+  "topicQuote": "引用",
+  "topicReposted": "リポスト済み",
+  "topicRepostedByYou": "リポスト済み",
+  "topicRepostedBy": "{name} さんがリポストしました",
+  "topicQuoteUnavailable": "この投稿は表示できません",
+  "topicQuoteRemove": "引用を削除",
+  "profileReposts": "リポスト",
+  "profileEmptyReposts": "リポストはまだありません",
+  "notificationRepost": "{actor} があなたの投稿をリポストしました",
+  "notificationRepostTopic": "{actor} が「{topic}」をリポストしました",
+  "notificationQuote": "{actor} があなたの投稿を引用しました",
+  "notificationQuoteTopic": "{actor} が「{topic}」を引用しました"
 }

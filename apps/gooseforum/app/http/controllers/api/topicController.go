@@ -155,6 +155,25 @@ type WriteTopicReq struct {
 	CaptchaCode          string   `json:"captchaCode,omitempty"`
 	ContentType          int8     `json:"contentType" validate:"oneof=0 1 2 3"` // 内容类型：0=默认, 1=提问, 2=想法, 3=文章
 	Images               []string `json:"images,omitempty"`
+	QuoteTopicId         uint64   `json:"quoteTopicId,omitempty"`
+}
+
+func isPublicForumTopicForQuoteOrRepost(topic *topics.Entity) bool {
+	if topic == nil || topic.Id == 0 || topic.TopicType != topics.TopicTypeForum {
+		return false
+	}
+	if topic.Status != 1 || topic.ProcessStatus != topics.ProcessStatusNormal || topic.VisibilityStatus != topics.VisibilityActive || topic.DeletedAt.Valid {
+		return false
+	}
+	if topic.FirstPostId == 0 {
+		return false
+	}
+	firstPost := posts.Get(topic.FirstPostId)
+	return firstPost.Id > 0 &&
+		firstPost.TopicId == topic.Id &&
+		firstPost.ProcessStatus == posts.ProcessStatusNormal &&
+		firstPost.VisibilityStatus == posts.VisibilityActive &&
+		!firstPost.DeletedAt.Valid
 }
 
 // WriteTopic creates or updates a topic and its first post.
@@ -325,6 +344,10 @@ func writeTopicWithMaintenance(req component.BetterRequest[WriteTopicReq], agent
 		if topic.UserId != req.UserId {
 			return component.FailResponseCode(component.MessageTopicOwnerMismatch, nil)
 		}
+		// quote_topic_id is immutable after creation; reject attempts to retarget it.
+		if req.Params.QuoteTopicId != 0 && req.Params.QuoteTopicId != topic.QuoteTopicId {
+			return component.FailResponseCode(component.MessageTopicOperationDenied, nil)
+		}
 		firstPost = posts.Get(topic.FirstPostId)
 		if firstPost.Id == 0 {
 			firstPost, _ = posts.GetByTopicPostNoAtOrAfter(topic.Id, 1)
@@ -338,6 +361,14 @@ func writeTopicWithMaintenance(req component.BetterRequest[WriteTopicReq], agent
 			return component.FailResponseCode(component.MessageTopicContentTypeChangeNotAllowed, nil)
 		}
 	} else {
+		// Validate quoted target before consuming daily quota or creating rows.
+		if req.Params.QuoteTopicId > 0 {
+			quoted := topics.Get(req.Params.QuoteTopicId)
+			if !isPublicForumTopicForQuoteOrRepost(&quoted) {
+				return component.FailResponseCode(component.MessageTopicNotFound, nil)
+			}
+			topic.QuoteTopicId = req.Params.QuoteTopicId
+		}
 		// 每日新主题上限只约束「新建主题」：编辑/回复不受影响（issue #369）。
 		// 0（含归一后的负值）= 不限额。
 		if postingConfig.TextControl.MaxDailyTopicsPerUser > 0 && topics.CantWriteNew(req.UserId, int64(postingConfig.TextControl.MaxDailyTopicsPerUser)) {
@@ -559,6 +590,18 @@ func writeTopicWithMaintenance(req component.BetterRequest[WriteTopicReq], agent
 		if err := searchservice.EnqueueTopicSearchTask(tx, topic.Id); err != nil {
 			return err
 		}
+		if topic.QuoteTopicId > 0 {
+			isNowPublic := topic.Status == 1 && !pendingReview
+			if !wasPublic && isNowPublic {
+				if err := topics.IncrementRepostTx(tx, topic.QuoteTopicId); err != nil {
+					return err
+				}
+			} else if wasPublic && !isNowPublic {
+				if err := topics.DecrementRepostTx(tx, topic.QuoteTopicId); err != nil {
+					return err
+				}
+			}
+		}
 		if !wasPublic {
 			if err := pointservice.RewardPublicationTx(tx, topic.Id, firstPost.Id); err != nil {
 				return err
@@ -588,6 +631,11 @@ func writeTopicWithMaintenance(req component.BetterRequest[WriteTopicReq], agent
 
 	finishAIModeration(aiCheck, topic.Id)
 	categoryIDs := append(append([]uint64(nil), oldCategoryIds...), topic.CategoryIds...)
+	if topic.QuoteTopicId > 0 {
+		if quoted := topics.Get(topic.QuoteTopicId); quoted.Id > 0 {
+			categoryIDs = append(categoryIDs, quoted.CategoryIds...)
+		}
+	}
 	hotdataserve.InvalidateTopicListCacheForCategories(categoryIDs...)
 	if isEdit {
 		// 编辑分支：无条件重建搜索索引——下架（TopicStatus=0）或转入待审
@@ -669,6 +717,17 @@ func UpdateTopicStatus(req component.BetterRequest[TopicStatusReq]) component.Re
 		if err := topics.UpdateStatusTx(tx, topic.Id, nextStatus); err != nil {
 			return err
 		}
+		if topic.QuoteTopicId > 0 {
+			if nextStatus == 1 {
+				if err := topics.IncrementRepostTx(tx, topic.QuoteTopicId); err != nil {
+					return err
+				}
+			} else {
+				if err := topics.DecrementRepostTx(tx, topic.QuoteTopicId); err != nil {
+					return err
+				}
+			}
+		}
 		if nextStatus == 1 && topic.FirstPostId > 0 {
 			p, err := posts.GetCurrentTx(tx, topic.FirstPostId)
 			if err != nil {
@@ -693,7 +752,13 @@ func UpdateTopicStatus(req component.BetterRequest[TopicStatusReq]) component.Re
 		return component.FailResponseCode(component.MessageTopicSaveFailed, nil)
 	}
 	firstPost := posts.Get(topic.FirstPostId)
-	hotdataserve.InvalidateTopicListCacheForCategories(topic.CategoryIds...)
+	statusCategories := append([]uint64(nil), topic.CategoryIds...)
+	if topic.QuoteTopicId > 0 {
+		if quoted := topics.Get(topic.QuoteTopicId); quoted.Id > 0 {
+			statusCategories = append(statusCategories, quoted.CategoryIds...)
+		}
+	}
+	hotdataserve.InvalidateTopicListCacheForCategories(statusCategories...)
 	// 无条件重建搜索索引（issue #132）：1→0（取消发布）时
 	// BuildSingleTopicSearchDocument 会把文档从索引删除，避免已下架话题
 	// 残留在公共搜索；0→1（重新发布）时 upsert 恢复，幂等无害。
@@ -1361,6 +1426,71 @@ func LikeTopic(req component.BetterRequest[LikeTopicReq]) component.Response {
 		}
 	}
 	return component.SuccessResponse(true)
+}
+
+type RepostTopicReq struct {
+	TopicId uint64 `json:"topicId"`
+	Action  int    `json:"action" validate:"min=1,max=2"` // 1 转发，2 取消
+}
+
+// RepostTopicResult reports the authoritative repost state and count after the action.
+type RepostTopicResult struct {
+	Reposted    bool   `json:"reposted"`
+	RepostCount uint64 `json:"repostCount"`
+}
+
+func RepostTopic(req component.BetterRequest[RepostTopicReq]) component.Response {
+	topicEntity := topics.Get(req.Params.TopicId)
+	if topicEntity.Id == 0 && req.Params.Action == 2 {
+		topicEntity = topics.UnscopedGet(req.Params.TopicId)
+	}
+	if topicEntity.Id == 0 {
+		return component.FailResponseCode(component.MessageTopicNotFound, nil)
+	}
+	if topicEntity.TopicType == topics.TopicTypeWiki {
+		return component.FailResponseCode(component.MessageTopicOperationDenied, nil)
+	}
+	state := topicUserAction.GetByTopicId(req.UserId, topicEntity.Id)
+	// Action=1 requires a publicly readable forum topic; action=2 stays allowed
+	// for users who hold an existing action row even if the topic was hidden/deleted.
+	if !isPublicForumTopicForQuoteOrRepost(&topicEntity) && (req.Params.Action != 2 || state.Id == 0) {
+		return component.FailResponseCode(component.MessageTopicNotFound, nil)
+	}
+	targetReposted := req.Params.Action == 1
+	if (state.Id == 0 && !targetReposted) || (state.Id != 0 && (state.RepostedAt != nil) == targetReposted) {
+		return component.SuccessResponse(RepostTopicResult{
+			Reposted:    targetReposted,
+			RepostCount: topicEntity.RepostCount,
+		})
+	}
+	changed, err := topicUserAction.SetState(betterRequestContext(req), req.UserId, topicEntity.Id, "reposted_at", targetReposted)
+	if err != nil {
+		return component.FailResponseCode(component.MessageOperationFailed, nil)
+	}
+	if changed {
+		if targetReposted {
+			topics.IncrementRepost(topicEntity.Id)
+			hotdataserve.InvalidateTopicListCacheForCategories(topicEntity.CategoryIds...)
+			userservice.InvalidateUserPublicProfileCache(req.UserId)
+			if req.UserId != topicEntity.UserId {
+				eventbus.Publish(detachedRequestContext(req.GinContext), &eventhandlers.TopicRepostedEvent{
+					UserId:     topicEntity.UserId,
+					TopicId:    topicEntity.Id,
+					Title:      topicEntity.Title,
+					ReposterId: req.UserId,
+				})
+			}
+		} else {
+			topics.DecrementRepost(topicEntity.Id)
+			hotdataserve.InvalidateTopicListCacheForCategories(topicEntity.CategoryIds...)
+			userservice.InvalidateUserPublicProfileCache(req.UserId)
+		}
+	}
+	updated := topics.UnscopedGet(topicEntity.Id)
+	return component.SuccessResponse(RepostTopicResult{
+		Reposted:    targetReposted,
+		RepostCount: updated.RepostCount,
+	})
 }
 
 type BookmarkTopicReq struct {

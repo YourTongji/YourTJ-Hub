@@ -6,7 +6,7 @@
 >
 > Owner: Platform maintainers
 >
-> Last verified: 2026-12-02
+> Last verified: 2026-12-03
 
 This standard applies the native reading direction in [0037](../decisions/0037-adaptive-mobile-reading-window.md)
 to the Flutter app. [Mobile experience](mobile-experience.md) records implemented behavior. Rules marked
@@ -46,8 +46,9 @@ height inside ≥48dp touch targets), with full single-line labels and touch tar
 text. Announcements and collapsed Home pins remain reachable through compact borderless `surfaceTonal`
 strips; category selection filters Home in place, with a visible current filter and a clear-to-all action.
 Feed cards use a high-density two-column layout (`GfTopicCard`: 36px avatar aligned toward the title beside a tight
-author/title/excerpt column, compact 20px-painted category pills, compact media heights and action bar,
-and full-bleed `separator` hairlines) while preserving ≥44 × 44 non-overlapping hit targets. Returning to a stream
+author/title/excerpt column, compact 20px-painted category pills, compact media heights, an optional single-depth
+`GfQuotedTopicCard` tonal embed or unavailable tombstone, a balanced 5-column action bar for reply/repost/like/views/bookmark,
+and full-bleed `separator` hairlines) while preserving ≥44 × 44 non-overlapping hit targets across 320px/390px widths and 2.0× text scale. Returning to a stream
 restores its items, cursor and reading position. Latest, popular, trending and following are distinct
 streams; following contains posts from followed authors in `created_at DESC, id DESC` order, with
 pagination cursors based on that tuple. Latest retains its existing
@@ -144,7 +145,7 @@ blurred-cover scrim bar (displaying pure white name and topic count over the cov
 overlapping avatar with a 3-pixel canvas ring, a quiet feather-led signature without a decorative wave,
 and inline social statistics (`Following` / `Followers` / `Likes`) whose follow counts open the matching
 lists. Public profile tabs form a continuous pinned row defaulting to `topics`, with exact streams
-`topics / replies / likes / [bookmarks] / badges` (no mixed Activity tab). The Replies stream renders
+`topics / replies / reposts / likes / [bookmarks] / badges` (no mixed Activity tab). The Replies stream renders
 X-style vertical-connector thread cards (`GfReplyThreadCard`, backed by `/u/:id/activity/replies` and
 `UserReplyPayload` with old-server fallback). The active tab expands its icon and localized
 label; other items retain accessible icon controls. During a held swipe, the outgoing and incoming

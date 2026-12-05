@@ -334,6 +334,11 @@ func review(ctx context.Context, revisionID uint64, action, reason string, actor
 				if err := topicCategoryIndex.ReplaceTopicCategoriesTx(tx, topic.Id, topic.CategoryIds); err != nil {
 					return err
 				}
+				if !wasPublic && topic.QuoteTopicId > 0 {
+					if err := topics.IncrementRepostTx(tx, topic.QuoteTopicId); err != nil {
+						return err
+					}
+				}
 			}
 			if err := fileusageservice.PublishRevisionImagesTx(tx, revision.Id, topic.Id, post.Id, post.PostNo == 1); err != nil {
 				return err
@@ -415,6 +420,11 @@ func review(ctx context.Context, revisionID uint64, action, reason string, actor
 	if err == nil && !stale {
 		unreadservice.Invalidate(post.UserId)
 		hotdataserve.InvalidateTopicListCacheForCategories(append(oldCategories, topic.CategoryIds...)...)
+		if topic.QuoteTopicId > 0 {
+			if quoted := topics.Get(topic.QuoteTopicId); quoted.Id > 0 {
+				hotdataserve.InvalidateTopicListCacheForCategories(quoted.CategoryIds...)
+			}
+		}
 		llmsservice.ClearCache()
 		realtimeservice.DefaultHub.Publish(post.UserId, realtimeservice.Event{Type: realtimeservice.EventContentChanged})
 		realtimeservice.DefaultHub.Publish(post.UserId, realtimeservice.Event{Type: realtimeservice.EventNotificationsChanged})

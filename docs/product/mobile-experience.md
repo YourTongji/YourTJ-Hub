@@ -6,7 +6,7 @@
 >
 > Owner: Platform maintainers
 >
-> Last verified: 2026-12-02
+> Last verified: 2026-12-03
 
 The Flutter app combines the forum, course catalog, scheduler and Wiki. Ordinary browsing and
 writing use native pages. Management uses the same first-party workspaces and permission checks as
@@ -158,6 +158,18 @@ offering selector beside content, and Wiki keeps namespaces or its table of cont
 Publishing uses its existing editor and preview workspace. These layouts follow available
 window space rather than device names; see [0095](../decisions/0095-adaptive-ios-interaction-surfaces.md).
 
+
+- `Current`: feed cards (`GfTopicCard`) and topic detail expose X-style Repost and Quote actions in a
+  balanced 5-column action row (`reply`, `repost`, `like`, `views`, `bookmark`), using the `repeat-2`
+  glyph tinted with `colors.success` when reposted. Tapping Repost opens a flat choice sheet
+  (`showGfBottomSheet`) offering Repost / Undo Repost and Quote (`POST /api/forum/topics/repost` with
+  optimistic per-action rollback, or navigating to `/publish?quoteTopicId=:id` defaulting to Moment
+  when type is unset). Feed cards, topic detail and the publish composer render a single-depth
+  embedded `GfQuotedTopicCard` (preserving anonymous author privacy and degrading to a neutral
+  unavailable placeholder when the target is hidden or deleted). Public profiles include a `reposts`
+  tab (`/u/:id/activity/reposts`, governed by `profileTopics` privacy) showing `"You reposted"` /
+  `"{name} reposted"` attribution above each card, and notifications handle `repost` and `quote`
+  events with localized copy.
 
 - `Current`: Home offers a server-defined Following sort. It requires sign-in and shows only
   currently followed authors' public forum topics, newest creation time first with descending
