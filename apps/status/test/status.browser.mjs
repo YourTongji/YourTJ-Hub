@@ -145,3 +145,68 @@ test('keeps the independent page readable during an API failure and reports unkn
     assert.ok(requests.every(url => url.startsWith(origin)), 'page must not require the forum or external runtime assets')
   } finally { await page.close() }
 })
+
+for (const [width, action] of [[1280, 'Escape'], [320, 'activate']]) {
+  test(`language menu preserves keyboard focus after ${action} at ${width}px`, async () => {
+    const page = await browser.newPage({ viewport: { width, height: 844 } })
+    try {
+      await page.route('**/api/status?*', route => route.fulfill({ json: fixture }))
+      await page.goto(`${origin}/?lang=en`)
+      const toggle = page.locator('.language-toggle')
+      const menu = page.getByRole('menu')
+      const selected = menu.getByRole('menuitemradio', { name: 'EN', exact: true })
+      const theme = page.locator('.theme-toggle')
+      const active = () => page.evaluate(() => document.activeElement?.className)
+
+      await toggle.focus()
+      await page.keyboard.press('Enter')
+      await selected.waitFor()
+      assert.equal(await selected.evaluate(el => el === document.activeElement), true)
+      await page.keyboard.press('ArrowDown')
+      const japanese = menu.getByRole('menuitemradio', { name: '日本語' })
+      assert.equal(await japanese.evaluate(el => el === document.activeElement), true)
+      await page.keyboard.press(action === 'Escape' ? 'Escape' : 'Enter')
+      await menu.waitFor({ state: 'hidden' })
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+      assert.equal(await page.locator('html').getAttribute('lang'), action === 'Escape' ? 'en' : 'ja')
+      assert.equal(await active(), 'language-toggle', 'closing from a menu item must return focus to the language trigger')
+      await page.keyboard.press('Tab')
+      assert.equal(await theme.evaluate(el => el === document.activeElement), true)
+
+      await toggle.click()
+      await menu.waitFor()
+      assert.equal(await menu.getByRole('menuitemradio', { checked: true }).evaluate(el => el === document.activeElement), true)
+      await theme.click()
+      await menu.waitFor({ state: 'hidden' })
+      assert.equal(await theme.evaluate(el => el === document.activeElement), true, 'outside clicks must keep focus on their target')
+    } finally { await page.close() }
+  })
+}
+
+for (const [key, destination] of [['Tab', '.theme-toggle'], ['Shift+Tab', '.brand']]) {
+  test(`status language menu closes and exits the tab order on ${key}`, async () => {
+    const page = await browser.newPage()
+    try {
+      await page.route('**/api/status?*', route => route.fulfill({ json: fixture }))
+      await page.goto(`${origin}/?lang=en`)
+      await page.locator('.language-toggle').focus()
+      await page.keyboard.press('Enter')
+      const menu = page.getByRole('menu')
+      const english = menu.getByRole('menuitemradio', { name: 'EN', exact: true })
+      await english.waitFor()
+      assert.equal(await english.evaluate(el => el === document.activeElement), true)
+      if (key === 'Tab') {
+        await page.keyboard.press('ArrowUp')
+        assert.equal(await menu.getByRole('menuitemradio', { name: '中文' }).evaluate(el => el === document.activeElement), true)
+      }
+      await page.keyboard.press(key)
+      const result = await page.evaluate(selector => ({
+        focused: document.activeElement?.matches(selector),
+        active: document.activeElement?.className || document.activeElement?.textContent?.trim(),
+        open: !!document.querySelector('.language-menu'),
+      }), destination)
+      assert.equal(result.focused, true, `${key} must focus ${destination}; got ${result.active}`)
+      assert.equal(result.open, false, `${key} must dismiss the menu`)
+    } finally { await page.close() }
+  })
+}
