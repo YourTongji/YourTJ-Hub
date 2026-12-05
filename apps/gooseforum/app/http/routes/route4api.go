@@ -208,6 +208,17 @@ func apiRoute(ginApp *gin.Engine) {
 	ginApp.GET("/.well-known/assetlinks.json", api.AndroidDigitalAssetLinks)
 	ginApp.GET("/.well-known/applinking.json", api.HarmonyAppLinkingAssociation)
 	baseApi := ginApp.Group("api")
+	if gzipEnabled() {
+		apiGzip := gzip.Gzip(
+			gzip.DefaultCompression,
+			gzip.WithExcludedExtensions(gzipExcludedExtensions),
+			gzip.WithExcludedPaths([]string{"/api/forum/events"}),
+		)
+		baseApi.Use(apiGzip)
+		slog.Info("api gzip enabled")
+	} else {
+		slog.Info("api gzip disabled")
+	}
 
 	baseApi.POST("login", middleware.RateLimit(middleware.RateLimitLogin), api.Login)
 	baseApi.GET("login-public-key", api.LoginPublicKey)
@@ -275,7 +286,11 @@ func apiRoute(ginApp *gin.Engine) {
 	// middleware/csrfProtection.go 与 docs/product/identity-and-access.md
 	// 「认证与 CSRF 边界」。不挂全局，避免与 #407 全局安全头中间件冲突；
 	// GET/HEAD/OPTIONS 与匿名请求原样放行（匿名 POST 仍由 JWTAuthCheck 回 401）。
-	loginApi := ginApp.Group("api").Use(middleware.CSRFProtection, middleware.JWTAuthCheck)
+	loginApi := ginApp.Group("api")
+	if gzipEnabled() {
+		loginApi.Use(gzip.Gzip(gzip.DefaultCompression, gzip.WithExcludedExtensions(gzipExcludedExtensions)))
+	}
+	loginApi.Use(middleware.CSRFProtection, middleware.JWTAuthCheck)
 	loginApi.POST("set-user-info", middleware.CheckWritableAccount, UpButterReq(api.EditUserInfo))
 	loginApi.POST("user/passkeys/reauth", middleware.CheckWritableAccount, middleware.RateLimit(middleware.RateLimitPasswordChange), passkeyBodyLimit(8<<10), api.PasskeyReauthenticate)
 	loginApi.POST("user/passkeys/registration/begin", middleware.CheckWritableAccount, middleware.RateLimit(middleware.RateLimitPasswordChange), passkeyBodyLimit(8<<10), api.PasskeyRegistrationBegin)
