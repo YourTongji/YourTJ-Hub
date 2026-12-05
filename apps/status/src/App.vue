@@ -59,6 +59,11 @@ function onDocumentPointerDown(event: PointerEvent) {
   closeLanguageOutside(event.target)
 }
 function onMenuKeydown(event: KeyboardEvent) {
+  if (event.key === 'Tab') {
+    // Let the browser continue its normal tab order from the menu trigger.
+    closeLanguageAndRestoreFocus()
+    return
+  }
   const items = Array.from(languageMenu.value?.querySelectorAll<HTMLButtonElement>('button') ?? [])
   const current = items.findIndex(item => item === document.activeElement)
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -109,7 +114,7 @@ onBeforeUnmount(() => {
             <ChevronDown class="language-chevron" :class="{ open: languageOpen }" :size="15" :stroke-width="1.7" aria-hidden="true" />
           </button>
           <div v-if="languageOpen" ref="languageMenu" class="language-menu" role="menu" :aria-label="t('status.language')" @keydown="onMenuKeydown">
-            <button v-for="item in languages" :key="item.value" type="button" role="menuitemradio" :aria-checked="item.value === locale" :tabindex="item.value === locale ? 0 : -1" @click="selectLanguage(item.value)">
+            <button v-for="item in languages" :key="item.value" type="button" role="menuitemradio" :aria-checked="item.value === locale" tabindex="-1" @click="selectLanguage(item.value)">
               <span>{{ item.label }}</span><Check v-if="item.value === locale" :size="16" :stroke-width="1.8" aria-hidden="true" />
             </button>
           </div>

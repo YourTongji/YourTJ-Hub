@@ -182,3 +182,31 @@ for (const [width, action] of [[1280, 'Escape'], [320, 'activate']]) {
     } finally { await page.close() }
   })
 }
+
+for (const [key, destination] of [['Tab', '.theme-toggle'], ['Shift+Tab', '.brand']]) {
+  test(`status language menu closes and exits the tab order on ${key}`, async () => {
+    const page = await browser.newPage()
+    try {
+      await page.route('**/api/status?*', route => route.fulfill({ json: fixture }))
+      await page.goto(`${origin}/?lang=en`)
+      await page.locator('.language-toggle').focus()
+      await page.keyboard.press('Enter')
+      const menu = page.getByRole('menu')
+      const english = menu.getByRole('menuitemradio', { name: 'EN', exact: true })
+      await english.waitFor()
+      assert.equal(await english.evaluate(el => el === document.activeElement), true)
+      if (key === 'Tab') {
+        await page.keyboard.press('ArrowUp')
+        assert.equal(await menu.getByRole('menuitemradio', { name: '中文' }).evaluate(el => el === document.activeElement), true)
+      }
+      await page.keyboard.press(key)
+      const result = await page.evaluate(selector => ({
+        focused: document.activeElement?.matches(selector),
+        active: document.activeElement?.className || document.activeElement?.textContent?.trim(),
+        open: !!document.querySelector('.language-menu'),
+      }), destination)
+      assert.equal(result.focused, true, `${key} must focus ${destination}; got ${result.active}`)
+      assert.equal(result.open, false, `${key} must dismiss the menu`)
+    } finally { await page.close() }
+  })
+}
