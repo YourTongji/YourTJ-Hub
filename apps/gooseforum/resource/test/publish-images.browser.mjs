@@ -232,10 +232,12 @@ test('full-page editor protects a final keystroke before the deferred input call
 test('full-page editor can cancel navigation immediately after editing', async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
   try {
+    let destinationRequests = 0
     await page.route('**/*', route => {
       const url = new URL(route.request().url())
       if (url.origin !== origin) return route.abort()
       if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 503, json: {} })
+      if (url.pathname === '/leave') destinationRequests++
       return route.continue()
     })
     await page.goto(`${origin}/assets/test/fixtures/browser/publish-images.html?lang=zh`)
@@ -263,7 +265,8 @@ test('full-page editor can cancel navigation immediately after editing', async (
       await page.screenshot({ path: `${process.env.YOURTJ_REVIEW_SCREENSHOTS}/publish-immediate-leave-390.png` })
     }
     await continueEditing.click()
-    assert.equal(await page.evaluate(() => window.testPublishDestination), '/')
+    assert.equal(await page.evaluate(() => window.testPublishDestination), '/assets/test/fixtures/browser/publish-images.html')
+    assert.equal(destinationRequests, 0)
     assert.ok((await body.innerText()).includes('保留这几个字'))
   } finally {
     await page.close()
