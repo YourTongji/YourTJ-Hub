@@ -93,7 +93,6 @@ import {
   PushError,
   rebindPushSubscription,
 } from '@/runtime/web-push'
-import { toDataURL } from 'qrcode'
 import { useAvatarCropUpload } from '@/site/composables/useAvatarCropUpload'
 import { useCoverCropUpload, COVER_ASPECT_RATIO } from '@/site/composables/useCoverCropUpload'
 import AvatarImageEditor from '@/site/components/AvatarImageEditor.vue'
@@ -1285,6 +1284,7 @@ async function startTotpSetup() {
     totpRecoveryCodes.value = []
     totpQrUrl.value = ''
     if (totpSetup.value.otpauthUrl) {
+      const { toDataURL } = await import('qrcode')
       totpQrUrl.value = await toDataURL(totpSetup.value.otpauthUrl, { width: 180, margin: 1 })
     }
   } catch (err) {

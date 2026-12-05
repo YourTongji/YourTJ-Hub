@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { authorURL } from '@/runtime/anonymous-identity'
-import { computed, nextTick, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { MessageSquare, Pin, Sparkles, HelpCircle, BookOpen } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { formatNumber, timeAgo } from '@/runtime/format'
@@ -14,8 +14,9 @@ import { topicDescription, topicRenderableLabel } from '@/runtime/topic-descript
 import { stickerLabelText } from '@/site/utils/sticker-token'
 import { feedReasonKey } from '@/site/utils/feed-reason'
 import AvatarStack from '@/site/components/AvatarStack.vue'
-import TopicFeedPreview from '@/site/components/TopicFeedPreview.vue'
 import type { TopicPayload } from '@gooseforum/client'
+
+const TopicFeedPreview = defineAsyncComponent(() => import('@/site/components/TopicFeedPreview.vue'))
 
 const props = withDefaults(defineProps<{
   topic: TopicPayload
