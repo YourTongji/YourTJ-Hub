@@ -939,21 +939,26 @@ CLI 同步（运维 cron 等自动化场景）：
 写入幂等：同 (from,to,type) 已存在（含已 approved/ignored/merged）自动跳过，
 不复活已处置的关系；写路径单事务完成，失败整体回滚。
 
-### 学期起止日期（可选，config 维护）
+### 学期起止日期（可选）
 
-一系统 manualArrange 数据不含学期起止日期。排课器「当前周次」自动定位与学期日期条
-展示依赖 `config.toml [pk.semester_dates]`（键 = 学期标记 `pk_calendar.calendar_id_i18n`，
-如 `2025-2026-1`；值 = start/end 纯日期）。`course-pk-sync` 同步该学期时写入
-`pk_calendar.start_date/end_date`，P1 `/api/pk/calendars` 原样返回（未配置为 null）：
+一系统 manualArrange 数据不含学期起止日期。`course-pk-sync` 读取
+`config.toml [pk.semester_dates]` 写入 `pk_calendar.start_date/end_date`；配置键必须与
+数据库的 `pk_calendar.calendar_id_i18n`（P1 接口的 `calendarName`）完全一致，不要将
+返回的中文学期名改写为短学期码。值是 `YYYY-MM-DD`：
 
 ```toml
-[pk.semester_dates."2025-2026-1"]
-start = "2025-09-08"
-end = "2026-01-18"
+[pk.semester_dates."2026-2027学年第1学期"]
+start = "2026-09-14"
+end = "2027-01-15"
 ```
 
-- 修改日期后需重跑该学期同步（幂等）才会写入数据库。
-- 未配置的学期两列为 NULL，排课器周次仍可手动选择（「当前周次」开关禁用）。
+P1 `/api/pk/calendars` 优先返回已入库的日期；缺失的一端依次从精确匹配的配置、已核验的
+公开校历补齐，并忽略倒置的候选日期区间。内置日期目前仅匹配本科 `calendarId=122` 及
+「2026-2027学年第1学期」「2026-2027学年第一学期」两种已知名称（忽略首尾空白）。
+该容错仅用于内置校历，配置键仍须使用接口实际返回的名称。内置起止日依据[同济大学本科生院校历](https://xxgk.tongji.edu.cn/themes/124/userfiles/download/2026/6/17/6m7litby2qhczut.pdf)。
+读取时补齐日期不写数据库，已有学期无需全量重同步；配置补齐在启动后的下一次缓存加载时生效
+（现有缓存 TTL 10 分钟），已入库日期（含倒置值）不会被补齐逻辑覆盖，需按现有同步流程更正。
+没有可靠日期的端点仍返回 `null`；没有起始日时「当前周次」禁用，仍可手动选周。
 
 ## 服务器迁移 runbook（旧机 → 新机）
 
