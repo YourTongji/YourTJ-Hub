@@ -316,6 +316,18 @@ const reviewEditor = ref<InstanceType<typeof VditorOfficialComponent> | null>(nu
 const reviewEditorReady = ref(false)
 const reviewEditorFailed = ref(false)
 const uploadingReviewImages = ref(false)
+let reviewTextPending = false
+
+function markReviewTextPending(event: Event) {
+  if (event.target instanceof Element && event.target.closest('.vditor-reset[contenteditable="true"]')) {
+    reviewTextPending = true
+  }
+}
+
+function onReviewEditorInput() {
+  reviewTextPending = false
+  clearSensitiveHighlight()
+}
 
 watch(
   () => [reviewEditor.value?.editorReady, reviewEditor.value?.editorFailed] as const,
@@ -378,6 +390,7 @@ function onReviewEditorError(editorError: Error) {
 }
 
 function openCreateForm() {
+  reviewTextPending = false
   editingReviewId.value = null
   clearSensitiveHighlight()
   // 聚焦教学班时写评默认选该班，否则回退第一个开课实例。
@@ -393,6 +406,7 @@ function openCreateForm() {
 }
 
 function startEdit(review: ReviewPayload) {
+  reviewTextPending = false
   editingReviewId.value = review.id
   clearSensitiveHighlight()
   formOfferingId.value = review.offeringId
@@ -444,6 +458,13 @@ async function submitForm() {
   if (formRating.value < 1 || formRating.value > 5) {
     formError.value = t('courseDetailPage.ratingRequired')
     return
+  }
+  // Vditor's deferred callback may not have seen the latest keystroke when
+  // the user submits. Only read the live editor after outstanding body input,
+  // so submitting a rating-only edit does not reserialize the saved Markdown.
+  if (reviewTextPending) {
+    reviewTextPending = false
+    formContent.value = reviewEditor.value?.syncValue() ?? formContent.value
   }
   if (!formContent.value.trim()) {
     formError.value = t('courseDetailPage.contentRequired')
@@ -1041,7 +1062,11 @@ onBeforeUnmount(() => {
             <span class="mb-1.5 block text-[13px] text-base-content/70">{{ t('courseDetailPage.content') }}</span>
             <!-- 不用 overflow-hidden 裁圆角：那会把 more 下拉（.vditor-hint）一并裁掉；
                  改为让内层 .vditor 继承圆角，下拉可自然溢出覆盖到下方表单 -->
-            <div class="relative min-h-[380px] rounded-[var(--gf-radius-box)] border border-line/70 bg-base-100 [&_.vditor]:rounded-[inherit]">
+            <div
+              class="relative min-h-[380px] rounded-[var(--gf-radius-box)] border border-line/70 bg-base-100 [&_.vditor]:rounded-[inherit]"
+              @input.capture="markReviewTextPending"
+              @compositionend.capture="markReviewTextPending"
+            >
               <!-- 与发布/回复同款富文本编辑器；slim-mobile：课评表单嵌套层级多（vw-64），
                    移动端用 7 项精简行，≤320px 视口也单行完整（10 项会在 320px 裁掉 more） -->
               <VditorOfficial
@@ -1052,7 +1077,7 @@ onBeforeUnmount(() => {
                 :slim-mobile="true"
                 :sensitive-words="sensitiveWords"
                 :placeholder="t('courseDetailPage.contentPlaceholder')"
-                @input="clearSensitiveHighlight"
+                @input="onReviewEditorInput"
                 @upload="uploadReviewImages"
                 @error="onReviewEditorError"
               />
