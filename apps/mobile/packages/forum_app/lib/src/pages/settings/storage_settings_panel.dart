@@ -151,105 +151,255 @@ class _StorageSettingsPanelState extends ConsumerState<StorageSettingsPanel> {
   @override
   Widget build(BuildContext context) {
     final s = StorageStrings(context), u = _usage;
-    final heading = Theme.of(context).textTheme.titleMedium;
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
+    final muted = typography.caption.copyWith(color: colors.textSecondary);
     return ListView(
       controller: widget.controller,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(
+        GfSpace.gutter,
+        GfSpace.md,
+        GfSpace.gutter,
+        GfSpace.xxxl,
+      ),
       children: [
-        GfText(s.total, style: heading),
-        const SizedBox(height: 8),
-        if (_loading)
-          GfText(s.calculating)
-        else if (u != null)
-          GfText(
-            storageSize(u.physicalCacheBytes),
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
-        const SizedBox(height: 8),
-        GfText(s.accounting),
-        if (_failed) ...[
-          const SizedBox(height: 12),
-          GfText(s.unavailable),
-          GfButton(label: s.retry, onPressed: _busy ? null : _load),
-        ],
-        if (u != null && u.pending.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          GfText(s.failed),
-          GfButton(
-            label: s.retry,
-            onPressed: _busy ? null : () => _clear(retry: true),
-          ),
-        ],
-        const SizedBox(height: 24),
-        GfText(s.cache, style: heading),
-        const SizedBox(height: 8),
-        for (final category in CacheCategory.values)
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            controlAffinity: ListTileControlAffinity.leading,
-            value: _selected.contains(category),
-            title: GfText(s.category(category)),
-            subtitle: category == CacheCategory.campus
-                ? GfText(s.campusHint)
-                : null,
-            secondary: GfText(
-              u == null ? '—' : storageSize(u.cacheBytes[category] ?? 0),
+        GfListSection(
+          header: s.total,
+          footer: s.accounting,
+          margin: EdgeInsets.zero,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(GfSpace.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_loading)
+                    GfText(
+                      s.calculating,
+                      style: typography.body.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    )
+                  else if (u != null)
+                    GfText(
+                      storageSize(u.physicalCacheBytes),
+                      style: typography.display.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  if (_failed) ...[
+                    const SizedBox(height: GfSpace.md),
+                    GfStatusMessage(message: s.unavailable),
+                    const SizedBox(height: GfSpace.sm),
+                    GfButton(
+                      label: s.retry,
+                      variant: GfButtonVariant.secondary,
+                      size: GfButtonSize.small,
+                      onPressed: _busy ? null : _load,
+                    ),
+                  ],
+                  if (u != null && u.pending.isNotEmpty) ...[
+                    const SizedBox(height: GfSpace.md),
+                    GfStatusMessage(message: s.failed),
+                    const SizedBox(height: GfSpace.sm),
+                    GfButton(
+                      label: s.retry,
+                      variant: GfButtonVariant.secondary,
+                      size: GfButtonSize.small,
+                      onPressed: _busy ? null : () => _clear(retry: true),
+                    ),
+                  ],
+                ],
+              ),
             ),
-            onChanged: _busy
-                ? null
-                : (value) => setState(() {
-                    value == true
-                        ? _selected.add(category)
-                        : _selected.remove(category);
-                  }),
-          ),
-        const SizedBox(height: 8),
-        GfText(s.preserve),
-        const SizedBox(height: 16),
+          ],
+        ),
+        const SizedBox(height: GfSpace.section),
+        GfListSection(
+          header: s.cache,
+          footer: s.preserve,
+          margin: EdgeInsets.zero,
+          children: [
+            for (final category in CacheCategory.values)
+              _StorageCategoryRow(
+                title: s.category(category),
+                description: category == CacheCategory.campus
+                    ? s.campusHint
+                    : null,
+                sizeLabel: u == null
+                    ? '—'
+                    : storageSize(u.cacheBytes[category] ?? 0),
+                selected: _selected.contains(category),
+                enabled: !_busy,
+                onChanged: (value) => setState(() {
+                  value
+                      ? _selected.add(category)
+                      : _selected.remove(category);
+                }),
+              ),
+          ],
+        ),
+        const SizedBox(height: GfSpace.md),
         GfButton(
           label: _busy ? s.calculating : s.clear,
+          variant: GfButtonVariant.tonal,
+          size: GfButtonSize.large,
+          expanded: true,
+          loading: _busy,
           onPressed: _busy || _selected.isEmpty || _loading ? null : _clear,
         ),
-        const SizedBox(height: 28),
-        GfText(s.localWork, style: heading),
-        const SizedBox(height: 8),
-        if (u != null) ...[
-          GfText(
-            s.workSummary(
-              u.drafts,
-              u.chatDrafts,
-              u.plans,
-              u.unsyncedPlans,
-              u.recoveryPlans,
+        const SizedBox(height: GfSpace.section),
+        GfListSection(
+          header: s.localWork,
+          footer: s.excluded,
+          margin: EdgeInsets.zero,
+          children: [
+            if (u != null)
+              Padding(
+                padding: const EdgeInsets.all(GfSpace.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: GfText(
+                            s.workSummary(
+                              u.drafts,
+                              u.chatDrafts,
+                              u.plans,
+                              u.unsyncedPlans,
+                              u.recoveryPlans,
+                            ),
+                            style: typography.small,
+                          ),
+                        ),
+                        const SizedBox(width: GfSpace.md),
+                        GfText(
+                          storageSize(u.workBytes),
+                          style: typography.subhead.copyWith(
+                            color: colors.textSecondary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (u.legacyPlans > 0) ...[
+                      const SizedBox(height: GfSpace.xs),
+                      GfText(s.recovery(u.legacyPlans), style: muted),
+                    ],
+                  ],
+                ),
+              ),
+            if (widget.signedIn)
+              GfSettingRow(
+                symbol: 'file-text',
+                title: s.drafts,
+                onTap: _busy ? null : () => context.push('/drafts'),
+              ),
+            GfSettingRow(
+              symbol: 'calendar-days',
+              title: s.plans,
+              onTap: _busy ? null : () => context.push('/schedule'),
+            ),
+          ],
+        ),
+        const SizedBox(height: GfSpace.section),
+        GfListSection(
+          header: s.reset,
+          footer: s.resetHint,
+          margin: EdgeInsets.zero,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(GfSpace.md),
+              child: GfButton(
+                label: s.reset,
+                variant: GfButtonVariant.dangerSoft,
+                size: GfButtonSize.large,
+                expanded: true,
+                onPressed: _busy || u == null ? null : _reset,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _StorageCategoryRow extends StatelessWidget {
+  const _StorageCategoryRow({
+    required this.title,
+    this.description,
+    required this.sizeLabel,
+    required this.selected,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final String title;
+  final String? description;
+  final String sizeLabel;
+  final bool selected;
+  final bool enabled;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
+    return MergeSemantics(
+      child: InkWell(
+        onTap: enabled ? () => onChanged(!selected) : null,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: GfControl.row),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              GfSpace.sm,
+              GfSpace.sm,
+              GfSpace.lg,
+              GfSpace.sm,
+            ),
+            child: Row(
+              children: [
+                Checkbox(
+                  value: selected,
+                  onChanged: enabled
+                      ? (value) => onChanged(value == true)
+                      : null,
+                ),
+                const SizedBox(width: GfSpace.xs),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      GfText(title, style: typography.body),
+                      if (description != null) ...[
+                        const SizedBox(height: GfSpace.xxs),
+                        GfText(
+                          description!,
+                          style: typography.caption.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: GfSpace.md),
+                GfText(
+                  sizeLabel,
+                  style: typography.subhead.copyWith(
+                    color: colors.textSecondary,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
             ),
           ),
-          GfText(storageSize(u.workBytes)),
-          if (u.legacyPlans > 0) GfText(s.recovery(u.legacyPlans)),
-        ],
-        GfText(s.excluded),
-        if (widget.signedIn)
-          GfSettingRow(
-            symbol: 'file-text',
-            title: s.drafts,
-            onTap: _busy ? null : () => context.push('/drafts'),
-          ),
-        GfSettingRow(
-          symbol: 'calendar-days',
-          title: s.plans,
-          onTap: _busy ? null : () => context.push('/schedule'),
         ),
-        const SizedBox(height: 28),
-        GfText(s.reset, style: heading),
-        const SizedBox(height: 8),
-        GfText(s.resetHint),
-        const SizedBox(height: 16),
-        GfButton(
-          label: s.reset,
-          variant: GfButtonVariant.danger,
-          onPressed: _busy || u == null ? null : _reset,
-        ),
-        const SizedBox(height: 24),
-      ],
+      ),
     );
   }
 }

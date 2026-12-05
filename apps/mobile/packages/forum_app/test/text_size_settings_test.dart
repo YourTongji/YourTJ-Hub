@@ -181,11 +181,11 @@ void main() {
 
   testWidgets('reset restores both sizes and persists them', (tester) async {
     final container = await _mount(tester);
-    expect(tester.widget<TextButton>(reset).onPressed, isNull);
+    expect(tester.widget<GfButton>(reset).onPressed, isNull);
 
     await _dragToEnd(tester, 'app');
     await _dragToEnd(tester, 'reading');
-    expect(tester.widget<TextButton>(reset).onPressed, isNotNull);
+    expect(tester.widget<GfButton>(reset).onPressed, isNotNull);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getDouble(AppFontScaleNotifier.prefsKey), 1.3);
     expect(prefs.getDouble(ContentFontScaleNotifier.prefsKey), 1.4);
@@ -195,7 +195,7 @@ void main() {
     expect(container.read(appFontScaleProvider), 1);
     expect(container.read(contentFontScaleProvider), 1);
     expect(find.text('Default'), findsNWidgets(2));
-    expect(tester.widget<TextButton>(reset).onPressed, isNull);
+    expect(tester.widget<GfButton>(reset).onPressed, isNull);
     expect(prefs.getDouble(AppFontScaleNotifier.prefsKey), 1);
     expect(prefs.getDouble(ContentFontScaleNotifier.prefsKey), 1);
     await tester.pump(const Duration(seconds: 1));

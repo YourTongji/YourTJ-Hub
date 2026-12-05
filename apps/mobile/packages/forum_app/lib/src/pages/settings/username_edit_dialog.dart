@@ -56,37 +56,63 @@ class _UsernameEditDialogState extends State<UsernameEditDialog> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     return PopScope(
       canPop: !_saving,
-      child: AlertDialog(
-        title: GfText(l10n.authUsername),
-        scrollable: true,
-        content: TextField(
-          key: const Key('settings-username-input'),
-          controller: _controller,
-          enabled: !_saving,
-          autocorrect: false,
-          autofillHints: const [AutofillHints.newUsername],
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _save(),
-          decoration: InputDecoration(
-            labelText: l10n.authUsername,
-            helperText: l10n.settingsUsernameHint,
-            helperMaxLines: 3,
-            errorText: _error,
-            errorMaxLines: 4,
+      child: Dialog(
+        backgroundColor: colors.surfaceRaised,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(GfRadius.xl),
+          side: colors.isDark
+              ? BorderSide(color: colors.separator, width: gfHairline(context))
+              : BorderSide.none,
+        ),
+        clipBehavior: Clip.antiAlias,
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: GfSpace.xxl,
+          vertical: GfSpace.xxl,
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: GfAlertDialog(
+            title: GfText(l10n.authUsername),
+            content: TextField(
+              key: const Key('settings-username-input'),
+              controller: _controller,
+              enabled: !_saving,
+              autocorrect: false,
+              autofillHints: const [AutofillHints.newUsername],
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _save(),
+              cursorColor: colors.primary,
+              style: typography.body.copyWith(
+                color: !_saving ? colors.textPrimary : colors.textDisabled,
+              ),
+              decoration: InputDecoration(
+                labelText: l10n.authUsername,
+                helperText: l10n.settingsUsernameHint,
+                helperMaxLines: 3,
+                errorText: _error,
+                errorMaxLines: 4,
+              ),
+            ),
+            actions: [
+              GfButton(
+                label: l10n.commonCancel,
+                variant: GfButtonVariant.ghost,
+                onPressed: _saving ? null : () => Navigator.pop(context),
+              ),
+              GfButton(
+                label: l10n.commonSave,
+                loading: _saving,
+                onPressed: _saving ? null : _save,
+              ),
+            ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: _saving ? null : () => Navigator.pop(context),
-            child: GfText(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: GfText(_saving ? l10n.commonLoading : l10n.commonSave),
-          ),
-        ],
       ),
     );
   }

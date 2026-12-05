@@ -6,7 +6,7 @@
 >
 > Owner: Platform maintainers
 >
-> Last verified: 2026-12-02
+> Last verified: 2026-12-03
 
 The Flutter app combines the forum, course catalog, scheduler and Wiki. Ordinary browsing and
 writing use native pages. Management uses the same first-party workspaces and permission checks as
@@ -583,8 +583,8 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   expand/collapse controls only when the rendered text overflows.
 - `Current`: profiles use a 3:1 cover (112–200 logical pixels tall), an overlapping avatar,
   trailing edit/follow/message actions, distinct name and handle, readable bio and inline statistics.
-  Following and follower counts open the corresponding lists. Extra account tools, including course
-  reviews, are reached through the account drawer. Profile and connection headers identify the viewed person.
+  Following and follower counts open the corresponding lists. Core account tools are reached through
+  the account drawer, while personal course reviews are reached directly from the Course Catalog AppBar. Profile and connection headers identify the viewed person.
   Connection rows show a 48-pixel avatar, name, handle and up to three bio lines, with a pill follow
   action. Narrow layouts and enlarged text move the action below the bio. Follow actions serialize
   per person, update immediately and roll back on failure; late reads cannot overwrite local actions.
@@ -1669,12 +1669,15 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
   screen readers. Vertical scrolling and nested horizontal controls keep their gestures.
   Following/follower counts open the matching native connection lists. Unavailable
   counts show a placeholder with retry instead of zero. Opening the drawer refreshes the card, and
-  account changes discard previous identity data. Profile, bookmarks, drafts, my content, recycle bin,
-  course reviews, settings, community information and permission-gated workspaces remain available.
-  A hairline separator aligned with the entry icons groups the account entries above the settings,
-  community information and appearance entries, in both guest and signed-in states.
-  The appearance shortcut opens System/Light/Dark choices; the open sheet follows theme changes
-  immediately. The profile overflow retains its infrequent entries.
+  account changes discard previous identity data. The decluttered X-style drawer keeps focused core
+  account links (Profile, Bookmarks, Drafts, My Content and Sticker Library, plus permission-gated
+  Admin and Moderation workspaces separated by a hairline) above a pinned bottom utility bar separated
+  by a hairline with `Settings` on the left and a theme quick-toggle (`sun`/`moon`) on the right.
+  Recycle Bin is reached directly from Content Management's AppBar, My Course Reviews is reached
+  directly from Course Catalog's AppBar, and About lives in Settings.
+  The theme shortcut opens System/Light/Dark choices in a drag-handled sheet with leading radios and
+  inset hairlines; the open sheet follows theme changes immediately. The profile overflow retains its
+  infrequent entries.
   Account controls are outside the public profile.
 - `Current`: initial public-profile loading shares the resolved 3:1 cover and 76-pixel avatar geometry,
   keeps the overlaid navigation available, and uses inline statistics plus the profile content rail.
@@ -1713,18 +1716,26 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
   Settings groups use rounded inset `GfListSection` surfaces with whisper `separator` hairlines
   inset by `iconRowIndent` so dividers align with text labels without crossing leading icons, multiline
   row labels and consistent trailing arrows; avatar upload copy describes image selection and cropping.
-- `Current`: Settings opens a scrollable category index, with device preferences separated from
-  account settings. Appearance offers system, light and dark modes and the floating-dock or
-  classic-bar navigation; language and site information
-  remain available to guests without fetching account details or sessions. Theme choices apply
-  immediately, survive restart and take precedence over asynchronous restoration; writes are
-  serialized so the latest choice remains stored. Account categories preserve existing section
-  links, open on a normal back stack and fetch only their required data. Failed refreshes retain
-  loaded content, and session changes clear private settings before loading the next account.
-  Signed-in users can log out directly from the bottom of the category index. The action requires
-  confirmation and retains push unbinding, server-session revocation, local credential and cache
-  cleanup, and navigation to sign-in. Cancelling leaves the session intact. Security contains
-  email-verification resending, two-factor authentication and session management; guests have no logout action.
+- `Current`: Settings opens a scrollable category index on `canvasGrouped` with an avatar-left profile
+  header (avatar with decoration frame, display name and `@handle`) and four reorganized `GfListSection`
+  groups: `Your account`, `Display` (Appearance, Text Size, Comment View, App Language), `This device`
+  (Home Screen Schedule Widget, Data & Storage) and `About`. Rows show live right-aligned preference
+  values on normal phone widths (falling back to descriptions on wide sidebars or enlarged text). All
+  settings sub-pages (Account & Security, Appearance, Text Size, Notifications, Data & Storage, and
+  Home Screen Schedule Widget) and their dialogs/sheets use unified `canvasGrouped` + `GfListSection`
+  surfaces with native `GfAlertDialog`/`GfBottomSheet`/`GfInput`/`GfButton` controls. Appearance offers
+  system, light and dark modes with inset radio hairlines and a framed floating-dock/classic-bar
+  navigation preview; language and site information remain available to guests without fetching account
+  details or sessions. Theme choices apply immediately, survive restart and take precedence over
+  asynchronous restoration; writes are serialized so the latest choice remains stored. Account
+  categories preserve existing section links, open on a normal back stack and fetch only their required
+  data. Failed refreshes retain loaded content, and session changes clear private settings before
+  loading the next account.
+  Signed-in users can log out directly from the bottom of the category index via a full-width
+  `dangerSoft` `GfButton`. The action requires confirmation and retains push unbinding, server-session
+  revocation, local credential and cache cleanup, and navigation to sign-in. Cancelling leaves the
+  session intact. Account & Security consolidates account details, security (OAuth, TOTP, Passkeys),
+  sessions and account closure into grouped sections; guests have no logout action.
   The category index and section headers support enlarged text, keyboard activation and localized
   accessible labels; content stays centered within 720 pixels on larger windows.
 - `Current`: users with follow permission retain the follow button for already-followed accounts,
@@ -1753,7 +1764,8 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
   subscriptions. Profile and connection content is centered at a maximum width of 760 logical pixels;
   statistics wrap and tabs scroll horizontally with enlarged text.
 - `Current`: content management and recycle bin provide topic/reply filters, cursor loading,
-  multi-selection, restore and deletion. Restore/permanent-delete affordances follow the server's
+  multi-selection, restore and deletion. Content management exposes a direct Recycle Bin action in its
+  AppBar (`/recycle-bin`). Restore/permanent-delete affordances follow the server's
   capabilities; confirmation/password requirements and partial batch failures remain authoritative.
   `/my-content?type=topic|post` opens on that filter; other values open topics.
 - `Current`: the own profile's Posts (`topics`) stream shows a Manage action that opens content
@@ -2093,8 +2105,13 @@ Unread notifications have a filter-specific empty state and no unrelated publish
 Wiki recent items prioritize titles and update times; repository editing stays in the detail header.
 
 `Current`: shared detail headers center an 18-pixel semibold title and use one 24-pixel back symbol.
-Buttons use pill shapes, with visibly distinct disabled states in light and dark themes.
+Buttons use pill shapes, with visibly distinct disabled states (dimming both label and icon to
+`textDisabled`) in light and dark themes.
 Navigation uses a restrained selected background, and settings use neutral symbols and inset groups.
+Drafts, Content, Messages, Notifications, Courses (with a direct My Course Reviews AppBar action for
+signed-in viewers), Schedule, Campus, Wiki, Stickers, Auth, Settings and Admin share unified
+flat-modern surfaces (`surfaceTonal` cards/pills, whisper `separator` hairlines, `GfButton`,
+`GfAlertDialog`, `GfBottomSheet` and `showGfToast`).
 Profile display badges combine selection, position and drag sorting in one list, with accessible
 move actions. Saved edits retain their input until the server succeeds.
 
@@ -2262,7 +2279,8 @@ acceptance; simulator compilation does not establish those results.
   drafts, unsent messages and schedule plans. Forum/chat/media are selected initially; campus is
   opt-in because its offline document and timetable widget are removed together. Clearing fences old
   requests before deletion. Partial failure remains visible with retry, including after app restart.
-- `Current`: cloud content management and the recycle bin remain in the side drawer. The storage
+- `Current`: cloud content management remains in the side drawer, with the recycle bin reachable
+  directly from content management's AppBar. The storage
   surface offers local drafts and plans; account settings owns blocked-user management.
 - `Current`: local reset confirms the number of local drafts, unsent messages, unsynchronized
   plans and schedule recovery drafts before removing them, signing out and restoring preferences.

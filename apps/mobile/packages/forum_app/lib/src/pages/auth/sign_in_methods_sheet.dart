@@ -49,33 +49,42 @@ class SignInMethodsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     return SingleChildScrollView(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+        padding: const EdgeInsets.fromLTRB(
+          GfSpace.gutter,
+          GfSpace.lg,
+          GfSpace.gutter,
+          GfSpace.md,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             GfText(
               l10n.authSignInMethods,
-              style: GfTheme.typographyOf(context).title2,
+              style: typography.title2.copyWith(color: colors.textPrimary),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: GfSpace.md),
             for (final method in methods) ...<Widget>[
               _methodButton(context, l10n, method),
-              const SizedBox(height: 8),
+              const SizedBox(height: GfSpace.sm + 2),
             ],
             if (methods.contains(SignInMethod.tongji)) ...<Widget>[
-              const SizedBox(height: 4),
+              const SizedBox(height: GfSpace.xs),
               GfText(
                 l10n.loginTongjiHint,
-                style: Theme.of(context).textTheme.bodySmall,
+                style: typography.caption.copyWith(color: colors.textSecondary),
               ),
               if (termsOfServiceEnabled || privacyPolicyEnabled) ...<Widget>[
-                const SizedBox(height: 8),
+                const SizedBox(height: GfSpace.sm),
                 GfText(
                   l10n.loginTongjiPolicies,
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: typography.caption.copyWith(
+                    color: colors.textSecondary,
+                  ),
                 ),
                 Wrap(
                   children: <Widget>[
@@ -104,22 +113,30 @@ class SignInMethodsSheet extends StatelessWidget {
     AppLocalizations l10n,
     SignInMethod method,
   ) {
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     void select() => Navigator.pop(context, method);
     if (method == SignInMethod.apple) {
       return AppleSignInButton(onPressed: select);
     }
     return OutlinedButton.icon(
+      style: OutlinedButton.styleFrom(
+        backgroundColor: colors.surfaceTonal,
+        foregroundColor: colors.textPrimary,
+        side: BorderSide.none,
+        shape: const StadiumBorder(),
+        minimumSize: const Size.fromHeight(AppleSignInButton.height),
+        padding: const EdgeInsets.symmetric(horizontal: GfSpace.lg),
+        textStyle: typography.bodyStrong,
+      ),
       icon: method == SignInMethod.tongji
           ? SvgPicture.asset(
               'assets/images/tongji-university.svg',
-              width: 32,
-              height: 32,
+              width: 28,
+              height: 28,
               excludeFromSemantics: true,
-              colorFilter: Theme.of(context).brightness == Brightness.dark
-                  ? ColorFilter.mode(
-                      GfTheme.colorsOf(context).info,
-                      BlendMode.srcIn,
-                    )
+              colorFilter: colors.isDark
+                  ? ColorFilter.mode(colors.info, BlendMode.srcIn)
                   : null,
             )
           : GfSymbol(method.name, size: 22),

@@ -9,18 +9,19 @@ class ProfileEditButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(88, 36),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        padding: const EdgeInsets.symmetric(
+          horizontal: GfSpace.lg,
+          vertical: GfSpace.xs + 2,
+        ),
         tapTargetSize: MaterialTapTargetSize.padded,
         shape: const StadiumBorder(),
         foregroundColor: colors.textPrimary,
         side: BorderSide(color: colors.outline),
-        textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
-        ),
+        textStyle: typography.subhead.copyWith(fontWeight: FontWeight.w700),
       ),
       onPressed: onPressed,
       child: GfText(

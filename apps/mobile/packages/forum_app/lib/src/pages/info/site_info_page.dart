@@ -69,6 +69,7 @@ class _SiteInfoWorkspaceState extends State<_SiteInfoWorkspace> {
 
   Widget _directory(bool wide) {
     final l10n = AppLocalizations.of(context);
+    final colors = GfTheme.colorsOf(context);
     Widget entry({
       Key? key,
       required String symbol,
@@ -77,65 +78,88 @@ class _SiteInfoWorkspaceState extends State<_SiteInfoWorkspace> {
       bool selected = false,
     }) => Semantics(
       selected: wide && selected,
-      child: Material(
-        color: wide && selected
-            ? GfTheme.colorsOf(context).primary.withValues(alpha: .08)
-            : Colors.transparent,
-        borderRadius: BorderRadius.circular(GfRadius.md),
-        clipBehavior: Clip.antiAlias,
+      child: ColoredBox(
+        color: wide && selected ? colors.primarySoft : Colors.transparent,
         child: GfSettingRow(
           key: key,
           symbol: symbol,
           title: label,
-          trailing: wide ? const SizedBox.shrink() : null,
+          trailing: wide
+              ? (selected
+                    ? GfSymbol('check', size: 18, color: colors.primary)
+                    : const SizedBox.shrink())
+              : null,
           onTap: onTap,
         ),
       ),
     );
+    final hasUpdateSection =
+        supportsMobileUpdates || supportsMobileReleaseNotes;
     return ListView(
       key: const ValueKey('site-info-directory'),
-      padding: const EdgeInsets.fromLTRB(12, 20, 12, 24),
+      padding: const EdgeInsets.fromLTRB(
+        GfSpace.gutter,
+        GfSpace.md,
+        GfSpace.gutter,
+        GfSpace.xxxl,
+      ),
       children: [
-        if (supportsMobileUpdates)
-          entry(
-            symbol: 'download',
-            label: l10n.updateCheck,
-            onTap: () => appUpdateHostKey.currentState?.check(force: true),
-          ),
-        if (supportsMobileReleaseNotes) ...[
-          entry(
-            symbol: 'history',
-            label: l10n.releaseNotesHistory,
-            onTap: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(
-                builder: (_) =>
-                    const ReadingPageWindow(child: ReleaseNotesPage()),
-              ),
-            ),
-          ),
-        ],
-        for (final kind in SiteInfoKind.values)
-          entry(
-            key: ValueKey('site-info-kind-${kind.name}'),
-            symbol: kind.symbol,
-            label: kind.label(l10n),
-            selected: _kind == kind,
-            onTap: () => wide ? _select(kind) : context.push('/${kind.name}'),
-          ),
-        entry(
-          key: const ValueKey('visitor-analytics-disclosure'),
-          symbol: 'monitor',
-          label: l10n.siteInfoAnalytics,
-          selected: _kind == null,
-          onTap: () => wide
-              ? _select(null)
-              : Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) => const ReadingPageWindow(
-                      child: _VisitorAnalyticsDisclosurePage(),
+        if (hasUpdateSection) ...[
+          GfListSection(
+            margin: EdgeInsets.zero,
+            dividerIndent: GfListSection.iconRowIndent,
+            children: [
+              if (supportsMobileUpdates)
+                entry(
+                  symbol: 'download',
+                  label: l10n.updateCheck,
+                  onTap: () =>
+                      appUpdateHostKey.currentState?.check(force: true),
+                ),
+              if (supportsMobileReleaseNotes)
+                entry(
+                  symbol: 'history',
+                  label: l10n.releaseNotesHistory,
+                  onTap: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          const ReadingPageWindow(child: ReleaseNotesPage()),
                     ),
                   ),
                 ),
+            ],
+          ),
+          const SizedBox(height: GfSpace.section),
+        ],
+        GfListSection(
+          margin: EdgeInsets.zero,
+          dividerIndent: GfListSection.iconRowIndent,
+          children: [
+            for (final kind in SiteInfoKind.values)
+              entry(
+                key: ValueKey('site-info-kind-${kind.name}'),
+                symbol: kind.symbol,
+                label: kind.label(l10n),
+                selected: _kind == kind,
+                onTap: () =>
+                    wide ? _select(kind) : context.push('/${kind.name}'),
+              ),
+            entry(
+              key: const ValueKey('visitor-analytics-disclosure'),
+              symbol: 'activity',
+              label: l10n.siteInfoAnalytics,
+              selected: _kind == null,
+              onTap: () => wide
+                  ? _select(null)
+                  : Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => const ReadingPageWindow(
+                          child: _VisitorAnalyticsDisclosurePage(),
+                        ),
+                      ),
+                    ),
+            ),
+          ],
         ),
       ],
     );
@@ -144,6 +168,7 @@ class _SiteInfoWorkspaceState extends State<_SiteInfoWorkspace> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final colors = GfTheme.colorsOf(context);
     final scale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(
       1.0,
       double.infinity,
@@ -152,15 +177,27 @@ class _SiteInfoWorkspaceState extends State<_SiteInfoWorkspace> {
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= widePageBreakpoint * scale;
         final showIndex = !wide && !_hasSelection;
+        final groupedSurface =
+            showIndex ||
+            (!wide &&
+                (_kind == SiteInfoKind.links ||
+                    _kind == SiteInfoKind.sponsors));
         final title = showIndex
             ? l10n.siteInfoTitle
             : _kind?.label(l10n) ?? l10n.siteInfoAnalytics;
         return Scaffold(
+          backgroundColor: groupedSurface
+              ? colors.canvasGrouped
+              : colors.canvas,
           appBar: GfAppBar(
             title: GfText(title),
+            backgroundColor: groupedSurface
+                ? colors.canvasGrouped
+                : colors.canvas,
+            showDivider: !groupedSurface,
             leading: !wide && _hasSelection && widget.initialKind == null
                 ? GfIconButton(
-                    symbol: 'arrow-left',
+                    symbol: 'chevron-left',
                     tooltip: l10n.commonBack,
                     onPressed: () => setState(() => _hasSelection = false),
                   )
@@ -170,30 +207,39 @@ class _SiteInfoWorkspaceState extends State<_SiteInfoWorkspace> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (wide) ...[
-                SizedBox(width: 264 * scale, child: _directory(true)),
-                VerticalDivider(
-                  width: 1,
-                  thickness: 1,
-                  color: GfTheme.colorsOf(context).line,
+                ColoredBox(
+                  color: colors.canvasGrouped,
+                  child: SizedBox(width: 264 * scale, child: _directory(true)),
+                ),
+                SizedBox(
+                  width: gfHairline(context),
+                  child: ColoredBox(color: colors.separator),
                 ),
               ],
               Expanded(
                 key: const ValueKey('site-info-detail-slot'),
                 child: showIndex
                     ? _directory(false)
-                    : Align(
-                        alignment: Alignment.topCenter,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 720),
-                          child: SizedBox.expand(
-                            key: const ValueKey('site-info-content'),
-                            child: _kind == null
-                                ? const _VisitorAnalyticsDisclosureContent()
-                                : _SiteInfoContent(
-                                    key: ValueKey(_kind),
-                                    kind: _kind!,
-                                    onOpenKind: wide ? _select : null,
-                                  ),
+                    : ColoredBox(
+                        color:
+                            (_kind == SiteInfoKind.links ||
+                                _kind == SiteInfoKind.sponsors)
+                            ? colors.canvasGrouped
+                            : colors.canvas,
+                        child: Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 720),
+                            child: SizedBox.expand(
+                              key: const ValueKey('site-info-content'),
+                              child: _kind == null
+                                  ? const _VisitorAnalyticsDisclosureContent()
+                                  : _SiteInfoContent(
+                                      key: ValueKey(_kind),
+                                      kind: _kind!,
+                                      onOpenKind: wide ? _select : null,
+                                    ),
+                            ),
                           ),
                         ),
                       ),
@@ -312,17 +358,25 @@ class _SiteInfoContentState extends ConsumerState<_SiteInfoContent> {
     return true;
   }
 
-  Widget _link({
+  Widget _link(
+    BuildContext context, {
     required String title,
     required String description,
     required String url,
     String image = '',
-  }) => ListTile(
-    contentPadding: const EdgeInsets.symmetric(vertical: 8),
-    leading: image.isEmpty ? null : GfAvatar(src: resolveApiAssetUrl(image)),
-    title: GfText(title),
-    subtitle: description.isEmpty ? null : GfText(description),
-    trailing: url.isEmpty ? null : const GfSymbol('external-link', size: 18),
+  }) => GfSettingRow(
+    leading: image.isEmpty
+        ? null
+        : GfAvatar(src: resolveApiAssetUrl(image), size: 36),
+    title: title,
+    description: description.isEmpty ? null : description,
+    trailing: url.isEmpty
+        ? const SizedBox.shrink()
+        : GfSymbol(
+            'external-link',
+            size: GfIconSize.sm,
+            color: GfTheme.colorsOf(context).textPlaceholder,
+          ),
     onTap: url.isEmpty ? null : () => _open(url),
   );
 
@@ -339,56 +393,117 @@ class _SiteInfoContentState extends ConsumerState<_SiteInfoContent> {
         onRefresh: _load,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+          padding: const EdgeInsets.fromLTRB(
+            GfSpace.gutter,
+            GfSpace.md,
+            GfSpace.gutter,
+            GfSpace.xxxl,
+          ),
           children: switch (content) {
             LinksPageProps props => [
-              if (props.totalCount == 0) GfText(l10n.siteInfoEmpty),
-              for (final group in props.groups) ...[
-                GfText(
-                  '${group.emoji} ${group.name}'.trim(),
-                  style: type.heading,
+              if (props.totalCount == 0)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: GfSpace.xxl),
+                  child: GfEmpty(symbol: 'link', message: l10n.siteInfoEmpty),
                 ),
-                for (final link in group.links)
-                  _link(
-                    title: link.name,
-                    description: link.desc,
-                    url: link.url,
-                    image: link.logoUrl,
-                  ),
-                const SizedBox(height: 24),
+              for (var i = 0; i < props.groups.length; i++) ...[
+                if (i > 0) const SizedBox(height: GfSpace.section),
+                GfListSection(
+                  header: '${props.groups[i].emoji} ${props.groups[i].name}'
+                      .trim(),
+                  margin: EdgeInsets.zero,
+                  children: [
+                    for (final link in props.groups[i].links)
+                      _link(
+                        context,
+                        title: link.name,
+                        description: link.desc,
+                        url: link.url,
+                        image: link.logoUrl,
+                      ),
+                  ],
+                ),
               ],
             ],
             SponsorsPageProps props => [
-              GfText(props.content.title, style: type.heading),
-              const SizedBox(height: 12),
-              GfText(props.content.description),
-              const SizedBox(height: 24),
-              for (final section in props.sections) ...[
-                GfText(section.label, style: type.heading),
-                for (final sponsor in section.sponsors)
-                  _link(
-                    title: sponsor.name,
-                    description: sponsor.message,
-                    url: sponsor.link,
-                    image: sponsor.avatarUrl,
+              GfListSection(
+                margin: EdgeInsets.zero,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(GfSpace.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        GfText(props.content.title, style: type.title3),
+                        const SizedBox(height: GfSpace.sm),
+                        GfText(
+                          props.content.description,
+                          style: type.small.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                const SizedBox(height: 24),
-              ],
-              for (final rule in props.rules)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: GfText(rule.content),
-                ),
-              _link(
-                title: props.contact.title,
-                description: props.contact.description,
-                url: '',
+                ],
               ),
-              if (props.contact.buttonLink.isNotEmpty)
-                FilledButton(
-                  onPressed: () => _open(props.contact.buttonLink),
-                  child: GfText(props.contact.buttonText),
+              for (final section in props.sections) ...[
+                const SizedBox(height: GfSpace.section),
+                GfListSection(
+                  header: section.label,
+                  margin: EdgeInsets.zero,
+                  children: [
+                    for (final sponsor in section.sponsors)
+                      _link(
+                        context,
+                        title: sponsor.name,
+                        description: sponsor.message,
+                        url: sponsor.link,
+                        image: sponsor.avatarUrl,
+                      ),
+                  ],
                 ),
+              ],
+              if (props.rules.isNotEmpty) ...[
+                const SizedBox(height: GfSpace.section),
+                GfListSection(
+                  margin: EdgeInsets.zero,
+                  children: [
+                    for (final rule in props.rules)
+                      Padding(
+                        padding: const EdgeInsets.all(GfSpace.lg),
+                        child: GfText(
+                          rule.content,
+                          style: type.small.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: GfSpace.section),
+              GfListSection(
+                margin: EdgeInsets.zero,
+                children: [
+                  _link(
+                    context,
+                    title: props.contact.title,
+                    description: props.contact.description,
+                    url: '',
+                  ),
+                  if (props.contact.buttonLink.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(GfSpace.md),
+                      child: GfButton(
+                        label: props.contact.buttonText,
+                        size: GfButtonSize.large,
+                        expanded: true,
+                        onPressed: () => _open(props.contact.buttonLink),
+                      ),
+                    ),
+                ],
+              ),
             ],
             TermsPageProps props => [
               if (!props.enabled || props.contentHtml.isEmpty)

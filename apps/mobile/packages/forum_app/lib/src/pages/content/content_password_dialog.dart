@@ -7,12 +7,11 @@ import '../../../l10n/app_localizations.dart';
 Future<String?> showContentPasswordDialog(BuildContext context) {
   final l10n = AppLocalizations.of(context);
   var enteredPassword = '';
-  return showDialog<String>(
-    context: context,
-    animationStyle: GfMotion.dialogStyle(context),
-    builder: (context) => AlertDialog(
+  return showGfAlertDialog<String>(
+    context,
+    barrierDismissible: true,
+    builder: (context) => GfAlertDialog(
       title: GfText(l10n.contentPassword),
-      scrollable: true,
       content: GfInput(
         labelText: l10n.contentPassword,
         onChanged: (value) => enteredPassword = value,
@@ -25,11 +24,12 @@ Future<String?> showContentPasswordDialog(BuildContext context) {
         onSubmitted: (value) => Navigator.pop(context, value),
       ),
       actions: [
-        TextButton(
+        GfDialogAction(
           onPressed: () => Navigator.pop(context),
           child: GfText(l10n.commonCancel),
         ),
-        TextButton(
+        GfDialogAction(
+          filled: true,
           onPressed: () => Navigator.pop(context, enteredPassword),
           child: GfText(l10n.commonConfirm),
         ),

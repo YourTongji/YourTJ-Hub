@@ -33,17 +33,17 @@ class GfAchievementCard extends StatelessWidget {
       child: Semantics(
         button: onTap != null,
         child: Material(
-          color: colors.base100,
-          shape: RoundedRectangleBorder(
-            borderRadius: radius,
-            side: BorderSide(color: colors.line),
-          ),
+          color: colors.surfaceTonal,
+          shape: const RoundedRectangleBorder(borderRadius: radius),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
             borderRadius: radius,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+              padding: const EdgeInsets.symmetric(
+                horizontal: GfSpace.lg,
+                vertical: GfSpace.lg + 2,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -57,29 +57,23 @@ class GfAchievementCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: GfSpace.md),
                   GfText(
                     title,
                     textAlign: TextAlign.center,
-                    style: type.body.copyWith(
-                      fontSize: 15,
-                      height: 1.4,
+                    style: type.small.copyWith(
                       fontWeight: FontWeight.w600,
-                      color: colors.baseContent,
+                      color: colors.textPrimary,
                     ),
                   ),
                   if (description.trim().isNotEmpty) ...[
-                    const SizedBox(height: 6),
+                    const SizedBox(height: GfSpace.xs + 2),
                     GfText(
                       description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
-                      style: type.caption.copyWith(
-                        fontSize: 13,
-                        height: 1.4,
-                        color: colors.iconMuted,
-                      ),
+                      style: type.caption.copyWith(color: colors.textSecondary),
                     ),
                   ],
                 ],

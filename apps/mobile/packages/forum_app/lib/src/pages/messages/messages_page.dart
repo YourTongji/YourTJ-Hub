@@ -562,13 +562,42 @@ class _MessagesPageState extends ConsumerState<MessagesPage>
         if (waitingForServer) const LinearProgressIndicator(),
         _ChatDraftStatus(drafts: drafts),
         if (_conversations.hasError && items.isNotEmpty)
-          Row(
-            children: [
-              Expanded(
-                child: GfText(resolveErrorMessage(l10n, _conversations.error!)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              GfSpace.gutter,
+              GfSpace.sm,
+              GfSpace.gutter,
+              GfSpace.xs,
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: GfSpace.md,
+                vertical: GfSpace.sm,
               ),
-              TextButton(onPressed: _load, child: GfText(l10n.commonRetry)),
-            ],
+              decoration: BoxDecoration(
+                color: GfTheme.colorsOf(context).toneSoft(GfTone.error),
+                borderRadius: BorderRadius.circular(GfRadius.md),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GfText(
+                      resolveErrorMessage(l10n, _conversations.error!),
+                      style: GfTheme.typographyOf(context).subhead.copyWith(
+                        color: GfTheme.colorsOf(context).textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: GfSpace.sm),
+                  GfButton(
+                    label: l10n.commonRetry,
+                    variant: GfButtonVariant.ghost,
+                    size: GfButtonSize.small,
+                    onPressed: _load,
+                  ),
+                ],
+              ),
+            ),
           ),
         Expanded(child: body),
       ],
@@ -2582,42 +2611,77 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
                     ),
                     if (_replyReturnToMessageId != null)
                       Positioned(
-                        top: 16,
-                        left: 24,
+                        top: GfSpace.lg,
+                        left: GfSpace.xxl,
                         right: 0,
                         child: Align(
                           alignment: Alignment.centerRight,
-                          child: ElevatedButton.icon(
-                            key: const Key('chat-reply-return'),
-                            onPressed: _replyJumpInProgress
-                                ? null
-                                : _returnToReplySource,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: colors.base100,
-                              foregroundColor: colors.primary,
-                              surfaceTintColor: Colors.transparent,
-                              shadowColor: colors.baseContent.withValues(
-                                alpha: 0.08,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: colors.surfaceRaised,
+                              borderRadius: const BorderRadius.horizontal(
+                                left: Radius.circular(GfRadius.xl),
                               ),
-                              elevation: 1,
-                              minimumSize: const Size(0, 44),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 10,
+                              border: Border(
+                                top: BorderSide(
+                                  color: colors.separator,
+                                  width: gfHairline(context),
+                                ),
+                                left: BorderSide(
+                                  color: colors.separator,
+                                  width: gfHairline(context),
+                                ),
+                                bottom: BorderSide(
+                                  color: colors.separator,
+                                  width: gfHairline(context),
+                                ),
                               ),
-                              textStyle: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
+                              boxShadow: colors.elevation(GfElevation.low),
+                            ),
+                            child: Material(
+                              color: Colors.transparent,
+                              borderRadius: const BorderRadius.horizontal(
+                                left: Radius.circular(GfRadius.xl),
                               ),
-                              side: BorderSide(color: colors.separator),
-                              shape: const RoundedRectangleBorder(
-                                borderRadius: BorderRadius.horizontal(
-                                  left: Radius.circular(GfRadius.xl),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                key: const Key('chat-reply-return'),
+                                onTap: _replyJumpInProgress
+                                    ? null
+                                    : _returnToReplySource,
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    minHeight: GfControl.touch,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: GfSpace.lg,
+                                      vertical: GfSpace.sm + 2,
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        GfSymbol(
+                                          'arrow-down',
+                                          size: 18,
+                                          color: colors.primary,
+                                        ),
+                                        const SizedBox(width: GfSpace.xs + 2),
+                                        GfText(
+                                          l10n.messagesReturnToReplySource,
+                                          style: GfTheme.typographyOf(context)
+                                              .caption
+                                              .copyWith(
+                                                color: colors.primary,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                            icon: const GfSymbol('arrow-down', size: 18),
-                            label: GfText(l10n.messagesReturnToReplySource),
                           ),
                         ),
                       ),
@@ -2642,18 +2706,27 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
               ),
             ),
             if (_selecting)
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.surfaceRaised,
+                  border: Border(
+                    top: BorderSide(
+                      color: colors.separator,
+                      width: gfHairline(context),
+                    ),
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.all(GfSpace.md),
+                    child: GfButton(
+                      label: l10n.messageForward,
+                      icon: const GfSymbol('share-2', size: GfIconSize.md),
+                      expanded: true,
                       onPressed: _selectedMessages.isEmpty
                           ? null
                           : () => _forward(_selectedMessages.toList()),
-                      icon: const GfSymbol('share-2', size: GfIconSize.md),
-                      label: GfText(l10n.messageForward),
                     ),
                   ),
                 ),
@@ -2665,65 +2738,44 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (_readSyncFailed)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: GfText(
-                                _readSyncUnsupported
-                                    ? l10n.messagesReadUnavailable
-                                    : l10n.messagesReadSyncFailed,
-                              ),
-                            ),
-                            if (!_readSyncUnsupported)
-                              TextButton(
-                                onPressed: _canObserve
-                                    ? _visibleReads.retry
-                                    : null,
-                                child: GfText(l10n.commonRetry),
-                              ),
-                          ],
-                        ),
+                      _ChatInlineNotice(
+                        message: _readSyncUnsupported
+                            ? l10n.messagesReadUnavailable
+                            : l10n.messagesReadSyncFailed,
+                        tone: GfTone.warning,
+                        actionLabel: _readSyncUnsupported
+                            ? null
+                            : l10n.commonRetry,
+                        onAction: _canObserve ? _visibleReads.retry : null,
                       ),
                     if (!_historyReady &&
                         !_loading &&
                         !_fromCache &&
                         !_cacheCleared)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(
-                          children: [
-                            Expanded(child: GfText(l10n.commonLoadFailed)),
-                            TextButton.icon(
-                              onPressed: _load,
-                              icon: const GfSymbol('refresh-cw', size: 18),
-                              label: GfText(l10n.commonRetry),
-                            ),
-                          ],
-                        ),
+                      _ChatInlineNotice(
+                        message: l10n.commonLoadFailed,
+                        tone: GfTone.error,
+                        actionLabel: l10n.commonRetry,
+                        actionSymbol: 'refresh-cw',
+                        onAction: _load,
                       ),
                     if (forwarding.unfinished)
-                      ListTile(
-                        dense: true,
-                        title: GfText(l10n.messageForwardPending),
-                        trailing: TextButton(
-                          onPressed: () =>
-                              _forward(forwarding.batch!.messageIds),
-                          child: GfText(l10n.messageForwardResume),
-                        ),
+                      _ChatInlineNotice(
+                        message: l10n.messageForwardPending,
+                        tone: GfTone.primary,
+                        actionLabel: l10n.messageForwardResume,
+                        onAction: () => _forward(forwarding.batch!.messageIds),
                       ),
                     _ChatDraftStatus(
                       drafts: _drafts,
                       peerId: widget.conv.peerId,
                     ),
                     if (outbox.imageRecoveryError != null)
-                      ListTile(
-                        title: GfText(l10n.commonLoadFailed),
-                        trailing: TextButton(
-                          onPressed: outbox.restoreImages,
-                          child: GfText(l10n.commonRetry),
-                        ),
+                      _ChatInlineNotice(
+                        message: l10n.commonLoadFailed,
+                        tone: GfTone.error,
+                        actionLabel: l10n.commonRetry,
+                        onAction: outbox.restoreImages,
                       ),
                     if (_replyTarget != null)
                       _ReplyPreview(
@@ -2881,6 +2933,66 @@ class _ConversationList extends ConsumerWidget {
   }
 }
 
+class _ChatInlineNotice extends StatelessWidget {
+  const _ChatInlineNotice({
+    required this.message,
+    required this.tone,
+    this.actionLabel,
+    this.actionSymbol,
+    this.onAction,
+  });
+
+  final String message;
+  final GfTone tone;
+  final String? actionLabel;
+  final String? actionSymbol;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(GfSpace.md, GfSpace.xs, GfSpace.md, 0),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: GfSpace.md,
+          vertical: GfSpace.xs + 2,
+        ),
+        decoration: BoxDecoration(
+          color: colors.toneSoft(tone),
+          borderRadius: BorderRadius.circular(GfRadius.md),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: GfText(
+                message,
+                style: typography.caption.copyWith(
+                  color: colors.textPrimary,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+            if (actionLabel != null) ...[
+              const SizedBox(width: GfSpace.sm),
+              GfButton(
+                label: actionLabel!,
+                icon: actionSymbol == null
+                    ? null
+                    : GfSymbol(actionSymbol!, size: GfIconSize.sm),
+                variant: GfButtonVariant.ghost,
+                size: GfButtonSize.small,
+                onPressed: onAction,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ChatDraftStatus extends StatelessWidget {
   const _ChatDraftStatus({required this.drafts, this.peerId});
   final ChatDrafts drafts;
@@ -2890,26 +3002,28 @@ class _ChatDraftStatus extends StatelessWidget {
     if (!drafts.current) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
     if (drafts.error != null) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-          children: [
-            Expanded(child: GfText(l10n.messagesDraftStorageFailed)),
-            TextButton(
-              onPressed: drafts.flush,
-              child: GfText(l10n.commonRetry),
-            ),
-          ],
-        ),
+      return _ChatInlineNotice(
+        message: l10n.messagesDraftStorageFailed,
+        tone: GfTone.error,
+        actionLabel: l10n.commonRetry,
+        onAction: drafts.flush,
       );
     }
     if (peerId == null || !(drafts.forPeer(peerId!)?.hasText ?? false)) {
       return const SizedBox.shrink();
     }
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      padding: const EdgeInsets.fromLTRB(
+        GfSpace.gutter,
+        GfSpace.xs,
+        GfSpace.gutter,
+        0,
+      ),
       child: GfText(
         drafts.isDirty(peerId!) ? l10n.draftLocalSaving : l10n.draftLocalSaved,
+        style: typography.meta.copyWith(color: colors.textSecondary),
       ),
     );
   }
@@ -2930,13 +3044,14 @@ class _ReplyPreview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
+    final GfTypography typography = GfTheme.typographyOf(context);
     return Padding(
       key: const Key('chat-reply-preview'),
-      padding: const EdgeInsets.fromLTRB(12, 4, 4, 0),
+      padding: const EdgeInsets.fromLTRB(GfSpace.md, GfSpace.xs, GfSpace.xs, 0),
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 6, 0, 6),
         decoration: BoxDecoration(
-          color: colors.base200,
+          color: colors.surfaceTonal,
           borderRadius: BorderRadius.circular(GfRadius.md),
         ),
         child: Row(
@@ -2960,9 +3075,8 @@ class _ReplyPreview extends StatelessWidget {
                       target.sender,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: typography.meta.copyWith(
                         color: colors.primary,
-                        fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -2974,7 +3088,9 @@ class _ReplyPreview extends StatelessWidget {
                     ),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: colors.textSecondary, fontSize: 13),
+                    style: typography.caption.copyWith(
+                      color: colors.textSecondary,
+                    ),
                   ),
                 ],
               ),

@@ -167,27 +167,37 @@ class _StickerMarketPageState extends ConsumerState<StickerMarketPage> {
                     child: _MarketStatus(message: strings.marketEmpty),
                   )
                 else
-                  SliverList.builder(
+                  SliverList.separated(
                     itemCount: _packs.length,
+                    separatorBuilder: (context, _) => Divider(
+                      height: gfHairline(context),
+                      thickness: gfHairline(context),
+                      indent: GfSpace.gutter + 48 + GfSpace.md,
+                      endIndent: GfSpace.gutter,
+                      color: colors.separator,
+                    ),
                     itemBuilder: (context, index) {
                       final pack = _packs[index];
                       final added = collection.hasPack(pack.id);
                       return ListTile(
                         contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
+                          horizontal: GfSpace.gutter,
+                          vertical: GfSpace.xs,
                         ),
                         leading: _PackCover(url: pack.coverUrl),
                         title: GfText(
                           pack.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
+                          style: GfTheme.typographyOf(
+                            context,
+                          ).bodyStrong.copyWith(color: colors.textPrimary),
                         ),
                         subtitle: GfText(
                           strings.packCount(pack.stickerCount),
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: colors.textSecondary,
-                          ),
+                          style: GfTheme.typographyOf(
+                            context,
+                          ).caption.copyWith(color: colors.textSecondary),
                         ),
                         trailing: Semantics(
                           label:
@@ -222,17 +232,17 @@ class _StickerMarketPageState extends ConsumerState<StickerMarketPage> {
                 if (_packs.isNotEmpty && (hasMore || _error != null))
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(GfSpace.gutter),
                       child: Center(
                         child: _loading
                             ? const GfProgressIndicator()
-                            : TextButton(
+                            : GfButton(
+                                label: _error != null
+                                    ? strings.retry
+                                    : strings.loadMore,
+                                variant: GfButtonVariant.secondary,
+                                size: GfButtonSize.small,
                                 onPressed: () => _load(more: hasMore),
-                                child: GfText(
-                                  _error != null
-                                      ? strings.retry
-                                      : strings.loadMore,
-                                ),
                               ),
                       ),
                     ),
@@ -353,14 +363,18 @@ class _StickerMarketPackPageState extends ConsumerState<StickerMarketPackPage> {
                                           excludeSemantics: true,
                                         ),
                                       ),
-                                      GfText(
-                                        strings.displayLabel(item),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.labelSmall,
-                                      ),
+                                        GfText(
+                                          strings.displayLabel(item),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GfTheme.typographyOf(context)
+                                              .meta
+                                              .copyWith(
+                                                color: GfTheme.colorsOf(
+                                                  context,
+                                                ).textSecondary,
+                                              ),
+                                        ),
                                     ],
                                   ),
                                 ),
@@ -426,15 +440,30 @@ class _MarketStatus extends StatelessWidget {
   final VoidCallback? onAction;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(32),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        GfText(message, textAlign: TextAlign.center),
-        if (action != null)
-          TextButton(onPressed: onAction, child: GfText(action!)),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
+    return Padding(
+      padding: const EdgeInsets.all(GfSpace.xxxl),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GfText(
+            message,
+            textAlign: TextAlign.center,
+            style: typography.subhead.copyWith(color: colors.textSecondary),
+          ),
+          if (action != null) ...[
+            const SizedBox(height: GfSpace.md),
+            GfButton(
+              label: action!,
+              variant: GfButtonVariant.secondary,
+              size: GfButtonSize.small,
+              onPressed: onAction,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }

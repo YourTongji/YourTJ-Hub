@@ -461,8 +461,16 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
               onSelected: (Object value) => _selectCategory(value as String),
             ),
           ),
+          SizedBox(
+            height: 18,
+            width: gfHairline(context),
+            child: ColoredBox(color: GfTheme.colorsOf(context).separator),
+          ),
           Padding(
-            padding: const EdgeInsetsDirectional.only(start: 4, end: 12),
+            padding: const EdgeInsetsDirectional.only(
+              start: GfSpace.sm,
+              end: GfSpace.md,
+            ),
             child: GfSelectTag(
               label: l10n.notificationsUnread,
               selected: _filter == 'unread',
@@ -701,38 +709,66 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                                           _readErrors.containsKey(n.id)))
                                     Padding(
                                       padding: const EdgeInsets.fromLTRB(
-                                        16,
+                                        GfSpace.gutter,
                                         0,
-                                        16,
-                                        12,
+                                        GfSpace.gutter,
+                                        GfSpace.md,
                                       ),
-                                      child: Row(
-                                        children: [
-                                          if (_reading.contains(n.id)) ...[
-                                            const GfLoadingIndicator(
-                                              small: true,
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Expanded(
-                                              child: GfText(l10n.commonLoading),
-                                            ),
-                                          ] else ...[
-                                            Expanded(
-                                              child: GfText(
-                                                _readErrors[n.id]!,
-                                                style: TextStyle(
-                                                  color: GfTheme.colorsOf(
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: GfSpace.md,
+                                          vertical: GfSpace.xs + 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: _reading.contains(n.id)
+                                              ? GfTheme.colorsOf(
+                                                  context,
+                                                ).surfaceTonal
+                                              : GfTheme.colorsOf(
+                                                  context,
+                                                ).toneSoft(GfTone.error),
+                                          borderRadius: BorderRadius.circular(
+                                            GfRadius.md,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            if (_reading.contains(n.id)) ...[
+                                              const GfLoadingIndicator(
+                                                small: true,
+                                              ),
+                                              const SizedBox(width: GfSpace.sm),
+                                              Expanded(
+                                                child: GfText(
+                                                  l10n.commonLoading,
+                                                  style: GfTheme.typographyOf(
                                                     context,
-                                                  ).error,
+                                                  ).caption,
                                                 ),
                                               ),
-                                            ),
-                                            TextButton(
-                                              onPressed: () => _markRead(n),
-                                              child: GfText(l10n.commonRetry),
-                                            ),
+                                            ] else ...[
+                                              Expanded(
+                                                child: GfText(
+                                                  _readErrors[n.id]!,
+                                                  style: GfTheme.typographyOf(
+                                                    context,
+                                                  ).caption.copyWith(
+                                                    color: GfTheme.colorsOf(
+                                                      context,
+                                                    ).error,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: GfSpace.sm),
+                                              GfButton(
+                                                label: l10n.commonRetry,
+                                                variant: GfButtonVariant.ghost,
+                                                size: GfButtonSize.small,
+                                                onPressed: () => _markRead(n),
+                                              ),
+                                            ],
                                           ],
-                                        ],
+                                        ),
                                       ),
                                     ),
                                 ],

@@ -58,9 +58,7 @@ class _StickerLibraryPageState extends ConsumerState<_StickerLibrarySession> {
     } catch (error) {
       if (!mounted || !collection.active) return;
       final strings = StickerStrings(context);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: GfText(strings.failure(error))));
+      showGfToast(context, strings.failure(error), error: true);
     }
     if (mounted && collection.active) {
       setState(() => _selected.retainAll(collection.mine.map((e) => e.name)));
@@ -117,9 +115,7 @@ class _StickerLibraryPageState extends ConsumerState<_StickerLibrarySession> {
     final collection = ref.read(stickerCollectionProvider);
     final strings = StickerStrings(context);
     if (collection.mine.length >= 200) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: GfText(strings.limit)));
+      showGfToast(context, strings.limit, error: true);
       return;
     }
     final files = ref.read(fileRepositoryProvider);
@@ -275,55 +271,91 @@ class _StickerLibraryPageState extends ConsumerState<_StickerLibrarySession> {
         : collection.mine.isEmpty
         ? _status(strings.emptyMine)
         : null;
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     final header = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      padding: const EdgeInsets.fromLTRB(
+        GfSpace.sm,
+        GfSpace.sm,
+        GfSpace.sm,
+        GfSpace.md,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GfText(
-            strings.reorderHint,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.5,
-              color: GfTheme.colorsOf(context).iconMuted,
+          Container(
+            padding: const EdgeInsets.all(GfSpace.md + 2),
+            decoration: BoxDecoration(
+              color: colors.surfaceTonal,
+              borderRadius: BorderRadius.circular(GfRadius.md),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                GfText(
+                  strings.reorderHint,
+                  style: typography.caption.copyWith(
+                    height: 1.5,
+                    color: colors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: GfSpace.xs + 2),
+                GfText(
+                  strings.uploadHint,
+                  style: typography.caption.copyWith(
+                    height: 1.5,
+                    color: colors.textSecondary,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
-          GfText(
-            strings.uploadHint,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.5,
-              color: GfTheme.colorsOf(context).iconMuted,
-            ),
-          ),
-          const SizedBox(height: 12),
-          OutlinedButton.icon(
+          const SizedBox(height: GfSpace.md),
+          GfButton(
+            label: strings.add,
+            icon: const GfSymbol('plus', size: 20),
+            variant: GfButtonVariant.tonal,
+            expanded: true,
             onPressed: busy || stickerApiUnsupported(collection.mineError)
                 ? null
                 : _upload,
-            icon: const GfSymbol('plus', size: 20),
-            label: GfText(strings.add),
           ),
-          if (_uploading) const LinearProgressIndicator(),
-          if (_uploadError != null)
-            Row(
-              children: [
-                Expanded(
-                  child: GfText(
-                    _uploadError!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
+          if (_uploading) ...[
+            const SizedBox(height: GfSpace.sm),
+            const LinearProgressIndicator(),
+          ],
+          if (_uploadError != null) ...[
+            const SizedBox(height: GfSpace.sm),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: GfSpace.md,
+                vertical: GfSpace.sm,
+              ),
+              decoration: BoxDecoration(
+                color: colors.toneSoft(GfTone.error),
+                borderRadius: BorderRadius.circular(GfRadius.md),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GfText(
+                      _uploadError!,
+                      style: typography.caption.copyWith(color: colors.error),
                     ),
                   ),
-                ),
-                if (_retryFile != null)
-                  TextButton(
-                    onPressed: busy ? null : () => _upload(retry: true),
-                    child: GfText(strings.retry),
-                  ),
-              ],
+                  if (_retryFile != null) ...[
+                    const SizedBox(width: GfSpace.sm),
+                    GfButton(
+                      label: strings.retry,
+                      variant: GfButtonVariant.ghost,
+                      size: GfButtonSize.small,
+                      onPressed: busy ? null : () => _upload(retry: true),
+                    ),
+                  ],
+                ],
+              ),
             ),
+          ],
         ],
       ),
     );
@@ -471,16 +503,31 @@ class _StickerLibraryPageState extends ConsumerState<_StickerLibrarySession> {
               ),
             ),
             if (_selecting)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.tonalIcon(
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.surfaceRaised,
+                  border: Border(
+                    top: BorderSide(
+                      color: colors.separator,
+                      width: gfHairline(context),
+                    ),
+                  ),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    GfSpace.gutter,
+                    GfSpace.sm + 2,
+                    GfSpace.gutter,
+                    GfSpace.gutter,
+                  ),
+                  child: GfButton(
+                    label: '${strings.remove} (${_selected.length})',
+                    icon: const GfSymbol('trash-2', size: 20),
+                    variant: GfButtonVariant.danger,
+                    expanded: true,
                     onPressed: _selected.isEmpty || busy
                         ? null
                         : () => _confirmRemove({..._selected}),
-                    icon: const GfSymbol('trash-2', size: 20),
-                    label: GfText('${strings.remove} (${_selected.length})'),
                   ),
                 ),
               ),

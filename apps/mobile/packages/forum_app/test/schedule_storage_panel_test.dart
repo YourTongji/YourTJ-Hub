@@ -63,7 +63,11 @@ void main() {
         expect(find.textContaining('alice · ID 7'), findsOneWidget);
         expect(find.textContaining('account ID 8'), findsOneWidget);
         expect(
-          tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+          tester
+              .widget<FilledButton>(
+                find.widgetWithText(FilledButton, 'Restore'),
+              )
+              .onPressed,
           isNull,
         );
         await tester.tap(find.text('Keep for later'));

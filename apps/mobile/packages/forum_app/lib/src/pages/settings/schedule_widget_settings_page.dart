@@ -139,38 +139,62 @@ class _ScheduleWidgetSettingsPageState
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     return Scaffold(
+      backgroundColor: colors.canvasGrouped,
       appBar: widget.embedded
           ? null
-          : GfAppBar(title: GfText(l.scheduleWidgetSettingsTitle)),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const ScheduleWidgetTransparency(),
-          GfCard(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: GfText(l.scheduleWidgetPrivacyDescription),
+          : GfAppBar(
+              title: GfText(l.scheduleWidgetSettingsTitle),
+              backgroundColor: colors.canvasGrouped,
+              showDivider: false,
             ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(
+          GfSpace.gutter,
+          GfSpace.md,
+          GfSpace.gutter,
+          GfSpace.xxxl,
+        ),
+        children: [
+          const GfListSection(
+            margin: EdgeInsets.zero,
+            children: [ScheduleWidgetTransparency()],
           ),
-          const SizedBox(height: 12),
-          GfSettingRow(
-            symbol: 'refresh-cw',
-            title: l.scheduleWidgetRefresh,
-            onTap: _busy ? null : _refresh,
+          const SizedBox(height: GfSpace.section),
+          GfListSection(
+            dividerIndent: GfListSection.iconRowIndent,
+            footer: l.scheduleWidgetPrivacyDescription,
+            margin: EdgeInsets.zero,
+            children: [
+              GfSettingRow(
+                symbol: 'refresh-cw',
+                title: l.scheduleWidgetRefresh,
+                onTap: _busy ? null : _refresh,
+              ),
+              GfSettingRow(
+                symbol: 'trash-2',
+                title: l.scheduleWidgetClear,
+                destructive: true,
+                onTap: _busy ? null : _clear,
+              ),
+            ],
           ),
-          GfSettingRow(
-            symbol: 'trash-2',
-            title: l.scheduleWidgetClear,
-            onTap: _busy ? null : _clear,
+          const SizedBox(height: GfSpace.section),
+          GfListSection(
+            header: l.scheduleWidgetDiagnostics,
+            margin: EdgeInsets.zero,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(GfSpace.lg),
+                child: GfText(
+                  l.scheduleWidgetDiagnosticsDescription,
+                  style: typography.small.copyWith(color: colors.textSecondary),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 24),
-          GfText(
-            l.scheduleWidgetDiagnostics,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          GfText(l.scheduleWidgetDiagnosticsDescription),
         ],
       ),
     );

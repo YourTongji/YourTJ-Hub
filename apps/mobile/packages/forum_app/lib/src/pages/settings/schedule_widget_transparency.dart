@@ -70,14 +70,43 @@ class _ScheduleWidgetTransparencyState
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.all(GfSpace.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GfText(
-            l.scheduleWidgetTransparencyTitle,
-            style: GfTheme.typographyOf(context).bodyStrong,
+          Row(
+            children: [
+              Expanded(
+                child: GfText(
+                  l.scheduleWidgetTransparencyTitle,
+                  style: typography.bodyStrong,
+                ),
+              ),
+              const SizedBox(width: GfSpace.sm),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.primarySoft,
+                  borderRadius: BorderRadius.circular(GfRadius.full),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: GfSpace.sm,
+                    vertical: GfSpace.xxs,
+                  ),
+                  child: GfText(
+                    '$_value%',
+                    style: typography.meta.copyWith(
+                      color: colors.primary,
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
           Slider(
             value: _value.toDouble(),
@@ -98,10 +127,8 @@ class _ScheduleWidgetTransparencyState
             onChangeEnd: !_loaded ? null : (value) => _save(value.round()),
           ),
           GfText(
-            '$_value% · ${l.scheduleWidgetTransparencyDescription}',
-            style: GfTheme.typographyOf(
-              context,
-            ).caption.copyWith(color: GfTheme.colorsOf(context).iconMuted),
+            l.scheduleWidgetTransparencyDescription,
+            style: typography.caption.copyWith(color: colors.textSecondary),
           ),
         ],
       ),

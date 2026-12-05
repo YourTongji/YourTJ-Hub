@@ -79,19 +79,24 @@ class _CampusCalendarExportButtonState
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final colors = GfTheme.colorsOf(context);
     final state = ref.watch(campusControllerProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SwitchListTile.adaptive(
-          contentPadding: EdgeInsets.zero,
-          title: GfText(l.campusApplyAdjustments),
-          subtitle: GfText(l.campusApplyAdjustmentsHint),
-          value: _applyAdjustments,
-          onChanged: _busy
-              ? null
-              : (value) => setState(() => _applyAdjustments = value),
+        Material(
+          color: colors.surfaceTonal,
+          borderRadius: BorderRadius.circular(GfRadius.md),
+          clipBehavior: Clip.antiAlias,
+          child: GfSwitchRow(
+            title: l.campusApplyAdjustments,
+            description: l.campusApplyAdjustmentsHint,
+            value: _applyAdjustments,
+            enabled: !_busy,
+            onChanged: (value) => setState(() => _applyAdjustments = value),
+          ),
         ),
+        const SizedBox(height: 10),
         Builder(
           builder: (anchor) => GfButton(
             label: _busy ? l.campusExportingCalendar : l.campusExportCalendar,

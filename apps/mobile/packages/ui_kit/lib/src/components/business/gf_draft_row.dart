@@ -50,92 +50,147 @@ class GfDraftRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
+    final GfTypography typography = GfTheme.typographyOf(context);
 
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(
+          horizontal: GfSpace.gutter,
+          vertical: GfSpace.md + 2,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Wrap(
-              spacing: 8,
-              runSpacing: 4,
+              spacing: GfSpace.sm,
+              runSpacing: GfSpace.xs,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
                 GfText(
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    color: colors.baseContent,
-                  ),
+                  style: typography.heading.copyWith(color: colors.textPrimary),
                 ),
                 if (blocked)
                   GfBadge(
                     label: blockedLabel,
                     variant: GfBadgeVariant.error,
-                    icon: GfSymbol('shield-check', size: 12),
+                    icon: const GfSymbol('shield-check', size: 12),
                   ),
               ],
             ),
             if (description.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 4),
+              const SizedBox(height: GfSpace.xs),
               GfText(
                 description,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 13, color: colors.textSecondary),
+                style: typography.caption.copyWith(color: colors.textSecondary),
               ),
             ],
-            const SizedBox(height: 6),
+            if (categories.isNotEmpty || meta.isNotEmpty) ...<Widget>[
+              const SizedBox(height: GfSpace.sm),
+              Wrap(
+                spacing: GfSpace.xs + 2,
+                runSpacing: GfSpace.xs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  for (final GfTopicCategory category in categories)
+                    GfChip(label: category.name, color: category.color),
+                  if (meta.isNotEmpty)
+                    GfText(
+                      meta,
+                      style: typography.meta.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: GfSpace.sm),
             Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: <Widget>[
-                for (final GfTopicCategory category in categories)
-                  GfChip(label: category.name, color: category.color),
-                GfText(
-                  meta,
-                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Wrap(
-              spacing: 8,
+              spacing: GfSpace.sm,
+              runSpacing: GfSpace.xs,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
                 GfText(
                   updatedTime,
-                  style: TextStyle(fontSize: 12, color: colors.textSecondary),
+                  style: typography.meta.copyWith(
+                    color: colors.textPlaceholder,
+                  ),
                 ),
                 if (onEdit != null)
-                  TextButton(
+                  _DraftRowAction(
+                    label: editLabel,
+                    symbol: 'square-pen',
+                    color: colors.primary,
+                    backgroundColor: colors.primarySoft,
                     onPressed: onEdit,
-                    style: TextButton.styleFrom(
-                      foregroundColor: colors.primary,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 4,
-                      ),
-                      minimumSize: const Size(44, 44),
-                    ),
-                    child: GfText(editLabel),
                   ),
                 if (showDelete)
-                  TextButton.icon(
+                  _DraftRowAction(
+                    label: deleteLabel,
+                    symbol: 'trash-2',
+                    color: colors.error,
+                    backgroundColor: colors.toneSoft(GfTone.error),
                     onPressed: onDelete,
-                    icon: const GfSymbol('trash-2', size: 18),
-                    label: GfText(deleteLabel),
                   ),
               ],
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _DraftRowAction extends StatelessWidget {
+  const _DraftRowAction({
+    required this.label,
+    required this.symbol,
+    required this.color,
+    required this.backgroundColor,
+    required this.onPressed,
+  });
+
+  final String label;
+  final String symbol;
+  final Color color;
+  final Color backgroundColor;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final GfColors colors = GfTheme.colorsOf(context);
+    final GfTypography typography = GfTheme.typographyOf(context);
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: color,
+        disabledForegroundColor: colors.textDisabled,
+        backgroundColor: onPressed == null ? colors.fill : backgroundColor,
+        shape: const StadiumBorder(),
+        minimumSize: const Size(GfControl.touch, GfControl.compact),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: const EdgeInsets.symmetric(
+          horizontal: GfSpace.md,
+          vertical: GfSpace.xs + 2,
+        ),
+        textStyle: typography.meta.copyWith(fontWeight: FontWeight.w600),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          GfSymbol(
+            symbol,
+            size: 14,
+            color: onPressed == null ? colors.textDisabled : color,
+          ),
+          const SizedBox(width: GfSpace.xs + 1),
+          Flexible(child: GfText(label)),
+        ],
       ),
     );
   }

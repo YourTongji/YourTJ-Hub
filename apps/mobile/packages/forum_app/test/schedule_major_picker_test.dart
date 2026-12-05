@@ -244,12 +244,11 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.widget<TextField>(search).controller!.text, isEmpty);
           expect(
-            tester
-                .widget<ListTile>(
-                  find.byKey(const ValueKey('schedule-major-option-00304')),
-                )
-                .selected,
-            isTrue,
+            find.descendant(
+              of: find.byKey(const ValueKey('schedule-major-option-00304')),
+              matching: find.byType(GfSymbol),
+            ),
+            findsOneWidget,
           );
           await tester.enterText(search, ' cse01 ');
           await tester.pumpAndSettle();

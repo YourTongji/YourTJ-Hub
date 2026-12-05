@@ -104,6 +104,8 @@ class _CampusConnectionState extends ConsumerState<CampusConnection> {
       setState(() => _error = null);
     });
     final l = AppLocalizations.of(context);
+    final colors = GfTheme.colorsOf(context);
+    final type = GfTheme.typographyOf(context);
     final state = ref.watch(campusControllerProvider);
     final binding = state.status?.binding;
     final candidate = state.status?.candidate;
@@ -112,92 +114,170 @@ class _CampusConnectionState extends ConsumerState<CampusConnection> {
     final activationRequired =
         error is ApiException &&
         error.messageCode == 'permission.emailRequired';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (!widget.compact) ...[
-          GfText(
-            l.campusConnection,
-            style: GfTheme.typographyOf(context).title2,
-          ),
-          const SizedBox(height: 12),
-          GfText(l.campusPrivacy),
-          const SizedBox(height: 16),
-          if (binding != null)
-            GfText(
-              binding.maskedId,
-              style: GfTheme.typographyOf(context).title1,
+    Widget errorBanner() => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: colors.toneSoft(GfTone.error),
+          borderRadius: BorderRadius.circular(GfRadius.md),
+        ),
+        child: GfText(
+          campusError(l, error!),
+          style: type.small.copyWith(color: colors.error),
+        ),
+      ),
+    );
+    if (widget.compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (candidate != null) ...[
+            GfText(l.campusConfirmBody),
+            const SizedBox(height: 8),
+            GfText(candidate.maskedId, style: type.heading),
+            const SizedBox(height: 12),
+            GfButton(
+              label: candidate.mode == 'reauthorize'
+                  ? l.campusConfirmUpdate
+                  : l.campusConfirmBinding,
+              onPressed: busy
+                  ? null
+                  : () async {
+                      final c = ref.read(campusControllerProvider.notifier);
+                      final ok = await c.change(
+                        (cancel) => c.repository.confirm(cancelToken: cancel),
+                      );
+                      if (mounted && ok) widget.onConfirmed?.call();
+                    },
             ),
-          const SizedBox(height: 12),
-        ],
-        if (candidate != null) ...[
-          GfText(l.campusConfirmBody),
-          const SizedBox(height: 8),
-          GfText(
-            candidate.maskedId,
-            style: GfTheme.typographyOf(context).heading,
-          ),
-          const SizedBox(height: 12),
-          GfButton(
-            label: candidate.mode == 'reauthorize'
-                ? l.campusConfirmUpdate
-                : l.campusConfirmBinding,
-            onPressed: busy
-                ? null
-                : () async {
-                    final c = ref.read(campusControllerProvider.notifier);
-                    final ok = await c.change(
-                      (cancel) => c.repository.confirm(cancelToken: cancel),
-                    );
-                    if (mounted && ok) widget.onConfirmed?.call();
-                  },
-          ),
-        ] else if (state.status?.enabled == false)
-          GfText(l.campusDisabled)
-        else if (binding == null)
-          GfButton(
-            label: l.campusBind,
-            onPressed: busy ? null : () => _authorize('bind'),
-          )
-        else ...[
-          if (state.needsAuthorization || widget.compact)
+          ] else if (state.status?.enabled == false)
+            GfText(l.campusDisabled)
+          else if (binding == null)
+            GfButton(
+              label: l.campusBind,
+              onPressed: busy ? null : () => _authorize('bind'),
+            )
+          else ...[
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: GfText(l.campusAuthRequired),
             ),
-          GfButton(
-            label: l.campusReauthorize,
-            onPressed: busy ? null : () => _authorize('reauthorize'),
-          ),
-          if (!widget.compact) ...[
-            const SizedBox(height: 8),
             GfButton(
-              label: l.campusReplace,
-              variant: GfButtonVariant.outline,
-              onPressed: busy ? null : () => _authorize('replace'),
+              label: l.campusReauthorize,
+              onPressed: busy ? null : () => _authorize('reauthorize'),
             ),
-            const SizedBox(height: 8),
-            GfButton(
-              label: l.campusUnbind,
-              variant: GfButtonVariant.ghost,
-              onPressed: busy ? null : () => _unbind(binding),
-            ),
-            const SizedBox(height: 24),
-            GfText(l.campusUpstreamGaps),
+          ],
+          if (error != null) errorBanner(),
+          if (activationRequired) ...[
+            const SizedBox(height: 12),
+            const ActivationEmailAction(),
           ],
         ],
-        if (!widget.compact) ...[
-          const SizedBox(height: 16),
-          const CampusCacheClearTile(),
-        ],
-        if (error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: GfText(
-              campusError(l, error),
-              style: TextStyle(color: GfTheme.colorsOf(context).error),
-            ),
+      );
+    }
+
+    final List<Widget> connectionRows = [
+      if (binding != null)
+        GfSettingRow(
+          symbol: 'graduation-cap',
+          title: binding.maskedId,
+          description: state.needsAuthorization ? l.campusAuthRequired : null,
+        ),
+      if (candidate != null)
+        Padding(
+          padding: const EdgeInsets.all(GfSpace.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GfText(
+                l.campusConfirmBody,
+                style: type.small.copyWith(color: colors.textSecondary),
+              ),
+              const SizedBox(height: 6),
+              GfText(candidate.maskedId, style: type.heading),
+              const SizedBox(height: 12),
+              GfButton(
+                label: candidate.mode == 'reauthorize'
+                    ? l.campusConfirmUpdate
+                    : l.campusConfirmBinding,
+                expanded: true,
+                onPressed: busy
+                    ? null
+                    : () async {
+                        final c = ref.read(campusControllerProvider.notifier);
+                        final ok = await c.change(
+                          (cancel) => c.repository.confirm(cancelToken: cancel),
+                        );
+                        if (mounted && ok) widget.onConfirmed?.call();
+                      },
+              ),
+            ],
           ),
+        )
+      else if (state.status?.enabled == false)
+        Padding(
+          padding: const EdgeInsets.all(GfSpace.lg),
+          child: GfText(
+            l.campusDisabled,
+            style: type.small.copyWith(color: colors.textSecondary),
+          ),
+        )
+      else if (binding == null)
+        Padding(
+          padding: const EdgeInsets.all(GfSpace.lg),
+          child: GfButton(
+            label: l.campusBind,
+            expanded: true,
+            onPressed: busy ? null : () => _authorize('bind'),
+          ),
+        )
+      else
+        Padding(
+          padding: const EdgeInsets.all(GfSpace.lg),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GfButton(
+                label: l.campusReauthorize,
+                expanded: true,
+                onPressed: busy ? null : () => _authorize('reauthorize'),
+              ),
+              const SizedBox(height: 8),
+              GfButton(
+                label: l.campusReplace,
+                variant: GfButtonVariant.secondary,
+                expanded: true,
+                onPressed: busy ? null : () => _authorize('replace'),
+              ),
+              const SizedBox(height: 8),
+              GfButton(
+                label: l.campusUnbind,
+                variant: GfButtonVariant.dangerSoft,
+                expanded: true,
+                onPressed: busy ? null : () => _unbind(binding),
+              ),
+            ],
+          ),
+        ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GfListSection(
+          margin: EdgeInsets.zero,
+          header: l.campusConnection,
+          footer: l.campusPrivacy,
+          children: connectionRows,
+        ),
+        const SizedBox(height: GfSpace.section),
+        GfListSection(
+          margin: EdgeInsets.zero,
+          footer: binding != null ? l.campusUpstreamGaps : null,
+          children: const [CampusCacheClearTile()],
+        ),
+        if (error != null) errorBanner(),
         if (activationRequired) ...[
           const SizedBox(height: 12),
           const ActivationEmailAction(),

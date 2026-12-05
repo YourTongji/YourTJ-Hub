@@ -787,17 +787,13 @@ class _PlanChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
-    final GfRadii radii = GfTheme.radiiOf(context);
     return Material(
-      color: active ? colors.primary : colors.base100,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radii.selector),
-        side: active ? BorderSide.none : BorderSide(color: colors.line),
-      ),
+      color: active ? colors.primary : colors.surfaceTonal,
+      shape: const StadiumBorder(),
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
-        borderRadius: BorderRadius.circular(radii.selector),
+        customBorder: const StadiumBorder(),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           child: GfText(
@@ -974,7 +970,6 @@ class _CollapsedConfigRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final GfColors colors = GfTheme.colorsOf(context);
-    final GfRadii radii = GfTheme.radiiOf(context);
     final PkMajorSelection sel = state.majorSelected;
     final String major = (sel.majorName ?? '').isNotEmpty
         ? sel.majorName!
@@ -988,14 +983,13 @@ class _CollapsedConfigRow extends StatelessWidget {
         ? '${l10n.scheduleTerm} · ${l10n.scheduleGrade} · ${l10n.scheduleMajor}'
         : parts.join(' · ');
     return Material(
-      color: colors.base100,
+      color: colors.surfaceTonal,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(radii.box),
-        side: BorderSide(color: colors.line),
+        borderRadius: BorderRadius.circular(GfRadius.md),
       ),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(radii.box),
+        borderRadius: BorderRadius.circular(GfRadius.md),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
@@ -1462,32 +1456,29 @@ class _ListPickerSheet<T> extends StatelessWidget {
     return SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-            child: GfText(title, style: GfTheme.typographyOf(context).title3),
-          ),
+          GfSheetHeader(title: title),
           Flexible(
-            child: ListView(
+            child: ListView.separated(
               shrinkWrap: true,
-              children: <Widget>[
-                for (final T item in items)
-                  ListTile(
-                    dense: true,
-                    title: GfText(
-                      labelOf(item),
-                      style: TextStyle(fontSize: 14, color: colors.baseContent),
-                    ),
-                    trailing: selectedOf(item)
-                        ? GfSymbol('check', size: 18, color: colors.primary)
-                        : null,
-                    onTap: () => Navigator.of(context).pop(item),
-                  ),
-              ],
+              itemCount: items.length,
+              separatorBuilder: (_, _) =>
+                  GfDivider(inset: 16, color: colors.separator),
+              itemBuilder: (context, index) {
+                final T item = items[index];
+                final bool isSelected = selectedOf(item);
+                return GfSettingRow(
+                  title: labelOf(item),
+                  trailing: isSelected
+                      ? GfSymbol('check', size: 18, color: colors.primary)
+                      : const SizedBox.shrink(),
+                  onTap: () => Navigator.of(context).pop(item),
+                );
+              },
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
         ],
       ),
     );
@@ -1789,9 +1780,8 @@ class _WeekFilter extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.only(left: 12, right: 4),
       decoration: BoxDecoration(
-        color: colors.base100,
-        borderRadius: BorderRadius.circular(GfTheme.radiiOf(context).field),
-        border: Border.all(color: colors.line),
+        color: colors.surfaceTonal,
+        borderRadius: BorderRadius.circular(GfRadius.md),
       ),
       child: Row(
         children: <Widget>[
@@ -2230,13 +2220,19 @@ class _PickTabState extends ConsumerState<_PickTab>
         action: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextButton(
+            GfButton(
               key: const Key('schedule-configure-scope'),
+              label: l.scheduleConfigureScope,
+              variant: GfButtonVariant.tonal,
+              size: GfButtonSize.small,
               onPressed: widget.onConfigure,
-              child: GfText(l.scheduleConfigureScope),
             ),
-            TextButton(
+            const SizedBox(height: 6),
+            GfButton(
               key: const Key('schedule-find-by-name'),
+              label: l.scheduleSearchHint,
+              variant: GfButtonVariant.ghost,
+              size: GfButtonSize.small,
               onPressed: () {
                 _switchSegment(2);
                 WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2251,7 +2247,6 @@ class _PickTabState extends ConsumerState<_PickTab>
                   }
                 });
               },
-              child: GfText(l.scheduleSearchHint),
             ),
           ],
         ),
@@ -2376,7 +2371,10 @@ class _CourseRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(
           border: Border(
-            bottom: BorderSide(color: colors.line.withValues(alpha: 0.7)),
+            bottom: BorderSide(
+              color: colors.separator,
+              width: gfHairline(context),
+            ),
           ),
         ),
         child: Row(
@@ -2483,18 +2481,23 @@ class _SearchPane extends StatelessWidget {
               action: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  TextButton(
+                  GfButton(
                     key: const Key('schedule-clear-query'),
+                    label: l10n.courseCopyClearSearch,
+                    variant: GfButtonVariant.tonal,
+                    size: GfButtonSize.small,
                     onPressed: () {
                       controller.clear();
                       onSubmitted('');
                     },
-                    child: GfText(l10n.courseCopyClearSearch),
                   ),
-                  TextButton(
+                  const SizedBox(height: 6),
+                  GfButton(
                     key: const Key('schedule-configure-scope'),
+                    label: l10n.scheduleConfigureScope,
+                    variant: GfButtonVariant.ghost,
+                    size: GfButtonSize.small,
                     onPressed: onConfigure,
-                    child: GfText(l10n.scheduleConfigureScope),
                   ),
                 ],
               ),
@@ -2532,7 +2535,10 @@ class _SearchRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
         decoration: BoxDecoration(
           border: Border(
-            bottom: BorderSide(color: colors.line.withValues(alpha: 0.7)),
+            bottom: BorderSide(
+              color: colors.separator,
+              width: gfHairline(context),
+            ),
           ),
         ),
         child: Column(
@@ -2692,7 +2698,10 @@ class _ClassRow extends StatelessWidget {
                     width: 3,
                   )
                 : BorderSide.none,
-            bottom: BorderSide(color: colors.line.withValues(alpha: 0.7)),
+            bottom: BorderSide(
+              color: colors.separator,
+              width: gfHairline(context),
+            ),
           ),
         ),
         child: Row(
@@ -3012,7 +3021,10 @@ class _CellCourseRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
         decoration: BoxDecoration(
           border: Border(
-            bottom: BorderSide(color: colors.line.withValues(alpha: 0.7)),
+            bottom: BorderSide(
+              color: colors.separator,
+              width: gfHairline(context),
+            ),
           ),
         ),
         child: Row(
@@ -3216,8 +3228,8 @@ class _ReviewBriefPanelState extends ConsumerState<_ReviewBriefPanel> {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: colors.base200,
-        borderRadius: BorderRadius.circular(GfRadius.sm),
+        color: colors.surfaceTonal,
+        borderRadius: BorderRadius.circular(GfRadius.md),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -3227,22 +3239,30 @@ class _ReviewBriefPanelState extends ConsumerState<_ReviewBriefPanel> {
             style: TextStyle(fontSize: 12, color: colors.textSecondary),
           ),
           if (brief != null && brief.courseId > 0)
-            TextButton(
-              key: const Key('planner-course-details-link'),
-              onPressed: () {
-                final matches = brief.classes.where(
-                  (c) => c.classCode == widget.course.code,
-                );
-                final offering = matches.isEmpty
-                    ? null
-                    : matches.first.offeringId;
-                final router = GoRouter.of(context);
-                Navigator.of(context).pop();
-                router.push(
-                  '/courses/${brief.courseId}${offering != null && offering > 0 ? '?offeringId=$offering' : ''}',
-                );
-              },
-              child: GfText(l10n.coursesTitle),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: GfButton(
+                  key: const Key('planner-course-details-link'),
+                  label: l10n.coursesTitle,
+                  variant: GfButtonVariant.ghost,
+                  size: GfButtonSize.small,
+                  onPressed: () {
+                    final matches = brief.classes.where(
+                      (c) => c.classCode == widget.course.code,
+                    );
+                    final offering = matches.isEmpty
+                        ? null
+                        : matches.first.offeringId;
+                    final router = GoRouter.of(context);
+                    Navigator.of(context).pop();
+                    router.push(
+                      '/courses/${brief.courseId}${offering != null && offering > 0 ? '?offeringId=$offering' : ''}',
+                    );
+                  },
+                ),
+              ),
             ),
         ],
       ),
@@ -3425,13 +3445,12 @@ class _ChoiceChip extends StatelessWidget {
     final GfColors colors = GfTheme.colorsOf(context);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(GfRadius.sm),
+      borderRadius: BorderRadius.circular(GfRadius.full),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? colors.primary : colors.base100,
-          borderRadius: BorderRadius.circular(GfRadius.sm),
-          border: Border.all(color: selected ? colors.primary : colors.line),
+          color: selected ? colors.primary : colors.surfaceTonal,
+          borderRadius: BorderRadius.circular(GfRadius.full),
         ),
         child: GfText(
           label,
