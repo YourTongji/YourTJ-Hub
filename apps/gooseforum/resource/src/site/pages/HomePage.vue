@@ -4,7 +4,7 @@ import { refreshForYou, reconcileForYou, reconcileRegularTopics } from '@/runtim
 import { activeForYouSession, forYouSessionLost, captureFeedAnchor, restoreFeedAnchor, updateForYouSession } from '@/runtime/for-you-sessions'
 import { GooseClientError } from "@gooseforum/client"
 import { useContentUpdates } from '@/runtime/content-updates'
-import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Bell, CheckCircle2, ChevronDown, ChevronUp, Info, LayoutGrid, List, Mail, RefreshCw, UsersRound } from '@lucide/vue'
 import { useRouter } from 'vue-router'
@@ -30,8 +30,8 @@ const announcementReminderWindow = 7 * 24 * 60 * 60 * 1000
 const announcementCollapseStorageKey = 'goose:announcement:collapsed'
 const announcementPanelId = 'gf-announcement-panel'
 
-const topics = ref<TopicPayload[]>([])
-const seenProofs = ref<SeenProof[]>(page.props.seenProofs ?? [])
+const topics = shallowRef<TopicPayload[]>([])
+const seenProofs = shallowRef<SeenProof[]>(page.props.seenProofs ?? [])
 const snapshotId = ref(page.props.snapshotId ?? '')
 const cursorExpired = ref(false)
 const isForYouFeed = computed(() => (page.props.actualSort ?? page.props.sort) === 'for_you')
@@ -361,7 +361,7 @@ function persistSession() {
     topics: topics.value, pagination: pagination.value, seenProofs: seenProofs.value,
     snapshotId: snapshotId.value, sessionLost: forYouSessionLost.value, sessionCursorExpired: cursorExpired.value })
 }
-watch([topics, pagination, seenProofs, snapshotId, cursorExpired], persistSession, { deep: true, flush: 'post' })
+watch([topics, pagination, seenProofs, snapshotId, cursorExpired], persistSession, { flush: 'post' })
 
 function scheduleReconcile() {
   if (!isForYouFeed.value || !sessionActive || document.hidden || reconcileTimer) return
