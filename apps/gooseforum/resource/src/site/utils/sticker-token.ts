@@ -69,12 +69,12 @@ export function renderableStickerSegments(content: string, urlByName: Map<string
 }
 
 /**
- * 小字视图（列表行、置顶条）的纯文本贴纸文案：可解析的贴纸显示 [名字]，
- * 未知/停用/个人贴纸省略。卡片与预览仍用 renderableStickerSegments 渲染图片。
+ * 小字视图（列表行、置顶条）保留人可读贴纸名，生成名使用通用占位。
+ * 未知/停用贴纸省略。卡片与预览仍用 renderableStickerSegments 渲染图片。
  */
-export function stickerLabelText(content: string, urlByName: Map<string, string>): string {
+export function stickerLabelText(content: string, urlByName: Map<string, string>, generatedLabel: string): string {
   const parts = renderableStickerSegments(content, urlByName).map((segment) =>
-    segment.type === 'sticker' ? `[${segment.name}]` : segment.text,
+    segment.type === 'sticker' ? stickerNameLabel(segment.name, generatedLabel) : segment.text,
   )
   return parts.join('').replace(/\s+/g, ' ').trim()
 }
@@ -165,6 +165,12 @@ const GENERATED_STICKER_TOKEN_RE = /\[:sticker:(?:u_[0-9a-f]{48}|m_[0-9a-f]{40})
 /** 贴纸名（不含 [:sticker:…:] 包裹）是否为服务端生成的个人贴纸名。 */
 export function isPersonalStickerName(name: string): boolean {
   return PERSONAL_STICKER_NAME_RE.test(name)
+}
+
+/** 列表文案与预览图片 alt 不显示服务端生成的存储标识，其他名字原样保留。 */
+export function stickerNameLabel(name: string, generatedLabel: string): string {
+  const generated = isPersonalStickerName(name) || /^m_[0-9a-f]{40}$/.test(name)
+  return `[${generated ? generatedLabel : name}]`
 }
 
 /**
