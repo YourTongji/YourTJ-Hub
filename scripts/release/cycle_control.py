@@ -262,6 +262,10 @@ def rerun_freeze(github, sha, events, label):
 
 def refresh_checks(github, state=None, number=None):
     """Re-run the latest release-freeze job for open dev PR heads and queued merge groups."""
+    if github.api(f'actions/workflows/{FREEZE_WORKFLOW}', missing=True) is None:
+        # Dev carries no freeze ruleset any more; legacy recovery has no check left to re-evaluate.
+        print('release-freeze workflow is retired; no dev PR head or merge group needs re-evaluation')
+        return
     prs = [github.api(f'pulls/{number}')] if number else github.pages('pulls?state=open&base=dev')
     for pr in prs:
         if pr['base']['ref'] != 'dev' or pr['state'] != 'open':
