@@ -2,7 +2,7 @@ import { onBeforeUnmount, onMounted, ref, type ComputedRef } from 'vue'
 import { useRouter, type RouteLocationNormalized } from 'vue-router'
 
 interface UnsavedDraftGuardOptions {
-  hasUnsavedChanges: ComputedRef<boolean>
+  hasUnsavedChanges: () => boolean
   canSaveDraft: ComputedRef<boolean>
   saveDraftBeforeLeave: () => Promise<boolean>
 }
@@ -30,13 +30,13 @@ export function useUnsavedDraftGuard(options: UnsavedDraftGuardOptions) {
   }
 
   function handleBeforeUnload(event: BeforeUnloadEvent) {
-    if (forcedNavigation.value || !options.hasUnsavedChanges.value) return
+    if (forcedNavigation.value || !options.hasUnsavedChanges()) return
     event.preventDefault()
     event.returnValue = ''
   }
 
   function confirmRouteLeave(_to: RouteLocationNormalized) {
-    if (forcedNavigation.value || !options.hasUnsavedChanges.value) return true
+    if (forcedNavigation.value || !options.hasUnsavedChanges()) return true
     leavePromptOpen.value = true
     return new Promise<boolean>((resolve) => {
       resolveLeavePrompt = resolve

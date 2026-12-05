@@ -215,7 +215,25 @@ const uploadText = computed(() => {
   return uploadTotal.value > 1 ? t('publish.processingImages', { done: uploadDone.value, total: uploadTotal.value }) : t('publish.processingImage')
 })
 const savedSnapshot = ref(editorSnapshot())
-const hasUnsavedChanges = computed(() => editorSnapshot() !== savedSnapshot.value)
+let bodyEditPending = false
+
+function markBodyEditPending(event: Event) {
+  // Ignore inputs in Vditor's toolbar/popovers: only the Markdown editor owns the body.
+  if (event.target instanceof Element && event.target.closest('.vditor-reset[contenteditable="true"]')) {
+    bodyEditPending = true
+  }
+}
+
+function hasUnsavedChanges() {
+  // A route change or reload can beat Vditor's deferred input callback. Only
+  // read the DOM for outstanding edits; normalizing untouched Markdown can
+  // otherwise turn opening a saved post into an apparent modification.
+  if (bodyEditPending) {
+    bodyEditPending = false
+    content.value = editor.value?.syncValue() ?? content.value
+  }
+  return editorSnapshot() !== savedSnapshot.value
+}
 const {
   leavePromptOpen,
   forceNextNavigation,
@@ -334,6 +352,7 @@ function clearSensitiveHighlight() {
 }
 
 function handleBodyInput() {
+  bodyEditPending = false
   clearSensitiveHighlight()
   refreshMentionSession()
 }
@@ -639,7 +658,7 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
               <div ref="editorToggleHost" class="ml-auto flex items-center gap-1 sm:hidden" />
             </div>
 
-            <div ref="editorHost" class="relative">
+            <div ref="editorHost" class="relative" @input.capture="markBodyEditPending" @compositionend.capture="markBodyEditPending">
               <VditorOfficial
                 ref="editor"
                 v-model="content"
