@@ -21,9 +21,11 @@ function payload(url: string, drafts: string[]) {
 async function setup() {
   const drafts: string[] = []
   const hasUnsavedChanges = vi.fn(() => true)
+  const currentSnapshot = vi.fn(() => 'draft from editor')
   const commits: PagePayload[] = []
   const saveDraft = vi.fn(async () => {
     drafts.push('draft from editor')
+    hasUnsavedChanges.mockReturnValue(false)
     return true
   })
   fetchPagePayload.mockImplementation(async (url: URL) => payload(url.pathname + url.search, drafts))
@@ -31,6 +33,7 @@ async function setup() {
   const editor = defineComponent({ setup() {
     guard = useUnsavedDraftGuard({
       hasUnsavedChanges,
+      currentSnapshot,
       canSaveDraft: computed(() => true),
       saveDraftBeforeLeave: saveDraft,
     })
@@ -47,7 +50,7 @@ async function setup() {
   await router.isReady()
   app.mount(document.createElement('div'))
   commits.length = 0
-  return { router, guard, saveDraft, commits, hasUnsavedChanges }
+  return { router, guard, saveDraft, commits, hasUnsavedChanges, currentSnapshot }
 }
 
 afterEach(() => {
@@ -106,6 +109,7 @@ it('shares one prompt and one write across competing navigation and save attempt
   const finishSave = new Promise<void>((resolve) => { releaseSave = resolve })
   saveDraft.mockImplementation(async () => {
     await finishSave
+    hasUnsavedChanges.mockReturnValue(false)
     return true
   })
   const save = guard.saveDraftAndLeave()
@@ -140,4 +144,27 @@ it('restores both unsaved-change protections if the approved discard navigation 
   await retry
   expect(fetchPagePayload).toHaveBeenCalledOnce()
   expect(router.currentRoute.value.fullPath).toBe('/publish')
+})
+
+
+it('does not commit a fetched destination after the user edits the approved draft snapshot', async () => {
+  const { router, guard, commits, currentSnapshot, hasUnsavedChanges } = await setup()
+  let resolvePage!: (page: PagePayload) => void
+  fetchPagePayload.mockImplementationOnce(() => new Promise<PagePayload>((resolve) => {
+    resolvePage = resolve
+  }))
+  const leave = router.push('/drafts')
+  await vi.waitFor(() => expect(guard.leavePromptOpen.value).toBe(true))
+  await guard.saveDraftAndLeave()
+  await vi.waitFor(() => expect(fetchPagePayload).toHaveBeenCalledOnce())
+  currentSnapshot.mockReturnValue('draft from editor with newer input')
+  hasUnsavedChanges.mockReturnValue(true)
+  resolvePage(payload('/drafts', ['draft from editor']))
+  await leave
+
+  expect(router.currentRoute.value.fullPath).toBe('/publish')
+  expect(commits).toEqual([])
+  const unload = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(unload)
+  expect(unload.defaultPrevented).toBe(true)
 })

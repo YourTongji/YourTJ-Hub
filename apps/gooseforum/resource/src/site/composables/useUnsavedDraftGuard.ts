@@ -4,6 +4,7 @@ import { registerPageLeaveGuard } from '@/runtime/router'
 
 interface UnsavedDraftGuardOptions {
   hasUnsavedChanges: () => boolean
+  currentSnapshot: () => string
   canSaveDraft: ComputedRef<boolean>
   saveDraftBeforeLeave: () => Promise<boolean>
 }
@@ -13,9 +14,10 @@ export function useUnsavedDraftGuard(options: UnsavedDraftGuardOptions) {
   const leavePromptOpen = ref(false)
   const forcedNavigation = ref(false)
   let removeRouteGuard: (() => void) | undefined
-  let pendingLeave: Promise<boolean> | undefined
+  type Approval = false | (() => boolean)
+  let pendingLeave: Promise<Approval> | undefined
   let saving = false
-  let resolveLeavePrompt: ((allow: boolean) => void) | undefined
+  let resolveLeavePrompt: ((allow: Approval) => void) | undefined
 
   onMounted(() => {
     removeRouteGuard = registerPageLeaveGuard(router, confirmRouteLeave)
@@ -38,18 +40,24 @@ export function useUnsavedDraftGuard(options: UnsavedDraftGuardOptions) {
     event.returnValue = ''
   }
 
+  function allowCurrentSnapshot() {
+    const approvedSnapshot = options.currentSnapshot()
+    return () => options.currentSnapshot() === approvedSnapshot
+  }
+
   function confirmRouteLeave() {
-    if (forcedNavigation.value || !options.hasUnsavedChanges()) return true
+    if (forcedNavigation.value) return () => true
+    if (!options.hasUnsavedChanges()) return allowCurrentSnapshot()
     if (!pendingLeave) {
       leavePromptOpen.value = true
-      pendingLeave = new Promise<boolean>((resolve) => {
+      pendingLeave = new Promise<Approval>((resolve) => {
         resolveLeavePrompt = resolve
       })
     }
     return pendingLeave
   }
 
-  function settleLeavePrompt(allow: boolean) {
+  function settleLeavePrompt(allow: Approval) {
     const resolve = resolveLeavePrompt
     resolveLeavePrompt = undefined
     pendingLeave = undefined
@@ -63,7 +71,7 @@ export function useUnsavedDraftGuard(options: UnsavedDraftGuardOptions) {
 
   function discardAndLeave() {
     // Approve the pending router navigation, not a later navigation or tab close.
-    settleLeavePrompt(true)
+    settleLeavePrompt(allowCurrentSnapshot())
   }
 
   async function saveDraftAndLeave() {
@@ -73,7 +81,7 @@ export function useUnsavedDraftGuard(options: UnsavedDraftGuardOptions) {
     saving = true
     try {
       const saved = await options.saveDraftBeforeLeave()
-      if (saved && pendingLeave === requestedLeave) settleLeavePrompt(true)
+      if (saved && pendingLeave === requestedLeave && !options.hasUnsavedChanges()) settleLeavePrompt(allowCurrentSnapshot())
     } finally {
       saving = false
     }

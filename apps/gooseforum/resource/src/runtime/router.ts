@@ -12,9 +12,10 @@ const client = createGooseClient()
 
 // Payloads are prepared by a single catch-all route. Page components cannot
 // rely on per-route leave guards because the matched route stays the same.
-const pageLeaveGuards = new WeakMap<Router, () => boolean | Promise<boolean>>()
+type PageLeaveApproval = false | (() => boolean)
+const pageLeaveGuards = new WeakMap<Router, () => PageLeaveApproval | Promise<PageLeaveApproval>>()
 
-export function registerPageLeaveGuard(router: Router, guard: () => boolean | Promise<boolean>) {
+export function registerPageLeaveGuard(router: Router, guard: () => PageLeaveApproval | Promise<PageLeaveApproval>) {
   pageLeaveGuards.set(router, guard)
   return () => {
     if (pageLeaveGuards.get(router) === guard) pageLeaveGuards.delete(router)
@@ -83,7 +84,9 @@ export function installNavigation(initialPage: PreparedPage, routeComponent: Com
     const leaveGuard = pageLeaveGuards.get(router)
     // Saving can change the destination payload, so defer the page request
     // until the editor has accepted navigation and any draft write has settled.
-    if (leaveGuard && (!(await leaveGuard()) || sequence !== navigationSequence)) return false
+    const canCommitLeave = leaveGuard ? await leaveGuard() : () => true
+    const canCommitNavigation = () => sequence === navigationSequence && canCommitLeave !== false && canCommitLeave()
+    if (!canCommitNavigation()) return false
 
     // Permissions-Policy belongs to the document, so crossing the atlas boundary
     // must load a new document (including programmatic and history navigation).
@@ -126,6 +129,9 @@ export function installNavigation(initialPage: PreparedPage, routeComponent: Com
     const url = new URL(to.fullPath, window.location.origin)
     try {
       const page = await getPreparedPage(url)
+      // The original page is still editable during the request. Do not discard
+      // input that arrived after the user approved leaving.
+      if (!canCommitNavigation()) return false
       pagesByRoute.set(to.fullPath, { page, feedRequest })
       return true
     } catch (error) {
@@ -135,7 +141,7 @@ export function installNavigation(initialPage: PreparedPage, routeComponent: Com
         return false
       }
       // A failed page fetch may reload the document only while its navigation is current.
-      if (sequence === navigationSequence) window.location.href = url.toString()
+      if (canCommitNavigation()) window.location.href = url.toString()
       return false
     }
   })
