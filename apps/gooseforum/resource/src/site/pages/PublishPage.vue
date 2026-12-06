@@ -512,9 +512,11 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
     clearCaptcha()
     currentTopicId.value = id
     syncSavedSnapshot()
-    forceNextNavigation()
     if (pendingReview) queueFlashMessage(pendingReviewMessage({ checking }), 'info')
-    if (redirect) window.location.href = nextUrl || '/drafts'
+    if (redirect) {
+      forceNextNavigation()
+      window.location.href = nextUrl || '/drafts'
+    }
     return true
   } catch (err) {
     if (challengeFromError(err)) {

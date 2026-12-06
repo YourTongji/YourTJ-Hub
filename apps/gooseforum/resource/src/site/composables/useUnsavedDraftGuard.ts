@@ -1,5 +1,6 @@
 import { onBeforeUnmount, onMounted, ref, type ComputedRef } from 'vue'
-import { useRouter, type RouteLocationNormalized } from 'vue-router'
+import { useRouter } from 'vue-router'
+import { registerPageLeaveGuard } from '@/runtime/router'
 
 interface UnsavedDraftGuardOptions {
   hasUnsavedChanges: () => boolean
@@ -12,16 +13,18 @@ export function useUnsavedDraftGuard(options: UnsavedDraftGuardOptions) {
   const leavePromptOpen = ref(false)
   const forcedNavigation = ref(false)
   let removeRouteGuard: (() => void) | undefined
+  let pendingLeave: Promise<boolean> | undefined
+  let saving = false
   let resolveLeavePrompt: ((allow: boolean) => void) | undefined
 
   onMounted(() => {
-    removeRouteGuard = router.beforeEach((to) => confirmRouteLeave(to))
+    removeRouteGuard = registerPageLeaveGuard(router, confirmRouteLeave)
     window.addEventListener('beforeunload', handleBeforeUnload)
   })
 
   onBeforeUnmount(() => {
     removeRouteGuard?.()
-    resolveLeavePrompt?.(true)
+    settleLeavePrompt(false)
     window.removeEventListener('beforeunload', handleBeforeUnload)
   })
 
@@ -35,34 +38,45 @@ export function useUnsavedDraftGuard(options: UnsavedDraftGuardOptions) {
     event.returnValue = ''
   }
 
-  function confirmRouteLeave(_to: RouteLocationNormalized) {
+  function confirmRouteLeave() {
     if (forcedNavigation.value || !options.hasUnsavedChanges()) return true
-    leavePromptOpen.value = true
-    return new Promise<boolean>((resolve) => {
-      resolveLeavePrompt = resolve
-    })
+    if (!pendingLeave) {
+      leavePromptOpen.value = true
+      pendingLeave = new Promise<boolean>((resolve) => {
+        resolveLeavePrompt = resolve
+      })
+    }
+    return pendingLeave
+  }
+
+  function settleLeavePrompt(allow: boolean) {
+    const resolve = resolveLeavePrompt
+    resolveLeavePrompt = undefined
+    pendingLeave = undefined
+    leavePromptOpen.value = false
+    resolve?.(allow)
   }
 
   function closeLeavePrompt() {
-    leavePromptOpen.value = false
-    resolveLeavePrompt?.(false)
-    resolveLeavePrompt = undefined
+    settleLeavePrompt(false)
   }
 
   function discardAndLeave() {
-    forceNextNavigation()
-    leavePromptOpen.value = false
-    resolveLeavePrompt?.(true)
-    resolveLeavePrompt = undefined
+    // Approve the pending router navigation, not a later navigation or tab close.
+    settleLeavePrompt(true)
   }
 
   async function saveDraftAndLeave() {
-    if (!options.canSaveDraft.value) return
-    const saved = await options.saveDraftBeforeLeave()
-    if (!saved) return
-    leavePromptOpen.value = false
-    resolveLeavePrompt?.(true)
-    resolveLeavePrompt = undefined
+    const requestedLeave = pendingLeave
+    if (!requestedLeave || saving || !options.canSaveDraft.value) return
+
+    saving = true
+    try {
+      const saved = await options.saveDraftBeforeLeave()
+      if (saved && pendingLeave === requestedLeave) settleLeavePrompt(true)
+    } finally {
+      saving = false
+    }
   }
 
   return {
