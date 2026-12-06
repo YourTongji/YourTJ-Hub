@@ -4,6 +4,7 @@ import { createBrowserApp as createApp } from './create-app'
 import PublishPage from '../../../src/site/pages/PublishPage.vue'
 import { i18n, setLocale } from '../../../src/runtime/i18n'
 import { installNavigation } from '../../../src/runtime/router'
+import { resetFeedAccount } from '../../../src/runtime/feed-telemetry'
 import { applyThemeTemporary, type SiteTheme } from '../../../src/runtime/site-theme'
 import '../../../src/styles/resource.css'
 await setLocale((new URLSearchParams(location.search).get('lang') || 'zh') as 'zh' | 'en' | 'ja' | 'de')
@@ -32,4 +33,5 @@ await router.isReady()
   await router.push('/leave')
   return router.currentRoute.value.path
 }
+;(window as unknown as { testStalePublishDestination: () => void }).testStalePublishDestination = () => resetFeedAccount(8)
 app.mount('#app')

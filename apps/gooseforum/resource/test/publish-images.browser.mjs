@@ -272,3 +272,54 @@ test('full-page editor can cancel navigation immediately after editing', async (
     await page.close()
   }
 })
+
+test('discard approval does not disable draft protection after an aborted navigation', { timeout: 15000 }, async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  try {
+    let destinationRequests = 0
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url())
+      if (url.origin !== origin) return route.abort()
+      if (url.pathname === '/leave') {
+        destinationRequests++
+        // Invalidate the pending page response without touching auth or writing a draft.
+        await page.evaluate(() => window.testStalePublishDestination())
+        return route.fulfill({ json: { component: 'drafts.index', version: '1.0', url: '/leave' } })
+      }
+      if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 503, json: {} })
+      return route.continue()
+    })
+    await page.goto(`${origin}/assets/test/fixtures/browser/publish-images.html?lang=zh`)
+    const body = page.locator('.vditor-wysiwyg [contenteditable="true"]')
+    await body.getByText('修改正文和图片后，可以重新提交审核。', { exact: true }).waitFor()
+    const edited = await body.evaluate(element => {
+      element.focus()
+      const selection = window.getSelection()
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      range.collapse(false)
+      selection.removeAllRanges()
+      selection.addRange(range)
+      document.execCommand('insertText', false, '保留未保存的文字')
+      window.testPublishDestination = window.testLeavePublish()
+      return element.textContent.includes('保留未保存的文字')
+    })
+    assert.equal(edited, true)
+    const dialog = page.getByRole('dialog')
+    await dialog.getByRole('button', { name: '不保存离开', exact: true }).click()
+    assert.equal(await page.evaluate(() => window.testPublishDestination), '/assets/test/fixtures/browser/publish-images.html')
+    assert.ok((await body.innerText()).includes('保留未保存的文字'))
+
+    assert.equal(await page.evaluate(() => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }), true)
+    await page.evaluate(() => { window.testPublishDestination = window.testLeavePublish() })
+    await dialog.getByRole('button', { name: '继续编辑', exact: true }).click()
+    assert.equal(await page.evaluate(() => window.testPublishDestination), '/assets/test/fixtures/browser/publish-images.html')
+    assert.equal(destinationRequests, 1)
+  } finally {
+    await page.close()
+  }
+})

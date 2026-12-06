@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { computed, createApp, defineComponent, h } from 'vue'
 import type { PagePayload } from '@gooseforum/client'
 import { installNavigation } from '../src/runtime/router'
+import { StaleFeedAccountError } from '../src/runtime/feed-telemetry'
 import { useUnsavedDraftGuard } from '../src/site/composables/useUnsavedDraftGuard'
 
 const fetchPagePayload = vi.hoisted(() => vi.fn())
@@ -116,4 +117,27 @@ it('shares one prompt and one write across competing navigation and save attempt
   expect(fetchPagePayload).toHaveBeenCalledOnce()
   expect(router.currentRoute.value.fullPath).toBe('/drafts?tab=latest')
   expect(commits.map((page) => page.url)).toEqual(['/drafts?tab=latest'])
+})
+
+it('restores both unsaved-change protections if the approved discard navigation is aborted', async () => {
+  const { router, guard, saveDraft, commits } = await setup()
+  fetchPagePayload.mockRejectedValueOnce(new StaleFeedAccountError('stale page'))
+  const leave = router.push('/drafts')
+  await vi.waitFor(() => expect(guard.leavePromptOpen.value).toBe(true))
+  guard.discardAndLeave()
+  await leave
+
+  expect(router.currentRoute.value.fullPath).toBe('/publish')
+  expect(commits).toEqual([])
+  expect(saveDraft).not.toHaveBeenCalled()
+  const unload = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(unload)
+  expect(unload.defaultPrevented).toBe(true)
+
+  const retry = router.push('/drafts?tab=retry')
+  await vi.waitFor(() => expect(guard.leavePromptOpen.value).toBe(true))
+  guard.closeLeavePrompt()
+  await retry
+  expect(fetchPagePayload).toHaveBeenCalledOnce()
+  expect(router.currentRoute.value.fullPath).toBe('/publish')
 })

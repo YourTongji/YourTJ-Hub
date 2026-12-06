@@ -62,7 +62,7 @@ export function useUnsavedDraftGuard(options: UnsavedDraftGuardOptions) {
   }
 
   function discardAndLeave() {
-    forceNextNavigation()
+    // Approve the pending router navigation, not a later navigation or tab close.
     settleLeavePrompt(true)
   }
 
