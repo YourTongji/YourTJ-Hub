@@ -86,6 +86,30 @@ describe('StickerCard 正文贴纸小窗', () => {
     wrapper.unmount()
   })
 
+  test('市场贴纸隐藏生成名，但仍以原名收藏', async () => {
+    const name = `m_${'a'.repeat(40)}`
+    saveMySticker.mockResolvedValue({ name, url: '/market.png' })
+    const wrapper = await mountCard()
+    try {
+      const open = (wrapper.vm as unknown as { open: (s: { name: string, src: string }) => void }).open
+      open({ name, src: '/market.png' })
+      await flushPromises()
+
+      expect(card()!.textContent).toContain('自定义表情')
+      expect(card()!.textContent).not.toContain(name)
+      expect(card()!.querySelector('img')!.getAttribute('src')).toBe('/market.png')
+      saveButton().click()
+      await flushPromises()
+      expect(saveMySticker).toHaveBeenCalledWith(name)
+
+      open({ name: 'm_short', src: '/named.png' })
+      await flushPromises()
+      expect(card()!.textContent).toContain('m_short')
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
   test('未登录时引导登录而不发请求', async () => {
     const wrapper = await mountCard(null)
     ;(wrapper.vm as unknown as { open: (s: { name: string, src: string }) => void }).open({ name: 'smile', src: '/smile.png' })
