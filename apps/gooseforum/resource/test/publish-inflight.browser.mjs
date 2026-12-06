@@ -14,9 +14,10 @@ before(async () => {
 after(async () => { await browser?.close(); await server?.close() })
 
 for (const isEditing of [false, true]) {
-  for (const editWhileWaiting of [true, false]) {
-    test(`topic ${isEditing ? 'update' : 'publish'} ${editWhileWaiting ? 'can retain newer input' : 'moves to the post unchanged'}`, { timeout: 20000 }, async () => {
-      const page = await browser.newPage()
+  for (const mode of isEditing ? ['edit', 'unchanged'] : ['edit', 'unchanged', 'withdraw-direct', 'withdraw-leave']) {
+    const editWhileWaiting = mode !== 'unchanged'
+    test(`topic ${isEditing ? 'update' : 'publish'} ${mode}`, { timeout: 20000 }, async () => {
+      const page = await browser.newPage(mode.startsWith('withdraw-') ? {viewport: {width: 390, height: 844}} : {})
       let releaseWrite
       const writeGate = new Promise(resolve => { releaseWrite = resolve })
       let recordWrite
@@ -39,6 +40,7 @@ for (const isEditing of [false, true]) {
           hitPost = true
           return route.fulfill({contentType: 'text/html', body: '<h1>Topic page</h1>'})
         }
+        if (url.pathname === '/drafts') return route.fulfill({contentType: 'text/html', body: '<h1>Draft list</h1>'})
         if (url.pathname.startsWith('/api/')) return route.fulfill({status: 503, json: {}})
         return route.continue()
       })
@@ -72,8 +74,29 @@ for (const isEditing of [false, true]) {
             await page.screenshot({ path: `${process.env.YOURTJ_REVIEW_SCREENSHOTS}/publish-inflight-${isEditing ? 'update' : 'create'}.png` })
           }
           assert.equal(writes.length, 1)
-          await page.getByRole('button', {name: '更新内容', exact: true}).click()
-          await page.getByRole('heading', {name: 'Topic page'}).waitFor()
+          if (mode.startsWith('withdraw-')) {
+            if (mode === 'withdraw-leave') {
+              await page.evaluate(() => { window.departed = window.leavePublishFixture() })
+            }
+            const container = mode === 'withdraw-leave' ? page.getByRole('dialog') : page
+            const draftButton = container.getByRole('button', { name: /^(保存草稿|撤回提交并保存为草稿)$/ })
+            const visibleLabel = (await draftButton.innerText()).trim()
+            assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+            if (process.env.YOURTJ_REVIEW_SCREENSHOTS) {
+              await mkdir(process.env.YOURTJ_REVIEW_SCREENSHOTS, { recursive: true })
+              await draftButton.scrollIntoViewIfNeeded()
+              await page.screenshot({ path: `${process.env.YOURTJ_REVIEW_SCREENSHOTS}/publish-inflight-${mode}-390.png` })
+            }
+            await draftButton.click()
+            if (mode === 'withdraw-leave') await page.evaluate(() => window.departed)
+            else await page.getByRole('heading', {name: 'Draft list'}).waitFor()
+            assert.equal(writes[1]?.topicStatus, 0, 'withdrawal moves the existing submission to draft')
+            assert.equal(visibleLabel, '撤回提交并保存为草稿', 'draft action must disclose withdrawal')
+          } else {
+            await page.getByRole('button', {name: '更新内容', exact: true}).click()
+            await page.getByRole('heading', {name: 'Topic page'}).waitFor()
+            assert.equal(writes[1]?.topicStatus, 1)
+          }
           assert.equal(writes.length, 2)
           assert.equal(writes[1].topicId, 17)
           assert.equal(writes[1].identity, undefined)

@@ -3110,6 +3110,7 @@ export default {
     topicUpdated: '内容已更新。',
     topicPublished: '内容已发布。',
     newerEditsNotPublished: '之后输入的内容还未提交，已保留在编辑器中。',
+    withdrawToDraft: '撤回提交并保存为草稿',
     saveFailed: '保存失败',
     draftSaveFailed: '保存草稿失败',
     saveDraft: '保存草稿',

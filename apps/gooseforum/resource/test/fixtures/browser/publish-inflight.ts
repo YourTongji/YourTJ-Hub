@@ -11,6 +11,7 @@ const isEditing = new URLSearchParams(location.search).get('editing') === '1'
 const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }, { path: '/leave', component: { template: '<div />' } }] })
 await router.push('/')
 await router.isReady()
+;(window as unknown as { leavePublishFixture: () => Promise<unknown> }).leavePublishFixture = () => router.push('/leave')
 createApp({
   render: () => h(PublishPage, {
     layout: { viewer: { id: 7, isAuthenticated: true }, posting: {} } as any,

@@ -65,6 +65,7 @@ const uploadDone = ref(0)
 const message = ref('')
 const publishedHere = ref(false)
 const isUpdating = computed(() => page.props.isEditing || publishedHere.value)
+const draftActionLabel = computed(() => t(publishedHere.value ? 'publish.withdrawToDraft' : 'publish.saveDraft'))
 const website = ref('')
 const error = ref('')
 const { code: writeRecoveryCode, capture: captureWriteFailure } = useWriteRecovery(error)
@@ -522,6 +523,7 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
     })
     clearCaptcha()
     currentTopicId.value = id
+    publishedHere.value = false
     syncSavedSnapshot()
     forceNextNavigation()
     if (pendingReview) queueFlashMessage(pendingReviewMessage({ checking }), 'info')
@@ -823,7 +825,7 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
                 :disabled="submitting || uploading"
                 @click="saveDraft"
               >
-                {{ submitting ? t('common.saving') : t('publish.saveDraft') }}
+                {{ submitting ? t('common.saving') : draftActionLabel }}
               </button>
               <button
                 type="button"
@@ -890,7 +892,7 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
                 >
                   <Loader2 v-if="submitting" class="h-4 w-4 animate-spin" />
                   <FileText v-else class="h-4 w-4" />
-                  {{ submitting ? t('common.saving') : t('publish.saveDraft') }}
+                  {{ submitting ? t('common.saving') : draftActionLabel }}
                 </button>
               </div>
             </div>

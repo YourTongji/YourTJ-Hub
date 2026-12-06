@@ -3108,6 +3108,7 @@ export default {
     topicUpdated: 'Topic updated.',
     topicPublished: 'Topic published.',
     newerEditsNotPublished: 'Newer edits are still in the editor and have not been submitted.',
+    withdrawToDraft: 'Withdraw submission and save as draft',
     saveFailed: 'Failed to save',
     draftSaveFailed: 'Failed to save draft',
     saveDraft: 'Save draft',
