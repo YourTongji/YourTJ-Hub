@@ -63,6 +63,8 @@ const uploading = ref(false)
 const uploadTotal = ref(0)
 const uploadDone = ref(0)
 const message = ref('')
+const publishedHere = ref(false)
+const isUpdating = computed(() => page.props.isEditing || publishedHere.value)
 const website = ref('')
 const error = ref('')
 const { code: writeRecoveryCode, capture: captureWriteFailure } = useWriteRecovery(error)
@@ -443,6 +445,8 @@ async function uploadImageFiles(files: File[]) {
 
 async function save() {
   if (submitting.value || uploading.value || !(await validateRequiredFields())) return
+  const submittedSnapshot = editorSnapshot()
+  const wasUpdating = isUpdating.value
   submitting.value = true
   error.value = ''
   message.value = ''
@@ -455,7 +459,7 @@ async function save() {
       images: submissionImages.value,
       categoryId: categoryIds.value,
       agentRepliesDisabled: agentRepliesDisabled.value,
-      topicStatus: 1, identity: page.props.isEditing ? undefined : identity.value,
+      topicStatus: 1, identity: wasUpdating ? undefined : identity.value,
       website: website.value,
       captchaId: captchaId.value,
       captchaCode: captchaCode.value,
@@ -463,9 +467,16 @@ async function save() {
     })
     clearCaptcha()
     currentTopicId.value = id
-    syncSavedSnapshot()
+    publishedHere.value = true
+    savedSnapshot.value = submittedSnapshot
+    message.value = pendingReview ? pendingReviewMessage({ checking }) : t(wasUpdating ? 'publish.topicUpdated' : 'publish.topicPublished')
+    // The successful response applies only to the payload we sent, not to
+    // anything typed while the request was in flight.
+    if (hasUnsavedChanges()) {
+      message.value += ` ${t('publish.newerEditsNotPublished')}`
+      return
+    }
     forceNextNavigation()
-    message.value = page.props.isEditing ? t('publish.topicUpdated') : t('publish.topicPublished')
     // 待审（issue #975）：明确告知“已提交审核，通过后可见”，跨整页跳转保留提示。
     if (pendingReview) queueFlashMessage(pendingReviewMessage({ checking }), 'info')
     window.location.href = `/p/post/${id}`
@@ -753,7 +764,7 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
           <div class="flex flex-col gap-x-6 gap-y-2 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex min-w-0 items-center gap-2">
               <span class="shrink-0 text-sm font-semibold text-base-content/75">{{ t('anonymous.publishAs') }}</span>
-              <IdentityPicker :key="page.layout.viewer.id" :viewer="page.layout.viewer" v-model="identity" :disabled="page.props.isEditing || submitting" />
+              <IdentityPicker :key="page.layout.viewer.id" :viewer="page.layout.viewer" v-model="identity" :disabled="isUpdating || submitting" />
             </div>
             <div v-if="currentTopicId === 0" class="flex items-center justify-between gap-4 sm:justify-end">
               <div class="min-w-0 sm:text-end">
@@ -821,7 +832,7 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
                 @click="save"
               >
                 <Send class="h-4 w-4" />
-                {{ submitting ? t('common.saving') : props.isEditing ? t('publish.updateTopic') : t('publish.publishTopic') }}
+                {{ submitting ? t('common.saving') : isUpdating ? t('publish.updateTopic') : t('publish.publishTopic') }}
               </button>
             </div>
           </div>

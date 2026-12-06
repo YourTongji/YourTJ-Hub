@@ -3109,6 +3109,7 @@ export default {
     noUploadableImages: '没有可上传的图片文件',
     topicUpdated: '内容已更新。',
     topicPublished: '内容已发布。',
+    newerEditsNotPublished: '之后输入的内容还未提交，已保留在编辑器中。',
     saveFailed: '保存失败',
     draftSaveFailed: '保存草稿失败',
     saveDraft: '保存草稿',

@@ -3107,6 +3107,7 @@ export default {
     noUploadableImages: 'No uploadable image files',
     topicUpdated: 'Topic updated.',
     topicPublished: 'Topic published.',
+    newerEditsNotPublished: 'Newer edits are still in the editor and have not been submitted.',
     saveFailed: 'Failed to save',
     draftSaveFailed: 'Failed to save draft',
     saveDraft: 'Save draft',
