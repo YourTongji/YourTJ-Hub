@@ -4,7 +4,7 @@ import type { PagePayload } from '@gooseforum/client'
 import { createBrowserApp as createApp } from './create-app'
 import PublishPage from '../../../src/site/pages/PublishPage.vue'
 import { i18n, setLocale } from '../../../src/runtime/i18n'
-import { installNavigation } from '../../../src/runtime/router'
+import { installNavigation, pageRequiresDocumentReload } from '../../../src/runtime/router'
 import { resetFeedAccount } from '../../../src/runtime/feed-telemetry'
 import { applyThemeTemporary, type SiteTheme } from '../../../src/runtime/site-theme'
 import '../../../src/styles/resource.css'
@@ -70,11 +70,11 @@ const currentPage = shallowRef<PreparedPage>({
 })
 const router = installNavigation(currentPage.value, { render: () => null }, (next) => {
   currentPage.value = next
-})
+}, (next) => pageRequiresDocumentReload(currentPage.value, next))
 const app = createApp({ render: () => h(Transition, { name: 'gf-page' }, () => h(currentPage.value.component, { key: currentPage.value.payload.url, layout: currentPage.value.payload.layout, props: currentPage.value.payload.props })) }).use(i18n).use(router)
 await router.isReady()
-;(window as any).testLeavePublish = async () => {
-  await router.push('/drafts?test=held')
+;(window as any).testLeavePublish = async (path = '/drafts?test=held') => {
+  await router.push(path)
   return router.currentRoute.value.fullPath
 }
 app.mount('#app')

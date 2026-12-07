@@ -14,7 +14,8 @@ export function useUnsavedDraftGuard(options: UnsavedDraftGuardOptions) {
   const leavePromptOpen = ref(false)
   const forcedNavigation = ref(false)
   let removeRouteGuard: (() => void) | undefined
-  type Approval = false | (() => boolean)
+  type Approval = false | ((leaveDocument?: () => void) => boolean)
+  let approvedDocumentUnload = false
   let pendingLeave: Promise<Approval> | undefined
   let saving = false
   let resolveLeavePrompt: ((allow: Approval) => void) | undefined
@@ -35,6 +36,10 @@ export function useUnsavedDraftGuard(options: UnsavedDraftGuardOptions) {
   }
 
   function handleBeforeUnload(event: BeforeUnloadEvent) {
+    if (approvedDocumentUnload) {
+      approvedDocumentUnload = false
+      return
+    }
     if (forcedNavigation.value || !options.hasUnsavedChanges()) return
     event.preventDefault()
     event.returnValue = ''
@@ -42,11 +47,23 @@ export function useUnsavedDraftGuard(options: UnsavedDraftGuardOptions) {
 
   function allowCurrentSnapshot() {
     const approvedSnapshot = options.currentSnapshot()
-    return () => options.currentSnapshot() === approvedSnapshot
+    return (leaveDocument?: () => void) => {
+      if (options.currentSnapshot() !== approvedSnapshot) return false
+      if (leaveDocument) {
+        // Do not retain permission if the browser never starts this unload.
+        approvedDocumentUnload = true
+        try {
+          leaveDocument()
+        } finally {
+          approvedDocumentUnload = false
+        }
+      }
+      return true
+    }
   }
 
   function confirmRouteLeave() {
-    if (forcedNavigation.value) return () => true
+    if (forcedNavigation.value) return (leaveDocument?: () => void) => { leaveDocument?.(); return true }
     if (!options.hasUnsavedChanges()) return allowCurrentSnapshot()
     if (!pendingLeave) {
       leavePromptOpen.value = true
