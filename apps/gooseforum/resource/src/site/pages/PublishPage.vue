@@ -243,7 +243,6 @@ function hasUnsavedChanges() {
 }
 const {
   leavePromptOpen,
-  forceNextNavigation,
   closeLeavePrompt,
   discardAndLeave,
   saveDraftAndLeave,
@@ -478,7 +477,7 @@ async function save() {
       message.value += ` ${t('publish.newerEditsNotPublished')}`
       return
     }
-    forceNextNavigation()
+    // The saved snapshot already lets this navigation proceed; do not disable later unload protection.
     // 待审（issue #975）：明确告知“已提交审核，通过后可见”，跨整页跳转保留提示。
     if (pendingReview) queueFlashMessage(pendingReviewMessage({ checking }), 'info')
     window.location.href = `/p/post/${id}`
@@ -529,7 +528,6 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
     savedSnapshot.value = submittedSnapshot
     if (pendingReview) queueFlashMessage(pendingReviewMessage({ checking }), 'info')
     if (redirect && !hasUnsavedChanges()) {
-      forceNextNavigation()
       window.location.href = nextUrl || '/drafts'
     }
     return true

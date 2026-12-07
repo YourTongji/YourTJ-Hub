@@ -132,3 +132,38 @@ for (const isEditing of [false, true]) {
     })
   }
 }
+
+for (const action of ['publish', 'draft']) {
+  test(`topic ${action}: an aborted destination must not disable later edit protection`, { timeout: 20000 }, async () => {
+    const page = await browser.newPage()
+    const destination = action === 'publish' ? '/p/post/17' : '/drafts'
+    try {
+      await page.route('**/*', route => {
+        const url = new URL(route.request().url())
+        if (url.origin !== origin) return route.abort()
+        if (url.pathname === '/api/forum/topics/write')
+          return route.fulfill({ json: { code: 0, result: 17 } })
+        // Chromium keeps the editor document if the destination has no content.
+        if (url.pathname === destination) return route.fulfill({ status: 204 })
+        if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 503, json: {} })
+        return route.continue()
+      })
+      await page.goto(`${origin}/assets/test/fixtures/browser/publish-inflight.html?lang=zh&editing=0`)
+      const body = page.locator('.vditor-wysiwyg [contenteditable="true"]')
+      const unloadIsProtected = () => page.evaluate(() => !dispatchEvent(new Event('beforeunload', { cancelable: true })))
+      await body.fill('第一版正文')
+      assert.equal(await unloadIsProtected(), true, 'ordinary edits are protected before saving')
+      const response = page.waitForResponse(r => new URL(r.url()).pathname === destination && r.status() === 204)
+      await page.getByRole('button', { name: action === 'publish' ? '发布内容' : '保存草稿', exact: true }).click()
+      await response
+      await page.getByRole('button', { name: /^(更新内容|发布内容)$/ }).waitFor()
+      assert.match(page.url(), /publish-inflight\.html/)
+      assert.equal(await unloadIsProtected(), false, 'saved contents do not need an unload warning')
+      await body.focus()
+      await page.keyboard.press('End')
+      await page.keyboard.insertText('｜跳转取消后新增')
+      assert.match(await body.innerText(), /跳转取消后新增/)
+      assert.equal(await unloadIsProtected(), true, 'later edits must still protect reload and close')
+    } finally { await page.close() }
+  })
+}
