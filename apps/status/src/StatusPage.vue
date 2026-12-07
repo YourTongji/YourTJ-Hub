@@ -324,7 +324,8 @@ function sourceStatusClass(source: 'server' | 'traffic' | 'uptime') {
 }
 .status-refresh:hover { border-color: color-mix(in oklch, var(--status-primary) 44%, var(--gf-color-line)); background: color-mix(in oklch, var(--status-primary) 13%, var(--gf-color-base-100)); }
 .status-refresh:active:not([aria-disabled="true"]) { transform: scale(.96); }
-.status-refresh[aria-disabled="true"] { cursor: wait; opacity: .62; }
+.status-refresh[aria-disabled="true"] { cursor: wait; }
+.status-refresh[aria-disabled="true"]:not(:focus-visible) { opacity: .62; }
 .status-refresh[aria-disabled="true"]:active { transform: none; }
 .status-page button:focus-visible { outline: 2px solid var(--status-primary); outline-offset: 3px; }
 .status-hero {
