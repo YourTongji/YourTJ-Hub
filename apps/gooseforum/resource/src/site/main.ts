@@ -2,7 +2,8 @@ import { createApp, h, shallowRef } from 'vue'
 import App from '@/site/App.vue'
 import '@/styles/resource.css'
 import { readInitialPayload, updateDocumentMeta } from '@/runtime/payload'
-import { installNavigation, pageRequiresDocumentReload, preparePayload } from '@/runtime/router'
+import { installNavigation, preparePayload } from '@/runtime/router'
+import { pageRequiresDocumentReload } from '@/runtime/document-boundary'
 import { currentLocale, i18n } from '@/runtime/i18n'
 import { hydrateFlashMessages } from '@/runtime/flash-message'
 import { applySiteThemePayload, applyStoredTheme, initSystemThemeListener } from '@/runtime/site-theme'
@@ -49,7 +50,7 @@ function installNotoSerifSc() {
 installNotoSerifSc()
 
 function needsDocumentReload(nextPage: typeof initialPage) {
-  return pageRequiresDocumentReload(currentPage.value, nextPage)
+  return pageRequiresDocumentReload(currentPage.value.payload, nextPage.payload)
 }
 
 function commitPage(nextPage: typeof initialPage) {

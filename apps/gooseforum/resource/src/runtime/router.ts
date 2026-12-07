@@ -28,15 +28,6 @@ export interface PreparedPage {
   component: Component
 }
 
-export function pageRequiresDocumentReload(current: PreparedPage, next: PreparedPage): boolean {
-  const from = current.payload.component
-  const to = next.payload.component
-  // Unload public scripts before mounting a private campus page, and clear
-  // private data from page memory when leaving it.
-  const campusBoundary = from !== to && (from === 'campus.home' || to === 'campus.home')
-  return campusBoundary || current.payload.layout.umamiEnabled !== next.payload.layout.umamiEnabled
-}
-
 export function installNavigation(initialPage: PreparedPage, routeComponent: Component, onPage: (page: PreparedPage) => void, requiresDocumentReload?: (page: PreparedPage) => boolean): Router {
   resetFeedAccount(initialPage.payload.layout?.viewer?.id ?? 0)
   const navigation = useNavigationState()
