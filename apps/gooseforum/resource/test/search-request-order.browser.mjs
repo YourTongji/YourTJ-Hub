@@ -116,3 +116,63 @@ test('the current search still falls back to a document when its page fetch fail
   await tab.getByText('Search unavailable', { exact: true }).waitFor()
   assert.deepEqual(documents, ['start', 'old'])
 })
+
+for (const [kind, path] of [
+  ['unavailable', '/search?q=start'],
+  ['unavailable', '/search?scope=topics&page=1&q=start'],
+  ['partial', '/search?q=start'],
+  ['healthy', '/search?q=start'],
+]) {
+  test(`re-submitting the same query after ${kind} search: ${path}`, { timeout: 15000 }, async t => {
+    const tab = await browser.newPage({ locale: 'en-US', serviceWorkers: 'block' })
+    t.after(() => tab.close())
+    let fetches = 0
+    let documents = 0
+    const release = Promise.withResolvers()
+    t.after(() => release.resolve())
+    await tab.route('**/*', async route => {
+      const request = route.request()
+      const url = new URL(request.url())
+      if (url.origin !== origin) return route.abort()
+      if (url.pathname.startsWith('/assets/')) return route.continue()
+      if (url.pathname !== '/search') return route.fulfill({ status: 404 })
+      const payload = searchPayload(url, request.isNavigationRequest() && kind === 'unavailable')
+      payload.props.scope = url.searchParams.get('scope') || 'all'
+      if (!request.isNavigationRequest()) {
+        fetches++
+        await release.promise
+        payload.props.topics[0].title = 'Recovered topic'
+        return route.fulfill({ json: payload })
+      }
+      documents++
+      if (kind === 'partial') payload.props.failedScopes = ['courses']
+      return route.fulfill({ contentType: 'text/html', body: `<!doctype html><html lang="en"><body>
+        <script id="goose-payload" type="application/json">${JSON.stringify(payload)}</script>
+        <div id="goose-app"></div><script type="module" src="${siteEntry}"></script></body></html>` })
+    })
+
+    // Query parameter order and an explicit first page must not create a second history entry.
+    await tab.goto(origin + path)
+    const field = tab.locator('.gf-page-header input[name="q"]')
+    await field.waitFor()
+    const historyLength = await tab.evaluate(() => history.length)
+    if (kind === 'healthy') {
+      await field.press('Enter')
+      await tab.waitForLoadState('networkidle')
+      assert.equal(fetches, 0)
+      assert.equal(await tab.getByText('start result 1', { exact: true }).isVisible(), true)
+      return
+    }
+    const retryRequest = tab.waitForRequest(req => req.headers()['x-goose-page'] !== undefined, { timeout: 3000 })
+    await field.press('Enter')
+    assert.equal((await retryRequest).url(), origin + path)
+    await field.press('Enter')
+    release.resolve()
+    await tab.getByText('Recovered topic', { exact: true }).waitFor()
+    assert.equal(fetches, 1, 'a second click must not duplicate an in-flight retry')
+    assert.equal(documents, 1, 'retry must not reload the document')
+    assert.equal(tab.url(), origin + path)
+    assert.equal(await tab.evaluate(() => history.length), historyLength)
+    assert.equal(await field.inputValue(), 'start')
+  })
+}

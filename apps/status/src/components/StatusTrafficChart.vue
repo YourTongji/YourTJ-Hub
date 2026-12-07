@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { StatusRange, StatusTraffic } from '@/types'
 
 const props = defineProps<{ traffic: StatusTraffic; range: StatusRange }>()
 const { t, locale } = useI18n()
-const selected = ref<number | null>(null)
+const selectedTime = ref<string | null>(null)
 const buckets = computed(() => {
   const step = props.range === '24h' ? 3_600_000 : 86_400_000
   const first = Math.floor(Date.parse(props.traffic.startAt) / step) * step
@@ -19,7 +19,11 @@ const buckets = computed(() => {
   return result
 })
 const maximum = computed(() => Math.max(1, ...buckets.value.flatMap(point => [point.pageviews, point.visitors])))
-const activePoint = computed(() => selected.value == null ? undefined : buckets.value[selected.value])
+// The same timestamp can move to a different index when a refresh rolls the window.
+const activePoint = computed(() => buckets.value.find(point => point.time === selectedTime.value))
+watch(activePoint, (point) => {
+  if (!point) selectedTime.value = null
+})
 function label(time: string, full = false) {
   return new Date(time).toLocaleString(locale.value, props.range === '24h' && !full ? { hour: '2-digit', minute: '2-digit' } : { month: 'short', day: 'numeric', ...(full && props.range === '24h' ? { hour: '2-digit', minute: '2-digit' } as const : {}) })
 }
@@ -30,7 +34,7 @@ function label(time: string, full = false) {
     <div class="chart-y-axis" aria-hidden="true"><span>{{ maximum.toLocaleString(locale) }}</span><span>{{ Math.round(maximum / 2).toLocaleString(locale) }}</span><span>0</span></div>
     <div class="chart-plot" role="group" :aria-label="t('status.trend')">
       <div class="chart-bars">
-        <button v-for="(point, index) in buckets" :key="point.time" type="button" class="chart-bucket" :aria-label="t('status.chartLabel', { time: label(point.time, true), views: point.pageviews, visitors: point.visitors })" @mouseenter="selected = index" @mouseleave="selected = null" @focus="selected = index" @blur="selected = null" @click="selected = index" @keydown.esc="selected = null">
+        <button v-for="point in buckets" :key="point.time" type="button" class="chart-bucket" :aria-label="t('status.chartLabel', { time: label(point.time, true), views: point.pageviews, visitors: point.visitors })" @mouseenter="selectedTime = point.time" @mouseleave="selectedTime = null" @focus="selectedTime = point.time" @blur="selectedTime = null" @click="selectedTime = point.time" @keydown.esc="selectedTime = null">
           <span class="bar bar-views" :style="{ height: `${point.pageviews / maximum * 100}%` }"></span>
           <span class="bar bar-visitors" :style="{ height: `${point.visitors / maximum * 100}%` }"></span>
         </button>

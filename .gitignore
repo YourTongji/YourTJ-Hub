@@ -4,6 +4,9 @@
 
 research/
 
+# 本地 git worktree（git worktree add .worktrees/<topic>）
+/.worktrees/
+
 # Go
 bin/
 *.exe
@@ -12,6 +15,7 @@ deploy/yourtj-hub
 
 # Node（apps/gooseforum/resource 自带 pnpm workspace，产物在 resource/static/dist）
 node_modules/
+.pnpm-store/
 **/resource/static/dist/
 apps/gooseforum/storage/
 apps/gooseforum/tmp/
@@ -22,6 +26,9 @@ apps/gooseforum/config.toml
 # Flutter / Dart
 apps/mobile/**/.dart_tool/
 apps/mobile/**/build/
+apps/mobile/**/.gradle/
+apps/mobile/**/.kotlin/
+apps/mobile/**/.cxx/
 apps/mobile/**/test/failures/
 apps/mobile/.melos/
 apps/mobile/.flutter-plugins*
