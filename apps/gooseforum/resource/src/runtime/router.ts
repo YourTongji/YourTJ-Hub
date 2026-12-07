@@ -10,14 +10,27 @@ import { createRouter, createWebHistory, isNavigationFailure, type Router } from
 
 const client = createGooseClient()
 
+// Payloads are prepared by a single catch-all route. Page components cannot
+// rely on per-route leave guards because the matched route stays the same.
+// Document callbacks run synchronously inside the approved editor snapshot scope.
+type PageLeaveApproval = false | ((leaveDocument?: () => void) => boolean)
+const pageLeaveGuards = new WeakMap<Router, () => PageLeaveApproval | Promise<PageLeaveApproval>>()
+
+export function registerPageLeaveGuard(router: Router, guard: () => PageLeaveApproval | Promise<PageLeaveApproval>) {
+  pageLeaveGuards.set(router, guard)
+  return () => {
+    if (pageLeaveGuards.get(router) === guard) pageLeaveGuards.delete(router)
+  }
+}
+
 export interface PreparedPage {
   payload: PagePayload
   component: Component
 }
 
-export function installNavigation(initialPage: PreparedPage, routeComponent: Component, onPage: (page: PreparedPage) => void): Router {
+export function installNavigation(initialPage: PreparedPage, routeComponent: Component, onPage: (page: PreparedPage) => void, requiresDocumentReload?: (page: PreparedPage) => boolean): Router {
   resetFeedAccount(initialPage.payload.layout?.viewer?.id ?? 0)
- const navigation = useNavigationState()
+  const navigation = useNavigationState()
   let committedPosition = window.history.state?.position
   let restoringKey = ""
   let initialNavigation = true
@@ -69,18 +82,36 @@ export function installNavigation(initialPage: PreparedPage, routeComponent: Com
       return true
     }
 
+    const leaveGuard = pageLeaveGuards.get(router)
+    // Saving can change the destination payload, so defer the page request
+    // until the editor has accepted navigation and any draft write has settled.
+    const canCommitLeave = leaveGuard ? await leaveGuard() : (leaveDocument?: () => void) => {
+      leaveDocument?.()
+      return true
+    }
+    const canCommitNavigation = (leaveDocument?: () => void) =>
+      sequence === navigationSequence && canCommitLeave !== false && canCommitLeave(leaveDocument)
+
+    // During a history traversal the browser already shows the target URL.
+    // Keep the existing history path; aborting it while a reload starts can
+    // roll the browser back out of the target entry.
+    const targetPosition = window.history.state?.position
+    const isHistoryTraversal = targetPosition != null && targetPosition !== committedPosition
+    const switchDocument = () => canCommitNavigation(() => window.location.assign(to.fullPath))
+    if (!canCommitNavigation()) return false
+
     // Permissions-Policy belongs to the document, so crossing the atlas boundary
     // must load a new document (including programmatic and history navigation).
     const changingMapPrivacy = to.path === '/map' && from.path === '/map' &&
       (to.query.mine === '1') !== (from.query.mine === '1')
     if ((to.path === '/map') !== (from.path === '/map') || changingMapPrivacy) {
-      window.location.assign(to.fullPath)
+      if (isHistoryTraversal) window.location.assign(to.fullPath)
+      else switchDocument()
       return false
     }
 
     saveSessionAnchor()
-    const targetPosition = window.history.state?.position
-    if (targetPosition !== committedPosition && targetPosition != null) {
+    if (isHistoryTraversal) {
       const key = historySessionKey(targetPosition)
       const restored = restoreForYouSession(key)
       if (restored && restored.payload.url === to.fullPath) {
@@ -110,6 +141,15 @@ export function installNavigation(initialPage: PreparedPage, routeComponent: Com
     const url = new URL(to.fullPath, window.location.origin)
     try {
       const page = await getPreparedPage(url)
+      // The original page is still editable during the request. Do not discard
+      // input that arrived after the user approved leaving.
+      if (!canCommitNavigation()) return false
+      // A document boundary must not commit the SPA URL or mount the target.
+      if (!isHistoryTraversal && requiresDocumentReload?.(page)) {
+        if (feedRequest !== undefined) homeFeedNavigation.complete(feedRequest)
+        switchDocument()
+        return false
+      }
       pagesByRoute.set(to.fullPath, { page, feedRequest })
       return true
     } catch (error) {
@@ -119,7 +159,9 @@ export function installNavigation(initialPage: PreparedPage, routeComponent: Com
         return false
       }
       // A failed page fetch may reload the document only while its navigation is current.
-      if (sequence === navigationSequence) window.location.href = url.toString()
+      if (isHistoryTraversal) {
+        if (canCommitNavigation()) window.location.href = url.toString()
+      } else switchDocument()
       return false
     }
   })
