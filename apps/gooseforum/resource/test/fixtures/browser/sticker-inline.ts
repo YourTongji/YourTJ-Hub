@@ -10,11 +10,13 @@ document.documentElement.dataset.theme = new URLSearchParams(location.search).ge
 // The assertions read Chinese copy; do not follow the runner's browser language.
 i18n.global.locale.value = 'zh'
 
+const marketName = 'm_' + 'a'.repeat(40)
 const contentHtml = `
   <p id="plain">正文没有贴纸的一行文字 Plain text line</p>
   <p id="mixed">今天的课真有意思<img id="sticker" src="/sticker.png" alt="sticker:smile" data-gf-sticker="smile">下课见<img id="sticker-2" src="/sticker.png" alt="sticker:smile" data-gf-sticker="smile"></p>
   <p id="alone"><img id="sticker-alone" src="/sticker.png" alt="sticker:smile" data-gf-sticker="smile"></p>
   <h2 id="heading">标题<img id="sticker-heading" src="/sticker.png" alt="sticker:smile" data-gf-sticker="smile"></h2>
+  <p><img id="sticker-market" src="/sticker.png" alt="" data-gf-sticker="${marketName}"></p>
   <p id="photo-line"><img id="photo" src="/photo.png" alt="Photo attachment" width="96" height="48"></p>
 `
 
@@ -39,7 +41,7 @@ createApp({
     return () => h('main', { class: 'p-4' }, [
       h('div', { id: 'content', class: 'gf-prose gf-prose-post', innerHTML: contentHtml, onClick: handleClick }),
       h(MarkdownImageViewer, { ref: viewer }),
-      h(StickerCard, { ref: card, signedIn: false }),
+      h(StickerCard, { ref: card, userId: null }),
     ])
   },
 })

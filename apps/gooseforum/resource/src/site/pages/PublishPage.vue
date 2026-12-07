@@ -227,7 +227,7 @@ function markBodyEditPending(event: Event) {
   }
 }
 
-function hasUnsavedChanges() {
+function currentEditorSnapshot() {
   // A route change or reload can beat Vditor's deferred input callback. Only
   // read the DOM for outstanding edits; normalizing untouched Markdown can
   // otherwise turn opening a saved post into an apparent modification.
@@ -235,7 +235,11 @@ function hasUnsavedChanges() {
     bodyEditPending = false
     content.value = editor.value?.syncValue() ?? content.value
   }
-  return editorSnapshot() !== savedSnapshot.value
+  return editorSnapshot()
+}
+
+function hasUnsavedChanges() {
+  return currentEditorSnapshot() !== savedSnapshot.value
 }
 const {
   leavePromptOpen,
@@ -245,6 +249,7 @@ const {
   saveDraftAndLeave,
 } = useUnsavedDraftGuard({
   hasUnsavedChanges,
+  currentSnapshot: currentEditorSnapshot,
   canSaveDraft: draftSaveable,
   saveDraftBeforeLeave: () => persistDraft(undefined, false),
 })
@@ -274,10 +279,6 @@ function bodyImageUrls(source: string): string[] {
     .filter(token => token.type === 'image')
     .map(token => token.attrGet('src') ?? '')
     .filter(Boolean)
-}
-
-function syncSavedSnapshot() {
-  savedSnapshot.value = editorSnapshot()
 }
 
 function toggleCategory(id: number) {
@@ -503,6 +504,7 @@ async function saveDraft() {
 
 async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean> {
   content.value = editor.value?.syncValue() ?? content.value
+  const submittedSnapshot = editorSnapshot()
   submitting.value = true
   error.value = ''
   message.value = ''
@@ -524,10 +526,12 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
     clearCaptcha()
     currentTopicId.value = id
     publishedHere.value = false
-    syncSavedSnapshot()
-    forceNextNavigation()
+    savedSnapshot.value = submittedSnapshot
     if (pendingReview) queueFlashMessage(pendingReviewMessage({ checking }), 'info')
-    if (redirect) window.location.href = nextUrl || '/drafts'
+    if (redirect && !hasUnsavedChanges()) {
+      forceNextNavigation()
+      window.location.href = nextUrl || '/drafts'
+    }
     return true
   } catch (err) {
     if (challengeFromError(err)) {

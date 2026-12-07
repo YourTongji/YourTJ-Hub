@@ -3,6 +3,7 @@ import App from '@/site/App.vue'
 import '@/styles/resource.css'
 import { readInitialPayload, updateDocumentMeta } from '@/runtime/payload'
 import { installNavigation, preparePayload } from '@/runtime/router'
+import { pageRequiresDocumentReload } from '@/runtime/document-boundary'
 import { currentLocale, i18n } from '@/runtime/i18n'
 import { hydrateFlashMessages } from '@/runtime/flash-message'
 import { applySiteThemePayload, applyStoredTheme, initSystemThemeListener } from '@/runtime/site-theme'
@@ -48,14 +49,12 @@ function installNotoSerifSc() {
 }
 installNotoSerifSc()
 
+function needsDocumentReload(nextPage: typeof initialPage) {
+  return pageRequiresDocumentReload(currentPage.value.payload, nextPage.payload)
+}
+
 function commitPage(nextPage: typeof initialPage) {
-  const previousComponent = currentPage.value.payload.component
-  const nextComponent = nextPage.payload.component
-  // Unload scripts from the public document before any private campus component
-  // mounts. The reverse transition also clears school data from page memory.
-  const campusBoundary = previousComponent !== nextComponent &&
-    (previousComponent === 'campus.home' || nextComponent === 'campus.home')
-  if (campusBoundary || currentPage.value.payload.layout.umamiEnabled !== nextPage.payload.layout.umamiEnabled) {
+  if (needsDocumentReload(nextPage)) {
     window.location.reload()
     return
   }
@@ -64,9 +63,7 @@ function commitPage(nextPage: typeof initialPage) {
   updateDocumentMeta(nextPage.payload)
 }
 
-const router = installNavigation(initialPage, PayloadRouteView, (nextPage) => {
-  commitPage(nextPage)
-})
+const router = installNavigation(initialPage, PayloadRouteView, commitPage, needsDocumentReload)
 // 注册 SPA 导航桥：runtime 模块（如 browser-notification 通知点击）经此走 vue-router，
 // 避免整页跳转；需在应用启动时注册一次。
 registerAppNavigator((path) => {

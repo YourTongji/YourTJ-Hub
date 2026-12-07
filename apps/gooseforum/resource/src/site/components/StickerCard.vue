@@ -37,7 +37,9 @@ function namesFor(uid: number): Set<string> {
 const label = computed(() => {
   const name = sticker.value?.name || ''
   if (isPersonalStickerName(name)) return t('stickers.custom')
-  return stickers.value.find((item) => item.name === name)?.displayName || name
+  const displayName = stickers.value.find((item) => item.name === name)?.displayName
+  // Match the server's generated market names without changing the name used to save.
+  return displayName || (/^m_[0-9a-f]{40}$/.test(name) ? t('stickers.custom') : name)
 })
 
 function show(next: MarkdownSticker) {

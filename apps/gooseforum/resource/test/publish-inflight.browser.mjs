@@ -14,7 +14,7 @@ before(async () => {
 after(async () => { await browser?.close(); await server?.close() })
 
 for (const isEditing of [false, true]) {
-  for (const mode of isEditing ? ['edit', 'unchanged'] : ['edit', 'unchanged', 'withdraw-direct', 'withdraw-leave']) {
+  for (const mode of isEditing ? ['edit', 'unchanged'] : ['edit', 'unchanged', 'withdraw-direct', 'withdraw-leave', 'withdraw-edit']) {
     const editWhileWaiting = mode !== 'unchanged'
     test(`topic ${isEditing ? 'update' : 'publish'} ${mode}`, { timeout: 20000 }, async () => {
       const page = await browser.newPage(mode.startsWith('withdraw-') ? {viewport: {width: 390, height: 844}} : {})
@@ -22,6 +22,10 @@ for (const isEditing of [false, true]) {
       const writeGate = new Promise(resolve => { releaseWrite = resolve })
       let recordWrite
       const writeStarted = new Promise(resolve => { recordWrite = resolve })
+      let releaseDraft
+      const draftGate = new Promise(resolve => { releaseDraft = resolve })
+      let recordDraft
+      const draftStarted = new Promise(resolve => { recordDraft = resolve })
       let hitPost = false
       const writes = []
       await page.route('**/*', async route => {
@@ -33,6 +37,9 @@ for (const isEditing of [false, true]) {
           if (writes.length === 1) {
             recordWrite(payload)
             await writeGate
+          } else if (writes.length === 2 && mode === 'withdraw-edit') {
+            recordDraft()
+            await draftGate
           }
           return route.fulfill({json: {code: 0, result: 17}})
         }
@@ -41,6 +48,11 @@ for (const isEditing of [false, true]) {
           return route.fulfill({contentType: 'text/html', body: '<h1>Topic page</h1>'})
         }
         if (url.pathname === '/drafts') return route.fulfill({contentType: 'text/html', body: '<h1>Draft list</h1>'})
+        if (url.pathname === '/leave') {
+          if (route.request().isNavigationRequest())
+            return route.fulfill({contentType: 'text/html', body: '<h1>Left editor</h1>'})
+          return route.fulfill({status: 503, json: {}})
+        }
         if (url.pathname.startsWith('/api/')) return route.fulfill({status: 503, json: {}})
         return route.continue()
       })
@@ -76,7 +88,7 @@ for (const isEditing of [false, true]) {
           assert.equal(writes.length, 1)
           if (mode.startsWith('withdraw-')) {
             if (mode === 'withdraw-leave') {
-              await page.evaluate(() => { window.departed = window.leavePublishFixture() })
+              await page.evaluate(() => { void window.leavePublishFixture() })
             }
             const container = mode === 'withdraw-leave' ? page.getByRole('dialog') : page
             const draftButton = container.getByRole('button', { name: /^(保存草稿|撤回提交并保存为草稿)$/ })
@@ -88,8 +100,22 @@ for (const isEditing of [false, true]) {
               await page.screenshot({ path: `${process.env.YOURTJ_REVIEW_SCREENSHOTS}/publish-inflight-${mode}-390.png` })
             }
             await draftButton.click()
-            if (mode === 'withdraw-leave') await page.evaluate(() => window.departed)
-            else await page.getByRole('heading', {name: 'Draft list'}).waitFor()
+            if (mode === 'withdraw-edit') {
+              await draftStarted
+              await body.focus()
+              await page.keyboard.press('End')
+              await page.keyboard.insertText('｜撤回回包前新增')
+              releaseDraft()
+              await page.waitForFunction(() => location.pathname === '/drafts' || Array.from(document.querySelectorAll('button')).some(b => !b.disabled && b.textContent.trim() === '保存草稿'))
+              assert.notEqual(new URL(page.url()).pathname, '/drafts', 'the withdrawal must not navigate away from edits made during its write')
+              await page.getByRole('button', {name: '保存草稿', exact: true}).waitFor()
+              assert.match(await body.innerText(), /撤回回包前新增/)
+              assert.equal(await page.evaluate(() => !dispatchEvent(new Event('beforeunload', {cancelable: true}))), true, 'the later edit must still be protected on unload')
+            } else if (mode === 'withdraw-leave') {
+              await page.getByRole('heading', {name: 'Left editor'}).waitFor()
+            } else {
+              await page.getByRole('heading', {name: 'Draft list'}).waitFor()
+            }
             assert.equal(writes[1]?.topicStatus, 0, 'withdrawal moves the existing submission to draft')
             assert.equal(visibleLabel, '撤回提交并保存为草稿', 'draft action must disclose withdrawal')
           } else {
@@ -102,7 +128,7 @@ for (const isEditing of [false, true]) {
           assert.equal(writes[1].identity, undefined)
           assert.equal(writes[1].content, '第一版正文｜回包前新增')
         }
-      } finally { releaseWrite(); await page.close() }
+      } finally { releaseWrite(); releaseDraft(); await page.close() }
     })
   }
 }

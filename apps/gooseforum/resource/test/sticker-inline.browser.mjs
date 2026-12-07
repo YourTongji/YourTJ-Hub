@@ -71,6 +71,16 @@ for (const theme of ['gf-light', 'gf-dark']) {
       assert.match(await card.locator('[data-test="sticker-card-save"]').innerText(), /登录后收藏/)
       await page.keyboard.press('Escape')
       await card.waitFor({ state: 'detached' })
+      await page.locator('#sticker-market').click()
+      const marketDialog = page.getByRole('dialog', { name: '自定义表情' })
+      assert.equal(await card.getByRole('heading').innerText(), '自定义表情')
+      await marketDialog.waitFor()
+      assert.equal(await marketDialog.locator('img').getAttribute('src'), `${origin}/sticker.png`)
+      if (process.env.YOURTJ_REVIEW_SCREENSHOTS) {
+        await marketDialog.screenshot({ path: `${process.env.YOURTJ_REVIEW_SCREENSHOTS}/market-sticker-${theme}.png` })
+      }
+      await page.keyboard.press('Escape')
+      await marketDialog.waitFor({ state: 'detached' })
       assert.deepEqual(errors, [])
     } finally {
       await page.close()

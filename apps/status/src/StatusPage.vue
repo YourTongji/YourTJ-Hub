@@ -145,6 +145,9 @@ async function refresh() {
     }
   }
 }
+function refreshManually() {
+  if (!loading.value) void refresh()
+}
 function suspendRequest() {
   ++sequence
   controller?.abort()
@@ -195,7 +198,7 @@ function sourceStatusClass(source: 'server' | 'traffic' | 'uptime') {
   <div class="status-page">
     <PageHeader :title="t('status.title')" :description="t('status.description')" compact>
       <template #actions>
-        <button class="status-refresh gf-button gf-button-sm gf-button-secondary" type="button" :disabled="loading" @click="refresh">
+        <button class="status-refresh gf-button gf-button-sm gf-button-secondary" type="button" :aria-disabled="loading" @click="refreshManually">
           <RefreshCw :class="{ spinning: loading }" :size="14" />{{ t(loading ? 'status.refreshing' : 'status.refresh') }}
         </button>
       </template>
@@ -320,8 +323,9 @@ function sourceStatusClass(source: 'server' | 'traffic' | 'uptime') {
   transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 .status-refresh:hover { border-color: color-mix(in oklch, var(--status-primary) 44%, var(--gf-color-line)); background: color-mix(in oklch, var(--status-primary) 13%, var(--gf-color-base-100)); }
-.status-refresh:active:not(:disabled) { transform: scale(.96); }
-.status-refresh:disabled { cursor: wait; opacity: .62; }
+.status-refresh:active:not([aria-disabled="true"]) { transform: scale(.96); }
+.status-refresh[aria-disabled="true"] { cursor: wait; opacity: .62; }
+.status-refresh[aria-disabled="true"]:active { transform: none; }
 .status-page button:focus-visible { outline: 2px solid var(--status-primary); outline-offset: 3px; }
 .status-hero {
   position: relative;
