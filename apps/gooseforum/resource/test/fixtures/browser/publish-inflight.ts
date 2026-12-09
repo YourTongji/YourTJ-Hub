@@ -9,10 +9,12 @@ import '../../../src/styles/resource.css'
 await setLocale((new URLSearchParams(location.search).get('lang') || 'zh') as 'zh' | 'en' | 'ja' | 'de')
 applyThemeTemporary((new URLSearchParams(location.search).get('theme') || 'gf-light') as SiteTheme)
 const isEditing = new URLSearchParams(location.search).get('editing') === '1'
+const initialTopicStatus = new URLSearchParams(location.search).get('status')
 const page = {
   layout: { viewer: { id: 7, isAuthenticated: true }, posting: {} },
   props: { topicId: isEditing ? 17 : undefined, isEditing, categories: [{ id: 1, name: '校园生活', color: '#059669' }], topic: {
     title: '修改后重新提交', content: '修改正文和图片后，可以重新提交审核。', categoryIds: [1], contentType: new URLSearchParams(location.search).get('type') === '2' ? 2 : 3,
+    topicStatus: initialTopicStatus === null ? undefined : Number(initialTopicStatus),
     images: ['/assets/test/fixtures/browser/topic-feed-art.svg'],
   } },
 }

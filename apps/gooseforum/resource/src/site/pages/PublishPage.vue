@@ -63,9 +63,9 @@ const uploading = ref(false)
 const uploadTotal = ref(0)
 const uploadDone = ref(0)
 const message = ref('')
-const publishedHere = ref(false)
-const isUpdating = computed(() => page.props.isEditing || publishedHere.value)
-const draftActionLabel = computed(() => t(publishedHere.value ? 'publish.withdrawToDraft' : 'publish.saveDraft'))
+const hasSubmittedTopic = ref(page.props.topic.topicStatus === 1)
+const isUpdating = computed(() => page.props.isEditing || hasSubmittedTopic.value)
+const draftActionLabel = computed(() => t(hasSubmittedTopic.value ? 'publish.withdrawToDraft' : 'publish.saveDraft'))
 const website = ref('')
 const error = ref('')
 const { code: writeRecoveryCode, capture: captureWriteFailure } = useWriteRecovery(error)
@@ -468,7 +468,7 @@ async function save() {
     })
     clearCaptcha()
     currentTopicId.value = id
-    publishedHere.value = true
+    hasSubmittedTopic.value = true
     savedSnapshot.value = submittedSnapshot
     message.value = pendingReview ? pendingReviewMessage({ checking }) : t(wasUpdating ? 'publish.topicUpdated' : 'publish.topicPublished')
     // The successful response applies only to the payload we sent, not to
@@ -524,7 +524,7 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
     })
     clearCaptcha()
     currentTopicId.value = id
-    publishedHere.value = false
+    hasSubmittedTopic.value = false
     savedSnapshot.value = submittedSnapshot
     if (pendingReview) queueFlashMessage(pendingReviewMessage({ checking }), 'info')
     if (redirect && !hasUnsavedChanges()) {

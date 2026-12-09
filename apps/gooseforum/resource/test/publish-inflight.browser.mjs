@@ -167,3 +167,39 @@ for (const action of ['publish', 'draft']) {
     } finally { await page.close() }
   })
 }
+
+for (const status of [0, 1]) {
+  test(`existing topic status ${status}: draft action discloses withdrawal only for a submitted topic`, { timeout: 20000 }, async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } })
+    const writes = []
+    try {
+      await page.route('**/*', route => {
+        const url = new URL(route.request().url())
+        if (url.origin !== origin) return route.abort()
+        if (url.pathname === '/api/forum/topics/write' && route.request().method() === 'POST') {
+          writes.push(route.request().postDataJSON())
+          return route.fulfill({ json: { code: 0, result: 17 } })
+        }
+        if (url.pathname === '/drafts') return route.fulfill({ status: 204 })
+        if (url.pathname.startsWith('/api/')) return route.fulfill({ status: 503, json: {} })
+        return route.continue()
+      })
+      await page.goto(`${origin}/assets/test/fixtures/browser/publish-inflight.html?lang=zh&editing=1&status=${status}`)
+      const draft = page.getByRole('button', { name: /^(保存草稿|撤回提交并保存为草稿)$/ })
+      assert.equal((await draft.innerText()).trim(), status === 1 ? '撤回提交并保存为草稿' : '保存草稿')
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+      if (process.env.YOURTJ_REVIEW_SCREENSHOTS) {
+        await mkdir(process.env.YOURTJ_REVIEW_SCREENSHOTS, { recursive: true })
+        await draft.scrollIntoViewIfNeeded()
+        await page.screenshot({ path: `${process.env.YOURTJ_REVIEW_SCREENSHOTS}/existing-topic-${status}-390.png` })
+      }
+      const navigation = page.waitForResponse(response => new URL(response.url()).pathname === '/drafts')
+      await draft.click()
+      await navigation
+      assert.equal(writes.length, 1)
+      assert.equal(writes[0].topicId, 17)
+      assert.equal(writes[0].topicStatus, 0)
+      await page.getByRole('button', { name: '保存草稿', exact: true }).waitFor()
+    } finally { await page.close() }
+  })
+}
