@@ -46,6 +46,15 @@ abstract final class GfRadius {
   static const double lg = 20;
   static const double xl = 28;
   static const double full = 999;
+
+  /// Concentric inner radius: `max(minRadius, outerRadius - inset)`.
+  static double concentric(
+    double outerRadius,
+    double inset, {
+    double minRadius = 8.0,
+  }) => outerRadius.isFinite
+      ? math.max(minRadius, outerRadius - inset)
+      : outerRadius;
 }
 
 /// Painted control heights. Touch targets stay at least [touch] regardless
@@ -229,4 +238,12 @@ extension GfColorRoles on GfColors {
 double gfHairline(BuildContext context) {
   final double ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2;
   return (2 / ratio).clamp(0.5, 1.0);
+}
+
+/// Strictly one physical device pixel (`1.0 / devicePixelRatio`), reserved for
+/// Liquid Glass Fresnel specular rim strokes (distinct from [gfHairline]).
+double gfPhysicalHairline(BuildContext context) {
+  final double ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+  if (ratio <= 0) return 0.5;
+  return 1.0 / ratio;
 }

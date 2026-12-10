@@ -5,7 +5,9 @@ import '../../theme/gf_theme.dart';
 import '../../twemoji/twemoji_text.dart';
 import '../gf_motion.dart';
 import '../gf_symbol.dart';
+import '../surfaces/gf_glass_surface.dart';
 import 'gf_composer_panel.dart';
+import 'gf_floating_composer.dart';
 import 'gf_inline_content.dart';
 
 /// A selection-aware composer with mutually exclusive keyboard/emoji surfaces.
@@ -29,6 +31,9 @@ class GfChatInput extends StatefulWidget {
     this.previewBuilder,
     this.onAttach,
     this.attachLabel,
+    this.floatingGlass = true,
+    this.clarity,
+    this.tier,
   });
 
   final ValueChanged<String> onSend;
@@ -57,6 +62,13 @@ class GfChatInput extends StatefulWidget {
   final Widget Function(String text)? previewBuilder;
   final VoidCallback? onAttach;
   final String? attachLabel;
+
+  /// Renders the 3-piece detached orb + full-pill Liquid Glass floating
+  /// composer chrome (defaults to `true`). Set `false` for legacy flat solid
+  /// bar styling.
+  final bool floatingGlass;
+  final GfGlassClarity? clarity;
+  final GfOpticalTier? tier;
 
   @override
   State<GfChatInput> createState() => _GfChatInputState();
@@ -229,6 +241,121 @@ class _GfChatInputState extends State<GfChatInput> with WidgetsBindingObserver {
             : media.viewInsets.bottom) -
         media.viewPadding.vertical -
         kToolbarHeight;
+    final bool compactCrunch = GfFloatingComposer.isCompactFor(context);
+    final bool useGlass = widget.floatingGlass;
+    final Widget attachButton = IconButton(
+      key: const Key('chat-attach'),
+      tooltip: widget.attachLabel,
+      icon: const GfSymbol('plus', size: 24),
+      onPressed: widget.enabled ? widget.onAttach : null,
+      style: IconButton.styleFrom(
+        fixedSize: const Size.square(44),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        backgroundColor: useGlass ? Colors.transparent : colors.surfaceTonal,
+        foregroundColor: colors.textPrimary,
+        disabledForegroundColor: colors.textDisabled,
+        shape: const CircleBorder(),
+        padding: EdgeInsets.zero,
+      ),
+    );
+    final Widget inputSurface = AnimatedContainer(
+      key: const Key('chat-input-surface'),
+      duration: GfMotion.duration(context, GfMotion.press),
+      curve: GfMotion.enterCurve,
+      decoration: BoxDecoration(
+        color: useGlass ? Colors.transparent : colors.surfaceTonal,
+        borderRadius: BorderRadius.circular(GfRadius.xl),
+        border: Border.all(
+          color: _inputFocus.hasFocus
+              ? colors.primary.withValues(alpha: .32)
+              : Colors.transparent,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: ConstrainedBox(
+              constraints: _emojiOpen
+                  ? BoxConstraints(maxHeight: _collapsedFieldHeight(context))
+                  : const BoxConstraints(),
+              child: TextField(
+                controller: _controller,
+                focusNode: _inputFocus,
+                enabled: widget.enabled,
+                textInputAction: TextInputAction.newline,
+                minLines: 1,
+                maxLines: compactCrunch ? 2 : 4,
+                strutStyle: GfInlineContentController.strutFor(_controller),
+                style: TextStyle(
+                  fontSize: _fieldFontSize,
+                  height: _fieldLineHeight,
+                  color: widget.enabled
+                      ? colors.textPrimary
+                      : colors.textDisabled,
+                ),
+                cursorColor: colors.primary,
+                decoration: InputDecoration(
+                  hintText: widget.hintText,
+                  hintStyle: TextStyle(color: colors.textPlaceholder),
+                  filled: false,
+                  isDense: true,
+                  constraints: const BoxConstraints(minHeight: 44),
+                  contentPadding: EdgeInsets.fromLTRB(
+                    16,
+                    compactCrunch ? 9 : 11,
+                    4,
+                    compactCrunch ? 9 : 11,
+                  ),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  errorBorder: InputBorder.none,
+                  focusedErrorBorder: InputBorder.none,
+                ),
+                onTap: () {
+                  if (_emojiOpen) {
+                    setState(() => _emojiOpen = false);
+                  }
+                },
+              ),
+            ),
+          ),
+          IconButton(
+            key: const Key('chat-accessory-toggle'),
+            icon: GfSymbol(_emojiOpen ? 'keyboard' : 'smile', size: 23),
+            onPressed: widget.enabled ? _toggleInputSurface : null,
+            tooltip: _emojiOpen ? widget.keyboardLabel : widget.emojiLabel,
+            style: IconButton.styleFrom(
+              fixedSize: const Size.square(44),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              padding: EdgeInsets.zero,
+              foregroundColor: colors.textSecondary,
+              disabledForegroundColor: colors.textDisabled,
+              shape: const CircleBorder(),
+            ),
+          ),
+        ],
+      ),
+    );
+    final Widget sendButton = IconButton(
+      key: const Key('chat-send'),
+      tooltip: widget.sendLabel ?? 'Send',
+      onPressed: ready ? _send : null,
+      icon: const GfSymbol('arrow-up', size: 23),
+      style: IconButton.styleFrom(
+        fixedSize: const Size.square(44),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        padding: EdgeInsets.zero,
+        shape: const CircleBorder(),
+        backgroundColor: useGlass ? Colors.transparent : colors.primary,
+        foregroundColor: colors.primaryContent,
+        disabledBackgroundColor: useGlass ? Colors.transparent : colors.fill,
+        disabledForegroundColor: colors.textDisabled,
+      ),
+    );
+
     return ConstrainedBox(
       constraints: BoxConstraints(
         maxHeight: (available * .85).clamp(0.0, double.infinity),
@@ -254,19 +381,23 @@ class _GfChatInputState extends State<GfChatInput> with WidgetsBindingObserver {
               focusNode: _accessoryFocus,
               skipTraversal: true,
               child: Container(
-                padding: const EdgeInsets.symmetric(
+                padding: EdgeInsets.symmetric(
                   horizontal: 12,
-                  vertical: 8,
+                  vertical: compactCrunch ? 4 : 8,
                 ),
-                decoration: BoxDecoration(
-                  color: colors.canvas,
-                  border: Border(
-                    top: BorderSide(
-                      color: colors.separator,
-                      width: gfHairline(context),
-                    ),
-                  ),
-                ),
+                decoration: useGlass
+                    ? BoxDecoration(
+                        color: _emojiOpen ? colors.canvas : Colors.transparent,
+                      )
+                    : BoxDecoration(
+                        color: colors.canvas,
+                        border: Border(
+                          top: BorderSide(
+                            color: colors.separator,
+                            width: gfHairline(context),
+                          ),
+                        ),
+                      ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -280,147 +411,49 @@ class _GfChatInputState extends State<GfChatInput> with WidgetsBindingObserver {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         if (widget.onAttach != null) ...[
-                          IconButton(
-                            key: const Key('chat-attach'),
-                            tooltip: widget.attachLabel,
-                            icon: const GfSymbol('plus', size: 24),
-                            onPressed: widget.enabled ? widget.onAttach : null,
-                            style: IconButton.styleFrom(
-                              fixedSize: const Size.square(44),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              backgroundColor: colors.surfaceTonal,
-                              foregroundColor: colors.textPrimary,
-                              disabledForegroundColor: colors.textDisabled,
-                              shape: const CircleBorder(),
-                              padding: EdgeInsets.zero,
-                            ),
-                          ),
+                          if (useGlass)
+                            SizedBox.square(
+                              dimension: 44,
+                              child: GfGlassSurface.regular(
+                                shape: GfGlassShape.circle,
+                                clarity: widget.clarity,
+                                tier: widget.tier,
+                                child: attachButton,
+                              ),
+                            )
+                          else
+                            attachButton,
                           const SizedBox(width: 8),
                         ],
                         Expanded(
-                          child: AnimatedContainer(
-                            key: const Key('chat-input-surface'),
-                            duration: GfMotion.duration(
-                              context,
-                              GfMotion.press,
-                            ),
-                            curve: GfMotion.enterCurve,
-                            decoration: BoxDecoration(
-                              color: colors.surfaceTonal,
-                              borderRadius: BorderRadius.circular(GfRadius.xl),
-                              border: Border.all(
-                                color: _inputFocus.hasFocus
-                                    ? colors.primary.withValues(alpha: .32)
-                                    : Colors.transparent,
-                              ),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Expanded(
-                                  child: ConstrainedBox(
-                                    constraints: _emojiOpen
-                                        ? BoxConstraints(
-                                            maxHeight: _collapsedFieldHeight(
-                                              context,
-                                            ),
-                                          )
-                                        : const BoxConstraints(),
-                                    child: TextField(
-                                      controller: _controller,
-                                      focusNode: _inputFocus,
-                                      enabled: widget.enabled,
-                                      textInputAction: TextInputAction.newline,
-                                      minLines: 1,
-                                      maxLines: 4,
-                                      strutStyle:
-                                          GfInlineContentController.strutFor(
-                                            _controller,
-                                          ),
-                                      style: TextStyle(
-                                        fontSize: _fieldFontSize,
-                                        height: _fieldLineHeight,
-                                        color: widget.enabled
-                                            ? colors.textPrimary
-                                            : colors.textDisabled,
-                                      ),
-                                      cursorColor: colors.primary,
-                                      decoration: InputDecoration(
-                                        hintText: widget.hintText,
-                                        hintStyle: TextStyle(
-                                          color: colors.textPlaceholder,
-                                        ),
-                                        filled: false,
-                                        isDense: true,
-                                        constraints: const BoxConstraints(
-                                          minHeight: 44,
-                                        ),
-                                        contentPadding:
-                                            const EdgeInsets.fromLTRB(
-                                              16,
-                                              11,
-                                              4,
-                                              11,
-                                            ),
-                                        border: InputBorder.none,
-                                        enabledBorder: InputBorder.none,
-                                        focusedBorder: InputBorder.none,
-                                        disabledBorder: InputBorder.none,
-                                        errorBorder: InputBorder.none,
-                                        focusedErrorBorder: InputBorder.none,
-                                      ),
-                                      onTap: () {
-                                        if (_emojiOpen) {
-                                          setState(() => _emojiOpen = false);
-                                        }
-                                      },
-                                    ),
+                          child: useGlass
+                              ? GfGlassSurface.regular(
+                                  shape: GfGlassShape.superellipse,
+                                  borderRadius: BorderRadius.circular(
+                                    GfRadius.xl,
                                   ),
-                                ),
-                                IconButton(
-                                  key: const Key('chat-accessory-toggle'),
-                                  icon: GfSymbol(
-                                    _emojiOpen ? 'keyboard' : 'smile',
-                                    size: 23,
-                                  ),
-                                  onPressed: widget.enabled
-                                      ? _toggleInputSurface
-                                      : null,
-                                  tooltip: _emojiOpen
-                                      ? widget.keyboardLabel
-                                      : widget.emojiLabel,
-                                  style: IconButton.styleFrom(
-                                    fixedSize: const Size.square(44),
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                    padding: EdgeInsets.zero,
-                                    foregroundColor: colors.textSecondary,
-                                    disabledForegroundColor:
-                                        colors.textDisabled,
-                                    shape: const CircleBorder(),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                                  clarity: widget.clarity,
+                                  tier: widget.tier,
+                                  child: inputSurface,
+                                )
+                              : inputSurface,
                         ),
                         const SizedBox(width: 8),
-                        IconButton(
-                          key: const Key('chat-send'),
-                          tooltip: widget.sendLabel ?? 'Send',
-                          onPressed: ready ? _send : null,
-                          icon: const GfSymbol('arrow-up', size: 23),
-                          style: IconButton.styleFrom(
-                            fixedSize: const Size.square(44),
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            padding: EdgeInsets.zero,
-                            shape: const CircleBorder(),
-                            backgroundColor: colors.primary,
-                            foregroundColor: colors.primaryContent,
-                            disabledBackgroundColor: colors.fill,
-                            disabledForegroundColor: colors.textDisabled,
-                          ),
-                        ),
+                        if (useGlass)
+                          SizedBox.square(
+                            dimension: 44,
+                            child: GfGlassSurface(
+                              variant: ready
+                                  ? GfGlassVariant.tinted
+                                  : GfGlassVariant.regular,
+                              shape: GfGlassShape.circle,
+                              clarity: widget.clarity,
+                              tier: widget.tier,
+                              child: sendButton,
+                            ),
+                          )
+                        else
+                          sendButton,
                       ],
                     ),
                     if (_emojiOpen)

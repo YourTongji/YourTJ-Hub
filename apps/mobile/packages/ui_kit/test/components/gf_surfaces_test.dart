@@ -39,20 +39,15 @@ void main() {
       final content = find.byKey(const Key('theme-sheet-content'));
       final surface = find.ancestor(
         of: content,
-        matching: find.byType(Material),
+        matching: find.byType(GfGlassSurface),
       );
-      expect(
-        tester.widget<Material>(surface.first).color,
-        GfColors.light.base100,
-      );
+      expect(surface, findsOneWidget);
+      expect(GfTheme.glassOf(tester.element(content)).isDark, isFalse);
       final bounds = tester.getRect(surface.first);
       expect(tester.getTopLeft(content).dy - bounds.top, 28);
       brightness.value = Brightness.dark;
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<Material>(surface.first).color,
-        GfColors.dark.surfaceRaised,
-      );
+      expect(GfTheme.glassOf(tester.element(content)).isDark, isTrue);
       expect(Theme.of(tester.element(content)).brightness, Brightness.dark);
       expect(tester.getRect(surface.first), bounds);
       expect(tester.takeException(), isNull);

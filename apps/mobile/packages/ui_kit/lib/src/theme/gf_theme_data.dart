@@ -6,6 +6,7 @@ import '../components/gf_motion.dart';
 import 'gf_colors.dart';
 import 'gf_design.dart';
 import 'gf_filled_input_border.dart';
+import 'gf_glass_theme_extension.dart';
 import 'gf_shadows.dart';
 import 'gf_theme_extensions.dart';
 import 'gf_typography.dart';
@@ -35,9 +36,16 @@ ThemeData gfThemeData(
   Brightness brightness, {
   GfColors? overrides,
   bool disableAnimations = false,
+  GfGlassClarity defaultClarity = GfGlassClarity.balanced,
+  GfOpticalTier defaultTier = GfOpticalTier.tierA,
 }) {
   // 运行时覆盖色板（站点主题同步）；缺省用内置 tokens.json 镜像（唯一事实源）。
   final GfColors colors = overrides ?? GfColors.forBrightness(brightness);
+  final GfGlassThemeExtension glassTheme = GfGlassThemeExtension.fromColors(
+    colors,
+    defaultClarity: defaultClarity,
+    defaultTier: defaultTier,
+  );
 
   final ColorScheme colorScheme = ColorScheme(
     brightness: brightness,
@@ -98,6 +106,8 @@ ThemeData gfThemeData(
     canvasColor: colors.canvas,
     dividerColor: colors.separator,
     extensions: <ThemeExtension<dynamic>>[
+      colors,
+      glassTheme,
       GfRadii.standard,
       GfBorders.standard,
       GfSizes.standard,

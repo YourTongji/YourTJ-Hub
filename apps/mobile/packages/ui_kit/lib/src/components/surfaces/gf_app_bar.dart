@@ -1,13 +1,36 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
+import '../../layout/foldable_layout_metrics.dart';
+import '../../layout/gf_adaptive_split_view.dart';
 import '../../theme/gf_theme.dart';
 import '../../twemoji/twemoji_text.dart';
+import '../gf_glass_icon_button.dart';
 import '../gf_symbol.dart';
+import 'gf_scroll_edge_blur.dart';
+
+/// Visual chrome treatment for [GfAppBar].
+enum GfAppBarStyle {
+  /// Full-bleed transparent header with soft progressive [GfScrollEdgeBlur]
+  /// and detached circular [GfGlassIconButton] controls (PRD §7.2 default).
+  floatingGlass,
+
+  /// Crisp translucent/hard scroll-edge header with a structural hairline
+  /// divider (e.g. PK timetable grid and dense tabular views).
+  hardEdge,
+
+  /// Legacy opaque canvas bar retained for explicit opt-out.
+  solid,
+}
 
 /// Compact, centered navigation shared with the unified mobile design.
 ///
-/// The public surface deliberately mirrors the small subset of [AppBar] used
-/// by the mobile app with repository-owned appearance and native navigation.
+/// Supports progressive scroll-edge Liquid Glass ([GfAppBarStyle.floatingGlass]
+/// and [GfAppBarStyle.hardEdge]), detached circular [GfGlassIconButton] back
+/// orbs, and automatic top-right horizontal clearance for iPhone Duo's radial
+/// status HUD ([FoldableLayoutMetrics.radialHudTopRightInset]) while remaining
+/// 100% backward compatible with existing [AppBar]-shaped callers.
 class GfAppBar extends StatelessWidget implements PreferredSizeWidget {
   const GfAppBar({
     super.key,
@@ -20,13 +43,26 @@ class GfAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.showDivider = true,
     this.backgroundColor,
     this.leadingWidth,
-  });
+    this.style = GfAppBarStyle.floatingGlass,
+    this.scrollEdgeIntensity = 1.0,
+    this.useGlassBackButton = true,
+    this.respectRadialHudInset = true,
+    this.clarity,
+    this.tier,
+  }) : assert(scrollEdgeIntensity >= 0.0 && scrollEdgeIntensity <= 1.0);
 
-  /// Hairline under the bar; off for pages whose first block is a cover or
-  /// a grouped canvas.
+  static const Key scrollEdgeKey = ValueKey<String>('gf-app-bar-scroll-edge');
+  static const Key backButtonKey = ValueKey<String>('gf-app-bar-back-orb');
+  static const Key radialHudClearanceKey = ValueKey<String>(
+    'gf-app-bar-radial-hud-clearance',
+  );
+
+  /// Hairline under the bar in [GfAppBarStyle.solid] mode; off for pages whose
+  /// first block is a cover or grouped canvas.
   final bool showDivider;
 
-  /// Defaults to the page canvas; grouped pages pass `canvasGrouped`.
+  /// Explicit solid background color override. Passing a non-transparent color
+  /// renders a solid header matching legacy callers.
   final Color? backgroundColor;
 
   /// Width reserved for [leading]; text actions such as Cancel need more
@@ -40,9 +76,46 @@ class GfAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool centerTitle;
   final PreferredSizeWidget? bottom;
 
+  /// Chrome surface style (`floatingGlass`, `hardEdge`, or `solid`).
+  final GfAppBarStyle style;
+
+  /// Progressive scroll-edge opacity (`0.0` transparent at scroll top,
+  /// `1.0` full scroll-edge blur once scrolled).
+  final double scrollEdgeIntensity;
+
+  /// Renders the implied back action as a circular [GfGlassIconButton.regular]
+  /// orb when using a glass [style].
+  final bool useGlassBackButton;
+
+  /// Automatically shifts trailing [actions] left to clear Duo's top-right
+  /// radial status HUD ([FoldableLayoutMetrics.radialHudTopRightInset]).
+  final bool respectRadialHudInset;
+
+  /// Optional clarity override forwarded to [GfScrollEdgeBlur] and glass orbs.
+  final GfGlassClarity? clarity;
+
+  /// Optional hardware tier override forwarded to [GfScrollEdgeBlur] and orbs.
+  final GfOpticalTier? tier;
+
   @override
   Size get preferredSize =>
       Size.fromHeight(56 + (bottom?.preferredSize.height ?? 0));
+
+  double _resolveRadialHudClearance(BuildContext context) {
+    if (!respectRadialHudInset) return 0.0;
+    final GfAdaptiveSplitPaneScope? splitPane =
+        GfAdaptiveSplitPaneScope.maybeOf(context);
+    if (splitPane != null &&
+        splitPane.isSplit &&
+        splitPane.role == GfSplitPaneRole.master) {
+      return 0.0;
+    }
+    final FoldableLayoutMetrics metrics = FoldableLayoutMetrics.of(context);
+    final double alreadyConsumed =
+        MediaQuery.paddingOf(context).right +
+        (splitPane?.railPadding.right ?? 0.0);
+    return math.max(0.0, metrics.radialHudTopRightInset - alreadyConsumed);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -51,27 +124,73 @@ class GfAppBar extends StatelessWidget implements PreferredSizeWidget {
         leading == null &&
         automaticallyImplyLeading &&
         Navigator.canPop(context);
+    final bool effectiveSolid =
+        style == GfAppBarStyle.solid ||
+        (backgroundColor != null && backgroundColor!.a > 0);
+    final double hudClearance = _resolveRadialHudClearance(context);
+    final List<Widget> resolvedActions = hudClearance > 0 && actions.isNotEmpty
+        ? <Widget>[
+            ...actions,
+            SizedBox(key: radialHudClearanceKey, width: hudClearance),
+          ]
+        : actions;
+
+    Widget? resolvedLeading = leading;
+    if (resolvedLeading == null && showDefaultBack) {
+      final String backTooltip =
+          MaterialLocalizations.of(context).backButtonTooltip;
+      if (!effectiveSolid && useGlassBackButton) {
+        resolvedLeading = Center(
+          child: GfGlassIconButton.regular(
+            key: backButtonKey,
+            symbol: 'chevron-left',
+            tooltip: backTooltip,
+            onPressed: () => Navigator.maybePop(context),
+            size: 40,
+            clarity: clarity,
+            tier: tier,
+          ),
+        );
+      } else {
+        resolvedLeading = IconButton(
+          tooltip: backTooltip,
+          onPressed: () => Navigator.maybePop(context),
+          icon: const GfSymbol('chevron-left'),
+        );
+      }
+    }
+
+    final Widget? flexibleSpace = effectiveSolid
+        ? null
+        : GfScrollEdgeBlur(
+            key: scrollEdgeKey,
+            edge: GfScrollEdgePosition.top,
+            style: style == GfAppBarStyle.hardEdge
+                ? GfScrollEdgeStyle.hard
+                : GfScrollEdgeStyle.soft,
+            intensity: scrollEdgeIntensity,
+            clarity: clarity,
+            tier: tier,
+          );
 
     return AppBar(
       title: title,
-      leading:
-          leading ??
-          (showDefaultBack
-              ? IconButton(
-                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                  onPressed: () => Navigator.maybePop(context),
-                  icon: const GfSymbol('chevron-left'),
-                )
-              : null),
+      leading: resolvedLeading,
       automaticallyImplyLeading: false,
       centerTitle: centerTitle,
-      actions: actions,
-      backgroundColor: backgroundColor ?? colors.canvas,
+      actions: resolvedActions,
+      backgroundColor: effectiveSolid
+          ? (backgroundColor ?? colors.canvas)
+          : Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      flexibleSpace: flexibleSpace,
       titleTextStyle: GfTheme.typographyOf(context).title3,
       toolbarHeight: 56,
       leadingWidth: leadingWidth,
       bottom: bottom,
-      shape: showDivider
+      shape: effectiveSolid && showDivider
           ? Border(
               bottom: BorderSide(
                 color: colors.separator,

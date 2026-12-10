@@ -104,3 +104,22 @@ export 'src/components/atoms/gf_dropdown.dart';
 export 'src/components/atoms/gf_radio_list_tile.dart';
 export 'src/twemoji/twemoji_text.dart';
 export 'src/components/atoms/gf_decorated_name.dart';
+
+// Liquid Glass optical engine, adaptive Duo layout, chrome & unified overlays.
+export 'src/theme/gf_glass_theme_extension.dart';
+export 'src/layout/foldable_layout_metrics.dart';
+export 'src/layout/gf_adaptive_split_view.dart';
+export 'src/components/surfaces/gf_glass_shader_cache.dart';
+export 'src/components/surfaces/gf_glass_group.dart';
+export 'src/components/surfaces/gf_glass_lens.dart';
+export 'src/components/surfaces/gf_scroll_edge_blur.dart';
+export 'src/components/surfaces/gf_overlay_positioning.dart';
+export 'src/components/surfaces/gf_action_sheet.dart';
+export 'src/components/surfaces/gf_context_menu.dart';
+export 'src/components/surfaces/gf_popover_menu.dart';
+export 'src/components/surfaces/gf_floating_status_pill.dart';
+export 'src/components/gf_glass_segmented_control.dart';
+export 'src/components/gf_floating_tab_dock.dart';
+export 'src/components/gf_side_thumb_rail.dart';
+export 'src/components/gf_glass_search_pill.dart';
+export 'src/components/business/gf_floating_composer.dart';

@@ -1,55 +1,75 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 
 import '../../theme/gf_theme.dart';
 import '../../twemoji/twemoji_text.dart';
 import '../gf_symbol.dart';
+import 'gf_glass_group.dart';
+import 'gf_glass_surface.dart';
 
-/// Bounded native menu surface with soft corners and a subtle outline.
+/// Floating Liquid Glass menu surface with concentric superellipse corners
+/// (`24dp`), OLED smoked lift, 1-physical-pixel Fresnel rim, and external
+/// shadow.
+///
+/// Wraps itself in an isolated [GfGlassGroup] by default (`isolateGlassGroup:
+/// true`) so overlay menus never share a [BackdropKey] with underlying shell
+/// chrome and never trigger glass-on-glass stacking.
 class GfMenuSurface extends StatelessWidget {
   const GfMenuSurface({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(6),
+    this.borderRadius = const BorderRadius.all(Radius.circular(24)),
+    this.clarity,
+    this.tier,
+    this.isolateGlassGroup = true,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
+  final BorderRadius borderRadius;
+  final GfGlassClarity? clarity;
+  final GfOpticalTier? tier;
+  final bool isolateGlassGroup;
 
   @override
   Widget build(BuildContext context) {
-    final GfColors colors = GfTheme.colorsOf(context);
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(GfRadius.lg),
-        boxShadow: colors.elevation(GfElevation.mid),
+    final Widget surface = Semantics(
+      role: SemanticsRole.menu,
+      explicitChildNodes: true,
+      child: GfGlassSurface.regular(
+        shape: GfGlassShape.superellipse,
+        borderRadius: borderRadius,
+        elevation: true,
+        clarity: clarity,
+        tier: tier,
+        padding: padding,
+        child: Material(type: MaterialType.transparency, child: child),
       ),
-      child: Material(
-        color: colors.surfaceRaised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(GfRadius.lg),
-          side: BorderSide(color: colors.separator, width: gfHairline(context)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        elevation: 0,
-        child: Padding(padding: padding, child: child),
-      ),
+    );
+    if (!isolateGlassGroup) return surface;
+    return GfGlassGroup(
+      isolated: true,
+      clarity: clarity,
+      tier: tier,
+      child: surface,
     );
   }
 }
 
-/// Menu actions have a 48-pixel minimum target and grow with their labels.
+/// Menu actions have a 44-pixel minimum target and grow with their labels.
 enum GfMenuItemVariant {
-  /// `gf-menu-item`: base-content/75, hover base-200.
+  /// Standard text/icon action.
   normal,
 
-  /// `gf-menu-item-primary`: primary text, hover info/10.
+  /// Emphasized brand primary action.
   primary,
 
-  /// `gf-menu-item-warning`: warning text, hover warning/10.
+  /// Caution / warning action.
   warning,
 
-  /// `gf-menu-item-danger`: error text, hover error/10.
+  /// Destructive crimson action.
   danger,
 }
 
@@ -58,45 +78,65 @@ class GfMenuItem extends StatelessWidget {
     super.key,
     required this.label,
     this.symbol,
+    this.leading,
     this.iconSize = GfIconSize.md,
     this.onTap,
     this.variant = GfMenuItemVariant.normal,
+    this.selected = false,
+    this.enableHaptics = true,
   });
 
   final String label;
   final String? symbol;
+  final Widget? leading;
   final double iconSize;
   final VoidCallback? onTap;
   final GfMenuItemVariant variant;
+  final bool selected;
+  final bool enableHaptics;
 
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
+    final double itemRadius = GfRadius.concentric(24, 6);
 
     final Color variantColor = switch (variant) {
-      GfMenuItemVariant.normal => colors.textPrimary,
+      GfMenuItemVariant.normal =>
+        selected ? colors.primary : colors.textPrimary,
       GfMenuItemVariant.primary => colors.primary,
       GfMenuItemVariant.warning => colors.warning,
       GfMenuItemVariant.danger => colors.error,
     };
 
-    final color = onTap == null ? colors.textDisabled : variantColor;
+    final Color color = onTap == null ? colors.textDisabled : variantColor;
 
-    final Widget? leadingIcon = symbol == null
-        ? null
-        : GfSymbol(
-            symbol!,
-            size: iconSize,
-            color: variant == GfMenuItemVariant.normal && onTap != null
-                ? colors.textSecondary
-                : color,
-          );
+    final Widget? leadingIcon =
+        leading ??
+        (symbol == null
+            ? null
+            : GfSymbol(
+                symbol!,
+                size: iconSize,
+                color:
+                    variant == GfMenuItemVariant.normal &&
+                        !selected &&
+                        onTap != null
+                    ? colors.textSecondary
+                    : color,
+              ));
 
     return Material(
-      color: Colors.transparent,
+      type: MaterialType.transparency,
       child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(GfRadius.md),
+        onTap: onTap == null
+            ? null
+            : () {
+                if (enableHaptics) {
+                  HapticFeedback.selectionClick();
+                }
+                onTap!();
+              },
+        borderRadius: BorderRadius.circular(itemRadius),
         hoverColor: switch (variant) {
           GfMenuItemVariant.normal => colors.pressed,
           GfMenuItemVariant.primary => colors.info.withValues(alpha: 0.10),
@@ -109,6 +149,12 @@ class GfMenuItem extends StatelessWidget {
             horizontal: GfSpace.md,
             vertical: 10,
           ),
+          decoration: selected
+              ? BoxDecoration(
+                  color: colors.primarySoft.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(itemRadius),
+                )
+              : null,
           alignment: Alignment.centerLeft,
           child: Row(
             children: <Widget>[
@@ -121,12 +167,17 @@ class GfMenuItem extends StatelessWidget {
                   label,
                   style: GfTheme.typographyOf(context).body.copyWith(
                     color: color,
-                    fontWeight: variant == GfMenuItemVariant.primary
+                    fontWeight:
+                        selected || variant == GfMenuItemVariant.primary
                         ? FontWeight.w600
                         : FontWeight.w400,
                   ),
                 ),
               ),
+              if (selected) ...<Widget>[
+                const SizedBox(width: GfSpace.sm),
+                GfSymbol('check', size: GfIconSize.md, color: colors.primary),
+              ],
             ],
           ),
         ),

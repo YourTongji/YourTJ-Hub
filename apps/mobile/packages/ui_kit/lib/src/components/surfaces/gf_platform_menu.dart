@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../theme/gf_theme.dart';
 import '../gf_symbol.dart';
-
 import 'gf_bottom_sheet.dart';
+import 'gf_menu_surface.dart';
+import 'gf_overlay_positioning.dart';
+import 'gf_popover_menu.dart';
 
 /// A [PopupMenuItem] with an optional leading widget and destructive marker.
 class GfPopupMenuItem<T> extends PopupMenuItem<T> {
@@ -43,6 +46,8 @@ class _GfPopupMenuItemState<T>
   Widget? buildChild() => widget._content();
 }
 
+/// Presents an anchored Liquid Glass popover menu rendering [items] inside an
+/// isolated [GfMenuSurface] with 4-quadrant & hinge-safe positioning.
 Future<T?> showGfMenu<T>({
   required BuildContext context,
   required List<PopupMenuEntry<T>> items,
@@ -50,29 +55,98 @@ Future<T?> showGfMenu<T>({
   RelativeRect? position,
   T? initialValue,
   bool useRootNavigator = true,
+  GfGlassClarity? clarity,
+  GfOpticalTier? tier,
 }) {
-  final navigator = Navigator.of(context, rootNavigator: useRootNavigator);
-  final overlay = navigator.overlay!.context.findRenderObject()! as RenderBox;
-  Rect anchor() {
-    final box = (anchorContext ?? context).findRenderObject();
-    if (box is RenderBox && box.attached && box.hasSize) {
-      return box.localToGlobal(Offset.zero, ancestor: overlay) & box.size;
-    }
-    return Rect.fromCenter(
-      center: overlay.size.center(Offset.zero),
-      width: 0,
-      height: 0,
-    );
-  }
-
-  return showMenu<T>(
-    context: context,
-    useRootNavigator: useRootNavigator,
-    position:
-        position ?? RelativeRect.fromRect(anchor(), Offset.zero & overlay.size),
-    initialValue: initialValue,
-    items: items,
+  final NavigatorState navigator = Navigator.of(
+    context,
+    rootNavigator: useRootNavigator,
   );
+  final RenderBox overlay =
+      navigator.overlay!.context.findRenderObject()! as RenderBox;
+  final Rect anchorRect = position != null
+      ? position.toRect(Offset.zero & overlay.size)
+      : GfOverlayAnchorGeometry.resolveAnchorRect(
+          anchorContext: anchorContext ?? context,
+          overlay: overlay,
+        );
+
+  return showGfAnchoredGlassPopover<T>(
+    context: context,
+    anchorRect: anchorRect,
+    useRootNavigator: useRootNavigator,
+    builder: (BuildContext routeContext) {
+      final GfColors colors = GfTheme.colorsOf(routeContext);
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 168, maxWidth: 300),
+        child: GfMenuSurface(
+          clarity: clarity,
+          tier: tier,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (final PopupMenuEntry<T> entry in items)
+                  if (entry is PopupMenuItem<T>)
+                    _GlassPopupEntryTile<T>(
+                      entry: entry,
+                      selected:
+                          initialValue != null && entry.value == initialValue,
+                      colors: colors,
+                    )
+                  else
+                    entry,
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+/// Wraps a [PopupMenuItem] inside [GfMenuSurface] while keeping the original
+/// [PopupMenuItem] widget mounted (preserving widget-tree identity and
+/// destructive/selected Liquid Glass styling).
+class _GlassPopupEntryTile<T> extends StatelessWidget {
+  const _GlassPopupEntryTile({
+    required this.entry,
+    required this.selected,
+    required this.colors,
+  });
+
+  final PopupMenuItem<T> entry;
+  final bool selected;
+  final GfColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool destructive =
+        entry is GfPopupMenuItem<T> && (entry as GfPopupMenuItem<T>).destructive;
+    final double itemRadius = GfRadius.concentric(24, 6);
+
+    Widget item = entry;
+    if (destructive) {
+      item = DefaultTextStyle.merge(
+        style: TextStyle(color: colors.error),
+        child: IconTheme.merge(
+          data: IconThemeData(color: colors.error),
+          child: item,
+        ),
+      );
+    }
+    if (selected) {
+      item = DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.primarySoft.withValues(alpha: 0.72),
+          borderRadius: BorderRadius.circular(itemRadius),
+        ),
+        child: item,
+      );
+    }
+    return ClipRRect(borderRadius: BorderRadius.circular(itemRadius), child: item);
+  }
 }
 
 class GfPopupMenuButton<T> extends StatelessWidget {
@@ -112,20 +186,34 @@ class GfPopupMenuButton<T> extends StatelessWidget {
   );
 }
 
-/// Short actions in a Material bottom sheet on every platform.
+/// Short actions in a Liquid Glass bottom sheet (or hinge-safe floating glass
+/// sheet card on wide/Duo viewports) with crisp [gfPhysicalHairline] dividers,
+/// destructive crimson styling, and optional detached cancel pill.
 Future<T?> showGfActionSheet<T>(
   BuildContext context, {
   required List<PopupMenuEntry<T>> items,
   Widget? title,
+  Widget? message,
+  String? cancelLabel,
   T? initialValue,
   Widget Function(BuildContext, Widget)? surfaceBuilder,
+  GfGlassClarity? clarity,
+  GfOpticalTier? tier,
 }) {
   return showGfBottomSheet<T>(
     context,
     keyboardAware: true,
-    builder: (context) {
-      final colors = GfTheme.colorsOf(context);
-      final content = ListView(
+    clarity: clarity,
+    tier: tier,
+    builder: (BuildContext sheetContext) {
+      final GfColors colors = GfTheme.colorsOf(sheetContext);
+      final double hairline = gfPhysicalHairline(sheetContext);
+      final double tileRadius = GfRadius.concentric(GfRadius.xl, GfSpace.sm);
+      final List<PopupMenuItem<T>> actionItems = items
+          .whereType<PopupMenuItem<T>>()
+          .toList();
+
+      final Widget content = ListView(
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(
           GfSpace.sm,
@@ -133,8 +221,8 @@ Future<T?> showGfActionSheet<T>(
           GfSpace.sm,
           GfSpace.sm,
         ),
-        children: [
-          if (title != null)
+        children: <Widget>[
+          if (title != null || message != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(
                 GfSpace.md,
@@ -142,47 +230,105 @@ Future<T?> showGfActionSheet<T>(
                 GfSpace.md,
                 GfSpace.md,
               ),
-              child: DefaultTextStyle.merge(
-                style: GfTheme.typographyOf(context).title3,
-                child: title,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  if (title != null)
+                    DefaultTextStyle.merge(
+                      style: GfTheme.typographyOf(sheetContext).title3,
+                      child: title,
+                    ),
+                  if (message != null) ...<Widget>[
+                    if (title != null) const SizedBox(height: GfSpace.xxs),
+                    DefaultTextStyle.merge(
+                      style: GfTheme.typographyOf(sheetContext).caption
+                          .copyWith(color: colors.textSecondary),
+                      child: message,
+                    ),
+                  ],
+                ],
               ),
             ),
-          for (final item in items)
-            if (item is PopupMenuItem<T>)
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(GfRadius.md),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: GfSpace.md,
-                ),
-                minTileHeight: GfControl.row,
-                title: DefaultTextStyle.merge(
-                  style: item is GfPopupMenuItem<T> && item.destructive
-                      ? TextStyle(color: colors.error)
-                      : const TextStyle(),
-                  child:
-                      (item is GfPopupMenuItem<T>
-                          ? item._content()
-                          : item.child) ??
-                      const SizedBox(),
-                ),
-                enabled: item.enabled,
-                selected: initialValue != null && item.value == initialValue,
-                selectedColor: colors.primary,
-                selectedTileColor: colors.primarySoft,
-                trailing: initialValue != null && item.value == initialValue
-                    ? GfSymbol(
-                        'check',
-                        size: GfIconSize.md,
-                        color: colors.primary,
-                      )
-                    : null,
-                onTap: () => Navigator.pop(context, item.value),
+          for (int i = 0; i < actionItems.length; i++) ...<Widget>[
+            if (i > 0)
+              Divider(
+                height: hairline,
+                thickness: hairline,
+                indent: GfSpace.md,
+                endIndent: GfSpace.md,
+                color: colors.separator,
               ),
+            _buildActionTile(
+              context: sheetContext,
+              item: actionItems[i],
+              colors: colors,
+              initialValue: initialValue,
+              tileRadius: tileRadius,
+            ),
+          ],
+          if (cancelLabel != null) ...<Widget>[
+            const SizedBox(height: GfSpace.sm),
+            Divider(height: hairline, thickness: hairline, color: colors.separator),
+            const SizedBox(height: GfSpace.xs),
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(GfRadius.full),
+              ),
+              minTileHeight: GfControl.row,
+              title: Center(
+                child: Text(
+                  cancelLabel,
+                  style: GfTheme.typographyOf(
+                    sheetContext,
+                  ).bodyStrong.copyWith(color: colors.textPrimary),
+                ),
+              ),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                Navigator.pop(sheetContext);
+              },
+            ),
+          ],
         ],
       );
-      return surfaceBuilder?.call(context, content) ?? content;
+      return surfaceBuilder?.call(sheetContext, content) ?? content;
+    },
+  );
+}
+
+Widget _buildActionTile<T>({
+  required BuildContext context,
+  required PopupMenuItem<T> item,
+  required GfColors colors,
+  required T? initialValue,
+  required double tileRadius,
+}) {
+  final bool destructive =
+      item is GfPopupMenuItem<T> && item.destructive;
+  final bool selected = initialValue != null && item.value == initialValue;
+  return ListTile(
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(tileRadius),
+    ),
+    contentPadding: const EdgeInsets.symmetric(horizontal: GfSpace.md),
+    minTileHeight: GfControl.row,
+    title: DefaultTextStyle.merge(
+      style: destructive ? TextStyle(color: colors.error) : const TextStyle(),
+      child:
+          (item is GfPopupMenuItem<T> ? item._content() : item.child) ??
+          const SizedBox(),
+    ),
+    enabled: item.enabled,
+    selected: selected,
+    selectedColor: colors.primary,
+    selectedTileColor: colors.primarySoft,
+    trailing: selected
+        ? GfSymbol('check', size: GfIconSize.md, color: colors.primary)
+        : null,
+    onTap: () {
+      HapticFeedback.selectionClick();
+      Navigator.pop(context, item.value);
     },
   );
 }
