@@ -6,7 +6,7 @@
 >
 > Owner: Mobile maintainers
 >
-> Last verified: 2026-10-30
+> Last verified: 2026-12-11
 
 ## Startup and rendering
 
@@ -26,6 +26,38 @@ overlapping loads. Hiding a conversation cancels its request; returning resumes 
 and bounds decoded image sizes. Gallery and small-image decoding preserve the source aspect ratio.
 Legacy URLs retain a fallback layout. The derivative storage and cleanup contract belongs to
 [object storage](../operations/object-storage.md).
+
+`Current`: Liquid Glass chrome runs on an in-house Impeller shader pipeline
+([0138](../decisions/0138-in-house-impeller-liquid-glass-engine.md)) without third-party glass
+packages or PlatformView bridges:
+- **Shader compilation and non-blocking preload**: `apps/mobile/packages/ui_kit/shaders/gf_liquid_glass.frag`
+  (152-line GLSL 460 bevel-only Snell refraction, outer-bevel dispersion and Fresnel rim shader with
+  `#ifdef IMPELLER_TARGET_OPENGLES` Y-flip guard) is registered in `ui_kit/pubspec.yaml`
+  (`packages/ui_kit/shaders/gf_liquid_glass.frag`, no `--enable-flutter-gpu` flag) and compiles cleanly
+  via `impellerc --runtime-stage-metal --runtime-stage-vulkan --runtime-stage-gles --sksl --iplr`
+  (`33 KB` multi-stage IPLR bundle). `app.dart` initiates non-blocking preload via
+  `GfGlassShaderCache.ensurePreloading()`; surfaces render seamlessly on Tier B/C until `readyListenable`
+  fires, and fall back silently when `ImageFilter.isShaderFilterSupported` is false (Skia, tests,
+  HarmonyOS).
+- **Hoisted `BackdropGroup`, fixed sigma and Zero Glass-on-Glass**: `AppFoldableGlassScope` wraps root
+  floating chrome in a single hoisted `GfGlassGroup` (`BackdropGroup` + shared `BackdropKey`) so
+  sibling bars, thumb rails and composers share one backdrop capture per frame; modal overlays mount
+  `GfGlassGroup(isolated: true)` with non-blurring scrims (`12%` light / `38%` dark). Blur sigmas
+  (`18/22/12` light, `20/24/14` dark) remain strictly constant (never animated per frame),
+  `GfGlassSurfaceNestingGuard` suppresses nested `BackdropFilter`s, scrolling list/grid items never
+  mount `BackdropFilter`, `GfNavigationMorphSurface` avoids double `canvas.saveLayer`, dead pointer-move
+  repaints are removed from `GfGlassButton`, and `GfExternalGlassShadowPainter` paints ambient shadows
+  outside clip contours.
+- **Automatic thermal, power, OS and accessibility degradation (`Tier A / B / C`)**:
+  `FoldableLayoutMetrics` clamps to `Tier B` (grouped blur + 2D rim, zero shader) on iOS `< 26`,
+  Android `SDK < 34`, unfolded Android viewports `> 900,000 dp²`, `thermalState == fair` or user
+  `Glass Clarity = frosted`; and automatically downgrades to `Tier C` (zero `BackdropFilter`, zero
+  shader) on Low Power / Power Save mode, `thermalState` `serious`/`critical`, `Reduce Transparency`,
+  `Increase Contrast`, `highContrast`, Android `SDK < 29`, HarmonyOS (`ohos`), Web or `Glass Clarity = off`.
+- **Zero-Gradle-dependency Android APK budget preservation**: Android foldable hinge detection consumes
+  Flutter's built-in `MediaQuery.displayFeaturesOf(context)` and `MainActivity.kt` reads `PowerManager`
+  and `Settings.Global` directly with zero added Gradle or pub dependencies, keeping the arm64 release
+  APK within the `<= 3%` ceiling against `android_apk_size_baseline.json`.
 
 ## Measurement boundaries
 
@@ -63,10 +95,11 @@ is not attributed to a single package.
 Budget checker, test and baseline changes select an Android build. It is not a production APK,
 store-download or installed-size budget; distribution signing and configuration can change size.
 
-`Partial`: reproducible physical-device cold/warm startup distributions, frame-time percentiles,
-and production-equivalent size budgets have not been established. Simulator debug timings and
-a passing compile do not establish production performance. Capture profile/release timelines
-on target devices before assigning latency or frame-rate guarantees.
+`Partial`: reproducible physical-device cold/warm startup distributions, 120 Hz ProMotion frame-time
+percentiles (including Liquid Glass Tier A/B/C raster deltas on iPhone Duo, slab iPhones, Android
+foldables and HarmonyOS), and production-equivalent size budgets have not been established. Simulator
+debug timings and a passing compile do not establish production performance. Capture profile/release
+timelines on target devices before assigning latency or frame-rate guarantees.
 
 Run the relevant package tests and analyzer using the [testing guide](testing.md). Visual acceptance uses a simulator
 or device; automated regression tests cover behavior and layout without screenshot baselines.

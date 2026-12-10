@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded by [0136](0136-unified-liquid-glass-overlay-surfaces.md)
 Class: simplification
 
 ## Context and Problem Statement

@@ -6,31 +6,65 @@
 >
 > Owner: Platform maintainers
 >
-> Last verified: 2026-12-02
+> Last verified: 2026-12-11
 
-This standard applies the native reading direction in [0037](../decisions/0037-adaptive-mobile-reading-window.md)
-to the Flutter app. [Mobile experience](mobile-experience.md) records implemented behavior. Rules marked
-`Planned` below are acceptance requirements, not a claim that every screen already conforms.
+This standard applies the five-posture adaptive layout, unified Liquid Glass overlay and in-house
+Impeller optical design decisions in [0136](../decisions/0136-unified-liquid-glass-overlay-surfaces.md),
+[0137](../decisions/0137-five-posture-adaptive-duo-layout.md) and
+[0138](../decisions/0138-in-house-impeller-liquid-glass-engine.md) (extending
+[0037](../decisions/0037-adaptive-mobile-reading-window.md) and
+[0112](../decisions/0112-mobile-component-geometry-and-color-roles.md)) to the Flutter app.
+[Mobile experience](mobile-experience.md) records implemented behavior. Rules marked `Planned`
+below are acceptance requirements, not a claim that every screen already conforms.
 
 ## Mobile component roles
 
 `Current`: `ui_kit` owns a mobile geometry and emphasis layer in `gf_design.dart`, above the unchanged
-Web/mobile palette mirror. A 4dp spacing grid uses 16dp page gutters and 24dp between groups. Radius
-roles are 6/10/14/20/28dp, with capsules for buttons, chips, search and segmented choices. UI body text
-uses 16/24; the 12 named typography roles cover display titles through metadata. Rich reading retains
-its separate reading-size preference. Compact/regular/large controls paint at 32/40/48dp, fields use
-52dp, and interactive controls retain at least 44dp targets independently of their painted size.
+Web/mobile palette mirror (`apps/gooseforum/resource/src/styles/tokens.css` ↔
+`apps/mobile/packages/ui_kit/lib/src/theme/tokens.json`, gated by `check_token_mirror.mjs`). A 4dp
+spacing grid uses 16dp page gutters and 24dp between groups. Radius roles are 6/10/14/20/28dp, with
+continuous-curvature superellipses (`GfRadius.concentric(outer, inset)` / `gfConcentricRadius`, floor
+8dp) for nested floating controls and capsules for buttons, chips, search and segmented choices.
+`gfHairline` remains 2 physical pixels for content dividers, while `gfPhysicalHairline` provides a
+strict 1-physical-pixel rule for Liquid Glass Fresnel specular rims and split-pane hairlines. UI body
+text uses 16/24; the 12 named typography roles cover display titles through metadata. Rich reading
+retains its separate reading-size preference. Compact/regular/large controls paint at 32/40/48dp,
+fields use 52dp, and interactive controls retain at least 44dp targets independently of their painted
+size.
 
-`Current`: primary/secondary/placeholder/disabled text, neutral fill, grouped canvas, grouped card,
-raised surface, borderless tonal surfaces (`surfaceTonal`, `surfaceTonalStrong`), section divider
-band (`surfaceBand`), whisper `separator` hairlines and subtle rounded media rings (`mediaBorder`)
-are derived from the active palette. Light floating surfaces use subtle ambient elevations; dark
-surfaces stay shadowless and use brighter tonal fills and whisper separators. Semantic labels derive a foreground with at least 4.5:1
-contrast on supported neutral surfaces (including `surfaceTonal`); export cards retain their own theme-specific contrast rules.
-Destructive actions use the error role. `GfListSection` provides inset groups and whisper separators
-aligned via `iconRowIndent` so Settings dividers align to text labels rather than crossing leading icons;
-settings symbols share a 24dp icon column; custom avatars retain their intrinsic square dimensions. Source rationale is recorded in
+`Current`: `GfColors` extends `ThemeExtension<GfColors>` and is registered in `gfThemeData(...)`, so
+`GfTheme.colorsOf(context)` respects runtime site-theme overrides (`GfRuntimeTheme`) across all `Gf*`
+and glass controls. Primary/secondary/placeholder/disabled text, neutral fill, grouped canvas, grouped
+card, raised surface, borderless tonal surfaces (`surfaceTonal`, `surfaceTonalStrong`), section
+divider band (`surfaceBand`), whisper `separator` hairlines and subtle rounded media rings
+(`mediaBorder`) are derived from the active palette. Semantic labels derive a foreground with at least
+4.5:1 contrast on supported neutral surfaces (including `surfaceTonal`); export cards retain their own
+theme-specific contrast rules. Destructive actions use the error role. `GfListSection` provides inset
+groups and whisper separators aligned via `iconRowIndent` so Settings dividers align to text labels
+rather than crossing leading icons; settings symbols share a 24dp icon column; custom avatars retain
+their intrinsic square dimensions. Source rationale is recorded in
 [0112](../decisions/0112-mobile-component-geometry-and-color-roles.md).
+
+`Current`: mobile-only Liquid Glass optical tokens live in `GfGlassThemeExtension`
+(`gf_glass_theme_extension.dart`, accessed via `GfTheme.glassOf(context)`), keeping `tokens.json`
+strictly untouched. Liquid Glass is restricted to floating chrome and transient overlays (`< 12%` of
+viewport area); feed cards, reply threads, chat bubbles, Wiki prose and timetable cells stay 100%
+opaque. `GfGlassSurface` provides four variants — `regular` (standard chrome, bars, menus, sheets,
+composers), `clear` (media HUD orbs over photos, profile covers and maps with an integrated contrast
+scrim), `tinted` (brand-colored primary CTA such as compose `+`, send and confirm) and `bar`
+(full-width edge-anchored classic bar) — backed by `GfGlassGroup` (hoisted `BackdropGroup`),
+`GfGlassLens` (reusable interactive active-tab pill), `GfScrollEdgeBlur` (`soft` progressive fade for
+reading streams, `hard` crisp separation for structured timetables) and the in-house Impeller shader
+`gf_liquid_glass.frag`. External ambient shadows are painted outside clip boundaries
+(`GfExternalGlassShadowPainter`), OLED dark surfaces (`#070707` / `#101010`) use smoked lift
+(`#18181C`–`#202026`) plus 1-physical-pixel Fresnel specular rims, and `GfGlassSurfaceNestingGuard`
+enforces Zero Glass-on-Glass by suppressing redundant nested `BackdropFilter`s. Capability resolution
+follows a three-tier ladder (`Tier A` Impeller shader bevel refraction + grouped backdrop, `Tier B`
+grouped fixed-sigma blur + 2D Fresnel rim, `Tier C` zero-blur high-contrast surface) combined with
+user-selectable 4-mode `Glass Clarity` (`clear`, `balanced` default, `frosted`, `off`) and orthogonal
+accessibility controls (`usesOpticalBlur` vs `usesFluidMotion`). Automated `ui_kit` contrast tests
+assert `>= 4.5:1` text and `>= 3.0:1` icon contrast across variants, clarity modes, themes and site
+accents; see [0138](../decisions/0138-in-house-impeller-liquid-glass-engine.md).
 
 `Current`: the standalone `ui_kit/example` gallery previews real components and synthetic screens in
 both themes, without a forum account. It supplements production-page workflow checks; it does not
@@ -102,36 +136,53 @@ including side-pocket navigation. Window, safe-area and keyboard changes cancel 
 menu before a held pointer can select at its old coordinates. Layout follows the current window,
 as required by [Apple's Duo resizing guidance](https://developer.apple.com/iphone-duo/prepare/),
 rather than a device name or orientation.
-`Current`: pushed reading pages use a centered bounded column or topic workspace, including their headers;
-the page receives the actual column width and retains its state across window changes. Timetable,
-management, login and image-viewer pages retain their full viewport; login keeps its form bounded on a continuous background.
-The wide rail floats on the shared Dock glass surface and shows destination names
-beside their icons when space permits, otherwise below them, with wrapping labels and scrolling at enlarged text sizes.
-`Current`: when iOS reports a clear pocket in an existing side safe area, the glass navigation
-capsule uses that pocket with icon-only actions and accessible names. It aligns to the pocket's
-bottom and avoids system occlusions. Reading content extends beneath the translucent capsule;
-headers and fixed actions remain inside their safe areas, and trailing scroll space keeps the
-last content reachable above navigation. The right pocket is
-preferred; rotation can move it to the left. Unavailable or insufficient native geometry retains
-the ordinary safe-area navigation layout.
-When the software keyboard opens in a side-pocket workspace, the capsule hides while content
-keeps its width and navigation mode; it does not fall back to a left rail. Closing the keyboard
-restores navigation in the current clear pocket. The hidden capsule reserves no trailing space.
-`Current`: Home presents category navigation in a horizontal row above its topic feed, settings presents its directory
-beside the current section, and publishing presents editor and preview together when space permits.
-Home keeps a single centered reading column at wide widths; search and Hot remain in its header and
-sort tabs, as recorded in [0110](../decisions/0110-single-column-home-reading.md). Topic details pair the original
-post on the left with comments on the right when space permits, using a quiet separator and independently
-scrolling panes. Topic navigation and discussion actions share the side-pocket glass capsule when
-available; the page then removes the duplicate header Back button and bottom action bar. Reply
-composition and the floor picker stay with comments; folding combines both into one reading flow
-while retaining the active reading offset and draft. See [0111](../decisions/0111-topic-content-and-comments-panes.md).
-Messages shows its conversation
-directory beside the selected chat; course and Wiki workspaces keep their selectors beside their content.
-Drafts keeps its filters and search beside the retained draft list; content management keeps topic/reply
-selection beside its retained results. Site information keeps its directory beside the selected document.
-The single-pane fallback keeps selected content and input mounted; enlarged text increases the
-space needed for two panes.
+`Current`: `FoldableLayoutMetrics` (`foldable_layout_metrics.dart`, distributed via
+`FoldableLayoutScope` inside `AppFoldableGlassScope`) classifies every container into five canonical
+postures (`GfWindowClass`) from local `LayoutBuilder` dimensions, clamped text scale
+(`textScale.clamp(1.0, 1.4)`), safe areas and native geometry signals (`yourtj/window_reserved_regions`
+`.occlusion`/`.division`/`verticalBarEdge`/size classes on iOS 27.1+ and `MediaQuery.displayFeatures`
+on Android): `compactSlab`, `duoCover` (`466×678` cover / 50/50 split halves, auto-compact `52dp`
+dock), `duoInnerPortrait` (tall portrait with dynamic top-right radial HUD clearance),
+`duoInnerLandscape` (asymmetric 3-zone split + `GfSideThumbRail` vertical `56dp` glass capsule in an
+`88dp` corridor with vertical `GfGlassLens` scrubbing and `trailing`/`leading` edge mirroring), and
+`largeTablet` (`width >= 1100 && textScale <= 1.4`, persistent `220dp` left glass sidebar). Layout
+follows container geometry, as required by
+[Apple's Duo resizing guidance](https://developer.apple.com/iphone-duo/prepare/), rather than device
+names or `userInterfaceIdiom == .pad`. See
+[0137](../decisions/0137-five-posture-adaptive-duo-layout.md).
+
+`Current`: pushed reading pages use `ReadingPageWindow` (omitting vertical borders when no gutter
+exists and deferring to `GfAdaptiveSplitPaneScope` inside split panes) or full-bleed multi-pane
+workspaces; the page receives its actual pane width and retains scroll and draft state across window
+changes. Image viewer, management and login retain full-viewport canvases, with login centering its
+`<= 460dp` auth card beside a collapsible Duo brand pane. `GfAppBar` defaults to
+`GfAppBarStyle.floatingGlass` (transparent chrome over progressive `GfScrollEdgeBlur.soft`, circular
+glass back/action orbs and automatic `radialHudTopRightInset` clearance) with `GfAppBarStyle.hardEdge`
+for structured grids such as the 7-day timetable.
+
+`Current`: during `isLandscapeKeyboardCrunch` (`viewInsets.bottom > 120` on `duoInnerLandscape`),
+`GfSideThumbRail` dims (`opacity: 0.36`) and applies `IgnorePointer` without altering split column
+widths or falling back to a left rail, while `GfFloatingComposer` and `GfChatInput` compact inside
+the detail pane to preserve readable context above the floating keyboard. Closing the keyboard restores
+interactive rail navigation without resetting drafts or selection.
+
+`Current`: `GfAdaptiveSplitView` arranges unfolded `duoInnerLandscape` and `largeTablet` workspaces
+into asymmetric master-detail splits (`base100` vs `canvasGrouped` luminance separation + 1-physical-px
+`gfPhysicalHairline`, automatically nudged clear of active vertical hinges via `GfSplitGeometry.resolve`):
+Home and Category feeds (`GfSplitPreset.forum`, `35.5% / 55.0% / 9.5%`) pair the single active feed
+with an embedded live `TopicPage` detail (falling back cleanly to a single centered `720dp` column on
+compact, portrait and `> 1.4×` enlarged-text windows without double gutters or a competing second Hot
+list); Messages and Notifications (`GfSplitPreset.chat`, `35.5% / 55.0% / 9.5%`) pair list and live
+chat/preview; Schedule PK (`GfSplitPreset.schedule`, `56.0% / 34.5% / 9.5%`) pairs the 7-day
+`ScheduleTimeGrid` with the candidate/conflict inspector; Wiki (`GfSplitPreset.wiki`,
+`28.0% / 62.5% / 9.5%`) pairs collapsible TOC/namespaces with `680pt` prose; Search
+(`GfSplitPreset.search`, `32.0% / 58.5% / 9.5%`) pairs filters/results with live preview; Publish
+(`GfSplitPreset.publish`, `46.0% / 44.5% / 9.5%`) pairs editor and full-height preview; Campus
+(`24%`), Settings (`33%`), Profile (`35.5%`), Courses (`35.5%`) and Decorations (`38%`) use matching
+master-detail panes. Topic details retain their independent post-and-comments split (`>= 840` scaled
+width, `42%` capped at `420dp`) with unified glass `TopicSideActions` and scroll-offset mapping across
+folding; see [0111](../decisions/0111-topic-content-and-comments-panes.md). Multi-scene iOS support
+remains `Planned` (`UIApplicationSupportsMultipleScenes = false`).
 
 Resizing, rotating or opening the keyboard must not recreate a draft, reset the selected tab, navigate
 away or lose scroll position. No product operation depends solely on hover. Keyboard users can reach
@@ -182,13 +233,19 @@ Focusing an editor is not an edit. Keyboard layouts prioritize the active writin
 introductory guidance, retain focus, and keep the primary action reachable. Implemented behavior
 lives in [mobile experience](mobile-experience.md#publishing).
 
-`Current`: profile and password editing use pages and preserve input on failed saves. Shared short
-choice sheets use a drag handle, 28-pixel top corners, one safe-area boundary and a 640-pixel width
-limit. Menus, choices and confirmations use Material presentation on every platform; see
-[0100](../decisions/0100-material-interaction-surfaces-on-ios.md).
+`Current`: profile and password editing use pages and preserve input on failed saves. Transient
+overlays across every platform use the unified Liquid Glass overlay family (`GfBottomSheet`,
+`GfActionSheet`, `GfContextMenu`, `GfPopoverMenu`, `GfMenuSurface`, `GfAlertDialog`, `GfModal`,
+`GfToast` and `GfFloatingStatusPill`) backed by `GfGlassGroup(isolated: true)`,
+`GfGlassSurface.regular`, lightweight non-blurring barrier scrims (`12%` light / `38%` dark) and
+`GfOverlayAnchorGeometry` 4-quadrant and hinge-safe positioning (keeping menus and modals clear of
+active `.division` / `FoldingFeature` creases, top-right radial HUDs and `466×678` cover keyboards).
+All overlays automatically follow the user's 4-mode `Glass Clarity` setting and system accessibility
+fallbacks, while Material form primitives (dropdowns, radio rows, switches, sliders) remain intact;
+see [0136](../decisions/0136-unified-liquid-glass-overlay-surfaces.md).
 `Partial`: legacy forms still use bounded scrollable sheets; profile, password and course
 review editing confirm discarding changed input.
-Transient feedback uses the existing shared banner; field-specific errors stay beside the field.
+Transient feedback uses `GfToast` floating glass capsules; field-specific errors stay beside the field.
 Retry belongs beside the failed operation. A success banner must not precede server acknowledgement
 or a confirmed local write.
 
@@ -290,15 +347,21 @@ fallbacks follow the
 [shell navigation entry](mobile-experience.md#navigation-and-reading). The root
 header keeps a one-physical-pixel whisper `separator` hairline instead of a logical-pixel rule; the floating
 dock separates from content by subtle ambient elevation and a single one-physical-pixel `separator` edge.
-The floating dock and wide rail share the same flat frosted translucent surface over a blurred backdrop
-on iOS and Android (without bevel specular rims), while high-contrast mode, reduced motion and
-accessible-navigation mode use the opaque theme surface. The compose action uses a solid matte primary
-circle (keeping ≥3:1 glyph contrast on any content without glossy bevel rings), while its expanded menu
-items use flat frosted dock-tinted capsules over a frosted, lightly dimmed page ([0120](../decisions/0120-glass-compose-action.md)),
-and the close button sits directly over the action while its plus turns into the close mark; the same
-accessibility fallbacks give an opaque surface that tints on press. This does not claim adoption of a native iOS Liquid Glass API. Selecting a destination
-springs a lens between destinations, and reduced motion settles it at once; the rail keeps ordinary
-button activation and its selected icon and label. Selected ratings use a filled counterpart. Brand marks and functional radio and
+The floating dock (`GfFloatingTabDock`), side thumb rail (`GfSideThumbRail`), extended tablet sidebar,
+search pills (`GfGlassSearchPill`), segmented controls (`GfGlassSegmentedControl`) and floating
+composers (`GfFloatingComposer` / `GfChatInput`) share the unified `GfGlassSurface` + `GfGlassGroup`
+Liquid Glass pipeline (`gf_liquid_glass.frag` bevel refraction on `Tier A`, grouped blur + 1-physical-px
+Fresnel rim on `Tier B`, zero-blur high-contrast surface on `Tier C`, without adopting a native UIKit
+PlatformView glass bridge; see [0138](../decisions/0138-in-house-impeller-liquid-glass-engine.md)).
+`usesOpticalBlur` and `usesFluidMotion` are orthogonal: `Reduce Transparency`, `Increase Contrast`,
+high-contrast mode, Low Power mode and serious/critical thermal states force opaque `Tier C` surfaces
+with structural borders, `Accessible Navigation` raises `clear`/`balanced` clarity to `frosted`, while
+`Reduce Motion` replaces spring overshoot and lens travel with instant or `150–180 ms` fade transitions
+without stripping static blur unless transparency is also reduced. The root compose action uses a
+`tinted` `GfGlassButton` / `GfGlassPillButton` (`>= 4.5:1` / `>= 3.0:1` contrast) whose menu items
+bloom as `regular` glass capsules over a non-blurring dimmed scrim, with the close button transforming
+in place over the trigger. Selecting or scrubbing a destination moves `GfGlassLens` horizontally on the
+dock or vertically on `GfSideThumbRail` with `HapticFeedback.selectionClick()`. Selected ratings use a filled counterpart. Brand marks and functional radio and
 strikethrough glyphs retain their source artwork, as recorded in the
 [UI Kit asset inventory](../../apps/mobile/packages/ui_kit/assets/README.md).
 Pinned topic markers use `thumbtack` Filled in the theme's red at 16 pixels on both list rows

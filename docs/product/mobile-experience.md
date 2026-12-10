@@ -6,12 +6,17 @@
 >
 > Owner: Platform maintainers
 >
-> Last verified: 2026-12-02
+> Last verified: 2026-12-11
 
 The Flutter app combines the forum, course catalog, scheduler and Wiki. Ordinary browsing and
 writing use native pages. Management uses the same first-party workspaces and permission checks as
-Web inside an authenticated in-app browser. The navigation and management boundary are recorded in
-[0012](../decisions/0012-unified-mobile-reading-navigation.md).
+Web inside an authenticated in-app browser. The five-posture adaptive layout, unified Liquid Glass
+overlays and in-house Impeller optical engine are recorded in
+[0136](../decisions/0136-unified-liquid-glass-overlay-surfaces.md),
+[0137](../decisions/0137-five-posture-adaptive-duo-layout.md) and
+[0138](../decisions/0138-in-house-impeller-liquid-glass-engine.md) (building on
+[0012](../decisions/0012-unified-mobile-reading-navigation.md) and
+[0037](../decisions/0037-adaptive-mobile-reading-window.md)).
 
 The released app is available from the [YourTJ download page](https://yourtj.de/#download):
 iPhone/iPad through the App Store and Android through public APK downloads. See
@@ -66,76 +71,78 @@ glyph for the `recent` fallback. Like Web, the app labels every reason the serve
 You topic goes without one; feeds without a server reason stay unstamped.
 
 
-`Current`: ordinary root layout consumes the independent left and right safe areas once, then uses the
-remaining window width. Without a usable side pocket, below 600 logical pixels it retains bottom
-destinations; at 600 and above it uses a persistent, scrollable navigation rail. At 1100 pixels and above with text scale no greater than 1.4, its 220-pixel
-sidebar places destination icons and names in the same row. Smaller windows or larger text use
-an 88–176-pixel rail (including 8-pixel outer margins on each side) according to localized label width and system text size. Campus and Messages can use 1120 pixels for their workspaces; Home and notifications retain a readable column up to
-720 pixels wide. The rail is anchored to the same workspace edge across destinations; narrower
-content starts beside it, so switching pages does not move navigation. Wide layouts reclaim the bottom-navigation inset, keep
-compose actions inside the content column and anchor their menu to that column. Resizing preserves
-the retained branch navigator, inputs and reading position; opening a keyboard does not change the
-width breakpoint.
+`Current`: root layout consumes safe areas once and classifies every container through
+`FoldableLayoutMetrics` (`FoldableLayoutScope` inside `AppFoldableGlassScope`) into five canonical
+postures (`GfWindowClass`, driven by `LayoutBuilder` constraints, clamped text scale
+`textScale.clamp(1.0, 1.4)` and native geometry signals rather than device-name checks or
+`userInterfaceIdiom == .pad`; see [0137](../decisions/0137-five-posture-adaptive-duo-layout.md)):
+- `CompactSlab` (`width < 430`, or `width < 580 && height >= 760`): single-column stack with a `56dp`
+  floating Liquid Glass bottom dock (`GfFloatingTabDock`) or classic bar, plus progressive
+  `GfScrollEdgeBlur.soft` under transparent `GfAppBar(style: GfAppBarStyle.floatingGlass)` chrome.
+- `DuoCover` (`430 <= width < 580 && height < 760`, covering the `466×678 pt` 5.4" iPhone Duo cover
+  display and `~470×669 pt` 50/50 Split View halves): compact single-column layout with an
+  auto-compact `52dp` `GfFloatingTabDock` (or mini edge rail when an iOS 27.1 side pocket is active,
+  mirroring to the leading edge in the left half of Split View).
+- `DuoInnerPortrait` (`580 <= width < 820`, e.g. `669×951 pt` Duo unfolded portrait): floating bottom
+  glass dock using the tall portrait height, bounded single-column reading (`<= 720dp`) and automatic
+  top-right radial HUD clearance (`radialHudTopRightInset`, `150dp` fallback on Duo phone portrait) so
+  trailing header actions never collide with the horizontal status HUD.
+- `DuoInnerLandscape` (`820 <= width < 1100`, or `width >= 1100 && textScale > 1.4`, e.g.
+  `951×669 pt` Duo unfolded landscape and unfolded Android foldables): asymmetric 3-zone master-detail
+  split (`GfAdaptiveSplitView`) paired with the vertical `56dp` floating Liquid Glass thumb rail
+  (`GfSideThumbRail`) inside an `88dp` (`9.5%`) trailing corridor (`12dp` outer edge buffer, vertical
+  `GfGlassLens` drag/scrub, haptics, detached top/compose orbs and side-anchored `GfDockMenu`).
+- `LargeTablet` (`width >= 1100 && textScale <= 1.4`): persistent `220dp` left extended glass sidebar
+  (`ReadingNavigationRail` with icons and labels) paired with wide multi-pane workspaces.
 
-`Current`: the rail floats in a rounded glass surface with the same tint, blur, highlight and
-outer-only shadow as the compact Dock. Its height follows the destinations up to the available
-safe height; short windows scroll inside the surface. High contrast, reduced motion and accessible
-navigation use an opaque raised surface. The rail shares destination icons and unread state with the bottom bar and displays each
-localized destination name beside or below its icon in the ordinary width-based layout. Labels wrap and the rail scrolls when large system text
-or a short window needs more space. Each action
-exposes its name, selected state and activation in one semantic node. Persistent navigation is
-ordered after the active route in the accessibility tree so iOS does not hide it behind that route.
-On a hardware keyboard, ⌘1–4 select the four shell destinations and ⌘F opens search. These commands
-are inactive while a dialog, drawer or pushed page covers the shell; text editing keeps its platform
-shortcuts. The navigation and keyboard patterns draw on [X for iOS](https://help.x.com/en/using-x/x-ios-app).
+`Current`: on iOS 27.1+, `YourTJReservedRegionsBridge` (`yourtj/window_reserved_regions`) publishes
+passive `.occlusion`, `statusBarFrame`, `.division` (`divisionRects` for Book/Tabletop half-folded
+hinges), `verticalBarEdge` (`leading`/`trailing`/`unspecified`), size classes and idiom; Android
+consumes Flutter's built-in `MediaQuery.displayFeaturesOf(context)` with zero added Gradle
+dependencies, and HarmonyOS degrades cleanly to no-op defaults. `GfSideThumbRail` automatically
+mirrors to the leading edge when `verticalBarEdge == leading` (left half of 50/50 Split View) or when
+the user selects `Leading` under Settings › Appearance › Liquid Glass & Layout (`auto` default /
+`trailing` / `leading`). During landscape keyboard crunch (`viewInsets.bottom > 120` on
+`duoInnerLandscape`), `GfSideThumbRail` dims (`opacity: 0.36`) and becomes non-interactive
+(`IgnorePointer`) without changing split column widths, while `GfFloatingComposer` and `GfChatInput`
+compact (`maxLines: 2`) inside the detail pane so conversation and reply context stays readable above
+the full-width floating keyboard. On a hardware keyboard, `⌘1–4` select the four shell destinations
+and `⌘F` opens search while no dialog, drawer or pushed page covers the shell.
 
-`Current`: on iOS 27.1, a clear pocket in the existing right safe-area strip takes priority over
-width-based navigation. A 56-pixel glass capsule with four icon actions sits at the bottom of that
-pocket; reading content extends to the window edge beneath the translucent, blurred capsule,
-and no bottom Dock is overlaid. Headers, search, compose and chat input keep their horizontal
-safe areas. Scrollable root content, including the conversation timeline, has enough trailing space
-to bring its last item fully above the capsule without lifting the chat input. Split-pane headers
-consume only the safe area on their own outside edge. The pocket must
-provide at least 72 pixels of width and 224 pixels of height, including margins and 48-pixel touch
-targets. Tooltips, accessible names, selected states and unread announcements remain available.
-UIKit's active occlusion regions and the scene's status-bar frame keep navigation clear of the
-camera and system controls. Rotation can move the pocket to the left; navigation follows it.
-Missing, stale or insufficient geometry falls back to the ordinary safe-area layout. Keyboard
-insets reduce the available pocket height. Placement uses the current window's geometry, not a
-device-name check or fixed camera coordinates.
-
-`Partial`: iPhone Duo retains reading state across asymmetric safe areas and Split View-sized
-windows. The App and Widget Extension require iOS 15 or later. Native Duo full-screen presentation
-and side-pocket navigation require building with Xcode 27.1 / the iOS 27.1 SDK. On the Duo simulator,
-the production shell with demo content preserves input, scroll position and branch navigation
-through open, rotated and closed windows in both themes; content scrolls under the glass and the
-side rail avoids reported system occlusions.
-Physical-device behavior, keyboard and VoiceOver acceptance on Duo remain unverified.
-The layout model follows [Apple's Duo guidance](https://developer.apple.com/videos/play/tech-talks/111461/),
+`Partial`: automated widget tests verify all five postures, asymmetric splits, hinge nudging,
+fold/unfold scroll and draft continuity, radial HUD clearance and landscape keyboard crunch, and
+Xcode 27.2 SDK Swift compilation succeeds for both iOS 27.1+ and legacy fallback branches. The App and
+Widget Extension require iOS 15 or later ([0109](../decisions/0109-ios-15-floor-for-duo.md)). Physical
+iPhone Duo hardware acceptance — including real-device fold/unfold feel, floating keyboard crunch,
+Side Touch ID biometric prompt alignment, VoiceOver traversal and 120 Hz frame-time profiling —
+remains runtime device verification. Native mobile Campus Map (`/campus/map`, separate from Web
+`/map`) and iOS multi-scene support (`UIApplicationSupportsMultipleScenes` remains `false` in
+`Info.plist`) remain `Planned`. The layout model follows
+[Apple's Duo guidance](https://developer.apple.com/videos/play/tech-talks/111461/),
 [reserved-region guidance](https://developer.apple.com/videos/play/tech-talks/111463/)
-and [Flutter's window-based layout guidance](https://docs.flutter.dev/ui/adaptive-responsive/large-screens),
-consulted 2026-10-26. Generic size/inset tests do not substitute for device acceptance.
+and [Flutter's window-based layout guidance](https://docs.flutter.dev/ui/adaptive-responsive/large-screens).
 
-`Current`: pushed account and information pages keep their complete header and content in a
-centered column up to 720 logical pixels wide. Course, Wiki, search, settings, publishing, chat, drafts, content management and
-Campus Explore can use 1120 pixels; the scheduler, authenticated management and image viewer use the full viewport.
-Login fills the viewport with one continuous surface while its form stays within 520 pixels.
-Imperative account, message and sticker-library routes share the reading window. Horizontal safe
-areas are consumed once and each bounded page receives its actual column width. Resizing leaves the
-route, input and scroll state mounted; the compact route continues to use the iOS edge-swipe transition.
+`Current`: pushed account, campus-settings (`CampusSettingsPage`), passkey-settings and information
+pages keep their complete header and content inside `ReadingPageWindow(maxContentWidth: 720)` (which
+omits vertical borders when no gutter exists and defers to `GfAdaptiveSplitPaneScope` inside split
+panes). Home, Category, Course, Wiki, Search, Settings, Publishing, Notifications, Messages, Profile
+(`/profile` and `/u/:userId`), Drafts and Content Management can use up to `1120` logical pixels (or
+full-bleed split canvases on `DuoInnerLandscape` / `LargeTablet`); the scheduler, authenticated
+management and image viewer use the full viewport. Login fills the viewport with a centered `<= 460dp`
+auth card (`login-auth-card`) beside a collapsible Duo brand pane that hides when the keyboard rises,
+and Passkey settings use inclusive Side Touch ID, Face ID and passcode guidance. Resizing leaves the
+route, input and scroll state mounted; compact pushed routes keep the iOS edge-swipe transition.
 
-`Current`: topic details use a workspace up to 1120 logical pixels wide. With at least 840 pixels
-available at the default text size, the original post occupies the left pane and its comments occupy
-the right pane (42% of the workspace, capped at 420 pixels). Each pane scrolls independently;
-reply composition and the floor picker stay in the comments pane. Where iOS reports a usable side
-pocket, a glass action capsule contains Back, the floor-picker entry, Like, Bookmark, Watch and Reply.
-The header's Back button and bottom action bar are omitted in that layout. Actions keep 48-pixel
-targets, accessible names and toggle states; the capsule scrolls within a short pocket. Unavailable,
-stale or keyboard-covered geometry restores the header and bottom controls without replacing the
-draft. The same pocket placement works in expanded and folded windows. Narrow windows combine the post
-and comments into one reading column up to 720 pixels. Enlarged text raises the split threshold.
-Folding retains the active pane's relative reading offset and unsent reply draft; unfolding maps that
-position back into the appropriate pane. See [0111](../decisions/0111-topic-content-and-comments-panes.md).
+`Current`: standalone topic details (`/p/:postId`) retain a workspace up to `1120` logical pixels
+wide. With at least `840` pixels available at the default text size, the original post occupies the
+left pane and comments occupy the right pane (`42%`, capped at `420` pixels). Each pane scrolls
+independently; reply composition and the floor picker stay in the comments pane. In Duo side-pocket
+mode, `TopicSideActions` groups a detached circular `GfGlassIconButton.regular` back orb, a unified
+`GfGlassSurface.regular` floor/like/bookmark/watch capsule and a detached `GfGlassIconButton.tinted`
+quick-reply orb (Zero Glass-on-Glass), paired with a baseline-aligned `GfFloatingComposer` and
+long-press `showGfContextMenu` actions. Folding combines both panes into one reading column up to
+`720` pixels while mapping relative scroll offsets and preserving the unsent reply draft; see
+[0111](../decisions/0111-topic-content-and-comments-panes.md).
 
 `Current`: when a notification or floor deep link opens a reply window that omits floor 1, the App
 loads the first post through the existing post-window API and includes it in the topic header. The
@@ -143,20 +150,31 @@ reply window keeps its target floor and pagination cursors. If the first-post re
 reply window stays available and the header shows a localized load error instead of presenting the
 topic excerpt as the full post.
 
-`Current`: tablet workspaces organize navigation beside their content. Home keeps its category
-tabs in a horizontal row above one retained topic feed at every window width. Home centers its complete
-header and feed in a reading column up to 720 logical pixels wide, with a neutral canvas outside it.
-Search has one header entry; Hot remains a sort tab with the same loading, empty and retry behavior as
-other streams. Wider windows do not prefetch or display a second topic list. Centering consumes the
-part of each horizontal safe area covered by its outer gutter; controls receive only the remaining inset.
-Folding, rotating and resizing retain the active stream and reading position.
-Settings places its directory beside the
-selected section, so changing sections updates the detail without a full-screen route transition.
-Enlarged text raises the required width, restoring a single pane when labels or content need more
-space. Messages keeps the conversation directory beside the selected chat, courses keep their filters or
-offering selector beside content, and Wiki keeps namespaces or its table of contents beside reading.
-Publishing uses its existing editor and preview workspace. These layouts follow available
-window space rather than device names; see [0095](../decisions/0095-adaptive-ios-interaction-surfaces.md).
+`Current`: on `DuoInnerLandscape` and `LargeTablet`, workspaces use `GfAdaptiveSplitView` asymmetric
+master-detail splits (`base100` vs `canvasGrouped` separation + `gfPhysicalHairline`, automatically
+nudged clear of active vertical hinges):
+- Home and Category (`GfSplitPreset.forum`, `35.5% / 55.0% / 9.5%`) pair the single active feed (with
+  collapsible `GfFloatingStatusPill` pinned strip and selected-row highlight) beside an embedded live
+  `TopicPage` reader (with an expand-to-full-screen control and zero duplicate Hot feed fetch). On
+  compact, portrait and enlarged-text (`> 1.4×`) windows, Home centers cleanly at `720dp` without
+  double gutters while keeping the same `ScrollPosition` instance across fold/unfold transitions.
+- Messages (`GfSplitPreset.chat`, `35.5% / 55.0% / 9.5%`) pairs the conversation directory beside the
+  active chat with `GlobalKey` element reparenting across resize, long-press `GfContextMenu` grid
+  actions, `GfFloatingStatusPill` unread/return pills and landscape keyboard-crunch compaction.
+  Notifications (`GfSplitPreset.chat`) pairs the categorized list beside a live detail preview pane.
+- Schedule PK (`GfSplitPreset.schedule`, `56.0% / 34.5% / 9.5%`) pairs the 7-day `ScheduleTimeGrid`
+  (with sticky weekday header under `GfScrollEdgeBlur.hard`) beside the candidate/conflict inspector,
+  degraded to a compact sheet and status bar on narrow postures.
+- Courses (`GfSplitPreset.forum`), Wiki (`GfSplitPreset.wiki`, `28.0% / 62.5% / 9.5%` with collapsible
+  TOC sidebar, `680pt` reader measure, floating glass action bar with `GfPopoverMenu` TOC and
+  `GfHorizontalScrollGestureGuard` for tables/code), Search (`GfSplitPreset.search`,
+  `32.0% / 58.5% / 9.5%` with live preview), Publish (`GfSplitPreset.publish`, `46.0% / 44.5% / 9.5%`
+  full-height preview without the legacy `520dp` cap plus focus-mode toggle), Campus (`24%` directory
+  + content workspace with inline `CampusMessagePage` preview), Profile (`35.5%` identity showcase +
+  stream), Decorations (`38%` live try-on stage + grid) and Settings (`33%` directory + detail) keep
+  navigation beside content without losing selection or scroll state on resize. See
+  [0137](../decisions/0137-five-posture-adaptive-duo-layout.md) and
+  [0095](../decisions/0095-adaptive-ios-interaction-surfaces.md).
 
 
 - `Current`: Home offers a server-defined Following sort. It requires sign-in and shows only
@@ -270,23 +288,26 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   selected feed (`最新`, `关注`, `热门`, `流行`, or the available feed tabs) to
   the top using that feed's existing scroll controller. Other tabs retain their
   reading position; the action does not reload data or navigate.
+- `Current`: Settings › Appearance exposes both **Navigation style** (floating dock vs classic bar
+  with a live preview and morph transition) and **Liquid Glass & Layout** (`GlassAppearanceSection`):
+  - A live miniature Liquid Glass preview card with an animated rail-side indicator.
+  - 4-mode **Glass Clarity** (`Clear`, `Balanced` default, `Frosted`, `Off`, persisted via
+    `glassClarityProvider`), paired with an active hardware tier readout (`Tier A` / `Tier B` /
+    `Tier C`) and an automatic system override notice whenever Reduce Transparency, Increase Contrast,
+    Low Power mode, thermal throttling or Assistive Navigation clamps the effective rendering tier.
+  - 3-mode **Side rail edge** (`Auto` default following native `verticalBarEdge` with trailing
+    fallback, `Trailing` right, or `Leading` left-handed flip, persisted via
+    `railEdgeOverrideProvider`).
+  Both preferences apply immediately, survive restart and clear on local reset.
 - `Current`: Settings › Appearance › Navigation chooses how compact windows present the four
-  destinations: the floating dock (the default, described below) or a classic bar. A live preview of
-  the real navigation sits above the choice. The choice applies at once, survives restart and resets
-  with local data; wide windows keep the side rail either way. Changing style morphs one surface: the
-  dock's glass stretches out to the screen edges and settles into the bar, or gathers back into the
-  pill, while the destinations fade through so they never show twice; reduced motion switches at
-  once. The classic bar is the bar the dock replaced — full width, 56 pixels of icon-only
-  destinations running under the home indicator, each with a primary-soft selection pill that grows
-  sideways out of its glyph — now on frosted chrome: a thinner tint than the dock over the same
-  blurred, saturated backdrop, a faint top-down sheen and a lit line under a one-physical-pixel
-  hairline, in the manner of system tab bars. High contrast, reduced motion and accessible
-  navigation give the opaque canvas under the hairline. Pressing a destination dips its glyph and
-  lights a neutral platter behind it; there is no lens or drag scrub. Holding Campus, or
-  Notifications when signed in, keeps that platter lit while the same shortcut menu blooms from the bar's top edge
-  right above the destination, with the whole bar left clear of the scrim; slide-to-select,
-  keyboard, screen-reader and cancellation behaviour match the dock. Pages clear either style by
-  the same measured insets: the bar's content inset is its height, the bottom safe area and 8 pixels.
+  destinations: the floating dock (`GfFloatingTabDock`, `56dp` standard / `52dp` auto-compact on
+  `DuoCover`) or a classic bar (`GfGlassVariant.bar`). Changing style morphs one single-pass surface
+  without double `saveLayer`; reduced motion switches at once. High contrast and Reduce Transparency
+  give the opaque Tier C canvas under a hairline, while Reduce Motion disables spring morphs without
+  removing static blur unless transparency is also reduced. Holding Campus, or Notifications when
+  signed in, opens the same shortcut menu with slide-to-select, keyboard, screen-reader and
+  cancellation behaviour matching the dock. Pages clear either style by the same measured insets: the
+  bar's content inset is its height, the bottom safe area and 8 pixels.
 - `Current`: four persistent destinations — Home, Campus, Notifications and Messages — use an
   icon-only floating dock on compact windows: a 56-logical-pixel pill, centered within 20-pixel side
   margins and at most 330 pixels wide, so labels never add height or grow with text size. On iOS it
@@ -333,12 +354,16 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   slightly. Dragging along the dock lifts the lens into clear glass that magnifies its icon, ticks
   a selection haptic at each destination crossed, resists past either end and selects where it is
   released (a flick carries at most one destination further); releasing on the current destination
-  selects nothing, while tapping it still returns that page to the top. The dock uses a flat frosted
-  translucent surface over a blurred backdrop with a single one-physical-pixel `separator` edge on iOS
-  and Android;
-  high-contrast mode, reduced motion and accessible-navigation mode use the opaque raised surface,
-  and reduced motion settles the lens at once. This is a Flutter treatment built on the existing
-  theme and does not adopt a native iOS Liquid Glass API. Search is a pushed
+  selects nothing, while tapping it still returns that page to the top. The dock uses the unified
+  in-house Impeller Liquid Glass pipeline (`GfGlassSurface` + hoisted `GfGlassGroup`,
+  `gf_liquid_glass.frag` bevel refraction and 1-physical-pixel Fresnel specular rim on Tier A, grouped
+  blur + 2D Fresnel rim on Tier B, zero-blur high-contrast surface on Tier C; see
+  [0138](../decisions/0138-in-house-impeller-liquid-glass-engine.md)). `usesOpticalBlur` and
+  `usesFluidMotion` are decoupled: Reduce Transparency, Increase Contrast, Low Power mode and
+  serious/critical thermal states switch to the opaque Tier C surface, Accessible Navigation lifts
+  `clear`/`balanced` to `frosted`, and Reduce Motion settles the lens immediately without removing
+  static blur unless transparency is also reduced. This is an in-house Flutter Impeller pipeline and
+  does not bridge UIKit PlatformView glass. Search is a pushed
   page, reachable from Home. Campus links to the native course catalog, scheduler and Wiki;
   returning preserves the selected destination.
   About links to native friend links, sponsors, terms and privacy pages using the site’s published
@@ -472,11 +497,13 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   controls; the account drawer overlays the page and leaves their state unchanged.
   Reduced motion removes the transition; keyboard/modal interaction keeps controls visible.
   Editors and scheduler grids are pushed pages outside this behavior.
-- `Current`: Home, Campus and Notifications have a compose button that first expands three smaller
+- `Current`: Home has a `tinted` Liquid Glass compose button that expands three `regular` glass
   choices: moment, article and question. Their Lucide icons and purple, amber and emerald tints match
   Web. Choosing one opens the corresponding editor; tapping outside, the close button or system back
-  dismisses the menu. The menu respects reduced motion and scrolls on short screens.
-  Messages has a direct new-chat button. Topic pages keep reply and floor controls in the bottom dock.
+  dismisses the menu over a lightweight non-blurring scrim. Campus and Notifications omit the floating
+  compose button (`showComposeAction: false`); Messages provides a direct new-chat button (floating on
+  compact layouts and inside the master header in wide split mode). Topic pages keep reply and floor
+  controls in the bottom dock or Duo side-action corridor.
   Pull-to-refresh and
   reselecting the active root destination provide refresh and return-to-top without changing icons.
   Refreshable pages accept a short pull from the top on release, including empty lists; the gesture
@@ -857,29 +884,41 @@ thin continuous outline without a glow; field labels,
 errors, native selection, autofill, password managers and IME actions remain available. Multiline
 notes grow within their available space. Search uses a capsule and preserves focus on clear.
 
-`Current`: private messages use a separate circular attachment action, a filled 24-pixel rounded
-input with an inset sticker action, and a send icon. Reply entry starts at one line, grows up to
+`Current`: private messages and Duo topic replies use the 3-piece floating Liquid Glass composer
+(`GfFloatingComposer` / `GfChatInput`: detached circular attachment orb, full-pill glass input with
+inset sticker action, and circular send orb; compacting to `maxLines: 2` under Duo landscape keyboard
+crunch). Reply entry starts at one line, grows up to
 four lines, and keeps target context and a separate flat attachment/sticker toolbar. Publishing
-retains its open writing canvas; edit tools use the same outline symbols. Keyboard and sticker
-panels are mutually exclusive and preserve draft text and selection. Unsupported voice actions
+retains its open writing canvas with a floating Liquid Glass formatting toolbar; edit tools use the
+same outline symbols. Keyboard and sticker panels are mutually exclusive and preserve draft text and
+selection. Unsupported voice actions
 are not displayed. Chat bubbles use 20-pixel corners and are bounded by the conversation pane.
 
 `Current`: branch pages own software-keyboard avoidance; the retained navigation shell does not
 resize their window a second time. The compact dock and its chat-content clearance disappear while
-the keyboard is open, leaving the input and send action reachable. Empty-conversation guidance can
+the keyboard is open, leaving the input and send action reachable; in Duo landscape split mode,
+`GfSideThumbRail` dims (`opacity: 0.36`, `IgnorePointer`) without changing split column widths while
+the detail composer compacts above the keyboard. Empty-conversation guidance can
 scroll when keyboard, preview notice or window height leave little space. Folding and unfolding
 keep the same conversation input controller and unsent text.
 
-`Current`: primary and secondary buttons use pill shapes with state-specific colors and a separate
-48-pixel hit target. Icon actions retain at least 44 pixels, except the compact profile social links,
-whose touch areas are 24 pixels wide and 32 pixels high. Menus, segmented controls and choice
-labels grow with system text size; selected states expose semantics. Complex dialogs use one scrollable
-surface with 24-pixel corners, while inline alerts use a quiet 16-pixel surface. Avatars, loading,
-badges, dividers and selectors share the same semantic palette without third-party default skins.
+`Current`: primary and secondary buttons use pill shapes (`GfGlassPillButton` / `GfGlassIconButton`
+for floating chrome) with state-specific colors and a separate 48-pixel hit target. Icon actions
+retain at least 44 pixels, except the compact profile social links,
+whose touch areas are 24 pixels wide and 32 pixels high. Menus, segmented controls
+(`GfGlassSegmentedControl`) and choice labels grow with system text size; selected states expose
+semantics. Complex dialogs use one scrollable surface with 28-pixel superellipse corners, while
+inline alerts use a quiet 16-pixel surface. Avatars, loading, badges, dividers and selectors share
+the same semantic palette without third-party default skins.
 
-`Current`: short menus, attachment and language choices, dropdown fields, radio rows, switches,
-sliders and simple confirmations use Material presentation on every platform, including iOS and
-iPad; see [0100](../decisions/0100-material-interaction-surfaces-on-ios.md).
+`Current`: transient overlays across every platform — `GfBottomSheet`, `GfActionSheet`,
+`GfContextMenu` (4–5 column grid and list layouts, with non-duplicated screen-reader tile semantics),
+`GfPopoverMenu`, `GfMenuSurface`, `GfAlertDialog`, `GfModal` and `GfToast` — use the unified Liquid
+Glass overlay system with `GfOverlayAnchorGeometry` 4-quadrant and hinge-safe positioning, isolated
+`GfGlassGroup(isolated: true)` backdrops, lightweight non-blurring barrier scrims (`12%` light /
+`38%` dark) and automatic 4-mode `Glass Clarity` + accessibility fallback; Material form primitives
+(dropdown fields, radio rows, switches and sliders) remain unchanged. See
+[0136](../decisions/0136-unified-liquid-glass-overlay-surfaces.md).
 
 ## Publishing
 

@@ -6,7 +6,7 @@
 >
 > Owner: Platform maintainers
 >
-> Last verified: 2026-09-30
+> Last verified: 2026-12-11
 
 This specification defines `Planned` contracts and explicitly provisional `Decision needed` policies for the
 [mobile interaction standard](../product/mobile-design-system.md). Existing behavior is recorded in
@@ -32,6 +32,40 @@ Refresh is a new data revision, not a request to empty the view. Pagination is s
 stream, deduplicates stable item IDs and requires cursor/item progress. Query, sort and filter changes
 start a new generation. Mutation results cannot be overwritten by earlier reads. Optimistic like,
 bookmark and watch changes retain their own previous value and revision for conditional rollback.
+
+`Current`: adaptive window geometry and optical capability signals are owned by a single passive
+platform bridge (`GfNativePlatformBridge`, exposed via `nativePlatformBridgeProvider` in
+`apps/mobile/packages/forum_app/lib/src/theme/glass_preferences_provider.dart`) with silent no-op
+fallback on tests, Web, desktop and HarmonyOS:
+- **iOS (`SceneDelegate.swift`)**: `YourTJReservedRegionsBridge`
+  (`EventChannel("yourtj/window_reserved_regions")`, passive `UIUpdateLink` + `registerForTraitChanges`
+  under `#if compiler(>=6.4)` and `@available(iOS 27.1, *)`) emits `width`, `height`, `safeArea`,
+  `occlusions`, `divisionRects`, `verticalBarEdge`, `horizontalSizeClass`, `verticalSizeClass` and
+  `userInterfaceIdiom`; `YourTJOpticalEnvironmentBridge` (`EventChannel("yourtj/optical_environment")`,
+  iOS 15.0+ `NotificationCenter` observers) emits `reduceTransparency`, `reduceMotion`,
+  `increaseContrast`, `lowPowerMode`, `thermalState` and `iosMajorVersion`.
+- **Android (`MainActivity.kt`)**: `EventChannel("yourtj/android_foldable_optical")` emits
+  `powerSaveMode`, `thermalState` (API 29+), `animatorDurationScale` and `androidSdkInt`, while
+  folding hinges are read directly from Flutter's built-in `MediaQuery.displayFeaturesOf(context)`
+  with zero added Gradle dependencies.
+- **Root providers and preferences**: `nativeWindowSnapshotProvider` (`GfNativeWindowSnapshot?`) and
+  `opticalEnvironmentProvider` (`GfOpticalEnvironment`) combine with device-local persisted preferences
+  — `glassClarityProvider` (`SharedPreferences` key `glass_clarity`, default `GfGlassClarity.balanced`)
+  and `railEdgeOverrideProvider` (`SharedPreferences` key `duo_rail_edge_override`, default `null`/auto)
+  — inside `AppFoldableGlassScope` to distribute `FoldableLayoutMetrics` (`FoldableLayoutScope`) and
+  the root hoisted `GfGlassGroup`. Neither preference carries credentials or server account data; both
+  clear on local reset.
+- **Single-engine multi-scene boundary (`Planned`)**: `Info.plist` retains
+  `UIApplicationSupportsMultipleScenes = false` ([0137](../decisions/0137-five-posture-adaptive-duo-layout.md));
+  global navigator/overlay state, the foreground SSE connection and encrypted `user_work.sqlite`
+  transactions assume one active Flutter engine per process.
+
+`Current`: the course scheduler page (`apps/mobile/packages/forum_app/lib/src/pages/schedule/schedule_page.dart`)
+acts as a state and lifecycle coordinator delegating UI and export concerns to six sibling modules
+(`schedule_config_bar.dart`, `schedule_export_service.dart`, `schedule_grid_pane.dart`,
+`schedule_inspector_pane.dart`, `schedule_sheets.dart`, `schedule_side_actions.dart`, alongside
+`schedule_status_summary.dart` and `widgets/schedule_time_grid.dart`) while preserving single-transaction
+`schedule` domain persistence in `user_work.sqlite` and existing dirty-plan sync generation fencing.
 
 ## User work
 
