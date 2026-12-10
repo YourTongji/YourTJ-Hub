@@ -9,9 +9,9 @@ Future<void> showContentReport(
   BuildContext context, {
   required String targetType,
   required int targetId,
-}) => showDialog<void>(
-  context: context,
-  animationStyle: GfMotion.dialogStyle(context),
+}) => showGfAlertDialog<void>(
+  context,
+  barrierDismissible: true,
   builder: (_) => _ReportDialog(targetType: targetType, targetId: targetId),
 );
 
@@ -74,8 +74,7 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
     final stale = _epoch != ref.watch(offlineCacheEpochProvider);
     return PopScope(
       canPop: !_busy,
-      child: AlertDialog(
-        scrollable: true,
+      child: GfAlertDialog(
         title: GfText(
           widget.targetType == 'chat_message'
               ? l10n.messageReport
@@ -83,9 +82,12 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
         ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (widget.targetType == 'chat_message')
+            if (widget.targetType == 'chat_message') ...[
               GfText(l10n.messageReportPrivacy),
+              const SizedBox(height: 12),
+            ],
             GfDropdownButtonFormField<String>(
               initialValue: _reason,
               isExpanded: true,
@@ -100,6 +102,7 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
                   ? null
                   : (value) => setState(() => _reason = value!),
             ),
+            const SizedBox(height: 12),
             TextField(
               controller: _note,
               enabled: !_busy && !stale,

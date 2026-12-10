@@ -244,8 +244,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.widget<GfButton>(apply).onPressed, isNotNull);
         expect(tester.takeException(), isNull);
-        final control = tester.widget<GfSegmented<String>>(
-          find.byType(GfSegmented<String>),
+        final control = tester.widget<GfGlassSegmentedControl<String>>(
+          find.byType(GfGlassSegmentedControl<String>),
         );
         control.onSelected('nicknameStyle');
         await tester.pumpAndSettle();

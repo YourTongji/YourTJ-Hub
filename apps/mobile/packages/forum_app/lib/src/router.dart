@@ -544,23 +544,59 @@ class _GfShellState extends ConsumerState<GfShell> with WidgetsBindingObserver {
           },
           child: ReadingWindow(
             reservedRegions: ref.watch(windowReservedRegionsProvider).value,
+            enableDuoAdaptiveShell: true,
             navigationRailWidth: ReadingNavigationRail.widthFor(
               context,
               destinations,
             ),
             maxContentWidth:
-                // Feed, campus and chat carry wide workspaces; notifications
-                // stay a reading column. Keyed by destination, not branch order.
+                // All root shell tabs expand to 1120 on wide/Duo postures to
+                // support asymmetric Master-Detail splits (PRD §5.0 / §5.5).
                 switch (currentDestination) {
                   GfShellDestination.home ||
                   GfShellDestination.campus ||
+                  GfShellDestination.notifications ||
                   GfShellDestination.messages => 1120,
-                  GfShellDestination.notifications => 720,
                 },
             rail: ReadingNavigationRail(
               currentIndex: widget.navigationShell.currentIndex,
               onSelected: _selectDestination,
               items: destinations,
+              useGlassThumbRail: true,
+            ),
+            duoThumbRail: GfSideThumbRail(
+              currentIndex: widget.navigationShell.currentIndex,
+              onSelected: _selectDestination,
+              items: destinations,
+            ),
+            duoPortraitBottomNavigation: ReadingChromeSlide(
+              direction: 1,
+              child: Consumer(
+                builder: (context, ref, child) {
+                  final hidden = ref.watch(
+                    readingChromeProvider.select((chrome) => chrome.hidden),
+                  );
+                  return IgnorePointer(
+                    ignoring: hidden,
+                    child: ExcludeSemantics(excluding: hidden, child: child),
+                  );
+                },
+                child: Padding(
+                  padding: EdgeInsets.only(
+                    bottom: GfFloatingTabDock.bottomMarginFor(
+                      MediaQuery.paddingOf(context).bottom,
+                      homeIndicator:
+                          Theme.of(context).platform == TargetPlatform.iOS,
+                    ),
+                  ),
+                  child: GfFloatingTabDock(
+                    currentIndex: widget.navigationShell.currentIndex,
+                    onSelected: _selectDestination,
+                    showLabels: shellNavigationShowsLabels,
+                    items: destinations,
+                  ),
+                ),
+              ),
             ),
             bottomNavigation: ReadingChromeSlide(
               direction: 1,
@@ -574,11 +610,37 @@ class _GfShellState extends ConsumerState<GfShell> with WidgetsBindingObserver {
                     child: ExcludeSemantics(excluding: hidden, child: child),
                   );
                 },
-                child: GfBottomNavigation(
-                  currentIndex: widget.navigationShell.currentIndex,
-                  onSelected: _selectDestination,
-                  showLabels: shellNavigationShowsLabels,
-                  items: destinations,
+                child: Builder(
+                  builder: (context) {
+                    final metrics = FoldableLayoutMetrics.of(context);
+                    final navStyle = GfNavigationStyleScope.of(context);
+                    if (metrics.windowClass == GfWindowClass.duoCover &&
+                        navStyle == GfNavigationStyle.dock) {
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          bottom: GfFloatingTabDock.bottomMarginFor(
+                            MediaQuery.paddingOf(context).bottom,
+                            homeIndicator:
+                                Theme.of(context).platform ==
+                                TargetPlatform.iOS,
+                          ),
+                        ),
+                        child: GfFloatingTabDock(
+                          currentIndex: widget.navigationShell.currentIndex,
+                          onSelected: _selectDestination,
+                          showLabels: false,
+                          compact: true,
+                          items: destinations,
+                        ),
+                      );
+                    }
+                    return GfBottomNavigation(
+                      currentIndex: widget.navigationShell.currentIndex,
+                      onSelected: _selectDestination,
+                      showLabels: shellNavigationShowsLabels,
+                      items: destinations,
+                    );
+                  },
                 ),
               ),
             ),
@@ -746,6 +808,7 @@ final GoRouter appRouter = GoRouter(
     ),
     _readingPageRoute(
       path: '/u/:userId',
+      maxContentWidth: 1120,
       builder: (BuildContext context, GoRouterState state) =>
           ProfilePage(userId: int.parse(state.pathParameters['userId']!)),
     ),
@@ -805,6 +868,7 @@ final GoRouter appRouter = GoRouter(
     ),
     _readingPageRoute(
       path: '/profile',
+      maxContentWidth: 1120,
       builder: (_, state) => switch (state.uri.queryParameters['stream']) {
         'following' || 'followers' => ProfilePage.connections(
           initialStream: state.uri.queryParameters['stream']!,

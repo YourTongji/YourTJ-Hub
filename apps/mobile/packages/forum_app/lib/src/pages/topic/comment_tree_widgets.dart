@@ -44,6 +44,7 @@ class TreeRootCommentTile extends StatelessWidget {
     required this.onReport,
     required this.onPostPatched,
     required this.onChanged,
+    this.onLongPress,
   });
 
   final CommentThread thread;
@@ -56,6 +57,7 @@ class TreeRootCommentTile extends StatelessWidget {
   final VoidCallback onReport;
   final ValueChanged<PostPayload> onPostPatched;
   final Future<void> Function() onChanged;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -66,68 +68,72 @@ class TreeRootCommentTile extends StatelessWidget {
       text: timeAgo(post.createdAt, l10n: l10n),
     );
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(16, 14, 16, hasChildren ? 4 : 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          _TreeAuthorAvatar(post: post, size: 34),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                _TreeAuthorHeader(post: post, isOp: isOp, nameFontSize: 13),
-                if (thread.orphanReplyTarget != null) ...<Widget>[
-                  const SizedBox(height: 6),
-                  _OrphanReplyHint(target: thread.orphanReplyTarget!),
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onLongPress: onLongPress,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(16, 14, 16, hasChildren ? 4 : 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            _TreeAuthorAvatar(post: post, size: 34),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  _TreeAuthorHeader(post: post, isOp: isOp, nameFontSize: 13),
+                  if (thread.orphanReplyTarget != null) ...<Widget>[
+                    const SizedBox(height: 6),
+                    _OrphanReplyHint(target: thread.orphanReplyTarget!),
+                  ],
+                  const SizedBox(height: 4),
+                  if (post.isAuthorDeleted || post.isModeratorRemoved)
+                    GfText(
+                      l10n.topicRemoved,
+                      style: GfTheme.typographyOf(
+                        context,
+                      ).body.copyWith(color: colors.textSecondary),
+                    )
+                  else
+                    GfMarkdownView(
+                      key: ValueKey<String>('post-reply-tap-${post.id}'),
+                      data: post.content,
+                      mentions: post.mentions,
+                      selectable: true,
+                      bodyFontSize: 14.5,
+                      onTap: onReply,
+                    ),
+                  if (post.processStatus == 2) ...<Widget>[
+                    const SizedBox(height: 6),
+                    _TreePendingReviewBadge(
+                      key: Key('post-pending-review-${post.id}'),
+                      text: l10n.topicPendingReviewReply,
+                    ),
+                  ],
+                  const SizedBox(height: 2),
+                  if (!readOnly)
+                    PostActions(
+                      compact: true,
+                      leadingMeta: timeMeta,
+                      post: post,
+                      topicTitle: topicTitle,
+                      topicAvailable: topicAvailable,
+                      onChanged: onChanged,
+                      onPostPatched: onPostPatched,
+                      onReply: onReply,
+                      onReport: onReport,
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: timeMeta,
+                    ),
                 ],
-                const SizedBox(height: 4),
-                if (post.isAuthorDeleted || post.isModeratorRemoved)
-                  GfText(
-                    l10n.topicRemoved,
-                    style: GfTheme.typographyOf(
-                      context,
-                    ).body.copyWith(color: colors.textSecondary),
-                  )
-                else
-                  GfMarkdownView(
-                    key: ValueKey<String>('post-reply-tap-${post.id}'),
-                    data: post.content,
-                    mentions: post.mentions,
-                    selectable: true,
-                    bodyFontSize: 14.5,
-                    onTap: onReply,
-                  ),
-                if (post.processStatus == 2) ...<Widget>[
-                  const SizedBox(height: 6),
-                  _TreePendingReviewBadge(
-                    key: Key('post-pending-review-${post.id}'),
-                    text: l10n.topicPendingReviewReply,
-                  ),
-                ],
-                const SizedBox(height: 2),
-                if (!readOnly)
-                  PostActions(
-                    compact: true,
-                    leadingMeta: timeMeta,
-                    post: post,
-                    topicTitle: topicTitle,
-                    topicAvailable: topicAvailable,
-                    onChanged: onChanged,
-                    onPostPatched: onPostPatched,
-                    onReply: onReply,
-                    onReport: onReport,
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: timeMeta,
-                  ),
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -149,6 +155,7 @@ class TreeChildCommentTile extends StatelessWidget {
     required this.onReport,
     required this.onPostPatched,
     required this.onChanged,
+    this.onLongPress,
   });
 
   final CommentTreeChild child;
@@ -160,6 +167,7 @@ class TreeChildCommentTile extends StatelessWidget {
   final VoidCallback onReport;
   final ValueChanged<PostPayload> onPostPatched;
   final Future<void> Function() onChanged;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -174,68 +182,76 @@ class TreeChildCommentTile extends StatelessWidget {
       text: timeAgo(post.createdAt, l10n: l10n),
     );
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(kCommentTreeContentInset, 4, 16, 2),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.only(top: 1),
-            child: _TreeAuthorAvatar(post: post, size: 22),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                _TreeAuthorHeader(post: post, isOp: isOp, nameFontSize: 12.5),
-                const SizedBox(height: 3),
-                if (post.isAuthorDeleted || post.isModeratorRemoved)
-                  GfText(
-                    l10n.topicRemoved,
-                    style: GfTheme.typographyOf(
-                      context,
-                    ).body.copyWith(color: colors.textSecondary),
-                  )
-                else
-                  GfMarkdownView(
-                    key: ValueKey<String>('post-reply-tap-${post.id}'),
-                    data: post.content,
-                    mentions: post.mentions,
-                    selectable: true,
-                    bodyFontSize: 14,
-                    onTap: onReply,
-                    leadingSpan: leadingSpan,
-                  ),
-                if (post.processStatus == 2) ...<Widget>[
-                  const SizedBox(height: 6),
-                  _TreePendingReviewBadge(
-                    key: Key('post-pending-review-${post.id}'),
-                    text: l10n.topicPendingReviewReply,
-                  ),
-                ],
-                const SizedBox(height: 2),
-                if (!readOnly)
-                  PostActions(
-                    compact: true,
-                    leadingMeta: timeMeta,
-                    post: post,
-                    topicTitle: topicTitle,
-                    topicAvailable: topicAvailable,
-                    onChanged: onChanged,
-                    onPostPatched: onPostPatched,
-                    onReply: onReply,
-                    onReport: onReport,
-                  )
-                else
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: timeMeta,
-                  ),
-              ],
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onLongPress: onLongPress,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(kCommentTreeContentInset, 4, 16, 2),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: _TreeAuthorAvatar(post: post, size: 22),
             ),
-          ),
-        ],
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  _TreeAuthorHeader(
+                    post: post,
+                    isOp: isOp,
+                    nameFontSize: 12.5,
+                  ),
+                  const SizedBox(height: 3),
+                  if (post.isAuthorDeleted || post.isModeratorRemoved)
+                    GfText(
+                      l10n.topicRemoved,
+                      style: GfTheme.typographyOf(
+                        context,
+                      ).body.copyWith(color: colors.textSecondary),
+                    )
+                  else
+                    GfMarkdownView(
+                      key: ValueKey<String>('post-reply-tap-${post.id}'),
+                      data: post.content,
+                      mentions: post.mentions,
+                      selectable: true,
+                      bodyFontSize: 14,
+                      onTap: onReply,
+                      leadingSpan: leadingSpan,
+                    ),
+                  if (post.processStatus == 2) ...<Widget>[
+                    const SizedBox(height: 6),
+                    _TreePendingReviewBadge(
+                      key: Key('post-pending-review-${post.id}'),
+                      text: l10n.topicPendingReviewReply,
+                    ),
+                  ],
+                  const SizedBox(height: 2),
+                  if (!readOnly)
+                    PostActions(
+                      compact: true,
+                      leadingMeta: timeMeta,
+                      post: post,
+                      topicTitle: topicTitle,
+                      topicAvailable: topicAvailable,
+                      onChanged: onChanged,
+                      onPostPatched: onPostPatched,
+                      onReply: onReply,
+                      onReport: onReport,
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: timeMeta,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

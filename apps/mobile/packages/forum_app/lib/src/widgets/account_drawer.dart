@@ -427,12 +427,31 @@ class AccountDrawer extends ConsumerWidget {
       trailing: trailing,
       onTap: onTap ?? (path == null ? null : () => open(path)),
     );
+    final bool wideFloatingDrawer = MediaQuery.sizeOf(context).width >= 600;
+    final BorderRadius drawerRadius = wideFloatingDrawer
+        ? BorderRadius.circular(GfRadius.xl)
+        : const BorderRadiusDirectional.only(
+            topEnd: Radius.circular(GfRadius.xl),
+            bottomEnd: Radius.circular(GfRadius.xl),
+          ).resolve(Directionality.of(context));
     return Drawer(
       width: (MediaQuery.sizeOf(context).width * .84).clamp(0.0, 400.0),
-      backgroundColor: GfTheme.colorsOf(context).base100,
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
       shape: const RoundedRectangleBorder(),
-      child: SafeArea(
-        child: ListView(
+      child: Padding(
+        padding: wideFloatingDrawer
+            ? const EdgeInsets.all(GfSpace.md)
+            : EdgeInsets.zero,
+        child: GfGlassGroup(
+          isolated: true,
+          child: GfGlassSurface.regular(
+            shape: GfGlassShape.superellipse,
+            borderRadius: drawerRadius,
+            useSheetBlur: true,
+            child: SafeArea(
+              child: ListView(
           padding: const EdgeInsets.symmetric(vertical: 12),
           children: [
             Padding(
@@ -570,6 +589,9 @@ class AccountDrawer extends ConsumerWidget {
               onTap: () => _showThemeModeSheet(context),
             ),
           ],
+        ),
+            ),
+          ),
         ),
       ),
     );

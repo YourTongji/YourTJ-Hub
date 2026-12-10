@@ -17,7 +17,10 @@ import '../../widgets/cache_snapshot_hint.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../format.dart';
+import '../../navigation/reading_window.dart';
 import '../../navigation/tab_scroll_registry.dart';
+import '../../theme/glass_preferences_provider.dart';
+import '../topic/topic_page.dart';
 import '../../server_messages.dart';
 import '../../widgets/status_views.dart';
 import '../../widgets/topic_list.dart';
@@ -117,7 +120,21 @@ class _HomePageState extends ConsumerState<HomePage>
   String? _swipeLoadingFeedKey;
   int _interactionRevision = 0;
   bool _firstCardFrameRecorded = false;
+  final GlobalKey _masterSurfaceKey = GlobalKey();
+  int? _selectedTopicId;
+  final Map<int, GlobalKey> _embeddedTopicKeys = <int, GlobalKey>{};
+  bool _pinnedExpanded = false;
   final _pendingInteractions = <(int, bool)>{};
+
+  GlobalKey _topicKeyFor(int topicId) {
+    _embeddedTopicKeys.removeWhere((id, _) => id != topicId);
+    return _embeddedTopicKeys.putIfAbsent(topicId, GlobalKey.new);
+  }
+
+  void _selectSplitTopic(TopicPayload topic) {
+    if (_selectedTopicId == topic.id) return;
+    setState(() => _selectedTopicId = topic.id);
+  }
   final _interactionOverrides = <(int, bool), _InteractionOverride>{};
   final _returnedTopicOverrides =
       <int, ({int revision, int epoch, TopicReturnState state})>{};
@@ -917,6 +934,8 @@ class _HomePageState extends ConsumerState<HomePage>
         _defaultRootSort = null;
         _dailyRanking = false;
         _categories = [];
+        _selectedTopicId = null;
+        _embeddedTopicKeys.clear();
         setState(() {});
       },
     );
@@ -924,6 +943,8 @@ class _HomePageState extends ConsumerState<HomePage>
       _pendingInteractions.clear();
       _interactionOverrides.clear();
       _returnedTopicOverrides.clear();
+      _selectedTopicId = null;
+      _embeddedTopicKeys.clear();
       for (final feed in _feeds.values) {
         feed.cancel();
       }
@@ -976,110 +997,224 @@ class _HomePageState extends ConsumerState<HomePage>
         _feeds[_swipeLoadingFeedKey]?.page.isLoading != true) {
       _swipeLoadingFeedKey = null;
     }
-    final surface = RootSurface(
-      swipeTabIndex: selectedSortIndex,
-      swipeTabCount: sortKeys.length,
-      onSwipeTabChanged: (index) =>
-          _switchSort(sortKeys[index], fromSwipe: true),
-      titleWidget: IconButton(
-        key: const ValueKey<String>('home-logo-scroll-to-top'),
-        onPressed: () => unawaited(_scrollToTopController.scrollToTop()),
-        tooltip: l10n.commonBackToTop,
-        padding: EdgeInsets.zero,
-        constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-        icon: RefreshingLogo(controller: _pullRefresh),
-      ),
-      headerStretch: _pullRefresh.stretch,
-      contentShift: _pullRefresh.contentShift,
-      actions: [
-        IconButton(
-          tooltip: l10n.commonSearch,
-          icon: const GfSymbol('search'),
-          onPressed: () => context.push('/search'),
-        ),
-      ],
-      toolbarHeight:
-          GfTabBar.heightFor(context) +
-          (categories.isEmpty ? 0 : _categoryRailHeight(context)),
-      toolbar: _HomeToolbar(
-        dailyRanking: _dailyRanking,
-        props: toolbarProps,
-        categories: categories,
-        activeCategory: _category,
-        onCategorySelected: _switchCategory,
-        selected: selectedSort,
-        feedMode: _feedMode,
-        onSelected: _switchSort,
-        onFeedModeSelected: _setFeedMode,
-      ),
-      statusBarScrollToTopController: _activeFeed.scrollToTop,
-      body: (top, bottom) => GfScrollToTop(
-        key: _activeFeed.scrollKey,
-        semanticLabel: l10n.commonBackToTop,
-        controller: _activeFeed.scrollToTop,
-        showButton: false,
-        builder: (_, controller) =>
-            _buildFeed(_activeFeed, controller, top, bottom),
-      ),
-      swipePageKey: (index) => _key(sortKeys[index], _category),
-      swipePageBuilder: (index, top, bottom) {
-        if (index < 0 || index >= sortKeys.length) {
-          return const LogoMotionLoader();
-        }
-        final sort = sortKeys[index];
-        final feed = _sort.isEmpty && sort == selectedSort
-            ? _activeFeed
-            : _feeds[_key(sort, _category)];
-        if (feed == null) return const LogoMotionLoader(showMessage: true);
-        return GfScrollToTop(
-          key: feed.scrollKey,
-          semanticLabel: l10n.commonBackToTop,
-          controller: feed.scrollToTop,
-          showButton: false,
-          builder: (_, controller) =>
-              _buildFeed(feed, controller, top, bottom, swipePreview: true),
-        );
-      },
+    final FoldableLayoutMetrics ambientMetrics = FoldableLayoutMetrics.of(
+      context,
     );
+    final GfVerticalBarEdge? railEdgeOverride = ref.watch(
+      railEdgeOverrideProvider,
+    );
+    final GfGlassClarity userClarity = ref.watch(glassClarityProvider);
     return LayoutBuilder(
       builder: (context, constraints) {
         final media = MediaQuery.of(context);
         final colors = GfTheme.colorsOf(context);
-        final gutter = math.max(0.0, (constraints.maxWidth - 720) / 2);
-        // Centering already absorbs some or all of the side safe area. Pass
-        // only the part that still reaches the reading column to its controls.
-        EdgeInsets columnInsets(EdgeInsets insets) => insets.copyWith(
-          left: math.max(0, insets.left - gutter),
-          right: math.max(0, insets.right - gutter),
-        );
-        return ColoredBox(
-          color: colors.canvasGrouped,
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: gutter > 0
-                      ? Border.symmetric(
-                          vertical: BorderSide(color: colors.separator),
-                        )
-                      : null,
+        final FoldableLayoutMetrics effectiveMetrics =
+            (ambientMetrics.size.width - constraints.maxWidth).abs() < 0.5 &&
+                (ambientMetrics.size.height - constraints.maxHeight).abs() < 0.5
+            ? ambientMetrics
+            : FoldableLayoutMetrics.fromContext(
+                context,
+                sizeOverride: constraints.biggest,
+                nativeWindow: ambientMetrics.nativeWindow,
+                opticalEnvironment: ambientMetrics.opticalEnvironment,
+                userRailEdgeOverride: railEdgeOverride,
+                userClarity: userClarity,
+              );
+        final bool useSplit =
+            effectiveMetrics.supportsSplitView &&
+            effectiveMetrics.textScale <= 1.4;
+        final Widget surface = KeyedSubtree(
+          key: _masterSurfaceKey,
+          child: RootSurface(
+            swipeTabIndex: selectedSortIndex,
+            swipeTabCount: sortKeys.length,
+            onSwipeTabChanged: (index) =>
+                _switchSort(sortKeys[index], fromSwipe: true),
+            titleWidget: IconButton(
+              key: const ValueKey<String>('home-logo-scroll-to-top'),
+              onPressed: () => unawaited(_scrollToTopController.scrollToTop()),
+              tooltip: l10n.commonBackToTop,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+              icon: RefreshingLogo(controller: _pullRefresh),
+            ),
+            headerStretch: _pullRefresh.stretch,
+            contentShift: _pullRefresh.contentShift,
+            actions: [
+              GfGlassIconButton.regular(
+                symbol: 'search',
+                tooltip: l10n.commonSearch,
+                size: 40,
+                onPressed: () => context.push('/search'),
+              ),
+            ],
+            toolbarHeight:
+                GfTabBar.heightFor(context) +
+                (categories.isEmpty ? 0 : _categoryRailHeight(context)),
+            toolbar: _HomeToolbar(
+              dailyRanking: _dailyRanking,
+              props: toolbarProps,
+              categories: categories,
+              activeCategory: _category,
+              onCategorySelected: _switchCategory,
+              selected: selectedSort,
+              feedMode: _feedMode,
+              onSelected: _switchSort,
+              onFeedModeSelected: _setFeedMode,
+            ),
+            statusBarScrollToTopController: _activeFeed.scrollToTop,
+            body: (top, bottom) => GfScrollToTop(
+              key: _activeFeed.scrollKey,
+              semanticLabel: l10n.commonBackToTop,
+              controller: _activeFeed.scrollToTop,
+              showButton: false,
+              builder: (_, controller) => _buildFeed(
+                _activeFeed,
+                controller,
+                top,
+                bottom,
+                splitActive: useSplit,
+              ),
+            ),
+            swipePageKey: (index) => _key(sortKeys[index], _category),
+            swipePageBuilder: (index, top, bottom) {
+              if (index < 0 || index >= sortKeys.length) {
+                return const LogoMotionLoader();
+              }
+              final sort = sortKeys[index];
+              final feed = _sort.isEmpty && sort == selectedSort
+                  ? _activeFeed
+                  : _feeds[_key(sort, _category)];
+              if (feed == null) return const LogoMotionLoader(showMessage: true);
+              return GfScrollToTop(
+                key: feed.scrollKey,
+                semanticLabel: l10n.commonBackToTop,
+                controller: feed.scrollToTop,
+                showButton: false,
+                builder: (_, controller) => _buildFeed(
+                  feed,
+                  controller,
+                  top,
+                  bottom,
+                  swipePreview: true,
+                  splitActive: useSplit,
                 ),
-                position: DecorationPosition.foreground,
-                child: LayoutBuilder(
-                  builder: (context, constraints) => MediaQuery(
-                    data: media.copyWith(
-                      size: Size(constraints.maxWidth, constraints.maxHeight),
-                      padding: columnInsets(media.padding),
-                      viewPadding: columnInsets(media.viewPadding),
+              );
+            },
+          ),
+        );
+
+        final int? selectedId = _selectedTopicId;
+        // Fold-down continuity: preserve an active detail topic on top of the
+        // kept-alive master feed so folding from Duo landscape to cover/portrait
+        // neither loses the open topic nor resets the feed scroll offset.
+        if (!useSplit && selectedId != null) {
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Offstage(offstage: true, child: surface),
+              TopicPage(
+                key: _topicKeyFor(selectedId),
+                topicId: selectedId,
+                embedded: true,
+                onBackOverride: () => setState(() => _selectedTopicId = null),
+                onExpandFullScreen: () => context.push('/p/$selectedId'),
+              ),
+            ],
+          );
+        }
+
+        // Keep one stable MediaQuery wrapper chain around `surface` across both
+        // split and single-column modes so `ScrollableState` never re-runs
+        // `didChangeDependencies` and retains the exact `ScrollPosition` instance
+        // across fold/unfold/resize transitions.
+        final Widget masterPane;
+        if (useSplit || constraints.maxWidth <= 720) {
+          masterPane = MediaQuery.removePadding(
+            context: context,
+            removeRight: useSplit,
+            child: surface,
+          );
+        } else {
+          // Large-text (> 1.4x) wide single-column fallback: center cleanly at
+          // 720pt without duplicating ReadingWindow vertical borders (D-07).
+          final bool boundedByWindow = ReadingPageWindowScope.isBoundedOf(
+            context,
+          );
+          final double gutter = math.max(0.0, (constraints.maxWidth - 720) / 2);
+          EdgeInsets columnInsets(EdgeInsets insets) => insets.copyWith(
+            left: math.max(0, insets.left - gutter),
+            right: math.max(0, insets.right - gutter),
+          );
+          masterPane = ColoredBox(
+            color: colors.canvasGrouped,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    border: !boundedByWindow && gutter > 0
+                        ? Border.symmetric(
+                            vertical: BorderSide(
+                              color: colors.separator,
+                              width: gfHairline(context),
+                            ),
+                          )
+                        : null,
+                  ),
+                  position: DecorationPosition.foreground,
+                  child: LayoutBuilder(
+                    builder: (context, innerConstraints) => MediaQuery(
+                      data: media.copyWith(
+                        size: Size(
+                          innerConstraints.maxWidth,
+                          innerConstraints.maxHeight,
+                        ),
+                        padding: columnInsets(media.padding),
+                        viewPadding: columnInsets(media.viewPadding),
+                      ),
+                      child: surface,
                     ),
-                    child: surface,
                   ),
                 ),
               ),
             ),
-          ),
+          );
+        }
+
+        final FoldableLayoutMetrics splitMetrics = useSplit
+            ? effectiveMetrics
+            : FoldableLayoutMetrics.resolve(
+                size: Size(
+                  math.min(constraints.maxWidth, 720),
+                  constraints.maxHeight,
+                ),
+                safeArea: media.padding,
+                textScale: effectiveMetrics.textScale,
+                nativeWindow: effectiveMetrics.nativeWindow,
+                opticalEnvironment: effectiveMetrics.opticalEnvironment,
+                userRailEdgeOverride: railEdgeOverride,
+                userClarity: userClarity,
+              );
+
+        return GfAdaptiveSplitView(
+          preset: GfSplitPreset.forum,
+          metrics: splitMetrics,
+          master: masterPane,
+          detail: selectedId == null
+              ? null
+              : MediaQuery.removePadding(
+                  context: context,
+                  removeLeft: true,
+                  child: TopicPage(
+                    key: _topicKeyFor(selectedId),
+                    topicId: selectedId,
+                    embedded: true,
+                    onExpandFullScreen: () => context.push('/p/$selectedId'),
+                  ),
+                ),
+          emptyDetail: _HomeSplitEmptyDetail(l10n: l10n),
         );
       },
     );
@@ -1091,6 +1226,7 @@ class _HomePageState extends ConsumerState<HomePage>
     double top,
     double bottom, {
     bool swipePreview = false,
+    bool splitActive = false,
   }) {
     final l10n = AppLocalizations.of(context);
     if (feed.cleared) {
@@ -1119,51 +1255,127 @@ class _HomePageState extends ConsumerState<HomePage>
           onRetry: () => _load(target: feed),
         ),
       ),
-      data: (props) => LogoPullRefresh(
-        controller: _pullRefresh,
-        enabled: !swipePreview,
-        onRefresh: () => _load(silent: true, target: feed),
-        child: GfTopicList(
-          loadMoreError: feed.loadMoreError,
-          controller: controller,
-          padding: EdgeInsets.only(top: top, bottom: bottom),
-          header:
-              !feed.cached &&
-                  AnnouncementBanner.itemsOf(props.announcement).isEmpty
-              ? null
-              : Column(
-                  children: [
-                    if (feed.cached)
-                      CacheSnapshotHint(
-                        savedAt: feed.snapshotTime,
-                        refreshing: feed.refreshing,
-                        onRetry: () => _load(silent: true, target: feed),
+      data: (props) {
+        final bool collapsePinned = feed.category == null
+            ? feed.sort != 'following'
+            : props.sort == 'latest';
+        final int pinnedCount = collapsePinned
+            ? feed.topics.where((topic) => topic.pinWeight > 0).length
+            : 0;
+        final Widget list = LogoPullRefresh(
+          controller: _pullRefresh,
+          enabled: !swipePreview,
+          onRefresh: () => _load(silent: true, target: feed),
+          child: GfTopicList(
+            loadMoreError: feed.loadMoreError,
+            controller: controller,
+            padding: EdgeInsets.only(top: top, bottom: bottom),
+            header:
+                !feed.cached &&
+                    AnnouncementBanner.itemsOf(props.announcement).isEmpty
+                ? null
+                : Column(
+                    children: [
+                      if (feed.cached)
+                        CacheSnapshotHint(
+                          savedAt: feed.snapshotTime,
+                          refreshing: feed.refreshing,
+                          onRetry: () => _load(silent: true, target: feed),
+                        ),
+                      AnnouncementBanner(
+                        announcement: props.announcement,
+                        collapsed: _announcementCollapsed,
+                        onCollapsedChanged: _setAnnouncementCollapsed,
                       ),
-                    AnnouncementBanner(
-                      announcement: props.announcement,
-                      collapsed: _announcementCollapsed,
-                      onCollapsedChanged: _setAnnouncementCollapsed,
-                    ),
-                  ],
+                    ],
+                  ),
+            loading: feed.loadingMore,
+            topics: feed.topics,
+            hiddenCategoryId: feed.category?.id,
+            onCategorySelected: _filterCategory,
+            stickerLibrary: ref.watch(stickerLibraryProvider),
+            feedMode: _feedMode,
+            collapsePinned: collapsePinned,
+            pinnedExpanded: _pinnedExpanded,
+            onPinnedExpandedChanged: (expanded) =>
+                setState(() => _pinnedExpanded = expanded),
+            selectedTopicId: splitActive ? _selectedTopicId : null,
+            onSelectTopic: splitActive ? _selectSplitTopic : null,
+            onFirstMediaFrame: recordFirstHomeMediaFrame,
+            onLikeTopic: feed.cached ? null : _toggleTopicInteraction,
+            onBookmarkTopic: feed.cached
+                ? null
+                : (topic, target) =>
+                      _toggleTopicInteraction(topic, target, bookmark: true),
+            onReturnFromTopic: () => _refreshAfterReturn(feed),
+            hasMore: !feed.cached && props.pagination.hasNext,
+            onLoadMore: () => _loadMore(feed),
+          ),
+        );
+        if (swipePreview || pinnedCount <= 1) return list;
+        return Stack(
+          children: [
+            list,
+            PositionedDirectional(
+              end: 14,
+              bottom: math.max(12.0, bottom) + 8,
+              child: GfFloatingStatusPill(
+                key: const ValueKey<String>('home-pinned-status-pill'),
+                collapsible: true,
+                collapsed: !_pinnedExpanded,
+                symbol: 'pin-filled',
+                count: pinnedCount,
+                label: _pinnedExpanded
+                    ? l10n.announcementCollapseAction
+                    : l10n.homePinnedTopics(pinnedCount),
+                onPressed: () =>
+                    setState(() => _pinnedExpanded = !_pinnedExpanded),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _HomeSplitEmptyDetail extends StatelessWidget {
+  const _HomeSplitEmptyDetail({required this.l10n});
+
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) {
+    final GfColors colors = GfTheme.colorsOf(context);
+    final GfTypography typography = GfTheme.typographyOf(context);
+    return ColoredBox(
+      key: const ValueKey<String>('home-split-empty-detail'),
+      color: colors.canvasGrouped,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GfGlassSurface.regular(
+                shape: GfGlassShape.circle,
+                elevation: false,
+                padding: const EdgeInsets.all(16),
+                child: GfSymbol(
+                  'message-circle',
+                  size: 28,
+                  color: colors.iconMuted,
                 ),
-          loading: feed.loadingMore,
-          topics: feed.topics,
-          hiddenCategoryId: feed.category?.id,
-          onCategorySelected: _filterCategory,
-          stickerLibrary: ref.watch(stickerLibraryProvider),
-          feedMode: _feedMode,
-          collapsePinned: feed.category == null
-              ? feed.sort != 'following'
-              : props.sort == 'latest',
-          onFirstMediaFrame: recordFirstHomeMediaFrame,
-          onLikeTopic: feed.cached ? null : _toggleTopicInteraction,
-          onBookmarkTopic: feed.cached
-              ? null
-              : (topic, target) =>
-                    _toggleTopicInteraction(topic, target, bookmark: true),
-          onReturnFromTopic: () => _refreshAfterReturn(feed),
-          hasMore: !feed.cached && props.pagination.hasNext,
-          onLoadMore: () => _loadMore(feed),
+              ),
+              const SizedBox(height: 12),
+              GfText(
+                l10n.topicTitle,
+                style: typography.bodyStrong.copyWith(
+                  color: colors.textSecondary,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1207,57 +1419,53 @@ class _HomeToolbar extends ConsumerWidget {
       }
     }
     final AppLocalizations l10n = AppLocalizations.of(context);
-    final GfColors colors = GfTheme.colorsOf(context);
 
-    return ColoredBox(
-      color: colors.base100,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: GfTabBar(
-                  tabs: [
-                    for (final tab in tabs)
-                      GfTab(
-                        label: _sortTabLabel(context, tab.key, tab.label ?? ''),
-                        value: tab.key,
-                      ),
-                  ],
-                  selected: effective,
-                  onSelected: (value) => onSelected(value as String),
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: GfTabBar(
+                tabs: [
+                  for (final tab in tabs)
+                    GfTab(
+                      label: _sortTabLabel(context, tab.key, tab.label ?? ''),
+                      value: tab.key,
+                    ),
+                ],
+                selected: effective,
+                onSelected: (value) => onSelected(value as String),
               ),
-              // Two layouts, so one tap switches; the glyph and label name the
-              // layout the tap switches to.
-              IconButton(
-                tooltip: feedMode == GfTopicFeedMode.card
-                    ? l10n.homeFeedSwitchToList
-                    : l10n.homeFeedSwitchToCard,
-                icon: GfSymbol(
-                  feedMode == GfTopicFeedMode.card
-                      ? 'list-square'
-                      : 'layout-grid',
-                  size: 20,
-                ),
-                onPressed: () => onFeedModeSelected(
-                  feedMode == GfTopicFeedMode.card
-                      ? GfTopicFeedMode.list
-                      : GfTopicFeedMode.card,
-                ),
-              ),
-              const SizedBox(width: 4),
-            ],
-          ),
-          if (categories.isNotEmpty)
-            _CategoryRail(
-              categories: categories,
-              selectedId: activeCategory?.id,
-              onSelected: onCategorySelected,
             ),
-        ],
-      ),
+            // Two layouts, so one tap switches; the glyph and label name the
+            // layout the tap switches to.
+            GfGlassIconButton.regular(
+              tooltip: feedMode == GfTopicFeedMode.card
+                  ? l10n.homeFeedSwitchToList
+                  : l10n.homeFeedSwitchToCard,
+              symbol: feedMode == GfTopicFeedMode.card
+                  ? 'list-square'
+                  : 'layout-grid',
+              size: 44,
+              iconSize: 19,
+              elevation: false,
+              onPressed: () => onFeedModeSelected(
+                feedMode == GfTopicFeedMode.card
+                    ? GfTopicFeedMode.list
+                    : GfTopicFeedMode.card,
+              ),
+            ),
+            const SizedBox(width: 4),
+          ],
+        ),
+        if (categories.isNotEmpty)
+          _CategoryRail(
+            categories: categories,
+            selectedId: activeCategory?.id,
+            onSelected: onCategorySelected,
+          ),
+      ],
     );
   }
 
@@ -1423,8 +1631,16 @@ class _CategoryPill extends StatelessWidget {
                 height: pillHeight,
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 decoration: BoxDecoration(
-                  color: selected ? colors.primarySoft : colors.surfaceTonal,
+                  color: selected
+                      ? colors.primarySoft
+                      : colors.surfaceTonal.withValues(alpha: 0.78),
                   borderRadius: BorderRadius.circular(GfRadius.full),
+                  border: Border.all(
+                    color: selected
+                        ? colors.primary.withValues(alpha: 0.28)
+                        : colors.separator.withValues(alpha: 0.6),
+                    width: gfPhysicalHairline(context),
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,

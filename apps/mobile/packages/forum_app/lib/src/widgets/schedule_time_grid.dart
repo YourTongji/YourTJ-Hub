@@ -14,12 +14,28 @@ class ScheduleTimeGrid extends StatefulWidget {
     required this.onTapCourse,
     this.onTapEmptyCell,
     this.emptyLabel,
+    this.selectedCourseCode,
+    this.stickyWeekdayHeader = false,
   });
+
+  static const Key stickyWeekdayHeaderKey = ValueKey<String>(
+    'schedule-sticky-weekday-header',
+  );
+
   final String? emptyLabel;
   final ScheduleGridData grid;
   final List<SectionTime> times;
   final void Function(int day, int section)? onTapEmptyCell;
   final ValueChanged<PkCourseOnTable> onTapCourse;
+
+  /// Optional class code currently inspected in the Duo right-hand pane;
+  /// renders a crisp primary focus border around the matching course block(s).
+  final String? selectedCourseCode;
+
+  /// When `true` (bounded-height Duo Landscape / LargeTablet workspace pane),
+  /// pins the time-axis + Mon–Sun weekday header above a vertically scrollable
+  /// grid body using [GfScrollEdgeBlur] with [GfScrollEdgeStyle.hard].
+  final bool stickyWeekdayHeader;
 
   @override
   State<ScheduleTimeGrid> createState() => _ScheduleTimeGridState();
@@ -27,10 +43,30 @@ class ScheduleTimeGrid extends StatefulWidget {
 
 class _ScheduleTimeGridState extends State<ScheduleTimeGrid> {
   final _horizontal = ScrollController();
+  final _headerHorizontal = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _horizontal.addListener(_syncHeaderHorizontal);
+  }
+
+  void _syncHeaderHorizontal() {
+    if (!_headerHorizontal.hasClients || !_horizontal.hasClients) return;
+    final double target = _horizontal.offset.clamp(
+      _headerHorizontal.position.minScrollExtent,
+      _headerHorizontal.position.maxScrollExtent,
+    );
+    if ((_headerHorizontal.offset - target).abs() > 0.5) {
+      _headerHorizontal.jumpTo(target);
+    }
+  }
 
   @override
   void dispose() {
+    _horizontal.removeListener(_syncHeaderHorizontal);
     _horizontal.dispose();
+    _headerHorizontal.dispose();
     super.dispose();
   }
 
@@ -72,10 +108,171 @@ class _ScheduleTimeGridState extends State<ScheduleTimeGrid> {
         final width = constraints.hasBoundedWidth
             ? constraints.maxWidth
             : 588 * scale;
-        final timeWidth = math.min(56 * scale, width * .4);
+        final timeWidth = math.min(
+          (widget.stickyWeekdayHeader ? 50.0 : 56.0) * scale,
+          width * .4,
+        );
         final available = width - timeWidth - 2;
-        final dayWidth = math.max(76 * scale, available / 7);
+        final double minDayWidth = widget.stickyWeekdayHeader ? 62.0 : 76.0;
+        final dayWidth = math.max(minDayWidth * scale, available / 7);
         final scrolls = dayWidth * 7 > available + 1;
+        final bool useSticky =
+            widget.stickyWeekdayHeader && constraints.hasBoundedHeight;
+
+        if (useSticky) {
+          final Widget stickyHeader = GfScrollEdgeBlur(
+            key: ScheduleTimeGrid.stickyWeekdayHeaderKey,
+            edge: GfScrollEdgePosition.top,
+            style: GfScrollEdgeStyle.hard,
+            extent: headerHeight,
+            baseColor: colors.base100,
+            child: Row(
+              children: [
+                SizedBox(
+                  width: timeWidth,
+                  child: _HeaderCell(
+                    label: l.scheduleTimeAxis,
+                    height: headerHeight,
+                    transparentFill: true,
+                  ),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: _headerHorizontal,
+                    scrollDirection: Axis.horizontal,
+                    physics: const NeverScrollableScrollPhysics(),
+                    child: SizedBox(
+                      width: 7 * dayWidth,
+                      child: Row(
+                        children: [
+                          for (final day in _weekdayLabels(l))
+                            SizedBox(
+                              width: dayWidth,
+                              child: _HeaderCell(
+                                label: day,
+                                height: headerHeight,
+                                transparentFill: true,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+
+          final Widget gridBody = SingleChildScrollView(
+            key: const PageStorageKey<String>('schedule-grid-vertical'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: timeWidth,
+                      child: Column(
+                        children: [
+                          for (
+                            var row = 0;
+                            row < scaled.rowHeights.length;
+                            row++
+                          )
+                            SizedBox(
+                              height: scaled.rowHeights[row].toDouble(),
+                              child: _TimeCell(row: row, times: widget.times),
+                            ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Scrollbar(
+                        controller: _horizontal,
+                        child: SingleChildScrollView(
+                          key: const PageStorageKey('schedule-grid-horizontal'),
+                          controller: _horizontal,
+                          scrollDirection: Axis.horizontal,
+                          child: SizedBox(
+                            width: 7 * dayWidth,
+                            height: bodyHeight,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (var day = 0; day < 7; day++)
+                                  SizedBox(
+                                    width: dayWidth,
+                                    child: _DayColumn(
+                                      day: day,
+                                      grid: scaled,
+                                      conflicts: scaled.conflicts,
+                                      selectedCourseCode:
+                                          widget.selectedCourseCode,
+                                      onTapEmptyCell:
+                                          widget.onTapEmptyCell == null
+                                          ? null
+                                          : (section) => widget.onTapEmptyCell!(
+                                              day + 1,
+                                              section,
+                                            ),
+                                      onTapCourse: widget.onTapCourse,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (widget.emptyLabel != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: GfText(
+                      widget.emptyLabel!,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+              ],
+            ),
+          );
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: colors.base100,
+                    borderRadius: BorderRadius.circular(
+                      GfTheme.radiiOf(context).box,
+                    ),
+                    border: Border.all(color: colors.line),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      stickyHeader,
+                      Expanded(child: gridBody),
+                    ],
+                  ),
+                ),
+              ),
+              if (scrolls)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: GfText(
+                    l.scheduleGridScrollHint,
+                    style: GfTheme.typographyOf(context).caption,
+                  ),
+                ),
+            ],
+          );
+        }
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -95,9 +292,16 @@ class _ScheduleTimeGridState extends State<ScheduleTimeGrid> {
                     width: timeWidth,
                     child: Column(
                       children: [
-                        _HeaderCell(
-                          label: l.scheduleTimeAxis,
-                          height: headerHeight,
+                        GfScrollEdgeBlur(
+                          edge: GfScrollEdgePosition.top,
+                          style: GfScrollEdgeStyle.hard,
+                          extent: headerHeight,
+                          baseColor: colors.base100,
+                          child: _HeaderCell(
+                            label: l.scheduleTimeAxis,
+                            height: headerHeight,
+                            transparentFill: true,
+                          ),
                         ),
                         for (var row = 0; row < scaled.rowHeights.length; row++)
                           SizedBox(
@@ -118,17 +322,25 @@ class _ScheduleTimeGridState extends State<ScheduleTimeGrid> {
                           width: 7 * dayWidth,
                           child: Column(
                             children: [
-                              Row(
-                                children: [
-                                  for (final day in _weekdayLabels(l))
-                                    SizedBox(
-                                      width: dayWidth,
-                                      child: _HeaderCell(
-                                        label: day,
-                                        height: headerHeight,
+                              GfScrollEdgeBlur(
+                                key: ScheduleTimeGrid.stickyWeekdayHeaderKey,
+                                edge: GfScrollEdgePosition.top,
+                                style: GfScrollEdgeStyle.hard,
+                                extent: headerHeight,
+                                baseColor: colors.base100,
+                                child: Row(
+                                  children: [
+                                    for (final day in _weekdayLabels(l))
+                                      SizedBox(
+                                        width: dayWidth,
+                                        child: _HeaderCell(
+                                          label: day,
+                                          height: headerHeight,
+                                          transparentFill: true,
+                                        ),
                                       ),
-                                    ),
-                                ],
+                                  ],
+                                ),
                               ),
                               SizedBox(
                                 height: bodyHeight,
@@ -143,6 +355,8 @@ class _ScheduleTimeGridState extends State<ScheduleTimeGrid> {
                                           day: day,
                                           grid: scaled,
                                           conflicts: scaled.conflicts,
+                                          selectedCourseCode:
+                                              widget.selectedCourseCode,
                                           onTapEmptyCell:
                                               widget.onTapEmptyCell == null
                                               ? null
@@ -197,9 +411,14 @@ List<String> _weekdayLabels(AppLocalizations l) => [
 ];
 
 class _HeaderCell extends StatelessWidget {
-  const _HeaderCell({required this.label, required this.height});
+  const _HeaderCell({
+    required this.label,
+    required this.height,
+    this.transparentFill = false,
+  });
   final String label;
   final double height;
+  final bool transparentFill;
   @override
   Widget build(BuildContext context) {
     final colors = GfTheme.colorsOf(context);
@@ -207,7 +426,7 @@ class _HeaderCell extends StatelessWidget {
       height: height,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: colors.base200.withValues(alpha: .7),
+        color: transparentFill ? null : colors.base200.withValues(alpha: .7),
         border: Border(
           bottom: BorderSide(color: colors.line),
           right: BorderSide(color: colors.line),
@@ -252,39 +471,44 @@ class _TimeCell extends StatelessWidget {
           bottom: BorderSide(color: colors.line),
         ),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          if (partLabel != null)
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.center,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            if (partLabel != null)
+              GfText(
+                partLabel,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  height: 1.1,
+                  fontWeight: FontWeight.w700,
+                  color: colors.primary.withValues(alpha: 0.8),
+                ),
+              ),
             GfText(
-              partLabel,
+              '${row + 1}',
               style: TextStyle(
-                fontSize: 9.5,
+                fontSize: 12,
                 height: 1.1,
                 fontWeight: FontWeight.w700,
-                color: colors.primary.withValues(alpha: 0.8),
-              ),
-            ),
-          GfText(
-            '${row + 1}',
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.1,
-              fontWeight: FontWeight.w700,
-              color: colors.textSecondary,
-            ),
-          ),
-          if (time != null)
-            GfText(
-              '${time.start}\n${time.end}',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 9.5,
-                height: 1.1,
                 color: colors.textSecondary,
               ),
             ),
-        ],
+            if (time != null)
+              GfText(
+                '${time.start}\n${time.end}',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 9.5,
+                  height: 1.1,
+                  color: colors.textSecondary,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -296,6 +520,7 @@ class _DayColumn extends StatelessWidget {
     required this.day,
     required this.grid,
     required this.conflicts,
+    this.selectedCourseCode,
     required this.onTapEmptyCell,
     required this.onTapCourse,
   });
@@ -303,6 +528,7 @@ class _DayColumn extends StatelessWidget {
   final int day;
   final ScheduleGridData grid;
   final Map<String, List<PkConflictItem>> conflicts;
+  final String? selectedCourseCode;
   final void Function(int section)? onTapEmptyCell;
   final void Function(PkCourseOnTable course) onTapCourse;
 
@@ -365,6 +591,7 @@ class _DayColumn extends StatelessWidget {
               courses: courses,
               compact: courses.length > 1 || span == 1,
               conflicts: conflicts,
+              selectedCourseCode: selectedCourseCode,
               onTapCourse: onTapCourse,
             ),
           ),
@@ -407,12 +634,14 @@ class _CourseCell extends StatelessWidget {
     required this.courses,
     required this.compact,
     required this.conflicts,
+    this.selectedCourseCode,
     required this.onTapCourse,
   });
 
   final List<PkCourseOnTable> courses;
   final bool compact;
   final Map<String, List<PkConflictItem>> conflicts;
+  final String? selectedCourseCode;
   final void Function(PkCourseOnTable course) onTapCourse;
 
   @override
@@ -422,6 +651,9 @@ class _CourseCell extends StatelessWidget {
         course: courses.first,
         compact: compact,
         conflicts: conflicts,
+        selected:
+            selectedCourseCode != null &&
+            courses.first.code == selectedCourseCode,
         onTap: () => onTapCourse(courses.first),
       );
     }
@@ -435,6 +667,9 @@ class _CourseCell extends StatelessWidget {
                 course: courses[i],
                 compact: compact,
                 conflicts: conflicts,
+                selected:
+                    selectedCourseCode != null &&
+                    courses[i].code == selectedCourseCode,
                 onTap: () => onTapCourse(courses[i]),
               ),
             ),
@@ -450,12 +685,14 @@ class _CourseCard extends StatelessWidget {
     required this.course,
     required this.compact,
     required this.conflicts,
+    this.selected = false,
     required this.onTap,
   });
 
   final PkCourseOnTable course;
   final bool compact;
   final Map<String, List<PkConflictItem>> conflicts;
+  final bool selected;
   final VoidCallback? onTap;
 
   @override
@@ -510,7 +747,10 @@ class _CourseCard extends StatelessWidget {
           color: fill,
           borderRadius: BorderRadius.circular(GfRadius.sm),
           border: Border.all(
-            color: custom ? colors.line : accent.withValues(alpha: .22),
+            color: selected
+                ? colors.primary
+                : (custom ? colors.line : accent.withValues(alpha: .22)),
+            width: selected ? 2.0 : 1.0,
           ),
         ),
         clipBehavior: Clip.antiAlias,

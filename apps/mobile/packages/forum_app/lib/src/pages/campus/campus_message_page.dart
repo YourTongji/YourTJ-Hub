@@ -14,16 +14,23 @@ import 'campus_private_surface.dart';
 import 'campus_state.dart';
 
 class CampusMessagePage extends StatelessWidget {
-  const CampusMessagePage({super.key, required this.id});
+  const CampusMessagePage({
+    super.key,
+    required this.id,
+    this.embedded = false,
+  });
   final String id;
+  final bool embedded;
   @override
-  Widget build(BuildContext context) =>
-      CampusPrivateSurface(builder: (_) => _MessageBody(id: id));
+  Widget build(BuildContext context) => CampusPrivateSurface(
+    builder: (_) => _MessageBody(id: id, embedded: embedded),
+  );
 }
 
 class _MessageBody extends ConsumerStatefulWidget {
-  const _MessageBody({required this.id});
+  const _MessageBody({required this.id, this.embedded = false});
   final String id;
+  final bool embedded;
   @override
   ConsumerState<_MessageBody> createState() => _MessageBodyState();
 }
@@ -33,6 +40,21 @@ class _MessageBodyState extends ConsumerState<_MessageBody> {
   CampusMessageDetail? _detail;
   Object? _error;
   String? _revision;
+  @override
+  void didUpdateWidget(covariant _MessageBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.id != widget.id) {
+      _cancel.cancel();
+      _detail = null;
+      _error = null;
+      if (_revision != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_load());
+        });
+      }
+    }
+  }
+
   @override
   void dispose() {
     _cancel.cancel();
@@ -77,71 +99,66 @@ class _MessageBodyState extends ConsumerState<_MessageBody> {
         });
       }
     }
+    final content = ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        if (state.status?.candidate != null ||
+            state.needsAuthorization ||
+            isCampusAuthorizationError(_error))
+          CampusConnection(compact: true, onConfirmed: _load)
+        else if (state.loading ||
+            (revision != null && _detail == null && _error == null))
+          const GfLoading()
+        else if (_error != null)
+          GfErrorRetry(message: campusError(l, _error), onRetry: _load)
+        else if (revision == null)
+          const CampusConnection()
+        else if (_detail case final detail?) ...[
+          GfText(detail.title, style: GfTheme.typographyOf(context).title2),
+          const SizedBox(height: 12),
+          GfText(
+            [
+              detail.publisher,
+              detail.publishedAt,
+            ].where((s) => s.isNotEmpty).join(' · '),
+            style: GfTheme.typographyOf(context).caption,
+          ),
+          const SizedBox(height: 24),
+          GfSelectableText(
+            detail.content.isEmpty ? l.campusNoData : detail.content,
+            style: GfTheme.typographyOf(context).body.copyWith(height: 1.6),
+          ),
+          const SizedBox(height: 20),
+          for (final link in detail.links)
+            if (_safeLink(link.url) case final uri?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: GfButton(
+                  label: link.label.isEmpty ? uri.host : link.label,
+                  variant: GfButtonVariant.outline,
+                  onPressed: () async {
+                    try {
+                      if (!await launchUrl(
+                        uri,
+                        mode: LaunchMode.externalApplication,
+                      )) {
+                        throw StateError('Could not open link');
+                      }
+                    } catch (_) {
+                      if (context.mounted) {
+                        showGfToast(context, l.campusUnavailable, error: true);
+                      }
+                    }
+                  },
+                ),
+              ),
+        ],
+      ],
+    );
+    if (widget.embedded) return content;
     return Scaffold(
       appBar: GfAppBar(title: GfText(l.campusMessages)),
-      body: SafeArea(
-        top: false,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            if (state.status?.candidate != null ||
-                state.needsAuthorization ||
-                isCampusAuthorizationError(_error))
-              CampusConnection(compact: true, onConfirmed: _load)
-            else if (state.loading ||
-                (revision != null && _detail == null && _error == null))
-              const GfLoading()
-            else if (_error != null)
-              GfErrorRetry(message: campusError(l, _error), onRetry: _load)
-            else if (revision == null)
-              const CampusConnection()
-            else if (_detail case final detail?) ...[
-              GfText(detail.title, style: GfTheme.typographyOf(context).title2),
-              const SizedBox(height: 12),
-              GfText(
-                [
-                  detail.publisher,
-                  detail.publishedAt,
-                ].where((s) => s.isNotEmpty).join(' · '),
-                style: GfTheme.typographyOf(context).caption,
-              ),
-              const SizedBox(height: 24),
-              GfSelectableText(
-                detail.content.isEmpty ? l.campusNoData : detail.content,
-                style: GfTheme.typographyOf(context).body.copyWith(height: 1.6),
-              ),
-              const SizedBox(height: 20),
-              for (final link in detail.links)
-                if (_safeLink(link.url) case final uri?)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: GfButton(
-                      label: link.label.isEmpty ? uri.host : link.label,
-                      variant: GfButtonVariant.outline,
-                      onPressed: () async {
-                        try {
-                          if (!await launchUrl(
-                            uri,
-                            mode: LaunchMode.externalApplication,
-                          )) {
-                            throw StateError('Could not open link');
-                          }
-                        } catch (_) {
-                          if (context.mounted) {
-                            showGfToast(
-                              context,
-                              l.campusUnavailable,
-                              error: true,
-                            );
-                          }
-                        }
-                      },
-                    ),
-                  ),
-            ],
-          ],
-        ),
-      ),
+      body: SafeArea(top: false, child: content),
     );
   }
 }

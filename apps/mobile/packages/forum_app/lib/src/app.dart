@@ -16,6 +16,7 @@ import 'app_locale.dart';
 import 'external_link_policy.dart';
 import 'site_theme.dart';
 import 'theme_mode.dart';
+import 'theme/glass_preferences_provider.dart';
 import 'navigation_style.dart';
 import 'push/push_service.dart';
 import 'reading_preferences.dart';
@@ -44,6 +45,7 @@ class GfApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    GfGlassShaderCache.ensurePreloading();
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final ThemeMode mode = ref.watch(themeModeProvider);
     final storageReady = ref.watch(storageReadyProvider);
@@ -91,16 +93,18 @@ class GfApp extends ConsumerWidget {
       routerConfig: appRouter,
       builder: (context, child) => AppTextScaleScope(
         child: AppNavigationStyleScope(
-          child: AppSystemUiOverlay(
-            child: StartupExperience(
-              readiness: readiness,
-              child: StorageGate(
-                child: _AppBusinessHosts(
-                  child: AppConfig.preview
-                      ? PreviewStatusHost(
-                          child: child ?? const SizedBox.shrink(),
-                        )
-                      : child ?? const SizedBox.shrink(),
+          child: AppFoldableGlassScope(
+            child: AppSystemUiOverlay(
+              child: StartupExperience(
+                readiness: readiness,
+                child: StorageGate(
+                  child: _AppBusinessHosts(
+                    child: AppConfig.preview
+                        ? PreviewStatusHost(
+                            child: child ?? const SizedBox.shrink(),
+                          )
+                        : child ?? const SizedBox.shrink(),
+                  ),
                 ),
               ),
             ),

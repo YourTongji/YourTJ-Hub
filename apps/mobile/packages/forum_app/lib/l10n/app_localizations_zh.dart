@@ -4619,4 +4619,91 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get commentTreeCollapseReplies => '收起';
+
+  @override
+  String get settingsLiquidGlassLayoutTitle => '液态玻璃与大屏布局';
+
+  @override
+  String get settingsGlassClarityTitle => '玻璃清晰度';
+
+  @override
+  String get settingsGlassClarityClear => '通透';
+
+  @override
+  String get settingsGlassClarityBalanced => '标准';
+
+  @override
+  String get settingsGlassClarityFrosted => '磨砂';
+
+  @override
+  String get settingsGlassClarityOff => '关闭';
+
+  @override
+  String get settingsGlassClarityClearDesc => '高通透度与完整边缘折射，突出浮动层次。';
+
+  @override
+  String get settingsGlassClarityBalancedDesc => '推荐默认档位，平衡通透质感与密集文字可读性。';
+
+  @override
+  String get settingsGlassClarityFrostedDesc => '增强磨砂扩散并关闭折射，专注长文阅读且更省电。';
+
+  @override
+  String get settingsGlassClarityOffDesc => '关闭实时模糊与折射，改用高对比纯色表面。';
+
+  @override
+  String settingsGlassTierLabel(String tier) {
+    return '当前光学档位：$tier';
+  }
+
+  @override
+  String get settingsGlassTierADesc => 'Tier A · 全光学折射';
+
+  @override
+  String get settingsGlassTierBDesc => 'Tier B · 精致光学磨砂';
+
+  @override
+  String get settingsGlassTierCDesc => 'Tier C · 高对比实体表面';
+
+  @override
+  String settingsGlassSystemOverrideNotice(String reasons) {
+    return '系统已自动接管（$reasons），已按无障碍或温控策略调整玻璃效果。';
+  }
+
+  @override
+  String get settingsGlassOverrideTransparency => '降低透明度';
+
+  @override
+  String get settingsGlassOverrideHighContrast => '增强对比度';
+
+  @override
+  String get settingsGlassOverrideLowPower => '低电量模式';
+
+  @override
+  String get settingsGlassOverrideThermal => '设备温控保护';
+
+  @override
+  String get settingsGlassOverrideAssistive => '辅助导航';
+
+  @override
+  String get settingsRailEdgeTitle => '折叠屏侧边导航栏位置';
+
+  @override
+  String get settingsRailEdgeAuto => '自动';
+
+  @override
+  String get settingsRailEdgeTrailing => '右侧';
+
+  @override
+  String get settingsRailEdgeLeading => '左侧';
+
+  @override
+  String get settingsRailEdgeDesc =>
+      '在折叠屏展开横屏下调整竖排拇指导航栏贴边方向；选“左侧”方便左手单手拇指操作，“自动”将随系统分屏位置自动镜像。';
+
+  @override
+  String get settingsGlassPreviewBadge => '实时预览';
+
+  @override
+  String get settingsPasskeyBiometricHint =>
+      '系统弹出验证提示时，请使用触控 ID（含侧边按钮）、面容 ID 或设备密码完成确认。';
 }

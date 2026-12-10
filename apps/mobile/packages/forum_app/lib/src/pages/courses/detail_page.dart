@@ -46,6 +46,13 @@ class CourseDetailPage extends ConsumerWidget {
     this.focusReviewId,
   });
 
+  static const Key duoSplitKey = ValueKey<String>(
+    'course-detail-duo-split-view',
+  );
+  static const Key floatingActionBarKey = ValueKey<String>(
+    'course-detail-floating-glass-bar',
+  );
+
   final int courseId;
   final int? focusOfferingId;
   final int? focusReviewId;
@@ -86,6 +93,7 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
   static const double _loadMoreThreshold = 400;
 
   final ScrollController _scrollController = ScrollController();
+  final ValueNotifier<double> _scrollEdgeIntensity = ValueNotifier<double>(0.0);
   final GlobalKey _reviewsSectionKey = GlobalKey();
   final GlobalKey _targetReviewKey = GlobalKey();
   bool _reviewRevealed = false;
@@ -139,12 +147,18 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollEdgeIntensity.dispose();
     _scrollController.dispose();
     super.dispose();
   }
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
+    final double next = (_scrollController.offset / 24.0).clamp(0.0, 1.0);
+    if ((_scrollEdgeIntensity.value - next).abs() > 0.02) {
+      _scrollEdgeIntensity.value = next;
+    }
     if (_reviewsLoadMoreApproaching) {
       _loadMoreReviews();
     }
@@ -791,14 +805,29 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
     final String title = _detail.value?.name ?? l10n.entryCourses;
 
     final scaffold = Scaffold(
-      appBar: GfAppBar(
-        leading: GfIconButton(
-          symbol: 'chevron-left',
-          tooltip: l10n.commonBack,
-          size: 44,
-          onPressed: _goBack,
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(56),
+        child: ValueListenableBuilder<double>(
+          valueListenable: _scrollEdgeIntensity,
+          builder: (BuildContext context, double intensity, Widget? _) =>
+              GfAppBar(
+                style: GfAppBarStyle.floatingGlass,
+                scrollEdgeIntensity: intensity,
+                leading: Center(
+                  child: GfGlassIconButton.regular(
+                    symbol: 'chevron-left',
+                    tooltip: l10n.commonBack,
+                    size: 40,
+                    onPressed: _goBack,
+                  ),
+                ),
+                title: GfText(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
         ),
-        title: GfText(title, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
       body: _detail.when(
         loading: () => const _CourseDetailSkeleton(),
@@ -821,14 +850,41 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
       children: <Widget>[
         Expanded(
           child: LayoutBuilder(
-            builder: (context, constraints) {
-              final scale = (MediaQuery.textScalerOf(context).scale(16) / 16)
-                  .clamp(1.0, 1.5);
-              final sidebarWidth = 340 * scale;
-              final wide = constraints.maxWidth >= sidebarWidth + 560 * scale;
-              final colors = GfTheme.colorsOf(context);
-              final summary = Column(
-                children: [
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final FoldableLayoutMetrics baseMetrics =
+                  FoldableLayoutScope.maybeOf(context) ??
+                  FoldableLayoutMetrics.fromContext(
+                    context,
+                    sizeOverride: constraints.biggest,
+                  );
+              final bool canSplit =
+                  baseMetrics.supportsSplitView && baseMetrics.textScale <= 1.5;
+              final FoldableLayoutMetrics effectiveMetrics = canSplit
+                  ? baseMetrics
+                  : FoldableLayoutMetrics(
+                      size: baseMetrics.size,
+                      safeArea: baseMetrics.safeArea,
+                      windowClass: baseMetrics.windowClass,
+                      textScale: baseMetrics.textScale,
+                      supportsSplitView: false,
+                      usesSideThumbRail: false,
+                      railEdge: baseMetrics.railEdge,
+                      railWidth: 0,
+                      occlusionRects: baseMetrics.occlusionRects,
+                      divisionRects: baseMetrics.divisionRects,
+                      hingeRect: baseMetrics.hingeRect,
+                      radialHudTopRightInset:
+                          baseMetrics.radialHudTopRightInset,
+                      opticalTier: baseMetrics.opticalTier,
+                      usesOpticalBlur: baseMetrics.usesOpticalBlur,
+                      usesFluidMotion: baseMetrics.usesFluidMotion,
+                      clarity: baseMetrics.clarity,
+                      opticalEnvironment: baseMetrics.opticalEnvironment,
+                      nativeWindow: baseMetrics.nativeWindow,
+                    );
+              final GfColors colors = GfTheme.colorsOf(context);
+              final Widget summary = Column(
+                children: <Widget>[
                   _CourseHeader(detail: detail),
                   GfDivider(color: colors.separator),
                   _RatingSection(detail: detail),
@@ -837,17 +893,17 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
                   GfDivider(color: colors.separator),
                 ],
               );
-              final offerings = Column(
-                children: [
+              final Widget offerings = Column(
+                children: <Widget>[
                   _OfferingsSection(
                     offerings:
                         detail.offerings ?? const <CourseOfferingPayload>[],
                     activeOfferingId: _activeOfferingId,
                     onFocusOffering: _focusOffering,
-                    onPlan: (offering) => context.push(
+                    onPlan: (CourseOfferingPayload offering) => context.push(
                       Uri(
                         path: '/schedule',
-                        queryParameters: {
+                        queryParameters: <String, String>{
                           'course': detail.primaryCode,
                           'name': detail.name,
                           'term': offering.termCode,
@@ -861,110 +917,151 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
                   _RelatedSection(
                     related: _related,
                     courseId: widget.courseId,
-                    onOpenCourse: (id) =>
+                    onOpenCourse: (int id) =>
                         context.pushReplacement('/courses/$id'),
                     copy: copy,
                   ),
                 ],
               );
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Offstage(
-                    offstage: !wide,
-                    child: SizedBox(
-                      width: sidebarWidth,
-                      child: ListView(
-                        key: const Key('course-detail-sidebar'),
-                        children: wide ? [summary, offerings] : const [],
-                      ),
+              final Widget reviewStream = AppRefreshIndicator(
+                onRefresh: () => _load(refresh: true),
+                child: CustomScrollView(
+                  controller: _scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  slivers: <Widget>[
+                    SliverToBoxAdapter(
+                      child: canSplit ? const SizedBox.shrink() : summary,
                     ),
-                  ),
-                  SizedBox(
-                    width: wide ? gfHairline(context) : 0,
-                    child: ColoredBox(color: colors.separator),
-                  ),
-                  Expanded(
-                    child: AppRefreshIndicator(
-                      onRefresh: () => _load(refresh: true),
-                      child: CustomScrollView(
-                        controller: _scrollController,
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        slivers: [
-                          SliverToBoxAdapter(
-                            child: wide ? const SizedBox.shrink() : summary,
-                          ),
-                          if (!wide)
-                            SliverToBoxAdapter(
-                              child: _CourseInfoCard(
-                                expanded: _infoExpanded,
-                                onToggle: () => setState(
-                                  () => _infoExpanded = !_infoExpanded,
-                                ),
-                                detail: detail,
-                                related: _related,
-                                activeOfferingId: _activeOfferingId,
-                                onFocusOffering: _focusOffering,
-                                onPlan: (offering) => context.push(
-                                  Uri(
-                                    path: '/schedule',
-                                    queryParameters: {
-                                      'course': detail.primaryCode,
-                                      'name': detail.name,
-                                      'term': offering.termCode,
-                                      'class': offering.classCode!,
-                                    },
-                                  ).toString(),
-                                ),
-                                onOpenCourse: (id) =>
-                                    context.pushReplacement('/courses/$id'),
-                                copy: copy,
+                    if (!canSplit)
+                      SliverToBoxAdapter(
+                        child: _CourseInfoCard(
+                          expanded: _infoExpanded,
+                          onToggle: () =>
+                              setState(() => _infoExpanded = !_infoExpanded),
+                          detail: detail,
+                          related: _related,
+                          activeOfferingId: _activeOfferingId,
+                          onFocusOffering: _focusOffering,
+                          onPlan: (CourseOfferingPayload offering) =>
+                              context.push(
+                                Uri(
+                                  path: '/schedule',
+                                  queryParameters: <String, String>{
+                                    'course': detail.primaryCode,
+                                    'name': detail.name,
+                                    'term': offering.termCode,
+                                    'class': offering.classCode!,
+                                  },
+                                ).toString(),
                               ),
-                            ),
-                          ..._buildReviewsSlivers(l10n, copy, detail),
-                          const SliverToBoxAdapter(child: SizedBox(height: 24)),
-                        ],
+                          onOpenCourse: (int id) =>
+                              context.pushReplacement('/courses/$id'),
+                          copy: copy,
+                        ),
                       ),
+                    ..._buildReviewsSlivers(l10n, copy, detail),
+                    const SliverToBoxAdapter(child: SizedBox(height: 24)),
+                  ],
+                ),
+              );
+
+              return GfAdaptiveSplitView(
+                key: CourseDetailPage.duoSplitKey,
+                preset: GfSplitPreset.forum,
+                metrics: effectiveMetrics,
+                showDetailOnSinglePane: true,
+                master: ListView(
+                  key: const Key('course-detail-sidebar'),
+                  children: <Widget>[summary, offerings],
+                ),
+                detail: reviewStream,
+                railSlot: SafeArea(
+                  left: false,
+                  right: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 12, 10, 20),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: <Widget>[
+                        GfGlassIconButton.regular(
+                          symbol: 'arrow-up',
+                          tooltip: l10n.commonBackToTop,
+                          onPressed: () {
+                            if (_scrollController.hasClients) {
+                              _scrollController.animateTo(
+                                0,
+                                duration: GfMotion.duration(
+                                  context,
+                                  GfMotion.layout,
+                                ),
+                                curve: GfMotion.enterCurve,
+                              );
+                            }
+                          },
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               );
             },
           ),
         ),
         ColoredBox(
-          color: GfTheme.colorsOf(context).base100,
+          key: CourseDetailPage.floatingActionBarKey,
+          color: Colors.transparent,
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
               child: Row(
-                children: [
-                  IconButton(
-                    tooltip: _bookmarked == null
-                        ? l10n.commonRetry
-                        : _bookmarked!
-                        ? l10n.courseBookmarked
-                        : l10n.courseBookmark,
-                    icon: GfSymbol(
-                      _bookmarked == null ? 'refresh-cw' : 'bookmark',
-                      color: _bookmarked == true
-                          ? GfTheme.colorsOf(context).primary
-                          : null,
+                children: <Widget>[
+                  SizedBox.square(
+                    dimension: 48,
+                    child: GfGlassSurface.regular(
+                      shape: GfGlassShape.circle,
+                      child: IconButton(
+                        tooltip: _bookmarked == null
+                            ? l10n.commonRetry
+                            : _bookmarked!
+                            ? l10n.courseBookmarked
+                            : l10n.courseBookmark,
+                        icon: GfSymbol(
+                          _bookmarked == null ? 'refresh-cw' : 'bookmark',
+                          color: _bookmarked == true
+                              ? GfTheme.colorsOf(context).primary
+                              : null,
+                        ),
+                        onPressed: _bookmarkBusy
+                            ? null
+                            : _bookmarked == null
+                            ? _load
+                            : _toggleBookmark,
+                      ),
                     ),
-                    onPressed: _bookmarkBusy
-                        ? null
-                        : _bookmarked == null
-                        ? _load
-                        : _toggleBookmark,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: GfButton(
-                      size: GfButtonSize.extraLarge,
-                      expanded: true,
+                    child: GfGlassPillButton(
+                      variant: GfGlassVariant.tinted,
+                      minHeight: 48,
+                      tooltip: l10n.courseWriteReview,
                       onPressed: canWrite ? _openWriteSheet : null,
-                      label: l10n.courseWriteReview,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: <Widget>[
+                          const GfSymbol('square-pen', size: GfIconSize.md),
+                          const SizedBox(width: GfSpace.xs),
+                          Flexible(
+                            child: GfText(
+                              l10n.courseWriteReview,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],

@@ -1,8 +1,10 @@
 import '../../navigation/reading_window.dart';
 import '../../navigation/account_return.dart';
 import 'decoration_page.dart';
+import 'glass_appearance_section.dart';
 import '../../user_blocks.dart';
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -23,6 +25,7 @@ import '../../messages/chat_drafts.dart';
 import '../../asset_url.dart';
 import '../../server_messages.dart';
 import '../../theme_mode.dart';
+import '../../theme/glass_preferences_provider.dart';
 import '../../navigation_style.dart';
 import '../../reading_preferences.dart';
 import '../topic/comment_tree.dart';
@@ -118,19 +121,30 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   final Set<Route<dynamic>> _profileEditRoutes = {};
   final ScrollController _directoryScrollController = ScrollController();
 
-  double get _layoutTextScale =>
-      (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(
-        1.0,
-        double.infinity,
-      );
-  bool get _hasDirectory =>
-      MediaQuery.sizeOf(context).width >= 800 * _layoutTextScale;
+  bool _hasDirectory = false;
+
+  bool _computeHasDirectory(
+    FoldableLayoutMetrics metrics,
+    double availableWidth,
+    double availableHeight,
+  ) =>
+      metrics.supportsSplitView &&
+      availableHeight >= 500 &&
+      availableWidth >= 820 * math.max(1.0, metrics.textScale);
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final media = MediaQuery.of(context);
+    final metrics = FoldableLayoutMetrics.fromContext(context);
+    final wide = _computeHasDirectory(
+      metrics,
+      media.size.width,
+      media.size.height,
+    );
+    _hasDirectory = wide;
     // Wide settings opens a useful device preference without fetching an account.
-    if (_hasDirectory && _tab == null) {
+    if (wide && _tab == null) {
       _tab = _SettingsTab.appearance;
     }
   }
@@ -166,12 +180,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       _tab == _SettingsTab.profile ||
       _tab == _SettingsTab.account ||
       _hasDirectory;
-
-  bool get _devicePage =>
-      _tab == _SettingsTab.appearance ||
-      _tab == _SettingsTab.data ||
-      _tab == _SettingsTab.textSize ||
-      _tab == _SettingsTab.widgets;
 
   Future<void> _loadSession() async {
     final request = ++_sessionRequest;
@@ -908,94 +916,182 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             : const GfSettingsSkeleton(),
       );
     }
-    final title = _tab?.label(l10n) ?? l10n.settingsTitle;
     final colors = GfTheme.colorsOf(context);
-    final hasDirectory = _hasDirectory;
-    final scaffold = Scaffold(
-      backgroundColor: colors.canvasGrouped,
-      appBar: GfAppBar(
-        backgroundColor: colors.canvasGrouped,
-        showDivider: false,
-        leading: IconButton(
-          icon: const GfSymbol('chevron-left'),
-          tooltip: l10n.commonBack,
-          onPressed: _leaveSettings,
-        ),
-        title: GfText(hasDirectory ? l10n.settingsTitle : title),
-      ),
-      body: SafeArea(
-        top: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1120),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Offstage(
-                  offstage: !hasDirectory,
-                  child: SizedBox(
-                    key: const ValueKey('settings-directory'),
-                    width: 292 * _layoutTextScale,
-                    child: Scrollbar(
-                      controller: _directoryScrollController,
-                      thumbVisibility: true,
-                      child: PrimaryScrollController(
+    final scopeMetrics = FoldableLayoutScope.maybeOf(context);
+    final nativeWindow =
+        scopeMetrics?.nativeWindow ?? ref.watch(nativeWindowSnapshotProvider);
+    final GfOpticalEnvironment opticalEnv =
+        scopeMetrics?.opticalEnvironment ??
+        ref.watch(opticalEnvironmentProvider);
+    final railEdgeOverride = ref.watch(railEdgeOverrideProvider);
+    final userClarity = ref.watch(glassClarityProvider);
+
+    final scaffold = LayoutBuilder(
+      builder: (context, constraints) {
+        final metrics = FoldableLayoutMetrics.fromContext(
+          context,
+          sizeOverride: constraints.biggest,
+          nativeWindow: nativeWindow,
+          opticalEnvironment: opticalEnv,
+          userRailEdgeOverride: railEdgeOverride,
+          userClarity: userClarity,
+        );
+        final hasDirectory = _computeHasDirectory(
+          metrics,
+          constraints.maxWidth,
+          constraints.maxHeight,
+        );
+        _hasDirectory = hasDirectory;
+        final _SettingsTab? effectiveTab =
+            _tab ?? (hasDirectory ? _SettingsTab.appearance : null);
+        if (hasDirectory && _tab == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _hasDirectory && _tab == null) {
+              setState(() => _tab = _SettingsTab.appearance);
+            }
+          });
+        }
+        final title = effectiveTab?.label(l10n) ?? l10n.settingsTitle;
+
+        final Widget masterPane = Builder(
+          builder: (BuildContext paneContext) => Material(
+            type: MaterialType.transparency,
+            child: Padding(
+              padding: GfAdaptiveSplitPaneScope.railPaddingOf(paneContext),
+              child: hasDirectory
+                  ? SizedBox(
+                      key: const ValueKey('settings-directory'),
+                      child: Scrollbar(
                         controller: _directoryScrollController,
-                        child: _buildIndexList(
-                          l10n,
-                          _directoryScrollController,
+                        thumbVisibility: true,
+                        child: PrimaryScrollController(
+                          controller: _directoryScrollController,
+                          child: _buildIndexList(
+                            l10n,
+                            _directoryScrollController,
+                            hasDirectory: true,
+                            activeTab: effectiveTab,
+                          ),
                         ),
                       ),
+                    )
+                  : _buildIndex(
+                      l10n,
+                      hasDirectory: false,
+                      activeTab: effectiveTab,
                     ),
-                  ),
-                ),
-                SizedBox(
-                  width: hasDirectory ? gfHairline(context) : 0,
-                  child: ColoredBox(color: colors.separator),
-                ),
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              16,
-                              hasDirectory ? 24 : 0,
-                              16,
-                              hasDirectory ? 12 : 0,
-                            ),
-                            child: hasDirectory
-                                ? GfText(
-                                    title,
-                                    key: const ValueKey(
-                                      'settings-detail-title',
-                                    ),
-                                    style: GfTheme.typographyOf(context).title2
-                                        .copyWith(fontWeight: FontWeight.w700),
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
-                          Expanded(
-                            key: const ValueKey('settings-detail'),
-                            child: _tab == null
-                                ? _buildIndex(l10n)
-                                : _buildTabBody(l10n),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
             ),
           ),
-        ),
-      ),
+        );
+
+        final Widget detailPane = Builder(
+          builder: (BuildContext paneContext) => Material(
+            type: MaterialType.transparency,
+            child: Padding(
+              padding: GfAdaptiveSplitPaneScope.railPaddingOf(paneContext),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          hasDirectory ? 24 : 0,
+                          16,
+                          hasDirectory ? 12 : 0,
+                        ),
+                        child: hasDirectory
+                            ? GfText(
+                                title,
+                                key: const ValueKey('settings-detail-title'),
+                                style: GfTheme.typographyOf(
+                                  context,
+                                ).title2.copyWith(fontWeight: FontWeight.w700),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                      Expanded(
+                        key: const ValueKey('settings-detail'),
+                        child: effectiveTab == null
+                            ? _buildIndex(
+                                l10n,
+                                hasDirectory: false,
+                                activeTab: effectiveTab,
+                              )
+                            : _buildTabBody(
+                                l10n,
+                                activeTab: effectiveTab,
+                                hasDirectory: hasDirectory,
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final Widget railSlot = SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: GfGlassIconButton.regular(
+                symbol: 'chevron-left',
+                tooltip: l10n.commonBack,
+                onPressed: _leaveSettings,
+              ),
+            ),
+          ),
+        );
+
+        return Scaffold(
+          backgroundColor: colors.canvasGrouped,
+          appBar: GfAppBar(
+            style: GfAppBarStyle.floatingGlass,
+            automaticallyImplyLeading: false,
+            leading: (hasDirectory && metrics.usesSideThumbRail)
+                ? null
+                : Center(
+                    child: GfGlassIconButton.regular(
+                      symbol: 'chevron-left',
+                      tooltip: l10n.commonBack,
+                      size: 40,
+                      onPressed: _leaveSettings,
+                    ),
+                  ),
+            title: GfText(hasDirectory ? l10n.settingsTitle : title),
+          ),
+          body: SafeArea(
+            top: false,
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1120),
+                child: hasDirectory
+                    ? GfAdaptiveSplitView(
+                        key: const ValueKey('settings-adaptive-split'),
+                        preset: GfSplitPreset.forum,
+                        masterFractionOverride: 0.33,
+                        metrics: metrics,
+                        showDetailOnSinglePane: effectiveTab != null,
+                        applyRailPaddingToContent: false,
+                        masterBackgroundColor: colors.canvasGrouped,
+                        detailBackgroundColor: colors.canvasGrouped,
+                        railSlot: railSlot,
+                        master: masterPane,
+                        detail: detailPane,
+                      )
+                    : (effectiveTab != null ? detailPane : masterPane),
+              ),
+            ),
+          ),
+        );
+      },
     );
     return GfStatusBarScrollToTop(
       controller: _scrollToTopController,
@@ -1028,18 +1124,28 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
-  Widget _buildIndex(AppLocalizations l10n) => GfScrollToTop(
+  Widget _buildIndex(
+    AppLocalizations l10n, {
+    required bool hasDirectory,
+    required _SettingsTab? activeTab,
+  }) => GfScrollToTop(
     controller: _scrollToTopController,
     semanticLabel: l10n.commonBackToTop,
     showButton: false,
-    builder: (_, ScrollController controller) =>
-        _buildIndexList(l10n, controller),
+    builder: (_, ScrollController controller) => _buildIndexList(
+      l10n,
+      controller,
+      hasDirectory: hasDirectory,
+      activeTab: activeTab,
+    ),
   );
 
   Widget _buildIndexList(
     AppLocalizations l10n,
-    ScrollController controller,
-  ) => ListView(
+    ScrollController controller, {
+    required bool hasDirectory,
+    required _SettingsTab? activeTab,
+  }) => ListView(
     controller: controller,
     padding: const EdgeInsets.all(16),
     children: [
@@ -1082,6 +1188,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               _categoryRow(
                 key: ValueKey('settings-category-${section.name}'),
                 section: section,
+                hasDirectory: hasDirectory,
+                activeTab: activeTab,
                 symbol: switch (section) {
                   _SettingsTab.account => 'shield-check',
                   _SettingsTab.privacy => 'eye',
@@ -1106,12 +1214,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             _categoryRow(
               key: ValueKey('settings-category-${section.name}'),
               section: section,
+              hasDirectory: hasDirectory,
+              activeTab: activeTab,
               symbol: section == _SettingsTab.appearance ? 'palette' : 'type',
               title: section.label(l10n),
               onTap: () => _openSection(section),
             ),
           _categoryRow(
             key: const Key('settings-category-comment-view'),
+            hasDirectory: hasDirectory,
+            activeTab: activeTab,
             symbol: 'message-circle',
             title: l10n.settingsCommentView,
             description: switch (ref.watch(commentViewModeProvider)) {
@@ -1127,6 +1239,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             _categoryRow(
               key: ValueKey('settings-category-${section.name}'),
               section: section,
+              hasDirectory: hasDirectory,
+              activeTab: activeTab,
               symbol: section == _SettingsTab.widgets
                   ? 'calendar-days'
                   : 'folder',
@@ -1135,6 +1249,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
           _categoryRow(
             key: const Key('settings-category-language'),
+            hasDirectory: hasDirectory,
+            activeTab: activeTab,
             symbol: 'languages',
             title: l10n.settingsAppLanguage,
             description:
@@ -1146,6 +1262,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           _categoryRow(
             key: const Key('settings-category-about'),
+            hasDirectory: hasDirectory,
+            activeTab: activeTab,
             symbol: 'info',
             title: l10n.siteInfoTitle,
             onTap: () => context.push('/about'),
@@ -1158,7 +1276,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           label: l10n.authLoginTitle,
           onPressed: () => context.push(
             authLoginLocation(
-              returnTo: _tab == null ? '/settings' : '/settings/${_tab!.name}',
+              returnTo: activeTab == null
+                  ? '/settings'
+                  : '/settings/${activeTab.name}',
             ),
           ),
         ),
@@ -1178,12 +1298,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget _categoryRow({
     Key? key,
     _SettingsTab? section,
+    required bool hasDirectory,
+    required _SettingsTab? activeTab,
     required String symbol,
     required String title,
     String? description,
     required VoidCallback onTap,
   }) {
-    final selected = _hasDirectory && section != null && _tab == section;
+    final selected = hasDirectory && section != null && activeTab == section;
     return Semantics(
       selected: section == null ? null : selected,
       child: ColoredBox(
@@ -1208,35 +1330,50 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
-  Widget _buildTabBody(AppLocalizations l10n) {
-    if (_tab == _SettingsTab.textSize) {
+  Widget _buildTabBody(
+    AppLocalizations l10n, {
+    required _SettingsTab activeTab,
+    required bool hasDirectory,
+  }) {
+    if (activeTab == _SettingsTab.textSize) {
       return const TextSizeSettingsPage(embedded: true);
     }
-    if (_tab == _SettingsTab.widgets) {
+    if (activeTab == _SettingsTab.widgets) {
       return const ScheduleWidgetSettingsPage(embedded: true);
     }
-    if (!_devicePage) {
+    final bool isDeviceTab =
+        activeTab == _SettingsTab.appearance ||
+        activeTab == _SettingsTab.data ||
+        activeTab == _SettingsTab.textSize ||
+        activeTab == _SettingsTab.widgets;
+    if (!isDeviceTab) {
       if (_signedIn == null) return const GfSettingsSkeleton();
       if (_signedIn == false) {
-        if (!_hasDirectory) return _buildIndex(l10n);
+        if (!hasDirectory) {
+          return _buildIndex(
+            l10n,
+            hasDirectory: false,
+            activeTab: activeTab,
+          );
+        }
         return Center(
           child: GfButton(
             label: l10n.authLoginTitle,
             onPressed: () => context.push(
-              authLoginLocation(returnTo: '/settings/${_tab!.name}'),
+              authLoginLocation(returnTo: '/settings/${activeTab.name}'),
             ),
           ),
         );
       }
     }
     if (_signedIn == true &&
-        _tab == _SettingsTab.profile &&
+        activeTab == _SettingsTab.profile &&
         _user.isLoading &&
         !_user.hasValue) {
       return const GfSettingsSkeleton();
     }
     if (_signedIn == true &&
-        _tab == _SettingsTab.profile &&
+        activeTab == _SettingsTab.profile &&
         _user.hasError &&
         !_user.hasValue) {
       return GfErrorRetry(
@@ -1247,9 +1384,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return GfScrollToTop(
       controller: _scrollToTopController,
       semanticLabel: l10n.commonBackToTop,
-      key: ValueKey<_SettingsTab?>(_tab),
+      key: ValueKey<_SettingsTab?>(activeTab),
       builder: (_, ScrollController controller) {
-        final content = switch (_tab!) {
+        final content = switch (activeTab) {
           _SettingsTab.profile => const GfSettingsSkeleton(),
           _SettingsTab.account => _buildAccountTab(l10n, controller),
           _SettingsTab.privacy => _buildPrivacyTab(l10n, controller),
@@ -1263,8 +1400,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           _SettingsTab.notifications => _buildNotifications(l10n, controller),
         };
-        if (_tab == _SettingsTab.appearance ||
-            _tab == _SettingsTab.notifications) {
+        if (activeTab == _SettingsTab.appearance ||
+            activeTab == _SettingsTab.notifications) {
           return content;
         }
         return AppRefreshIndicator(onRefresh: _refresh, child: content);
@@ -1329,6 +1466,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        const GlassAppearanceSection(),
       ],
     );
   }
@@ -1449,7 +1588,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             trailing: const GfSymbol('chevron-right', size: 18),
             onTap: () => Navigator.of(context).push<void>(
               MaterialPageRoute<void>(
-                builder: (_) => const PasskeySettingsPage(),
+                builder: (_) => const ReadingPageWindow(
+                  maxContentWidth: 720,
+                  child: PasskeySettingsPage(),
+                ),
               ),
             ),
           ),

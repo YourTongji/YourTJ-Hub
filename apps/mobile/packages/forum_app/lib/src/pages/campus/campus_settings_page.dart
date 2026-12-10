@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ui_kit/ui_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../current_user.dart';
+import '../../navigation/reading_window.dart';
 import '../../widgets/status_views.dart';
 import 'campus_connection.dart';
 import 'campus_helpers.dart';
@@ -13,18 +14,23 @@ import 'campus_state.dart';
 class CampusSettingsPage extends StatelessWidget {
   const CampusSettingsPage({super.key});
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: GfAppBar(
-      title: GfText(AppLocalizations.of(context).campusSettings),
-    ),
-    body: CampusPrivateSurface(
-      builder: (_) => ProviderScope(
-        overrides: [
-          campusControllerProvider.overrideWith(
-            (ref) => createCampusController(ref, initialTab: 'connection'),
-          ),
-        ],
-        child: const _ConnectionSettings(),
+  Widget build(BuildContext context) => ReadingPageWindow(
+    maxContentWidth: 720,
+    child: Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: GfAppBar(
+        style: GfAppBarStyle.floatingGlass,
+        title: GfText(AppLocalizations.of(context).campusSettings),
+      ),
+      body: CampusPrivateSurface(
+        builder: (_) => ProviderScope(
+          overrides: [
+            campusControllerProvider.overrideWith(
+              (ref) => createCampusController(ref, initialTab: 'connection'),
+            ),
+          ],
+          child: const _ConnectionSettings(),
+        ),
       ),
     ),
   );
@@ -36,11 +42,22 @@ class _ConnectionSettings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final user = ref.watch(currentUserProvider);
-    if (user.isLoading) return const GfLoading();
-    if (user.valueOrNull == null) return GfEmpty(message: l.authLoginTitle);
+    final topInset = MediaQuery.paddingOf(context).top + 56;
+    if (user.isLoading) {
+      return Padding(
+        padding: EdgeInsets.only(top: topInset),
+        child: const GfLoading(),
+      );
+    }
+    if (user.valueOrNull == null) {
+      return Padding(
+        padding: EdgeInsets.only(top: topInset),
+        child: GfEmpty(message: l.authLoginTitle),
+      );
+    }
     final state = ref.watch(campusControllerProvider);
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.fromLTRB(20, topInset + 20, 20, 20),
       children: [
         if (state.loading)
           const GfLoading()

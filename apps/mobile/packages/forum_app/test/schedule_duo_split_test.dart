@@ -1,0 +1,397 @@
+import 'dart:convert';
+
+import 'package:core/core.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart';
+
+import 'package:forum_app/l10n/app_localizations.dart';
+import 'package:forum_app/src/pages/schedule/schedule_inspector_pane.dart';
+import 'package:forum_app/src/pages/schedule/schedule_page.dart';
+import 'package:forum_app/src/pages/schedule/schedule_sheets.dart';
+import 'package:forum_app/src/pages/schedule/schedule_side_actions.dart';
+import 'package:forum_app/src/providers.dart';
+import 'package:forum_app/src/schedule/schedule_store.dart';
+import 'package:forum_app/src/widgets/schedule_time_grid.dart';
+
+class _MemoryTokenStorage implements TokenStorage {
+  @override
+  Future<String?> read() async => null;
+
+  @override
+  Future<void> write(String token) async {}
+
+  @override
+  Future<void> clear() async {}
+}
+
+class _FakePkRepository extends PkRepository {
+  _FakePkRepository(super.client, {this.reviewBrief});
+
+  final PkReviewBrief? reviewBrief;
+
+  static const List<PkCalendarItem> calendarsFixture = <PkCalendarItem>[
+    PkCalendarItem(
+      calendarId: 119,
+      calendarName: '2025-2026-1',
+      startDate: '2025-09-08',
+      endDate: '2026-01-16',
+    ),
+  ];
+
+  @override
+  Future<List<PkCalendarItem>> calendars() async => calendarsFixture;
+
+  @override
+  Future<SectionTimesPayload?> sectionTimes() async => null;
+
+  @override
+  Future<String?> latestUpdate() async => null;
+
+  @override
+  Future<PkGradeList> grades({required int calendarId}) async =>
+      const PkGradeList(gradeList: <int>[2025, 2024]);
+
+  @override
+  Future<List<PkMajor>> majors({required int grade, int? calendarId}) async =>
+      const <PkMajor>[PkMajor(code: 'm1', name: '软件工程')];
+
+  @override
+  Future<List<PkCourseByMajorItem>> coursesByMajor({
+    required int grade,
+    required String code,
+    required int calendarId,
+  }) async => const <PkCourseByMajorItem>[];
+
+  @override
+  Future<List<PkOptionalType>> optionalTypes({required int calendarId}) async =>
+      const <PkOptionalType>[];
+
+  @override
+  Future<List<PkCourseByNatureItem>> coursesByNature({
+    required int calendarId,
+    required List<int> ids,
+  }) async => const <PkCourseByNatureItem>[];
+
+  @override
+  Future<List<PkCourseDetailBrief>> courseDetails({
+    required int calendarId,
+    required String courseCode,
+  }) async => const <PkCourseDetailBrief>[];
+
+  @override
+  Future<Map<String, List<PkCourseDetailBrief>>> courseDetailsBatch({
+    required int calendarId,
+    required List<String> courseCodes,
+  }) async => const <String, List<PkCourseDetailBrief>>{};
+
+  @override
+  Future<PkSearchResult> searchCourses({
+    required int calendarId,
+    String? courseName,
+    String? courseCode,
+    String? teacherCode,
+    String? teacherName,
+    String? campus,
+    String? faculty,
+  }) async =>
+      const PkSearchResult(courses: <PkSearchCourseItem>[], sizeLimit: 0);
+
+  @override
+  Future<PkCoursesByTimeResult> coursesByTime({
+    required int calendarId,
+    required int day,
+    required int section,
+    bool includeAll = false,
+  }) async => PkCoursesByTimeResult(
+    auxiliaryReady: true,
+    courses: const <PkSearchCourseItem>[],
+  );
+
+  @override
+  Future<Map<String, List<PkCourseDetailBrief>>> courseInfoSync({
+    required int calendarId,
+    List<String> majorCourseCodes = const <String>[],
+    List<String> otherCourseCodes = const <String>[],
+    (int, String)? majorInfo,
+  }) async => const <String, List<PkCourseDetailBrief>>{};
+
+  @override
+  Future<PkReviewBrief> courseReviewBrief({
+    required String courseCode,
+    String? teacherName,
+    int? calendarId,
+    int? teachingClassId,
+  }) async =>
+      reviewBrief ??
+      PkReviewBrief(
+        courseId: 42,
+        courseCode: courseCode,
+        courseName: '高等数学',
+        teacherName: teacherName ?? '张老师',
+        ratingAvg: 4.7,
+        reviewCount: 18,
+        classes: const <PkReviewBriefClass>[
+          PkReviewBriefClass(
+            offeringId: 101,
+            classCode: '110001.01',
+            teachers: <String>['张老师'],
+            ratingAvg: 4.8,
+            reviewCount: 12,
+          ),
+        ],
+      );
+}
+
+List<int> _weeksAll() => List<int>.generate(16, (int i) => i + 1);
+
+PkCourseDetail _classDetail(
+  String code, {
+  int day = 1,
+  List<int> sections = const <int>[1, 2],
+  String room = 'A101',
+  String teacher = '张老师',
+}) {
+  return PkCourseDetail(
+    arrangementInfo: <PkArrangement>[
+      PkArrangement(
+        arrangementText: '1-16周 周$day ${sections.first}-${sections.last}节 $room',
+        occupyDay: day,
+        occupyTime: List<int>.from(sections),
+        occupyWeek: _weeksAll(),
+        occupyRoom: room,
+        teacherAndCode: '$teacher(T001)',
+      ),
+    ],
+    campus: '四平',
+    code: code,
+    status: 0,
+    teachers: <PkTeacher>[PkTeacher(teacherName: teacher, teacherCode: 'T001')],
+    teachingLanguage: '',
+  );
+}
+
+Future<void> _pumpSchedule(
+  WidgetTester tester, {
+  required Size size,
+  Brightness brightness = Brightness.light,
+  bool withConflict = false,
+  PkReviewBrief? reviewBrief,
+}) async {
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(() {
+    tester.view.resetPhysicalSize();
+    tester.view.resetDevicePixelRatio();
+  });
+
+  SharedPreferences.setMockInitialValues(<String, Object>{
+    ScheduleStorageKeys.majorSelected: jsonEncode(const <String, dynamic>{
+      'grade': 2025,
+      'major': 'm1',
+      'calendarId': 119,
+    }),
+  });
+  final ScheduleStoreNotifier notifier = ScheduleStoreNotifier();
+  await notifier.ready;
+  notifier.selectClass(
+    _classDetail('110001.01', day: 1, sections: const <int>[1, 2], room: 'A101'),
+    '高等数学',
+  );
+  if (withConflict) {
+    notifier.selectClass(
+      _classDetail(
+        '220002.01',
+        day: 1,
+        sections: const <int>[1, 2],
+        room: 'B202',
+        teacher: '李老师',
+      ),
+      '线性代数',
+    );
+  }
+  await notifier.flush;
+
+  final _MemoryTokenStorage storage = _MemoryTokenStorage();
+  final GfApiClient client = GfApiClient(
+    dio: Dio(),
+    tokenStorage: storage,
+    baseUrl: 'http://fake.local',
+  );
+  final _FakePkRepository repo = _FakePkRepository(
+    client,
+    reviewBrief: reviewBrief,
+  );
+
+  final GoRouter router = GoRouter(
+    initialLocation: '/schedule',
+    routes: <RouteBase>[
+      GoRoute(
+        path: '/schedule',
+        builder: (BuildContext context, GoRouterState state) =>
+            const SchedulePage(),
+      ),
+      GoRoute(
+        path: '/courses/:id',
+        builder: (BuildContext context, GoRouterState state) => Scaffold(
+          body: Center(child: Text('course:${state.pathParameters['id']}')),
+        ),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: <Override>[
+        tokenStorageProvider.overrideWithValue(storage),
+        apiClientProvider.overrideWithValue(client),
+        pkRepositoryProvider.overrideWithValue(repo),
+        scheduleStoreProvider.overrideWith((Ref ref) => notifier),
+      ],
+      child: MaterialApp.router(
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        theme: gfThemeData(brightness),
+        routerConfig: router,
+        builder: (BuildContext context, Widget? child) => FoldableLayoutScope(
+          metrics: FoldableLayoutMetrics.resolve(size: size),
+          child: child!,
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  testWidgets(
+    'DuoInnerLandscape (951x669) renders 56/34.5/9.5 split with hard sticky weekday header and live inspector',
+    (WidgetTester tester) async {
+      await _pumpSchedule(
+        tester,
+        size: const Size(951, 669),
+        withConflict: true,
+      );
+
+      // 1. Adaptive split view uses GfSplitPreset.schedule with 56% / 34.5% / 9.5% zones.
+      final Finder splitFinder = find.byKey(SchedulePage.duoSplitKey);
+      expect(splitFinder, findsOneWidget);
+      final GfAdaptiveSplitView splitWidget = tester.widget<GfAdaptiveSplitView>(
+        splitFinder,
+      );
+      expect(splitWidget.preset, GfSplitPreset.schedule);
+
+      final Rect masterRect = tester.getRect(
+        find.byKey(GfAdaptiveSplitView.masterPaneKey),
+      );
+      final Rect detailRect = tester.getRect(
+        find.byKey(GfAdaptiveSplitView.detailPaneKey),
+      );
+      final Rect railRect = tester.getRect(
+        find.byKey(GfAdaptiveSplitView.railSlotKey),
+      );
+
+      // Master ~56% (532.56dp), rail = 88dp (~9.3%), inspector content = detail - rail (~34.7%).
+      expect(masterRect.width / 951.0, closeTo(0.56, 0.015));
+      expect(railRect.width, closeTo(88.0, 0.5));
+      expect((detailRect.width - railRect.width) / 951.0, closeTo(0.345, 0.015));
+
+      // Right-rail Liquid Glass action corridor is present and compact floating bar is absent.
+      expect(find.byKey(ScheduleSideActions.railActionsKey), findsOneWidget);
+      expect(find.byKey(ScheduleFloatingStatusBar.barKey), findsNothing);
+
+      // 2. Sticky weekday header uses GfScrollEdgeBlur(style: GfScrollEdgeStyle.hard).
+      final Finder stickyHeaderFinder = find.byKey(
+        ScheduleTimeGrid.stickyWeekdayHeaderKey,
+      );
+      expect(stickyHeaderFinder, findsOneWidget);
+      final GfScrollEdgeBlur stickyBlur = tester.widget<GfScrollEdgeBlur>(
+        stickyHeaderFinder,
+      );
+      expect(stickyBlur.style, GfScrollEdgeStyle.hard);
+      expect(stickyBlur.edge, GfScrollEdgePosition.top);
+
+      // 3. Inspector shows helpful empty prompt before selecting a course.
+      expect(find.byKey(ScheduleInspectorPane.paneKey), findsOneWidget);
+      expect(find.byKey(ScheduleInspectorPane.emptyPromptKey), findsOneWidget);
+      expect(find.byKey(ScheduleInspectorPane.detailCardKey), findsNothing);
+
+      // 4. Tapping a timetable course block updates the persistent inspector immediately
+      // with course detail, rating/review brief, and PK conflict callout (no bottom sheet).
+      await tester.tap(find.text('高等数学').first);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(ScheduleInspectorPane.detailCardKey), findsOneWidget);
+      expect(find.byType(ScheduleCourseDetailSheet), findsNothing);
+      expect(find.byType(ScheduleConflictCallout), findsOneWidget);
+      expect(find.text('110001.01'), findsOneWidget);
+      expect(find.textContaining('4.7'), findsWidgets);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'LargeTablet (1200x800) activates Duo schedule split in dark mode without errors',
+    (WidgetTester tester) async {
+      await _pumpSchedule(
+        tester,
+        size: const Size(1200, 800),
+        brightness: Brightness.dark,
+      );
+
+      expect(find.byKey(SchedulePage.duoSplitKey), findsOneWidget);
+      expect(
+        find.byKey(ScheduleTimeGrid.stickyWeekdayHeaderKey),
+        findsOneWidget,
+      );
+      expect(find.byKey(ScheduleInspectorPane.emptyPromptKey), findsOneWidget);
+
+      await tester.tap(find.text('高等数学').first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(ScheduleInspectorPane.detailCardKey), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final (String label, Size size, Brightness brightness) in <(String, Size, Brightness)>[
+    ('CompactSlab light', const Size(390, 844), Brightness.light),
+    ('DuoCover dark', const Size(466, 678), Brightness.dark),
+    ('DuoInnerPortrait light', const Size(669, 951), Brightness.light),
+  ]) {
+    testWidgets(
+      '$label uses compact timetable + Liquid Glass bottom sheet inspector on course tap',
+      (WidgetTester tester) async {
+        await _pumpSchedule(
+          tester,
+          size: size,
+          brightness: brightness,
+        );
+
+        expect(find.byKey(SchedulePage.duoSplitKey), findsNothing);
+        expect(find.byKey(ScheduleFloatingStatusBar.barKey), findsOneWidget);
+
+        // Switch to the compact timetable tab ('方案预览').
+        final AppLocalizations l10n = AppLocalizations.of(
+          tester.element(find.byType(SchedulePage)),
+        );
+        await tester.tap(find.text(l10n.scheduleTabTimetable));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('高等数学').first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('高等数学').first);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ScheduleCourseDetailSheet), findsOneWidget);
+        expect(find.text('110001.01'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+}

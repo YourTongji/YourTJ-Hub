@@ -8683,6 +8683,168 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Collapse'**
   String get commentTreeCollapseReplies;
+
+  /// No description provided for @settingsLiquidGlassLayoutTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Liquid Glass & large-screen layout'**
+  String get settingsLiquidGlassLayoutTitle;
+
+  /// No description provided for @settingsGlassClarityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Glass clarity'**
+  String get settingsGlassClarityTitle;
+
+  /// No description provided for @settingsGlassClarityClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get settingsGlassClarityClear;
+
+  /// No description provided for @settingsGlassClarityBalanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Balanced'**
+  String get settingsGlassClarityBalanced;
+
+  /// No description provided for @settingsGlassClarityFrosted.
+  ///
+  /// In en, this message translates to:
+  /// **'Frosted'**
+  String get settingsGlassClarityFrosted;
+
+  /// No description provided for @settingsGlassClarityOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get settingsGlassClarityOff;
+
+  /// No description provided for @settingsGlassClarityClearDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'High translucency with full bevel refraction for crisp depth.'**
+  String get settingsGlassClarityClearDesc;
+
+  /// No description provided for @settingsGlassClarityBalancedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended default balancing glass depth and dense-text legibility.'**
+  String get settingsGlassClarityBalancedDesc;
+
+  /// No description provided for @settingsGlassClarityFrostedDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Higher diffusion with refraction off for focused reading and lower power.'**
+  String get settingsGlassClarityFrostedDesc;
+
+  /// No description provided for @settingsGlassClarityOffDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Disables live blur and refraction in favor of high-contrast solid surfaces.'**
+  String get settingsGlassClarityOffDesc;
+
+  /// No description provided for @settingsGlassTierLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Active optical tier: {tier}'**
+  String settingsGlassTierLabel(String tier);
+
+  /// No description provided for @settingsGlassTierADesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tier A · Full optical refraction'**
+  String get settingsGlassTierADesc;
+
+  /// No description provided for @settingsGlassTierBDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tier B · Refined optical frost'**
+  String get settingsGlassTierBDesc;
+
+  /// No description provided for @settingsGlassTierCDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Tier C · High-contrast solid surface'**
+  String get settingsGlassTierCDesc;
+
+  /// No description provided for @settingsGlassSystemOverrideNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'System override active ({reasons}). Glass intensity is adjusted automatically.'**
+  String settingsGlassSystemOverrideNotice(String reasons);
+
+  /// No description provided for @settingsGlassOverrideTransparency.
+  ///
+  /// In en, this message translates to:
+  /// **'Reduce Transparency'**
+  String get settingsGlassOverrideTransparency;
+
+  /// No description provided for @settingsGlassOverrideHighContrast.
+  ///
+  /// In en, this message translates to:
+  /// **'Increase Contrast'**
+  String get settingsGlassOverrideHighContrast;
+
+  /// No description provided for @settingsGlassOverrideLowPower.
+  ///
+  /// In en, this message translates to:
+  /// **'Low Power Mode'**
+  String get settingsGlassOverrideLowPower;
+
+  /// No description provided for @settingsGlassOverrideThermal.
+  ///
+  /// In en, this message translates to:
+  /// **'Thermal throttling'**
+  String get settingsGlassOverrideThermal;
+
+  /// No description provided for @settingsGlassOverrideAssistive.
+  ///
+  /// In en, this message translates to:
+  /// **'Assistive navigation'**
+  String get settingsGlassOverrideAssistive;
+
+  /// No description provided for @settingsRailEdgeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Foldable side rail edge'**
+  String get settingsRailEdgeTitle;
+
+  /// No description provided for @settingsRailEdgeAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto'**
+  String get settingsRailEdgeAuto;
+
+  /// No description provided for @settingsRailEdgeTrailing.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get settingsRailEdgeTrailing;
+
+  /// No description provided for @settingsRailEdgeLeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Left'**
+  String get settingsRailEdgeLeading;
+
+  /// No description provided for @settingsRailEdgeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose which edge holds the vertical thumb rail on unfolded displays. Pick Left for left-hand thumb reach, or Auto to mirror automatically in Split View.'**
+  String get settingsRailEdgeDesc;
+
+  /// No description provided for @settingsGlassPreviewBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Live preview'**
+  String get settingsGlassPreviewBadge;
+
+  /// No description provided for @settingsPasskeyBiometricHint.
+  ///
+  /// In en, this message translates to:
+  /// **'When prompted by the system, confirm with Touch ID (including the side button), Face ID, or your device passcode.'**
+  String get settingsPasskeyBiometricHint;
 }
 
 class _AppLocalizationsDelegate

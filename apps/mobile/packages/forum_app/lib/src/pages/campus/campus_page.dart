@@ -12,8 +12,8 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../current_user.dart';
-import '../../layout_breakpoints.dart';
 import '../../providers.dart';
+import '../../theme/glass_preferences_provider.dart';
 import '../../navigation/tab_scroll_registry.dart';
 import '../../navigation/shell_sections.dart';
 import '../../navigation/reading_window.dart';
@@ -68,6 +68,7 @@ class _CampusNavigation {
   int? week;
   int? account;
   String? binding;
+  String? selectedMessageId;
   bool bindingObserved = false;
   bool identityRejected = false;
 
@@ -81,6 +82,7 @@ class _CampusNavigation {
     offsets.clear();
     week = null;
     binding = null;
+    selectedMessageId = null;
     bindingObserved = false;
     identityRejected = false;
   }
@@ -125,14 +127,34 @@ class _CampusAccount extends ConsumerWidget {
     Widget publicSurface(Widget content) => RootSurface(
       title: l.campusTitle,
       showComposeAction: false,
-      body: (top, bottom) => ListView(
-        padding: EdgeInsets.fromLTRB(16, top + 16, 16, bottom + 16),
+      body: (top, bottom) => Stack(
         children: [
-          const CampusShortcuts(),
-          const SizedBox(height: 20),
-          content,
-          const SizedBox(height: 24),
-          const CampusCoursePicks(),
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 960),
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(16, top + 16, 16, bottom + 16),
+                children: [
+                  const CampusShortcuts(),
+                  const SizedBox(height: 20),
+                  content,
+                  const SizedBox(height: 24),
+                  const CampusCoursePicks(),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: GfScrollEdgeBlur(
+              edge: GfScrollEdgePosition.top,
+              style: GfScrollEdgeStyle.soft,
+              extent: top,
+            ),
+          ),
         ],
       ),
     );
@@ -561,6 +583,7 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
     CampusDataset data, {
     bool recent = false,
     String tab = 'messages',
+    bool inlinePreview = false,
   }) {
     final l = AppLocalizations.of(context);
     final query = _queryFor(tab);
@@ -578,25 +601,38 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
     if (messages.isEmpty) return GfText(l.campusNoNotices);
     final colors = GfTheme.colorsOf(context);
     final type = GfTheme.typographyOf(context);
-    return Column(
+    final selectedId = inlinePreview
+        ? (messages.any((m) => m.id == _navigation.selectedMessageId)
+              ? _navigation.selectedMessageId!
+              : messages.first.id)
+        : null;
+    Widget buildList({required bool useInline}) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < messages.length; i++) ...[
           if (i > 0) const SizedBox(height: 10),
           Material(
-            color: colors.surfaceTonal,
+            color: useInline && messages[i].id == selectedId
+                ? colors.primarySoft
+                : colors.surfaceTonal,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(GfRadius.lg),
             ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => ReadingPageWindow(
-                    child: CampusMessagePage(id: messages[i].id),
+              onTap: () {
+                if (useInline) {
+                  setState(() => _navigation.selectedMessageId = messages[i].id);
+                  return;
+                }
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ReadingPageWindow(
+                      child: CampusMessagePage(id: messages[i].id),
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
@@ -623,6 +659,42 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
           ),
         ],
       ],
+    );
+    if (!inlinePreview || selectedId == null) {
+      return buildList(useInline: false);
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 600) {
+          return buildList(useInline: false);
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 5, child: buildList(useInline: true)),
+            const SizedBox(width: 16),
+            Expanded(
+              flex: 6,
+              child: Material(
+                key: const Key('campus-message-inline-preview'),
+                color: colors.base100,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(GfRadius.lg),
+                  side: BorderSide(
+                    color: colors.separator,
+                    width: gfHairline(context),
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: SizedBox(
+                  height: 460,
+                  child: CampusMessagePage(id: selectedId, embedded: true),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -794,7 +866,7 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
           builder: (context, constraints) {
             final scale = (MediaQuery.textScalerOf(context).scale(16) / 16)
                 .clamp(1.0, double.infinity);
-            if (constraints.maxWidth < 720 * scale) {
+            if (constraints.maxWidth < 590 * scale) {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [courses, notices],
@@ -804,7 +876,7 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(flex: 3, child: courses),
-                const SizedBox(width: 32),
+                const SizedBox(width: 24),
                 Expanded(flex: 2, child: notices),
               ],
             );
@@ -950,12 +1022,14 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
     }
     final labels = campusTabLabels(l);
     final tabKeys = labels.keys.toList(growable: false);
-    final layoutScale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(
-      1.0,
-      double.infinity,
-    );
-    final hasDirectory =
-        MediaQuery.sizeOf(context).width >= widePageBreakpoint * layoutScale;
+    final scopeMetrics = FoldableLayoutScope.maybeOf(context);
+    final nativeWindow =
+        scopeMetrics?.nativeWindow ?? ref.watch(nativeWindowSnapshotProvider);
+    final GfOpticalEnvironment opticalEnv =
+        scopeMetrics?.opticalEnvironment ??
+        ref.watch(opticalEnvironmentProvider);
+    final railEdgeOverride = ref.watch(railEdgeOverrideProvider);
+    final userClarity = ref.watch(glassClarityProvider);
     bool isPending(String tab) {
       if (!privateVisible ||
           (state.status != null && state.status?.binding == null)) {
@@ -1089,7 +1163,11 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
                   _dataset(
                     state,
                     'messages',
-                    (data) => _messages(data, tab: tab),
+                    (data) => _messages(
+                      data,
+                      tab: tab,
+                      inlinePreview: true,
+                    ),
                   ),
                 ],
               ),
@@ -1245,80 +1323,145 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
       );
     }
 
-    return RootSurface(
-      swipeTabIndex: hasDirectory ? null : tabKeys.indexOf(_tab),
-      swipeTabCount: hasDirectory ? 0 : tabKeys.length,
-      onSwipeTabChanged: (index) => _select(tabKeys[index], fromSwipe: true),
-      swipePageKey: (index) => tabKeys[index],
-      swipePageBuilder: (index, top, bottom) {
-        final tab = tabKeys[index];
-        return scrollPage(tab, top, bottom, swipePreview: true);
-      },
-      statusBarScrollToTopController: _scroll,
-      title: l.campusTitle,
-      showComposeAction: false,
-      actions: [
-        IconButton(
-          tooltip: l.campusSettings,
-          icon: const GfSymbol('settings'),
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const CampusSettingsPage()),
+    void openCampusSettings() {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => const ReadingPageWindow(
+            maxContentWidth: 720,
+            child: CampusSettingsPage(),
           ),
         ),
-      ],
-      toolbarHeight: hasDirectory ? 0 : GfTabBar.heightFor(context),
-      toolbar: hasDirectory
-          ? null
-          : GfTabBar(
-              tabs: [
-                for (final e in labels.entries)
-                  GfTab(label: e.value, value: e.key),
-              ],
-              selected: _tab,
-              onSelected: (value) => _select(value as String),
-            ),
-      body: (top, bottom) => Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (hasDirectory) ...[
-            SizedBox(
-              key: const Key('campus-module-directory'),
-              width: 200 * layoutScale,
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(12, top + 24, 12, bottom + 16),
-                children: [
-                  for (final entry in labels.entries)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Semantics(
-                        selected: _tab == entry.key,
-                        child: Material(
-                          color: _tab == entry.key
-                              ? GfTheme.colorsOf(context).primarySoft
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(GfRadius.md),
-                          clipBehavior: Clip.antiAlias,
-                          child: GfSettingRow(
-                            key: Key('campus-module-${entry.key}'),
-                            symbol: campusTabSymbols[entry.key] ?? 'link',
-                            title: entry.value,
-                            trailing: const SizedBox.shrink(),
-                            onTap: () => _select(entry.key),
-                          ),
-                        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final metrics = FoldableLayoutMetrics.fromContext(
+          context,
+          sizeOverride: constraints.biggest,
+          nativeWindow: nativeWindow,
+          opticalEnvironment: opticalEnv,
+          userRailEdgeOverride: railEdgeOverride,
+          userClarity: userClarity,
+        );
+        final hasDirectory =
+            metrics.supportsSplitView &&
+            constraints.maxHeight >= 500 &&
+            constraints.maxWidth >= 820 * math.max(1.0, metrics.textScale);
+        final colors = GfTheme.colorsOf(context);
+
+        Widget buildDirectoryPane(double top, double bottom) {
+          final tools = campusTools(l);
+          return ListView(
+            key: const Key('campus-module-directory'),
+            padding: EdgeInsets.fromLTRB(12, top + 20, 12, bottom + 16),
+            children: [
+              for (final entry in labels.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Semantics(
+                    selected: _tab == entry.key,
+                    child: Material(
+                      color: _tab == entry.key
+                          ? colors.primarySoft
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(GfRadius.md),
+                      clipBehavior: Clip.antiAlias,
+                      child: GfSettingRow(
+                        key: Key('campus-module-${entry.key}'),
+                        symbol: campusTabSymbols[entry.key] ?? 'link',
+                        title: entry.value,
+                        trailing: const SizedBox.shrink(),
+                        onTap: () => _select(entry.key),
                       ),
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: GfDivider(color: colors.separator),
+              ),
+              Wrap(
+                key: const Key('campus-quick-action-pills'),
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (symbol, label, route) in tools)
+                    GfGlassPillButton(
+                      symbol: symbol,
+                      label: label,
+                      onPressed: () => context.push(route),
                     ),
                 ],
               ),
-            ),
-            Container(
-              width: gfHairline(context),
-              color: GfTheme.colorsOf(context).separator,
+            ],
+          );
+        }
+
+        Widget buildScrollWithEdgeBlur(double top, double bottom) => Stack(
+          children: [
+            scrollPage(_tab, top, bottom),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: GfScrollEdgeBlur(
+                edge: GfScrollEdgePosition.top,
+                style: _tab == 'timetable'
+                    ? GfScrollEdgeStyle.hard
+                    : GfScrollEdgeStyle.soft,
+                extent: top,
+              ),
             ),
           ],
-          Expanded(child: scrollPage(_tab, top, bottom)),
-        ],
-      ),
+        );
+
+        return RootSurface(
+          swipeTabIndex: hasDirectory ? null : tabKeys.indexOf(_tab),
+          swipeTabCount: hasDirectory ? 0 : tabKeys.length,
+          onSwipeTabChanged: (index) => _select(tabKeys[index], fromSwipe: true),
+          swipePageKey: (index) => tabKeys[index],
+          swipePageBuilder: (index, top, bottom) {
+            final tab = tabKeys[index];
+            return scrollPage(tab, top, bottom, swipePreview: true);
+          },
+          statusBarScrollToTopController: _scroll,
+          title: l.campusTitle,
+          showComposeAction: false,
+          actions: [
+            GfGlassIconButton.regular(
+              symbol: 'settings',
+              tooltip: l.campusSettings,
+              size: 44,
+              onPressed: openCampusSettings,
+            ),
+          ],
+          toolbarHeight: hasDirectory ? 0 : GfTabBar.heightFor(context),
+          toolbar: hasDirectory
+              ? null
+              : GfTabBar(
+                  tabs: [
+                    for (final e in labels.entries)
+                      GfTab(label: e.value, value: e.key),
+                  ],
+                  selected: _tab,
+                  onSelected: (value) => _select(value as String),
+                ),
+          body: (top, bottom) => hasDirectory
+              ? GfAdaptiveSplitView(
+                  key: const ValueKey('campus-adaptive-split'),
+                  preset: GfSplitPreset.wiki,
+                  masterFractionOverride: 0.24,
+                  metrics: metrics,
+                  reserveRailSpace: ReadingWindowScope.edgeNavigationOf(context),
+                  masterBackgroundColor: colors.base100,
+                  detailBackgroundColor: colors.canvasGrouped,
+                  master: buildDirectoryPane(top, bottom),
+                  detail: buildScrollWithEdgeBlur(top, bottom),
+                )
+              : buildScrollWithEdgeBlur(top, bottom),
+        );
+      },
     );
   }
 }

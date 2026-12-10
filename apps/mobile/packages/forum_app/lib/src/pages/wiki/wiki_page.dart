@@ -46,6 +46,15 @@ String decodeWikiAnchor(String anchor) {
 class WikiPage extends ConsumerStatefulWidget {
   const WikiPage({super.key, required this.wikiPath, this.initialAnchor = ''});
 
+  static const Key duoSplitKey = ValueKey<String>('wiki-duo-split-view');
+  static const Key sidebarToggleKey = ValueKey<String>('wiki-sidebar-toggle');
+  static const Key floatingActionBarKey = ValueKey<String>(
+    'wiki-floating-glass-bar',
+  );
+  static const Key tocPopoverButtonKey = ValueKey<String>(
+    'wiki-toc-popover-button',
+  );
+
   /// 已解码的 wiki 路径(如 `guide/getting-started`),不含前导 `/wiki/`。
   final String wikiPath;
   final String initialAnchor;
@@ -57,16 +66,31 @@ class WikiPage extends ConsumerStatefulWidget {
 class _WikiPageState extends ConsumerState<WikiPage> {
   AsyncValue<WikiPageDetail> _detail = const AsyncValue.loading();
   final ScrollController _scrollController = ScrollController();
+  final ValueNotifier<double> _scrollEdgeIntensity = ValueNotifier<double>(0.0);
   final GlobalKey<HtmlWidgetState> _htmlKey = GlobalKey<HtmlWidgetState>();
+  final GlobalKey _readerKey = GlobalKey();
+  bool _sidebarCollapsed = false;
+  String? _activeTocId;
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_updateScrollEdge);
     _load();
+  }
+
+  void _updateScrollEdge() {
+    if (!_scrollController.hasClients) return;
+    final double next = (_scrollController.offset / 24.0).clamp(0.0, 1.0);
+    if ((_scrollEdgeIntensity.value - next).abs() > 0.02) {
+      _scrollEdgeIntensity.value = next;
+    }
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_updateScrollEdge);
+    _scrollEdgeIntensity.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -107,64 +131,39 @@ class _WikiPageState extends ConsumerState<WikiPage> {
     }
   }
 
-  Future<void> _openToc(List<WikiTocItem> items) async {
-    final AppLocalizations l10n = AppLocalizations.of(context);
-    final String? selected = await showGfBottomSheet<String>(
+  Future<void> _openTocPopover(
+    BuildContext anchorContext,
+    List<WikiTocItem> items,
+  ) async {
+    final String? selected = await showGfPopoverMenu<String>(
       context,
-      builder: (sheetContext) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: GfText(
-                l10n.wikiToc,
-                style: GfTheme.typographyOf(
-                  sheetContext,
-                ).heading.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-            for (final WikiTocItem item in items)
-              InkWell(
-                onTap: () => Navigator.pop(sheetContext, item.id),
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    12 + ((item.level - 1) * 8).toDouble(),
-                    10,
-                    16,
-                    10,
-                  ),
-                  child: GfText(
-                    item.text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GfTheme.typographyOf(sheetContext).small.copyWith(
-                      color: GfTheme.colorsOf(
-                        sheetContext,
-                      ).baseContent.withValues(alpha: 0.7),
-                      fontWeight: item.level <= 1
-                          ? FontWeight.w600
-                          : FontWeight.w400,
-                    ),
-                  ),
-                ),
-              ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
+      anchorContext: anchorContext,
+      initialValue: _activeTocId,
+      minWidth: 220,
+      maxWidth: 300,
+      items: <GfPopoverMenuItem<String>>[
+        for (final WikiTocItem item in items)
+          GfPopoverMenuItem<String>(
+            value: item.id,
+            label: item.text,
+            symbol: item.level <= 2 ? 'heading' : null,
+            selected: item.id == _activeTocId,
+          ),
+      ],
     );
     if (!mounted || selected == null || selected.isEmpty) return;
+    setState(() => _activeTocId = selected);
     // 目录条目 id 与正文标题锚点一致(goldmark headingid)。
     _htmlKey.currentState?.scrollToAnchor(selected);
   }
 
   Widget _tocList(List<WikiTocItem> items) {
-    final l10n = AppLocalizations.of(context);
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final GfColors colors = GfTheme.colorsOf(context);
     return ListView(
       key: const Key('wiki-toc-sidebar'),
       padding: const EdgeInsets.symmetric(vertical: 16),
-      children: [
+      children: <Widget>[
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
           child: GfText(
@@ -172,19 +171,34 @@ class _WikiPageState extends ConsumerState<WikiPage> {
             style: GfTheme.typographyOf(context).heading,
           ),
         ),
-        for (final item in items)
-          TextButton(
-            style: TextButton.styleFrom(
-              alignment: Alignment.centerLeft,
-              padding: EdgeInsets.fromLTRB(
-                16 + ((item.level - 1) * 8).toDouble(),
-                12,
-                16,
-                12,
+        for (final WikiTocItem item in items)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+            child: TextButton(
+              style: TextButton.styleFrom(
+                alignment: Alignment.centerLeft,
+                backgroundColor: item.id == _activeTocId
+                    ? colors.primarySoft
+                    : Colors.transparent,
+                foregroundColor: item.id == _activeTocId
+                    ? colors.primary
+                    : colors.textPrimary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(GfRadius.md),
+                ),
+                padding: EdgeInsets.fromLTRB(
+                  12 + ((item.level - 1) * 8).toDouble(),
+                  10,
+                  12,
+                  10,
+                ),
               ),
+              onPressed: () {
+                setState(() => _activeTocId = item.id);
+                _htmlKey.currentState?.scrollToAnchor(item.id);
+              },
+              child: GfText(item.text, softWrap: true),
             ),
-            onPressed: () => _htmlKey.currentState?.scrollToAnchor(item.id),
-            child: GfText(item.text, softWrap: true),
           ),
       ],
     );
@@ -301,105 +315,239 @@ class _WikiPageState extends ConsumerState<WikiPage> {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
+    final GfColors colors = GfTheme.colorsOf(context);
     // valueOrNull:AsyncValue.error 时直接读 .value 会重抛错误。
     final WikiPageDetail? page = _detail.valueOrNull;
-    final scaffold = LayoutBuilder(
-      builder: (context, constraints) {
-        final scale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(
-          1.0,
-          1.5,
-        );
-        final sidebarWidth = 280 * scale;
-        final wide =
+    final Widget scaffold = LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final FoldableLayoutMetrics baseMetrics =
+            FoldableLayoutScope.maybeOf(context) ??
+            FoldableLayoutMetrics.fromContext(
+              context,
+              sizeOverride: constraints.biggest,
+            );
+        final bool canSplitLayout =
             page != null &&
             page.toc.isNotEmpty &&
-            constraints.maxWidth >= sidebarWidth + 560 * scale;
+            baseMetrics.supportsSplitView &&
+            baseMetrics.textScale <= 1.5;
+        final bool showingSidebar = canSplitLayout && !_sidebarCollapsed;
+        final FoldableLayoutMetrics effectiveMetrics = showingSidebar
+            ? baseMetrics
+            : FoldableLayoutMetrics(
+                size: baseMetrics.size,
+                safeArea: baseMetrics.safeArea,
+                windowClass: baseMetrics.windowClass,
+                textScale: baseMetrics.textScale,
+                supportsSplitView: false,
+                usesSideThumbRail: false,
+                railEdge: baseMetrics.railEdge,
+                railWidth: 0,
+                occlusionRects: baseMetrics.occlusionRects,
+                divisionRects: baseMetrics.divisionRects,
+                hingeRect: baseMetrics.hingeRect,
+                radialHudTopRightInset: baseMetrics.radialHudTopRightInset,
+                opticalTier: baseMetrics.opticalTier,
+                usesOpticalBlur: baseMetrics.usesOpticalBlur,
+                usesFluidMotion: baseMetrics.usesFluidMotion,
+                clarity: baseMetrics.clarity,
+                opticalEnvironment: baseMetrics.opticalEnvironment,
+                nativeWindow: baseMetrics.nativeWindow,
+              );
+
         return Scaffold(
-          appBar: GfAppBar(
-            title: GfText(
-              page?.title ?? l10n.wikiTitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            actions: [
-              if (page != null && page.canEdit && page.editUrl.isNotEmpty)
-                IconButton(
-                  tooltip: l10n.wikiEditOnGithub,
-                  icon: const GfSymbol('external-link', size: 20),
-                  onPressed: () => _openEdit(page.editUrl),
-                ),
-            ],
-          ),
-          bottomNavigationBar: page == null
-              ? null
-              : SafeArea(
-                  top: false,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      border: Border(
-                        top: BorderSide(color: GfTheme.colorsOf(context).line),
-                      ),
+          appBar: PreferredSize(
+            preferredSize: const Size.fromHeight(56),
+            child: ValueListenableBuilder<double>(
+              valueListenable: _scrollEdgeIntensity,
+              builder: (BuildContext context, double intensity, Widget? _) =>
+                  GfAppBar(
+                    style: GfAppBarStyle.floatingGlass,
+                    scrollEdgeIntensity: intensity,
+                    title: GfText(
+                      page?.title ?? l10n.wikiTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    child: Row(
-                      children: [
-                        if (page.toc.isNotEmpty && !wide)
-                          Expanded(
-                            child: TextButton.icon(
-                              icon: const GfSymbol('list', size: 18),
-                              label: GfText(l10n.wikiToc),
-                              onPressed: () => _openToc(page.toc),
+                    actions: <Widget>[
+                      if (canSplitLayout)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: Center(
+                            child: GfGlassIconButton.regular(
+                              key: WikiPage.sidebarToggleKey,
+                              symbol: _sidebarCollapsed
+                                  ? 'list'
+                                  : 'chevron-left',
+                              tooltip: _sidebarCollapsed
+                                  ? l10n.courseCopySummaryExpand
+                                  : l10n.courseCopySummaryCollapse,
+                              size: 40,
+                              onPressed: () => setState(
+                                () => _sidebarCollapsed = !_sidebarCollapsed,
+                              ),
                             ),
                           ),
-                        Expanded(
-                          child: TextButton.icon(
-                            icon: const GfSymbol('search', size: 18),
-                            label: GfText(l10n.commonSearch),
-                            onPressed: () => context.push('/search?scope=wiki'),
+                        ),
+                      if (page != null &&
+                          page.canEdit &&
+                          page.editUrl.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: Center(
+                            child: GfGlassIconButton.regular(
+                              symbol: 'external-link',
+                              tooltip: l10n.wikiEditOnGithub,
+                              size: 40,
+                              onPressed: () => _openEdit(page.editUrl),
+                            ),
                           ),
                         ),
-                      ],
-                    ),
+                    ],
                   ),
-                ),
+            ),
+          ),
           body: _detail.when(
             loading: () => const _WikiPageSkeleton(),
             error: (Object e, StackTrace _) => GfErrorRetry(
               message: resolveErrorMessage(l10n, e),
               onRetry: _load,
             ),
-            data: (WikiPageDetail loaded) => Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Offstage(
-                  offstage: !wide,
-                  child: SizedBox(
-                    width: sidebarWidth,
-                    child: _tocList(loaded.toc),
-                  ),
+            data: (WikiPageDetail loaded) {
+              final Widget reader = _WikiProse(
+                key: _readerKey,
+                page: loaded,
+                // Wiki bodies honour the same reader preference as posts.
+                profile: GfRichContentTypography.of(
+                  context,
+                  userScale: ref.watch(contentFontScaleProvider),
                 ),
-                SizedBox(
-                  width: wide ? 1 : 0,
-                  child: ColoredBox(color: GfTheme.colorsOf(context).line),
-                ),
-                Expanded(
-                  child: _WikiProse(
-                    page: loaded,
-                    // Wiki bodies honour the same reader preference as posts.
-                    profile: GfRichContentTypography.of(
-                      context,
-                      userScale: ref.watch(contentFontScaleProvider),
+                baseUrl: Uri.parse(
+                  ref.read(apiClientProvider).baseUrl,
+                ).resolve('/wiki/${encodeWikiPath(widget.wikiPath)}'),
+                scrollController: _scrollController,
+                htmlKey: _htmlKey,
+                constrainMeasure: baseMetrics.supportsSplitView,
+                onLinkTap: _handleLinkTap,
+                onImageTap: _openImageViewer,
+              );
+
+              final double trailingClearance =
+                  showingSidebar &&
+                      baseMetrics.usesSideThumbRail &&
+                      baseMetrics.railEdge == GfVerticalBarEdge.trailing
+                  ? baseMetrics.railWidth
+                  : 0.0;
+              final double leadingClearance =
+                  showingSidebar &&
+                      baseMetrics.usesSideThumbRail &&
+                      baseMetrics.railEdge == GfVerticalBarEdge.leading
+                  ? baseMetrics.railWidth
+                  : 0.0;
+
+              return Stack(
+                children: <Widget>[
+                  GfAdaptiveSplitView(
+                    key: WikiPage.duoSplitKey,
+                    preset: GfSplitPreset.wiki,
+                    metrics: effectiveMetrics,
+                    showDetailOnSinglePane: true,
+                    master: _tocList(loaded.toc),
+                    detail: reader,
+                    railSlot: SafeArea(
+                      left: false,
+                      right: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 12, 10, 20),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: <Widget>[
+                            GfGlassIconButton.regular(
+                              symbol: 'arrow-up',
+                              tooltip: l10n.commonBackToTop,
+                              onPressed: () {
+                                if (_scrollController.hasClients) {
+                                  _scrollController.animateTo(
+                                    0,
+                                    duration: GfMotion.duration(
+                                      context,
+                                      GfMotion.layout,
+                                    ),
+                                    curve: GfMotion.enterCurve,
+                                  );
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    baseUrl: Uri.parse(
-                      ref.read(apiClientProvider).baseUrl,
-                    ).resolve('/wiki/${encodeWikiPath(widget.wikiPath)}'),
-                    scrollController: _scrollController,
-                    htmlKey: _htmlKey,
-                    onLinkTap: _handleLinkTap,
-                    onImageTap: _openImageViewer,
                   ),
-                ),
-              ],
-            ),
+                  Positioned(
+                    left: leadingClearance,
+                    right: trailingClearance,
+                    bottom: 0,
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                        child: Center(
+                          child: GfGlassSurface.regular(
+                            key: WikiPage.floatingActionBarKey,
+                            shape: GfGlassShape.capsule,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                if (loaded.toc.isNotEmpty && !showingSidebar)
+                                  Builder(
+                                    builder: (BuildContext anchorContext) =>
+                                        TextButton.icon(
+                                          key: WikiPage.tocPopoverButtonKey,
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: colors.textPrimary,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 14,
+                                              vertical: 10,
+                                            ),
+                                          ),
+                                          icon: const GfSymbol(
+                                            'list',
+                                            size: 18,
+                                          ),
+                                          label: GfText(l10n.wikiToc),
+                                          onPressed: () => _openTocPopover(
+                                            anchorContext,
+                                            loaded.toc,
+                                          ),
+                                        ),
+                                  ),
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: colors.textPrimary,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 10,
+                                    ),
+                                  ),
+                                  icon: const GfSymbol('search', size: 18),
+                                  label: GfText(l10n.commonSearch),
+                                  onPressed: () =>
+                                      context.push('/search?scope=wiki'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         );
       },
@@ -415,11 +563,13 @@ class _WikiPageState extends ConsumerState<WikiPage> {
 /// 服务端渲染 HTML 配 Gf 排版,底部 meta 脚注。
 class _WikiProse extends StatelessWidget {
   const _WikiProse({
+    super.key,
     required this.page,
     required this.profile,
     required this.baseUrl,
     required this.scrollController,
     required this.htmlKey,
+    this.constrainMeasure = false,
     required this.onLinkTap,
     required this.onImageTap,
   });
@@ -429,6 +579,7 @@ class _WikiProse extends StatelessWidget {
   final Uri baseUrl;
   final ScrollController scrollController;
   final GlobalKey<HtmlWidgetState> htmlKey;
+  final bool constrainMeasure;
   final Future<bool> Function(String url) onLinkTap;
   final void Function(String url) onImageTap;
 
@@ -497,47 +648,57 @@ class _WikiProse extends StatelessWidget {
       );
     }
 
-    return ListView(
-      key: const Key('wiki-page-scroll'),
-      controller: scrollController,
-      padding: EdgeInsets.zero,
-      children: <Widget>[
-        GfPanel(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    final Widget panel = GfPanel(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            body,
+            const SizedBox(height: 14),
+            GfDivider(),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 18,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
-                body,
-                const SizedBox(height: 14),
-                GfDivider(),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 18,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: <Widget>[
-                    _MetaItem(
-                      symbol: 'clock',
-                      text: formatDateTime(page.updatedAt),
-                      faint: faint,
-                    ),
-                    _MetaItem(
-                      symbol: 'eye',
-                      text: l10n.wikiViewCount(page.viewCount),
-                      faint: faint,
-                    ),
-                    _MetaItem(
-                      symbol: 'heart',
-                      text: formatNumber(page.likeCount),
-                      faint: faint,
-                    ),
-                  ],
+                _MetaItem(
+                  symbol: 'clock',
+                  text: formatDateTime(page.updatedAt),
+                  faint: faint,
+                ),
+                _MetaItem(
+                  symbol: 'eye',
+                  text: l10n.wikiViewCount(page.viewCount),
+                  faint: faint,
+                ),
+                _MetaItem(
+                  symbol: 'heart',
+                  text: formatNumber(page.likeCount),
+                  faint: faint,
                 ),
               ],
             ),
-          ),
+          ],
         ),
+      ),
+    );
+
+    return ListView(
+      key: const Key('wiki-page-scroll'),
+      controller: scrollController,
+      padding: EdgeInsets.only(bottom: 84 + MediaQuery.paddingOf(context).bottom),
+      children: <Widget>[
+        if (constrainMeasure)
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680),
+              child: panel,
+            ),
+          )
+        else
+          panel,
       ],
     );
   }

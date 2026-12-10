@@ -101,10 +101,23 @@ class _MessagesPageState extends ConsumerState<MessagesPage>
   CancelToken? _loadCancel;
   ChatItemPayload? _targetConversation;
   ChatItemPayload? _selectedConversation;
+  GlobalKey? _conversationKey;
+  int? _conversationKeyPeerId;
   bool _wideLayout = false;
   bool _directoryVisible = true;
   bool _serverConversationsResolved = false;
   int _discoveryStreak = 0;
+
+  /// Preserves the live [_ConversationPage] element across single-pane ↔ split
+  /// transitions in [GfAdaptiveSplitView] so input & scroll controllers stay
+  /// intact through fold/unfold, rotation, and keyboard toggles.
+  GlobalKey _conversationKeyFor(int peerId) {
+    if (_conversationKeyPeerId != peerId || _conversationKey == null) {
+      _conversationKeyPeerId = peerId;
+      _conversationKey = GlobalKey(debugLabel: 'chat-conversation-$peerId');
+    }
+    return _conversationKey!;
+  }
 
   // A not-yet-created chat still needs directory updates to discover incoming mail.
   bool get _directoryNeedsUpdates => _directoryVisible || _pendingDiscovery;
@@ -634,34 +647,55 @@ class _MessagesPageState extends ConsumerState<MessagesPage>
       unawaited(_load(silent: true));
     });
     final AppLocalizations l10n = AppLocalizations.of(context);
+    final GfColors colors = GfTheme.colorsOf(context);
     final ChatItemPayload? targetConversation =
         _selectedConversation ?? _targetConversation;
-    final directory = RootSurface(
-      title: l10n.messagesTitle,
-      actionLabel: l10n.messagesNew,
-      actionSymbol: 'message-favorite',
-      onAction: _startNewChat,
-      toolbarHeight: 64,
-      toolbar: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-        child: GfSearchField(
-          controller: _conversationSearch,
-          hintText: l10n.messagesSearchConversations,
-          clearLabel: l10n.courseCopyClearSearch,
-          onChanged: (_) => setState(() {}),
-        ),
-      ),
-      statusBarScrollToTopController: _scrollToTopController,
-      body: (top, bottom) => _conversationBody(drafts, top, bottom),
-    );
     return LayoutBuilder(
       builder: (context, constraints) {
-        final scale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(
-          1.0,
-          1.5,
+        final double rawTextScale =
+            MediaQuery.textScalerOf(context).scale(16) / 16;
+        final FoldableLayoutMetrics baseMetrics =
+            FoldableLayoutScope.maybeOf(context) ??
+            FoldableLayoutMetrics.fromContext(
+              context,
+              sizeOverride: constraints.biggest,
+            );
+        // Very large accessibility text (`> 1.5x`) stays single-pane below
+        // 1260dp so bubbles and composer keep comfortable reading width.
+        final bool largeTextBlocksSplit =
+            rawTextScale > 1.5 && constraints.maxWidth < 1260;
+        final FoldableLayoutMetrics splitMetrics = largeTextBlocksSplit
+            ? FoldableLayoutMetrics(
+                size: baseMetrics.size,
+                safeArea: baseMetrics.safeArea,
+                windowClass: baseMetrics.windowClass,
+                textScale: baseMetrics.textScale,
+                supportsSplitView: false,
+                usesSideThumbRail: baseMetrics.usesSideThumbRail,
+                railEdge: baseMetrics.railEdge,
+                railWidth: baseMetrics.railWidth,
+                occlusionRects: baseMetrics.occlusionRects,
+                divisionRects: baseMetrics.divisionRects,
+                hingeRect: baseMetrics.hingeRect,
+                radialHudTopRightInset: baseMetrics.radialHudTopRightInset,
+                opticalTier: baseMetrics.opticalTier,
+                usesOpticalBlur: baseMetrics.usesOpticalBlur,
+                usesFluidMotion: baseMetrics.usesFluidMotion,
+                clarity: baseMetrics.clarity,
+                opticalEnvironment: baseMetrics.opticalEnvironment,
+                nativeWindow: baseMetrics.nativeWindow,
+              )
+            : baseMetrics;
+        final bool edgeNavigation = ReadingWindowScope.edgeNavigationOf(
+          context,
         );
-        final directoryWidth = 320 * scale;
-        _wideLayout = constraints.maxWidth >= directoryWidth + 520 * scale;
+        final GfSplitGeometry geometry = GfSplitGeometry.resolve(
+          totalWidth: constraints.maxWidth,
+          metrics: splitMetrics,
+          preset: GfSplitPreset.chat,
+          reserveRailSpace: true,
+        );
+        _wideLayout = geometry.isSplit;
         final showDirectory = _wideLayout || targetConversation == null;
         if (_directoryVisible != showDirectory) {
           _directoryVisible = showDirectory;
@@ -693,65 +727,88 @@ class _MessagesPageState extends ConsumerState<MessagesPage>
                 ),
               ).contentBottomInset
             : 0.0;
-        // Keep the same detail element through rotation and window resizing.
-        return Row(
-          children: [
-            Offstage(
-              offstage: !showDirectory,
-              child: TickerMode(
-                enabled: showDirectory && TickerMode.valuesOf(context).enabled,
-                child: SizedBox(
-                  width: _wideLayout ? directoryWidth : constraints.maxWidth,
-                  child: MediaQuery.removePadding(
-                    context: context,
-                    removeRight: _wideLayout,
-                    child: directory,
+        final directory = RootSurface(
+          title: l10n.messagesTitle,
+          showComposeAction: !_wideLayout,
+          actionLabel: l10n.messagesNew,
+          actionSymbol: 'message-favorite',
+          onAction: _startNewChat,
+          actions: _wideLayout
+              ? <Widget>[
+                  GfGlassIconButton.regular(
+                    key: const ValueKey<String>('messages-header-new-orb'),
+                    symbol: 'plus',
+                    tooltip: l10n.messagesNew,
+                    size: 40,
+                    onPressed: _startNewChat,
                   ),
+                ]
+              : const <Widget>[],
+          toolbarHeight: 64,
+          toolbar: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: GfGlassSearchPill(
+              controller: _conversationSearch,
+              hintText: l10n.messagesSearchConversations,
+              clearLabel: l10n.courseCopyClearSearch,
+              onChanged: (_) => setState(() {}),
+            ),
+          ),
+          statusBarScrollToTopController: _scrollToTopController,
+          body: (top, bottom) => _conversationBody(drafts, top, bottom),
+        );
+        final Widget masterPane = MediaQuery.removePadding(
+          context: context,
+          removeRight: _wideLayout,
+          child: directory,
+        );
+        final Widget detailContent = Padding(
+          padding: EdgeInsets.only(bottom: bottomInset),
+          child: targetConversation == null
+              ? _ChatEmptyState(
+                  title: l10n.messagesStartChat,
+                  description: l10n.messagesEmptyDescription,
+                )
+              : _ConversationPage(
+                  key: _conversationKeyFor(targetConversation.peerId),
+                  conv: targetConversation,
+                  viewerAvatar: _viewerAvatar,
+                  viewerDecoration: _viewerDecoration,
+                  viewerUsername: _viewerUsername,
+                  onBack:
+                      !_wideLayout &&
+                          _selectedConversation != null &&
+                          widget.targetUserId == null
+                      ? () {
+                          FocusManager.instance.primaryFocus?.unfocus();
+                          setState(() => _selectedConversation = null);
+                          unawaited(_load(silent: true));
+                        }
+                      : null,
                 ),
-              ),
-            ),
-            SizedBox(
-              width: _wideLayout ? gfHairline(context) : 0,
-              child: ColoredBox(color: GfTheme.colorsOf(context).separator),
-            ),
-            Expanded(
-              child: MediaQuery.removePadding(
-                context: context,
-                removeLeft: _wideLayout,
-                child: Offstage(
-                  offstage: !_wideLayout && targetConversation == null,
-                  child: Padding(
-                    padding: EdgeInsets.only(bottom: bottomInset),
-                    child: targetConversation == null
-                        ? _ChatEmptyState(
-                            title: l10n.messagesStartChat,
-                            description: l10n.messagesEmptyDescription,
-                          )
-                        : _ConversationPage(
-                            key: ValueKey<int>(targetConversation.peerId),
-                            conv: targetConversation,
-                            viewerAvatar: _viewerAvatar,
-                            viewerDecoration: _viewerDecoration,
-                            viewerUsername: _viewerUsername,
-                            onBack:
-                                !_wideLayout &&
-                                    _selectedConversation != null &&
-                                    widget.targetUserId == null
-                                ? () {
-                                    FocusManager.instance.primaryFocus
-                                        ?.unfocus();
-                                    setState(
-                                      () => _selectedConversation = null,
-                                    );
-                                    unawaited(_load(silent: true));
-                                  }
-                                : null,
-                          ),
-                  ),
-                ),
-              ),
-            ),
-          ],
+        );
+        final Widget detailPane = MediaQuery.removePadding(
+          context: context,
+          removeLeft: _wideLayout,
+          child: detailContent,
+        );
+        // Avoid double-padding when ReadingWindow edgeNavigation already puts
+        // the side-pocket clearance into MediaQuery.padding.right.
+        final bool applyRailPadding =
+            !edgeNavigation &&
+            MediaQuery.paddingOf(context).right < splitMetrics.railWidth * 0.5;
+        return GfGlassGroup(
+          child: GfAdaptiveSplitView(
+            preset: GfSplitPreset.chat,
+            metrics: splitMetrics,
+            showDetailOnSinglePane: targetConversation != null,
+            masterBackgroundColor: colors.base100,
+            detailBackgroundColor: colors.canvasGrouped,
+            applyRailPaddingToContent: applyRailPadding,
+            reserveRailSpace: true,
+            master: masterPane,
+            detail: detailPane,
+          ),
         );
       },
     );
@@ -1924,30 +1981,54 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
     ).overlay?.context.findRenderObject();
     if (box is! RenderBox || overlay is! RenderBox || !_sessionCurrent) return;
     final origin = box.localToGlobal(Offset.zero, ancestor: overlay);
-    final action = await showGfMenu<String>(
-      context: context,
+    final List<GfContextMenuAction<String>> actions =
+        <GfContextMenuAction<String>>[
+          if (_historyReady)
+            GfContextMenuAction<String>(
+              value: 'reply',
+              label: l10n.messageReply,
+              symbol: 'corner-down-left',
+            ),
+          if (!isForwardedHistory)
+            GfContextMenuAction<String>(
+              value: 'copy',
+              label: l10n.messagesCopyAll,
+              symbol: 'copy',
+            ),
+          if (_historyReady)
+            GfContextMenuAction<String>(
+              value: 'forward',
+              label: l10n.messageForward,
+              symbol: 'share-2',
+            ),
+          if (_historyReady)
+            GfContextMenuAction<String>(
+              value: 'select',
+              label: l10n.messageSelect,
+              symbol: 'circle-check',
+            ),
+          if (_historyReady && !isForwardedHistory && canCollect)
+            GfContextMenuAction<String>(
+              value: 'collect',
+              label: StickerStrings(context).collect,
+              symbol: 'sticker-smile',
+            ),
+          if (_historyReady && !message.isSelf)
+            GfContextMenuAction<String>(
+              value: 'report',
+              label: l10n.messageReport,
+              symbol: 'flag',
+              destructive: true,
+            ),
+        ];
+    if (actions.isEmpty) return;
+    final action = await showGfContextMenu<String>(
+      context,
+      anchorRect: origin & box.size,
+      layout: GfContextMenuLayout.grid,
+      columns: actions.length >= 5 ? 4 : actions.length,
+      actions: actions,
       useRootNavigator: true,
-      position: RelativeRect.fromRect(
-        origin & box.size,
-        Offset.zero & overlay.size,
-      ),
-      items: [
-        if (_historyReady)
-          GfPopupMenuItem(value: 'reply', child: GfText(l10n.messageReply)),
-        if (!isForwardedHistory)
-          GfPopupMenuItem(value: 'copy', child: GfText(l10n.messagesCopyAll)),
-        if (_historyReady)
-          GfPopupMenuItem(value: 'forward', child: GfText(l10n.messageForward)),
-        if (_historyReady)
-          GfPopupMenuItem(value: 'select', child: GfText(l10n.messageSelect)),
-        if (_historyReady && !isForwardedHistory && canCollect)
-          GfPopupMenuItem(
-            value: 'collect',
-            child: GfText(StickerStrings(context).collect),
-          ),
-        if (_historyReady && !message.isSelf)
-          GfPopupMenuItem(value: 'report', child: GfText(l10n.messageReport)),
-      ],
     );
     if (!mounted || !_sessionCurrent || action == null) return;
     if (action != 'copy' && (!_historyReady || _cacheCleared)) return;
@@ -2200,6 +2281,17 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
     _visibleReads.changed();
     _publishPushVisibility();
     final List<ChatTimelineItem> timeline = buildChatTimeline(_messages);
+    final view = View.maybeOf(context);
+    final double viewKeyboardInset = view == null
+        ? 0.0
+        : view.viewInsets.bottom / view.devicePixelRatio;
+    final double effectiveKeyboardInset = math.max(
+      MediaQuery.viewInsetsOf(context).bottom,
+      viewKeyboardInset,
+    );
+    final bool keyboardCrunch = FoldableLayoutMetrics.of(
+      context,
+    ).isLandscapeKeyboardCrunchForInset(effectiveKeyboardInset);
 
     final page = PopScope(
       canPop: !_selecting && widget.onBack == null,
@@ -2211,114 +2303,132 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
           widget.onBack?.call();
         }
       },
-      child: Scaffold(
-        appBar: GfAppBar(
-          leading: _selecting
-              ? IconButton(
-                  onPressed: _endSelection,
-                  tooltip: l10n.commonCancel,
-                  icon: const GfSymbol('x'),
-                )
-              : widget.onBack != null
-              ? BackButton(onPressed: widget.onBack)
-              : null,
-          actions: _selecting
-              ? []
-              : [UserBlockButton(userId: widget.conv.peerId, moreMenu: true)],
-          title: _selecting
-              ? GfText(l10n.messagesSelected(_selectedMessages.length))
-              : Row(
-                  children: <Widget>[
-                    _PeerAvatarButton(
-                      key: const Key('chat-peer-avatar-appbar'),
-                      peerId: widget.conv.peerId,
-                      frameColors: decorationColors(
-                        context,
-                        widget.conv.peerDecoration?.avatarFrame,
-                      ),
-                      frameAssetUrl: decorationFrameAssetUrl(
-                        widget.conv.peerDecoration?.avatarFrame,
-                      ),
-                      frameScale:
-                          (widget.conv.peerDecoration?.avatarFrame)
-                              ?.assetScale ??
-                          1.25,
-                      label: l10n.messagesViewProfile(peerName),
-                      src: resolveApiAssetUrl(widget.conv.peerAvatar),
-                      size: 36,
-                      ring: true,
-                      alignment: Alignment.centerLeft,
+      child: GfGlassGroup(
+        child: Scaffold(
+          backgroundColor: colors.canvasGrouped,
+          appBar: GfAppBar(
+            style: GfAppBarStyle.floatingGlass,
+            leading: _selecting
+                ? Center(
+                    child: GfGlassIconButton.regular(
+                      symbol: 'x',
+                      tooltip: l10n.commonCancel,
+                      size: 40,
+                      onPressed: _endSelection,
                     ),
-                    // 44 命中区右侧的留白即是间距,补 2 保持标题与旧版 10 的视觉间距。
-                    const SizedBox(width: 2),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          GfDecoratedName(
-                            peerName,
-                            colors: decorationColors(
-                              context,
-                              widget.conv.peerDecoration?.nicknameStyle,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          GfText(
-                            l10n.messagesConversation,
-                            style: TextStyle(
-                              color: colors.textSecondary,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w400,
-                            ),
-                          ),
-                        ],
+                  )
+                : widget.onBack != null
+                ? Center(
+                    child: SizedBox.square(
+                      dimension: 40,
+                      child: GfGlassSurface.regular(
+                        shape: GfGlassShape.circle,
+                        elevation: true,
+                        child: BackButton(onPressed: widget.onBack),
                       ),
                     ),
+                  )
+                : null,
+            actions: _selecting
+                ? const <Widget>[]
+                : <Widget>[
+                    UserBlockButton(userId: widget.conv.peerId, moreMenu: true),
                   ],
+            title: _selecting
+                ? GfText(l10n.messagesSelected(_selectedMessages.length))
+                : Row(
+                    children: <Widget>[
+                      _PeerAvatarButton(
+                        key: const Key('chat-peer-avatar-appbar'),
+                        peerId: widget.conv.peerId,
+                        frameColors: decorationColors(
+                          context,
+                          widget.conv.peerDecoration?.avatarFrame,
+                        ),
+                        frameAssetUrl: decorationFrameAssetUrl(
+                          widget.conv.peerDecoration?.avatarFrame,
+                        ),
+                        frameScale:
+                            (widget.conv.peerDecoration?.avatarFrame)
+                                ?.assetScale ??
+                            1.25,
+                        label: l10n.messagesViewProfile(peerName),
+                        src: resolveApiAssetUrl(widget.conv.peerAvatar),
+                        size: keyboardCrunch ? 32 : 36,
+                        ring: true,
+                        alignment: Alignment.centerLeft,
+                      ),
+                      // 44 命中区右侧的留白即是间距,补 2 保持标题与旧版 10 的视觉间距。
+                      const SizedBox(width: 2),
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            GfDecoratedName(
+                              peerName,
+                              colors: decorationColors(
+                                context,
+                                widget.conv.peerDecoration?.nicknameStyle,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            if (!keyboardCrunch)
+                              GfText(
+                                l10n.messagesConversation,
+                                style: TextStyle(
+                                  color: colors.textSecondary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+          body: Column(
+            children: <Widget>[
+              if (_fromCache || _cacheCleared)
+                CacheSnapshotHint(
+                  savedAt: _snapshotTime,
+                  refreshing: _cacheRefreshing,
+                  cleared: _cacheCleared,
+                  onRetry: _load,
                 ),
-        ),
-        body: Column(
-          children: <Widget>[
-            if (_fromCache || _cacheCleared)
-              CacheSnapshotHint(
-                savedAt: _snapshotTime,
-                refreshing: _cacheRefreshing,
-                cleared: _cacheCleared,
-                onRetry: _load,
-              ),
-            Expanded(
-              child: NotificationListener<Notification>(
-                onNotification: (notification) {
-                  if (notification is ScrollStartNotification) {
-                    return _onUserScroll(notification);
-                  }
-                  if (notification is ScrollEndNotification &&
-                      notification.depth == 0) {
-                    _dismissReplyReturnAtBottom();
-                    _suppressEdgePaginationAfterStatusBarTap = false;
-                  }
-                  if (notification is ScrollMetricsNotification &&
-                      notification.depth == 0 &&
-                      notification.metrics.viewportDimension !=
-                          _messageViewportHeight) {
-                    _messageViewportHeight =
-                        notification.metrics.viewportDimension;
-                    _visibleReads.changed(restartDwell: true);
-                  }
-                  return false;
-                },
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: ColoredBox(
-                        key: _viewportKey,
-                        color: colors.base100,
+              Expanded(
+                child: NotificationListener<Notification>(
+                  onNotification: (notification) {
+                    if (notification is ScrollStartNotification) {
+                      return _onUserScroll(notification);
+                    }
+                    if (notification is ScrollEndNotification &&
+                        notification.depth == 0) {
+                      _dismissReplyReturnAtBottom();
+                      _suppressEdgePaginationAfterStatusBarTap = false;
+                    }
+                    if (notification is ScrollMetricsNotification &&
+                        notification.depth == 0 &&
+                        notification.metrics.viewportDimension !=
+                            _messageViewportHeight) {
+                      _messageViewportHeight =
+                          notification.metrics.viewportDimension;
+                      _visibleReads.changed(restartDwell: true);
+                    }
+                    return false;
+                  },
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: ColoredBox(
+                          key: _viewportKey,
+                          color: colors.canvasGrouped,
                         child: _loading
                             ? const GfLoading()
                             : _messages.isEmpty && outbox.items.isEmpty
@@ -2580,184 +2690,224 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
                               ),
                       ),
                     ),
-                    if (_replyReturnToMessageId != null)
                       Positioned(
-                        top: 16,
-                        left: 24,
+                        top: 0,
+                        left: 0,
                         right: 0,
-                        child: Align(
-                          alignment: Alignment.centerRight,
-                          child: ElevatedButton.icon(
-                            key: const Key('chat-reply-return'),
-                            onPressed: _replyJumpInProgress
-                                ? null
-                                : _returnToReplySource,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: colors.base100,
-                              foregroundColor: colors.primary,
-                              surfaceTintColor: Colors.transparent,
-                              shadowColor: colors.baseContent.withValues(
-                                alpha: 0.08,
-                              ),
-                              elevation: 1,
-                              minimumSize: const Size(0, 44),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 10,
-                              ),
-                              textStyle: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                              side: BorderSide(color: colors.separator),
-                              shape: const RoundedRectangleBorder(
-                                borderRadius: BorderRadius.horizontal(
-                                  left: Radius.circular(GfRadius.xl),
-                                ),
-                              ),
-                            ),
-                            icon: const GfSymbol('arrow-down', size: 18),
-                            label: GfText(l10n.messagesReturnToReplySource),
+                        height: 14,
+                        child: IgnorePointer(
+                          child: GfScrollEdgeBlur(
+                            edge: GfScrollEdgePosition.top,
+                            style: GfScrollEdgeStyle.soft,
+                            extent: 14,
+                            baseColor: colors.canvasGrouped,
                           ),
                         ),
                       ),
-                    if (_unseenNewMessages)
                       Positioned(
-                        right:
-                            12 +
-                            (ReadingWindowScope.edgeNavigationOf(context)
-                                ? MediaQuery.paddingOf(context).right
-                                : 0),
-                        bottom: 12,
-                        child: FloatingActionButton.small(
-                          key: const Key('chat-new-messages'),
-                          heroTag: null,
-                          tooltip: l10n.messagesNewMessages,
-                          onPressed: _scrollToBottom,
-                          child: const GfSymbol('arrow-down'),
+                        bottom: 0,
+                        left: 0,
+                        right: 0,
+                        height: 14,
+                        child: IgnorePointer(
+                          child: GfScrollEdgeBlur(
+                            edge: GfScrollEdgePosition.bottom,
+                            style: GfScrollEdgeStyle.soft,
+                            extent: 14,
+                            baseColor: colors.canvasGrouped,
+                          ),
                         ),
                       ),
-                  ],
-                ),
-              ),
-            ),
-            if (_selecting)
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _selectedMessages.isEmpty
-                          ? null
-                          : () => _forward(_selectedMessages.toList()),
-                      icon: const GfSymbol('share-2', size: GfIconSize.md),
-                      label: GfText(l10n.messageForward),
-                    ),
+                      if (_replyReturnToMessageId != null)
+                        Positioned(
+                          top: 12,
+                          left: 16,
+                          right:
+                              12 +
+                              (ReadingWindowScope.edgeNavigationOf(context)
+                                  ? MediaQuery.paddingOf(context).right
+                                  : 0),
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: GfFloatingStatusPill(
+                              key: const Key('chat-reply-return'),
+                              label: l10n.messagesReturnToReplySource,
+                              symbol: 'arrow-down',
+                              tone: GfTone.primary,
+                              onPressed: _replyJumpInProgress
+                                  ? null
+                                  : _returnToReplySource,
+                            ),
+                          ),
+                        ),
+                      if (_unseenNewMessages)
+                        Positioned(
+                          right:
+                              12 +
+                              (ReadingWindowScope.edgeNavigationOf(context)
+                                  ? MediaQuery.paddingOf(context).right
+                                  : 0),
+                          bottom: 12,
+                          child: GfFloatingStatusPill(
+                            key: const Key('chat-new-messages'),
+                            label: l10n.messagesNewMessages,
+                            symbol: 'arrow-down',
+                            tone: GfTone.primary,
+                            onPressed: _scrollToBottom,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-              )
-            else
-              SafeArea(
-                top: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (_readSyncFailed)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: GfText(
-                                _readSyncUnsupported
-                                    ? l10n.messagesReadUnavailable
-                                    : l10n.messagesReadSyncFailed,
-                              ),
-                            ),
-                            if (!_readSyncUnsupported)
-                              TextButton(
-                                onPressed: _canObserve
-                                    ? _visibleReads.retry
-                                    : null,
-                                child: GfText(l10n.commonRetry),
-                              ),
-                          ],
-                        ),
-                      ),
-                    if (!_historyReady &&
-                        !_loading &&
-                        !_fromCache &&
-                        !_cacheCleared)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(
-                          children: [
-                            Expanded(child: GfText(l10n.commonLoadFailed)),
-                            TextButton.icon(
-                              onPressed: _load,
-                              icon: const GfSymbol('refresh-cw', size: 18),
-                              label: GfText(l10n.commonRetry),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (forwarding.unfinished)
-                      ListTile(
-                        dense: true,
-                        title: GfText(l10n.messageForwardPending),
-                        trailing: TextButton(
-                          onPressed: () =>
-                              _forward(forwarding.batch!.messageIds),
-                          child: GfText(l10n.messageForwardResume),
-                        ),
-                      ),
-                    _ChatDraftStatus(
-                      drafts: _drafts,
-                      peerId: widget.conv.peerId,
-                    ),
-                    if (outbox.imageRecoveryError != null)
-                      ListTile(
-                        title: GfText(l10n.commonLoadFailed),
-                        trailing: TextButton(
-                          onPressed: outbox.restoreImages,
-                          child: GfText(l10n.commonRetry),
-                        ),
-                      ),
-                    if (_replyTarget != null)
-                      _ReplyPreview(
-                        target: _replyTarget!,
-                        cancelLabel: l10n.messageReplyCancel,
-                        onCancel: () => setState(() {
-                          _replySelection++;
-                          _replyTarget = null;
-                        }),
-                      ),
-                    GfChatInput(
-                      controller: _input,
-                      focusNode: _composerFocus,
-                      previewBuilder: (_) =>
-                          StickerSuggestionBar.text(controller: _input),
-                      accessoryBuilder: (insert) =>
-                          StickerPicker(onInsert: insert),
-                      accessoryMinHeight: StickerPicker.comfortableHeight,
-                      onAttach: _showAttachments,
-                      attachLabel: l10n.messagesAttachments,
-                      clearOnSend: false,
-                      enabled: _drafts.current,
-                      hintText: l10n.messagesInputHint,
-                      sendLabel: l10n.commonSend,
-                      emojiLabel: l10n.messagesEmoji,
-                      keyboardLabel: l10n.messagesKeyboard,
-                      canSend:
-                          _historyReady && !_attachingImage && !outbox.sending,
-                      onSend: _send,
-                    ),
-                  ],
-                ),
               ),
-          ],
+              if (_selecting)
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+                    child: GfGlassSurface.regular(
+                      key: const ValueKey<String>('chat-selection-glass-bar'),
+                      shape: GfGlassShape.superellipse,
+                      borderRadius: BorderRadius.circular(GfRadius.xl),
+                      elevation: true,
+                      padding: const EdgeInsets.all(8),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: GfGlassPillButton(
+                          variant: GfGlassVariant.tinted,
+                          symbol: 'share-2',
+                          label: l10n.messageForward,
+                          onPressed: _selectedMessages.isEmpty
+                              ? null
+                              : () => _forward(_selectedMessages.toList()),
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                SafeArea(
+                  top: false,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (_readSyncFailed)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: GfText(
+                                  _readSyncUnsupported
+                                      ? l10n.messagesReadUnavailable
+                                      : l10n.messagesReadSyncFailed,
+                                ),
+                              ),
+                              if (!_readSyncUnsupported)
+                                TextButton(
+                                  onPressed: _canObserve
+                                      ? _visibleReads.retry
+                                      : null,
+                                  child: GfText(l10n.commonRetry),
+                                ),
+                            ],
+                          ),
+                        ),
+                      if (!_historyReady &&
+                          !_loading &&
+                          !_fromCache &&
+                          !_cacheCleared)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Row(
+                            children: [
+                              Expanded(child: GfText(l10n.commonLoadFailed)),
+                              TextButton.icon(
+                                onPressed: _load,
+                                icon: const GfSymbol('refresh-cw', size: 18),
+                                label: GfText(l10n.commonRetry),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (forwarding.unfinished)
+                        ListTile(
+                          dense: true,
+                          title: GfText(l10n.messageForwardPending),
+                          trailing: TextButton(
+                            onPressed: () =>
+                                _forward(forwarding.batch!.messageIds),
+                            child: GfText(l10n.messageForwardResume),
+                          ),
+                        ),
+                      _ChatDraftStatus(
+                        drafts: _drafts,
+                        peerId: widget.conv.peerId,
+                      ),
+                      if (outbox.imageRecoveryError != null)
+                        ListTile(
+                          title: GfText(l10n.commonLoadFailed),
+                          trailing: TextButton(
+                            onPressed: outbox.restoreImages,
+                            child: GfText(l10n.commonRetry),
+                          ),
+                        ),
+                      if (_replyTarget != null)
+                        _ReplyPreview(
+                          target: _replyTarget!,
+                          cancelLabel: l10n.messageReplyCancel,
+                          compact: keyboardCrunch,
+                          onCancel: () => setState(() {
+                            _replySelection++;
+                            _replyTarget = null;
+                          }),
+                        ),
+                      Builder(
+                        builder: (BuildContext inputContext) {
+                          final Widget chatInput = GfChatInput(
+                            controller: _input,
+                            focusNode: _composerFocus,
+                            previewBuilder: (_) =>
+                                StickerSuggestionBar.text(controller: _input),
+                            accessoryBuilder: (insert) =>
+                                StickerPicker(onInsert: insert),
+                            accessoryMinHeight: StickerPicker.comfortableHeight,
+                            onAttach: _showAttachments,
+                            attachLabel: l10n.messagesAttachments,
+                            clearOnSend: false,
+                            enabled: _drafts.current,
+                            hintText: l10n.messagesInputHint,
+                            sendLabel: l10n.commonSend,
+                            emojiLabel: l10n.messagesEmoji,
+                            keyboardLabel: l10n.messagesKeyboard,
+                            canSend:
+                                _historyReady &&
+                                !_attachingImage &&
+                                !outbox.sending,
+                            onSend: _send,
+                          );
+                          if (!keyboardCrunch) return chatInput;
+                          // Scaffold consumes viewInsets.bottom before laying
+                          // out body; forward the active keyboard height so
+                          // GfChatInput activates landscape crunch compaction.
+                          final MediaQueryData media = MediaQuery.of(
+                            inputContext,
+                          );
+                          return MediaQuery(
+                            data: media.copyWith(
+                              viewInsets: media.viewInsets.copyWith(
+                                bottom: effectiveKeyboardInset,
+                              ),
+                            ),
+                            child: chatInput,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -2921,29 +3071,35 @@ class _ReplyPreview extends StatelessWidget {
     required this.target,
     required this.cancelLabel,
     required this.onCancel,
+    this.compact = false,
   });
 
   final ChatReplyTarget target;
   final String cancelLabel;
   final VoidCallback onCancel;
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
     return Padding(
       key: const Key('chat-reply-preview'),
-      padding: const EdgeInsets.fromLTRB(12, 4, 4, 0),
+      padding: EdgeInsets.fromLTRB(12, compact ? 2 : 4, 12, 0),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(10, 6, 0, 6),
+        padding: EdgeInsets.fromLTRB(10, compact ? 4 : 6, 0, compact ? 4 : 6),
         decoration: BoxDecoration(
-          color: colors.base200,
+          color: colors.base100,
           borderRadius: BorderRadius.circular(GfRadius.md),
+          border: Border.all(
+            color: colors.separator,
+            width: gfPhysicalHairline(context),
+          ),
         ),
         child: Row(
           children: <Widget>[
             Container(
               width: 3,
-              height: 34,
+              height: compact ? 26 : 34,
               decoration: BoxDecoration(
                 color: colors.primary,
                 borderRadius: BorderRadius.circular(2),
@@ -2972,7 +3128,7 @@ class _ReplyPreview extends StatelessWidget {
                       imageLabel: AppLocalizations.of(context).messagesImage,
                       stickerLabel: StickerStrings(context).animatedSticker,
                     ),
-                    maxLines: 2,
+                    maxLines: compact ? 1 : 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: colors.textSecondary, fontSize: 13),
                   ),
@@ -3048,10 +3204,10 @@ class _NewChatSheetState extends State<_NewChatSheet> {
                       ),
                     ),
                   ),
-                  GfIconButton(
+                  GfGlassIconButton.regular(
                     symbol: 'x',
                     tooltip: AppLocalizations.of(context).commonClose,
-                    size: 44,
+                    size: 40,
                     iconSize: 18,
                     onPressed: () => Navigator.pop(context),
                   ),
@@ -3069,7 +3225,7 @@ class _NewChatSheetState extends State<_NewChatSheet> {
                 ),
               ),
             ),
-            child: GfSearchField(
+            child: GfGlassSearchPill(
               controller: _search,
               hintText: widget.searchHint,
               clearLabel: AppLocalizations.of(context).courseCopyClearSearch,

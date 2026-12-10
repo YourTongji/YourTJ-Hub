@@ -131,72 +131,90 @@ class _ForwardMessagesPageState extends ConsumerState<ForwardMessagesPage> {
         .toList();
     return PopScope(
       canPop: !controller.busy,
-      child: Scaffold(
-        appBar: GfAppBar(title: GfText(l10n.messageForwardTitle)),
-        body: SafeArea(
-          top: false,
-          child: Column(
-            children: [
-              Expanded(
-                child: ListView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          GfText(
-                            l10n.messageForwardCount(
-                              batch?.messageIds.length ??
-                                  widget.messageIds.length,
-                            ),
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          GfText(l10n.messageForwardExplanation),
-                          if (widget.messageIds.length > 10 && batch == null)
-                            GfText(l10n.messageForwardIndividualLimit),
-                          if (batch == null) ...[
-                            const SizedBox(height: 12),
-                            SegmentedButton<bool>(
-                              segments: [
-                                ButtonSegment(
-                                  value: false,
-                                  enabled: widget.messageIds.length <= 10,
-                                  label: GfText(l10n.messageForwardIndividual),
-                                ),
-                                ButtonSegment(
-                                  value: true,
-                                  label: GfText(l10n.messageForwardMerged),
-                                ),
-                              ],
-                              selected: {_merged},
-                              onSelectionChanged: (value) =>
-                                  setState(() => _merged = value.single),
-                            ),
-                            const SizedBox(height: 12),
-                            TextField(
-                              onChanged: (value) =>
-                                  setState(() => _query = value),
-                              decoration: InputDecoration(
-                                hintText: l10n.messageForwardSearch,
-                                prefixIcon: const GfSymbol(
-                                  'search',
-                                  size: GfIconSize.md,
-                                ),
-                              ),
-                            ),
-                          ] else
+      child: GfGlassGroup(
+        child: Scaffold(
+          appBar: GfAppBar(
+            style: GfAppBarStyle.floatingGlass,
+            title: GfText(l10n.messageForwardTitle),
+          ),
+          body: SafeArea(
+            top: false,
+            child: Column(
+              children: [
+                Expanded(
+                  child: ListView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
                             GfText(
-                              batch.merged
-                                  ? l10n.messageForwardMerged
-                                  : l10n.messageForwardIndividual,
+                              l10n.messageForwardCount(
+                                batch?.messageIds.length ??
+                                    widget.messageIds.length,
+                              ),
+                              style: Theme.of(context).textTheme.titleMedium,
                             ),
-                        ],
+                            const SizedBox(height: 8),
+                            GfText(l10n.messageForwardExplanation),
+                            if (widget.messageIds.length > 10 && batch == null)
+                              GfText(l10n.messageForwardIndividualLimit),
+                            if (batch == null) ...[
+                              const SizedBox(height: 12),
+                              if (widget.messageIds.length <= 10)
+                                GfGlassSegmentedControl<bool>(
+                                  segments: <GfGlassSegment<bool>>[
+                                    GfGlassSegment<bool>(
+                                      value: false,
+                                      label: l10n.messageForwardIndividual,
+                                    ),
+                                    GfGlassSegment<bool>(
+                                      value: true,
+                                      label: l10n.messageForwardMerged,
+                                    ),
+                                  ],
+                                  selected: _merged,
+                                  onSelected: (bool value) =>
+                                      setState(() => _merged = value),
+                                )
+                              else
+                                SegmentedButton<bool>(
+                                  segments: [
+                                    ButtonSegment(
+                                      value: false,
+                                      enabled: false,
+                                      label: GfText(
+                                        l10n.messageForwardIndividual,
+                                      ),
+                                    ),
+                                    ButtonSegment(
+                                      value: true,
+                                      label: GfText(l10n.messageForwardMerged),
+                                    ),
+                                  ],
+                                  selected: {_merged},
+                                  onSelectionChanged: (value) =>
+                                      setState(() => _merged = value.single),
+                                ),
+                              const SizedBox(height: 12),
+                              GfGlassSearchPill(
+                                hintText: l10n.messageForwardSearch,
+                                clearLabel: l10n.courseCopyClearSearch,
+                                onChanged: (value) =>
+                                    setState(() => _query = value),
+                              ),
+                            ] else
+                              GfText(
+                                batch.merged
+                                    ? l10n.messageForwardMerged
+                                    : l10n.messageForwardIndividual,
+                              ),
+                          ],
+                        ),
                       ),
-                    ),
                     batch != null
                         ? Column(
                             children: [
@@ -336,34 +354,42 @@ class _ForwardMessagesPageState extends ConsumerState<ForwardMessagesPage> {
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    FilledButton(
-                      onPressed:
-                          controller.busy ||
-                              (batch == null && _selected.isEmpty)
-                          ? null
-                          : () => _send(controller),
-                      child: GfText(
-                        controller.busy
-                            ? l10n.messageForwardSending
-                            : batch != null
-                            ? l10n.messageForwardRetry
-                            : '${l10n.messageForwardConfirm} · ${l10n.messageForwardTargets(_selected.length)}',
-                      ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                  child: GfGlassSurface.regular(
+                    key: const ValueKey<String>('forward-bottom-glass-bar'),
+                    shape: GfGlassShape.superellipse,
+                    borderRadius: BorderRadius.circular(GfRadius.xl),
+                    elevation: true,
+                    padding: const EdgeInsets.all(10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        FilledButton(
+                          onPressed:
+                              controller.busy ||
+                                  (batch == null && _selected.isEmpty)
+                              ? null
+                              : () => _send(controller),
+                          child: GfText(
+                            controller.busy
+                                ? l10n.messageForwardSending
+                                : batch != null
+                                ? l10n.messageForwardRetry
+                                : '${l10n.messageForwardConfirm} · ${l10n.messageForwardTargets(_selected.length)}',
+                          ),
+                        ),
+                        if (batch != null && !controller.busy)
+                          TextButton(
+                            onPressed: () => _discard(controller),
+                            child: GfText(l10n.messageForwardCancelRemaining),
+                          ),
+                      ],
                     ),
-                    if (batch != null && !controller.busy)
-                      TextButton(
-                        onPressed: () => _discard(controller),
-                        child: GfText(l10n.messageForwardCancelRemaining),
-                      ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

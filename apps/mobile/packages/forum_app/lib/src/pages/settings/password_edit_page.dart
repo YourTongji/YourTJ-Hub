@@ -96,7 +96,7 @@ class _PasswordEditPageState extends State<PasswordEditPage> {
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
+              constraints: const BoxConstraints(maxWidth: 460),
               child: Form(
                 key: _form,
                 child: AutofillGroup(

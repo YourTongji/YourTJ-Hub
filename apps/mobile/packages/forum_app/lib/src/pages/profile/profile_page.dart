@@ -27,6 +27,8 @@ import '../../format.dart';
 import '../../providers.dart';
 import '../../profile_links.dart';
 import '../../server_messages.dart';
+import '../../theme/glass_preferences_provider.dart';
+import '../settings/decoration_page.dart';
 import '../../widgets/status_views.dart';
 import '../../widgets/skeletons.dart';
 import '../../widgets/topic_list.dart';
@@ -791,7 +793,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             ]
           : const [],
     );
-    return glass ? GfGlassSurface(child: menu) : menu;
+    return glass ? GfGlassSurface.clear(child: menu) : menu;
   }
 
   Future<void> _onProfileMenuSelected(
@@ -1092,6 +1094,333 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         _profileActions(context, AppLocalizations.of(context), glass: glass),
   );
 
+  Widget _buildStreamScrollView({
+    required BuildContext context,
+    required AppLocalizations l10n,
+    required UserProfileProps props,
+    required String streamKey,
+    required double topPadding,
+    required double refreshEdgeOffset,
+    bool includeOverlapInjector = true,
+  }) {
+    final stream = _streams.putIfAbsent(streamKey, _ProfileStreamState.new);
+    final streamProps = stream.props;
+    return AppRefreshIndicator(
+      edgeOffset: refreshEdgeOffset,
+      onRefresh: () => _load(streamKey: streamKey),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (notification.depth == 0 &&
+              notification.metrics.axis == Axis.vertical) {
+            stream.offset = notification.metrics.pixels;
+          }
+          return false;
+        },
+        child: CustomScrollView(
+          key: PageStorageKey<String>('profile-$_profileGeneration-$streamKey'),
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: <Widget>[
+            if (includeOverlapInjector)
+              SliverOverlapInjector(
+                handle: NestedScrollView.sliverOverlapAbsorberHandleFor(context),
+              )
+            else if (topPadding > 0)
+              SliverToBoxAdapter(child: SizedBox(height: topPadding)),
+            if ((props.isOwnProfile || props.user.isSelf) &&
+                profileStreamContentType(streamKey) != null)
+              SliverToBoxAdapter(
+                child: ProfileStreamManageBar(
+                  contentType: profileStreamContentType(streamKey)!,
+                  onReturn: () => _load(streamKey: streamKey),
+                ),
+              ),
+            if (streamKey == 'badges' &&
+                (props.isOwnProfile || props.user.isSelf))
+              SliverToBoxAdapter(
+                child: Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: GfButton(
+                      key: const Key('profile-manage-badges'),
+                      label: l10n.settingsManageBadges,
+                      variant: GfButtonVariant.ghost,
+                      size: GfButtonSize.small,
+                      onPressed: () => _openProfileTool('/settings/badges'),
+                    ),
+                  ),
+                ),
+              ),
+            if (stream.error == null && streamProps == null)
+              _ProfileStreamSkeleton(connectionsOnly: widget.connectionsOnly)
+            else if (stream.error != null)
+              SliverToBoxAdapter(
+                child: GfErrorRetry(
+                  message: resolveErrorMessage(l10n, stream.error!),
+                  onRetry: () => _load(streamKey: streamKey, streamChange: true),
+                ),
+              ),
+            if (streamProps != null && stream.error == null)
+              _ProfileBody(
+                key: ValueKey(streamKey),
+                props: streamProps,
+                stickerLibrary: ref.watch(stickerLibraryProvider),
+                selectedKey: streamKey,
+                onFollow: _toggleConnection,
+                onReturn: _syncReturnedInteractions,
+                onInteraction: _toggleInteraction,
+                interactionBusy: _interactionBusy,
+              ),
+            if (streamProps != null &&
+                stream.error == null &&
+                streamProps.pagination.hasNext)
+              SliverToBoxAdapter(
+                child: GfListFooter(
+                  key: ValueKey(streamKey),
+                  error: stream.paginationError == null
+                      ? null
+                      : resolveErrorMessage(l10n, stream.paginationError!),
+                  progressKey: (streamKey, streamProps.pagination.nextUrl),
+                  hasMore: streamProps.pagination.hasNext,
+                  loading: stream.loadingMore,
+                  onLoadMore: () => _loadMore(streamProps, streamKey),
+                ),
+              ),
+            SliverLayoutBuilder(
+              builder: (context, constraints) => SliverToBoxAdapter(
+                child: SizedBox(
+                  height: math.max(
+                    32,
+                    (stream.offset ?? 0) +
+                        constraints.viewportMainAxisExtent -
+                        constraints.precedingScrollExtent,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDuoSplitProfile({
+    required BuildContext context,
+    required AppLocalizations l10n,
+    required UserProfileProps props,
+    required FoldableLayoutMetrics metrics,
+  }) {
+    final colors = GfTheme.colorsOf(context);
+    final headerProps = _headerProps ?? props;
+    final user = headerProps.user;
+    final tabs = _tabs(props, l10n);
+    final selectedIndex = math.max(
+      0,
+      tabs.indexWhere((tab) => tab.key == _stream),
+    );
+    final locks = profileTabLocks(l10n, _active.props ?? props);
+    final topInset = MediaQuery.paddingOf(context).top;
+    final isOwn = headerProps.isOwnProfile || user.isSelf;
+    final resolvedCoverUrl = resolveApiAssetUrl(user.profileCoverUrl);
+
+    final Widget identityPane = LayoutBuilder(
+      builder: (context, paneConstraints) {
+        final double coverHeight = GfUserCard.coverHeightFor(
+          paneConstraints.maxWidth,
+          topInset: topInset,
+        );
+        final double actionHeight = _actionBandHeight(
+          context,
+          headerProps,
+          paneConstraints.maxWidth,
+        );
+        return SingleChildScrollView(
+          key: const ValueKey('profile-identity-pane'),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.paddingOf(context).bottom + 24,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Stack(
+                children: [
+                  GfUserCardHeader(
+                    avatarFrameColors: decorationColors(
+                      context,
+                      user.decoration?.avatarFrame,
+                    ),
+                    avatarFrameAssetUrl: decorationFrameAssetUrl(
+                      user.decoration?.avatarFrame,
+                    ),
+                    avatarFrameScale:
+                        user.decoration?.avatarFrame?.assetScale ?? 1.25,
+                    coverHeight: coverHeight,
+                    actionHeight: actionHeight,
+                    coverUrl: resolvedCoverUrl,
+                    avatarUrl: resolveApiAssetUrl(user.avatarUrl),
+                    avatarBadge: _wornBadge(user),
+                    actions: _profileButtons(headerProps),
+                  ),
+                  Positioned(
+                    left: 12,
+                    right: 12,
+                    top: topInset + 8,
+                    child: Row(
+                      children: [
+                        if (Navigator.canPop(context) &&
+                            !metrics.usesSideThumbRail)
+                          GfGlassIconButton.clear(
+                            symbol: 'arrow-left',
+                            tooltip: l10n.commonBack,
+                            onPressed: () => Navigator.maybePop(context),
+                          ),
+                        const Spacer(),
+                        ..._profileActions(context, l10n, glass: true),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              _profileCard(headerProps),
+              if (isOwn)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: GfGlassPillButton(
+                      key: const ValueKey('profile-decorations-pill'),
+                      symbol: 'palette',
+                      label: l10n.decorationAppearance,
+                      onPressed: () async {
+                        await Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => DecorationPage(
+                              avatarUrl: user.avatarUrl,
+                              name: user.nickname.isEmpty
+                                  ? user.username
+                                  : user.nickname,
+                              username: user.username,
+                            ),
+                          ),
+                        );
+                        if (mounted) await _load();
+                      },
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+
+    final double headerBarHeight = topInset + 68;
+    final Widget detailPane = Stack(
+      key: const ValueKey('profile-stream-pane'),
+      children: [
+        TabSwipeSurface(
+          index: selectedIndex,
+          length: tabs.length,
+          onChanged: (index) => _selectStream(tabs[index].key),
+          tabSelectionDuration: GfMotion.duration(context, GfMotion.selection),
+          child: GfScrollToTop(
+            semanticLabel: l10n.commonBackToTop,
+            controller: _active.scrollToTop,
+            threshold: 360,
+            builder: (context, _) => TabPageTransition(
+              index: selectedIndex,
+              length: tabs.length,
+              retainInactivePages: false,
+              pageKey: (index) => tabs[index].key,
+              pageBuilder: (index, _) => _buildStreamScrollView(
+                context: context,
+                l10n: l10n,
+                props: props,
+                streamKey: tabs[index].key,
+                topPadding: headerBarHeight + 8,
+                refreshEdgeOffset: headerBarHeight,
+                includeOverlapInjector: false,
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: GfScrollEdgeBlur(
+            edge: GfScrollEdgePosition.top,
+            style: GfScrollEdgeStyle.soft,
+            baseColor: colors.canvasGrouped,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(16, topInset + 10, 16, 12),
+              child: tabs.length >= 2
+                  ? GfGlassSegmentedControl<String>(
+                      key: const ValueKey('profile-stream-segmented'),
+                      segments: [
+                        for (final tab in tabs)
+                          GfGlassSegment<String>(
+                            value: tab.key,
+                            label: tab.label ?? tab.key,
+                            symbol: locks.containsKey(tab.key)
+                                ? 'lock-filled'
+                                : null,
+                          ),
+                      ],
+                      selected: tabs[selectedIndex].key,
+                      onSelected: _selectStream,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    final Widget railSlot = SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 52, bottom: 16),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            GfGlassIconButton.regular(
+              symbol: 'refresh-cw',
+              tooltip: l10n.commonRefresh,
+              onPressed: () => _load(streamKey: _stream),
+            ),
+            if (isOwn) ...[
+              const SizedBox(height: 12),
+              GfGlassIconButton.regular(
+                symbol: 'pen-line',
+                tooltip: l10n.settingsEditProfile,
+                onPressed: () => _openProfileTool('/settings/profile?edit=1'),
+              ),
+            ],
+            if (Navigator.canPop(context)) ...[
+              const SizedBox(height: 12),
+              GfGlassIconButton.regular(
+                symbol: 'chevron-left',
+                tooltip: l10n.commonBack,
+                onPressed: () => Navigator.maybePop(context),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    return GfAdaptiveSplitView(
+      key: const ValueKey('profile-adaptive-split'),
+      preset: GfSplitPreset.forum,
+      metrics: metrics,
+      masterBackgroundColor: colors.base100,
+      detailBackgroundColor: colors.canvasGrouped,
+      railSlot: railSlot,
+      master: identityPane,
+      detail: detailPane,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
@@ -1100,6 +1429,15 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       setState(_resetStreams);
       _load();
     });
+    final scopeMetrics = FoldableLayoutScope.maybeOf(context);
+    final nativeWindow =
+        scopeMetrics?.nativeWindow ?? ref.watch(nativeWindowSnapshotProvider);
+    final GfOpticalEnvironment opticalEnv =
+        scopeMetrics?.opticalEnvironment ??
+        ref.watch(opticalEnvironmentProvider);
+    final railEdgeOverride = ref.watch(railEdgeOverrideProvider);
+    final userClarity = ref.watch(glassClarityProvider);
+
     final scaffold = Scaffold(
       appBar:
           !widget.connectionsOnly &&
@@ -1110,234 +1448,138 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               title: _profileTitle(context, l10n),
               actions: _profileActions(context, l10n),
             ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: _page.when(
-            loading: () => _profileLoading(context, l10n),
-            error: (e, _) => _isShellProfile
-                ? _ProfileErrorBody(
-                    message: resolveErrorMessage(l10n, e),
-                    onRetry: _load,
-                    showLogin: _loginRequired,
-                    l10n: l10n,
-                  )
-                : GfErrorRetry(
-                    message: resolveErrorMessage(l10n, e),
-                    onRetry: _load,
-                  ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final metrics = FoldableLayoutMetrics.fromContext(
+            context,
+            sizeOverride: constraints.biggest,
+            nativeWindow: nativeWindow,
+            opticalEnvironment: opticalEnv,
+            userRailEdgeOverride: railEdgeOverride,
+            userClarity: userClarity,
+          );
+          final bool useDuoSplit =
+              !widget.connectionsOnly &&
+              metrics.supportsSplitView &&
+              metrics.textScale <= 1.5;
+
+          return _page.when(
+            loading: () => Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: _profileLoading(context, l10n),
+              ),
+            ),
+            error: (e, _) => Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 760),
+                child: _isShellProfile
+                    ? _ProfileErrorBody(
+                        message: resolveErrorMessage(l10n, e),
+                        onRetry: _load,
+                        showLogin: _loginRequired,
+                        l10n: l10n,
+                      )
+                    : GfErrorRetry(
+                        message: resolveErrorMessage(l10n, e),
+                        onRetry: _load,
+                      ),
+              ),
+            ),
             data: (UserProfileProps props) {
+              if (useDuoSplit) {
+                return _buildDuoSplitProfile(
+                  context: context,
+                  l10n: l10n,
+                  props: props,
+                  metrics: metrics,
+                );
+              }
               final tabs = _tabs(props, l10n);
               final selectedIndex = tabs.indexWhere(
                 (tab) => tab.key == _stream,
               );
-              return TabSwipeSurface(
-                index: selectedIndex,
-                length: tabs.length,
-                onChanged: (index) => _selectStream(tabs[index].key),
-                tabSelectionDuration: GfMotion.duration(
-                  context,
-                  GfMotion.selection,
-                ),
-                child: GfScrollToTop(
-                  semanticLabel: l10n.commonBackToTop,
-                  controller: _active.scrollToTop,
-                  threshold: 360,
-                  builder: (context, controller) => NestedScrollView(
-                    key: ValueKey('profile-$_profileGeneration'),
-                    controller: controller,
-                    headerSliverBuilder: (context, innerBoxIsScrolled) => [
-                      if (!widget.connectionsOnly)
-                        _immersiveHeader(context, _headerProps ?? props),
-                      if (!widget.connectionsOnly)
-                        SliverToBoxAdapter(
-                          child: _profileCard(_headerProps ?? props),
-                        ),
-                      SliverToBoxAdapter(
-                        child: GfDivider(
-                          color: GfTheme.colorsOf(context).separator,
-                        ),
-                      ),
-                      SliverOverlapAbsorber(
-                        handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
-                          context,
-                        ),
-                        sliver: SliverPersistentHeader(
-                          pinned: true,
-                          delegate: ProfileTabsHeader(
-                            height: ProfileTabs.heightFor(
-                              MediaQuery.textScalerOf(context),
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: TabSwipeSurface(
+                    index: selectedIndex,
+                    length: tabs.length,
+                    onChanged: (index) => _selectStream(tabs[index].key),
+                    tabSelectionDuration: GfMotion.duration(
+                      context,
+                      GfMotion.selection,
+                    ),
+                    child: GfScrollToTop(
+                      semanticLabel: l10n.commonBackToTop,
+                      controller: _active.scrollToTop,
+                      threshold: 360,
+                      builder: (context, controller) => NestedScrollView(
+                        key: ValueKey('profile-$_profileGeneration'),
+                        controller: controller,
+                        headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                          if (!widget.connectionsOnly)
+                            _immersiveHeader(context, _headerProps ?? props),
+                          if (!widget.connectionsOnly)
+                            SliverToBoxAdapter(
+                              child: _profileCard(_headerProps ?? props),
                             ),
-                            child: ProfileTabs(
-                              tabs: tabs,
-                              index: selectedIndex,
-                              locks: profileTabLocks(
-                                l10n,
-                                _active.props ?? props,
-                              ),
-                              onChanged: (selected) =>
-                                  _selectStream(tabs[selected].key),
+                          SliverToBoxAdapter(
+                            child: GfDivider(
+                              color: GfTheme.colorsOf(context).separator,
                             ),
                           ),
-                        ),
-                      ),
-                    ],
-                    body: TabPageTransition(
-                      index: selectedIndex,
-                      length: tabs.length,
-                      retainInactivePages: false,
-                      pageKey: (index) => tabs[index].key,
-                      pageBuilder: (index, _) {
-                        final key = tabs[index].key;
-                        final stream = _streams.putIfAbsent(
-                          key,
-                          _ProfileStreamState.new,
-                        );
-                        final streamProps = stream.props;
-                        return Builder(
-                          builder: (context) => AppRefreshIndicator(
-                            edgeOffset: widget.connectionsOnly
-                                ? 0
-                                : MediaQuery.paddingOf(context).top + 56,
-                            onRefresh: () => _load(streamKey: key),
-                            child: NotificationListener<ScrollNotification>(
-                              onNotification: (notification) {
-                                if (notification.depth == 0 &&
-                                    notification.metrics.axis ==
-                                        Axis.vertical) {
-                                  stream.offset = notification.metrics.pixels;
-                                }
-                                return false;
-                              },
-                              child: CustomScrollView(
-                                key: PageStorageKey<String>(
-                                  'profile-$_profileGeneration-$key',
+                          SliverOverlapAbsorber(
+                            handle:
+                                NestedScrollView.sliverOverlapAbsorberHandleFor(
+                                  context,
                                 ),
-                                physics: const AlwaysScrollableScrollPhysics(),
-                                slivers: <Widget>[
-                                  SliverOverlapInjector(
-                                    handle:
-                                        NestedScrollView.sliverOverlapAbsorberHandleFor(
-                                          context,
-                                        ),
+                            sliver: SliverPersistentHeader(
+                              pinned: true,
+                              delegate: ProfileTabsHeader(
+                                height: ProfileTabs.heightFor(
+                                  MediaQuery.textScalerOf(context),
+                                ),
+                                child: ProfileTabs(
+                                  tabs: tabs,
+                                  index: selectedIndex,
+                                  locks: profileTabLocks(
+                                    l10n,
+                                    _active.props ?? props,
                                   ),
-                                  if ((props.isOwnProfile ||
-                                          props.user.isSelf) &&
-                                      profileStreamContentType(key) != null)
-                                    SliverToBoxAdapter(
-                                      child: ProfileStreamManageBar(
-                                        contentType: profileStreamContentType(
-                                          key,
-                                        )!,
-                                        onReturn: () => _load(streamKey: key),
-                                      ),
-                                    ),
-                                  if (key == 'badges' &&
-                                      (props.isOwnProfile || props.user.isSelf))
-                                    SliverToBoxAdapter(
-                                      child: Align(
-                                        alignment:
-                                            AlignmentDirectional.centerEnd,
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 16,
-                                          ),
-                                          child: GfButton(
-                                            key: const Key(
-                                              'profile-manage-badges',
-                                            ),
-                                            label: l10n.settingsManageBadges,
-                                            variant: GfButtonVariant.ghost,
-                                            size: GfButtonSize.small,
-                                            onPressed: () => _openProfileTool(
-                                              '/settings/badges',
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  if (stream.error == null &&
-                                      streamProps == null)
-                                    _ProfileStreamSkeleton(
-                                      connectionsOnly: widget.connectionsOnly,
-                                    )
-                                  else if (stream.error != null)
-                                    SliverToBoxAdapter(
-                                      child: GfErrorRetry(
-                                        message: resolveErrorMessage(
-                                          l10n,
-                                          stream.error!,
-                                        ),
-                                        onRetry: () => _load(
-                                          streamKey: key,
-                                          streamChange: true,
-                                        ),
-                                      ),
-                                    ),
-                                  if (streamProps != null &&
-                                      stream.error == null)
-                                    _ProfileBody(
-                                      key: ValueKey(key),
-                                      props: streamProps,
-                                      stickerLibrary: ref.watch(
-                                        stickerLibraryProvider,
-                                      ),
-                                      selectedKey: key,
-                                      onFollow: _toggleConnection,
-                                      onReturn: _syncReturnedInteractions,
-                                      onInteraction: _toggleInteraction,
-                                      interactionBusy: _interactionBusy,
-                                    ),
-                                  if (streamProps != null &&
-                                      stream.error == null &&
-                                      streamProps.pagination.hasNext)
-                                    SliverToBoxAdapter(
-                                      child: GfListFooter(
-                                        key: ValueKey(key),
-                                        error: stream.paginationError == null
-                                            ? null
-                                            : resolveErrorMessage(
-                                                l10n,
-                                                stream.paginationError!,
-                                              ),
-                                        progressKey: (
-                                          key,
-                                          streamProps.pagination.nextUrl,
-                                        ),
-                                        hasMore: streamProps.pagination.hasNext,
-                                        loading: stream.loadingMore,
-                                        onLoadMore: () =>
-                                            _loadMore(streamProps, key),
-                                      ),
-                                    ),
-                                  SliverLayoutBuilder(
-                                    builder: (context, constraints) =>
-                                        SliverToBoxAdapter(
-                                          child: SizedBox(
-                                            height: math.max(
-                                              32,
-                                              (stream.offset ?? 0) +
-                                                  constraints
-                                                      .viewportMainAxisExtent -
-                                                  constraints
-                                                      .precedingScrollExtent,
-                                            ),
-                                          ),
-                                        ),
-                                  ),
-                                ],
+                                  onChanged: (selected) =>
+                                      _selectStream(tabs[selected].key),
+                                ),
                               ),
                             ),
                           ),
-                        );
-                      },
+                        ],
+                        body: TabPageTransition(
+                          index: selectedIndex,
+                          length: tabs.length,
+                          retainInactivePages: false,
+                          pageKey: (index) => tabs[index].key,
+                          pageBuilder: (index, _) => Builder(
+                            builder: (context) => _buildStreamScrollView(
+                              context: context,
+                              l10n: l10n,
+                              props: props,
+                              streamKey: tabs[index].key,
+                              topPadding: 0,
+                              refreshEdgeOffset: widget.connectionsOnly
+                                  ? 0
+                                  : MediaQuery.paddingOf(context).top + 56,
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               );
             },
-          ),
-        ),
+          );
+        },
       ),
     );
     return GfStatusBarScrollToTop(
@@ -1370,7 +1612,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                   spacing: 8,
                   children: [
                     if (Navigator.canPop(context))
-                      GfGlassIconButton(
+                      GfGlassIconButton.clear(
                         symbol: 'arrow-left',
                         tooltip: l10n.commonBack,
                         onPressed: () => Navigator.maybePop(context),

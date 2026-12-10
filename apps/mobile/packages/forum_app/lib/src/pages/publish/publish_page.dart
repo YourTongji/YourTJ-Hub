@@ -7,6 +7,7 @@ import '../../widgets/stickers/sticker_picker.dart';
 import '../../widgets/stickers/sticker_strings.dart';
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_quill/flutter_quill.dart';
@@ -25,6 +26,7 @@ import '../../format.dart';
 import '../../images/image_upload.dart';
 import '../../images/composer_upload_queue.dart';
 import '../../server_messages.dart';
+import '../../theme/glass_preferences_provider.dart';
 import '../../widgets/markdown_view.dart';
 import '../../widgets/editor/editor_caret_follow.dart';
 import '../../widgets/editor/editor_embed_image.dart';
@@ -76,20 +78,40 @@ class _PublishPageState extends ConsumerState<PublishPage>
   /// Articles take up to three categories; moments and questions take one,
   /// matching the web quick composer.
   static const int _maxArticleCategories = 3;
-  static const double _wideWorkspaceBreakpoint = 760;
   static const Duration _previewDebounceDuration = Duration(milliseconds: 200);
   static const double _dragAutoscrollEdge = 56;
 
   int get _categoryLimit => _contentType == 3 ? _maxArticleCategories : 1;
   static const double _dragAutoscrollStep = 18;
 
-  bool _hasWideWorkspace(double width) =>
-      width >=
-      _wideWorkspaceBreakpoint *
-          (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(
-            1.0,
-            double.infinity,
-          );
+  bool _focusSingleColumn = false;
+  bool _lastSplitWorkspace = false;
+  final GlobalKey _titleFieldsKey = GlobalKey();
+  final ScrollController _previewScrollController = ScrollController();
+
+  FoldableLayoutMetrics _resolveWorkspaceMetrics(
+    BuildContext context,
+    Size containerSize,
+  ) {
+    final FoldableLayoutMetrics ambient = FoldableLayoutMetrics.of(context);
+    if ((ambient.size.width - containerSize.width).abs() < 0.5 &&
+        (ambient.size.height - containerSize.height).abs() < 0.5) {
+      return ambient;
+    }
+    return FoldableLayoutMetrics.fromContext(
+      context,
+      sizeOverride: containerSize,
+      nativeWindow: ambient.nativeWindow,
+      opticalEnvironment: ambient.opticalEnvironment,
+      userRailEdgeOverride: ref.watch(railEdgeOverrideProvider),
+      userClarity: ref.watch(glassClarityProvider),
+    );
+  }
+
+  bool _isSplitWorkspace(FoldableLayoutMetrics metrics) =>
+      !_focusSingleColumn &&
+      metrics.supportsSplitView &&
+      metrics.textScale <= 1.4;
 
   final StickerTextEditingController _simple = StickerTextEditingController();
   final FocusNode _simpleFocusNode = FocusNode(debugLabel: 'simple-body');
@@ -440,7 +462,8 @@ class _PublishPageState extends ConsumerState<PublishPage>
     if (_error.isNotEmpty) setState(() => _error = '');
     final bool previewVisible =
         _mode == _ComposeMode.preview ||
-        _hasWideWorkspace(MediaQuery.sizeOf(context).width);
+        _lastSplitWorkspace ||
+        _isSplitWorkspace(FoldableLayoutMetrics.of(context));
     _previewDebounce?.cancel();
     if (!previewVisible) {
       _previewDebounce = null;
@@ -659,6 +682,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
     _dragAutoscrollTimer?.cancel();
     _dropLineY.dispose();
     _pageScrollController.dispose();
+    _previewScrollController.dispose();
     _editorScrollController.dispose();
     _simpleFocusNode.dispose();
     _editorFocusNode.dispose();
@@ -1353,6 +1377,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
       child: Scaffold(
         backgroundColor: GfTheme.colorsOf(context).base100,
         appBar: GfAppBar(
+          style: GfAppBarStyle.floatingGlass,
           bottom: _loading || _loadError.isNotEmpty && !_localRestored
               ? null
               : _StepProgress(
@@ -1362,7 +1387,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
                     2,
                   ),
                 ),
-          leading: GfIconButton(
+          leading: GfGlassIconButton.regular(
             symbol: 'chevron-left',
             tooltip: l10n.commonBack,
             size: 44,
@@ -1380,14 +1405,14 @@ class _PublishPageState extends ConsumerState<PublishPage>
           ),
           actions: <Widget>[
             if (MediaQuery.viewInsetsOf(context).bottom > 0)
-              GfIconButton(
+              GfGlassIconButton.regular(
                 symbol: 'keyboard-hide',
                 tooltip: l10n.commonHideKeyboard,
                 size: 44,
                 onPressed: () => FocusManager.instance.primaryFocus?.unfocus(),
               ),
             if (!_loading && _loadError.isEmpty)
-              GfIconButton(
+              GfGlassIconButton.regular(
                 key: const Key('publish-save-draft'),
                 // One icon action in both steps keeps the bar inside long
                 // locale labels (de/ja) and frees the writing row for tools.
@@ -1508,16 +1533,231 @@ class _PublishPageState extends ConsumerState<PublishPage>
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final bool wide = _hasWideWorkspace(constraints.maxWidth);
+        final FoldableLayoutMetrics workspaceMetrics = _resolveWorkspaceMetrics(
+          context,
+          constraints.biggest,
+        );
+        final bool wide = _isSplitWorkspace(workspaceMetrics);
+        if (wide && !_lastSplitWorkspace) {
+          final String currentMarkdown = _markdownFromEditor();
+          if (currentMarkdown != _previewMarkdown) {
+            _previewMarkdown = currentMarkdown;
+          }
+        }
+        _lastSplitWorkspace = wide;
         final typing =
             _mode == _ComposeMode.edit && (keyboardOpen || _stickerOpen);
         final articleImages = _mode == _ComposeMode.preview && _contentType == 3
             ? documentImageUrls(_quill.document)
             : const <String>[];
         final EdgeInsets pagePadding = EdgeInsets.symmetric(
-          horizontal: wide ? 24 : 20,
-          vertical: typing ? 8 : 20,
+          horizontal: wide ? 20 : 20,
+          vertical: typing ? 8 : 16,
         );
+
+        final List<Widget> sharedStatusWidgets = <Widget>[
+          if (_localStatus.isNotEmpty) ...[
+            Row(
+              children: [
+                _buildSaveStatusMark(l10n),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: GfText(
+                    _localStatus,
+                    style: GfTheme.typographyOf(context).caption.copyWith(
+                      color: _localSaveFailed
+                          ? GfTheme.colorsOf(context).error
+                          : GfTheme.colorsOf(context).iconMuted,
+                    ),
+                  ),
+                ),
+                if (_localSaveFailed)
+                  TextButton(
+                    onPressed: _saveLocal,
+                    child: GfText(l10n.commonRetry),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
+          if (_loadError.isNotEmpty)
+            TextButton.icon(
+              onPressed: _loadEditorData,
+              icon: const GfSymbol('refresh-cw', size: 22),
+              label: GfText(l10n.commonRetry),
+            ),
+          if (_identity == 'persona') ...[
+            _buildAnonymousGuardrailBadge(l10n),
+            const SizedBox(height: 8),
+          ],
+          if (_mode == _ComposeMode.edit && _error.isNotEmpty) ...[
+            GfStatusMessage(message: _error),
+            EmailVerificationRecovery(
+              error: _writeFailure,
+              preserveDraft: _saveLocal,
+            ),
+            const SizedBox(height: 12),
+          ],
+        ];
+
+        final List<Widget> postBodyWidgets = <Widget>[
+          if (_mode == _ComposeMode.edit &&
+              _contentType == 1 &&
+              (!typing || _images.isNotEmpty || _uploads.hasPending)) ...[
+            const SizedBox(height: 12),
+            _buildGallery(l10n, editing: true),
+          ],
+          if (articleImages.length > 1) ...[
+            const SizedBox(height: 12),
+            _StepEntrance(
+              delay: const Duration(milliseconds: 30),
+              child: _buildArticleImageOrder(l10n, articleImages),
+            ),
+          ],
+          if (_mode == _ComposeMode.preview) ...[
+            const SizedBox(height: 16),
+            _StepEntrance(
+              delay: const Duration(milliseconds: 60),
+              child: _buildPublishSettings(l10n),
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (_captcha != null) ...[
+            if (_showPublishCaptchaExplanation)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: GfText(
+                  l10n.publishCaptchaExplanation,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            Row(
+              children: [
+                InkWell(
+                  onTap: _captchaLoading ? null : _loadCaptcha,
+                  child: GfCaptchaImage(
+                    imageData: _captcha!.captchaImg,
+                    width: 128,
+                    height: 48,
+                    gaplessPlayback: true,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: GfInput(
+                    controller: _captchaCode,
+                    labelText: l10n.authCaptcha,
+                  ),
+                ),
+                IconButton(
+                  onPressed: _captchaLoading ? null : _loadCaptcha,
+                  tooltip: l10n.authGetCode,
+                  icon: const GfSymbol('refresh-cw', size: 22),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (_error.isNotEmpty && _mode != _ComposeMode.edit) ...[
+            GfStatusMessage(message: _error),
+            EmailVerificationRecovery(
+              error: _writeFailure,
+              preserveDraft: _saveLocal,
+            ),
+          ] else if (_message.isNotEmpty)
+            GfStatusMessage(
+              message: _message,
+              variant: GfStatusMessageVariant.success,
+            ),
+          if (_error.isNotEmpty || _message.isNotEmpty)
+            const SizedBox(height: 12),
+        ];
+
+        final Widget titleFields = KeyedSubtree(
+          key: const ValueKey('publish-title-fields'),
+          child: KeyedSubtree(
+            key: _titleFieldsKey,
+            child: _buildTopicFields(l10n),
+          ),
+        );
+
+        // DuoInnerLandscape & LargeTablet: asymmetric 46% / 44.5% / 9.5% split
+        // with full-viewport-height live Markdown preview (fixes D-12 520pt cap).
+        if (wide) {
+          final double bottomSafe = MediaQuery.paddingOf(context).bottom;
+          final Widget editorPane = SingleChildScrollView(
+            key: _pageScrollViewKey,
+            controller: _pageScrollController,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: pagePadding.copyWith(
+              bottom: pagePadding.bottom + bottomSafe,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                ...sharedStatusWidgets,
+                if (_mode == _ComposeMode.edit &&
+                    _contentType == 2 &&
+                    (!typing || _images.isNotEmpty || _uploads.hasPending)) ...[
+                  _buildGallery(l10n, editing: true),
+                  const SizedBox(height: 12),
+                ],
+                titleFields,
+                const SizedBox(height: 8),
+                _buildBodyHeader(l10n),
+                const SizedBox(height: 8),
+                _buildEditor(l10n),
+                ...postBodyWidgets,
+              ],
+            ),
+          );
+
+          final Widget previewPane = SizedBox.expand(
+            key: const Key('publish-preview-pane'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    pagePadding.left,
+                    pagePadding.top,
+                    pagePadding.right,
+                    8,
+                  ),
+                  child: GfText(
+                    l10n.composePreview,
+                    style: GfTheme.typographyOf(context).small.copyWith(
+                      color: GfTheme.colorsOf(context).iconMuted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    controller: _previewScrollController,
+                    padding: EdgeInsets.fromLTRB(
+                      pagePadding.left,
+                      0,
+                      pagePadding.right,
+                      pagePadding.bottom + bottomSafe,
+                    ),
+                    child: _buildPreview(l10n, framed: true),
+                  ),
+                ),
+              ],
+            ),
+          );
+
+          return GfAdaptiveSplitView(
+            preset: GfSplitPreset.publish,
+            metrics: workspaceMetrics,
+            master: editorPane,
+            detail: previewPane,
+            railSlot: workspaceMetrics.usesSideThumbRail
+                ? _buildDuoPublishRail(context, workspaceMetrics, l10n)
+                : null,
+          );
+        }
 
         return SingleChildScrollView(
           key: _pageScrollViewKey,
@@ -1531,49 +1771,26 @@ class _PublishPageState extends ConsumerState<PublishPage>
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 1120),
               child: GfPanel(
-                emphasized: wide,
-                padding: EdgeInsets.all(wide ? 20 : 0),
+                emphasized: false,
+                padding: EdgeInsets.zero,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    if (_localStatus.isNotEmpty) ...[
-                      Row(
-                        children: [
-                          _buildSaveStatusMark(l10n),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: GfText(
-                              _localStatus,
-                              style: GfTheme.typographyOf(context).caption
-                                  .copyWith(
-                                    color: _localSaveFailed
-                                        ? GfTheme.colorsOf(context).error
-                                        : GfTheme.colorsOf(context).iconMuted,
-                                  ),
-                            ),
-                          ),
-                          if (_localSaveFailed)
-                            TextButton(
-                              onPressed: _saveLocal,
-                              child: GfText(l10n.commonRetry),
-                            ),
-                        ],
+                    ...sharedStatusWidgets,
+                    if (_focusSingleColumn &&
+                        workspaceMetrics.supportsSplitView &&
+                        workspaceMetrics.textScale <= 1.4) ...[
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: GfFloatingStatusPill(
+                          key: const Key('publish-restore-split-pill'),
+                          symbol: 'layout-grid',
+                          label: l10n.composePreview,
+                          onPressed: () =>
+                              setState(() => _focusSingleColumn = false),
+                        ),
                       ),
                       const SizedBox(height: 8),
-                    ],
-                    if (_loadError.isNotEmpty)
-                      TextButton.icon(
-                        onPressed: _loadEditorData,
-                        icon: const GfSymbol('refresh-cw', size: 22),
-                        label: GfText(l10n.commonRetry),
-                      ),
-                    if (_mode == _ComposeMode.edit && _error.isNotEmpty) ...[
-                      GfStatusMessage(message: _error),
-                      EmailVerificationRecovery(
-                        error: _writeFailure,
-                        preserveDraft: _saveLocal,
-                      ),
-                      const SizedBox(height: 12),
                     ],
                     // Moments lead with their photos; questions attach them
                     // after the body (below).
@@ -1585,128 +1802,15 @@ class _PublishPageState extends ConsumerState<PublishPage>
                       _buildGallery(l10n, editing: true),
                       const SizedBox(height: 12),
                     ],
-                    if (_mode == _ComposeMode.edit || wide) ...[
-                      KeyedSubtree(
-                        key: const ValueKey('publish-title-fields'),
-                        child: _buildTopicFields(l10n),
-                      ),
+                    if (_mode == _ComposeMode.edit) ...[
+                      titleFields,
                       const SizedBox(height: 4),
                     ],
-                    if (wide) ...[
-                      Row(
-                        children: [
-                          Expanded(child: _buildBodyHeader(l10n)),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: GfText(
-                              l10n.composePreview,
-                              style: GfTheme.typographyOf(context).small
-                                  .copyWith(
-                                    color: GfTheme.colorsOf(context).iconMuted,
-                                  ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                    ],
-                    if (wide)
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Expanded(child: _buildEditor(l10n)),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: SizedBox(
-                              key: const Key('publish-preview-pane'),
-                              height: (constraints.maxHeight - 140).clamp(
-                                220.0,
-                                520.0,
-                              ),
-                              child: SingleChildScrollView(
-                                padding: EdgeInsets.zero,
-                                child: _buildPreview(l10n, framed: true),
-                              ),
-                            ),
-                          ),
-                        ],
-                      )
-                    else if (_mode == _ComposeMode.edit)
+                    if (_mode == _ComposeMode.edit)
                       _buildEditor(l10n)
                     else
                       _StepEntrance(child: _buildPreview(l10n)),
-                    if (_mode == _ComposeMode.edit &&
-                        _contentType == 1 &&
-                        (!typing ||
-                            _images.isNotEmpty ||
-                            _uploads.hasPending)) ...[
-                      const SizedBox(height: 12),
-                      _buildGallery(l10n, editing: true),
-                    ],
-                    if (articleImages.length > 1) ...[
-                      const SizedBox(height: 12),
-                      _StepEntrance(
-                        delay: const Duration(milliseconds: 30),
-                        child: _buildArticleImageOrder(l10n, articleImages),
-                      ),
-                    ],
-                    if (_mode == _ComposeMode.preview) ...[
-                      const SizedBox(height: 16),
-                      _StepEntrance(
-                        delay: const Duration(milliseconds: 60),
-                        child: _buildPublishSettings(l10n),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    if (_captcha != null) ...[
-                      if (_showPublishCaptchaExplanation)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: GfText(
-                            l10n.publishCaptchaExplanation,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ),
-                      Row(
-                        children: [
-                          InkWell(
-                            onTap: _captchaLoading ? null : _loadCaptcha,
-                            child: GfCaptchaImage(
-                              imageData: _captcha!.captchaImg,
-                              width: 128,
-                              height: 48,
-                              gaplessPlayback: true,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: GfInput(
-                              controller: _captchaCode,
-                              labelText: l10n.authCaptcha,
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: _captchaLoading ? null : _loadCaptcha,
-                            tooltip: l10n.authGetCode,
-                            icon: const GfSymbol('refresh-cw', size: 22),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                    if (_error.isNotEmpty && _mode != _ComposeMode.edit) ...[
-                      GfStatusMessage(message: _error),
-                      EmailVerificationRecovery(
-                        error: _writeFailure,
-                        preserveDraft: _saveLocal,
-                      ),
-                    ] else if (_message.isNotEmpty)
-                      GfStatusMessage(
-                        message: _message,
-                        variant: GfStatusMessageVariant.success,
-                      ),
-                    if (_error.isNotEmpty || _message.isNotEmpty)
-                      const SizedBox(height: 12),
+                    ...postBodyWidgets,
                   ],
                 ),
               ),
@@ -1714,6 +1818,71 @@ class _PublishPageState extends ConsumerState<PublishPage>
           ),
         );
       },
+    );
+  }
+
+  Widget _buildAnonymousGuardrailBadge(AppLocalizations l10n) {
+    final GfColors colors = GfTheme.colorsOf(context);
+    final GfTypography type = GfTheme.typographyOf(context);
+    return Semantics(
+      key: const Key('publish-anonymous-guardrail'),
+      label: '${l10n.anonymousPublishAs}: ${l10n.anonymousTag}',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: colors.primarySoft,
+          borderRadius: BorderRadius.circular(GfRadius.full),
+          border: Border.all(
+            color: colors.primary.withValues(alpha: 0.30),
+            width: gfPhysicalHairline(context),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GfSymbol('shield-check', size: 15, color: colors.primary),
+            const SizedBox(width: 6),
+            Flexible(
+              child: GfText(
+                '${l10n.anonymousPublishAs} · ${l10n.anonymousTag}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: type.caption.copyWith(
+                  color: colors.primary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDuoPublishRail(
+    BuildContext context,
+    FoldableLayoutMetrics metrics,
+    AppLocalizations l10n,
+  ) {
+    final double topClearance =
+        math.max(MediaQuery.paddingOf(context).top, 12.0) + 72.0;
+    final double bottomClearance =
+        math.max(MediaQuery.paddingOf(context).bottom, 12.0) + 12.0;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, topClearance, 12, bottomClearance),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          GfGlassIconButton.regular(
+            key: const Key('publish-toggle-focus-mode'),
+            symbol: _focusSingleColumn ? 'layout-grid' : 'maximize',
+            tooltip: l10n.composePreview,
+            size: 48,
+            onPressed: () =>
+                setState(() => _focusSingleColumn = !_focusSingleColumn),
+          ),
+        ],
+      ),
     );
   }
 
@@ -2413,20 +2582,17 @@ class _PublishPageState extends ConsumerState<PublishPage>
   Widget _buildWritingToolbar(AppLocalizations l10n) {
     final colors = GfTheme.colorsOf(context);
     return LayoutBuilder(
-      builder: (context, constraints) => DecoratedBox(
+      builder: (context, constraints) => GfGlassSurface.regular(
         key: const Key('publish-writing-tools'),
-        decoration: BoxDecoration(
-          color: colors.base100,
-          border: Border(
-            top: BorderSide(
-              color: colors.separator,
-              width: gfHairline(context),
-            ),
-          ),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
+        shape: GfGlassShape.superellipse,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        elevation: true,
+        padding: EdgeInsets.zero,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
             // Stickers already show inline in both editors; a typed
             // `[:sticker:` fragment offers candidates here, above the tools.
             if (_contentType == 3)
@@ -2510,7 +2676,8 @@ class _PublishPageState extends ConsumerState<PublishPage>
                       )
                     : const SizedBox.shrink(),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );

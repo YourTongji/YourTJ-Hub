@@ -164,64 +164,90 @@ class RootSurface extends ConsumerWidget {
                         ),
                       );
                     },
-                    child: ColoredBox(
-                      color: colors.base100,
+                    child: GfScrollEdgeBlur(
+                      edge: GfScrollEdgePosition.top,
+                      style: GfScrollEdgeStyle.soft,
                       child: SafeArea(
                         top: false,
                         bottom: false,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _StretchingTitleRow(
-                              stretch: headerStretch,
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  const SizedBox(width: 8),
-                                  _TopSlot(
-                                    child: IconButton(
-                                      tooltip: AppLocalizations.of(
-                                        context,
-                                      ).navProfile,
-                                      onPressed: () => accountDrawerLayerKey
-                                          .currentState
-                                          ?.open(),
-                                      icon: const AccountAvatar(),
-                                    ),
+                        child: Builder(
+                          builder: (context) {
+                            final splitPane = GfAdaptiveSplitPaneScope.maybeOf(
+                              context,
+                            );
+                            final bool isMasterPane =
+                                splitPane != null &&
+                                splitPane.isSplit &&
+                                splitPane.role == GfSplitPaneRole.master;
+                            final metrics = FoldableLayoutMetrics.of(context);
+                            final double alreadyPaddedRight =
+                                MediaQuery.paddingOf(context).right +
+                                (splitPane?.railPadding.right ?? 0.0);
+                            final double hudClearance = isMasterPane
+                                ? 0.0
+                                : math.max(
+                                    0.0,
+                                    metrics.radialHudTopRightInset -
+                                        alreadyPaddedRight,
+                                  );
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _StretchingTitleRow(
+                                  stretch: headerStretch,
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const SizedBox(width: 8),
+                                      _TopSlot(
+                                        child: IconButton(
+                                          tooltip: AppLocalizations.of(
+                                            context,
+                                          ).navProfile,
+                                          onPressed: () => accountDrawerLayerKey
+                                              .currentState
+                                              ?.open(),
+                                          icon: const AccountAvatar(),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: Center(
+                                          child:
+                                              titleWidget ??
+                                              (showLogo || title.isEmpty
+                                                  ? const GfLogo(size: 32)
+                                                  : GfText(
+                                                      title,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style:
+                                                          GfTheme.typographyOf(
+                                                            context,
+                                                          ).title2,
+                                                    )),
+                                        ),
+                                      ),
+                                      if (actions.isEmpty)
+                                        const SizedBox(width: 48)
+                                      else
+                                        for (final action in actions)
+                                          _TopSlot(child: action),
+                                      if (hudClearance > 0)
+                                        SizedBox(width: hudClearance),
+                                      const SizedBox(width: 8),
+                                    ],
                                   ),
-                                  Expanded(
-                                    child: Center(
-                                      child:
-                                          titleWidget ??
-                                          (showLogo || title.isEmpty
-                                              ? const GfLogo(size: 32)
-                                              : GfText(
-                                                  title,
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: GfTheme.typographyOf(
-                                                    context,
-                                                  ).title2,
-                                                )),
-                                    ),
+                                ),
+                                if (toolbar != null)
+                                  SizedBox(
+                                    height: toolbarHeight,
+                                    child: toolbar,
                                   ),
-                                  if (actions.isEmpty)
-                                    const SizedBox(width: 48)
-                                  else
-                                    for (final action in actions)
-                                      _TopSlot(child: action),
-                                  const SizedBox(width: 8),
-                                ],
-                              ),
-                            ),
-                            if (toolbar != null)
-                              SizedBox(height: toolbarHeight, child: toolbar),
-                            Container(
-                              height: gfHairline(context),
-                              color: colors.separator,
-                            ),
-                          ],
+                              ],
+                            );
+                          },
                         ),
                       ),
                     ),

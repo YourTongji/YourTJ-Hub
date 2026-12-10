@@ -654,10 +654,14 @@ void main() {
           ? Brightness.dark
           : Brightness.light;
       expect(Theme.of(tester.element(choice)).brightness, expected);
-      final material = tester.widget<Material>(
-        find.ancestor(of: choice, matching: find.byType(Material)).first,
+      expect(
+        GfTheme.colorsOf(tester.element(choice)).surfaceRaised,
+        GfColors.forBrightness(expected).surfaceRaised,
       );
-      expect(material.color, GfColors.forBrightness(expected).surfaceRaised);
+      expect(
+        find.ancestor(of: choice, matching: find.byType(GfGlassSurface)),
+        findsWidgets,
+      );
       expect(_isDrawerOpen(), isTrue);
       expect(tester.takeException(), isNull);
     }

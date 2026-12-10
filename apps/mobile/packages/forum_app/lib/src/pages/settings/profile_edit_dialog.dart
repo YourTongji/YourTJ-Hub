@@ -744,7 +744,11 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
     );
   }
 
-  Widget _editorToolbar(AppLocalizations l, bool stacked) {
+  PreferredSizeWidget _editorAppBar(
+    BuildContext context,
+    AppLocalizations l,
+    bool stacked,
+  ) {
     final cancel = Tooltip(
       message: l.commonCancel,
       child: TextButton(
@@ -771,36 +775,51 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       ),
     );
     if (stacked) {
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: cancel,
-                ),
+      final double bottomHeight =
+          (MediaQuery.textScalerOf(context).scale(17) * 1.4 + 12).clamp(
+            32.0,
+            double.infinity,
+          );
+      return GfAppBar(
+        style: GfAppBarStyle.floatingGlass,
+        automaticallyImplyLeading: false,
+        centerTitle: false,
+        title: Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: cancel,
               ),
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: save,
-                ),
+            ),
+            Expanded(
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: save,
               ),
-            ],
+            ),
+          ],
+        ),
+        bottom: PreferredSize(
+          preferredSize: Size.fromHeight(bottomHeight),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: title,
           ),
-          const SizedBox(height: 4),
-          title,
-        ],
+        ),
       );
     }
-    return Row(
-      children: [
-        cancel,
-        Expanded(child: title),
-        save,
-      ],
+    return GfAppBar(
+      style: GfAppBarStyle.floatingGlass,
+      automaticallyImplyLeading: false,
+      centerTitle: false,
+      title: Row(
+        children: [
+          cancel,
+          Expanded(child: title),
+          save,
+        ],
+      ),
     );
   }
 
@@ -827,20 +846,7 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
       },
       child: Scaffold(
         backgroundColor: colors.canvasGrouped,
-        appBar: AppBar(
-          backgroundColor: colors.canvasGrouped,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          automaticallyImplyLeading: false,
-          titleSpacing: 8,
-          toolbarHeight:
-              (MediaQuery.textScalerOf(context).scale(17) *
-                          1.4 *
-                          (stackedToolbar ? 2 : 1) +
-                      24)
-                  .clamp(56.0, double.infinity),
-          title: _editorToolbar(l, stackedToolbar),
-        ),
+        appBar: _editorAppBar(context, l, stackedToolbar),
         body: SafeArea(
           top: false,
           child: Column(
