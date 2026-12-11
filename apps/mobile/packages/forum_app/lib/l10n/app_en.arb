@@ -2452,6 +2452,47 @@
     }
   },
   "commentTreeCollapseReplies": "Collapse",
+  "settingsLiquidGlassLayoutTitle": "Liquid Glass & large-screen layout",
+  "settingsGlassClarityTitle": "Glass clarity",
+  "settingsGlassClarityClear": "Clear",
+  "settingsGlassClarityBalanced": "Balanced",
+  "settingsGlassClarityFrosted": "Frosted",
+  "settingsGlassClarityOff": "Off",
+  "settingsGlassClarityClearDesc": "High translucency with full bevel refraction for crisp depth.",
+  "settingsGlassClarityBalancedDesc": "Recommended default balancing glass depth and dense-text legibility.",
+  "settingsGlassClarityFrostedDesc": "Higher diffusion with refraction off for focused reading and lower power.",
+  "settingsGlassClarityOffDesc": "Disables live blur and refraction in favor of high-contrast solid surfaces.",
+  "settingsGlassTierLabel": "Active optical tier: {tier}",
+  "@settingsGlassTierLabel": {
+    "placeholders": {
+      "tier": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsGlassTierADesc": "Tier A · Full optical refraction",
+  "settingsGlassTierBDesc": "Tier B · Refined optical frost",
+  "settingsGlassTierCDesc": "Tier C · High-contrast solid surface",
+  "settingsGlassSystemOverrideNotice": "System override active ({reasons}). Glass intensity is adjusted automatically.",
+  "@settingsGlassSystemOverrideNotice": {
+    "placeholders": {
+      "reasons": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsGlassOverrideTransparency": "Reduce Transparency",
+  "settingsGlassOverrideHighContrast": "Increase Contrast",
+  "settingsGlassOverrideLowPower": "Low Power Mode",
+  "settingsGlassOverrideThermal": "Thermal throttling",
+  "settingsGlassOverrideAssistive": "Assistive navigation",
+  "settingsRailEdgeTitle": "Foldable side rail edge",
+  "settingsRailEdgeAuto": "Auto",
+  "settingsRailEdgeTrailing": "Right",
+  "settingsRailEdgeLeading": "Left",
+  "settingsRailEdgeDesc": "Choose which edge holds the vertical thumb rail on unfolded displays. Pick Left for left-hand thumb reach, or Auto to mirror automatically in Split View.",
+  "settingsGlassPreviewBadge": "Live preview",
+  "settingsPasskeyBiometricHint": "When prompted by the system, confirm with Touch ID (including the side button), Face ID, or your device passcode.",
   "topicRepost": "Repost",
   "topicUndoRepost": "Undo repost",
   "topicQuote": "Quote",

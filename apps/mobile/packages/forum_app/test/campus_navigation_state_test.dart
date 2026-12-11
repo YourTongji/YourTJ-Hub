@@ -100,12 +100,12 @@ class _DelayedResume extends FakeCampusRepository {
 
 void main() {
   for (final scale in [0.8, 1.0, 1.5, 2.0]) {
-    testWidgets('campus directory keeps scaled 900px boundary at $scale', (
+    testWidgets('campus directory follows Duo 820px boundary at $scale', (
       tester,
     ) async {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final threshold = 900 * (scale < 1 ? 1.0 : scale);
+      final threshold = 820 * (scale < 1 ? 1.0 : scale);
       tester.view.physicalSize = Size(threshold - 1, 900);
       await tester.pumpWidget(
         campusTestApp(FakeCampusRepository(), scale: scale),

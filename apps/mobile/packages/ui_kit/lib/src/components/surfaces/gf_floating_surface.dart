@@ -1,14 +1,15 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../../theme/gf_theme.dart';
+import 'gf_glass_surface.dart';
 
-/// Floating surface, mirroring web `.gf-floating-surface` (components.css):
-/// 1px line border, radius box, base-100 background, the two-layer
-/// `gf-shadows.floating` shadow and an 8px backdrop blur (web
-/// `backdrop-blur`). Used by the topic floating controls, floating reply
-/// composer and bottom sheets.
+/// Floating glass surface used by topic floating controls, floor position
+/// sliders, floating reply composers, and compact overlays.
+///
+/// Delegates cleanly to [GfGlassSurface] so outer shadows always paint outside
+/// the clip boundary (fixing D-05), grouped backdrop capture is shared inside
+/// [GfGlassGroup], and accessibility / Tier C fallbacks are consistently
+/// honored.
 class GfFloatingSurface extends StatelessWidget {
   const GfFloatingSurface({
     super.key,
@@ -16,47 +17,52 @@ class GfFloatingSurface extends StatelessWidget {
     this.padding = EdgeInsets.zero,
     this.radius,
     this.blur = true,
+    this.variant = GfGlassVariant.regular,
+    this.clarity,
+    this.tier,
+    this.backdropKey,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
 
-  /// Corner radius; defaults to `gf-radius-box` (8), callers may override
-  /// for pill shapes (e.g. rounded-full floating bars).
+  /// Corner radius; defaults to [GfRadius.lg] (`20`). Callers may pass
+  /// `GfRadius.full` (`999`) for pill floating bars.
   final double? radius;
 
-  /// Whether to apply the 8px backdrop blur (web `backdrop-blur`).
+  /// Whether to apply Liquid Glass backdrop blur. Setting `false` forces
+  /// [GfOpticalTier.tierC] (zero `BackdropFilter`, solid surface + outer
+  /// shadow).
   final bool blur;
+
+  /// Optical glass variant (defaults to [GfGlassVariant.regular]).
+  final GfGlassVariant variant;
+
+  /// Optional clarity override.
+  final GfGlassClarity? clarity;
+
+  /// Optional optical tier override (ignored when [blur] is `false`).
+  final GfOpticalTier? tier;
+
+  /// Optional explicit [BackdropKey].
+  final BackdropKey? backdropKey;
 
   @override
   Widget build(BuildContext context) {
-    final GfColors colors = GfTheme.colorsOf(context);
-    final double hairline = gfHairline(context);
     final double corner = radius ?? GfRadius.lg;
+    final bool isPill = corner >= GfRadius.full;
 
-    Widget surface = Container(
+    return GfGlassSurface(
+      variant: variant,
+      shape: isPill ? GfGlassShape.capsule : GfGlassShape.superellipse,
+      borderRadius: BorderRadius.circular(corner),
       padding: padding,
-      decoration: BoxDecoration(
-        color: blur
-            ? colors.surfaceRaised.withValues(alpha: colors.isDark ? 0.9 : 0.94)
-            : colors.surfaceRaised,
-        borderRadius: BorderRadius.circular(corner),
-        border: Border.all(color: colors.separator, width: hairline),
-        boxShadow: colors.elevation(GfElevation.mid),
-      ),
+      elevation: true,
+      clarity: clarity,
+      tier: blur ? tier : GfOpticalTier.tierC,
+      backdropKey: backdropKey,
       child: child,
     );
-
-    if (blur) {
-      surface = ClipRRect(
-        borderRadius: BorderRadius.circular(corner),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-          child: surface,
-        ),
-      );
-    }
-    return surface;
   }
 }
 

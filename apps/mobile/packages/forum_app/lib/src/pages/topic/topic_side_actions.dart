@@ -3,8 +3,14 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../../../l10n/app_localizations.dart';
 
-/// Topic controls inside a verified native side pocket. The caller owns its
-/// placement; short pockets scroll instead of reducing the 48px touch targets.
+/// Topic controls inside a verified native side pocket.
+///
+/// Renders detached circular Liquid Glass orbs ([GfGlassIconButton.regular]
+/// for back, [GfGlassIconButton.tinted] for quick reply) and a single unified
+/// [GfGlassSurface.regular] vertical capsule for floor + topic interactions —
+/// zero nested `BackdropFilter`s (Zero Glass-on-Glass) while sharing the
+/// enclosing [GfGlassGroup] backdrop capture. Short pockets scroll instead of
+/// shrinking the 48px touch targets.
 class TopicSideActions extends StatelessWidget {
   const TopicSideActions({
     super.key,
@@ -27,6 +33,7 @@ class TopicSideActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final colors = GfTheme.colorsOf(context);
+    final bool hasInteractionPill = maxNo != null || actions.isNotEmpty;
     return Padding(
       padding: const EdgeInsets.all(8),
       child: Align(
@@ -34,74 +41,78 @@ class TopicSideActions extends StatelessWidget {
         child: SizedBox(
           key: const Key('topic-action-rail'),
           width: 56,
-          child: Stack(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.symmetric(vertical: 4),
             children: [
-              const Positioned.fill(
-                child: GfNavigationSurface(
-                  borderRadius: BorderRadius.all(Radius.circular(28)),
+              Center(
+                child: GfGlassIconButton.regular(
+                  symbol: 'chevron-left',
+                  tooltip: l10n.commonBack,
+                  size: 48,
+                  onPressed: onBack,
                 ),
               ),
-              Material(
-                type: MaterialType.transparency,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(28),
-                  child: ListView(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4,
-                      vertical: 8,
-                    ),
-                    children: [
-                      GfIconButton(
-                        symbol: 'chevron-left',
-                        tooltip: l10n.commonBack,
-                        size: 48,
-                        onPressed: onBack,
-                      ),
-                      if (maxNo != null) ...[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
+              if (hasInteractionPill) ...[
+                const SizedBox(height: 10),
+                GfGlassSurface.regular(
+                  shape: GfGlassShape.capsule,
+                  borderRadius: const BorderRadius.all(Radius.circular(28)),
+                  elevation: true,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 6,
+                  ),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (maxNo != null) ...[
+                          GfIconButton(
+                            symbol: 'list-ordered',
+                            tooltip:
+                                '${l10n.topicJumpToFloor} · $currentNo / $maxNo',
+                            size: 48,
+                            onPressed: onFloorTap,
                           ),
-                          child: GfDivider(color: colors.separator),
-                        ),
-                        GfIconButton(
-                          symbol: 'list-ordered',
-                          tooltip:
-                              '${l10n.topicJumpToFloor} · $currentNo / $maxNo',
-                          size: 48,
-                          onPressed: onFloorTap,
-                        ),
-                      ],
-                      for (final action in actions)
-                        GfActionFeedback(
-                          active: action.active,
-                          onPressed: action.onTap,
-                          child: GfSymbol(
-                            action.symbol,
-                            color: action.active
-                                ? action.activeColor
-                                : colors.iconMuted,
-                          ),
-                          builder: (activate, visual) => Semantics(
-                            label: action.title,
-                            button: true,
-                            enabled: true,
-                            toggled: action.active,
-                            onTap: activate,
-                            excludeSemantics: true,
-                            child: Tooltip(
-                              message: action.title ?? '',
-                              excludeFromSemantics: true,
-                              child: SizedBox.square(
-                                dimension: 48,
-                                child: TextButton(
+                          if (actions.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              child: GfDivider(color: colors.separator),
+                            ),
+                        ],
+                        for (final action in actions)
+                          GfActionFeedback(
+                            active: action.active,
+                            onPressed: action.onTap,
+                            child: GfSymbol(
+                              action.symbol,
+                              color: action.active
+                                  ? action.activeColor
+                                  : colors.iconMuted,
+                            ),
+                            builder: (activate, visual) => Semantics(
+                              label: action.title,
+                              button: true,
+                              enabled: true,
+                              toggled: action.active,
+                              onTap: activate,
+                              excludeSemantics: true,
+                              child: Tooltip(
+                                message: action.title ?? '',
+                                excludeFromSemantics: true,
+                                child: SizedBox.square(
+                                  dimension: 48,
+                                  child: TextButton(
                                   onPressed: action.acting ? null : activate,
-                                  style: TextButton.styleFrom(
-                                    padding: EdgeInsets.zero,
-                                    shape: const CircleBorder(),
-                                  ),
+                                    style: TextButton.styleFrom(
+                                      padding: EdgeInsets.zero,
+                                      shape: const CircleBorder(),
+                                    ),
                                   child: action.acting
                                       ? SizedBox(
                                           width: 18,
@@ -114,23 +125,27 @@ class TopicSideActions extends StatelessWidget {
                                           ),
                                         )
                                       : visual,
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      if (onOpenReply != null)
-                        GfIconButton(
-                          symbol: 'comment-plus',
-                          tooltip: l10n.topicJoinDiscussion,
-                          size: 48,
-                          color: colors.primary,
-                          onPressed: onOpenReply,
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
+              ],
+              if (onOpenReply != null) ...[
+                const SizedBox(height: 10),
+                Center(
+                  child: GfGlassIconButton.tinted(
+                    symbol: 'comment-plus',
+                    tooltip: l10n.topicJoinDiscussion,
+                    size: 48,
+                    onPressed: onOpenReply,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

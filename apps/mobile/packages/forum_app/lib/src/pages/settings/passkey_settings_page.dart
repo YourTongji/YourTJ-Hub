@@ -8,6 +8,7 @@ import 'package:passkeys/types.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../navigation/reading_window.dart';
 import '../../providers.dart';
 import '../auth/passkey_error_message.dart';
 import '../auth/harmony_passkeys.dart';
@@ -95,9 +96,9 @@ class _PasskeySettingsPageState extends ConsumerState<PasskeySettingsPage> {
                   controller: name,
                   maxLength: 80,
                   textCapitalization: TextCapitalization.words,
-                  labelText: l10n.settingsPasskeyName,
+                    labelText: l10n.settingsPasskeyName,
                   textInputAction: TextInputAction.next,
-                ),
+                  ),
                 const SizedBox(height: GfSpace.md),
               ],
               GfInput(
@@ -106,7 +107,7 @@ class _PasskeySettingsPageState extends ConsumerState<PasskeySettingsPage> {
                 autocorrect: false,
                 enableSuggestions: false,
                 autofillHints: const [AutofillHints.password],
-                labelText: l10n.settingsPasskeyPassword,
+                  labelText: l10n.settingsPasskeyPassword,
                 textInputAction: _totpEnabled
                     ? TextInputAction.next
                     : TextInputAction.done,
@@ -118,7 +119,7 @@ class _PasskeySettingsPageState extends ConsumerState<PasskeySettingsPage> {
                   keyboardType: TextInputType.number,
                   autocorrect: false,
                   autofillHints: const [AutofillHints.oneTimeCode],
-                  labelText: l10n.settingsTotpCode,
+                    labelText: l10n.settingsTotpCode,
                   textInputAction: TextInputAction.done,
                 ),
               ],
@@ -347,128 +348,153 @@ class _PasskeySettingsPageState extends ConsumerState<PasskeySettingsPage> {
     final typography = GfTheme.typographyOf(context);
     final dates = MaterialLocalizations.of(context);
     final note = typography.caption.copyWith(color: colors.textSecondary);
-    return Scaffold(
-      backgroundColor: colors.canvasGrouped,
-      appBar: GfAppBar(
-        title: GfText(l10n.settingsPasskeyTitle),
+    return ReadingPageWindow(
+      maxContentWidth: 720,
+      child: Scaffold(
         backgroundColor: colors.canvasGrouped,
-        showDivider: false,
-      ),
-      body: _loading
-          ? const Center(child: GfLoadingIndicator())
-          : !_enabled
-          ? GfEmpty(
-              symbol: 'key-round',
-              message: l10n.settingsPasskeyUnavailable,
-            )
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView(
-                padding: const EdgeInsets.only(
-                  top: GfSpace.xs,
-                  bottom: GfSpace.xxxl,
-                ),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      GfSpace.gutter + GfSpace.lg,
-                      0,
-                      GfSpace.gutter + GfSpace.lg,
-                      GfSpace.md,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+        appBar: GfAppBar(
+          style: GfAppBarStyle.floatingGlass,
+          title: GfText(l10n.settingsPasskeyTitle),
+        ),
+        body: _loading
+            ? const Center(child: GfLoadingIndicator())
+            : !_enabled
+            ? GfEmpty(
+                symbol: 'key-round',
+                message: l10n.settingsPasskeyUnavailable,
+              )
+            : Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: RefreshIndicator(
+                    onRefresh: _load,
+                    child: ListView(
+                      padding: const EdgeInsets.only(
+                        top: GfSpace.xs,
+                        bottom: GfSpace.xxxl,
+                      ),
                       children: [
-                        GfText(l10n.settingsPasskeyDescription, style: note),
-                        const SizedBox(height: GfSpace.xs),
-                        GfText(l10n.settingsPasskeyRevokedHint, style: note),
-                        if (_totpEnabled) ...[
-                          const SizedBox(height: GfSpace.xs),
-                          GfText(l10n.settingsPasskeyReauthHint, style: note),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        GfSpace.gutter,
-                        0,
-                        GfSpace.gutter,
-                        GfSpace.md,
-                      ),
-                      child: GfStatusMessage(message: _error!),
-                    ),
-                  if (_credentials.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: GfSpace.xxl,
-                      ),
-                      child: GfEmpty(
-                        symbol: 'key-round',
-                        message: l10n.settingsPasskeyEmpty,
-                      ),
-                    )
-                  else
-                    GfListSection(
-                      dividerIndent: GfListSection.iconRowIndent,
-                      children: [
-                        for (final credential in _credentials)
-                          GfSettingRow(
-                            symbol: 'key-round',
-                            title: credential.name,
-                            description:
-                                '${l10n.settingsPasskeyAddedAt}: ${dates.formatMediumDate(credential.createdAt.toLocal())}'
-                                '\n${l10n.settingsPasskeyLastUsed}: ${credential.lastUsedAt == null ? l10n.settingsPasskeyNeverUsed : dates.formatMediumDate(credential.lastUsedAt!.toLocal())}'
-                                '\n${credential.backupEligible ? l10n.settingsPasskeySyncCapable : l10n.settingsPasskeyDeviceBound}'
-                                '${credential.backupEligible && credential.backupState ? ' · ${l10n.settingsPasskeyBackedUp}' : ''}',
-                            trailing: GfPopupMenuButton<String>(
-                              enabled: !_busy,
-                              icon: GfSymbol(
-                                'ellipsis',
-                                size: GfIconSize.md,
-                                color: colors.textSecondary,
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            GfSpace.gutter + GfSpace.lg,
+                            0,
+                            GfSpace.gutter + GfSpace.lg,
+                            GfSpace.md,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              GfText(
+                                l10n.settingsPasskeyDescription,
+                                style: note,
                               ),
-                              onSelected: (value) => value == 'rename'
-                                  ? _renamePasskey(credential)
-                                  : _revokePasskey(credential),
-                              itemBuilder: (_) => [
-                                GfPopupMenuItem(
-                                  value: 'rename',
-                                  child: GfText(l10n.settingsPasskeyRename),
-                                ),
-                                GfPopupMenuItem(
-                                  value: 'revoke',
-                                  destructive: true,
-                                  child: GfText(
-                                    l10n.settingsPasskeyRevoke,
-                                    style: TextStyle(color: colors.error),
-                                  ),
+                              const SizedBox(height: GfSpace.xs),
+                              GfText(
+                                l10n.settingsPasskeyBiometricHint,
+                                key: const ValueKey('passkey-biometric-hint'),
+                                style: note,
+                              ),
+                              const SizedBox(height: GfSpace.xs),
+                              GfText(
+                                l10n.settingsPasskeyRevokedHint,
+                                style: note,
+                              ),
+                              if (_totpEnabled) ...[
+                                const SizedBox(height: GfSpace.xs),
+                                GfText(
+                                  l10n.settingsPasskeyReauthHint,
+                                  style: note,
                                 ),
                               ],
-                            ),
+                            ],
                           ),
+                        ),
+                        if (_error != null)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              GfSpace.gutter,
+                              0,
+                              GfSpace.gutter,
+                              GfSpace.md,
+                            ),
+                            child: GfStatusMessage(message: _error!),
+                          ),
+                        if (_credentials.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: GfSpace.xxl,
+                            ),
+                            child: GfEmpty(
+                              symbol: 'key-round',
+                              message: l10n.settingsPasskeyEmpty,
+                            ),
+                          )
+                        else
+                          GfListSection(
+                            dividerIndent: GfListSection.iconRowIndent,
+                            children: [
+                              for (final credential in _credentials)
+                                GfSettingRow(
+                                  symbol: 'key-round',
+                                  title: credential.name,
+                                  description:
+                                      '${l10n.settingsPasskeyAddedAt}: ${dates.formatMediumDate(credential.createdAt.toLocal())}'
+                                      '\n${l10n.settingsPasskeyLastUsed}: ${credential.lastUsedAt == null ? l10n.settingsPasskeyNeverUsed : dates.formatMediumDate(credential.lastUsedAt!.toLocal())}'
+                                      '\n${credential.backupEligible ? l10n.settingsPasskeySyncCapable : l10n.settingsPasskeyDeviceBound}'
+                                      '${credential.backupEligible && credential.backupState ? ' · ${l10n.settingsPasskeyBackedUp}' : ''}',
+                                  trailing: GfPopupMenuButton<String>(
+                                    enabled: !_busy,
+                                    icon: GfSymbol(
+                                      'ellipsis',
+                                      size: GfIconSize.md,
+                                      color: colors.textSecondary,
+                                    ),
+                                    onSelected: (value) => value == 'rename'
+                                        ? _renamePasskey(credential)
+                                        : _revokePasskey(credential),
+                                    itemBuilder: (_) => [
+                                      GfPopupMenuItem(
+                                        value: 'rename',
+                                        child: GfText(
+                                          l10n.settingsPasskeyRename,
+                                        ),
+                                      ),
+                                      GfPopupMenuItem(
+                                        value: 'revoke',
+                                        destructive: true,
+                                        child: GfText(
+                                          l10n.settingsPasskeyRevoke,
+                                          style: TextStyle(color: colors.error),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                            GfSpace.gutter,
+                            GfSpace.section,
+                            GfSpace.gutter,
+                            0,
+                          ),
+                          child: GfButton(
+                            label: l10n.settingsPasskeyAdd,
+                            icon: const GfSymbol('plus'),
+                            size: GfButtonSize.extraLarge,
+                            expanded: true,
+                            loading: _busy,
+                            onPressed: _busy ? null : _addPasskey,
+                          ),
+                        ),
                       ],
                     ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      GfSpace.gutter,
-                      GfSpace.section,
-                      GfSpace.gutter,
-                      0,
-                    ),
-                    child: GfButton(
-                      label: l10n.settingsPasskeyAdd,
-                      icon: const GfSymbol('plus'),
-                      size: GfButtonSize.extraLarge,
-                      expanded: true,
-                      loading: _busy,
-                      onPressed: _busy ? null : _addPasskey,
-                    ),
                   ),
-                ],
+                ),
               ),
-            ),
+      ),
     );
   }
 }

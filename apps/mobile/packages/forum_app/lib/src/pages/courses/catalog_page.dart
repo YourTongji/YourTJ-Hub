@@ -22,6 +22,11 @@ import 'course_common.dart';
 /// （与 web 同源）；教师为自由输入多值（web 亦为文本输入）。
 class CourseCatalogPage extends ConsumerWidget {
   const CourseCatalogPage({super.key, this.initialQuery = ''});
+
+  static const Key duoSplitKey = ValueKey<String>(
+    'course-catalog-duo-split-view',
+  );
+
   final String initialQuery;
 
   @override
@@ -46,6 +51,7 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
 
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  final ValueNotifier<double> _scrollEdgeIntensity = ValueNotifier<double>(0.0);
 
   AsyncValue<CourseListResultPayload> _page = const AsyncValue.loading();
   bool _canManageCourses = false;
@@ -84,8 +90,17 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
     super.initState();
     _sessionEpoch = ref.read(offlineCacheEpochProvider);
     _searchController.text = widget.initialQuery;
+    _scrollController.addListener(_updateScrollEdge);
     _loadOptions();
     _load();
+  }
+
+  void _updateScrollEdge() {
+    if (!_scrollController.hasClients) return;
+    final double next = (_scrollController.offset / 24.0).clamp(0.0, 1.0);
+    if ((_scrollEdgeIntensity.value - next).abs() > 0.02) {
+      _scrollEdgeIntensity.value = next;
+    }
   }
 
   @override
@@ -99,6 +114,8 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
 
   @override
   void dispose() {
+    _scrollController.removeListener(_updateScrollEdge);
+    _scrollEdgeIntensity.dispose();
     _searchController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -402,120 +419,155 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
     }
     final AppLocalizations l10n = AppLocalizations.of(context);
     final scaffold = Scaffold(
-      appBar: GfAppBar(
-        title: GfText(
-          l10n.coursesTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(56),
+        child: ValueListenableBuilder<double>(
+          valueListenable: _scrollEdgeIntensity,
+          builder: (BuildContext context, double intensity, Widget? _) =>
+              GfAppBar(
+                style: GfAppBarStyle.floatingGlass,
+                scrollEdgeIntensity: intensity,
+                title: GfText(
+                  l10n.coursesTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                actions: <Widget>[
+                  if (_signedIn)
+                    GfIconButton(
+                      key: const ValueKey<String>('catalog-my-reviews'),
+                      symbol: 'square-pen',
+                      iconSize: 20,
+                      tooltip: l10n.myCourseReviewsTitle,
+                      onPressed: () => context.push('/my-course-reviews'),
+                    ),
+                  if (_canManageCourses)
+                    GfPopupMenuButton<String>(
+                      tooltip: l10n.coursesManagement,
+                      icon: const GfSymbol('ellipsis', size: 20),
+                      useRootNavigator: true,
+                      onSelected: (String path) => context.push(path),
+                      itemBuilder: (_) => <PopupMenuEntry<String>>[
+                        GfPopupMenuItem<String>(
+                          value: '/moderation/courses',
+                          child: GfText(l10n.coursesManagement),
+                        ),
+                        GfPopupMenuItem<String>(
+                          value: '/moderation/course-reviews',
+                          child: GfText(l10n.coursesReviewModeration),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
         ),
-        actions: [
-          if (_signedIn)
-            GfIconButton(
-              key: const ValueKey<String>('catalog-my-reviews'),
-              symbol: 'square-pen',
-              iconSize: 20,
-              tooltip: l10n.myCourseReviewsTitle,
-              onPressed: () => context.push('/my-course-reviews'),
-            ),
-          if (_canManageCourses)
-            GfPopupMenuButton<String>(
-              tooltip: l10n.coursesManagement,
-              icon: const GfSymbol('ellipsis', size: 20),
-              useRootNavigator: true,
-              onSelected: (path) => context.push(path),
-              itemBuilder: (_) => [
-                GfPopupMenuItem(
-                  value: '/moderation/courses',
-                  child: GfText(l10n.coursesManagement),
-                ),
-                GfPopupMenuItem(
-                  value: '/moderation/course-reviews',
-                  child: GfText(l10n.coursesReviewModeration),
-                ),
-              ],
-            ),
-        ],
       ),
       body: LayoutBuilder(
-        builder: (context, constraints) {
-          final scale = (MediaQuery.textScalerOf(context).scale(16) / 16).clamp(
-            1.0,
-            1.5,
-          );
-          final sidebarWidth = 280 * scale;
-          final wide = constraints.maxWidth >= sidebarWidth + 560 * scale;
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Offstage(
-                offstage: !wide,
-                child: SizedBox(
-                  width: sidebarWidth,
-                  child: SingleChildScrollView(
-                    key: const Key('course-filter-sidebar'),
-                    padding: const EdgeInsets.all(16),
-                    child: _buildFilterRow(l10n, sidebar: true),
+        builder: (BuildContext context, BoxConstraints constraints) {
+          final FoldableLayoutMetrics baseMetrics =
+              FoldableLayoutScope.maybeOf(context) ??
+              FoldableLayoutMetrics.fromContext(
+                context,
+                sizeOverride: constraints.biggest,
+              );
+          final bool canSplit =
+              baseMetrics.supportsSplitView && baseMetrics.textScale <= 1.5;
+          final FoldableLayoutMetrics effectiveMetrics = canSplit
+              ? baseMetrics
+              : FoldableLayoutMetrics(
+                  size: baseMetrics.size,
+                  safeArea: baseMetrics.safeArea,
+                  windowClass: baseMetrics.windowClass,
+                  textScale: baseMetrics.textScale,
+                  supportsSplitView: false,
+                  usesSideThumbRail: false,
+                  railEdge: baseMetrics.railEdge,
+                  railWidth: 0,
+                  occlusionRects: baseMetrics.occlusionRects,
+                  divisionRects: baseMetrics.divisionRects,
+                  hingeRect: baseMetrics.hingeRect,
+                  radialHudTopRightInset: baseMetrics.radialHudTopRightInset,
+                  opticalTier: baseMetrics.opticalTier,
+                  usesOpticalBlur: baseMetrics.usesOpticalBlur,
+                  usesFluidMotion: baseMetrics.usesFluidMotion,
+                  clarity: baseMetrics.clarity,
+                  opticalEnvironment: baseMetrics.opticalEnvironment,
+                  nativeWindow: baseMetrics.nativeWindow,
+                );
+
+          final Widget catalogDetailPane = Column(
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                child: GfSearchField(
+                  controller: _searchController,
+                  hintText: l10n.coursesSearchHint,
+                  clearLabel: l10n.courseCopyClearSearch,
+                  readOnly: true,
+                  onTap: () => context.push(
+                    Uri(
+                      path: '/search',
+                      queryParameters: <String, String>{
+                        'scope': 'courses',
+                        if (_searchController.text.isNotEmpty)
+                          'q': _searchController.text,
+                      },
+                    ).toString(),
                   ),
+                  onClear: _clearSearch,
                 ),
               ),
-              SizedBox(
-                width: wide ? gfHairline(context) : 0,
-                child: ColoredBox(color: GfTheme.colorsOf(context).separator),
-              ),
+              if (!canSplit) _buildFilterRow(l10n),
+              if (_optionsLoading) const LinearProgressIndicator(minHeight: 2),
+              if (_optionsError != null)
+                _retryNotice(l10n.coursesFilterLoadFailed, _loadOptions),
+              if (_refreshing) const LinearProgressIndicator(minHeight: 2),
+              if (_refreshError != null)
+                _retryNotice(
+                  resolveErrorMessage(l10n, _refreshError!),
+                  () => _load(refresh: true),
+                ),
               Expanded(
+                child: _page.when(
+                  loading: () => const _CourseListSkeleton(),
+                  error: (Object e, StackTrace _) => GfErrorRetry(
+                    message: resolveErrorMessage(l10n, e),
+                    onRetry: _load,
+                  ),
+                  data: (_) => _buildList(l10n),
+                ),
+              ),
+            ],
+          );
+
+          return GfAdaptiveSplitView(
+            key: CourseCatalogPage.duoSplitKey,
+            preset: GfSplitPreset.forum,
+            metrics: effectiveMetrics,
+            showDetailOnSinglePane: true,
+            master: SingleChildScrollView(
+              key: const Key('course-filter-sidebar'),
+              padding: const EdgeInsets.all(16),
+              child: _buildFilterRow(l10n, sidebar: true),
+            ),
+            detail: catalogDetailPane,
+            railSlot: SafeArea(
+              left: false,
+              right: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 12, 10, 20),
                 child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                      child: GfSearchField(
-                        controller: _searchController,
-                        hintText: l10n.coursesSearchHint,
-                        clearLabel: l10n.courseCopyClearSearch,
-                        readOnly: true,
-                        onTap: () => context.push(
-                          Uri(
-                            path: '/search',
-                            queryParameters: {
-                              'scope': 'courses',
-                              if (_searchController.text.isNotEmpty)
-                                'q': _searchController.text,
-                            },
-                          ).toString(),
-                        ),
-                        onClear: _clearSearch,
-                      ),
-                    ),
-                    Offstage(offstage: wide, child: _buildFilterRow(l10n)),
-                    if (!wide)
-                      Container(
-                        height: gfHairline(context),
-                        color: GfTheme.colorsOf(context).separator,
-                      ),
-                    if (_optionsLoading)
-                      const LinearProgressIndicator(minHeight: 2),
-                    if (_optionsError != null)
-                      _retryNotice(l10n.coursesFilterLoadFailed, _loadOptions),
-                    if (_refreshing)
-                      const LinearProgressIndicator(minHeight: 2),
-                    if (_refreshError != null)
-                      _retryNotice(
-                        resolveErrorMessage(l10n, _refreshError!),
-                        () => _load(refresh: true),
-                      ),
-                    Expanded(
-                      child: _page.when(
-                        loading: () => const _CourseListSkeleton(),
-                        error: (Object e, StackTrace _) => GfErrorRetry(
-                          message: resolveErrorMessage(l10n, e),
-                          onRetry: _load,
-                        ),
-                        data: (_) => _buildList(l10n),
-                      ),
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: <Widget>[
+                    GfGlassIconButton.regular(
+                      symbol: 'calendar-days',
+                      tooltip: l10n.scheduleTitle,
+                      onPressed: () => context.push('/schedule'),
                     ),
                   ],
                 ),
               ),
-            ],
+            ),
           );
         },
       ),
@@ -801,8 +853,8 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
           color: colors.surfaceTonal,
           borderRadius: BorderRadius.circular(GfRadius.md),
         ),
-        child: Row(
-          children: [
+    child: Row(
+      children: [
             Expanded(
               child: GfText(
                 message,
@@ -814,12 +866,12 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
               label: AppLocalizations.of(context).commonRetry,
               variant: GfButtonVariant.ghost,
               size: GfButtonSize.small,
-              onPressed: retry,
-            ),
-          ],
+          onPressed: retry,
         ),
+      ],
+    ),
       ),
-    );
+  );
   }
 
   Widget _buildList(AppLocalizations l10n) {
@@ -1209,7 +1261,7 @@ class _InstructorPickerSheetState extends State<_InstructorPickerSheet> {
               label: copy.done,
               variant: GfButtonVariant.ghost,
               size: GfButtonSize.small,
-              onPressed: () => Navigator.pop(context, _draft),
+                  onPressed: () => Navigator.pop(context, _draft),
             ),
           ),
           GfDivider(color: colors.separator),
@@ -1361,7 +1413,7 @@ class _CourseOptionsSheetState extends State<_CourseOptionsSheet> {
               label: l10n.courseCopyDone,
               variant: GfButtonVariant.ghost,
               size: GfButtonSize.small,
-              onPressed: () => Navigator.pop(context, _selected),
+                  onPressed: () => Navigator.pop(context, _selected),
             ),
           ),
           Expanded(
@@ -1434,10 +1486,10 @@ class _CourseOptionsSheetState extends State<_CourseOptionsSheet> {
                       final checked = _selected.contains(value);
                       void toggle() => setState(() {
                         if (checked) {
-                          _selected.remove(value);
+                            _selected.remove(value);
                         } else {
                           _selected.add(value);
-                        }
+                          }
                       });
                       return GfSettingRow(
                         title: widget.labels[value] ?? value,

@@ -4932,6 +4932,97 @@ class AppLocalizationsDe extends AppLocalizations {
   String get commentTreeCollapseReplies => 'Einklappen';
 
   @override
+  String get settingsLiquidGlassLayoutTitle => 'Liquid Glass & Großbild-Layout';
+
+  @override
+  String get settingsGlassClarityTitle => 'Glasklarheit';
+
+  @override
+  String get settingsGlassClarityClear => 'Klar';
+
+  @override
+  String get settingsGlassClarityBalanced => 'Standard';
+
+  @override
+  String get settingsGlassClarityFrosted => 'Matt';
+
+  @override
+  String get settingsGlassClarityOff => 'Aus';
+
+  @override
+  String get settingsGlassClarityClearDesc =>
+      'Hohe Transparenz mit voller Kantenbrechung für klare Tiefe.';
+
+  @override
+  String get settingsGlassClarityBalancedDesc =>
+      'Empfohlener Standard für ausgewogene Tiefe und Lesbarkeit.';
+
+  @override
+  String get settingsGlassClarityFrostedDesc =>
+      'Stärkere Streuung ohne Brechung für fokussiertes Lesen und weniger Stromverbrauch.';
+
+  @override
+  String get settingsGlassClarityOffDesc =>
+      'Deaktiviert Echtzeit-Unschärfe und nutzt kontrastreiche Vollflächen.';
+
+  @override
+  String settingsGlassTierLabel(String tier) {
+    return 'Aktive Optikstufe: $tier';
+  }
+
+  @override
+  String get settingsGlassTierADesc => 'Tier A · Volle optische Brechung';
+
+  @override
+  String get settingsGlassTierBDesc => 'Tier B · Feiner optischer Frost';
+
+  @override
+  String get settingsGlassTierCDesc => 'Tier C · Kontrastreiche Vollfläche';
+
+  @override
+  String settingsGlassSystemOverrideNotice(String reasons) {
+    return 'Systemsteuerung aktiv ($reasons). Der Glaseffekt wird automatisch angepasst.';
+  }
+
+  @override
+  String get settingsGlassOverrideTransparency => 'Transparenz reduzieren';
+
+  @override
+  String get settingsGlassOverrideHighContrast => 'Kontrast erhöhen';
+
+  @override
+  String get settingsGlassOverrideLowPower => 'Stromsparmodus';
+
+  @override
+  String get settingsGlassOverrideThermal => 'Wärmeschutz';
+
+  @override
+  String get settingsGlassOverrideAssistive => 'Bedienungshilfe';
+
+  @override
+  String get settingsRailEdgeTitle => 'Position der Seitenleiste';
+
+  @override
+  String get settingsRailEdgeAuto => 'Automatisch';
+
+  @override
+  String get settingsRailEdgeTrailing => 'Rechts';
+
+  @override
+  String get settingsRailEdgeLeading => 'Links';
+
+  @override
+  String get settingsRailEdgeDesc =>
+      'Wähle die Kante der vertikalen Daumenleiste auf aufgeklappten Displays. „Links“ erleichtert die Bedienung mit der linken Hand; „Automatisch“ spiegelt im Split View.';
+
+  @override
+  String get settingsGlassPreviewBadge => 'Live-Vorschau';
+
+  @override
+  String get settingsPasskeyBiometricHint =>
+      'Bestätige bei der Systemabfrage mit Touch ID (einschließlich Seitentaste), Face ID oder deinem Gerätecode.';
+
+  @override
   String get topicRepost => 'Reposten';
 
   @override

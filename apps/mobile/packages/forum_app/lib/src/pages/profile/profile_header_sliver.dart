@@ -79,7 +79,7 @@ class ProfileHeaderSliver extends StatelessWidget {
                       bottom: 6,
                     ),
                     child: useGlass
-                        ? GfGlassIconButton(
+                        ? GfGlassIconButton.clear(
                             symbol: 'arrow-left',
                             tooltip: l10n.commonBack,
                             onPressed: () => Navigator.maybePop(context),

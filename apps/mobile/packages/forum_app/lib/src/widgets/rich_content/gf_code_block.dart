@@ -6,6 +6,7 @@ import 'package:markdown_widget/markdown_widget.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../../../l10n/app_localizations.dart';
+import 'gf_table.dart';
 
 /// Shared code block for rich content: language label, syntax highlighting,
 /// its own horizontal scrolling and a copy action.
@@ -115,7 +116,7 @@ class GfCodeBlock extends StatelessWidget {
                   profile.codePadding.right,
                   profile.codePadding.bottom,
                 ),
-                child: GfHorizontalScrollView(child: _code(context)),
+                child: GfHorizontalScrollGestureGuard(child: _code(context)),
               ),
             ],
           ),

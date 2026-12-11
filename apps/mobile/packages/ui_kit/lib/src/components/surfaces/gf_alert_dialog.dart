@@ -1,38 +1,96 @@
-import 'package:flutter/material.dart';
+import 'dart:math' as math;
 
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../layout/foldable_layout_metrics.dart';
 import '../../theme/gf_theme.dart';
 import '../gf_motion.dart';
+import 'gf_glass_group.dart';
+import 'gf_glass_surface.dart';
+import 'gf_overlay_positioning.dart';
 
+/// Shows a unified Liquid Glass alert/confirmation dialog with concentric
+/// superellipse geometry (`28dp`), a `frosted` readability bias, hinge-safe
+/// positioning on Duo/foldables, and high-contrast Tier C fallback.
+///
+/// Retains `barrierDismissible = false` by default for explicit confirmation
+/// semantics and keeps a [Dialog] host for Flutter focus/IME integration.
 Future<T?> showGfAlertDialog<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   bool barrierDismissible = false,
+  GfOverlayPlacement placement = GfOverlayPlacement.auto,
+  Offset? anchorOrigin,
+  GfGlassClarity? clarity,
+  GfOpticalTier? tier,
 }) {
+  final GfColors callerColors = GfTheme.colorsOf(context);
   return showDialog<T>(
     context: context,
     animationStyle: GfMotion.dialogStyle(context),
     useRootNavigator: true,
-    barrierColor: Theme.of(context).colorScheme.scrim,
-    builder: (context) {
-      final colors = GfTheme.colorsOf(context);
+    barrierColor: GfOverlayAnchorGeometry.barrierScrim(callerColors),
+    builder: (BuildContext dialogContext) {
+      final MediaQueryData media = MediaQuery.of(dialogContext);
+      final FoldableLayoutMetrics metrics = FoldableLayoutMetrics.of(
+        dialogContext,
+      );
+
+      // Apply MADR 0136 frosted clarity bias unless caller explicitly passed a
+      // clarity override or ambient clarity is `off`.
+      final GfGlassClarity ambientClarity = GfGlassSurface.resolveClarity(
+        dialogContext,
+        clarity: clarity,
+      );
+      final GfGlassClarity effectiveClarity =
+          clarity ??
+          (ambientClarity == GfGlassClarity.off
+              ? GfGlassClarity.off
+              : GfGlassClarity.frosted);
+
+      final Rect safeRect = GfOverlayAnchorGeometry.solveModalSafeRect(
+        viewportSize: media.size,
+        safeArea: media.viewPadding,
+        hingeRect: metrics.hingeRect,
+        placement: placement,
+        preferredOrigin: anchorOrigin,
+        margin: GfSpace.xxl,
+      );
+
+      final EdgeInsets insetPadding = EdgeInsets.fromLTRB(
+        math.max(GfSpace.xxl, safeRect.left),
+        math.max(GfSpace.xxl, safeRect.top),
+        math.max(GfSpace.xxl, media.size.width - safeRect.right),
+        math.max(GfSpace.xxl, media.size.height - safeRect.bottom),
+      );
+
       return Dialog(
-        backgroundColor: colors.surfaceRaised,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(GfRadius.xl),
-          side: colors.isDark
-              ? BorderSide(color: colors.separator, width: gfHairline(context))
-              : BorderSide.none,
-        ),
-        clipBehavior: Clip.antiAlias,
-        insetPadding: const EdgeInsets.symmetric(
-          horizontal: GfSpace.xxl,
-          vertical: GfSpace.xxl,
-        ),
+        insetPadding: insetPadding,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
-          child: Builder(builder: builder),
+          constraints: BoxConstraints(
+            maxWidth: math.min(560.0, safeRect.width),
+          ),
+          child: GfGlassGroup(
+            isolated: true,
+            clarity: effectiveClarity,
+            tier: tier,
+            child: GfGlassSurface.regular(
+              shape: GfGlassShape.superellipse,
+              borderRadius: const BorderRadius.all(Radius.circular(GfRadius.xl)),
+              useSheetBlur: true,
+              elevation: true,
+              clarity: effectiveClarity,
+              tier: tier,
+              child: Material(
+                type: MaterialType.transparency,
+                child: Builder(builder: builder),
+              ),
+            ),
+          ),
         ),
       );
     },
@@ -40,8 +98,9 @@ Future<T?> showGfAlertDialog<T>(
   );
 }
 
-/// Alert content inside one native dialog surface. Content scrolls independently
-/// of the action row; long or enlarged actions stack instead of being squeezed.
+/// Alert content inside one Liquid Glass dialog surface. Content scrolls
+/// independently of the action row; long or enlarged actions stack instead of
+/// being squeezed.
 class GfAlertDialog extends StatelessWidget {
   const GfAlertDialog({
     super.key,
@@ -56,8 +115,8 @@ class GfAlertDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = GfTheme.colorsOf(context);
-    final typography = GfTheme.typographyOf(context);
+    final GfColors colors = GfTheme.colorsOf(context);
+    final GfTypography typography = GfTheme.typographyOf(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(
         GfSpace.xxl,
@@ -129,7 +188,8 @@ class GfAlertDialog extends StatelessWidget {
   }
 }
 
-/// Material dialog action with explicit destructive/filled roles.
+/// Concentric capsule dialog action with explicit destructive/primary/tonal
+/// roles and high-contrast outline fallback.
 class GfDialogAction extends StatelessWidget {
   const GfDialogAction({
     super.key,
@@ -137,16 +197,19 @@ class GfDialogAction extends StatelessWidget {
     required this.child,
     this.destructive = false,
     this.filled = false,
+    this.enableHaptics = true,
   });
+
   final VoidCallback? onPressed;
   final Widget child;
   final bool destructive;
-
   final bool filled;
+  final bool enableHaptics;
 
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
+    final bool highContrast = MediaQuery.highContrastOf(context);
     final (Color background, Color foreground) = switch ((
       filled,
       destructive,
@@ -157,7 +220,14 @@ class GfDialogAction extends StatelessWidget {
       (false, false) => (colors.surfaceTonal, colors.textPrimary),
     };
     return FilledButton(
-      onPressed: onPressed,
+      onPressed: onPressed == null
+          ? null
+          : () {
+              if (enableHaptics) {
+                HapticFeedback.selectionClick();
+              }
+              onPressed!();
+            },
       style: FilledButton.styleFrom(
         backgroundColor: background,
         foregroundColor: foreground,
@@ -165,6 +235,11 @@ class GfDialogAction extends StatelessWidget {
         disabledForegroundColor: colors.textDisabled,
         minimumSize: const Size(64, GfControl.large),
         padding: const EdgeInsets.symmetric(horizontal: GfSpace.lg),
+        shape: StadiumBorder(
+          side: (!filled && highContrast)
+              ? BorderSide(color: colors.outline, width: 1.5)
+              : BorderSide.none,
+        ),
       ),
       child: child,
     );

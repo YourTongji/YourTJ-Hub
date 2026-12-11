@@ -123,7 +123,7 @@ class GfHtmlWidgetFactory extends WidgetFactory {
 
   @override
   Widget? buildHorizontalScrollView(BuildTree tree, Widget child) =>
-      GfHorizontalScrollView(child: child);
+      GfHorizontalScrollGestureGuard(child: child);
 }
 
 /// Shared inline styles for server-rendered rich content.

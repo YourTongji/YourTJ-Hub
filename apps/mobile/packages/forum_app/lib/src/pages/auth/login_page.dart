@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -21,6 +22,7 @@ import '../../providers.dart';
 import '../../server_messages.dart';
 import '../../current_user.dart';
 import '../../theme_mode.dart';
+import '../../theme/glass_preferences_provider.dart';
 import '../../widgets/language_picker.dart';
 import 'auth_ime_stabilizer.dart';
 import 'android_oidc_callback_source.dart';
@@ -1108,6 +1110,15 @@ class _LoginPageState extends ConsumerState<LoginPage>
     final GfColors colors = GfTheme.colorsOf(context);
     final AppLocalizations l10n = AppLocalizations.of(context);
     final Brightness brightness = Theme.of(context).brightness;
+    final scopeMetrics = FoldableLayoutScope.maybeOf(context);
+    final nativeWindow =
+        scopeMetrics?.nativeWindow ?? ref.watch(nativeWindowSnapshotProvider);
+    final GfOpticalEnvironment opticalEnv =
+        scopeMetrics?.opticalEnvironment ??
+        ref.watch(opticalEnvironmentProvider);
+    final railEdgeOverride = ref.watch(railEdgeOverrideProvider);
+    final userClarity = ref.watch(glassClarityProvider);
+    final double keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
 
     // 缓存清理失败后禁止任何返回(含系统返回手势),只能重试登录。
     return PopScope(
@@ -1115,84 +1126,188 @@ class _LoginPageState extends ConsumerState<LoginPage>
       child: Scaffold(
         backgroundColor: colors.base100,
         body: SafeArea(
-          child: Column(
-            children: <Widget>[
-              // Keep navigation outside the form's scroll/hit-test area, even
-              // when an error, large text or the keyboard makes the form tall.
-              SizedBox(
-                height: 48,
-                child: Stack(
-                  children: <Widget>[
-                    Positioned(
-                      top: 4,
-                      left: 8,
-                      child: GfIconButton(
-                        symbol: 'chevron-left',
-                        tooltip: l10n.commonBack,
-                        size: 44,
-                        onPressed: _leaveAuth,
-                      ),
-                    ),
-                    Positioned(
-                      top: 4,
-                      right: 56,
-                      child: IconButton(
-                        icon: const GfSymbol('languages'),
-                        tooltip: l10n.settingsAppLanguage,
-                        onPressed: () => showAppLanguagePicker(context),
-                      ),
-                    ),
-                    Positioned(
-                      top: 4,
-                      right: 8,
-                      child: GfIconButton(
-                        symbol: brightness == Brightness.dark ? 'sun' : 'moon',
-                        tooltip: brightness == Brightness.dark
-                            ? l10n.commonUseLightTheme
-                            : l10n.commonUseDarkTheme,
-                        onPressed: () => ref
-                            .read(themeModeProvider.notifier)
-                            .toggleDark(brightness != Brightness.dark),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (BuildContext context, BoxConstraints constraints) {
-                    // A short form area - a small phone, or the keyboard
-                    // covering it - drops the decorative header so the form
-                    // and its sign-in methods stay reachable (issue #888).
-                    final bool compactHeader =
-                        constraints.maxHeight < _compactHeaderHeight;
-                    return Center(
-                      child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 520),
-                          child: GfCard(
-                            showDivider: false,
-                            padding: const EdgeInsets.fromLTRB(4, 8, 4, 12),
-                            child: ListenableBuilder(
-                              listenable: _authController,
-                              builder: (BuildContext context, Widget? child) {
-                                return _buildCardContent(
-                                  context,
-                                  l10n,
-                                  colors,
-                                  compactHeader: compactHeader,
-                                );
-                              },
-                            ),
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints rootConstraints) {
+              final FoldableLayoutMetrics metrics =
+                  FoldableLayoutMetrics.fromContext(
+                    context,
+                    sizeOverride: rootConstraints.biggest,
+                    nativeWindow: nativeWindow,
+                    opticalEnvironment: opticalEnv,
+                    userRailEdgeOverride: railEdgeOverride,
+                    userClarity: userClarity,
+                  );
+              final bool isWidePosture = metrics.supportsSplitView;
+              final double extraTopRightClearance = math.max(
+                0.0,
+                metrics.radialHudTopRightInset -
+                    MediaQuery.paddingOf(context).right,
+              );
+              final double trailingRightOffset = 8.0 + extraTopRightClearance;
+
+              return Column(
+                children: <Widget>[
+                  // Keep navigation outside the form's scroll/hit-test area, even
+                  // when an error, large text or the keyboard makes the form tall.
+                  // Top-right controls clear Duo's radial HUD and Side Touch ID
+                  // power-button zone.
+                  SizedBox(
+                    height: 48,
+                    child: Stack(
+                      children: <Widget>[
+                        Positioned(
+                          top: 2,
+                          left: 8,
+                          child: GfGlassIconButton.regular(
+                            symbol: 'chevron-left',
+                            tooltip: l10n.commonBack,
+                            size: 44,
+                            onPressed: _leaveAuth,
                           ),
                         ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ],
+                        Positioned(
+                          top: 2,
+                          right: trailingRightOffset + 52,
+                          child: GfGlassIconButton.regular(
+                            symbol: 'languages',
+                            tooltip: l10n.settingsAppLanguage,
+                            size: 44,
+                            onPressed: () => showAppLanguagePicker(context),
+                          ),
+                        ),
+                        Positioned(
+                          top: 2,
+                          right: trailingRightOffset,
+                          child: GfGlassIconButton.regular(
+                            symbol: brightness == Brightness.dark
+                                ? 'sun'
+                                : 'moon',
+                            tooltip: brightness == Brightness.dark
+                                ? l10n.commonUseLightTheme
+                                : l10n.commonUseDarkTheme,
+                            size: 44,
+                            onPressed: () => ref
+                                .read(themeModeProvider.notifier)
+                                .toggleDark(brightness != Brightness.dark),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (BuildContext context, BoxConstraints constraints) {
+                        // A short form area - a small phone, DuoCover, or the
+                        // keyboard covering it - drops the decorative header so
+                        // the form and its sign-in methods stay reachable (#888).
+                        final bool compactHeader =
+                            constraints.maxHeight < _compactHeaderHeight;
+                        final bool showSplitShowcase =
+                            isWidePosture &&
+                            keyboardInset <=
+                                FoldableLayoutMetrics
+                                    .landscapeKeyboardCrunchThreshold &&
+                            metrics.textScale <= 1.5;
+
+                        Widget buildFormCard({required bool compact}) => Center(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                            child: ConstrainedBox(
+                              key: const ValueKey('login-auth-card'),
+                              constraints: BoxConstraints(
+                                maxWidth: isWidePosture ? 460 : 520,
+                              ),
+                              child: GfCard(
+                                showDivider: false,
+                                padding: const EdgeInsets.fromLTRB(
+                                  4,
+                                  8,
+                                  4,
+                                  12,
+                                ),
+                                child: ListenableBuilder(
+                                  listenable: _authController,
+                                  builder:
+                                      (BuildContext context, Widget? child) {
+                                        return _buildCardContent(
+                                          context,
+                                          l10n,
+                                          colors,
+                                          compactHeader: compact,
+                                        );
+                                      },
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+
+                        if (!showSplitShowcase) {
+                          return buildFormCard(compact: compactHeader);
+                        }
+
+                        final Widget brandShowcase = Center(
+                          key: const ValueKey('login-duo-brand-pane'),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 32,
+                              vertical: 24,
+                            ),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 320),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: <Widget>[
+                                  Image.asset(
+                                    brightness == Brightness.dark
+                                        ? 'assets/images/brand-default-dark.webp'
+                                        : 'assets/images/brand-default.webp',
+                                    width: 192,
+                                    height: 44,
+                                    fit: BoxFit.contain,
+                                    semanticLabel: 'YourTJ',
+                                  ),
+                                  const SizedBox(height: 16),
+                                  GfText(
+                                    _title(l10n),
+                                    style: GfTheme.typographyOf(
+                                      context,
+                                    ).display,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  GfText(
+                                    _mode == _AuthMode.login &&
+                                            _returnTo != null &&
+                                            _returnTo != '/'
+                                        ? l10n.authContinueAfterLogin
+                                        : _subtitle(l10n),
+                                    style: GfTheme.typographyOf(context).body
+                                        .copyWith(color: colors.textSecondary),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+
+                        return GfAdaptiveSplitView(
+                          key: const ValueKey('login-adaptive-split'),
+                          preset: GfSplitPreset.publish,
+                          masterFractionOverride: 0.42,
+                          metrics: metrics,
+                          reserveRailSpace: false,
+                          masterBackgroundColor: colors.canvasGrouped,
+                          detailBackgroundColor: colors.base100,
+                          master: brandShowcase,
+                          detail: buildFormCard(compact: true),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -1526,39 +1641,39 @@ class _LoginPageState extends ConsumerState<LoginPage>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Material(
-                        color: Colors.transparent,
-                        child: CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
+                Material(
+                  color: Colors.transparent,
+                  child: CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
                           dense: true,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          value: _agreed,
-                          onChanged: (value) =>
-                              setState(() => _agreed = value == true),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    value: _agreed,
+                    onChanged: (value) =>
+                        setState(() => _agreed = value == true),
                           title: GfText(
                             l10n.authAgreePolicies,
                             style: GfTheme.typographyOf(
                               context,
                             ).subhead.copyWith(color: colors.textPrimary),
-                          ),
-                        ),
+                  ),
+                ),
                       ),
                       Padding(
                         padding: const EdgeInsets.only(left: GfSpace.sm),
                         child: Wrap(
-                          children: [
-                            if (_registration!.termsOfServiceEnabled)
-                              TextButton(
-                                onPressed: () => context.push('/terms'),
-                                child: GfText(l10n.siteInfoTerms),
-                              ),
-                            if (_registration!.privacyPolicyEnabled)
-                              TextButton(
-                                onPressed: () => context.push('/privacy'),
-                                child: GfText(l10n.siteInfoPrivacy),
-                              ),
-                          ],
-                        ),
+                  children: [
+                    if (_registration!.termsOfServiceEnabled)
+                      TextButton(
+                        onPressed: () => context.push('/terms'),
+                        child: GfText(l10n.siteInfoTerms),
+                      ),
+                    if (_registration!.privacyPolicyEnabled)
+                      TextButton(
+                        onPressed: () => context.push('/privacy'),
+                        child: GfText(l10n.siteInfoPrivacy),
+                      ),
+                  ],
+                ),
                       ),
                     ],
                   ),

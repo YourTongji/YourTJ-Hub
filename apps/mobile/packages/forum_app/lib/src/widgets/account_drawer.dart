@@ -432,137 +432,156 @@ class AccountDrawer extends ConsumerWidget {
     );
     final showModeration =
         signedIn && (viewer!.canAccessAdmin || viewer.isModerator);
+    final bool wideFloatingDrawer = MediaQuery.sizeOf(context).width >= 600;
+    final BorderRadius drawerRadius = wideFloatingDrawer
+        ? BorderRadius.circular(GfRadius.xl)
+        : const BorderRadiusDirectional.only(
+            topEnd: Radius.circular(GfRadius.xl),
+            bottomEnd: Radius.circular(GfRadius.xl),
+          ).resolve(Directionality.of(context));
     return Drawer(
       width: (MediaQuery.sizeOf(context).width * .84).clamp(0.0, 400.0),
-      backgroundColor: colors.canvas,
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
       shape: const RoundedRectangleBorder(),
-      child: SafeArea(
+      child: Padding(
+        padding: wideFloatingDrawer
+            ? const EdgeInsets.all(GfSpace.md)
+            : EdgeInsets.zero,
+        child: GfGlassGroup(
+          isolated: true,
+          child: GfGlassSurface.regular(
+            shape: GfGlassShape.superellipse,
+            borderRadius: drawerRadius,
+            useSheetBlur: true,
+            child: SafeArea(
         child: Column(
           children: [
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.only(top: 8, bottom: 12),
-                children: [
-                  Padding(
+          children: [
+            Padding(
                     padding: const EdgeInsets.fromLTRB(24, 12, 20, 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        InkWell(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  InkWell(
                           borderRadius: BorderRadius.circular(GfRadius.full),
                           onTap: () => open(signedIn ? '/profile' : '/login'),
-                          child: GfAvatar(
-                            frameColors: decorationColors(
-                              context,
-                              user?.decoration?.avatarFrame ??
-                                  viewer?.decoration?.avatarFrame,
-                            ),
-                            frameAssetUrl: decorationFrameAssetUrl(
-                              user?.decoration?.avatarFrame ??
-                                  viewer?.decoration?.avatarFrame,
-                            ),
-                            frameScale:
-                                (user?.decoration?.avatarFrame ??
-                                        viewer?.decoration?.avatarFrame)
-                                    ?.assetScale ??
-                                1.25,
-                            src: resolveApiAssetUrl(
-                              user?.avatarUrl ?? viewer?.avatarUrl ?? '',
-                            ),
+                    child: GfAvatar(
+                      frameColors: decorationColors(
+                        context,
+                        user?.decoration?.avatarFrame ??
+                            viewer?.decoration?.avatarFrame,
+                      ),
+                      frameAssetUrl: decorationFrameAssetUrl(
+                        user?.decoration?.avatarFrame ??
+                            viewer?.decoration?.avatarFrame,
+                      ),
+                      frameScale:
+                          (user?.decoration?.avatarFrame ??
+                                  viewer?.decoration?.avatarFrame)
+                              ?.assetScale ??
+                          1.25,
+                      src: resolveApiAssetUrl(
+                        user?.avatarUrl ?? viewer?.avatarUrl ?? '',
+                      ),
                             size: 48,
-                          ),
-                        ),
+                    ),
+                  ),
                         const SizedBox(height: 12),
-                        GfDecoratedName(
-                          signedIn
-                              ? (user?.nickname.isNotEmpty == true
-                                    ? user!.nickname
-                                    : viewer!.username)
-                              : 'YourTJ',
-                          colors: decorationColors(
-                            context,
-                            user?.decoration?.nicknameStyle ??
-                                viewer?.decoration?.nicknameStyle,
-                          ),
-                          style: type.title2.copyWith(
+                  GfDecoratedName(
+                    signedIn
+                        ? (user?.nickname.isNotEmpty == true
+                              ? user!.nickname
+                              : viewer!.username)
+                        : 'YourTJ',
+                    colors: decorationColors(
+                      context,
+                      user?.decoration?.nicknameStyle ??
+                          viewer?.decoration?.nicknameStyle,
+                    ),
+                    style: type.title2.copyWith(
                             fontSize: 18,
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                        if (signedIn) ...[
-                          const SizedBox(height: 2),
-                          GfText(
-                            '@${viewer!.username}',
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  if (signedIn) ...[
+                    const SizedBox(height: 2),
+                    GfText(
+                      '@${viewer!.username}',
                             style: type.subhead.copyWith(
                               color: colors.textSecondary,
-                            ),
+                    ),
                           ),
                           const SizedBox(height: 8),
-                          Wrap(
+                    Wrap(
                             spacing: 16,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              connection(
-                                l10n.accountFollowing,
-                                user?.followingCount,
-                                'following',
-                              ),
-                              connection(
-                                l10n.accountFollowers,
-                                user?.followerCount,
-                                'followers',
-                              ),
-                              if (card?.hasError == true)
-                                IconButton(
-                                  tooltip: l10n.commonRetry,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        connection(
+                          l10n.accountFollowing,
+                          user?.followingCount,
+                          'following',
+                        ),
+                        connection(
+                          l10n.accountFollowers,
+                          user?.followerCount,
+                          'followers',
+                        ),
+                        if (card?.hasError == true)
+                          IconButton(
+                            tooltip: l10n.commonRetry,
                                   onPressed: () => ref.invalidate(
                                     accountCardProvider(viewer.id),
                                   ),
-                                  icon: const GfSymbol('refresh-cw', size: 18),
-                                ),
-                            ],
+                            icon: const GfSymbol('refresh-cw', size: 18),
                           ),
-                        ],
                       ],
                     ),
-                  ),
+                  ],
+                ],
+              ),
+            ),
                   if (!signedIn)
                     entry('user-round', l10n.loginModeLogin, '/login'),
-                  if (signedIn) ...[
+            if (signedIn) ...[
                     entry(
                       'user-round',
                       l10n.settingsSectionProfile,
                       '/profile',
                     ),
-                    entry(
-                      'bookmark',
-                      l10n.profileBookmarks,
-                      '/profile?stream=bookmarks',
-                    ),
-                    entry('file-text', l10n.draftsTitle, '/drafts'),
-                    entry('archive', l10n.accountContent, '/my-content'),
-                    entry('smile', StickerStrings(context).title, '/stickers'),
+              entry(
+                'bookmark',
+                l10n.profileBookmarks,
+                '/profile?stream=bookmarks',
+              ),
+              entry('file-text', l10n.draftsTitle, '/drafts'),
+              entry('archive', l10n.accountContent, '/my-content'),
+              entry('smile', StickerStrings(context).title, '/stickers'),
                     if (showModeration) ...[
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: GfDivider(inset: 24, color: colors.separator),
-                      ),
+              ),
                       if (viewer.canAccessAdmin)
-                        entry(
+                entry(
                           'sliders-horizontal',
                           l10n.profileAdmin,
                           '/admin',
-                        ),
-                      entry(
-                        'shield-check',
+                ),
+                entry(
+                  'shield-check',
                         l10n.profileModeration,
                         '/moderation',
-                      ),
-                    ],
-                  ],
+                ),
+              ],
+            ],
                 ],
-              ),
             ),
+              ),
             GfDivider(
               key: drawerSectionDividerKey,
               inset: 24,
@@ -625,6 +644,9 @@ class AccountDrawer extends ConsumerWidget {
             ),
           ],
         ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -648,10 +670,10 @@ Future<void> _showThemeModeSheet(BuildContext context) =>
           ];
           return SingleChildScrollView(
             padding: const EdgeInsets.only(bottom: GfSpace.md),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
+                children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     GfSpace.xl,
@@ -664,16 +686,16 @@ Future<void> _showThemeModeSheet(BuildContext context) =>
                     child: GfText(l10n.settingsAppearance, style: type.title2),
                   ),
                 ),
-                RadioGroup<ThemeMode>(
-                  groupValue: mode,
-                  onChanged: (value) {
-                    if (value != null) {
-                      ref.read(themeModeProvider.notifier).setMode(value);
-                    }
-                  },
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+                  RadioGroup<ThemeMode>(
+                    groupValue: mode,
+                    onChanged: (value) {
+                      if (value != null) {
+                        ref.read(themeModeProvider.notifier).setMode(value);
+                      }
+                    },
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
                       for (var i = 0; i < choices.length; i++) ...[
                         if (i > 0)
                           Padding(
@@ -686,24 +708,24 @@ Future<void> _showThemeModeSheet(BuildContext context) =>
                               color: colors.separator,
                             ),
                           ),
-                        GfRadioListTile<ThemeMode>(
+                          GfRadioListTile<ThemeMode>(
                           value: choices[i],
                           controlAffinity: ListTileControlAffinity.leading,
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: GfSpace.lg,
                           ),
                           title: GfText(switch (choices[i]) {
-                            ThemeMode.system => l10n.settingsLanguageSystem,
-                            ThemeMode.light => l10n.settingsThemeLight,
-                            ThemeMode.dark => l10n.settingsThemeDark,
-                          }, style: type.body),
-                        ),
+                              ThemeMode.system => l10n.settingsLanguageSystem,
+                              ThemeMode.light => l10n.settingsThemeLight,
+                              ThemeMode.dark => l10n.settingsThemeDark,
+                            }, style: type.body),
+                          ),
                       ],
                     ],
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
           );
         },
       ),

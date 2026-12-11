@@ -1,0 +1,222 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/src/components/gf_glass_icon_button.dart';
+import 'package:ui_kit/src/components/surfaces/gf_app_bar.dart';
+import 'package:ui_kit/src/components/surfaces/gf_scroll_edge_blur.dart';
+import 'package:ui_kit/src/layout/foldable_layout_metrics.dart';
+import 'package:ui_kit/src/layout/gf_adaptive_split_view.dart';
+import 'package:ui_kit/src/theme/gf_theme_data.dart';
+
+import '../helpers.dart';
+
+void main() {
+  testWidgets(
+    'GfAppBar renders floatingGlass soft edge blur and detached circular glass back orb',
+    (tester) async {
+      await forEachBrightness(tester, (tester, brightness) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: gfThemeData(brightness),
+            home: Builder(
+              builder: (BuildContext context) {
+                return Scaffold(
+                  body: TextButton(
+                    onPressed: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => Scaffold(
+                            extendBodyBehindAppBar: true,
+                            appBar: GfAppBar(
+                              title: const Text('帖子详情'),
+                              actions: <Widget>[
+                                GfGlassIconButton.regular(
+                                  symbol: 'ellipsis',
+                                  tooltip: 'More',
+                                  onPressed: () {},
+                                ),
+                              ],
+                            ),
+                            body: const SizedBox.expand(),
+                          ),
+                        ),
+                      );
+                    },
+                    child: const Text('Push'),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Push'));
+        await tester.pumpAndSettle();
+
+        final AppBar appBar = tester.widget<AppBar>(find.byType(AppBar));
+        expect(appBar.backgroundColor, Colors.transparent);
+
+        final GfScrollEdgeBlur edgeBlur = tester.widget<GfScrollEdgeBlur>(
+          find.byKey(GfAppBar.scrollEdgeKey),
+        );
+        expect(edgeBlur.style, GfScrollEdgeStyle.soft);
+        expect(find.byKey(GfAppBar.backButtonKey), findsOneWidget);
+        expect(find.byTooltip('More'), findsOneWidget);
+
+        // Tapping the circular glass back orb pops cleanly back to root.
+        await tester.tap(find.byKey(GfAppBar.backButtonKey));
+        await tester.pumpAndSettle();
+        expect(find.text('Push'), findsOneWidget);
+      });
+    },
+  );
+
+  testWidgets('GfAppBar supports hardEdge and legacy solid styles', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gfThemeData(Brightness.light),
+        home: const Scaffold(
+          appBar: GfAppBar(
+            title: Text('排课表'),
+            style: GfAppBarStyle.hardEdge,
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester
+          .widget<GfScrollEdgeBlur>(find.byKey(GfAppBar.scrollEdgeKey))
+          .style,
+      GfScrollEdgeStyle.hard,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gfThemeData(Brightness.light),
+        home: const Scaffold(
+          appBar: GfAppBar(
+            title: Text('Legacy'),
+            style: GfAppBarStyle.solid,
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(GfAppBar.scrollEdgeKey), findsNothing);
+    expect(
+      tester.widget<AppBar>(find.byType(AppBar)).backgroundColor,
+      isNot(Colors.transparent),
+    );
+  });
+
+  testWidgets(
+    'automatically clears Duo horizontal radial HUD on DuoInnerPortrait without double-padding split panes',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(669, 951);
+      addTearDown(tester.view.reset);
+
+      final portraitMetrics = FoldableLayoutMetrics.resolve(
+        size: const Size(669, 951),
+        nativeWindow: const GfNativeWindowSnapshot(
+          size: Size(669, 951),
+          safeArea: EdgeInsets.only(top: 24),
+          occlusionRects: <Rect>[Rect.fromLTWH(519, 0, 150, 44)],
+          userInterfaceIdiom: GfUserInterfaceIdiom.phone,
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          home: FoldableLayoutScope(
+            metrics: portraitMetrics,
+            child: Scaffold(
+              appBar: GfAppBar(
+                title: const Text('对话'),
+                actions: <Widget>[
+                  GfGlassIconButton.regular(
+                    key: const Key('more-orb'),
+                    symbol: 'ellipsis',
+                    tooltip: 'More',
+                    onPressed: () {},
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Action orb clears the 150pt top-right horizontal radial HUD.
+      expect(find.byKey(GfAppBar.radialHudClearanceKey), findsOneWidget);
+      expect(
+        tester.getRect(find.byKey(const Key('more-orb'))).right,
+        lessThanOrEqualTo(669 - 150),
+      );
+
+      // Inside a GfAdaptiveSplitView on DuoInnerLandscape (951x669):
+      // master pane gets NO false right clearance; detail pane already padded
+      // 88dp by GfAdaptiveSplitView gets NO double clearance.
+      tester.view.physicalSize = const Size(951, 669);
+      final landscapeMetrics = FoldableLayoutMetrics.resolve(
+        size: const Size(951, 669),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          home: FoldableLayoutScope(
+            metrics: landscapeMetrics,
+            child: GfAdaptiveSplitView(
+              master: Scaffold(
+                appBar: GfAppBar(
+                  title: const Text('列表'),
+                  actions: <Widget>[
+                    GfGlassIconButton.regular(
+                      symbol: 'search',
+                      tooltip: 'Search',
+                      onPressed: () {},
+                    ),
+                  ],
+                ),
+              ),
+              detail: Scaffold(
+                appBar: GfAppBar(
+                  title: const Text('详情'),
+                  actions: <Widget>[
+                    GfGlassIconButton.regular(
+                      symbol: 'ellipsis',
+                      tooltip: 'DetailMore',
+                      onPressed: () {},
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(GfAppBar.radialHudClearanceKey), findsNothing);
+    },
+  );
+
+  testWidgets('GfAppBar disables BackdropFilter under Tier C / clarity off', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gfThemeData(Brightness.dark),
+        home: const Scaffold(
+          appBar: GfAppBar(
+            title: Text('Tier C'),
+            clarity: GfGlassClarity.off,
+            tier: GfOpticalTier.tierC,
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(BackdropFilter), findsNothing);
+  });
+}

@@ -398,7 +398,7 @@ void main() {
     expect(find.textContaining('rest of the conversation'), findsOneWidget);
     await tester.enterText(
       find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byType(GfAlertDialog),
         matching: find.byType(TextField),
       ),
       '这条消息持续骚扰我',

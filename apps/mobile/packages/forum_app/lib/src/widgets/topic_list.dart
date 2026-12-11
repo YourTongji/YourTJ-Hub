@@ -32,6 +32,10 @@ class GfTopicList extends ConsumerWidget {
     this.header,
     this.feedMode = GfTopicFeedMode.list,
     this.collapsePinned = false,
+    this.pinnedExpanded,
+    this.onPinnedExpandedChanged,
+    this.selectedTopicId,
+    this.onSelectTopic,
     this.onRepostTopic,
     this.onLikeTopic,
     this.onBookmarkTopic,
@@ -55,6 +59,18 @@ class GfTopicList extends ConsumerWidget {
   /// Home and category latest feeds may group pins; ordered streams keep
   /// server order.
   final bool collapsePinned;
+
+  /// Optional externally controlled expansion state for the pinned strip
+  /// (allows synchronizing with a floating [GfFloatingStatusPill]).
+  final bool? pinnedExpanded;
+  final ValueChanged<bool>? onPinnedExpandedChanged;
+
+  /// Active topic ID highlighted in Master-Detail split mode.
+  final int? selectedTopicId;
+
+  /// Optional topic selection override for Master-Detail split panes. When
+  /// omitted, tapping a topic pushes `/p/:id` as usual.
+  final ValueChanged<TopicPayload>? onSelectTopic;
   final Future<bool> Function(TopicPayload topic, bool target)? onRepostTopic;
   final Future<bool> Function(TopicPayload topic, bool target)? onLikeTopic;
   final Future<bool> Function(TopicPayload topic, bool target)? onBookmarkTopic;
@@ -114,6 +130,8 @@ class GfTopicList extends ConsumerWidget {
           stickerUrlByName: stickerUrlByName,
           hiddenCategoryId: hiddenCategoryId,
           onCategorySelected: onCategorySelected,
+          selected: selectedTopicId != null && selectedTopicId == topic.id,
+          onSelectTopic: onSelectTopic,
           onReturn: onReturnFromTopic,
           onFirstMediaFrame: onFirstMediaFrame,
           onRepost: onRepostTopic == null || topic.reposted == null
@@ -152,6 +170,10 @@ class GfTopicList extends ConsumerWidget {
               topics: pinned,
               // Under a header (the announcement strip) keep one tight gap.
               topMargin: header == null ? 4 : 0,
+              expanded: pinnedExpanded,
+              onExpandedChanged: onPinnedExpandedChanged,
+              selectedTopicId: selectedTopicId,
+              onSelectTopic: onSelectTopic,
               onReturn: onReturnFromTopic,
             );
           }
@@ -176,6 +198,9 @@ class GfTopicList extends ConsumerWidget {
                 isLast: index == visibleTopics.length - 1,
                 onCategorySelected: onCategorySelected,
                 hiddenCategoryId: hiddenCategoryId,
+                selected:
+                    selectedTopicId != null && selectedTopicId == topic.id,
+                onSelectTopic: onSelectTopic,
                 onReturn: onReturnFromTopic,
               );
       },
@@ -285,12 +310,20 @@ class _PinnedTopicStrip extends StatefulWidget {
     required this.topics,
     required this.topMargin,
     this.stickerUrlByName = const <String, String>{},
+    this.expanded,
+    this.onExpandedChanged,
+    this.selectedTopicId,
+    this.onSelectTopic,
     this.onReturn,
   });
 
   final List<TopicPayload> topics;
   final Map<String, String> stickerUrlByName;
   final double topMargin;
+  final bool? expanded;
+  final ValueChanged<bool>? onExpandedChanged;
+  final int? selectedTopicId;
+  final ValueChanged<TopicPayload>? onSelectTopic;
   final VoidCallback? onReturn;
 
   @override
@@ -300,6 +333,17 @@ class _PinnedTopicStrip extends StatefulWidget {
 class _PinnedTopicStripState extends State<_PinnedTopicStrip>
     with AutomaticKeepAliveClientMixin {
   bool _expanded = false;
+
+  bool get _effectiveExpanded => widget.expanded ?? _expanded;
+
+  void _toggleExpanded() {
+    final bool next = !_effectiveExpanded;
+    if (widget.onExpandedChanged != null) {
+      widget.onExpandedChanged!(next);
+    } else {
+      setState(() => _expanded = next);
+    }
+  }
 
   // Retain the disclosure when its lazy list item leaves the viewport.
   @override
@@ -341,7 +385,7 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
     final Color muted = colors.textSecondary;
     final List<TopicPayload> topics = widget.topics;
     final bool single = topics.length == 1;
-    final bool expanded = _expanded && !single;
+    final bool expanded = _effectiveExpanded && !single;
     // Large text keeps the line for the title; the pin glyph still names it.
     final TextScaler scaler = MediaQuery.textScalerOf(context);
     final bool showTime = scaler.scale(12) <= 16;
@@ -381,9 +425,14 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
       child: InkWell(
         key: const ValueKey('pinned-strip-line'),
         onTap: single
-            ? () => _openTopic(context, topics.first, widget.onReturn)
-            : () => setState(() => _expanded = !_expanded),
-        borderRadius: BorderRadius.circular(10),
+            ? () => _openTopic(
+                context,
+                topics.first,
+                widget.onReturn,
+                onSelectTopic: widget.onSelectTopic,
+              )
+            : _toggleExpanded,
+        borderRadius: BorderRadius.circular(14),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           child: Row(
@@ -434,89 +483,107 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
       ),
     );
 
-    Widget titleRow(TopicPayload topic) => Semantics(
-      button: true,
-      child: InkWell(
-        key: ValueKey<String>('pinned-strip-${topic.id}'),
-        onTap: () => _openTopic(context, topic, widget.onReturn),
-        child: Padding(
-          // The author's avatar sits under the pin icon; titles align cleanly.
-          padding: const EdgeInsetsDirectional.fromSTEB(10, 7, 10, 7),
-          child: Row(
-            children: <Widget>[
-              ExcludeSemantics(
-                child: GfAvatar(
-                  frameColors: topic.author.publicUid != null
-                      ? const <Color>[]
-                      : decorationColors(
-                          context,
-                          topic.author.decoration?.avatarFrame,
-                        ),
-                  frameAssetUrl: topic.author.publicUid != null
-                      ? ''
-                      : decorationFrameAssetUrl(
-                          topic.author.decoration?.avatarFrame,
-                        ),
-                  frameScale:
-                      topic.author.decoration?.avatarFrame?.assetScale ?? 1.25,
-                  src: resolveApiAssetUrl(topic.author.avatarUrl),
-                  size: 20,
-                ),
+    Widget titleRow(TopicPayload topic) {
+      final bool isSelected =
+          widget.selectedTopicId != null && widget.selectedTopicId == topic.id;
+      return Semantics(
+        button: true,
+        selected: isSelected,
+        child: ColoredBox(
+          color: isSelected ? colors.primarySoft : Colors.transparent,
+          child: InkWell(
+            key: ValueKey<String>('pinned-strip-${topic.id}'),
+            onTap: () => _openTopic(
+              context,
+              topic,
+              widget.onReturn,
+              onSelectTopic: widget.onSelectTopic,
+            ),
+            child: Padding(
+              // The author's avatar sits under the pin icon; titles align cleanly.
+              padding: const EdgeInsetsDirectional.fromSTEB(10, 7, 10, 7),
+              child: Row(
+                children: <Widget>[
+                  ExcludeSemantics(
+                    child: GfAvatar(
+                      frameColors: topic.author.publicUid != null
+                          ? const <Color>[]
+                          : decorationColors(
+                              context,
+                              topic.author.decoration?.avatarFrame,
+                            ),
+                      frameAssetUrl: topic.author.publicUid != null
+                          ? ''
+                          : decorationFrameAssetUrl(
+                              topic.author.decoration?.avatarFrame,
+                            ),
+                      frameScale:
+                          topic.author.decoration?.avatarFrame?.assetScale ??
+                          1.25,
+                      src: resolveApiAssetUrl(topic.author.avatarUrl),
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(child: pinnedTitle(context, topic, colors)),
+                  if (topic.unseen == true) ...<Widget>[
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: colors.primary,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ],
+                  if (showTime) ...<Widget>[
+                    const SizedBox(width: 10),
+                    GfText(
+                      timeAgo(
+                        topic.activityText.isNotEmpty
+                            ? topic.activityText
+                            : topic.lastUpdateTime,
+                        l10n: l10n,
+                      ),
+                      style: TextStyle(fontSize: 11, color: muted),
+                    ),
+                  ],
+                ],
               ),
-              const SizedBox(width: 9),
-              Expanded(child: pinnedTitle(context, topic, colors)),
-              if (topic.unseen == true) ...<Widget>[
-                const SizedBox(width: 6),
-                Container(
-                  width: 5,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: colors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ],
-              if (showTime) ...<Widget>[
-                const SizedBox(width: 10),
-                GfText(
-                  timeAgo(
-                    topic.activityText.isNotEmpty
-                        ? topic.activityText
-                        : topic.lastUpdateTime,
-                    l10n: l10n,
-                  ),
-                  style: TextStyle(fontSize: 11, color: muted),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
-      ),
-    );
+      );
+    }
 
-    return Container(
-      margin: EdgeInsets.fromLTRB(12, widget.topMargin, 12, 3),
-      decoration: BoxDecoration(
-        color: colors.surfaceTonal,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: AnimatedSize(
-          duration: GfMotion.duration(context, GfMotion.layout),
-          curve: GfMotion.layoutCurve,
-          alignment: Alignment.topCenter,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              line,
-              if (expanded) ...<Widget>[
-                GfDivider(inset: 10, color: colors.separator),
-                for (final TopicPayload topic in topics) titleRow(topic),
-                const SizedBox(height: 3),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, widget.topMargin, 12, 3),
+      child: GfGlassSurface.regular(
+        shape: GfGlassShape.superellipse,
+        borderRadius: const BorderRadius.all(Radius.circular(14)),
+        // Keep scrolling feed items BackdropFilter-free (PRD §2.3 anti-pattern #7).
+        tier: GfOpticalTier.tierC,
+        elevation: false,
+        padding: EdgeInsets.zero,
+        child: Material(
+          type: MaterialType.transparency,
+          child: AnimatedSize(
+            duration: GfMotion.duration(context, GfMotion.layout),
+            curve: GfMotion.layoutCurve,
+            alignment: Alignment.topCenter,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                line,
+                if (expanded) ...<Widget>[
+                  GfDivider(inset: 10, color: colors.separator),
+                  for (final TopicPayload topic in topics) titleRow(topic),
+                  const SizedBox(height: 3),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -527,9 +594,14 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
 Future<void> _openTopic(
   BuildContext context,
   TopicPayload topic,
-  VoidCallback? onReturn,
-) async {
+  VoidCallback? onReturn, {
+  ValueChanged<TopicPayload>? onSelectTopic,
+}) async {
   FeedTelemetry.instance.select(topic);
+  if (onSelectTopic != null) {
+    onSelectTopic(topic);
+    return;
+  }
   await context.push('/p/${topic.id}');
   FeedTelemetry.instance.endDetail();
   onReturn?.call();
@@ -581,6 +653,8 @@ Widget _topicRow(
   required Map<String, String> stickerUrlByName,
   int? hiddenCategoryId,
   ValueChanged<int>? onCategorySelected,
+  bool selected = false,
+  ValueChanged<TopicPayload>? onSelectTopic,
   VoidCallback? onReturn,
 }) {
   final AppLocalizations l10n = AppLocalizations.of(context);
@@ -616,7 +690,7 @@ Widget _topicRow(
       resolveApiAssetUrl(participant.avatarUrl),
   ];
 
-  return FeedVisibility(
+  final Widget row = FeedVisibility(
     topic: topic,
     child: GfTopicRow(
       feedContext: _feedContext(l10n, topic),
@@ -660,12 +734,27 @@ Widget _topicRow(
       },
       unseen: topic.unseen == true,
       showDivider: !isLast,
-      onTap: () async {
-        FeedTelemetry.instance.select(topic);
-        await context.push('/p/${topic.id}');
-        FeedTelemetry.instance.endDetail();
-        onReturn?.call();
-      },
+      onTap: () => _openTopic(
+        context,
+        topic,
+        onReturn,
+        onSelectTopic: onSelectTopic,
+      ),
+    ),
+  );
+  if (!selected) return row;
+  final GfColors colors = GfTheme.colorsOf(context);
+  return Semantics(
+    selected: true,
+    child: DecoratedBox(
+      key: ValueKey<String>('selected-topic-row-${topic.id}'),
+      decoration: BoxDecoration(
+        color: colors.primarySoft,
+        border: BorderDirectional(
+          start: BorderSide(color: colors.primary, width: 3),
+        ),
+      ),
+      child: row,
     ),
   );
 }
@@ -681,6 +770,8 @@ Widget buildTopicFeedCard(
   Future<bool> Function(bool target)? onBookmark,
   int? hiddenCategoryId,
   ValueChanged<int>? onCategorySelected,
+  bool selected = false,
+  ValueChanged<TopicPayload>? onSelectTopic,
   Map<String, String> stickerUrlByName = const <String, String>{},
 }) {
   final AppLocalizations l10n = AppLocalizations.of(context);
@@ -717,7 +808,7 @@ Widget buildTopicFeedCard(
       if (ref.watch(removedTopicsProvider).contains(topic.id)) {
         return const SizedBox.shrink();
       }
-      return FeedVisibility(
+      final Widget card = FeedVisibility(
         topic: topic,
         child: GfTopicCard(
           feedContext: _feedContext(l10n, topic),
@@ -844,12 +935,27 @@ Widget buildTopicFeedCard(
           bookmarkedTooltip: l10n.topicBookmarked,
           pinned: topic.pinWeight > 0,
           unseen: topic.unseen == true,
-          onTap: () async {
-            FeedTelemetry.instance.select(topic);
-            await context.push('/p/${topic.id}');
-            FeedTelemetry.instance.endDetail();
-            onReturn?.call();
-          },
+          onTap: () => _openTopic(
+            context,
+            topic,
+            onReturn,
+            onSelectTopic: onSelectTopic,
+          ),
+        ),
+      );
+      if (!selected) return card;
+      final GfColors colors = GfTheme.colorsOf(context);
+      return Semantics(
+        selected: true,
+        child: DecoratedBox(
+          key: ValueKey<String>('selected-topic-card-${topic.id}'),
+          decoration: BoxDecoration(
+            color: colors.primarySoft,
+            border: BorderDirectional(
+              start: BorderSide(color: colors.primary, width: 3),
+            ),
+          ),
+          child: card,
         ),
       );
     },

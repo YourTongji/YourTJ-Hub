@@ -3154,7 +3154,12 @@ void main() {
       final semantics = tester.ensureSemantics();
       expect(
         tester.getSemantics(find.byTooltip('切换为列表')),
-        isSemantics(tooltip: '切换为列表', isButton: true),
+        isSemantics(
+          label: '切换为列表',
+          isButton: true,
+          hasEnabledState: true,
+          isEnabled: true,
+        ),
       );
       semantics.dispose();
       await tester.tap(find.byTooltip('切换为列表'));

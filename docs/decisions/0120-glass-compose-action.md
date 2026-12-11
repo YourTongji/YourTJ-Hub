@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded by [0138](0138-in-house-impeller-liquid-glass-engine.md)
 Class: feature
 
 ## Context and Problem Statement

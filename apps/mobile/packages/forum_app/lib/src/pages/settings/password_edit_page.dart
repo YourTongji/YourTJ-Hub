@@ -100,7 +100,7 @@ class _PasswordEditPageState extends State<PasswordEditPage> {
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
+              constraints: const BoxConstraints(maxWidth: 460),
               child: Form(
                 key: _form,
                 child: AutofillGroup(
@@ -118,26 +118,26 @@ class _PasswordEditPageState extends State<PasswordEditPage> {
                           _PasswordFieldRow(
                             fieldKey: const Key('settings-old-password'),
                             label: l.settingsCurrentPassword,
-                            controller: _old,
-                            enabled: !_saving,
-                            autofillHints: const [AutofillHints.password],
-                            textInputAction: TextInputAction.next,
-                            validator: (value) => value == null || value.isEmpty
-                                ? l.settingsFillComplete
-                                : null,
-                          ),
+                        controller: _old,
+                        enabled: !_saving,
+                        autofillHints: const [AutofillHints.password],
+                        textInputAction: TextInputAction.next,
+                        validator: (value) => value == null || value.isEmpty
+                            ? l.settingsFillComplete
+                            : null,
+                      ),
                           _PasswordFieldRow(
                             fieldKey: const Key('settings-new-password'),
                             label: l.authNewPassword,
-                            controller: _next,
-                            enabled: !_saving,
-                            autofillHints: const [AutofillHints.newPassword],
-                            textInputAction: TextInputAction.done,
-                            onFieldSubmitted: (_) => _save(),
-                            validator: (value) => value == null || value.isEmpty
-                                ? l.settingsFillComplete
-                                : null,
-                          ),
+                        controller: _next,
+                        enabled: !_saving,
+                        autofillHints: const [AutofillHints.newPassword],
+                        textInputAction: TextInputAction.done,
+                        onFieldSubmitted: (_) => _save(),
+                        validator: (value) => value == null || value.isEmpty
+                            ? l.settingsFillComplete
+                            : null,
+                      ),
                         ],
                       ),
                       if (_error != null)
@@ -152,10 +152,10 @@ class _PasswordEditPageState extends State<PasswordEditPage> {
                                 _error!,
                                 key: const Key('password-save-error'),
                                 style: TextStyle(color: colors.error),
+                                ),
                               ),
                             ),
                           ),
-                        ),
                       const SizedBox(height: GfSpace.section),
                       GfButton(
                         label: l.commonSave,

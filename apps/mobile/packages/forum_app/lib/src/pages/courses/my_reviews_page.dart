@@ -29,12 +29,31 @@ class _MyCourseReviewsPageState extends ConsumerState<MyCourseReviewsPage> {
   Object? _error;
   int _sequence = 0;
   final _busy = <int>{};
+  final ScrollController _scrollController = ScrollController();
+  final ValueNotifier<double> _scrollEdgeIntensity = ValueNotifier<double>(0.0);
   CourseRepository get _repository => ref.read(courseRepositoryProvider);
 
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_updateScrollEdge);
     _load();
+  }
+
+  void _updateScrollEdge() {
+    if (!_scrollController.hasClients) return;
+    final double next = (_scrollController.offset / 24.0).clamp(0.0, 1.0);
+    if ((_scrollEdgeIntensity.value - next).abs() > 0.02) {
+      _scrollEdgeIntensity.value = next;
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_updateScrollEdge);
+    _scrollEdgeIntensity.dispose();
+    _scrollController.dispose();
+    super.dispose();
   }
 
   Future<void> _load({bool more = false}) async {
@@ -176,10 +195,22 @@ class _MyCourseReviewsPageState extends ConsumerState<MyCourseReviewsPage> {
     final colors = GfTheme.colorsOf(context);
     final type = GfTheme.typographyOf(context);
     return Scaffold(
-      appBar: GfAppBar(title: GfText(l10n.myCourseReviewsTitle)),
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(56),
+        child: ValueListenableBuilder<double>(
+          valueListenable: _scrollEdgeIntensity,
+          builder: (BuildContext context, double intensity, Widget? _) =>
+              GfAppBar(
+                style: GfAppBarStyle.floatingGlass,
+                scrollEdgeIntensity: intensity,
+                title: GfText(l10n.myCourseReviewsTitle),
+              ),
+        ),
+      ),
       body: AppRefreshIndicator(
         onRefresh: _load,
         child: ListView(
+          controller: _scrollController,
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
             16,

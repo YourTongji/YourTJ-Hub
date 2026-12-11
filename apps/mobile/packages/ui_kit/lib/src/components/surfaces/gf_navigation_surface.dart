@@ -1,20 +1,10 @@
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../theme/gf_theme.dart';
-
-List<double> _saturation(double amount) {
-  const double r = 0.2126, g = 0.7152, b = 0.0722;
-  final double rest = 1 - amount;
-  return <double>[
-    r * rest + amount, g * rest, b * rest, 0, 0, //
-    r * rest, g * rest + amount, b * rest, 0, 0, //
-    r * rest, g * rest, b * rest + amount, 0, 0, //
-    0, 0, 0, 1, 0, //
-  ];
-}
+import 'gf_glass_group.dart';
+import 'gf_glass_surface.dart';
 
 /// How strongly a glass surface is tinted.
 enum GfGlassTone {
@@ -22,138 +12,140 @@ enum GfGlassTone {
   /// raised-surface tint.
   regular,
 
-  /// The floating primary action: the same glass tinted with the primary
-  /// colour, dense enough to keep its glyph legible on any content.
+  /// The floating primary action: brand-tinted Liquid Glass dense enough to
+  /// keep its glyph legible on any content while remaining genuinely
+  /// translucent (or skipping blur cleanly in Tier C / opaque modes).
   prominent,
 }
 
 /// Shared floating-layer glass: the dock, the rail, the compose action and its
 /// menu. Place in a bounded box behind controls.
-/// On glass, content under it is blurred and its colour
-/// lifted, as frosted glass reads, under a translucent tint with a lit rim.
-/// High contrast keeps the opaque surface.
+///
+/// Delegates to [GfGlassSurface] so all floating chrome shares the unified
+/// Liquid Glass optical pipeline, grouped backdrop capture, OLED Fresnel rim,
+/// and external shadow geometry.
 class GfNavigationSurface extends StatelessWidget {
   const GfNavigationSurface({
     super.key,
     this.borderRadius = const BorderRadius.all(Radius.circular(GfRadius.full)),
     this.tone = GfGlassTone.regular,
+    this.clarity,
+    this.tier,
+    this.backdropKey,
   });
 
   final BorderRadius borderRadius;
   final GfGlassTone tone;
+  final GfGlassClarity? clarity;
+  final GfOpticalTier? tier;
+  final BackdropKey? backdropKey;
 
-  static bool usesGlass(BuildContext context) =>
-      !MediaQuery.highContrastOf(context) &&
-      !MediaQuery.disableAnimationsOf(context) &&
-      !MediaQuery.accessibleNavigationOf(context);
+  /// Whether floating navigation glass is active in [context].
+  ///
+  /// Honors high contrast, accessible navigation, legacy reduced motion,
+  /// ambient `reduceTransparency`, `GfGlassClarity.off`, `GfOpticalTier.tierC`,
+  /// and Zero Glass-on-Glass nesting protection.
+  static bool usesGlass(BuildContext context) => GfGlassSurface.usesOpticalBlur(
+    context,
+    respectLegacyReducedMotion: true,
+  );
 
   @override
   Widget build(BuildContext context) {
-    final colors = GfTheme.colorsOf(context);
-    final radius = borderRadius;
-    final bool prominent = tone == GfGlassTone.prominent;
-    if (!usesGlass(context)) {
-      if (prominent) {
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: colors.primary,
-            borderRadius: radius,
-          ),
-        );
-      }
-      final bool highContrast = MediaQuery.highContrastOf(context);
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.surfaceRaised,
-          borderRadius: radius,
-          border: Border.all(
-            color: highContrast ? colors.outline : colors.separator,
-            width: highContrast ? 1 : gfHairline(context),
-          ),
-          boxShadow: colors.elevation(GfElevation.mid),
-        ),
-      );
-    }
-    return CustomPaint(
-      painter: _DockShadowPainter(colors.elevation(GfElevation.mid), radius),
-      child: ClipRRect(
-        borderRadius: radius,
-        child: BackdropFilter(
-          filter: ImageFilter.compose(
-            outer: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-            inner: ColorFilter.matrix(_saturation(colors.isDark ? 1.15 : 1.2)),
-          ),
-          child: CustomPaint(
-            painter: prominent
-                ? _ProminentGlassPainter(colors, gfHairline(context), radius)
-                : _GlassPainter(colors, gfHairline(context), radius),
-            child: const SizedBox.expand(),
-          ),
-        ),
-      ),
+    final bool isPill =
+        borderRadius == const BorderRadius.all(Radius.circular(GfRadius.full));
+    return GfGlassSurface(
+      variant: tone == GfGlassTone.prominent
+          ? GfGlassVariant.tinted
+          : GfGlassVariant.regular,
+      shape: isPill ? GfGlassShape.capsule : GfGlassShape.superellipse,
+      borderRadius: borderRadius,
+      clarity: clarity,
+      tier: tier,
+      backdropKey: backdropKey,
+      elevation: true,
+      respectLegacyReducedMotion: true,
+      child: const SizedBox.expand(),
     );
   }
 }
 
 /// Edge-anchored glass for a full-width bar along the bottom of the screen.
-/// Content scrolling under it is frosted under a thinner tint than the
-/// floating dock carries, so the bar reads as a lighter material on the same
-/// page. It needs no rim or shadow: a hairline marks the edge it shares with
-/// the content, with a lit line just inside it where the glass catches the
-/// light. Where glass is skipped, the bar is the opaque canvas under a hairline.
+///
+/// Delegates to [GfGlassSurface] (`variant: GfGlassVariant.bar`).
 class GfNavigationBarSurface extends StatelessWidget {
-  const GfNavigationBarSurface({super.key});
+  const GfNavigationBarSurface({
+    super.key,
+    this.clarity,
+    this.tier,
+    this.backdropKey,
+  });
+
+  final GfGlassClarity? clarity;
+  final GfOpticalTier? tier;
+  final BackdropKey? backdropKey;
 
   @override
   Widget build(BuildContext context) {
-    final colors = GfTheme.colorsOf(context);
-    final double hairline = gfHairline(context);
-    if (!GfNavigationSurface.usesGlass(context)) {
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.canvas,
-          border: Border(
-            top: BorderSide(color: colors.separator, width: hairline),
-          ),
-        ),
-      );
-    }
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.compose(
-          outer: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          inner: ColorFilter.matrix(_saturation(colors.isDark ? 1.15 : 1.2)),
-        ),
-        child: CustomPaint(
-          painter: _BarGlassPainter(colors, hairline),
-          child: const SizedBox.expand(),
-        ),
-      ),
+    return GfGlassSurface(
+      variant: GfGlassVariant.bar,
+      shape: GfGlassShape.rectangle,
+      borderRadius: BorderRadius.zero,
+      elevation: false,
+      clarity: clarity,
+      tier: tier,
+      backdropKey: backdropKey,
+      respectLegacyReducedMotion: true,
+      child: const SizedBox.expand(),
     );
   }
 }
 
 /// The single surface [GfBottomNavigation] paints while it changes style:
 /// the dock's glass at [barness] 0, the bar's at 1, and one material in
-/// between. Its tint, rim, sheen and shadow blend over one shared backdrop,
-/// so the blur never drops out partway.
+/// between.
+///
+/// Interpolates tint, rim, sheen, and shadow directly in a single paint pass
+/// with zero `canvas.saveLayer` allocations inside the [BackdropFilter] and a
+/// fixed blur sigma throughout the morph.
 class GfNavigationMorphSurface extends StatelessWidget {
   const GfNavigationMorphSurface({
     super.key,
     required this.barness,
     required this.radius,
+    this.clarity,
+    this.tier,
+    this.backdropKey,
   });
 
   final double barness;
   final double radius;
+  final GfGlassClarity? clarity;
+  final GfOpticalTier? tier;
+  final BackdropKey? backdropKey;
 
   @override
   Widget build(BuildContext context) {
-    final colors = GfTheme.colorsOf(context);
+    final GfColors colors = GfTheme.colorsOf(context);
+    final GfGlassThemeExtension glassTheme = GfTheme.glassOf(context);
+    final GfGlassGroupScope? scope = GfGlassGroupScope.maybeOf(context);
+    final TargetPlatform platform = Theme.of(context).platform;
     final double hairline = gfHairline(context);
+    final double rimStroke = gfPhysicalHairline(context);
     final double t = barness.clamp(0.0, 1.0);
     final BorderRadius borderRadius = BorderRadius.circular(radius);
-    if (!GfNavigationSurface.usesGlass(context)) {
+    final GfGlassClarity effectiveClarity = GfGlassSurface.resolveClarity(
+      context,
+      clarity: clarity,
+    );
+    final bool glass = GfGlassSurface.usesOpticalBlur(
+      context,
+      clarity: effectiveClarity,
+      tier: tier,
+      respectLegacyReducedMotion: true,
+    );
+
+    if (!glass) {
       return DecoratedBox(
         decoration: BoxDecoration(
           color: Color.lerp(colors.surfaceRaised, colors.canvas, t),
@@ -165,175 +157,150 @@ class GfNavigationMorphSurface extends StatelessWidget {
         ),
       );
     }
+
+    final Color dockFill = glassTheme.resolveFill(
+      GfGlassVariant.regular,
+      effectiveClarity,
+      platform: platform,
+    );
+    final Color barFill = glassTheme.resolveFill(
+      GfGlassVariant.bar,
+      effectiveClarity,
+      platform: platform,
+    );
     final List<BoxShadow> shadows = <BoxShadow>[
-      for (final BoxShadow shadow in colors.elevation(GfElevation.mid))
+      for (final BoxShadow shadow in glassTheme.ambientShadows)
         shadow.copyWith(
           color: shadow.color.withValues(alpha: shadow.color.a * (1 - t)),
         ),
     ];
-    return CustomPaint(
-      painter: _DockShadowPainter(shadows, borderRadius),
-      child: ClipRRect(
-        borderRadius: borderRadius,
-        child: BackdropFilter(
-          filter: ImageFilter.compose(
-            outer: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-            inner: ColorFilter.matrix(_saturation(colors.isDark ? 1.15 : 1.2)),
-          ),
-          child: CustomPaint(
-            painter: _MorphGlassPainter(colors, hairline, borderRadius, t),
-            child: const SizedBox.expand(),
-          ),
-        ),
+
+    final double sigma = glassTheme.blurSigmaRegular;
+    final ui.ImageFilter filter = ui.ImageFilter.compose(
+      outer: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+      inner: ColorFilter.matrix(glassTheme.saturationMatrix),
+    );
+
+    final Widget overlay = CustomPaint(
+      painter: _SinglePassMorphGlassPainter(
+        colors: colors,
+        glassTheme: glassTheme,
+        dockFill: dockFill,
+        barFill: barFill,
+        hairline: hairline,
+        rimStroke: rimStroke,
+        radius: borderRadius,
+        t: t,
       ),
+      child: const SizedBox.expand(),
+    );
+
+    final bool useGroup = backdropKey == null && scope?.backdropKey != null;
+    final Widget backdrop = useGroup
+        ? BackdropFilter.grouped(filter: filter, child: overlay)
+        : BackdropFilter(
+            backdropGroupKey: backdropKey,
+            filter: filter,
+            child: overlay,
+          );
+
+    return CustomPaint(
+      painter: GfExternalGlassShadowPainter(
+        shadows: shadows,
+        shape: GfGlassShape.superellipse,
+        radius: borderRadius,
+      ),
+      child: ClipRSuperellipse(borderRadius: borderRadius, child: backdrop),
     );
   }
 }
 
-class _MorphGlassPainter extends CustomPainter {
-  const _MorphGlassPainter(this.colors, this.hairline, this.radius, this.t);
+/// Zero-`saveLayer` morph painter blending dock Liquid Glass into classic bar
+/// glass in a single pass.
+class _SinglePassMorphGlassPainter extends CustomPainter {
+  const _SinglePassMorphGlassPainter({
+    required this.colors,
+    required this.glassTheme,
+    required this.dockFill,
+    required this.barFill,
+    required this.hairline,
+    required this.rimStroke,
+    required this.radius,
+    required this.t,
+  });
 
   final GfColors colors;
+  final GfGlassThemeExtension glassTheme;
+  final Color dockFill;
+  final Color barFill;
   final double hairline;
+  final double rimStroke;
   final BorderRadius radius;
   final double t;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final Rect bounds = Offset.zero & size;
-    void blend(CustomPainter painter, double amount) {
-      if (amount <= 0) return;
-      canvas.saveLayer(
-        bounds,
-        Paint()..color = Colors.black.withValues(alpha: amount),
-      );
-      painter.paint(canvas, size);
-      canvas.restore();
-    }
-
-    blend(_GlassPainter(colors, hairline, radius), 1 - t);
-    blend(_BarGlassPainter(colors, hairline), t);
-  }
-
-  @override
-  bool shouldRepaint(_MorphGlassPainter oldDelegate) =>
-      oldDelegate.colors != colors ||
-      oldDelegate.hairline != hairline ||
-      oldDelegate.radius != radius ||
-      oldDelegate.t != t;
-}
-
-/// Casts the floating elevation only outside the pill, so translucent glass
-/// never shows its own shadow through itself.
-class _DockShadowPainter extends CustomPainter {
-  const _DockShadowPainter(this.shadows, this.radius);
-
-  final List<BoxShadow> shadows;
-  final BorderRadius radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (shadows.isEmpty) return;
-    final RRect pill = radius.toRRect(Offset.zero & size).scaleRadii();
-    canvas
-      ..save()
-      ..clipPath(
-        Path.combine(
-          PathOperation.difference,
-          Path()..addRect((Offset.zero & size).inflate(64)),
-          Path()..addRRect(pill),
-        ),
-      );
-    for (final BoxShadow shadow in shadows) {
-      canvas.drawRRect(
-        pill.shift(shadow.offset).inflate(shadow.spreadRadius),
-        shadow.toPaint(),
-      );
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_DockShadowPainter oldDelegate) =>
-      !listEquals(oldDelegate.shadows, shadows) || oldDelegate.radius != radius;
-}
-
-class _GlassPainter extends CustomPainter {
-  const _GlassPainter(this.colors, this.hairline, this.radius);
-
-  final GfColors colors;
-  final double hairline;
-  final BorderRadius radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final bool dark = colors.isDark;
+    if (size.isEmpty) return;
     final Rect bounds = Offset.zero & size;
     final RRect pill = radius.toRRect(bounds).scaleRadii();
-    canvas.drawRRect(
-      pill,
-      Paint()
-        ..color = colors.surfaceRaised.withValues(alpha: dark ? 0.84 : 0.86),
-    );
-    canvas.drawRRect(
-      pill.deflate(hairline / 2),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = hairline
-        ..color = colors.separator,
-    );
+
+    // 1. Blended tint fill.
+    final Color fill = Color.lerp(dockFill, barFill, t)!;
+    canvas.drawRRect(pill, Paint()..color = fill);
+
+    // 2. Top inner sheen fading out as barness -> 1.
+    final double dockAmount = 1.0 - t;
+    if (dockAmount > 0.01) {
+      final Color sheenTop = glassTheme.innerSheen.withValues(
+        alpha: glassTheme.innerSheen.a * dockAmount,
+      );
+      canvas.drawRRect(
+        pill,
+        Paint()
+          ..shader = ui.Gradient.linear(
+            bounds.topCenter,
+            Offset(bounds.center.dx, bounds.top + bounds.height * 0.44),
+            <Color>[sheenTop, sheenTop.withValues(alpha: 0.0)],
+          ),
+      );
+
+      // Directional 1-physical-px Fresnel rim fading out into bar edge.
+      final Color tl = glassTheme.rimTopLeft.withValues(
+        alpha: glassTheme.rimTopLeft.a * dockAmount,
+      );
+      final Color br = glassTheme.rimBottomRight.withValues(
+        alpha: glassTheme.rimBottomRight.a * dockAmount,
+      );
+      canvas.drawRRect(
+        pill.deflate(rimStroke / 2),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = rimStroke
+          ..shader = ui.Gradient.linear(
+            bounds.topLeft,
+            bounds.bottomRight,
+            <Color>[tl, br],
+          ),
+      );
+    }
+
+    // 3. Top hairline edge fading in as barness -> 1.
+    if (t > 0.01) {
+      canvas.drawRect(
+        Rect.fromLTWH(0, 0, size.width, hairline),
+        Paint()..color = colors.separator.withValues(alpha: colors.separator.a * t),
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(_GlassPainter oldDelegate) =>
+  bool shouldRepaint(_SinglePassMorphGlassPainter oldDelegate) =>
       oldDelegate.colors != colors ||
+      oldDelegate.glassTheme != glassTheme ||
+      oldDelegate.dockFill != dockFill ||
+      oldDelegate.barFill != barFill ||
       oldDelegate.hairline != hairline ||
-      oldDelegate.radius != radius;
-}
-
-class _BarGlassPainter extends CustomPainter {
-  const _BarGlassPainter(this.colors, this.hairline);
-
-  final GfColors colors;
-  final double hairline;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final bool dark = colors.isDark;
-    final Rect bounds = Offset.zero & size;
-    canvas.drawRect(
-      bounds,
-      Paint()..color = colors.canvas.withValues(alpha: dark ? 0.84 : 0.86),
-    );
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, size.width, hairline),
-      Paint()..color = colors.separator,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_BarGlassPainter oldDelegate) =>
-      oldDelegate.colors != colors || oldDelegate.hairline != hairline;
-}
-
-/// Flat matte primary pill for floating compose actions: crisp solid primary
-/// fill with zero inner bevel or rim sheen.
-class _ProminentGlassPainter extends CustomPainter {
-  const _ProminentGlassPainter(this.colors, this.hairline, this.radius);
-
-  final GfColors colors;
-  final double hairline;
-  final BorderRadius radius;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final RRect pill = radius.toRRect(Offset.zero & size).scaleRadii();
-    canvas.drawRRect(pill, Paint()..color = colors.primary);
-  }
-
-  @override
-  bool shouldRepaint(_ProminentGlassPainter oldDelegate) =>
-      oldDelegate.colors != colors ||
-      oldDelegate.hairline != hairline ||
-      oldDelegate.radius != radius;
+      oldDelegate.rimStroke != rimStroke ||
+      oldDelegate.radius != radius ||
+      oldDelegate.t != t;
 }

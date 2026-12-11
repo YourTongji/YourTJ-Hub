@@ -17,6 +17,8 @@ import 'wiki_page.dart' show encodeWikiPath;
 class WikiHomePage extends ConsumerStatefulWidget {
   const WikiHomePage({super.key});
 
+  static const Key duoSplitKey = ValueKey<String>('wiki-home-duo-split-view');
+
   @override
   ConsumerState<WikiHomePage> createState() => _WikiHomePageState();
 }
@@ -24,9 +26,12 @@ class WikiHomePage extends ConsumerStatefulWidget {
 class _WikiHomePageState extends ConsumerState<WikiHomePage> {
   AsyncValue<WikiHomeData> _data = const AsyncValue.loading();
   final ScrollController _scrollController = ScrollController();
+  final ValueNotifier<double> _scrollEdgeIntensity = ValueNotifier<double>(0.0);
 
   @override
   void dispose() {
+    _scrollController.removeListener(_updateScrollEdge);
+    _scrollEdgeIntensity.dispose();
     _scrollController.dispose();
     super.dispose();
   }
@@ -34,7 +39,16 @@ class _WikiHomePageState extends ConsumerState<WikiHomePage> {
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_updateScrollEdge);
     _load();
+  }
+
+  void _updateScrollEdge() {
+    if (!_scrollController.hasClients) return;
+    final double next = (_scrollController.offset / 24.0).clamp(0.0, 1.0);
+    if ((_scrollEdgeIntensity.value - next).abs() > 0.02) {
+      _scrollEdgeIntensity.value = next;
+    }
   }
 
   Future<void> _load() async {
@@ -58,7 +72,18 @@ class _WikiHomePageState extends ConsumerState<WikiHomePage> {
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: GfAppBar(title: GfText(l10n.wikiTitle)),
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(56),
+        child: ValueListenableBuilder<double>(
+          valueListenable: _scrollEdgeIntensity,
+          builder: (BuildContext context, double intensity, Widget? _) =>
+              GfAppBar(
+                style: GfAppBarStyle.floatingGlass,
+                scrollEdgeIntensity: intensity,
+                title: GfText(l10n.wikiTitle),
+              ),
+        ),
+      ),
       body: _data.when(
         loading: () => const _WikiHomeSkeleton(),
         error: (Object e, StackTrace _) =>
@@ -68,15 +93,42 @@ class _WikiHomePageState extends ConsumerState<WikiHomePage> {
             return GfEmpty(message: l10n.commonEmpty);
           }
           return LayoutBuilder(
-            builder: (context, constraints) {
-              final scale = (MediaQuery.textScalerOf(context).scale(16) / 16)
-                  .clamp(1.0, 1.5);
-              final sidebarWidth = 320 * scale;
-              final wide =
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final FoldableLayoutMetrics baseMetrics =
+                  FoldableLayoutScope.maybeOf(context) ??
+                  FoldableLayoutMetrics.fromContext(
+                    context,
+                    sizeOverride: constraints.biggest,
+                  );
+              final bool canSplit =
                   data.namespaces.isNotEmpty &&
                   data.recent.isNotEmpty &&
-                  constraints.maxWidth >= sidebarWidth + 520 * scale;
-              final namespaceChildren = <Widget>[
+                  baseMetrics.supportsSplitView &&
+                  baseMetrics.textScale <= 1.5;
+              final FoldableLayoutMetrics effectiveMetrics = canSplit
+                  ? baseMetrics
+                  : FoldableLayoutMetrics(
+                      size: baseMetrics.size,
+                      safeArea: baseMetrics.safeArea,
+                      windowClass: baseMetrics.windowClass,
+                      textScale: baseMetrics.textScale,
+                      supportsSplitView: false,
+                      usesSideThumbRail: false,
+                      railEdge: baseMetrics.railEdge,
+                      railWidth: 0,
+                      occlusionRects: baseMetrics.occlusionRects,
+                      divisionRects: baseMetrics.divisionRects,
+                      hingeRect: baseMetrics.hingeRect,
+                      radialHudTopRightInset:
+                          baseMetrics.radialHudTopRightInset,
+                      opticalTier: baseMetrics.opticalTier,
+                      usesOpticalBlur: baseMetrics.usesOpticalBlur,
+                      usesFluidMotion: baseMetrics.usesFluidMotion,
+                      clarity: baseMetrics.clarity,
+                      opticalEnvironment: baseMetrics.opticalEnvironment,
+                      nativeWindow: baseMetrics.nativeWindow,
+                    );
+              final List<Widget> namespaceChildren = <Widget>[
                 _SectionLabel(l10n.wikiNamespaces),
                 for (int i = 0; i < data.namespaces.length; i++)
                   _NamespaceCard(
@@ -92,59 +144,22 @@ class _WikiHomePageState extends ConsumerState<WikiHomePage> {
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+                    children: <Widget>[
                       GfText(
                         l10n.wikiExploreTitle,
                         style: GfTheme.typographyOf(context).display,
                       ),
                       const SizedBox(height: 16),
-                      Material(
-                        color: GfTheme.colorsOf(context).surfaceTonal,
-                        shape: const StadiumBorder(),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => context.push('/search?scope=wiki'),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(
-                              minHeight: GfControl.regular,
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 10,
-                              ),
-                              child: Row(
-                                children: [
-                                  GfSymbol(
-                                    'search',
-                                    size: 18,
-                                    color: GfTheme.colorsOf(
-                                      context,
-                                    ).textPlaceholder,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: GfText(
-                                      l10n.wikiSearchHint,
-                                      style: GfTheme.typographyOf(context).body
-                                          .copyWith(
-                                            color: GfTheme.colorsOf(
-                                              context,
-                                            ).textPlaceholder,
-                                          ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
+                      GfGlassSearchPill(
+                        expanded: false,
+                        hintText: l10n.wikiSearchHint,
+                        onTap: () => context.push('/search?scope=wiki'),
                       ),
                     ],
                   ),
                 ),
               ];
-              if (!wide && data.namespaces.isNotEmpty) {
+              if (!canSplit && data.namespaces.isNotEmpty) {
                 children.addAll(namespaceChildren);
               }
               if (data.recent.isNotEmpty) {
@@ -162,33 +177,37 @@ class _WikiHomePageState extends ConsumerState<WikiHomePage> {
                   );
                 }
               }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Offstage(
-                    offstage: !wide,
-                    child: SizedBox(
-                      width: sidebarWidth,
-                      child: ListView(
-                        key: const Key('wiki-namespace-sidebar'),
-                        children: namespaceChildren,
-                      ),
+              return GfAdaptiveSplitView(
+                key: WikiHomePage.duoSplitKey,
+                preset: GfSplitPreset.wiki,
+                metrics: effectiveMetrics,
+                showDetailOnSinglePane: true,
+                master: ListView(
+                  key: const Key('wiki-namespace-sidebar'),
+                  children: namespaceChildren,
+                ),
+                detail: ListView(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.only(bottom: 24),
+                  children: children,
+                ),
+                railSlot: SafeArea(
+                  left: false,
+                  right: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 12, 10, 20),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: <Widget>[
+                        GfGlassIconButton.regular(
+                          symbol: 'search',
+                          tooltip: l10n.commonSearch,
+                          onPressed: () => context.push('/search?scope=wiki'),
+                        ),
+                      ],
                     ),
                   ),
-                  SizedBox(
-                    width: wide ? gfHairline(context) : 0,
-                    child: ColoredBox(
-                      color: GfTheme.colorsOf(context).separator,
-                    ),
-                  ),
-                  Expanded(
-                    child: ListView(
-                      controller: _scrollController,
-                      padding: const EdgeInsets.only(bottom: 24),
-                      children: children,
-                    ),
-                  ),
-                ],
+                ),
               );
             },
           );
@@ -255,10 +274,12 @@ class _NamespaceCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: colors.surfaceTonal,
-                  borderRadius: BorderRadius.circular(GfRadius.full),
+                  color: colors.base200,
+                  borderRadius: BorderRadius.circular(
+                    GfTheme.radiiOf(context).selector,
+                  ),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -289,17 +310,12 @@ class _NamespaceCard extends StatelessWidget {
           if (namespace.updatedAt.isNotEmpty) ...<Widget>[
             const SizedBox(height: 8),
             Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
-                GfSymbol('clock', size: 13, color: faint),
+                GfSymbol('clock', size: 12, color: faint),
                 const SizedBox(width: 4),
                 GfText(
                   formatDateTime(namespace.updatedAt),
-                  style: typography.caption.copyWith(
-                    color: faint,
-                    height: 1.2,
-                    fontFeatures: const [FontFeature.tabularFigures()],
-                  ),
+                  style: typography.caption.copyWith(color: faint),
                 ),
               ],
             ),

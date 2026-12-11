@@ -20,6 +20,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  shaders:
+    - shaders/gf_liquid_glass.frag
   assets:
     - assets/icons/
     - assets/logos/

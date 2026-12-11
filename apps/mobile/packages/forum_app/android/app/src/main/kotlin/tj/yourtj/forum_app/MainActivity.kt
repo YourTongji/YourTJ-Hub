@@ -1,13 +1,19 @@
 package tj.yourtj.forum_app
 
 import android.app.UiModeManager
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.res.Configuration
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -59,6 +65,11 @@ class MainActivity : FlutterActivity() {
 
     private var oidcEventSink: EventChannel.EventSink? = null
     private var pendingOidcCallback: String? = null
+    private var androidOpticalSink: EventChannel.EventSink? = null
+    private var lastAndroidOpticalSnapshot: Map<String, Any>? = null
+    private var powerSaveReceiver: BroadcastReceiver? = null
+    private var androidThermalListener: Any? = null
+    private var animatorScaleObserver: ContentObserver? = null
     private var hasResumedOnce = false
     private var fullyDrawnReported = false
     private var startupLaunchKind = "cold"
@@ -156,6 +167,23 @@ class MainActivity : FlutterActivity() {
                     result.error("update_failed", "The update could not be verified or opened.", null)
                 }
             }
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "yourtj/android_foldable_optical")
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    detachAndroidOpticalObservers()
+                    androidOpticalSink = events
+                    lastAndroidOpticalSnapshot = null
+                    if (events == null) return
+                    attachAndroidOpticalObservers()
+                    publishAndroidOpticalEnvironment()
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    detachAndroidOpticalObservers()
+                    androidOpticalSink = null
+                    lastAndroidOpticalSnapshot = null
+                }
+            })
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -186,11 +214,17 @@ class MainActivity : FlutterActivity() {
         PushBridge.setForeground(true)
         if (hasResumedOnce) startupLaunchKind = "hot"
         hasResumedOnce = true
+        publishAndroidOpticalEnvironment()
     }
 
     override fun onPause() {
         PushBridge.setForeground(false)
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        detachAndroidOpticalObservers()
+        super.onDestroy()
     }
 
     @Suppress("DEPRECATION")
@@ -204,12 +238,136 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        detachAndroidOpticalObservers()
+        androidOpticalSink = null
+        lastAndroidOpticalSnapshot = null
         oidcEventSink = null
         pendingOidcCallback = null
         accountReturnSink = null
         accountReturnPending = false
         PushBridge.detach()
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    private fun attachAndroidOpticalObservers() {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                publishAndroidOpticalEnvironment()
+            }
+        }
+        val filter = IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("DEPRECATION")
+                registerReceiver(receiver, filter)
+            }
+            powerSaveReceiver = receiver
+        } catch (_: Exception) {
+            powerSaveReceiver = null
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            if (powerManager != null) {
+                val listener = PowerManager.OnThermalStatusChangedListener { _ ->
+                    publishAndroidOpticalEnvironment()
+                }
+                try {
+                    powerManager.addThermalStatusListener(mainExecutor, listener)
+                    androidThermalListener = listener
+                } catch (_: Exception) {
+                    androidThermalListener = null
+                }
+            }
+        }
+
+        val scaleUri = Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE)
+        if (scaleUri != null) {
+            val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    publishAndroidOpticalEnvironment()
+                }
+            }
+            try {
+                contentResolver.registerContentObserver(scaleUri, false, observer)
+                animatorScaleObserver = observer
+            } catch (_: Exception) {
+                animatorScaleObserver = null
+            }
+        }
+    }
+
+    private fun detachAndroidOpticalObservers() {
+        powerSaveReceiver?.let { receiver ->
+            try {
+                unregisterReceiver(receiver)
+            } catch (_: Exception) {
+            }
+        }
+        powerSaveReceiver = null
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val listener = androidThermalListener as? PowerManager.OnThermalStatusChangedListener
+            if (listener != null) {
+                val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                try {
+                    powerManager?.removeThermalStatusListener(listener)
+                } catch (_: Exception) {
+                }
+            }
+        }
+        androidThermalListener = null
+
+        animatorScaleObserver?.let { observer ->
+            try {
+                contentResolver.unregisterContentObserver(observer)
+            } catch (_: Exception) {
+            }
+        }
+        animatorScaleObserver = null
+    }
+
+    private fun publishAndroidOpticalEnvironment() {
+        val sink = androidOpticalSink ?: return
+        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val powerSaveMode = powerManager?.isPowerSaveMode ?: false
+        val thermalState = currentThermalState(powerManager)
+        val animatorDurationScale = try {
+            Settings.Global.getFloat(
+                contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1.0f,
+            ).toDouble()
+        } catch (_: Exception) {
+            1.0
+        }
+        val snapshot = mapOf<String, Any>(
+            "powerSaveMode" to powerSaveMode,
+            "thermalState" to thermalState,
+            "animatorDurationScale" to animatorDurationScale,
+            "androidSdkInt" to Build.VERSION.SDK_INT,
+        )
+        if (lastAndroidOpticalSnapshot == snapshot) return
+        lastAndroidOpticalSnapshot = snapshot
+        sink.success(snapshot)
+    }
+
+    private fun currentThermalState(powerManager: PowerManager?): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || powerManager == null) {
+            return "nominal"
+        }
+        return when (powerManager.currentThermalStatus) {
+            PowerManager.THERMAL_STATUS_NONE -> "nominal"
+            PowerManager.THERMAL_STATUS_LIGHT,
+            PowerManager.THERMAL_STATUS_MODERATE -> "fair"
+            PowerManager.THERMAL_STATUS_SEVERE -> "serious"
+            PowerManager.THERMAL_STATUS_CRITICAL,
+            PowerManager.THERMAL_STATUS_EMERGENCY,
+            PowerManager.THERMAL_STATUS_SHUTDOWN -> "critical"
+            else -> "nominal"
+        }
     }
 
     private fun exactOidcCallback(intent: Intent?): String? {

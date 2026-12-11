@@ -1386,7 +1386,7 @@ void main() {
     final scope = writingScope('http://fake.local', 1);
     expect(await WritingStore().drafts(scope), hasLength(1));
     // 软盘是通用的“保存”图形；原先叠放的书签与收藏混淆。
-    final saveDraft = tester.widget<GfIconButton>(
+    final saveDraft = tester.widget<GfGlassIconButton>(
       find.byKey(const Key('publish-save-draft')),
     );
     expect(saveDraft.symbol, 'floppy');
@@ -2494,7 +2494,7 @@ void main() {
     );
     final pane = find.byKey(const Key('publish-preview-pane'));
     expect(pane, findsOneWidget);
-    expect(tester.getSize(pane).height, lessThanOrEqualTo(560));
+    expect(tester.getSize(pane).height, greaterThan(520));
     final before = tester.getTopLeft(find.byKey(const Key('publish-editor')));
     await tester.drag(pane, const Offset(0, -350));
     await tester.pumpAndSettle();

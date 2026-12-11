@@ -4880,6 +4880,98 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commentTreeCollapseReplies => 'Collapse';
 
   @override
+  String get settingsLiquidGlassLayoutTitle =>
+      'Liquid Glass & large-screen layout';
+
+  @override
+  String get settingsGlassClarityTitle => 'Glass clarity';
+
+  @override
+  String get settingsGlassClarityClear => 'Clear';
+
+  @override
+  String get settingsGlassClarityBalanced => 'Balanced';
+
+  @override
+  String get settingsGlassClarityFrosted => 'Frosted';
+
+  @override
+  String get settingsGlassClarityOff => 'Off';
+
+  @override
+  String get settingsGlassClarityClearDesc =>
+      'High translucency with full bevel refraction for crisp depth.';
+
+  @override
+  String get settingsGlassClarityBalancedDesc =>
+      'Recommended default balancing glass depth and dense-text legibility.';
+
+  @override
+  String get settingsGlassClarityFrostedDesc =>
+      'Higher diffusion with refraction off for focused reading and lower power.';
+
+  @override
+  String get settingsGlassClarityOffDesc =>
+      'Disables live blur and refraction in favor of high-contrast solid surfaces.';
+
+  @override
+  String settingsGlassTierLabel(String tier) {
+    return 'Active optical tier: $tier';
+  }
+
+  @override
+  String get settingsGlassTierADesc => 'Tier A · Full optical refraction';
+
+  @override
+  String get settingsGlassTierBDesc => 'Tier B · Refined optical frost';
+
+  @override
+  String get settingsGlassTierCDesc => 'Tier C · High-contrast solid surface';
+
+  @override
+  String settingsGlassSystemOverrideNotice(String reasons) {
+    return 'System override active ($reasons). Glass intensity is adjusted automatically.';
+  }
+
+  @override
+  String get settingsGlassOverrideTransparency => 'Reduce Transparency';
+
+  @override
+  String get settingsGlassOverrideHighContrast => 'Increase Contrast';
+
+  @override
+  String get settingsGlassOverrideLowPower => 'Low Power Mode';
+
+  @override
+  String get settingsGlassOverrideThermal => 'Thermal throttling';
+
+  @override
+  String get settingsGlassOverrideAssistive => 'Assistive navigation';
+
+  @override
+  String get settingsRailEdgeTitle => 'Foldable side rail edge';
+
+  @override
+  String get settingsRailEdgeAuto => 'Auto';
+
+  @override
+  String get settingsRailEdgeTrailing => 'Right';
+
+  @override
+  String get settingsRailEdgeLeading => 'Left';
+
+  @override
+  String get settingsRailEdgeDesc =>
+      'Choose which edge holds the vertical thumb rail on unfolded displays. Pick Left for left-hand thumb reach, or Auto to mirror automatically in Split View.';
+
+  @override
+  String get settingsGlassPreviewBadge => 'Live preview';
+
+  @override
+  String get settingsPasskeyBiometricHint =>
+      'When prompted by the system, confirm with Touch ID (including the side button), Face ID, or your device passcode.';
+
+  @override
   String get topicRepost => 'Repost';
 
   @override

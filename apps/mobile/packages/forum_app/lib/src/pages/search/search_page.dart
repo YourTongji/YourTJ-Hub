@@ -22,6 +22,7 @@ import '../../format.dart';
 import '../../layout_breakpoints.dart';
 import '../../providers.dart';
 import '../../local/writing_store.dart';
+import '../../navigation/reading_window.dart';
 import '../../navigation/tab_page_transition.dart';
 import '../../navigation/tab_swipe_surface.dart';
 import '../../widgets/skeletons.dart';
@@ -57,6 +58,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
   CancelToken? _loadMoreCancel;
   List<String> _recent = [];
   int _historyGeneration = 0;
+  String? _selectedKey;
 
   Future<void> _loadHistory() async {
     final generation = ++_historyGeneration;
@@ -198,6 +200,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       _page = 1;
       _loadingMore = false;
       _loadMoreError = null;
+      _selectedKey = null;
     });
   }
 
@@ -299,6 +302,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       _page = 1;
       _loadingMore = false;
       _loadMoreError = null;
+      _selectedKey = null;
     });
     try {
       final (props, wiki) = await _fetch(q, cancel);
@@ -392,8 +396,13 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   void _setScope(String scope) {
     if (scope == _scope) return;
-    setState(() => _scope = scope);
-    _search(query: _submittedQuery);
+    setState(() {
+      _scope = scope;
+      _selectedKey = null;
+    });
+    if (_submittedQuery.isNotEmpty) {
+      _search(query: _submittedQuery);
+    }
   }
 
   Future<void> _refresh() async {
@@ -454,85 +463,199 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         _page = 1;
         _loadingMore = false;
         _loadMoreError = null;
+        _selectedKey = null;
       });
       _loadHistory();
     });
     final AppLocalizations l10n = AppLocalizations.of(context);
+    final GfColors colors = GfTheme.colorsOf(context);
     final bool canPop = Navigator.canPop(context);
 
-    final scaffold = Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1120),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final wide =
-                    constraints.maxWidth >= widePageBreakpoint &&
-                    MediaQuery.textScalerOf(context).scale(17) <= 25.5;
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Offstage(
-                      offstage: !wide,
-                      child: SizedBox(
-                        width: 280,
-                        child: _buildSidebar(context),
-                      ),
-                    ),
-                    Expanded(
-                      child: Column(
-                        children: <Widget>[
-                          Padding(
-                            padding: EdgeInsetsDirectional.fromSTEB(
-                              canPop ? 4 : 16,
-                              8,
-                              16,
-                              8,
-                            ),
-                            child: Row(
-                              children: <Widget>[
-                                if (canPop) ...[
-                                  GfIconButton(
-                                    symbol: 'chevron-left',
-                                    iconSize: 24,
-                                    color: GfTheme.colorsOf(
-                                      context,
-                                    ).baseContent,
-                                    tooltip: MaterialLocalizations.of(
-                                      context,
-                                    ).backButtonTooltip,
-                                    onPressed: () =>
-                                        Navigator.maybePop(context),
-                                  ),
-                                  const SizedBox(width: 4),
-                                ],
-                                Expanded(
-                                  child: GfSearchField(
-                                    controller: _query,
-                                    autofocus: true,
-                                    hintText: l10n.searchHint,
-                                    clearLabel: l10n.courseCopyClearSearch,
-                                    onSubmitted: (_) => _search(),
-                                    onClear: _clearSearch,
+    Widget buildSearchHeader() {
+      return Padding(
+        padding: EdgeInsetsDirectional.fromSTEB(canPop ? 8 : 16, 8, 16, 8),
+        child: Row(
+          children: <Widget>[
+            if (canPop) ...<Widget>[
+              GfGlassIconButton.regular(
+                symbol: 'chevron-left',
+                size: 40,
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                onPressed: () => Navigator.maybePop(context),
+              ),
+              const SizedBox(width: 8),
+            ],
+            Expanded(
+              child: GfGlassSearchPill(
+                controller: _query,
+                autofocus: true,
+                hintText: l10n.searchHint,
+                clearLabel: l10n.courseCopyClearSearch,
+                onSubmitted: (_) => _search(),
+                onClear: _clearSearch,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final scaffold = GfGlassGroup(
+      child: Scaffold(
+        body: SafeArea(
+          bottom: false,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1280),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final wide =
+                      constraints.maxWidth >= widePageBreakpoint &&
+                      MediaQuery.textScalerOf(context).scale(17) <= 25.5;
+                  final FoldableLayoutMetrics baseMetrics =
+                      FoldableLayoutScope.maybeOf(context) ??
+                      FoldableLayoutMetrics.fromContext(
+                        context,
+                        sizeOverride: constraints.biggest,
+                      );
+                  final FoldableLayoutMetrics splitMetrics =
+                      FoldableLayoutMetrics(
+                        size: baseMetrics.size,
+                        safeArea: baseMetrics.safeArea,
+                        windowClass: baseMetrics.windowClass,
+                        textScale: baseMetrics.textScale,
+                        supportsSplitView: wide,
+                        usesSideThumbRail: baseMetrics.usesSideThumbRail,
+                        railEdge: baseMetrics.railEdge,
+                        railWidth: baseMetrics.railWidth,
+                        occlusionRects: baseMetrics.occlusionRects,
+                        divisionRects: baseMetrics.divisionRects,
+                        hingeRect: baseMetrics.hingeRect,
+                        radialHudTopRightInset:
+                            baseMetrics.radialHudTopRightInset,
+                        opticalTier: baseMetrics.opticalTier,
+                        usesOpticalBlur: baseMetrics.usesOpticalBlur,
+                        usesFluidMotion: baseMetrics.usesFluidMotion,
+                        clarity: baseMetrics.clarity,
+                        opticalEnvironment: baseMetrics.opticalEnvironment,
+                        nativeWindow: baseMetrics.nativeWindow,
+                      );
+                  if (!wide) {
+                    return Column(
+                      children: <Widget>[
+                        buildSearchHeader(),
+                        Expanded(
+                          child: Stack(
+                            children: <Widget>[
+                              Positioned.fill(
+                                child: _submittedQuery.isEmpty
+                                    ? _buildBody(context)
+                                    : _buildScopedResults(context, wide: false),
+                              ),
+                              Positioned(
+                                top: 0,
+                                left: 0,
+                                right: 0,
+                                height: 14,
+                                child: IgnorePointer(
+                                  child: GfScrollEdgeBlur(
+                                    edge: GfScrollEdgePosition.top,
+                                    style: GfScrollEdgeStyle.soft,
+                                    extent: 14,
+                                    baseColor: colors.base100,
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
-                          Expanded(
-                            child: _submittedQuery.isEmpty
-                                ? _buildBody(context)
-                                : _buildScopedResults(context, wide: wide),
-                          ),
-                        ],
+                        ),
+                      ],
+                    );
+                  }
+                  final bool edgeNavigation =
+                      ReadingWindowScope.edgeNavigationOf(context);
+                  final bool applyRailPadding =
+                      !edgeNavigation &&
+                      MediaQuery.paddingOf(context).right <
+                          splitMetrics.railWidth * 0.5;
+                  final _SearchPreviewItem? activePreview =
+                      _submittedQuery.isNotEmpty ? _resolvePreview() : null;
+                  final Widget masterPane = Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: <Widget>[
+                      _buildSidebar(context, compact: _submittedQuery.isNotEmpty),
+                      GfDivider(color: colors.separator),
+                      Expanded(
+                        child: _submittedQuery.isEmpty
+                            ? Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: GfText(
+                                    l10n.searchIdleHint,
+                                    textAlign: TextAlign.center,
+                                    style: GfTheme.typographyOf(context).small
+                                        .copyWith(color: colors.textSecondary),
+                                  ),
+                                ),
+                              )
+                            : _buildBody(
+                                context,
+                                splitActive: true,
+                                selectedKey: activePreview?.selectionKey,
+                                onSelectPreview: (_SearchPreviewItem item) =>
+                                    setState(
+                                      () => _selectedKey = item.selectionKey,
+                                    ),
+                              ),
                       ),
-                    ),
-                  ],
-                );
-              },
+                    ],
+                  );
+                  final Widget detailPane = Column(
+                    children: <Widget>[
+                      buildSearchHeader(),
+                      Expanded(
+                        child: Stack(
+                          children: <Widget>[
+                            Positioned.fill(
+                              child: _submittedQuery.isEmpty
+                                  ? _buildBody(context)
+                                  : _buildPreviewPane(
+                                      context,
+                                      activePreview: activePreview,
+                                    ),
+                            ),
+                            Positioned(
+                              top: 0,
+                              left: 0,
+                              right: 0,
+                              height: 14,
+                              child: IgnorePointer(
+                                child: GfScrollEdgeBlur(
+                                  edge: GfScrollEdgePosition.top,
+                                  style: GfScrollEdgeStyle.soft,
+                                  extent: 14,
+                                  baseColor: colors.canvasGrouped,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                  return GfAdaptiveSplitView(
+                    preset: GfSplitPreset.search,
+                    metrics: splitMetrics,
+                    masterBackgroundColor: colors.base100,
+                    detailBackgroundColor: colors.canvasGrouped,
+                    applyRailPaddingToContent: applyRailPadding,
+                    reserveRailSpace: true,
+                    master: masterPane,
+                    detail: detailPane,
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -544,33 +667,114 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
-  Widget _buildSidebar(BuildContext context) {
+  _SearchPreviewItem? _resolvePreview() {
+    final SearchPageProps? props = _result?.valueOrNull;
+    if (props == null || props.searchUnavailable == true) return null;
+    final List<_SearchPreviewItem> ordered = <_SearchPreviewItem>[];
+    if (_scope == 'all' || _scope == 'users') {
+      for (final UserSearchPayload u in props.users) {
+        ordered.add(_UserPreviewItem(u));
+      }
+    }
+    if (_scope == 'all' || _scope == 'topics') {
+      for (final TopicPayload t in props.topics) {
+        ordered.add(_TopicPreviewItem(t));
+      }
+    }
+    if (_scope == 'all' || _scope == 'categories') {
+      for (final CategorySearchPayload c in props.categories) {
+        ordered.add(_CategoryPreviewItem(c));
+      }
+    }
+    if (_scope == 'all' || _scope == 'courses') {
+      final Iterable<CourseSearchPayload> courses = _scope == 'all'
+          ? props.courses.take(3)
+          : props.courses;
+      for (final CourseSearchPayload c in courses) {
+        ordered.add(_CoursePreviewItem(c));
+      }
+    }
+    if (_scope == 'all' || _scope == 'wiki') {
+      final Iterable<WikiSearchItem> wikiItems = _scope == 'all'
+          ? (_wikiResult?.items ?? const <WikiSearchItem>[]).take(3)
+          : (_wikiResult?.items ?? const <WikiSearchItem>[]);
+      for (final WikiSearchItem w in wikiItems) {
+        ordered.add(_WikiPreviewItem(w));
+      }
+    }
+    if (ordered.isEmpty) return null;
+    if (_selectedKey != null) {
+      for (final _SearchPreviewItem item in ordered) {
+        if (item.selectionKey == _selectedKey) return item;
+      }
+    }
+    return ordered.first;
+  }
+
+  Widget _buildPreviewPane(
+    BuildContext context, {
+    required _SearchPreviewItem? activePreview,
+  }) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final AsyncValue<SearchPageProps>? result = _result;
+    if (result == null || result.isLoading) {
+      return const GfTopicFeedSkeleton();
+    }
+    if (activePreview == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: GfEmpty(
+            symbol: 'search',
+            message: l10n.searchNoResults(_submittedQuery),
+          ),
+        ),
+      );
+    }
+    return _SearchResultPreviewPane(item: activePreview);
+  }
+
+  Widget _buildSidebar(BuildContext context, {required bool compact}) {
     final l10n = AppLocalizations.of(context);
     final colors = GfTheme.colorsOf(context);
-    // Scope navigation only: the body keeps the empty-state discovery panel.
+    // Scope navigation only: the detail pane keeps the empty-state discovery
+    // panel so shortcuts are never duplicated.
     return Material(
       key: const ValueKey('search-sidebar'),
-      color: colors.surfaceTonal,
-      child: ListView(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: GfText(
-                l10n.searchHint,
-                style: GfTheme.typographyOf(context).title2,
+      color: colors.base100,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(12, compact ? 10 : 14, 12, 10),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            if (!compact) ...<Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
+                child: GfText(
+                  l10n.searchHint,
+                  style: GfTheme.typographyOf(context).title3,
+                ),
+              ),
+            ],
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: GfGlassSegmentedControl<String>(
+                key: const ValueKey<String>('search-scope-segmented'),
+                expanded: false,
+                selected: _scope,
+                onSelected: _setScope,
+                segments: <GfGlassSegment<String>>[
+                  for (final String scope in _scopes)
+                    GfGlassSegment<String>(
+                      value: scope,
+                      label: _scopeLabel(scope, l10n),
+                    ),
+                ],
               ),
             ),
-          ),
-          for (final scope in _scopes)
-            ListTile(
-              leading: GfSymbol(_scopeSymbol(scope)),
-              title: GfText(_scopeLabel(scope, l10n)),
-              selected: scope == _scope,
-              onTap: () => _setScope(scope),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -589,18 +793,26 @@ class _SearchPageState extends ConsumerState<SearchPage> {
         children: <Widget>[
           Offstage(
             offstage: wide,
-            child: GfTabBar(
-              distribute: true,
-              selected: _scope,
-              onSelected: (value) => _setScope(value as String),
-              tabs: <GfTab>[
-                for (final scope in _scopes)
-                  GfTab(
-                    label: _scopeLabel(scope, l10n),
-                    value: scope,
-                    symbol: _scopeSymbol(scope),
-                  ),
-              ],
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+              child: GfGlassSurface.regular(
+                shape: GfGlassShape.capsule,
+                borderRadius: BorderRadius.circular(GfRadius.full),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: GfTabBar(
+                  distribute: true,
+                  selected: _scope,
+                  onSelected: (value) => _setScope(value as String),
+                  tabs: <GfTab>[
+                    for (final scope in _scopes)
+                      GfTab(
+                        label: _scopeLabel(scope, l10n),
+                        value: scope,
+                        symbol: _scopeSymbol(scope),
+                      ),
+                  ],
+                ),
+              ),
             ),
           ),
           Offstage(
@@ -624,7 +836,12 @@ class _SearchPageState extends ConsumerState<SearchPage> {
     );
   }
 
-  Widget _buildBody(BuildContext context) {
+  Widget _buildBody(
+    BuildContext context, {
+    bool splitActive = false,
+    String? selectedKey,
+    ValueChanged<_SearchPreviewItem>? onSelectPreview,
+  }) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final AsyncValue<SearchPageProps>? result = _result;
     if (result == null) {
@@ -693,6 +910,8 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             onCourses: () => _chooseType('courses'),
             onWiki: () => _chooseType('wiki'),
             controller: controller,
+            selectedKey: splitActive ? selectedKey : null,
+            onSelectPreview: splitActive ? onSelectPreview : null,
           ),
         );
       },
@@ -1213,6 +1432,8 @@ class _SearchResults extends StatelessWidget {
     required this.onCourses,
     required this.onWiki,
     this.controller,
+    this.selectedKey,
+    this.onSelectPreview,
   });
 
   final SearchPageProps props;
@@ -1228,6 +1449,8 @@ class _SearchResults extends StatelessWidget {
   final VoidCallback onCourses;
   final VoidCallback onWiki;
   final ScrollController? controller;
+  final String? selectedKey;
+  final ValueChanged<_SearchPreviewItem>? onSelectPreview;
 
   @override
   Widget build(BuildContext context) {
@@ -1320,22 +1543,87 @@ class _SearchResults extends StatelessWidget {
         }
         index--;
         if (index < section.length) {
+          final GfColors colors = GfTheme.colorsOf(context);
+          Widget wrapSelectable(_SearchPreviewItem item, Widget child) {
+            final bool isSelected =
+                selectedKey != null && selectedKey == item.selectionKey;
+            if (!isSelected) return child;
+            return DecoratedBox(
+              decoration: BoxDecoration(color: colors.primarySoft),
+              child: child,
+            );
+          }
+
           return switch (section.scope) {
-            'users' => _UserRow(
-              key: ValueKey('search-user-${props.users[index].id}'),
-              user: props.users[index],
-            ),
-            'topics' => _TopicRow(
-              key: ValueKey('search-topic-${props.topics[index].id}'),
-              topic: props.topics[index],
-              stickerUrlByName: stickerUrlByName,
-            ),
-            'courses' => _CourseRow(course: courseItems[index]),
-            'wiki' => _WikiRow(item: wikiItems[index]),
-            _ => _CategoryRow(
-              key: ValueKey('search-category-${props.categories[index].id}'),
-              category: props.categories[index],
-            ),
+            'users' => () {
+              final UserSearchPayload user = props.users[index];
+              final _UserPreviewItem item = _UserPreviewItem(user);
+              return wrapSelectable(
+                item,
+                _UserRow(
+                  key: ValueKey('search-user-${user.id}'),
+                  user: user,
+                  onTap: onSelectPreview == null
+                      ? null
+                      : () => onSelectPreview!(item),
+                ),
+              );
+            }(),
+            'topics' => () {
+              final TopicPayload topic = props.topics[index];
+              final _TopicPreviewItem item = _TopicPreviewItem(topic);
+              final bool isSelected =
+                  selectedKey != null && selectedKey == item.selectionKey;
+              return _TopicRow(
+                key: ValueKey('search-topic-${topic.id}'),
+                topic: topic,
+                stickerUrlByName: stickerUrlByName,
+                selected: isSelected,
+                onTap: onSelectPreview == null
+                    ? null
+                    : () => onSelectPreview!(item),
+              );
+            }(),
+            'courses' => () {
+              final CourseSearchPayload course = courseItems[index];
+              final _CoursePreviewItem item = _CoursePreviewItem(course);
+              return wrapSelectable(
+                item,
+                _CourseRow(
+                  course: course,
+                  onTap: onSelectPreview == null
+                      ? null
+                      : () => onSelectPreview!(item),
+                ),
+              );
+            }(),
+            'wiki' => () {
+              final WikiSearchItem wikiItem = wikiItems[index];
+              final _WikiPreviewItem item = _WikiPreviewItem(wikiItem);
+              return wrapSelectable(
+                item,
+                _WikiRow(
+                  item: wikiItem,
+                  onTap: onSelectPreview == null
+                      ? null
+                      : () => onSelectPreview!(item),
+                ),
+              );
+            }(),
+            _ => () {
+              final CategorySearchPayload category = props.categories[index];
+              final _CategoryPreviewItem item = _CategoryPreviewItem(category);
+              return wrapSelectable(
+                item,
+                _CategoryRow(
+                  key: ValueKey('search-category-${category.id}'),
+                  category: category,
+                  onTap: onSelectPreview == null
+                      ? null
+                      : () => onSelectPreview!(item),
+                ),
+              );
+            }(),
           };
         }
         index -= section.length;
@@ -1513,15 +1801,16 @@ class _PartialFailure extends StatelessWidget {
 }
 
 class _UserRow extends StatelessWidget {
-  const _UserRow({super.key, required this.user});
+  const _UserRow({super.key, required this.user, this.onTap});
   final UserSearchPayload user;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
     final GfTypography type = GfTheme.typographyOf(context);
     return InkWell(
-      onTap: () => context.push('/u/${user.id}'),
+      onTap: onTap ?? () => context.push('/u/${user.id}'),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
@@ -1592,9 +1881,13 @@ class _TopicRow extends StatelessWidget {
     super.key,
     required this.topic,
     this.stickerUrlByName = const <String, String>{},
+    this.selected = false,
+    this.onTap,
   });
   final TopicPayload topic;
   final Map<String, String> stickerUrlByName;
+  final bool selected;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1602,6 +1895,8 @@ class _TopicRow extends StatelessWidget {
       context,
       topic,
       stickerUrlByName: stickerUrlByName,
+      selected: selected,
+      onSelectTopic: onTap == null ? null : (_) => onTap!(),
     );
   }
 }
@@ -1636,8 +1931,9 @@ Color _readableTone(
 }
 
 class _CategoryRow extends StatelessWidget {
-  const _CategoryRow({super.key, required this.category});
+  const _CategoryRow({super.key, required this.category, this.onTap});
   final CategorySearchPayload category;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -1649,7 +1945,7 @@ class _CategoryRow extends StatelessWidget {
       ink: colors.baseContent,
     );
     return InkWell(
-      onTap: () => context.push('/c/${category.slug}/${category.id}'),
+      onTap: onTap ?? () => context.push('/c/${category.slug}/${category.id}'),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
@@ -1703,8 +1999,9 @@ class _CategoryRow extends StatelessWidget {
 }
 
 class _CourseRow extends StatelessWidget {
-  const _CourseRow({required this.course});
+  const _CourseRow({required this.course, this.onTap});
   final CourseSearchPayload course;
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
@@ -1740,14 +2037,15 @@ class _CourseRow extends StatelessWidget {
           color: colors.textSecondary,
         ),
       ),
-      onTap: () => context.push('/courses/${course.id}'),
+      onTap: onTap ?? () => context.push('/courses/${course.id}'),
     );
   }
 }
 
 class _WikiRow extends StatelessWidget {
-  const _WikiRow({required this.item});
+  const _WikiRow({required this.item, this.onTap});
   final WikiSearchItem item;
+  final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
@@ -1785,8 +2083,424 @@ class _WikiRow extends StatelessWidget {
           ),
         ],
       ),
-      onTap: () => context.push(
-        '/wiki/${encodeWikiPath(item.path)}${item.anchors.isEmpty ? '' : '#${Uri.encodeComponent(item.anchors.first)}'}',
+      onTap:
+          onTap ??
+          () => context.push(
+            '/wiki/${encodeWikiPath(item.path)}${item.anchors.isEmpty ? '' : '#${Uri.encodeComponent(item.anchors.first)}'}',
+          ),
+    );
+  }
+}
+
+sealed class _SearchPreviewItem {
+  const _SearchPreviewItem();
+  String get selectionKey;
+  String get route;
+  String get scope;
+}
+
+class _TopicPreviewItem extends _SearchPreviewItem {
+  const _TopicPreviewItem(this.topic);
+  final TopicPayload topic;
+  @override
+  String get selectionKey => 'topic:${topic.id}';
+  @override
+  String get route => '/p/${topic.id}';
+  @override
+  String get scope => 'topics';
+}
+
+class _UserPreviewItem extends _SearchPreviewItem {
+  const _UserPreviewItem(this.user);
+  final UserSearchPayload user;
+  @override
+  String get selectionKey => 'user:${user.id}';
+  @override
+  String get route => '/u/${user.id}';
+  @override
+  String get scope => 'users';
+}
+
+class _CategoryPreviewItem extends _SearchPreviewItem {
+  const _CategoryPreviewItem(this.category);
+  final CategorySearchPayload category;
+  @override
+  String get selectionKey => 'category:${category.id}';
+  @override
+  String get route => '/c/${category.slug}/${category.id}';
+  @override
+  String get scope => 'categories';
+}
+
+class _CoursePreviewItem extends _SearchPreviewItem {
+  const _CoursePreviewItem(this.course);
+  final CourseSearchPayload course;
+  @override
+  String get selectionKey => 'course:${course.id}';
+  @override
+  String get route => '/courses/${course.id}';
+  @override
+  String get scope => 'courses';
+}
+
+class _WikiPreviewItem extends _SearchPreviewItem {
+  const _WikiPreviewItem(this.item);
+  final WikiSearchItem item;
+  @override
+  String get selectionKey => 'wiki:${item.path}';
+  @override
+  String get route =>
+      '/wiki/${encodeWikiPath(item.path)}${item.anchors.isEmpty ? '' : '#${Uri.encodeComponent(item.anchors.first)}'}';
+  @override
+  String get scope => 'wiki';
+}
+
+class _SearchResultPreviewPane extends StatelessWidget {
+  const _SearchResultPreviewPane({required this.item});
+
+  final _SearchPreviewItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final GfColors colors = GfTheme.colorsOf(context);
+    final GfTypography type = GfTheme.typographyOf(context);
+
+    final Widget body = switch (item) {
+      _TopicPreviewItem(:final TopicPayload topic) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              GfAvatar(
+                src: resolveApiAssetUrl(topic.author.avatarUrl),
+                size: 32,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: GfText(
+                  privateDisplayName(
+                    context,
+                    topic.author.id,
+                    topic.author.username,
+                    topic.author.nickname,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.bodyStrong.copyWith(color: colors.textPrimary),
+                ),
+              ),
+              if (topic.lastUpdateTime.isNotEmpty)
+                GfText(
+                  timeAgo(topic.lastUpdateTime, l10n: l10n),
+                  style: type.caption.copyWith(color: colors.textSecondary),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          GfText(
+            topic.title,
+            style: type.title2.copyWith(color: colors.textPrimary, height: 1.3),
+          ),
+          if (topic.description.trim().isNotEmpty) ...<Widget>[
+            const SizedBox(height: 12),
+            GfText(
+              topic.description,
+              style: type.body.copyWith(
+                color: colors.textSecondary,
+                height: 1.55,
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            children: <Widget>[
+              _PreviewStatChip(
+                symbol: 'message-circle',
+                label: '${topic.replyCount}',
+              ),
+              _PreviewStatChip(symbol: 'eye', label: '${topic.viewCount}'),
+            ],
+          ),
+        ],
+      ),
+      _UserPreviewItem(:final UserSearchPayload user) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              GfAvatar(src: resolveApiAssetUrl(user.avatarUrl), size: 56),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    GfDecoratedName(
+                      privateDisplayName(
+                        context,
+                        user.id,
+                        user.username,
+                        user.nickname,
+                      ),
+                      colors: decorationColors(
+                        context,
+                        user.decoration?.nicknameStyle,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: type.title2.copyWith(color: colors.textPrimary),
+                    ),
+                    const SizedBox(height: 2),
+                    GfText(
+                      '@${user.username}',
+                      style: type.caption.copyWith(color: colors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (user.bio.trim().isNotEmpty) ...<Widget>[
+            const SizedBox(height: 14),
+            GfText(
+              user.bio,
+              style: type.body.copyWith(
+                color: colors.textSecondary,
+                height: 1.5,
+              ),
+            ),
+          ],
+        ],
+      ),
+      _CategoryPreviewItem(:final CategorySearchPayload category) => () {
+        final Color tone = _readableTone(
+          colorFromHex(category.color),
+          surface: colors.base100,
+          ink: colors.baseContent,
+        );
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Container(
+                  width: 48,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: tone.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(GfRadius.md),
+                  ),
+                  child: GfText(
+                    category.icon.isEmpty ? '#' : category.icon,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: tone,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: GfText(
+                    category.name,
+                    style: type.title2.copyWith(color: colors.textPrimary),
+                  ),
+                ),
+              ],
+            ),
+            if (category.desc.trim().isNotEmpty) ...<Widget>[
+              const SizedBox(height: 14),
+              GfText(
+                category.desc,
+                style: type.body.copyWith(
+                  color: colors.textSecondary,
+                  height: 1.5,
+                ),
+              ),
+            ],
+          ],
+        );
+      }(),
+      _CoursePreviewItem(:final CourseSearchPayload course) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: colors.primarySoft,
+                  borderRadius: BorderRadius.circular(GfRadius.md),
+                ),
+                child: GfSymbol('book-open', size: 22, color: colors.primary),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    GfText(
+                      course.name,
+                      style: type.title2.copyWith(color: colors.textPrimary),
+                    ),
+                    GfText(
+                      course.primaryCode,
+                      style: type.caption.copyWith(color: colors.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              if ((course.teacherName ?? '').isNotEmpty)
+                _PreviewStatChip(
+                  symbol: 'user-round',
+                  label: course.teacherName!,
+                ),
+              if (course.department.isNotEmpty)
+                _PreviewStatChip(symbol: 'university', label: course.department),
+            ],
+          ),
+        ],
+      ),
+      _WikiPreviewItem(item: final WikiSearchItem wikiItem) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          GfText(
+            [
+              wikiItem.namespace,
+              wikiItem.heading,
+            ].where((s) => s.isNotEmpty).join(' · '),
+            style: type.caption.copyWith(
+              color: colors.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          GfText(
+            wikiItem.title,
+            style: type.title2.copyWith(color: colors.textPrimary),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: colors.surfaceTonal,
+              borderRadius: BorderRadius.circular(GfRadius.md),
+            ),
+            child: GfText(
+              parseFragment(wikiItem.snippet).text ?? '',
+              style: type.body.copyWith(
+                color: colors.textSecondary,
+                height: 1.55,
+              ),
+            ),
+          ),
+        ],
+      ),
+    };
+
+    return SingleChildScrollView(
+      key: const ValueKey<String>('search-preview-pane'),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
+      child: Container(
+        decoration: BoxDecoration(
+          color: colors.base100,
+          borderRadius: BorderRadius.circular(GfRadius.xl),
+          border: Border.all(
+            color: colors.separator,
+            width: gfPhysicalHairline(context),
+          ),
+        ),
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: colors.primarySoft,
+                borderRadius: BorderRadius.circular(GfRadius.full),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  GfSymbol(
+                    _scopeSymbol(item.scope),
+                    size: 14,
+                    color: colors.primary,
+                  ),
+                  const SizedBox(width: 6),
+                  GfText(
+                    _scopeLabel(item.scope, l10n),
+                    style: type.meta.copyWith(
+                      color: colors.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            body,
+            const SizedBox(height: 20),
+            GfGlassPillButton(
+              key: const ValueKey<String>('search-preview-open'),
+              variant: GfGlassVariant.tinted,
+              symbol: 'external-link',
+              label: l10n.myCourseReviewOpen,
+              onPressed: () => context.push(item.route),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PreviewStatChip extends StatelessWidget {
+  const _PreviewStatChip({required this.symbol, required this.label});
+
+  final String symbol;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final GfColors colors = GfTheme.colorsOf(context);
+    final GfTypography type = GfTheme.typographyOf(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: colors.surfaceTonal,
+        borderRadius: BorderRadius.circular(GfRadius.full),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          GfSymbol(symbol, size: 14, color: colors.textSecondary),
+          const SizedBox(width: 6),
+          GfText(
+            label,
+            style: type.meta.copyWith(color: colors.textSecondary),
+          ),
+        ],
       ),
     );
   }

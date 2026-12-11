@@ -11,8 +11,6 @@ import '../../widgets/user_decoration.dart';
 
 import '../../private_notes.dart';
 
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import 'package:ui_kit/ui_kit.dart';
@@ -85,38 +83,26 @@ class MentionCandidatesPanel extends StatelessWidget {
         if (!session.open) return const SizedBox.shrink();
         final token = session.token;
         if (token == null) return const SizedBox.shrink();
-        final colors = GfTheme.colorsOf(context);
+        final radii = GfTheme.radiiOf(context);
         final candidates = session.candidates;
         final queryEmpty = token.query.trim().isEmpty;
 
         return TextFieldTapRegion(
           child: Padding(
-            padding: const EdgeInsets.only(bottom: GfSpace.sm),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(GfRadius.md),
-                ),
-                boxShadow: colors.elevation(GfElevation.mid),
+            padding: const EdgeInsets.only(bottom: 8),
+            child: GfGlassSurface.regular(
+              key: const ValueKey<String>('mention-candidates-glass'),
+              shape: GfGlassShape.superellipse,
+              borderRadius: BorderRadius.vertical(
+                top: Radius.circular(radii.field),
               ),
-              child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(GfRadius.md),
-                ),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                  child: Container(
-                    constraints: const BoxConstraints(maxHeight: 236),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceRaised.withValues(alpha: 0.94),
-                      border: Border(
-                        top: BorderSide(
-                          color: colors.separator,
-                          width: gfHairline(context),
-                        ),
-                      ),
-                    ),
-                  // ≈4.5 行封顶（52 * 4.5 + 上下留白），超出滚动。
+              elevation: true,
+              padding: EdgeInsets.zero,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 236),
+                // ≈4.5 行封顶（52 * 4.5 + 上下留白），超出滚动。
+                child: Material(
+                  type: MaterialType.transparency,
                   child: Semantics(
                     label: messages.listboxLabel,
                     child: candidates.isEmpty
@@ -140,7 +126,6 @@ class MentionCandidatesPanel extends StatelessWidget {
               ),
             ),
           ),
-        ),
         );
       },
     );
@@ -301,7 +286,7 @@ class _MentionCandidateRow extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: colors.surfaceTonal,
+                        color: colors.base200.withValues(alpha: 0.7),
                         borderRadius: BorderRadius.circular(GfRadius.full),
                       ),
                       child: GfText(

@@ -4684,6 +4684,95 @@ class AppLocalizationsJa extends AppLocalizations {
   String get commentTreeCollapseReplies => '折りたたむ';
 
   @override
+  String get settingsLiquidGlassLayoutTitle => 'Liquid Glass と大画面レイアウト';
+
+  @override
+  String get settingsGlassClarityTitle => 'ガラスの透明度';
+
+  @override
+  String get settingsGlassClarityClear => 'クリア';
+
+  @override
+  String get settingsGlassClarityBalanced => '標準';
+
+  @override
+  String get settingsGlassClarityFrosted => 'すりガラス';
+
+  @override
+  String get settingsGlassClarityOff => 'オフ';
+
+  @override
+  String get settingsGlassClarityClearDesc => '高い透明感とエッジ屈折で浮遊感を際立たせます。';
+
+  @override
+  String get settingsGlassClarityBalancedDesc =>
+      '推奨デフォルト。質感と高密度テキストの視認性を両立します。';
+
+  @override
+  String get settingsGlassClarityFrostedDesc => '屈折を抑えて拡散を強め、長文の閲覧と省電力に適します。';
+
+  @override
+  String get settingsGlassClarityOffDesc =>
+      'リアルタイムぼかしと屈折を無効にし、高コントラストの不透明表示にします。';
+
+  @override
+  String settingsGlassTierLabel(String tier) {
+    return '現在の光学ティア：$tier';
+  }
+
+  @override
+  String get settingsGlassTierADesc => 'Tier A · フル光学屈折';
+
+  @override
+  String get settingsGlassTierBDesc => 'Tier B · 高精細光学フロスト';
+
+  @override
+  String get settingsGlassTierCDesc => 'Tier C · 高コントラスト不透明';
+
+  @override
+  String settingsGlassSystemOverrideNotice(String reasons) {
+    return 'システム優先制御が有効です（$reasons）。アクセシビリティまたは温度・省電力設定に合わせて自動調整されています。';
+  }
+
+  @override
+  String get settingsGlassOverrideTransparency => '透明度を下げる';
+
+  @override
+  String get settingsGlassOverrideHighContrast => 'コントラストを上げる';
+
+  @override
+  String get settingsGlassOverrideLowPower => '低電力モード';
+
+  @override
+  String get settingsGlassOverrideThermal => '温度制御';
+
+  @override
+  String get settingsGlassOverrideAssistive => '支援ナビゲーション';
+
+  @override
+  String get settingsRailEdgeTitle => '折りたたみ画面のサイドレール位置';
+
+  @override
+  String get settingsRailEdgeAuto => '自動';
+
+  @override
+  String get settingsRailEdgeTrailing => '右側';
+
+  @override
+  String get settingsRailEdgeLeading => '左側';
+
+  @override
+  String get settingsRailEdgeDesc =>
+      '展開横画面で縦型サムレールを配置する端を選びます。「左側」は左手親指での操作に最適、「自動」は分割表示に合わせて自動反転します。';
+
+  @override
+  String get settingsGlassPreviewBadge => 'ライブプレビュー';
+
+  @override
+  String get settingsPasskeyBiometricHint =>
+      'システム確認が表示されたら、Touch ID（サイドボタン含む）、Face ID、またはデバイスのパスコードで認証してください。';
+
+  @override
   String get topicRepost => 'リポスト';
 
   @override

@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded by [0137](0137-five-posture-adaptive-duo-layout.md)
 Class: simplification
 
 ## Context and Problem Statement

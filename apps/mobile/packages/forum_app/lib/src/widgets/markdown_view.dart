@@ -214,14 +214,17 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
         builder: (viewerContext) => Scaffold(
           backgroundColor: const Color(0xFF000000),
           body: SafeArea(
-            child: GfImageViewer(
-              labels: AppLocalizations.of(viewerContext).imageViewerLabels,
-              images: urls,
-              initialIndex: index,
-              onSaveImage: (String url) => saveImageFromUrl(context, url),
-              saveImageLabel: AppLocalizations.of(context).imageSave,
-              onShareImage: (String url) => shareImageFromUrl(context, url),
-              shareImageLabel: AppLocalizations.of(context).topicShare,
+            child: GfGlassGroup(
+              isolated: true,
+              child: GfImageViewer(
+                labels: AppLocalizations.of(viewerContext).imageViewerLabels,
+                images: urls,
+                initialIndex: index,
+                onSaveImage: (String url) => saveImageFromUrl(context, url),
+                saveImageLabel: AppLocalizations.of(context).imageSave,
+                onShareImage: (String url) => shareImageFromUrl(context, url),
+                shareImageLabel: AppLocalizations.of(context).topicShare,
+              ),
             ),
           ),
         ),

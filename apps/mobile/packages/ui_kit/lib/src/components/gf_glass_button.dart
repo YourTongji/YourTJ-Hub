@@ -1,23 +1,28 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/gf_theme.dart';
+import '../twemoji/twemoji_text.dart';
 import 'gf_motion.dart';
+import 'gf_symbol.dart';
+import 'surfaces/gf_glass_surface.dart';
 import 'surfaces/gf_navigation_surface.dart';
 
-// How far a press swells the glass on each side, as on the dock.
-const double _pressSwell = 3;
+// How far a press swells the glass shell on each side (gel spring).
+const double _pressSwell = 3.0;
 
 /// A capsule of floating-layer glass that acts as a button: the compose
-/// action, its menu items and close button.
+/// action, its menu items, and close button.
 ///
-/// It shares the dock's material ([GfNavigationSurface]) and its touch
-/// language: a press swells the glass around a steady content that dips
-/// slightly, and a soft light gathers under the finger and follows it, as a
-/// lens catches light where it is touched. Without glass (high contrast,
-/// reduced motion, accessible navigation) the surface is opaque and a press
-/// tints it instead. Keyboard focus draws a ring outside the glass; Enter and
-/// Space activate it.
+/// Shares the dock's Liquid Glass material ([GfNavigationSurface] ->
+/// [GfGlassSurface]) and its tactile gel-spring physics: pressing swells the
+/// glass shell by +3dp around steady content that dips subtly, without
+/// scheduling any pointer-move repaints (fixing D-03). Without glass (high
+/// contrast, reduced motion, accessible navigation, `off`, or Tier C), the
+/// surface skips `BackdropFilter` entirely (fixing D-02).
 class GfGlassButton extends StatefulWidget {
   const GfGlassButton({
     super.key,
@@ -28,6 +33,7 @@ class GfGlassButton extends StatefulWidget {
     this.autofocus = false,
     this.padding = EdgeInsets.zero,
     this.minSize = const Size.square(56),
+    this.enableHaptics = true,
   });
 
   final VoidCallback? onPressed;
@@ -40,25 +46,30 @@ class GfGlassButton extends StatefulWidget {
   final EdgeInsetsGeometry padding;
   final Size minSize;
 
+  /// Triggers [HapticFeedback.selectionClick] upon activation when enabled.
+  final bool enableHaptics;
+
   @override
   State<GfGlassButton> createState() => _GfGlassButtonState();
 }
 
 class _GfGlassButtonState extends State<GfGlassButton>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _press = AnimationController.unbounded(
-    vsync: this,
-  );
-  final ValueNotifier<Offset?> _light = ValueNotifier<Offset?>(null);
+  late final AnimationController _press;
   bool _focused = false;
   int _pointers = 0;
 
   bool get _enabled => widget.onPressed != null;
 
   @override
+  void initState() {
+    super.initState();
+    _press = AnimationController.unbounded(vsync: this);
+  }
+
+  @override
   void dispose() {
     _press.dispose();
-    _light.dispose();
     super.dispose();
   }
 
@@ -80,28 +91,29 @@ class _GfGlassButtonState extends State<GfGlassButton>
             _press.velocity,
           ),
         )
-        // A spring stops within its tolerance; rest exactly on the target.
         .then((_) {
           if (mounted) _press.value = target;
         });
   }
 
-  void _down(PointerDownEvent event) {
+  void _down(PointerDownEvent _) {
     if (!_enabled) return;
     _pointers++;
-    _light.value = event.localPosition;
-    // The dock's press spring: quick and slightly lively in, calm out.
     _springTo(1, 520, 0.62);
-  }
-
-  void _move(PointerMoveEvent event) {
-    if (_pointers > 0) _light.value = event.localPosition;
   }
 
   void _up(PointerEvent _) {
     if (_pointers == 0) return;
     _pointers--;
-    if (_pointers == 0) _springTo(0, 300, 0.8);
+    if (_pointers == 0) _springTo(0, 300, 0.80);
+  }
+
+  void _activate() {
+    if (!_enabled) return;
+    if (widget.enableHaptics) {
+      HapticFeedback.selectionClick();
+    }
+    widget.onPressed?.call();
   }
 
   @override
@@ -132,7 +144,7 @@ class _GfGlassButtonState extends State<GfGlassButton>
         builder: (BuildContext context, Widget? child) {
           final double press = _press.value;
           // The swell only paints: layout and hit testing see the rest box.
-          final double swell = glass ? press * _pressSwell : 0;
+          final double swell = glass ? press * _pressSwell : 0.0;
           return Stack(
             alignment: Alignment.center,
             clipBehavior: Clip.none,
@@ -147,10 +159,7 @@ class _GfGlassButtonState extends State<GfGlassButton>
                     foregroundPainter: _GlassTouchPainter(
                       colors: colors,
                       prominent: prominent,
-                      glass: glass,
                       press: press.clamp(0.0, 1.0),
-                      light: _light,
-                      origin: Offset(swell, swell),
                       focused: _focused,
                     ),
                     child: GfNavigationSurface(tone: widget.tone),
@@ -169,12 +178,11 @@ class _GfGlassButtonState extends State<GfGlassButton>
     );
     button = Listener(
       onPointerDown: _down,
-      onPointerMove: _move,
       onPointerUp: _up,
       onPointerCancel: _up,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onPressed,
+        onTap: _enabled ? _activate : null,
         child: button,
       ),
     );
@@ -186,7 +194,7 @@ class _GfGlassButtonState extends State<GfGlassButton>
       actions: <Type, Action<Intent>>{
         ActivateIntent: CallbackAction<ActivateIntent>(
           onInvoke: (_) {
-            widget.onPressed?.call();
+            _activate();
             return null;
           },
         ),
@@ -197,35 +205,269 @@ class _GfGlassButtonState extends State<GfGlassButton>
     if (widget.tooltip != null) {
       button = Tooltip(message: widget.tooltip, child: button);
     }
-    // One button node carrying its tooltip, or a menu item's text.
     return MergeSemantics(child: button);
   }
 }
 
-/// The light under the finger, the opaque press tint and the focus ring.
+/// Pill-shaped Liquid Glass action button (`regular`, `tinted`, or `clear`)
+/// with gel press spring, [HapticFeedback.selectionClick], and orthogonal
+/// blur/motion accessibility fallbacks.
+class GfGlassPillButton extends StatefulWidget {
+  const GfGlassPillButton({
+    super.key,
+    required this.onPressed,
+    this.label,
+    this.symbol,
+    this.leading,
+    this.child,
+    this.variant = GfGlassVariant.regular,
+    this.clarity,
+    this.tier,
+    this.tooltip,
+    this.autofocus = false,
+    this.minHeight = GfControl.touch,
+    this.padding = const EdgeInsets.symmetric(
+      horizontal: GfSpace.lg,
+      vertical: GfSpace.sm,
+    ),
+    this.enableHaptics = true,
+  }) : assert(
+         label != null || child != null || symbol != null || leading != null,
+         'GfGlassPillButton requires at least a label, symbol, leading, or child.',
+       );
+
+  final VoidCallback? onPressed;
+  final String? label;
+  final String? symbol;
+  final Widget? leading;
+  final Widget? child;
+  final GfGlassVariant variant;
+  final GfGlassClarity? clarity;
+  final GfOpticalTier? tier;
+  final String? tooltip;
+  final bool autofocus;
+  final double minHeight;
+  final EdgeInsetsGeometry padding;
+  final bool enableHaptics;
+
+  @override
+  State<GfGlassPillButton> createState() => _GfGlassPillButtonState();
+}
+
+class _GfGlassPillButtonState extends State<GfGlassPillButton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _press;
+  bool _focused = false;
+  int _pointers = 0;
+
+  bool get _enabled => widget.onPressed != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _press = AnimationController.unbounded(vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _press.dispose();
+    super.dispose();
+  }
+
+  void _springTo(double target, double stiffness, double dampingRatio) {
+    if (!GfGlassSurface.usesFluidMotion(context)) {
+      _press.value = target;
+      return;
+    }
+    _press
+        .animateWith(
+          SpringSimulation(
+            SpringDescription.withDampingRatio(
+              mass: 1,
+              stiffness: stiffness,
+              ratio: dampingRatio,
+            ),
+            _press.value,
+            target,
+            _press.velocity,
+          ),
+        )
+        .then((_) {
+          if (mounted) _press.value = target;
+        });
+  }
+
+  void _down(PointerDownEvent _) {
+    if (!_enabled) return;
+    _pointers++;
+    _springTo(1, 520, 0.62);
+  }
+
+  void _up(PointerEvent _) {
+    if (_pointers == 0) return;
+    _pointers--;
+    if (_pointers == 0) _springTo(0, 300, 0.80);
+  }
+
+  void _activate() {
+    if (!_enabled) return;
+    if (widget.enableHaptics) {
+      HapticFeedback.selectionClick();
+    }
+    widget.onPressed?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final GfColors colors = GfTheme.colorsOf(context);
+    final GfGlassThemeExtension glassTheme = GfTheme.glassOf(context);
+    final GfTypography typography = GfTheme.typographyOf(context);
+    final bool fluid = GfGlassSurface.usesFluidMotion(context);
+    final bool optical = GfGlassSurface.usesOpticalBlur(
+      context,
+      clarity: widget.clarity,
+      tier: widget.tier,
+    );
+    final Color foreground = !_enabled
+        ? colors.textDisabled
+        : glassTheme.resolveForeground(widget.variant, colors);
+
+    final Widget innerBody =
+        widget.child ??
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: <Widget>[
+            if (widget.leading != null) ...<Widget>[
+              widget.leading!,
+              if (widget.label != null) const SizedBox(width: GfSpace.xs),
+            ] else if (widget.symbol != null) ...<Widget>[
+              GfSymbol(widget.symbol!, size: GfIconSize.md, color: foreground),
+              if (widget.label != null) const SizedBox(width: GfSpace.xs),
+            ],
+            if (widget.label != null)
+              GfText(
+                widget.label!,
+                style: typography.bodyStrong.copyWith(
+                  fontSize: 15,
+                  height: 20 / 15,
+                  color: foreground,
+                ),
+              ),
+          ],
+        );
+
+    final Widget content = IconTheme.merge(
+      data: IconThemeData(color: foreground, size: GfIconSize.md),
+      child: DefaultTextStyle.merge(
+        style: typography.bodyStrong.copyWith(
+          fontSize: 15,
+          height: 20 / 15,
+          color: foreground,
+        ),
+        child: Padding(padding: widget.padding, child: innerBody),
+      ),
+    );
+
+    final double minH = math.max(GfControl.touch, widget.minHeight);
+
+    Widget button = ConstrainedBox(
+      constraints: BoxConstraints(minWidth: minH, minHeight: minH),
+      child: AnimatedBuilder(
+        animation: _press,
+        builder: (BuildContext context, Widget? child) {
+          final double press = _press.value;
+          final double swell = (fluid && optical) ? press * _pressSwell : 0.0;
+          return Stack(
+            alignment: Alignment.center,
+            clipBehavior: Clip.none,
+            children: <Widget>[
+              Positioned.fill(
+                left: -swell,
+                top: -swell,
+                right: -swell,
+                bottom: -swell,
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    foregroundPainter: _GlassTouchPainter(
+                      colors: colors,
+                      prominent: widget.variant == GfGlassVariant.tinted,
+                      press: press.clamp(0.0, 1.0),
+                      focused: _focused,
+                    ),
+                    child: GfGlassSurface(
+                      variant: widget.variant,
+                      shape: GfGlassShape.capsule,
+                      clarity: widget.clarity,
+                      tier: widget.tier,
+                      elevation: widget.variant != GfGlassVariant.clear,
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+              ),
+              Transform.scale(
+                scale: fluid ? 1.0 - 0.03 * press : 1.0,
+                child: child,
+              ),
+            ],
+          );
+        },
+        child: Opacity(opacity: _enabled ? 1.0 : 0.6, child: content),
+      ),
+    );
+
+    button = Listener(
+      onPointerDown: _down,
+      onPointerUp: _up,
+      onPointerCancel: _up,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _enabled ? _activate : null,
+        child: button,
+      ),
+    );
+    button = FocusableActionDetector(
+      enabled: _enabled,
+      autofocus: widget.autofocus,
+      mouseCursor: _enabled ? SystemMouseCursors.click : MouseCursor.defer,
+      onShowFocusHighlight: (bool value) => setState(() => _focused = value),
+      actions: <Type, Action<Intent>>{
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            _activate();
+            return null;
+          },
+        ),
+      },
+      child: button,
+    );
+    button = Semantics(button: true, enabled: _enabled, child: button);
+    if (widget.tooltip != null) {
+      button = Tooltip(message: widget.tooltip, child: button);
+    }
+    return MergeSemantics(child: button);
+  }
+}
+
+/// Paints the press tint overlay and keyboard focus ring with zero dead
+/// pointer-move repaint listeners (fixing D-03).
 class _GlassTouchPainter extends CustomPainter {
-  _GlassTouchPainter({
+  const _GlassTouchPainter({
     required this.colors,
     required this.prominent,
-    required this.glass,
     required this.press,
-    required this.light,
-    required this.origin,
     required this.focused,
-  }) : super(repaint: light);
+  });
 
   final GfColors colors;
   final bool prominent;
-  final bool glass;
   final double press;
-  final ValueNotifier<Offset?> light;
-
-  /// Where the button's own origin sits inside the swollen glass.
-  final Offset origin;
   final bool focused;
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (!focused && press <= 0) return;
     final Rect bounds = Offset.zero & size;
     final RRect capsule = RRect.fromRectAndRadius(
       bounds,
@@ -240,22 +482,21 @@ class _GlassTouchPainter extends CustomPainter {
           ..color = colors.primary,
       );
     }
-    if (press <= 0) return;
-    canvas.drawRRect(
-      capsule,
-      Paint()
-        ..color = (prominent ? Colors.black : colors.baseContent).withValues(
-          alpha: (colors.isDark ? 0.12 : 0.08) * press,
-        ),
-    );
+    if (press > 0) {
+      canvas.drawRRect(
+        capsule,
+        Paint()
+          ..color = (prominent ? Colors.black : colors.baseContent).withValues(
+            alpha: (colors.isDark ? 0.12 : 0.08) * press,
+          ),
+      );
+    }
   }
 
   @override
   bool shouldRepaint(_GlassTouchPainter oldDelegate) =>
       oldDelegate.colors != colors ||
       oldDelegate.prominent != prominent ||
-      oldDelegate.glass != glass ||
       oldDelegate.press != press ||
-      oldDelegate.origin != origin ||
       oldDelegate.focused != focused;
 }

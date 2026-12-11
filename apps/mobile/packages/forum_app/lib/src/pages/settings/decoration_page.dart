@@ -7,6 +7,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../server_messages.dart';
 import '../../asset_url.dart';
+import '../../theme/glass_preferences_provider.dart';
 import '../../widgets/user_decoration.dart';
 
 class DecorationPage extends ConsumerStatefulWidget {
@@ -250,145 +251,265 @@ class _DecorationPageState extends ConsumerState<DecorationPage> {
     final previewing =
         state != null &&
         (_frame != state.avatarFrame || _nickname != state.nicknameStyle);
-    return Scaffold(
-      backgroundColor: colors.canvasGrouped,
-      appBar: GfAppBar(
-        title: GfText(l.decorationAppearance),
-        backgroundColor: colors.canvasGrouped,
-      ),
-      bottomNavigationBar: state == null
-          ? null
-          : SafeArea(
-              top: false,
-              minimum: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (error != null) ...[error, const SizedBox(height: 12)],
-                  GfButton(
-                    key: const Key('decoration-apply'),
-                    size: GfButtonSize.large,
-                    label: !_owned
-                        ? l.decorationPreviewOnly
-                        : _selected == _equipped
-                        ? l.decorationEquipped
-                        : l.decorationEquip,
-                    expanded: true,
-                    loading: _saving,
-                    onPressed: _saving || !_owned || _selected == _equipped
-                        ? null
-                        : _equip,
-                  ),
-                  const SizedBox(height: 8),
-                  GfText(
-                    !_owned ? l.decorationLockedHint : l.decorationGrant,
-                    textAlign: TextAlign.center,
-                    style: GfTheme.typographyOf(
-                      context,
-                    ).caption.copyWith(color: colors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-      body: SafeArea(
+    final scopeMetrics = FoldableLayoutScope.maybeOf(context);
+    final nativeWindow =
+        scopeMetrics?.nativeWindow ?? ref.watch(nativeWindowSnapshotProvider);
+    final GfOpticalEnvironment opticalEnv =
+        scopeMetrics?.opticalEnvironment ??
+        ref.watch(opticalEnvironmentProvider);
+    final railEdgeOverride = ref.watch(railEdgeOverrideProvider);
+    final userClarity = ref.watch(glassClarityProvider);
+
+    Widget buildApplyPanel({bool showSafeArea = true}) {
+      if (state == null) return const SizedBox.shrink();
+      final content = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (error != null) ...[error, const SizedBox(height: 12)],
+          GfButton(
+            key: const Key('decoration-apply'),
+            size: GfButtonSize.large,
+            label: !_owned
+                ? l.decorationPreviewOnly
+                : _selected == _equipped
+                ? l.decorationEquipped
+                : l.decorationEquip,
+            expanded: true,
+            loading: _saving,
+            onPressed: _saving || !_owned || _selected == _equipped
+                ? null
+                : _equip,
+          ),
+          const SizedBox(height: 8),
+          GfText(
+            !_owned ? l.decorationLockedHint : l.decorationGrant,
+            textAlign: TextAlign.center,
+            style: GfTheme.typographyOf(
+              context,
+            ).caption.copyWith(color: colors.textSecondary),
+          ),
+        ],
+      );
+      if (!showSafeArea) return content;
+      return SafeArea(
         top: false,
-        bottom: state == null,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              child: Row(
-                children: [
-                  _DecorationAvatar(
-                    avatarUrl: widget.avatarUrl,
-                    style: _style(_frame, 'avatarFrame'),
-                    size: 64,
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        GfDecoratedName(
-                          widget.name,
-                          key: const Key('decoration-preview-name'),
-                          colors: decorationColors(
-                            context,
-                            _style(_nickname, 'nicknameStyle'),
-                            background: colors.canvasGrouped,
+        minimum: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: content,
+      );
+    }
+
+    Widget buildKindSelector() => Semantics(
+      enabled: !_saving,
+      child: GfGlassSegmentedControl<String>(
+        segments: [
+          GfGlassSegment<String>(value: 'avatarFrame', label: l.decorationFrame),
+          GfGlassSegment<String>(
+            value: 'nicknameStyle',
+            label: l.decorationNickname,
+          ),
+        ],
+        selected: _kind,
+        onSelected: (kind) {
+          if (!_saving) {
+            setState(() {
+              _kind = kind;
+              _error = null;
+            });
+          }
+        },
+      ),
+    );
+
+    Widget buildCatalogSection() => GfListSection(
+      margin: EdgeInsets.zero,
+      children: [
+        _choice(null, l),
+        for (final style in state!.catalog.where(
+          (style) => style.kind == _kind && style.isEnabled,
+        ))
+          _choice(style, l),
+      ],
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final metrics = FoldableLayoutMetrics.fromContext(
+          context,
+          sizeOverride: constraints.biggest,
+          nativeWindow: nativeWindow,
+          opticalEnvironment: opticalEnv,
+          userRailEdgeOverride: railEdgeOverride,
+          userClarity: userClarity,
+        );
+        final bool useSplit = metrics.supportsSplitView && metrics.textScale <= 1.5;
+
+        return Scaffold(
+          backgroundColor: colors.canvasGrouped,
+          appBar: GfAppBar(
+            style: GfAppBarStyle.floatingGlass,
+            title: GfText(l.decorationAppearance),
+          ),
+          bottomNavigationBar: useSplit || state == null
+              ? null
+              : buildApplyPanel(),
+          body: SafeArea(
+            top: false,
+            bottom: state == null || useSplit,
+            child: useSplit
+                ? GfAdaptiveSplitView(
+                    key: const ValueKey('decoration-adaptive-split'),
+                    preset: GfSplitPreset.forum,
+                    masterFractionOverride: 0.38,
+                    metrics: metrics,
+                    masterBackgroundColor: colors.base100,
+                    detailBackgroundColor: colors.canvasGrouped,
+                    master: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          _DecorationAvatar(
+                            avatarUrl: widget.avatarUrl,
+                            style: _style(_frame, 'avatarFrame'),
+                            size: 72,
                           ),
-                          style: GfTheme.typographyOf(context).title3,
-                        ),
-                        if (widget.username.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          GfText(
-                            '@${widget.username}',
-                            style: GfTheme.typographyOf(
+                          const SizedBox(height: 16),
+                          GfDecoratedName(
+                            widget.name,
+                            key: const Key('decoration-preview-name'),
+                            colors: decorationColors(
                               context,
-                            ).caption.copyWith(color: colors.textSecondary),
+                              _style(_nickname, 'nicknameStyle'),
+                              background: colors.base100,
+                            ),
+                            style: GfTheme.typographyOf(context).title2,
                           ),
+                          if (widget.username.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            GfText(
+                              '@${widget.username}',
+                              style: GfTheme.typographyOf(
+                                context,
+                              ).caption.copyWith(color: colors.textSecondary),
+                            ),
+                          ],
+                          if (state != null) ...[
+                            const SizedBox(height: 6),
+                            GfText(
+                              previewing
+                                  ? l.decorationPreview
+                                  : l.decorationCurrent,
+                              style: GfTheme.typographyOf(context).caption
+                                  .copyWith(
+                                    color: previewing
+                                        ? colors.primary
+                                        : colors.textSecondary,
+                                  ),
+                            ),
+                          ],
+                          const SizedBox(height: 24),
+                          if (error != null && state == null) ...[
+                            error,
+                            const SizedBox(height: 8),
+                            GfButton(label: l.commonRetry, onPressed: _load),
+                          ] else
+                            buildApplyPanel(showSafeArea: false),
                         ],
+                      ),
+                    ),
+                    detail: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+                      children: [
+                        if (state == null && _error == null)
+                          const LinearProgressIndicator(),
                         if (state != null) ...[
-                          const SizedBox(height: 4),
-                          GfText(
-                            previewing ? l.decorationPreview : l.decorationCurrent,
-                            style: GfTheme.typographyOf(context).caption
-                                .copyWith(
-                                  color: previewing
-                                      ? colors.primary
-                                      : colors.textSecondary,
-                                ),
-                          ),
+                          buildKindSelector(),
+                          const SizedBox(height: 20),
+                          buildCatalogSection(),
                         ],
                       ],
                     ),
+                  )
+                : ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          children: [
+                            _DecorationAvatar(
+                              avatarUrl: widget.avatarUrl,
+                              style: _style(_frame, 'avatarFrame'),
+                              size: 64,
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  GfDecoratedName(
+                                    widget.name,
+                                    key: const Key('decoration-preview-name'),
+                                    colors: decorationColors(
+                                      context,
+                                      _style(_nickname, 'nicknameStyle'),
+                                      background: colors.canvasGrouped,
+                                    ),
+                                    style: GfTheme.typographyOf(context).title3,
+                                  ),
+                                  if (widget.username.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    GfText(
+                                      '@${widget.username}',
+                                      style: GfTheme.typographyOf(context)
+                                          .caption
+                                          .copyWith(
+                                            color: colors.textSecondary,
+                                          ),
+                                    ),
+                                  ],
+                                  if (state != null) ...[
+                                    const SizedBox(height: 4),
+                                    GfText(
+                                      previewing
+                                          ? l.decorationPreview
+                                          : l.decorationCurrent,
+                                      style: GfTheme.typographyOf(context)
+                                          .caption
+                                          .copyWith(
+                                            color: previewing
+                                                ? colors.primary
+                                                : colors.textSecondary,
+                                          ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      if (error != null && state == null) ...[
+                        error,
+                        GfButton(label: l.commonRetry, onPressed: _load),
+                        const SizedBox(height: 16),
+                      ],
+                      if (state == null && _error == null)
+                        const LinearProgressIndicator(),
+                      if (state != null) ...[
+                        buildKindSelector(),
+                        const SizedBox(height: 20),
+                        buildCatalogSection(),
+                      ],
+                    ],
                   ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (error != null && state == null) ...[
-              error,
-              GfButton(label: l.commonRetry, onPressed: _load),
-              const SizedBox(height: 16),
-            ],
-            if (state == null && _error == null)
-              const LinearProgressIndicator(),
-            if (state != null) ...[
-              Semantics(
-                enabled: !_saving,
-                child: GfSegmented<String>(
-                  segments: [
-                    (l.decorationFrame, 'avatarFrame'),
-                    (l.decorationNickname, 'nicknameStyle'),
-                  ],
-                  selected: _kind,
-                  onSelected: (kind) {
-                    if (!_saving) {
-                      setState(() {
-                        _kind = kind;
-                        _error = null;
-                      });
-                    }
-                  },
-                ),
-              ),
-              const SizedBox(height: 20),
-              GfListSection(
-                margin: EdgeInsets.zero,
-                children: [
-                  _choice(null, l),
-                  for (final style in state.catalog.where(
-                    (style) => style.kind == _kind && style.isEnabled,
-                  ))
-                    _choice(style, l),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

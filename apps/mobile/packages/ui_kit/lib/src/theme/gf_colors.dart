@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 /// `apps/gooseforum/resource/src/styles/tokens.css` (oklch converted to sRGB
 /// hex, fixed in `tokens.json`).
 @immutable
-class GfColors {
+class GfColors extends ThemeExtension<GfColors> {
   const GfColors({
     required this.base100,
     required this.base200,
@@ -187,4 +187,138 @@ class GfColors {
   /// Picks the palette for a [Brightness].
   static GfColors forBrightness(Brightness brightness) =>
       brightness == Brightness.dark ? dark : light;
+
+  @override
+  GfColors copyWith({
+    Color? base100,
+    Color? base200,
+    Color? base300,
+    Color? baseContent,
+    Color? iconMuted,
+    Color? line,
+    Color? primary,
+    Color? primaryContent,
+    Color? secondary,
+    Color? secondaryContent,
+    Color? accent,
+    Color? accentContent,
+    Color? neutral,
+    Color? neutralContent,
+    Color? info,
+    Color? infoContent,
+    Color? success,
+    Color? successContent,
+    Color? warning,
+    Color? warningContent,
+    Color? error,
+    Color? errorContent,
+  }) {
+    return GfColors(
+      base100: base100 ?? this.base100,
+      base200: base200 ?? this.base200,
+      base300: base300 ?? this.base300,
+      baseContent: baseContent ?? this.baseContent,
+      iconMuted: iconMuted ?? this.iconMuted,
+      line: line ?? this.line,
+      primary: primary ?? this.primary,
+      primaryContent: primaryContent ?? this.primaryContent,
+      secondary: secondary ?? this.secondary,
+      secondaryContent: secondaryContent ?? this.secondaryContent,
+      accent: accent ?? this.accent,
+      accentContent: accentContent ?? this.accentContent,
+      neutral: neutral ?? this.neutral,
+      neutralContent: neutralContent ?? this.neutralContent,
+      info: info ?? this.info,
+      infoContent: infoContent ?? this.infoContent,
+      success: success ?? this.success,
+      successContent: successContent ?? this.successContent,
+      warning: warning ?? this.warning,
+      warningContent: warningContent ?? this.warningContent,
+      error: error ?? this.error,
+      errorContent: errorContent ?? this.errorContent,
+    );
+  }
+
+  @override
+  GfColors lerp(ThemeExtension<GfColors>? other, double t) {
+    if (other is! GfColors) return this;
+    return GfColors(
+      base100: Color.lerp(base100, other.base100, t)!,
+      base200: Color.lerp(base200, other.base200, t)!,
+      base300: Color.lerp(base300, other.base300, t)!,
+      baseContent: Color.lerp(baseContent, other.baseContent, t)!,
+      iconMuted: Color.lerp(iconMuted, other.iconMuted, t)!,
+      line: Color.lerp(line, other.line, t)!,
+      primary: Color.lerp(primary, other.primary, t)!,
+      primaryContent: Color.lerp(primaryContent, other.primaryContent, t)!,
+      secondary: Color.lerp(secondary, other.secondary, t)!,
+      secondaryContent: Color.lerp(secondaryContent, other.secondaryContent, t)!,
+      accent: Color.lerp(accent, other.accent, t)!,
+      accentContent: Color.lerp(accentContent, other.accentContent, t)!,
+      neutral: Color.lerp(neutral, other.neutral, t)!,
+      neutralContent: Color.lerp(neutralContent, other.neutralContent, t)!,
+      info: Color.lerp(info, other.info, t)!,
+      infoContent: Color.lerp(infoContent, other.infoContent, t)!,
+      success: Color.lerp(success, other.success, t)!,
+      successContent: Color.lerp(successContent, other.successContent, t)!,
+      warning: Color.lerp(warning, other.warning, t)!,
+      warningContent: Color.lerp(warningContent, other.warningContent, t)!,
+      error: Color.lerp(error, other.error, t)!,
+      errorContent: Color.lerp(errorContent, other.errorContent, t)!,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        other is GfColors &&
+            other.base100 == base100 &&
+            other.base200 == base200 &&
+            other.base300 == base300 &&
+            other.baseContent == baseContent &&
+            other.iconMuted == iconMuted &&
+            other.line == line &&
+            other.primary == primary &&
+            other.primaryContent == primaryContent &&
+            other.secondary == secondary &&
+            other.secondaryContent == secondaryContent &&
+            other.accent == accent &&
+            other.accentContent == accentContent &&
+            other.neutral == neutral &&
+            other.neutralContent == neutralContent &&
+            other.info == info &&
+            other.infoContent == infoContent &&
+            other.success == success &&
+            other.successContent == successContent &&
+            other.warning == warning &&
+            other.warningContent == warningContent &&
+            other.error == error &&
+            other.errorContent == errorContent;
+  }
+
+  @override
+  int get hashCode => Object.hashAll(<Object?>[
+    base100,
+    base200,
+    base300,
+    baseContent,
+    iconMuted,
+    line,
+    primary,
+    primaryContent,
+    secondary,
+    secondaryContent,
+    accent,
+    accentContent,
+    neutral,
+    neutralContent,
+    info,
+    infoContent,
+    success,
+    successContent,
+    warning,
+    warningContent,
+    error,
+    errorContent,
+  ]);
 }

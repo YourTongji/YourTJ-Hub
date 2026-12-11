@@ -237,14 +237,14 @@ ScrollPosition _position(WidgetTester tester) => tester
     .position;
 
 void main() {
-  testWidgets('open Duo keeps one centered feed and one search entry', (
+  testWidgets('open Duo uses asymmetric forum split and one search entry', (
     tester,
   ) async {
     final pages = _Pages();
     final router = await _mount(tester, pages, size: const Size(951, 669));
     final feed = tester.getRect(find.byType(GfTopicList));
-    expect(feed.width, 720);
-    expect(feed.center.dx, 951 / 2);
+    expect(find.byType(GfAdaptiveSplitView), findsOneWidget);
+    expect(feed.width, closeTo(951 * 0.355, 8));
     expect(find.byKey(const ValueKey('home-discovery-panel')), findsNothing);
     expect(pages.calls, ['home:']);
     await tester.tap(find.byTooltip('搜索'));
@@ -305,7 +305,7 @@ void main() {
 
   for (final right in [true, false]) {
     testWidgets(
-      'wide Home absorbs the ${right ? 'right' : 'left'} safe area in its gutter',
+      'wide Home aligns feed and category rail with ${right ? 'right' : 'left'} Duo safe area',
       (tester) async {
         final padding = FakeViewPadding(
           left: right ? 0 : 82,
@@ -318,9 +318,12 @@ void main() {
         final toolbar = tester.getRect(
           find.byKey(const ValueKey('home-category-rail')),
         );
-        expect(feed.width, 720);
-        expect(feed.left, (951 - 720) / 2);
-        expect(feed.right, 951 - (951 - 720) / 2);
+        expect(find.byType(GfAdaptiveSplitView), findsOneWidget);
+        expect(
+          feed.width,
+          closeTo(right ? 951 * 0.355 : 951 * 0.355 - 82, 8),
+        );
+        if (!right) expect(feed.left, 82);
         expect(toolbar.left, feed.left);
         expect(toolbar.right, feed.right);
         expect(tester.takeException(), isNull);

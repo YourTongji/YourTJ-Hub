@@ -16,10 +16,12 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import '../../offline/drift_cache.dart';
 import '../../widgets/cache_snapshot_hint.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'package:core/core.dart';
 import 'package:ui_kit/ui_kit.dart';
@@ -55,10 +57,23 @@ import 'mention_session.dart';
 /// 话题详情页(web TopicPage.vue 的移动端形态):
 /// 话题信息 + 帖子流(分页)+ markdown 渲染 + 图片查看器 + 互动(点赞/收藏/关注/评论)。
 class TopicPage extends ConsumerStatefulWidget {
-  const TopicPage({super.key, required this.topicId, this.initialPostNo});
+  const TopicPage({
+    super.key,
+    required this.topicId,
+    this.initialPostNo,
+    this.embedded = false,
+    this.onBackOverride,
+    this.onExpandFullScreen,
+  });
 
   final int topicId;
   final int? initialPostNo;
+
+  /// True when rendered inside a Home or Category Master-Detail split pane.
+  /// Omits outer [ReadingPageWindow] and native side-pocket chrome.
+  final bool embedded;
+  final VoidCallback? onBackOverride;
+  final VoidCallback? onExpandFullScreen;
 
   @override
   ConsumerState<TopicPage> createState() => _TopicPageState();
@@ -1990,6 +2005,10 @@ class _TopicPageState extends ConsumerState<TopicPage>
       setState(() {});
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted || !_writingCurrent) return;
+        if (widget.onBackOverride != null) {
+          widget.onBackOverride!();
+          return;
+        }
         if (context.canPop()) {
           context.pop();
         } else {
@@ -2162,6 +2181,9 @@ class _TopicPageState extends ConsumerState<TopicPage>
       _scheduleSessionRecovery(sessionEpoch);
       return const Scaffold(body: GfTopicDetailSkeleton());
     }
+    if (widget.embedded) {
+      return _buildReadingWindow(false);
+    }
     final reserved = ref.watch(windowReservedRegionsProvider).valueOrNull;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -2297,6 +2319,138 @@ class _TopicPageState extends ConsumerState<TopicPage>
     ];
   }
 
+  Future<void> _showPostContextMenu(
+    BuildContext anchorContext,
+    PostPayload post,
+  ) async {
+    final bool removed = post.isAuthorDeleted || post.isModeratorRemoved;
+    final bool available = _topicAvailable && !removed && !post.isHidden;
+    final AppLocalizations l10n = AppLocalizations.of(context);
+    final String copyLabel = MaterialLocalizations.of(context).copyButtonLabel;
+    final List<GfContextMenuAction<String>> actions =
+        <GfContextMenuAction<String>>[
+          if (_canReply && available)
+            GfContextMenuAction<String>(
+              value: 'reply',
+              label: l10n.topicReply,
+              symbol: 'message-circle',
+            ),
+          if (_canReply && available && post.content.trim().isNotEmpty)
+            GfContextMenuAction<String>(
+              value: 'quote',
+              label: l10n.publishToolQuote,
+              symbol: 'quote',
+            ),
+          if (!removed && post.content.trim().isNotEmpty)
+            GfContextMenuAction<String>(
+              value: 'copy',
+              label: copyLabel,
+              symbol: 'copy',
+            ),
+          if (!_fromCache && available)
+            GfContextMenuAction<String>(
+              value: 'bookmark',
+              label: post.isBookmarked
+                  ? l10n.topicBookmarked
+                  : l10n.topicBookmark,
+              symbol: post.isBookmarked ? 'bookmark-filled' : 'bookmark',
+            ),
+          if (available)
+            GfContextMenuAction<String>(
+              value: 'share',
+              label: l10n.topicShare,
+              symbol: 'share-2',
+            ),
+          if (!_fromCache && available && !post.isOwnPost)
+            GfContextMenuAction<String>(
+              value: 'report',
+              label: l10n.topicReport,
+              symbol: 'flag',
+              destructive: true,
+            ),
+        ];
+    if (actions.isEmpty) return;
+    if (GfGlassSurface.usesFluidMotion(context)) {
+      unawaited(HapticFeedback.mediumImpact());
+    }
+    final String? chosen = await showGfContextMenu<String>(
+      context,
+      anchorContext: anchorContext,
+      layout: GfContextMenuLayout.grid,
+      actions: actions,
+    );
+    if (!mounted || chosen == null) return;
+    switch (chosen) {
+      case 'reply':
+        _openComposer(replyTo: post);
+      case 'quote':
+        final String snippet = post.content
+            .trim()
+            .split('\n')
+            .first
+            .trim();
+        final String trimmed = snippet.length > 120
+            ? '${snippet.substring(0, 120)}…'
+            : snippet;
+        _openComposer(replyTo: post);
+        if (trimmed.isNotEmpty) {
+          final String current = _replyController.text;
+          final String quoteLine = '> $trimmed\n\n';
+          if (!current.contains(quoteLine)) {
+            final String next = current.isEmpty
+                ? quoteLine
+                : '$current\n$quoteLine';
+            _replyController.value = TextEditingValue(
+              text: next,
+              selection: TextSelection.collapsed(offset: next.length),
+            );
+          }
+        }
+      case 'copy':
+        await Clipboard.setData(ClipboardData(text: post.content));
+        if (mounted) showGfToast(context, l10n.messageCopied);
+      case 'bookmark':
+        final int epoch = ref.read(offlineCacheEpochProvider);
+        try {
+          final bool next = !post.isBookmarked;
+          await ref
+              .read(postRepositoryProvider)
+              .bookmarkPost(postId: post.id, action: post.isBookmarked ? 2 : 1);
+          if (!mounted || epoch != ref.read(offlineCacheEpochProvider)) return;
+          _patchPost(post.copyWith(isBookmarked: next));
+        } catch (error) {
+          if (mounted && epoch == ref.read(offlineCacheEpochProvider)) {
+            showGfToast(context, resolveErrorMessage(l10n, error), error: true);
+          }
+        }
+      case 'share':
+        final Uri url = Uri.parse(ref.read(apiClientProvider).baseUrl).replace(
+          path: '/p/post/${post.topicId}/${post.postNo}',
+          query: null,
+          fragment: null,
+        );
+        final RenderBox? box = anchorContext.mounted
+            ? anchorContext.findRenderObject() as RenderBox?
+            : null;
+        try {
+          await SharePlus.instance.share(
+            ShareParams(
+              text: url.toString(),
+              sharePositionOrigin: box == null
+                  ? null
+                  : box.localToGlobal(Offset.zero) & box.size,
+            ),
+          );
+        } catch (error) {
+          if (mounted) {
+            showGfToast(context, resolveErrorMessage(l10n, error), error: true);
+          }
+        }
+      case 'report':
+        _reportPost(post);
+    }
+  }
+
   Widget _buildPage(
     BuildContext context,
     bool split,
@@ -2306,37 +2460,51 @@ class _TopicPageState extends ConsumerState<TopicPage>
     final GfColors colors = GfTheme.colorsOf(context);
     final AppLocalizations l10n = AppLocalizations.of(context);
     final CommentViewMode viewMode = ref.watch(commentViewModeProvider);
+    final bool keyboardCrunch = FoldableLayoutMetrics.of(
+      context,
+    ).isLandscapeKeyboardCrunch(context);
 
     // 无标题瞬间（标题为空串）不显示空标题，回退到通用的「话题」标签。
     final String topicTitle = _page.valueOrNull?.topic.title.trim() ?? '';
     final String appBarTitle = _showHeaderTitle && topicTitle.isNotEmpty
         ? topicTitle
         : l10n.topicTitle;
+    final bool showLeadingBack =
+        !sideActions && (!widget.embedded || widget.onBackOverride != null);
     final scaffold = Scaffold(
       // The reply accessory slot consumes the keyboard inset itself.
       resizeToAvoidBottomInset: false,
       appBar: GfAppBar(
+        style: GfAppBarStyle.floatingGlass,
         automaticallyImplyLeading: false,
-        leading: sideActions
-            ? null
-            : GfIconButton(
+        leading: showLeadingBack
+            ? GfGlassIconButton.regular(
                 symbol: 'chevron-left',
                 tooltip: l10n.commonBack,
                 size: 44,
                 onPressed: _goBack,
-              ),
+              )
+            : null,
         title: GfText(
           appBarTitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          if (widget.embedded && widget.onExpandFullScreen != null)
+            GfGlassIconButton.regular(
+              key: const ValueKey<String>('topic-expand-fullscreen'),
+              symbol: 'maximize',
+              tooltip: l10n.myCourseReviewOpen,
+              size: 40,
+              onPressed: widget.onExpandFullScreen,
+            ),
           if (!sideActions && _topicAvailable)
-            GfIconButton(
+            GfGlassIconButton.regular(
               key: const Key('topic-repost-action'),
               symbol: 'repeat-2',
               tooltip: _repostActionTitle(l10n),
-              size: 44,
+              size: 40,
               onPressed: _reposting ? null : _openRepostSheet,
             ),
           if (!_fromCache && _page.valueOrNull != null)
@@ -2384,13 +2552,18 @@ class _TopicPageState extends ConsumerState<TopicPage>
                     refreshing: _cacheRefreshing,
                     onRetry: () => _load(silent: true),
                   ),
-                _TopicHeader(
-                  titleKey: _titleKey,
-                  topic: props.topic,
+                Builder(
+                  builder: (headerContext) => _TopicHeader(
+                    titleKey: _titleKey,
+                    topic: props.topic,
                   repostCount: _repostCount,
-                  mainPost: mainPost,
-                  mainPostUnavailable: _mainPostUnavailable,
-                  isOwnTopic: props.permissions.isOwnTopic,
+                    mainPost: mainPost,
+                    mainPostUnavailable: _mainPostUnavailable,
+                    isOwnTopic: props.permissions.isOwnTopic,
+                    onLongPress: mainPost == null
+                        ? null
+                        : () => _showPostContextMenu(headerContext, mainPost),
+                  ),
                 ),
                 if (_topicAvailable)
                   AgentReplySetting(
@@ -2495,33 +2668,49 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                                     ),
                                               child: Column(
                                                 children: <Widget>[
-                                                  TreeRootCommentTile(
-                                                    thread: thread,
-                                                    topicTitle: topicTitle,
-                                                    topicAvailable:
-                                                        _topicAvailable,
-                                                    isOp: isTopicAuthorPost(
-                                                      thread.root,
-                                                      props.topic,
-                                                    ),
-                                                    hasChildren: thread
-                                                        .children
-                                                        .isNotEmpty,
-                                                    readOnly: _fromCache,
-                                                    onReply: _canReply
-                                                        ? () => _openComposer(
-                                                            replyTo:
+                                                  Builder(
+                                                    builder: (tileContext) =>
+                                                        TreeRootCommentTile(
+                                                          thread: thread,
+                                                          topicTitle:
+                                                              topicTitle,
+                                                          topicAvailable:
+                                                              _topicAvailable,
+                                                          isOp:
+                                                              isTopicAuthorPost(
                                                                 thread.root,
-                                                          )
-                                                        : null,
-                                                    onReport: () => _reportPost(
-                                                      thread.root,
-                                                    ),
-                                                    onPostPatched: _patchPost,
-                                                    onChanged: () => _load(
-                                                      silent: true,
-                                                      postNo: _currentFloor,
-                                                    ),
+                                                                props.topic,
+                                                              ),
+                                                          hasChildren: thread
+                                                              .children
+                                                              .isNotEmpty,
+                                                          readOnly: _fromCache,
+                                                          onReply: _canReply
+                                                              ? () =>
+                                                                    _openComposer(
+                                                                      replyTo:
+                                                                          thread
+                                                                              .root,
+                                                                    )
+                                                              : null,
+                                                          onReport: () =>
+                                                              _reportPost(
+                                                                thread.root,
+                                                              ),
+                                                          onPostPatched:
+                                                              _patchPost,
+                                                          onChanged: () =>
+                                                              _load(
+                                                                silent: true,
+                                                                postNo:
+                                                                    _currentFloor,
+                                                              ),
+                                                          onLongPress: () =>
+                                                              _showPostContextMenu(
+                                                                tileContext,
+                                                                thread.root,
+                                                              ),
+                                                        ),
                                                   ),
                                                   if (row.showDividerAfter)
                                                     GfDivider(
@@ -2541,28 +2730,46 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                                     ),
                                               child: Column(
                                                 children: <Widget>[
-                                                  TreeChildCommentTile(
-                                                    child: child,
-                                                    topicTitle: topicTitle,
-                                                    topicAvailable:
-                                                        _topicAvailable,
-                                                    isOp: isTopicAuthorPost(
-                                                      child.post,
-                                                      props.topic,
-                                                    ),
-                                                    readOnly: _fromCache,
-                                                    onReply: _canReply
-                                                        ? () => _openComposer(
-                                                            replyTo: child.post,
-                                                          )
-                                                        : null,
-                                                    onReport: () =>
-                                                        _reportPost(child.post),
-                                                    onPostPatched: _patchPost,
-                                                    onChanged: () => _load(
-                                                      silent: true,
-                                                      postNo: _currentFloor,
-                                                    ),
+                                                  Builder(
+                                                    builder: (tileContext) =>
+                                                        TreeChildCommentTile(
+                                                          child: child,
+                                                          topicTitle:
+                                                              topicTitle,
+                                                          topicAvailable:
+                                                              _topicAvailable,
+                                                          isOp:
+                                                              isTopicAuthorPost(
+                                                                child.post,
+                                                                props.topic,
+                                                              ),
+                                                          readOnly: _fromCache,
+                                                          onReply: _canReply
+                                                              ? () =>
+                                                                    _openComposer(
+                                                                      replyTo:
+                                                                          child
+                                                                              .post,
+                                                                    )
+                                                              : null,
+                                                          onReport: () =>
+                                                              _reportPost(
+                                                                child.post,
+                                                              ),
+                                                          onPostPatched:
+                                                              _patchPost,
+                                                          onChanged: () =>
+                                                              _load(
+                                                                silent: true,
+                                                                postNo:
+                                                                    _currentFloor,
+                                                              ),
+                                                          onLongPress: () =>
+                                                              _showPostContextMenu(
+                                                                tileContext,
+                                                                child.post,
+                                                              ),
+                                                        ),
                                                   ),
                                                   if (row.showDividerAfter)
                                                     GfDivider(
@@ -2618,30 +2825,40 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                               : ValueKey<int>(post.id),
                                           child: Column(
                                             children: <Widget>[
-                                              _PostCard(
-                                                post: post,
-                                                topicTitle: topicTitle,
-                                                topicAvailable: _topicAvailable,
-                                                readOnly: _fromCache,
-                                                showReplyQuote: _showReplyQuote(
-                                                  post,
-                                                  mainPost,
-                                                ),
-                                                quoteTarget:
-                                                    _replyTargets[post
-                                                        .replyToPostId],
-                                                onReply: _canReply
-                                                    ? () => _openComposer(
-                                                        replyTo: post,
-                                                      )
-                                                    : null,
-                                                onReport: () =>
-                                                    _reportPost(post),
-                                                onPostPatched: _patchPost,
-                                                onChanged: () => _load(
-                                                  silent: true,
-                                                  postNo: _currentFloor,
-                                                ),
+                                              Builder(
+                                                builder: (tileContext) =>
+                                                    _PostCard(
+                                                      post: post,
+                                                      topicTitle: topicTitle,
+                                                      topicAvailable:
+                                                          _topicAvailable,
+                                                      readOnly: _fromCache,
+                                                      showReplyQuote:
+                                                          _showReplyQuote(
+                                                            post,
+                                                            mainPost,
+                                                          ),
+                                                      quoteTarget:
+                                                          _replyTargets[post
+                                                              .replyToPostId],
+                                                      onReply: _canReply
+                                                          ? () => _openComposer(
+                                                              replyTo: post,
+                                                            )
+                                                          : null,
+                                                      onReport: () =>
+                                                          _reportPost(post),
+                                                      onPostPatched: _patchPost,
+                                                      onChanged: () => _load(
+                                                        silent: true,
+                                                        postNo: _currentFloor,
+                                                      ),
+                                                      onLongPress: () =>
+                                                          _showPostContextMenu(
+                                                            tileContext,
+                                                            post,
+                                                          ),
+                                                    ),
                                               ),
                                               if (index < replyPosts.length - 1)
                                                 GfDivider(
@@ -2788,8 +3005,9 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                             onPickSticker: _pickReplySticker,
                                             stickerOpen: _replyStickerOpen,
                                             compactEditor:
-                                                _replyStickerOpen &&
-                                                _replyEditorCompact,
+                                                (_replyStickerOpen &&
+                                                    _replyEditorCompact) ||
+                                                keyboardCrunch,
                                             stickerTooltip: _replyStickerOpen
                                                 ? StickerStrings(
                                                     context,
@@ -2865,7 +3083,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                                                       l10n.publishCaptchaExplanation,
                                                                       style:
                                                                           GfTheme.typographyOf(
-                                                                            context,
+                                                                        context,
                                                                           ).caption.copyWith(
                                                                             color: GfTheme.colorsOf(
                                                                               context,
@@ -2932,7 +3150,35 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                     ),
                                   )
                                 : sideActions
-                                ? const SizedBox.shrink()
+                                ? (_canReply
+                                      ? ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxWidth: 560,
+                                          ),
+                                          child: GfFloatingComposer(
+                                            key: const Key(
+                                              'topic-side-floating-composer',
+                                            ),
+                                            controller: _replyController,
+                                            hintText: l10n.topicReplyHint,
+                                            clearOnSend: false,
+                                            horizontalPadding: 0,
+                                            leadingSymbol: 'plus',
+                                            leadingTooltip: l10n.topicReply,
+                                            onLeadingAction: () =>
+                                                _openComposer(),
+                                            sendTooltip: l10n.commonSend,
+                                            onSend: (_) => _submitReply(),
+                                            onSecondaryTrailingAction: () =>
+                                                _openComposer(),
+                                            secondaryTrailingSymbol:
+                                                'comment-plus',
+                                            secondaryTrailingTooltip:
+                                                l10n.topicReply,
+                                            onChanged: (_) => _replyChanged(),
+                                          ),
+                                        )
+                                      : const SizedBox.shrink())
                                 : GfFloatingControls(
                                     joinLabel: l10n.topicJoinDiscussion,
                                     actions: _topicActions(
@@ -2976,7 +3222,12 @@ class _TopicPageState extends ConsumerState<TopicPage>
                     bottom: sideActions ? 12 : 76,
                     child: SafeArea(
                       top: false,
-                      child: GfFloatingSurface(
+                      child: GfGlassSurface.regular(
+                        shape: GfGlassShape.superellipse,
+                        borderRadius: const BorderRadius.all(
+                          Radius.circular(20),
+                        ),
+                        elevation: true,
                         padding: const EdgeInsets.all(8),
                         child: GfPostPositionRail(
                           current: _currentFloor,
@@ -3032,6 +3283,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
     );
     return PopScope(
       canPop:
+          widget.onBackOverride == null &&
           !_replyStickerOpen &&
           (_discardReplyOnLeave || (!_replyDirty && !_replying)),
       onPopInvokedWithResult: (didPop, _) {
@@ -3121,6 +3373,7 @@ class _TopicHeader extends StatelessWidget {
     required this.mainPost,
     required this.mainPostUnavailable,
     required this.isOwnTopic,
+    this.onLongPress,
   });
 
   final Key titleKey;
@@ -3129,6 +3382,7 @@ class _TopicHeader extends StatelessWidget {
   final PostPayload? mainPost;
   final bool mainPostUnavailable;
   final bool isOwnTopic;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -3142,9 +3396,12 @@ class _TopicHeader extends StatelessWidget {
     );
     final available = !topic.authorDeleted && !topic.moderatorRemoved;
 
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onLongPress: onLongPress,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           // 待审话题（issue #975）：只有作者与审核员能打开，说明谁能看到、何时公开。
@@ -3325,6 +3582,7 @@ class _TopicHeader extends StatelessWidget {
             ],
           ),
         ],
+      ),
       ),
     );
   }
@@ -3520,8 +3778,12 @@ class _CommentSortCapsule extends StatelessWidget {
             bottom: 5,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: colors.fill,
+                color: colors.fill.withValues(alpha: 0.78),
                 borderRadius: BorderRadius.circular(GfRadius.full),
+                border: Border.all(
+                  color: colors.separator.withValues(alpha: 0.55),
+                  width: gfPhysicalHairline(context),
+                ),
               ),
             ),
           ),
@@ -3592,6 +3854,7 @@ class _PostCard extends StatelessWidget {
     required this.onReport,
     required this.onPostPatched,
     required this.onChanged,
+    this.onLongPress,
   });
 
   final bool readOnly;
@@ -3608,15 +3871,19 @@ class _PostCard extends StatelessWidget {
   final VoidCallback onReport;
   final ValueChanged<PostPayload> onPostPatched;
   final Future<void> Function() onChanged;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final GfColors colors = GfTheme.colorsOf(context);
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      child: Column(
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onLongPress: onLongPress,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
@@ -3793,6 +4060,7 @@ class _PostCard extends StatelessWidget {
               ),
             ),
         ],
+      ),
       ),
     );
   }
