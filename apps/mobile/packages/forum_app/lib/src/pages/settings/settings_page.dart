@@ -1007,6 +1007,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
+  String _sectionSlug(_SettingsTab section) =>
+      section == _SettingsTab.privacy ? 'privacy-controls' : section.name;
+
   void _openSection(_SettingsTab section) {
     if (_hasDirectory) {
       setState(() => _tab = section);
@@ -1022,11 +1025,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       MaterialPageRoute(
         builder: (_) => ReadingPageWindow(
           maxContentWidth: 1120,
-          child: SettingsPage(
-            initialSection: section == _SettingsTab.privacy
-                ? 'privacy-controls'
-                : section.name,
-          ),
+          child: SettingsPage(initialSection: _sectionSlug(section)),
         ),
       ),
     );
@@ -1054,6 +1053,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final colors = GfTheme.colorsOf(context);
     final user = _user.valueOrNull;
     final inlineValue = !_hasDirectory && _layoutTextScale < 1.5;
+    final themeLabel = _themeModeLabel(l10n, ref.watch(themeModeProvider));
+    final fontScaleLabel = textSizeLabel(l10n, ref.watch(appFontScaleProvider));
     final commentViewLabel = switch (ref.watch(commentViewModeProvider)) {
       CommentViewMode.tree => l10n.commentViewTree,
       CommentViewMode.flat => l10n.commentViewFlat,
@@ -1144,7 +1145,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ],
         _settingsSection(
           context,
-          title: l10n.timetableDisplay,
+          title: l10n.settingsDisplay,
           dividerIndent: GfListSection.iconRowIndent,
           children: [
             _categoryRow(
@@ -1152,9 +1153,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               section: _SettingsTab.appearance,
               symbol: 'palette',
               title: _SettingsTab.appearance.label(l10n),
-              value: inlineValue
-                  ? _themeModeLabel(l10n, ref.watch(themeModeProvider))
-                  : null,
+              value: inlineValue ? themeLabel : null,
+              description: inlineValue ? null : themeLabel,
               onTap: () => _openSection(_SettingsTab.appearance),
             ),
             _categoryRow(
@@ -1162,9 +1162,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               section: _SettingsTab.textSize,
               symbol: 'type',
               title: _SettingsTab.textSize.label(l10n),
-              value: inlineValue
-                  ? textSizeLabel(l10n, ref.watch(appFontScaleProvider))
-                  : null,
+              value: inlineValue ? fontScaleLabel : null,
+              description: inlineValue ? null : fontScaleLabel,
               onTap: () => _openSection(_SettingsTab.textSize),
             ),
             _categoryRow(
@@ -1296,7 +1295,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           child: GfButton(
             label: l10n.authLoginTitle,
             onPressed: () => context.push(
-              authLoginLocation(returnTo: '/settings/${_tab!.name}'),
+              authLoginLocation(returnTo: '/settings/${_sectionSlug(_tab!)}'),
             ),
           ),
         );

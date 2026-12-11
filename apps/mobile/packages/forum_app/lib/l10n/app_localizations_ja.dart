@@ -4150,6 +4150,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get timetableDisplay => '表示';
 
   @override
+  String get settingsDisplay => '表示';
+
+  @override
   String get timetableAlwaysShowWeekend => '週末を常に表示';
 
   @override

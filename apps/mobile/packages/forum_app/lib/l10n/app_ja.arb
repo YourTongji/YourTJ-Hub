@@ -1453,6 +1453,7 @@
   "timetableDayFree": "予定はありません。空いているマスをタップするとブロックを追加できます。",
   "timetableGestureTip": "曜日をタップするとその日にフォーカスします。空いているマスをタップするとブロックを追加でき、長押ししてドラッグすると複数コマを選べます。",
   "timetableDisplay": "表示",
+  "settingsDisplay": "表示",
   "timetableAlwaysShowWeekend": "週末を常に表示",
   "timetableAlwaysShowWeekendHint": "オフのときは、予定のない週末を折りたたみます。",
   "timetableShowOtherWeeks": "他の週の授業を表示",

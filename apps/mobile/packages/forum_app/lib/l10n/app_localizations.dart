@@ -7740,6 +7740,12 @@ abstract class AppLocalizations {
   /// **'Display'**
   String get timetableDisplay;
 
+  /// No description provided for @settingsDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Display'**
+  String get settingsDisplay;
+
   /// No description provided for @timetableAlwaysShowWeekend.
   ///
   /// In en, this message translates to:

@@ -234,49 +234,53 @@ class _PasswordFieldRowState extends State<_PasswordFieldRow> {
           GfSpace.lg,
           GfSpace.sm,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            GfText(
-              widget.label,
-              style: typography.caption.copyWith(
-                fontWeight: FontWeight.w500,
-                color: _focus.hasFocus ? colors.primary : colors.textSecondary,
+        child: MergeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              GfText(
+                widget.label,
+                style: typography.caption.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: _focus.hasFocus
+                      ? colors.primary
+                      : colors.textSecondary,
+                ),
               ),
-            ),
-            TextFormField(
-              key: widget.fieldKey,
-              controller: widget.controller,
-              focusNode: _focus,
-              enabled: widget.enabled,
-              obscureText: true,
-              autocorrect: false,
-              enableSuggestions: false,
-              autofillHints: widget.autofillHints,
-              textInputAction: widget.textInputAction,
-              onFieldSubmitted: widget.onFieldSubmitted,
-              validator: widget.validator,
-              cursorColor: colors.primary,
-              style: typography.body.copyWith(
-                color: widget.enabled
-                    ? colors.textPrimary
-                    : colors.textDisabled,
+              TextFormField(
+                key: widget.fieldKey,
+                controller: widget.controller,
+                focusNode: _focus,
+                enabled: widget.enabled,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                autofillHints: widget.autofillHints,
+                textInputAction: widget.textInputAction,
+                onFieldSubmitted: widget.onFieldSubmitted,
+                validator: widget.validator,
+                cursorColor: colors.primary,
+                style: typography.body.copyWith(
+                  color: widget.enabled
+                      ? colors.textPrimary
+                      : colors.textDisabled,
+                ),
+                decoration: InputDecoration(
+                  filled: false,
+                  isDense: true,
+                  constraints: const BoxConstraints(),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  errorBorder: InputBorder.none,
+                  focusedErrorBorder: InputBorder.none,
+                  errorStyle: typography.caption.copyWith(color: colors.error),
+                ),
               ),
-              decoration: InputDecoration(
-                filled: false,
-                isDense: true,
-                constraints: const BoxConstraints(),
-                contentPadding: const EdgeInsets.symmetric(vertical: 4),
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                disabledBorder: InputBorder.none,
-                errorBorder: InputBorder.none,
-                focusedErrorBorder: InputBorder.none,
-                errorStyle: typography.caption.copyWith(color: colors.error),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
