@@ -80,8 +80,8 @@ importers:
         specifier: ^11.17.2
         version: 11.17.2
       node-forge:
-        specifier: ^1.4.3
-        version: 1.4.3
+        specifier: ^1.4.4
+        version: 1.4.4
       prosemirror-commands:
         specifier: ^1.7.1
         version: 1.7.2
@@ -1749,8 +1749,8 @@ packages:
     engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
     hasBin: true
 
-  node-forge@1.4.3:
-    resolution: {integrity: sha512-P6wzfh6t70avmV8FrVEAd/36sOPJQ+hkaJVX1Laap9J/77m7M0eyozDvc8SwnDf4P7MP94gwbAAo0rg3YVXT+g==}
+  node-forge@1.4.4:
+    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
     engines: {node: '>= 6.13.0'}
 
   nopt@6.0.0:
@@ -3948,7 +3948,7 @@ snapshots:
 
   nanoid@3.3.18: {}
 
-  node-forge@1.4.3: {}
+  node-forge@1.4.4: {}
 
   nopt@6.0.0:
     dependencies:

@@ -12,7 +12,6 @@ interface UnsavedDraftGuardOptions {
 export function useUnsavedDraftGuard(options: UnsavedDraftGuardOptions) {
   const router = useRouter()
   const leavePromptOpen = ref(false)
-  const forcedNavigation = ref(false)
   let removeRouteGuard: (() => void) | undefined
   type Approval = false | ((leaveDocument?: () => void) => boolean)
   let approvedDocumentUnload = false
@@ -31,16 +30,12 @@ export function useUnsavedDraftGuard(options: UnsavedDraftGuardOptions) {
     window.removeEventListener('beforeunload', handleBeforeUnload)
   })
 
-  function forceNextNavigation() {
-    forcedNavigation.value = true
-  }
-
   function handleBeforeUnload(event: BeforeUnloadEvent) {
     if (approvedDocumentUnload) {
       approvedDocumentUnload = false
       return
     }
-    if (forcedNavigation.value || !options.hasUnsavedChanges()) return
+    if (!options.hasUnsavedChanges()) return
     event.preventDefault()
     event.returnValue = ''
   }
@@ -63,7 +58,6 @@ export function useUnsavedDraftGuard(options: UnsavedDraftGuardOptions) {
   }
 
   function confirmRouteLeave() {
-    if (forcedNavigation.value) return (leaveDocument?: () => void) => { leaveDocument?.(); return true }
     if (!options.hasUnsavedChanges()) return allowCurrentSnapshot()
     if (!pendingLeave) {
       leavePromptOpen.value = true
@@ -106,7 +100,6 @@ export function useUnsavedDraftGuard(options: UnsavedDraftGuardOptions) {
 
   return {
     leavePromptOpen,
-    forceNextNavigation,
     closeLeavePrompt,
     discardAndLeave,
     saveDraftAndLeave,

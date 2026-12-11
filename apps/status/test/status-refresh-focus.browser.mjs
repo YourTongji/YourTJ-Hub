@@ -15,9 +15,9 @@ before(async () => {
 })
 after(async () => { await browser?.close(); await server?.close() })
 
-for (const source of ['manual', 'poll']) {
-  test(`status refresh keeps keyboard focus during a ${source} request and ignores repeated activation`, async () => {
-    const page = await browser.newPage({ viewport: { width: source === 'manual' ? 1280 : 320, height: 844 } })
+for (const [source, theme] of [['manual', 'gf-light'], ['manual', 'gf-dark'], ['poll', 'gf-light'], ['poll', 'gf-dark']]) {
+  test(`status refresh keeps keyboard focus during a ${source} request in ${theme} and ignores repeated activation`, async () => {
+    const page = await browser.newPage({ viewport: { width: source === 'manual' ? 1280 : 320, height: 844 }, reducedMotion: 'reduce' })
     const pending = Promise.withResolvers()
     let requests = 0
     try {
@@ -28,12 +28,15 @@ for (const source of ['manual', 'poll']) {
         response.result.traffic.fetchedAt = new Date().toISOString()
         await route.fulfill({ json: response })
       })
-      await page.goto(`${origin}/?lang=en`)
+      await page.goto(`${origin}/?lang=en&theme=${theme}`)
       const button = page.locator('.status-refresh')
       const busy = () => button.evaluate(el => el.disabled || el.getAttribute('aria-disabled') === 'true')
       await page.locator('.chart-bucket').first().waitFor()
       assert.equal(await busy(), false)
-      await button.focus()
+      for (let i = 0; i < 20 && !await button.evaluate(el => el === document.activeElement); i++) {
+        await page.keyboard.press('Tab')
+      }
+      assert.equal(await button.evaluate(el => el.matches(':focus-visible')), true)
       const request = page.waitForRequest('**/api/status?*')
       if (source === 'manual') await page.keyboard.press('Enter')
       else await page.clock.fastForward(60_000)
@@ -41,6 +44,7 @@ for (const source of ['manual', 'poll']) {
       assert.equal(await busy(), true)
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
       assert.equal(await button.evaluate(el => el === document.activeElement), true, 'loading must not blur the focused refresh button')
+      assert.equal(await button.evaluate(el => getComputedStyle(el).opacity), '1', 'loading must not dim the focus ring')
 
       await page.keyboard.press('Enter')
       await page.keyboard.press('Space')
