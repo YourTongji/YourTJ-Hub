@@ -54,7 +54,11 @@ Future<Uint8List> captureSchedulePng(
     context,
     RepaintBoundary(
       key: boundaryKey,
-      child: ScheduleTimeGrid(grid: grid, times: times),
+      child: ScheduleTimeGrid(
+        grid: grid,
+        times: times,
+        onTapCourse: (_) {},
+      ),
     ),
   );
   // A painted off-screen layer can be captured without covering the current
