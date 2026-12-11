@@ -232,8 +232,9 @@ class _PublishPageState extends ConsumerState<PublishPage>
       final owner = await ref.read(writingScopeProvider.future);
       if (!mounted || !_sessionCurrent) return;
       if (!owner.endsWith(':0')) _owner = owner;
+      if (widget.localDraftKey != null) await _restoreLocal();
     } catch (_) {
-      /* Network editor remains usable if identity storage fails. */
+      /* Network editor remains usable if local recovery fails. */
     }
     if (mounted && _sessionCurrent) await _loadEditorData();
   }
@@ -309,6 +310,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
             : _simple.text,
         contentType: _contentType,
         topicId: _currentTopicId,
+        quoteTopicId: _currentTopicId == 0 ? _quoteTopicId : null,
         categories: List.of(_categoryIds),
         images: List.of(_images),
         updatedAt: DateTime.now().millisecondsSinceEpoch,
@@ -371,6 +373,8 @@ class _PublishPageState extends ConsumerState<PublishPage>
     _draftKind ??= draft.kind;
     _contentType = draft.contentType;
     _currentTopicId = draft.topicId;
+    if (_currentTopicId == 0)
+      _quoteTopicId = draft.quoteTopicId ?? _quoteTopicId;
     _identity = draft.identity;
     _title.text = draft.title;
     _simple.text = draft.content;
@@ -622,10 +626,13 @@ class _PublishPageState extends ConsumerState<PublishPage>
       }
       setState(() {
         _currentTopicId = props.topicId > 0 ? props.topicId : _currentTopicId;
-        if (props.isEditing && (props.topic.quoteTopicId ?? 0) > 0) {
-          _quoteTopicId = props.topic.quoteTopicId;
-        }
-        _quotedTopic = props.quotedTopic;
+        if (props.isEditing) _quoteTopicId = props.topic.quoteTopicId;
+        final quoteId = _quoteTopicId;
+        _quotedTopic =
+            props.quotedTopic ??
+            (quoteId == null || quoteId <= 0
+                ? null
+                : QuotedTopicPayload(id: quoteId, unavailable: true));
         _categories
           ..clear()
           ..addAll(props.categories);
@@ -636,12 +643,18 @@ class _PublishPageState extends ConsumerState<PublishPage>
           _title.text = payloadTitle;
         }
       });
+      final loadedPath = _payloadPath;
       try {
         await _restoreLocal();
       } catch (_) {
         /* Show the server editor if local storage cannot be read. */
       }
-      if (mounted && _sessionCurrent) setState(() => _loading = false);
+      if (!mounted || !_sessionCurrent) return;
+      if (loadedPath != _payloadPath) {
+        await _loadEditorData();
+        return;
+      }
+      setState(() => _loading = false);
     } catch (error) {
       if (!mounted || !_sessionCurrent) return;
       try {
@@ -1224,6 +1237,20 @@ class _PublishPageState extends ConsumerState<PublishPage>
     // 瞬间允许无标题：留空即空标题提交，不从正文首行/图片占位提取（issue #895）。
     final String title = _title.text.trim();
     final AppLocalizations l10n = AppLocalizations.of(context);
+    if (_currentTopicId == 0 && _quotedTopic?.unavailable == true) {
+      if (topicStatus == 0) {
+        _markDirty();
+        await _saveLocal();
+      } else {
+        setState(() {
+          _mode = _ComposeMode.edit;
+          _error = l10n.topicQuoteUnavailable;
+          _writeFailure = null;
+          _message = '';
+        });
+      }
+      return;
+    }
     final String content = _submissionContent(l10n);
     final validationError = _writingValidationError(
       l10n,
@@ -1661,10 +1688,14 @@ class _PublishPageState extends ConsumerState<PublishPage>
                         ),
                         onRemove: _currentTopicId > 0
                             ? null
-                            : () => setState(() {
-                                _quoteTopicId = null;
-                                _quotedTopic = null;
-                              }),
+                            : () {
+                                setState(() {
+                                  _quoteTopicId = null;
+                                  _quotedTopic = null;
+                                  _error = '';
+                                });
+                                _markDirty();
+                              },
                         removeTooltip: l10n.topicQuoteRemove,
                       ),
                     ],

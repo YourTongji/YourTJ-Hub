@@ -426,9 +426,19 @@ func persistInteractions(conn *gorm.DB, notifications []*eventNotification.Entit
 			}
 		}
 		for _, n := range notifications {
-			if n != nil && allowed[n.Payload.ActorId][n.UserId] {
-				committed = append(committed, n)
+			if n == nil || !allowed[n.Payload.ActorId][n.UserId] {
+				continue
 			}
+			if n.EventType == eventNotification.EventTypeRepost {
+				exists, err := eventNotification.HasRepostByActorTx(tx, n.UserId, n.TopicID, n.Payload.ActorId)
+				if err != nil {
+					return err
+				}
+				if exists {
+					continue
+				}
+			}
+			committed = append(committed, n)
 		}
 		if err := redactAnonymousActors(tx, committed); err != nil {
 			return err

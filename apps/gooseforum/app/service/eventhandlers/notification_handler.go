@@ -384,6 +384,17 @@ func handleTopicReposted(ctx context.Context, event *TopicRepostedEvent) error {
 // topic becomes public. Deduplicates per (recipient, quoteTopicId) so unlisting
 // and republishing does not spam repeat notifications.
 func handleTopicQuotePublished(ctx context.Context, event *TopicPublishedEvent) error {
+	return notifyPublicQuote(ctx, event)
+}
+
+// TopicQuotePublishedEvent represents a saved quote becoming public through an edit.
+type TopicQuotePublishedEvent TopicPublishedEvent
+
+func handleEditedQuotePublished(ctx context.Context, event *TopicQuotePublishedEvent) error {
+	return notifyPublicQuote(ctx, (*TopicPublishedEvent)(event))
+}
+
+func notifyPublicQuote(ctx context.Context, event *TopicPublishedEvent) error {
 	if event == nil || event.Topic == nil || event.FirstPost == nil || event.Topic.QuoteTopicId == 0 {
 		return nil
 	}

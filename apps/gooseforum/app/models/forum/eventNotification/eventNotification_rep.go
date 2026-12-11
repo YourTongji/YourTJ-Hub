@@ -3,6 +3,7 @@ package eventNotification
 import (
 	"encoding/json"
 	"gorm.io/gorm"
+	"strconv"
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/queryopt"
@@ -211,6 +212,17 @@ func HasByUserTopicAndType(userID, topicID uint64, eventType string) (bool, erro
 		Limit(1).
 		Count(&count).Error
 	return count > 0, err
+}
+
+// HasRepostByActorTx deduplicates repeat toggles by the same actor. Call with
+// the interaction user locks held so concurrent deliveries see the same row.
+func HasRepostByActorTx(tx *gorm.DB, userID, topicID, actorID uint64) (bool, error) {
+	var ids []uint64
+	err := tx.Model(&Entity{}).
+		Where("user_id = ? AND topic_id = ? AND event_type = ?", userID, topicID, EventTypeRepost).
+		Where("private_actor_id = ? OR CAST(payload ->> 'actorId' AS TEXT) = ?", actorID, strconv.FormatUint(actorID, 10)).
+		Limit(1).Pluck("id", &ids).Error
+	return len(ids) > 0, err
 }
 
 func ValidCategory(category string) bool {

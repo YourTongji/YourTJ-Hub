@@ -146,6 +146,36 @@ func TestRepostToggleIdempotencyWikiRejectAndHiddenUndo(t *testing.T) {
 	}
 }
 
+func TestRepostCounterWriteFailureRollsBackState(t *testing.T) {
+	conn, router := setupRepostQuoteTest(t)
+	author := createHTTPContractUser(t, conn, contractTestID())
+	viewer := createHTTPContractUser(t, conn, contractTestID())
+	topicID := contractTestID()
+	createContractPublishedTopic(t, conn, topicID, topicID+1, author.Id)
+	if err := conn.Exec(fmt.Sprintf(`CREATE TEMP TRIGGER fail_repost_count
+		BEFORE UPDATE OF repost_count ON topics WHEN OLD.id = %d
+		BEGIN SELECT RAISE(ABORT, 'fixture: counter update failed'); END`, topicID)).Error; err != nil {
+		t.Fatalf("install counter error fixture: %v", err)
+	}
+	t.Cleanup(func() { conn.Exec("DROP TRIGGER IF EXISTS fail_repost_count") })
+
+	token := contractSessionToken(t, viewer)
+	body := fmt.Sprintf(`{"topicId":%d,"action":1}`, topicID)
+	if env := decodeContractEnvelope(t, serveJSON(router, "/api/forum/topics/repost", body, token)); env.Code == 0 {
+		t.Fatal("repost should fail when its counter cannot be written")
+	}
+	if state := topicUserAction.GetByTopicId(viewer.Id, topicID); state.RepostedAt != nil {
+		t.Fatal("failed counter write left a committed repost")
+	}
+	if err := conn.Exec("DROP TRIGGER fail_repost_count").Error; err != nil {
+		t.Fatalf("remove counter error fixture: %v", err)
+	}
+	res := decodeRepostResult(t, serveJSON(router, "/api/forum/topics/repost", body, token))
+	if !res.Reposted || res.RepostCount != 1 {
+		t.Fatalf("retry = %+v, want one active repost", res)
+	}
+}
+
 func TestQuotePublishValidationImmutabilityAndCounterSync(t *testing.T) {
 	conn, router := setupRepostQuoteTest(t)
 	author := createHTTPContractUser(t, conn, contractTestID())
@@ -487,6 +517,9 @@ func TestRepostAndQuoteNotificationAnonymousSafety(t *testing.T) {
 	}
 	if err := notificationservice.SendRepostNotification(targetAuthor.Id, anonTopicID, "Anon Topic", actor.Id); err != nil {
 		t.Fatalf("SendRepostNotification: %v", err)
+	}
+	if err := notificationservice.SendRepostNotification(targetAuthor.Id, anonTopicID, "Anon Topic", actor.Id); err != nil {
+		t.Fatalf("duplicate SendRepostNotification: %v", err)
 	}
 	var repostNotice eventNotification.Entity
 	if err := conn.Where("user_id = ? AND event_type = ?", targetAuthor.Id, eventNotification.EventTypeRepost).First(&repostNotice).Error; err != nil {

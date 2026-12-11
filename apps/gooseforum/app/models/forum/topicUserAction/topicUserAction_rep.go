@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/feed"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
 	"gorm.io/gorm"
 	"strconv"
 	"strings"
@@ -157,6 +158,13 @@ func SetState(ctx context.Context, userId, topicId uint64, field string, active 
 			kind = "bookmark"
 		case "reposted_at":
 			kind = "repost"
+			if active {
+				if err := topics.IncrementRepostTx(tx, topicId); err != nil {
+					return err
+				}
+			} else if err := topics.DecrementRepostTx(tx, topicId); err != nil {
+				return err
+			}
 		}
 		if err := feed.CreditTx(tx, userId, topicId, kind, active, time.Now()); err != nil {
 			return err

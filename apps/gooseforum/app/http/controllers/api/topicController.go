@@ -646,6 +646,11 @@ func writeTopicWithMaintenance(req component.BetterRequest[WriteTopicReq], agent
 		// 待审（pendingReview）内容未上线，跳过业务事件发布（通知/webhook/统计/积分），
 		// 由审核批准路径补发对应事件，避免敏感内容在审核前外泄。
 		if topic.Status == 1 && !pendingReview {
+			if topic.QuoteTopicId > 0 && !wasPublic {
+				eventbus.Publish(detachedRequestContext(req.GinContext), &eventhandlers.TopicQuotePublishedEvent{
+					Topic: &topic, FirstPost: &firstPost,
+				})
+			}
 			eventbus.Publish(detachedRequestContext(req.GinContext), &eventhandlers.TopicUpdatedEvent{Topic: &topic, FirstPost: &firstPost})
 			eventbus.Publish(detachedRequestContext(req.GinContext), &eventhandlers.PostUpdatedEvent{
 				TopicId: topic.Id, PostId: firstPost.Id, PostNo: firstPost.PostNo, UserId: req.UserId,
@@ -707,22 +712,41 @@ func UpdateTopicStatus(req component.BetterRequest[TopicStatusReq]) component.Re
 	if topic.Status == nextStatus {
 		return component.SuccessResponse(true)
 	}
-	topic.Status = nextStatus
 	if err := db.ConnectContext(betterRequestContext(req)).Transaction(func(tx *gorm.DB) error {
+		var first posts.Entity
 		if topic.FirstPostId > 0 {
-			if _, err := posts.GetUnscopedTx(tx, topic.FirstPostId); err != nil {
+			var err error
+			first, err = posts.GetUnscopedTx(tx, topic.FirstPostId)
+			if err != nil {
 				return err
 			}
 		}
-		if err := topics.UpdateStatusTx(tx, topic.Id, nextStatus); err != nil {
+		locked, err := topics.GetUnscopedTx(tx, topic.Id)
+		if err != nil {
 			return err
 		}
+		if locked.UserId != req.UserId || locked.VisibilityStatus != topics.VisibilityActive || locked.DeletedAt.Valid ||
+			(nextStatus == 1 && locked.ProcessStatus != topics.ProcessStatusNormal) {
+			return gorm.ErrRecordNotFound
+		}
+		if locked.Status == nextStatus {
+			return nil
+		}
+		wasPublic := locked.Status == 1 && locked.ProcessStatus == topics.ProcessStatusNormal &&
+			first.Id > 0 && first.ProcessStatus == posts.ProcessStatusNormal && !first.DeletedAt.Valid &&
+			first.VisibilityStatus == posts.VisibilityActive
+		if err := topics.UpdateStatusTx(tx, locked.Id, nextStatus); err != nil {
+			return err
+		}
+		topic = locked
+		topic.Status = nextStatus
 		if topic.QuoteTopicId > 0 {
-			if nextStatus == 1 {
+			if nextStatus == 1 && first.Id > 0 && first.ProcessStatus == posts.ProcessStatusNormal &&
+				!first.DeletedAt.Valid && first.VisibilityStatus == posts.VisibilityActive {
 				if err := topics.IncrementRepostTx(tx, topic.QuoteTopicId); err != nil {
 					return err
 				}
-			} else {
+			} else if wasPublic {
 				if err := topics.DecrementRepostTx(tx, topic.QuoteTopicId); err != nil {
 					return err
 				}
@@ -1457,33 +1481,20 @@ func RepostTopic(req component.BetterRequest[RepostTopicReq]) component.Response
 		return component.FailResponseCode(component.MessageTopicNotFound, nil)
 	}
 	targetReposted := req.Params.Action == 1
-	if (state.Id == 0 && !targetReposted) || (state.Id != 0 && (state.RepostedAt != nil) == targetReposted) {
-		return component.SuccessResponse(RepostTopicResult{
-			Reposted:    targetReposted,
-			RepostCount: topicEntity.RepostCount,
-		})
-	}
 	changed, err := topicUserAction.SetState(betterRequestContext(req), req.UserId, topicEntity.Id, "reposted_at", targetReposted)
 	if err != nil {
 		return component.FailResponseCode(component.MessageOperationFailed, nil)
 	}
 	if changed {
-		if targetReposted {
-			topics.IncrementRepost(topicEntity.Id)
-			hotdataserve.InvalidateTopicListCacheForCategories(topicEntity.CategoryIds...)
-			userservice.InvalidateUserPublicProfileCache(req.UserId)
-			if req.UserId != topicEntity.UserId {
-				eventbus.Publish(detachedRequestContext(req.GinContext), &eventhandlers.TopicRepostedEvent{
-					UserId:     topicEntity.UserId,
-					TopicId:    topicEntity.Id,
-					Title:      topicEntity.Title,
-					ReposterId: req.UserId,
-				})
-			}
-		} else {
-			topics.DecrementRepost(topicEntity.Id)
-			hotdataserve.InvalidateTopicListCacheForCategories(topicEntity.CategoryIds...)
-			userservice.InvalidateUserPublicProfileCache(req.UserId)
+		hotdataserve.InvalidateTopicListCacheForCategories(topicEntity.CategoryIds...)
+		userservice.InvalidateUserPublicProfileCache(req.UserId)
+		if targetReposted && req.UserId != topicEntity.UserId {
+			eventbus.Publish(detachedRequestContext(req.GinContext), &eventhandlers.TopicRepostedEvent{
+				UserId:     topicEntity.UserId,
+				TopicId:    topicEntity.Id,
+				Title:      topicEntity.Title,
+				ReposterId: req.UserId,
+			})
 		}
 	}
 	updated := topics.UnscopedGet(topicEntity.Id)

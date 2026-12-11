@@ -135,8 +135,14 @@ func TestSchemaMigratesOnPostgreSQL(t *testing.T) {
 	if !db.Migrator().HasIndex(&topics.Entity{}, "idx_topics_quote_topic") {
 		t.Error("topics.idx_topics_quote_topic index missing after postgres migration")
 	}
-	if !db.Migrator().HasColumn(&topicUserAction.Entity{}, "reposted_at") {
-		t.Error("topic_user_action.reposted_at column missing after postgres migration")
+	var repostedAtType string
+	if err := db.Raw(`SELECT data_type FROM information_schema.columns
+		WHERE table_schema = current_schema() AND table_name = 'topic_user_action'
+		AND column_name = 'reposted_at'`).Scan(&repostedAtType).Error; err != nil {
+		t.Fatalf("read repost timestamp column type: %v", err)
+	}
+	if repostedAtType != "timestamp with time zone" {
+		t.Errorf("topic_user_action.reposted_at type = %q, want timestamp with time zone", repostedAtType)
 	}
 	if !db.Migrator().HasIndex(&topicUserAction.Entity{}, "idx_tua_user_repost") {
 		t.Error("topic_user_action.idx_tua_user_repost index missing after postgres migration")
@@ -439,8 +445,14 @@ func TestSchemaUpgradeCreatesNewTablesOnPostgreSQL(t *testing.T) {
 	if !db.Migrator().HasIndex(&topics.Entity{}, "idx_topics_quote_topic") {
 		t.Error("topics.idx_topics_quote_topic index missing after upgrade migration")
 	}
-	if !db.Migrator().HasColumn(&topicUserAction.Entity{}, "reposted_at") {
-		t.Error("topic_user_action.reposted_at column missing after upgrade migration")
+	var repostedAtType string
+	if err := db.Raw(`SELECT data_type FROM information_schema.columns
+		WHERE table_schema = current_schema() AND table_name = 'topic_user_action'
+		AND column_name = 'reposted_at'`).Scan(&repostedAtType).Error; err != nil {
+		t.Fatalf("read repost timestamp column type: %v", err)
+	}
+	if repostedAtType != "timestamp with time zone" {
+		t.Errorf("topic_user_action.reposted_at type = %q, want timestamp with time zone", repostedAtType)
 	}
 	if !db.Migrator().HasIndex(&topicUserAction.Entity{}, "idx_tua_user_repost") {
 		t.Error("topic_user_action.idx_tua_user_repost index missing after upgrade migration")

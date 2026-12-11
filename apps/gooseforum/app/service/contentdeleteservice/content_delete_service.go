@@ -414,11 +414,10 @@ func RestoreContent(userID uint64, contentType ContentType, contentID uint64) er
 		if err := checkRestorable(topic.VisibilityStatus, topic.RetentionStatus, topic.DeletedAt.Time); err != nil {
 			return err
 		}
-		if err := topics.Restore(contentID); err != nil {
+		if err := restoreTopicWithQuoteCount(topic); err != nil {
 			return message.NewMessageError(message.MessageContentRestoreFailed, "恢复话题失败", message.MessageParams{"error": err.Error()})
 		}
-		if topic.QuoteTopicId > 0 && topic.Status == 1 && topic.ProcessStatus == topics.ProcessStatusNormal {
-			topics.IncrementRepost(topic.QuoteTopicId)
+		if topic.QuoteTopicId > 0 {
 			if quoted := topics.Get(topic.QuoteTopicId); quoted.Id > 0 {
 				hotdataserve.InvalidateTopicListCacheForCategories(quoted.CategoryIds...)
 			}
@@ -567,6 +566,28 @@ func deleteWikiPageSearchIndex(pageID uint64) {
 	}
 }
 
+func restoreTopicWithQuoteCount(topic topics.Entity) error {
+	return dbconnect.Connect().Transaction(func(tx *gorm.DB) error {
+		current, err := topics.GetUnscopedTx(tx, topic.Id)
+		if err != nil {
+			return err
+		}
+		if current.VisibilityStatus != topic.VisibilityStatus ||
+			current.RetentionStatus != topics.RetentionRecoverable ||
+			current.UserId != topic.UserId ||
+			!current.DeletedAt.Time.Equal(topic.DeletedAt.Time) {
+			return gorm.ErrRecordNotFound
+		}
+		if err := topics.RestoreTx(tx, topic.Id); err != nil {
+			return err
+		}
+		if current.Status == 1 && current.ProcessStatus == topics.ProcessStatusNormal {
+			return topics.IncrementRepostTx(tx, current.QuoteTopicId)
+		}
+		return nil
+	})
+}
+
 // RestoreTopicAsModerator 管理端恢复被治理删除的话题（PRD R7 / review MEDIUM-2）。
 // 仅可恢复 MODERATOR_REMOVED 的话题：作者不可自行恢复管理端删除，管理端是
 // 唯一的恢复通道。恢复级联删除的回复、重建搜索索引、恢复附件可见性并写审计。
@@ -578,11 +599,10 @@ func RestoreTopicAsModerator(moderatorID uint64, topicID uint64) error {
 	if topic.VisibilityStatus != topics.VisibilityModeratorRemoved || topic.RetentionStatus != topics.RetentionRecoverable {
 		return message.NewMessageError(message.MessageContentNotRecoverable, "该话题不可由管理端恢复", nil)
 	}
-	if err := topics.Restore(topicID); err != nil {
+	if err := restoreTopicWithQuoteCount(topic); err != nil {
 		return message.NewMessageError(message.MessageContentRestoreFailed, "恢复话题失败", message.MessageParams{"error": err.Error()})
 	}
-	if topic.QuoteTopicId > 0 && topic.Status == 1 && topic.ProcessStatus == topics.ProcessStatusNormal {
-		topics.IncrementRepost(topic.QuoteTopicId)
+	if topic.QuoteTopicId > 0 {
 		if quoted := topics.Get(topic.QuoteTopicId); quoted.Id > 0 {
 			hotdataserve.InvalidateTopicListCacheForCategories(quoted.CategoryIds...)
 		}

@@ -131,10 +131,21 @@ class GfFloatingControls extends StatelessWidget {
               ? _labelWidth(context, floorLabel, floorStyle) +
                     _floorPadding.horizontal
               : 0;
-          final double floorExtent = math.min(
-            naturalFloor,
-            math.max(0, constraints.maxWidth - reserved),
-          );
+          final double available = math.max(0, constraints.maxWidth - reserved);
+          final double replyLabelExtra = hasReply
+              ? _ReplyControl.extentWithLabel(context, joinLabel) -
+                    _ReplyControl.minExtent
+              : 0;
+          const double floorIconExtent = 36;
+          final bool useFloorIcon =
+              hasFloor &&
+              hasReply &&
+              naturalFloor > floorIconExtent &&
+              available < naturalFloor + replyLabelExtra &&
+              available >= floorIconExtent + replyLabelExtra;
+          final double floorExtent = useFloorIcon
+              ? floorIconExtent
+              : math.min(naturalFloor, available);
 
           return Row(
             mainAxisSize: MainAxisSize.min,
@@ -142,21 +153,36 @@ class GfFloatingControls extends StatelessWidget {
               if (hasFloor) ...<Widget>[
                 SizedBox(
                   width: floorExtent,
-                  child: InkWell(
-                    onTap: onFloorTap,
-                    borderRadius: BorderRadius.circular(GfRadius.full),
-                    child: Container(
-                      height: 36,
-                      padding: _floorPadding,
-                      alignment: Alignment.center,
-                      child: GfText(
-                        floorLabel,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: floorStyle,
-                      ),
-                    ),
-                  ),
+                  child: useFloorIcon
+                      ? Tooltip(
+                          message: floorLabel,
+                          child: InkWell(
+                            onTap: onFloorTap,
+                            borderRadius: BorderRadius.circular(GfRadius.full),
+                            child: Center(
+                              child: GfSymbol(
+                                'list',
+                                size: 16,
+                                color: colors.primary,
+                              ),
+                            ),
+                          ),
+                        )
+                      : InkWell(
+                          onTap: onFloorTap,
+                          borderRadius: BorderRadius.circular(GfRadius.full),
+                          child: Container(
+                            height: 36,
+                            padding: _floorPadding,
+                            alignment: Alignment.center,
+                            child: GfText(
+                              floorLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: floorStyle,
+                            ),
+                          ),
+                        ),
                 ),
                 GfDivider(inset: _dividerInset, color: colors.separator),
               ],
@@ -196,20 +222,23 @@ class _ReplyControl extends StatelessWidget {
   /// Width the reply control needs with its label shown.
   static const double _labelExtent = _symbolExtent + _labelGap + _hPadding * 2;
 
+  static const _labelStyle = TextStyle(
+    fontSize: 13.5,
+    fontWeight: FontWeight.w600,
+  );
+
+  static double extentWithLabel(BuildContext context, String label) =>
+      _labelWidth(context, label, _labelStyle) + _labelExtent;
+
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
     final Color iconColor = colors.textSecondary;
-    final TextStyle style = TextStyle(
-      fontSize: 13.5,
-      fontWeight: FontWeight.w600,
-      color: colors.textPrimary,
-    );
+    final TextStyle style = _labelStyle.copyWith(color: colors.textPrimary);
     return LayoutBuilder(
       builder: (context, constraints) {
         final showLabel =
-            _labelWidth(context, label, style) + _labelExtent <=
-            constraints.maxWidth;
+            extentWithLabel(context, label) <= constraints.maxWidth;
         return Tooltip(
           message: label,
           child: Semantics(

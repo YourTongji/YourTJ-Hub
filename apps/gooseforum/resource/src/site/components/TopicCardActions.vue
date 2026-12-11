@@ -27,10 +27,10 @@ const commentUrl = computed(() => {
 
 <template>
   <div class="text-xs text-base-content/55">
-    <div class="grid grid-cols-[repeat(4,minmax(0,1fr))_auto] items-center gap-0.5">
+    <div class="flex flex-wrap items-center gap-0.5">
       <a
         :href="commentUrl"
-        class="inline-flex h-8 items-center gap-1.5 justify-self-start rounded-md px-2 transition-colors hover:bg-base-200 hover:text-base-content"
+        class="inline-flex h-8 items-center gap-1.5 rounded-md px-2 transition-colors hover:bg-base-200 hover:text-base-content"
         :title="t('topic.reply')"
       >
         <MessageSquare class="h-4 w-4 shrink-0" />
@@ -48,7 +48,7 @@ const commentUrl = computed(() => {
       </div>
       <button
         type="button"
-        class="inline-flex h-8 items-center gap-1.5 justify-self-start rounded-md px-2 transition-colors hover:bg-base-200 hover:text-base-content disabled:cursor-default disabled:opacity-60"
+        class="inline-flex h-8 items-center gap-1.5 rounded-md px-2 transition-colors hover:bg-base-200 hover:text-base-content disabled:cursor-default disabled:opacity-60"
         :class="state.liked ? 'text-error' : ''"
         :disabled="state.actingLike"
         :aria-pressed="state.liked === true"
@@ -60,7 +60,7 @@ const commentUrl = computed(() => {
         <span class="tabular-nums">{{ formatNumber(state.likeCount) }}</span>
       </button>
       <span
-        class="inline-flex h-8 items-center gap-1.5 justify-self-start rounded-md px-2"
+        class="inline-flex h-8 items-center gap-1.5 rounded-md px-2"
         :title="t('topicList.columns.views')"
       >
         <Eye class="h-4 w-4 shrink-0" />
@@ -68,7 +68,7 @@ const commentUrl = computed(() => {
       </span>
       <button
         type="button"
-        class="inline-flex h-8 items-center gap-1.5 justify-self-end rounded-md px-2 transition-colors hover:bg-base-200 hover:text-base-content disabled:cursor-default disabled:opacity-60"
+        class="inline-flex h-8 items-center gap-1.5 ms-auto rounded-md px-2 transition-colors hover:bg-base-200 hover:text-base-content disabled:cursor-default disabled:opacity-60"
         :class="state.bookmarked ? 'text-primary' : ''"
         :disabled="state.actingBookmark"
         :aria-pressed="state.bookmarked === true"

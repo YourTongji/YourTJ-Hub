@@ -435,7 +435,11 @@ func upgradeTopicRepostQuoteSchema(db *gorm.DB) error {
 	}
 	if db.Migrator().HasTable(&topicUserAction.Entity{}) {
 		if !db.Migrator().HasColumn(&topicUserAction.Entity{}, "reposted_at") {
-			if err := db.Exec("ALTER TABLE topic_user_action ADD COLUMN reposted_at TIMESTAMP NULL").Error; err != nil {
+			columnType := "TIMESTAMP"
+			if db.Dialector.Name() == "postgres" {
+				columnType = "TIMESTAMPTZ"
+			}
+			if err := db.Exec("ALTER TABLE topic_user_action ADD COLUMN reposted_at " + columnType + " NULL").Error; err != nil {
 				return fmt.Errorf("add topic_user_action.reposted_at column: %w", err)
 			}
 			slog.Info("dbconnect topic_user_action.reposted_at column added")
