@@ -174,3 +174,83 @@ func TestFormatPkDate(t *testing.T) {
 		t.Errorf("formatPkDate = %v, want \"2026-03-02\"", got)
 	}
 }
+
+func TestListCalendarsCompletesMissingSemesterDates(t *testing.T) {
+	const officialName = "2026-2027学年第1学期"
+	for _, tc := range []struct {
+		name     string
+		id       uint64
+		term     string
+		dbStart  string
+		dbEnd    string
+		cfgStart string
+		cfgEnd   string
+		wantFrom string
+		wantTo   string
+	}{
+		{name: "verified existing 122 row", id: 122, term: officialName, wantFrom: "2026-09-14", wantTo: "2027-01-15"},
+		{name: "verified Chinese ordinal label", id: 122, term: "2026-2027学年第一学期", wantFrom: "2026-09-14", wantTo: "2027-01-15"},
+		{name: "verified label with outer whitespace", id: 122, term: "  " + officialName + "  ", wantFrom: "2026-09-14", wantTo: "2027-01-15"},
+		{name: "same calendar ID with unverified decoration", id: 122, term: officialName + "（其他）"},
+		{name: "verified label variant with different ID", id: 123, term: "2026-2027学年第一学期"},
+		{name: "persisted bounds take priority", id: 122, term: officialName,
+			dbStart: "2026-09-21", dbEnd: "2027-01-08", cfgStart: "2026-09-22", cfgEnd: "2027-01-09",
+			wantFrom: "2026-09-21", wantTo: "2027-01-08"},
+		{name: "exact configured dates precede published defaults", id: 122, term: officialName,
+			cfgStart: "2026-09-15", cfgEnd: "2027-01-16", wantFrom: "2026-09-15", wantTo: "2027-01-16"},
+		{name: "inverted configured range is ignored", id: 122, term: officialName,
+			cfgStart: "2027-01-14", cfgEnd: "2026-09-15", wantFrom: "2026-09-14", wantTo: "2027-01-15"},
+		{name: "partial row keeps the existing bound", id: 122, term: officialName,
+			dbStart: "2026-09-21", wantFrom: "2026-09-21", wantTo: "2027-01-15"},
+		{name: "do not add an end before an existing start", id: 122, term: officialName,
+			dbStart: "2027-01-16", wantFrom: "2027-01-16"},
+		{name: "do not add a start after an existing end", id: 122, term: officialName,
+			dbEnd: "2026-09-13", wantTo: "2026-09-13"},
+		{name: "same name with other calendar ID", id: 123, term: officialName},
+		{name: "same calendar ID with other name", id: 122, term: "2026-2027学年第2学期"},
+		{name: "unverified unconfigured term stays null", id: 121, term: "2025-2026学年第2学期"},
+		{name: "configuration fills earlier rows without a new sync", id: 121, term: "2025-2026学年第2学期",
+			cfgStart: "2026-03-02", wantFrom: "2026-03-02"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			migratePkTables(t)
+			withSemesterDates(t, map[string]semesterDateRange{
+				tc.term: {Start: parseSemesterDate(tc.cfgStart), End: parseSemesterDate(tc.cfgEnd)},
+			})
+			row := pk.CalendarEntity{
+				CalendarId: tc.id, CalendarIdI18n: tc.term,
+				StartDate: parseSemesterDate(tc.dbStart), EndDate: parseSemesterDate(tc.dbEnd),
+			}
+			conn := db.Connect()
+			if err := conn.Create(&row).Error; err != nil {
+				t.Fatalf("seed calendar: %v", err)
+			}
+			items, err := ListCalendars()
+			if err != nil || len(items) != 1 {
+				t.Fatalf("ListCalendars() = (%v, %v), want one row", items, err)
+			}
+			assertDate := func(label string, got *string, want string) {
+				t.Helper()
+				if want == "" {
+					if got != nil {
+						t.Errorf("%s = %q, want null", label, *got)
+					}
+					return
+				}
+				if got == nil {
+					t.Errorf("%s = null, want %q", label, want)
+				} else if *got != want {
+					t.Errorf("%s = %q, want %q", label, *got, want)
+				}
+			}
+			assertDate("startDate", items[0].StartDate, tc.wantFrom)
+			assertDate("endDate", items[0].EndDate, tc.wantTo)
+			var persisted pk.CalendarEntity
+			if err := conn.Where("calendar_id = ?", tc.id).First(&persisted).Error; err != nil {
+				t.Fatalf("read calendar: %v", err)
+			}
+			assertDate("stored start_date", formatPkDate(persisted.StartDate), tc.dbStart)
+			assertDate("stored end_date", formatPkDate(persisted.EndDate), tc.dbEnd)
+		})
+	}
+}

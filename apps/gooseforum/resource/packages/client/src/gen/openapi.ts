@@ -13845,12 +13845,12 @@ export interface components {
             calendarName: string;
             /**
              * Format: date
-             * @description 学期开始日期（YYYY-MM-DD）；未配置学期日期时为 null。
+             * @description 学期开始日期（YYYY-MM-DD）；无可靠学期日期时为 null。
              */
             startDate: string | null;
             /**
              * Format: date
-             * @description 学期结束日期（YYYY-MM-DD）；未配置学期日期时为 null。
+             * @description 学期结束日期（YYYY-MM-DD）；无可靠学期日期时为 null。
              */
             endDate: string | null;
         };

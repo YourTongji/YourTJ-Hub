@@ -9,7 +9,7 @@ library;
 
 import '../schedule/pk_models.dart';
 
-/// P1 GET /api/pk/calendars：学期条目（startDate/endDate 未配置时为 null）。
+/// P1 GET /api/pk/calendars：学期条目（无可靠日期时 startDate/endDate 为 null）。
 class PkCalendarItem {
   const PkCalendarItem({
     required this.calendarId,

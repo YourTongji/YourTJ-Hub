@@ -128,8 +128,8 @@ func cloneCalendars(items []CalendarItem) []CalendarItem {
 type CalendarItem struct {
 	CalendarId   uint64 `json:"calendarId"`
 	CalendarName string `json:"calendarName"`
-	// 学期起止日期（纯日期 "YYYY-MM-DD"，可空）：部署 config [pk.semester_dates] 维护、
-	// course-pk-sync 写入；未配置输出 null。排课器用于「当前周次」定位与日期条展示。
+	// 学期起止日期（纯日期 "YYYY-MM-DD"）；没有已存、配置或已核验的日期时为 null。
+	// 排课器用于「当前周次」定位与日期条展示。
 	StartDate *string `json:"startDate"`
 	EndDate   *string `json:"endDate"`
 }
@@ -151,12 +151,19 @@ func ListCalendars() ([]CalendarItem, error) {
 			return nil, err
 		}
 		items := make([]CalendarItem, 0, len(entities))
+		configuredDates := loadSemesterDates()
 		for _, e := range entities {
+			dates := semesterDateRange{Start: e.StartDate, End: e.EndDate}
+			dates.fillMissing(configuredDates[e.CalendarIdI18n])
+			if dates.Start == nil || dates.End == nil {
+				// ListCalendars only selects undergraduate rows.
+				dates.fillMissing(publishedUndergraduateSemesterDates(e.CalendarId, e.CalendarIdI18n))
+			}
 			items = append(items, CalendarItem{
 				CalendarId:   e.CalendarId,
 				CalendarName: e.CalendarIdI18n,
-				StartDate:    formatPkDate(e.StartDate),
-				EndDate:      formatPkDate(e.EndDate),
+				StartDate:    formatPkDate(dates.Start),
+				EndDate:      formatPkDate(dates.End),
 			})
 		}
 		return items, nil
