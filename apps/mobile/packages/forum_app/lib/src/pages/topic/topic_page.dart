@@ -3186,6 +3186,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
     );
     return PopScope(
       canPop:
+          widget.onBackOverride == null &&
           !_replyStickerOpen &&
           (_discardReplyOnLeave || (!_replyDirty && !_replying)),
       onPopInvokedWithResult: (didPop, _) {

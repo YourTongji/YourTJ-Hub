@@ -323,7 +323,25 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
 
   void _handleExportAction(ScheduleExportAction action) {
     if (action == ScheduleExportAction.png) {
-      unawaited(exportSchedulePng(context: context, boundary: _gridBoundary));
+      if (_gridBoundary == null) {
+        showGfToast(
+          context,
+          AppLocalizations.of(context).commonEmpty,
+          error: true,
+        );
+        return;
+      }
+      final state = _state;
+      unawaited(
+        exportSchedulePng(
+          context: context,
+          grid: state.grid,
+          times: sectionTimesFor(
+            maxRowsForCalendar(state.majorSelected.calendarId),
+            _sectionOverrides.isEmpty ? null : _sectionOverrides,
+          ),
+        ),
+      );
     } else {
       unawaited(
         exportScheduleCsv(context: context, plan: _notifier.activePlan),
@@ -660,7 +678,8 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
                               calendarLabel: _calendarName(
                                 state.majorSelected.calendarId,
                               ),
-                              onConfigure: () => _configureScope(inSplit: false),
+                              onConfigure: () =>
+                                  _configureScope(inSplit: false),
                             ),
                           ),
                         ],
@@ -674,9 +693,8 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
                             alignment: Alignment.bottomCenter,
                             child: ScheduleFloatingStatusBar(
                               conflictCount: state.stats.conflictCount,
-                              onTapConflicts: () => setState(
-                                () => _task = ScheduleTask.selected,
-                              ),
+                              onTapConflicts: () =>
+                                  setState(() => _task = ScheduleTask.selected),
                               onAddCustomEvent: _openCustomEventSheet,
                               onExportAction: _handleExportAction,
                             ),

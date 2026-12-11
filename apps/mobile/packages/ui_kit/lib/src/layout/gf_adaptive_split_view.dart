@@ -141,8 +141,9 @@ class GfSplitGeometry {
       );
     }
 
-    final double railCorridor =
-        reserveRailSpace && metrics.usesSideThumbRail ? metrics.railWidth : 0.0;
+    final double railCorridor = reserveRailSpace && metrics.usesSideThumbRail
+        ? metrics.railWidth
+        : 0.0;
     final double leadingRailPadding =
         metrics.railEdge == GfVerticalBarEdge.leading ? railCorridor : 0.0;
     final double trailingRailPadding =
@@ -150,7 +151,9 @@ class GfSplitGeometry {
 
     final double baseFraction =
         masterFractionOverride ??
-        (railCorridor > 0 ? preset.masterFraction : preset.masterShareOfContent);
+        (railCorridor > 0
+            ? preset.masterFraction
+            : preset.masterShareOfContent);
 
     final double minMasterBound = math.min(
       leadingRailPadding + preset.minMasterWidth,
@@ -251,16 +254,16 @@ class GfSplitGeometry {
 
   @override
   int get hashCode => Object.hash(
-        isSplit,
-        totalWidth,
-        masterWidth,
-        detailWidth,
-        dividerX,
-        hingeGapWidth,
-        leadingRailPadding,
-        trailingRailPadding,
-        alignedToHinge,
-      );
+    isSplit,
+    totalWidth,
+    masterWidth,
+    detailWidth,
+    dividerX,
+    hingeGapWidth,
+    leadingRailPadding,
+    trailingRailPadding,
+    alignedToHinge,
+  );
 }
 
 /// Inherited marker published inside each pane of a [GfAdaptiveSplitView] so
@@ -380,16 +383,6 @@ class GfAdaptiveSplitView extends StatelessWidget {
 
         final bool showingSingleDetail =
             !geometry.isSplit && showDetailOnSinglePane && detail != null;
-        if (showingSingleDetail) {
-          return GfAdaptiveSplitPaneScope(
-            isSplit: false,
-            role: GfSplitPaneRole.single,
-            railPadding: EdgeInsets.zero,
-            geometry: geometry,
-            child: ColoredBox(color: resolvedDetailBg, child: detail!),
-          );
-        }
-
         final Duration effectiveDuration =
             geometry.isSplit &&
                 animateTransitions &&
@@ -426,8 +419,10 @@ class GfAdaptiveSplitView extends StatelessWidget {
         final Widget resolvedDetailChild =
             detail ?? emptyDetail ?? const SizedBox.shrink();
         final Widget detailBody = GfAdaptiveSplitPaneScope(
-          isSplit: true,
-          role: GfSplitPaneRole.detail,
+          isSplit: geometry.isSplit,
+          role: geometry.isSplit
+              ? GfSplitPaneRole.detail
+              : GfSplitPaneRole.single,
           railPadding: detailRailPadding,
           geometry: geometry,
           child: Padding(
@@ -443,23 +438,34 @@ class GfAdaptiveSplitView extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                AnimatedContainer(
-                  key: masterPaneKey,
-                  duration: effectiveDuration,
-                  curve: const Cubic(0.22, 1.0, 0.36, 1.0),
-                  width: geometry.isSplit
-                      ? geometry.masterWidth
-                      : constraints.maxWidth,
-                  color: resolvedMasterBg,
-                  child: masterBody,
+                // Offstage keeps the directory controller and selection alive.
+                Offstage(
+                  offstage: showingSingleDetail,
+                  child: ExcludeFocus(
+                    excluding: showingSingleDetail,
+                    child: TickerMode(
+                      enabled: !showingSingleDetail,
+                      child: AnimatedContainer(
+                        key: masterPaneKey,
+                        duration: effectiveDuration,
+                        curve: const Cubic(0.22, 1.0, 0.36, 1.0),
+                        width: geometry.isSplit
+                            ? geometry.masterWidth
+                            : constraints.maxWidth,
+                        color: resolvedMasterBg,
+                        child: masterBody,
+                      ),
+                    ),
+                  ),
                 ),
                 if (geometry.isSplit && geometry.hingeGapWidth > 0)
                   SizedBox(
                     width: geometry.hingeGapWidth,
                     child: ColoredBox(color: resolvedDetailBg),
                   ),
-                if (geometry.isSplit)
+                if (geometry.isSplit || showingSingleDetail)
                   Expanded(
+                    key: const ValueKey('gf-split-detail-slot'),
                     child: ColoredBox(
                       key: detailPaneKey,
                       color: resolvedDetailBg,

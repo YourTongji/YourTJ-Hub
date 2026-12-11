@@ -165,6 +165,49 @@ void main() {
     });
 
     testWidgets(
+      'folding with a selected detail preserves the master scroll position',
+      (tester) async {
+        const listKey = Key('directory-list');
+        final controller = ScrollController();
+        addTearDown(controller.dispose);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(951, 669);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: gfThemeData(Brightness.light),
+            home: GfAdaptiveSplitView(
+              showDetailOnSinglePane: true,
+              master: ListView.builder(
+                key: listKey,
+                controller: controller,
+                itemExtent: 56,
+                itemCount: 100,
+                itemBuilder: (_, index) => Text('Conversation $index'),
+              ),
+              detail: const Text('Selected conversation'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        controller.jumpTo(450);
+        await tester.pumpAndSettle();
+        final position = controller.position;
+
+        tester.view.physicalSize = const Size(390, 844);
+        await tester.pumpAndSettle();
+        expect(find.byKey(listKey), findsNothing);
+        expect(find.text('Selected conversation'), findsOneWidget);
+        expect(controller.position, same(position));
+
+        tester.view.physicalSize = const Size(951, 669);
+        await tester.pumpAndSettle();
+        expect(find.byKey(listKey), findsOneWidget);
+        expect(controller.offset, 450);
+      },
+    );
+
+    testWidgets(
       'renders 3-zone split with tonal separation, 1-physical-px divider, and trailing rail',
       (tester) async {
         await forEachBrightness(tester, (tester, brightness) async {

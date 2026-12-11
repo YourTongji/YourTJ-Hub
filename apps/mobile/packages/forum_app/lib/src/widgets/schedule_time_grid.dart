@@ -7,6 +7,22 @@ import '../schedule/schedule_grid.dart';
 
 /// Shared planner/official timetable. Only callers own editing or persistence.
 class ScheduleTimeGrid extends StatefulWidget {
+  // A full export has room for the time axis and every weekday at the
+  // current text size, so the export never uses the horizontal viewport.
+  static double exportWidthOf(BuildContext context) =>
+      590 * _textScaleOf(context);
+
+  static double _textScaleOf(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    // Small text can scale more than titles under nonlinear accessibility scaling.
+    return [
+      9.5,
+      10.0,
+      11.0,
+      12.0,
+    ].map((size) => scaler.scale(size) / size).fold(1.0, math.max);
+  }
+
   const ScheduleTimeGrid({
     super.key,
     required this.grid,
@@ -74,14 +90,7 @@ class _ScheduleTimeGridState extends State<ScheduleTimeGrid> {
   Widget build(BuildContext context) {
     final colors = GfTheme.colorsOf(context);
     final l = AppLocalizations.of(context);
-    final scaler = MediaQuery.textScalerOf(context);
-    // Small text can scale more than titles under nonlinear accessibility scaling.
-    final scale = [
-      9.5,
-      10.0,
-      11.0,
-      12.0,
-    ].map((size) => scaler.scale(size) / size).fold(1.0, math.max);
+    final scale = ScheduleTimeGrid._textScaleOf(context);
     final minimumHeights = computeRowHeights(
       GridLayout(
         cellCourses: widget.grid.cellCourses,

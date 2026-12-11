@@ -10,31 +10,26 @@ import 'package:share_plus/share_plus.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../schedule/schedule_grid.dart';
 import '../../schedule/schedule_store.dart';
+import '../../widgets/schedule_time_grid.dart';
 
 /// Export actions offered in the PK schedule command bar & Duo side actions.
 enum ScheduleExportAction { png, csv }
 
-/// Exports the active timetable [RenderRepaintBoundary] as a 3× PNG image and
-/// shares it via the system share sheet.
+/// Exports all rows and weekdays using a separate, unscrolled grid.
 Future<void> exportSchedulePng({
   required BuildContext context,
-  required RenderRepaintBoundary? boundary,
+  required ScheduleGridData grid,
+  required List<SectionTime> times,
 }) async {
   final AppLocalizations l10n = AppLocalizations.of(context);
-  if (boundary == null) {
-    showGfToast(context, l10n.commonEmpty, error: true);
-    return;
-  }
   try {
-    final ui.Image image = await boundary.toImage(pixelRatio: 3);
-    final ByteData? bytes = await image.toByteData(
-      format: ui.ImageByteFormat.png,
-    );
-    if (bytes == null) throw StateError('PNG encode failed');
+    final Uint8List bytes = await captureSchedulePng(context, grid, times);
+    if (!context.mounted) return;
     final Directory dir = Directory.systemTemp;
     final File file = File('${dir.path}/yourtj-schedule.png');
-    await file.writeAsBytes(bytes.buffer.asUint8List());
+    await file.writeAsBytes(bytes);
     await SharePlus.instance.share(
       ShareParams(
         files: <XFile>[XFile(file.path, mimeType: 'image/png')],
@@ -44,6 +39,61 @@ Future<void> exportSchedulePng({
   } catch (e) {
     if (!context.mounted) return;
     showGfToast(context, '$e', error: true);
+  }
+}
+
+@visibleForTesting
+Future<Uint8List> captureSchedulePng(
+  BuildContext context,
+  ScheduleGridData grid,
+  List<SectionTime> times,
+) async {
+  final boundaryKey = GlobalKey();
+  final width = ScheduleTimeGrid.exportWidthOf(context);
+  final exportGrid = InheritedTheme.captureAll(
+    context,
+    RepaintBoundary(
+      key: boundaryKey,
+      child: ScheduleTimeGrid(grid: grid, times: times),
+    ),
+  );
+  // A painted off-screen layer can be captured without covering the current
+  // screen or imposing the height of the interactive scrolling viewport.
+  final entry = OverlayEntry(
+    builder: (_) => Positioned(
+      top: 0,
+      left: 0,
+      width: width,
+      child: IgnorePointer(
+        child: ExcludeSemantics(
+          child: Transform.translate(
+            offset: Offset(-width, 0),
+            child: exportGrid,
+          ),
+        ),
+      ),
+    ),
+  );
+  Overlay.of(context).insert(entry);
+  try {
+    await WidgetsBinding.instance.endOfFrame;
+    final boundary = boundaryKey.currentContext?.findRenderObject();
+    if (boundary is! RenderRepaintBoundary || !boundary.hasSize) {
+      throw StateError('Timetable export did not finish layout');
+    }
+    final ui.Image image = await boundary.toImage(pixelRatio: 3);
+    try {
+      final ByteData? bytes = await image.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
+      if (bytes == null) throw StateError('PNG encode failed');
+      return bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes);
+    } finally {
+      image.dispose();
+    }
+  } finally {
+    entry.remove();
+    entry.dispose();
   }
 }
 

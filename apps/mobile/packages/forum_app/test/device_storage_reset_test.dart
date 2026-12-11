@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 import 'package:forum_app/src/app_locale.dart';
 import 'package:forum_app/src/campus_widget/schedule_widget_bridge.dart';
@@ -23,6 +24,7 @@ import 'package:forum_app/src/storage/private_database.dart';
 import 'package:forum_app/src/storage/reset_journal.dart';
 import 'package:forum_app/src/storage/storage_providers.dart';
 import 'package:forum_app/src/storage/user_work_database.dart';
+import 'package:forum_app/src/theme/glass_preferences_provider.dart';
 import 'package:forum_app/src/theme_mode.dart';
 
 import 'temp_directory_helpers.dart';
@@ -282,7 +284,18 @@ void main() {
     'reset destroys local work and preferences and clears its durable intent',
     () async {
       final epoch = fixture.container.read(offlineCacheEpochProvider);
+      fixture.container
+          .read(glassClarityProvider.notifier)
+          .setClarity(GfGlassClarity.off);
+      fixture.container
+          .read(railEdgeOverrideProvider.notifier)
+          .setEdge(GfVerticalBarEdge.leading);
       await fixture.service.reset();
+      expect(
+        fixture.container.read(glassClarityProvider),
+        GfGlassClarity.balanced,
+      );
+      expect(fixture.container.read(railEdgeOverrideProvider), isNull);
       expect(await fixture.database.operation('reset'), isNull);
       expect(await ResetJournal().isPending(), isFalse);
       expect(await fixture.database.operation('clear'), isNull);

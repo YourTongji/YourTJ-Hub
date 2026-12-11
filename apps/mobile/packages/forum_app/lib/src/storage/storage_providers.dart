@@ -13,6 +13,7 @@ import '../offline/drift_cache.dart';
 import '../pages/campus/campus_memory_cache.dart';
 import '../providers.dart';
 import '../push/push_service.dart';
+import '../theme/glass_preferences_provider.dart';
 import '../theme_mode.dart';
 import '../navigation_style.dart';
 import '../site_theme.dart';
@@ -198,6 +199,8 @@ class _DeviceStorage implements DeviceStorage {
       await attempt(ref.read(appLocaleProvider.notifier).resetToDefault);
       await attempt(ref.read(siteThemeProvider.notifier).resetToDefault);
       await attempt(ref.read(navigationStyleProvider.notifier).resetToDefault);
+      await attempt(ref.read(glassClarityProvider.notifier).resetToDefault);
+      await attempt(ref.read(railEdgeOverrideProvider.notifier).resetToDefault);
       // Durable owner tombstones prevent legacy records from being reimported.
       await attempt(() async {
         final prefs = await SharedPreferences.getInstance();
@@ -217,6 +220,8 @@ class _DeviceStorage implements DeviceStorage {
       ref.invalidate(themeModeProvider);
       ref.invalidate(siteThemeProvider);
       ref.invalidate(navigationStyleProvider);
+      ref.invalidate(glassClarityProvider);
+      ref.invalidate(railEdgeOverrideProvider);
       await db.finishOperation('reset');
       await ref.read(resetJournalProvider).finish();
       ref.read(storageResetStateProvider.notifier).state = null;

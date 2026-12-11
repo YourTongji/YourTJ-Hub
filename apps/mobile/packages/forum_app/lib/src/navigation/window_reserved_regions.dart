@@ -1,29 +1,16 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:ui_kit/ui_kit.dart';
+
+import '../theme/glass_preferences_provider.dart';
 
 final windowReservedRegionsProvider = StreamProvider<WindowReservedRegions?>((
   ref,
-) async* {
-  if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) {
-    yield null;
-    return;
-  }
-  try {
-    await for (final message in const EventChannel(
-      'yourtj/window_reserved_regions',
-    ).receiveBroadcastStream()) {
-      yield WindowReservedRegions.fromMessage(message);
-    }
-    // Older SDKs close the channel without publishing any geometry.
-    yield null;
-  } on MissingPluginException {
-    // Older SDKs/OS versions retain the ordinary safe-area navigation.
-    yield null;
-  } on PlatformException {
-    yield null;
-  }
+) {
+  // Both layouts derive their geometry from the same native EventChannel.
+  final snapshot = ref.watch(nativeWindowSnapshotProvider);
+  return Stream.value(WindowReservedRegions.fromSnapshot(snapshot));
 });
 
 /// Geometry supplied by the current iOS Flutter view, in logical pixels.
@@ -42,43 +29,16 @@ class WindowReservedRegions {
   final EdgeInsets safeArea;
   final List<Rect> occlusions;
 
-  static WindowReservedRegions? fromMessage(Object? message) {
-    if (message is! Map) return null;
-    final width = message['width'];
-    final height = message['height'];
-    final safe = _numbers(message['safeArea']);
-    final regions = message['occlusions'];
-    if (width is! num ||
-        height is! num ||
-        !width.isFinite ||
-        !height.isFinite ||
-        width <= 0 ||
-        height <= 0 ||
-        safe == null ||
-        safe.any((value) => value < 0) ||
-        regions is! List) {
-      return null;
-    }
-    final frames = <Rect>[];
-    for (final value in regions) {
-      final rect = _numbers(value);
-      if (rect == null || rect[2] < 0 || rect[3] < 0) return null;
-      frames.add(Rect.fromLTWH(rect[0], rect[1], rect[2], rect[3]));
-    }
-    return WindowReservedRegions(
-      size: Size(width.toDouble(), height.toDouble()),
-      safeArea: EdgeInsets.fromLTRB(safe[0], safe[1], safe[2], safe[3]),
-      occlusions: List.unmodifiable(frames),
-    );
-  }
+  static WindowReservedRegions? fromMessage(Object? message) =>
+      fromSnapshot(GfNativeWindowSnapshot.fromMessage(message));
 
-  static List<double>? _numbers(Object? value) {
-    if (value is! List ||
-        value.length != 4 ||
-        value.any((item) => item is! num || !item.isFinite)) {
-      return null;
-    }
-    return value.map((item) => (item as num).toDouble()).toList();
+  static WindowReservedRegions? fromSnapshot(GfNativeWindowSnapshot? snapshot) {
+    if (snapshot == null) return null;
+    return WindowReservedRegions(
+      size: snapshot.size,
+      safeArea: snapshot.safeArea,
+      occlusions: snapshot.occlusionRects,
+    );
   }
 
   /// Uses a clear vertical interval in an existing side inset; content never
