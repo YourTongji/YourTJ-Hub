@@ -135,8 +135,11 @@ class _BadgeDisplayDialogState extends State<BadgeDisplayDialog> {
         if (!didPop) _close();
       },
       child: Scaffold(
+        backgroundColor: colors.canvasGrouped,
         appBar: GfAppBar(
           title: GfText(l.settingsBadge),
+          backgroundColor: colors.canvasGrouped,
+          showDivider: false,
           leading: IconButton(
             tooltip: l.commonBack,
             onPressed: _saving ? null : _close,
@@ -162,101 +165,115 @@ class _BadgeDisplayDialogState extends State<BadgeDisplayDialog> {
               constraints: const BoxConstraints(maxWidth: 640),
               child: ReorderableListView.builder(
                 buildDefaultDragHandles: false,
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                padding: const EdgeInsets.fromLTRB(
+                  GfSpace.gutter,
+                  GfSpace.md,
+                  GfSpace.gutter,
+                  GfSpace.xxxl,
+                ),
                 header: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (widget.onWear != null) ...[
-                      Semantics(
-                        expanded: _wearExpanded,
-                        child: GfSettingRow(
-                          key: const Key('badge-wear-section'),
-                          title: l.settingsBadgePick,
-                          description: worn?.name ?? l.settingsBadgeNone,
-                          leading: worn == null ? null : _preview(worn),
-                          trailing: GfSymbol(
-                            _wearExpanded ? 'chevron-up' : 'chevron-down',
-                          ),
-                          onTap: _saving
-                              ? null
-                              : () => setState(
-                                  () => _wearExpanded = !_wearExpanded,
-                                ),
-                        ),
-                      ),
-                      if (_wearExpanded)
-                        RadioGroup<String>(
-                          groupValue: _worn,
-                          onChanged: (value) {
-                            if (!_saving && value != null) {
-                              setState(() => _worn = value);
-                            }
-                          },
-                          child: Column(
-                            children: [
-                              GfRadioListTile<String>(
-                                value: '',
-                                title: GfText(l.settingsBadgeNone),
+                      GfListSection(
+                        margin: EdgeInsets.zero,
+                        children: [
+                          Semantics(
+                            expanded: _wearExpanded,
+                            child: GfSettingRow(
+                              key: const Key('badge-wear-section'),
+                              title: l.settingsBadgePick,
+                              description: worn?.name ?? l.settingsBadgeNone,
+                              leading: worn == null ? null : _preview(worn),
+                              trailing: GfSymbol(
+                                _wearExpanded ? 'chevron-up' : 'chevron-down',
+                                size: GfIconSize.sm,
+                                color: colors.textPlaceholder,
                               ),
-                              for (final badge in widget.wearableBadges)
-                                GfRadioListTile<String>(
-                                  value: badge.code,
-                                  title: Row(
-                                    children: [
-                                      _preview(badge),
-                                      const SizedBox(width: 10),
-                                      Expanded(child: GfText(badge.name)),
-                                    ],
+                              onTap: _saving
+                                  ? null
+                                  : () => setState(
+                                      () => _wearExpanded = !_wearExpanded,
+                                    ),
+                            ),
+                          ),
+                          if (_wearExpanded)
+                            RadioGroup<String>(
+                              groupValue: _worn,
+                              onChanged: (value) {
+                                if (!_saving && value != null) {
+                                  setState(() => _worn = value);
+                                }
+                              },
+                              child: Column(
+                                children: [
+                                  GfRadioListTile<String>(
+                                    value: '',
+                                    title: GfText(l.settingsBadgeNone),
                                   ),
-                                ),
-                            ],
+                                  for (final badge in widget.wearableBadges)
+                                    GfRadioListTile<String>(
+                                      value: badge.code,
+                                      title: Row(
+                                        children: [
+                                          _preview(badge),
+                                          const SizedBox(width: 10),
+                                          Expanded(child: GfText(badge.name)),
+                                        ],
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: GfSpace.section),
+                    ],
+                    GfListSection(
+                      margin: EdgeInsets.zero,
+                      footer: _displayExpanded
+                          ? '${l.badgeDisplayHint}\n${l.badgeDisplayReorder}'
+                          : null,
+                      children: [
+                        Semantics(
+                          expanded: _displayExpanded,
+                          child: GfSettingRow(
+                            key: const Key('badge-display-section'),
+                            title: l.badgeDisplayTitle,
+                            description: l.badgeDisplaySelectedCount(
+                              _codes.length,
+                            ),
+                            trailing: GfSymbol(
+                              _displayExpanded ? 'chevron-up' : 'chevron-down',
+                              size: GfIconSize.sm,
+                              color: colors.textPlaceholder,
+                            ),
+                            onTap: _saving
+                                ? null
+                                : () => setState(
+                                    () => _displayExpanded = !_displayExpanded,
+                                  ),
                           ),
                         ),
-                      const GfDivider(),
-                    ],
-                    Semantics(
-                      expanded: _displayExpanded,
-                      child: GfSettingRow(
-                        key: const Key('badge-display-section'),
-                        title: l.badgeDisplayTitle,
-                        description: l.badgeDisplaySelectedCount(_codes.length),
-                        trailing: GfSymbol(
-                          _displayExpanded ? 'chevron-up' : 'chevron-down',
-                        ),
-                        onTap: _saving
-                            ? null
-                            : () => setState(
-                                () => _displayExpanded = !_displayExpanded,
-                              ),
-                      ),
+                      ],
                     ),
-                    if (_displayExpanded) ...[
-                      GfText(
-                        l.badgeDisplayHint,
-                        style: GfTheme.typographyOf(
-                          context,
-                        ).caption.copyWith(color: colors.iconMuted),
-                      ),
-                      const SizedBox(height: 6),
-                      GfText(
-                        l.badgeDisplayReorder,
-                        style: GfTheme.typographyOf(
-                          context,
-                        ).caption.copyWith(color: colors.iconMuted),
-                      ),
-                      const SizedBox(height: 6),
-                    ],
+                    if (_displayExpanded) const SizedBox(height: GfSpace.md),
                     if (_wearAcknowledged && _error != null)
-                      GfText(l.settingsProfilePartialSave(l.settingsBadge)),
+                      Padding(
+                        padding: const EdgeInsets.only(top: GfSpace.md),
+                        child: GfText(
+                          l.settingsProfilePartialSave(l.settingsBadge),
+                          style: GfTheme.typographyOf(
+                            context,
+                          ).caption.copyWith(color: colors.textSecondary),
+                        ),
+                      ),
                     if (_error != null)
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        padding: const EdgeInsets.only(top: GfSpace.md),
                         child: Semantics(
                           liveRegion: true,
-                          child: GfText(
-                            _error!,
-                            style: TextStyle(color: colors.error),
-                          ),
+                          child: GfStatusMessage(message: _error!),
                         ),
                       ),
                   ],
@@ -280,9 +297,31 @@ class _BadgeDisplayDialogState extends State<BadgeDisplayDialog> {
                   });
                   return Material(
                     key: ValueKey('badge-row-${badge.code}'),
-                    color: colors.base100,
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 64),
+                    color: colors.surfaceGrouped,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(
+                        top: index == 0
+                            ? const Radius.circular(GfRadius.lg)
+                            : Radius.zero,
+                        bottom: index == ordered.length - 1
+                            ? const Radius.circular(GfRadius.lg)
+                            : Radius.zero,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: DecoratedBox(
+                      decoration: index > 0
+                          ? BoxDecoration(
+                              border: Border(
+                                top: BorderSide(
+                                  color: colors.separator,
+                                  width: gfHairline(context),
+                                ),
+                              ),
+                            )
+                          : const BoxDecoration(),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 64),
                       child: Row(
                         children: [
                           Expanded(
@@ -380,6 +419,7 @@ class _BadgeDisplayDialogState extends State<BadgeDisplayDialog> {
                           else
                             const SizedBox(width: 48),
                         ],
+                      ),
                       ),
                     ),
                   );

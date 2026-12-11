@@ -139,7 +139,6 @@ class _GfScrollToTopState extends State<GfScrollToTop> {
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
-    final GfShadows shadows = GfTheme.shadowsOf(context);
 
     return Stack(
       fit: StackFit.expand,
@@ -160,10 +159,13 @@ class _GfScrollToTopState extends State<GfScrollToTop> {
                 : DecoratedBox(
                     key: const ValueKey<String>('visible'),
                     decoration: BoxDecoration(
-                      color: colors.base100,
+                      color: colors.surfaceRaised,
                       shape: BoxShape.circle,
-                      border: Border.all(color: colors.line),
-                      boxShadow: shadows.floating,
+                      border: Border.all(
+                        color: colors.separator,
+                        width: gfHairline(context),
+                      ),
+                      boxShadow: colors.elevation(GfElevation.mid),
                     ),
                     child: IconButton(
                       onPressed: _scrollToTop,

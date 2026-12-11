@@ -447,7 +447,7 @@ void main() {
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
       expect(repo.passwords, [null, ' secret with spaces ']);
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(GfAlertDialog), findsNothing);
     },
   );
 
@@ -819,4 +819,49 @@ void main() {
       );
     });
   }
+
+  testWidgets('my-content AppBar opens recycle bin directly', (tester) async {
+    final repo = _Content(
+      GfApiClient(
+        dio: Dio(),
+        tokenStorage: MemoryTokenStorage(),
+        baseUrl: 'https://example.test',
+      ),
+    );
+    repo.pending.complete(
+      const UserContentPage(items: [], hasMore: false, nextCursorId: 0),
+    );
+    final router = GoRouter(
+      initialLocation: '/my-content',
+      routes: [
+        appRouter.configuration.routes.whereType<GoRoute>().singleWhere(
+          (route) => route.path == '/my-content',
+        ),
+        GoRoute(
+          path: '/recycle-bin',
+          builder: (_, _) => const Scaffold(body: Text('recycle-bin-route')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [contentRepositoryProvider.overrideWithValue(repo)],
+        child: MaterialApp.router(
+          routerConfig: router,
+          theme: gfThemeData(Brightness.light),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final shortcut = find.byKey(const ValueKey('content-recycle-bin-action'));
+    expect(shortcut, findsOneWidget);
+    await tester.tap(shortcut);
+    await tester.pumpAndSettle();
+    expect(find.text('recycle-bin-route'), findsOneWidget);
+  });
 }

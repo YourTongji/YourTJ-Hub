@@ -107,15 +107,11 @@ class _StickerImageState extends State<StickerImage> {
       try {
         await collection.save(stickerName: widget.name);
         if (mounted && collection.active) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: GfText(strings.saved)));
+          showGfToast(context, strings.saved);
         }
       } catch (error) {
         if (mounted && collection.active) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: GfText(strings.failure(error))));
+          showGfToast(context, strings.failure(error), error: true);
         }
       }
     }
@@ -193,7 +189,7 @@ class _StickerImageState extends State<StickerImage> {
                 child: GfSymbol(
                   'image-off',
                   size: widget.size < 22 ? widget.size : 22,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  color: GfTheme.colorsOf(context).iconMuted,
                 ),
               );
             },

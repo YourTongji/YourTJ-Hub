@@ -1802,6 +1802,7 @@
   "timetableDayFree": "这天没有安排。点空白格可以添加格子。",
   "timetableGestureTip": "点星期聚焦当天；点空白格添加格子，长按并拖动可一次选中多节。",
   "timetableDisplay": "显示",
+  "settingsDisplay": "显示",
   "timetableAlwaysShowWeekend": "始终显示周末",
   "timetableAlwaysShowWeekendHint": "关闭时，没有安排的周末会自动收起。",
   "timetableShowOtherWeeks": "显示非本周课程",

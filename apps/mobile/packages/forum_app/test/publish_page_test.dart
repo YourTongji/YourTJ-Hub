@@ -650,7 +650,7 @@ void main() {
 
       final dialogField = tester.widget<TextField>(
         find.descendant(
-          of: find.byType(AlertDialog),
+          of: find.byType(GfAlertDialog),
           matching: find.byType(TextField),
         ),
       );

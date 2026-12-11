@@ -92,43 +92,47 @@ class _PasskeySettingsPageState extends ConsumerState<PasskeySettingsPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (includeName) ...[
-                TextField(
+                GfInput(
                   controller: name,
                   maxLength: 80,
                   textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
                     labelText: l10n.settingsPasskeyName,
+                  textInputAction: TextInputAction.next,
                   ),
-                ),
-                const SizedBox(height: 8),
+                const SizedBox(height: GfSpace.md),
               ],
-              TextField(
+              GfInput(
                 controller: password,
                 obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
                 autofillHints: const [AutofillHints.password],
-                decoration: InputDecoration(
                   labelText: l10n.settingsPasskeyPassword,
-                ),
+                textInputAction: _totpEnabled
+                    ? TextInputAction.next
+                    : TextInputAction.done,
               ),
               if (_totpEnabled) ...[
-                const SizedBox(height: 8),
-                TextField(
+                const SizedBox(height: GfSpace.md),
+                GfInput(
                   controller: code,
                   keyboardType: TextInputType.number,
+                  autocorrect: false,
                   autofillHints: const [AutofillHints.oneTimeCode],
-                  decoration: InputDecoration(
                     labelText: l10n.settingsTotpCode,
-                  ),
+                  textInputAction: TextInputAction.done,
                 ),
               ],
             ],
           ),
           actions: [
-            TextButton(
+            GfButton(
+              label: l10n.commonCancel,
+              variant: GfButtonVariant.ghost,
               onPressed: () => Navigator.pop(context),
-              child: GfText(l10n.commonCancel),
             ),
-            FilledButton(
+            GfButton(
+              label: l10n.settingsTotpNext,
               onPressed: () {
                 if (password.text.isEmpty ||
                     (_totpEnabled && code.text.trim().isEmpty) ||
@@ -141,7 +145,6 @@ class _PasskeySettingsPageState extends ConsumerState<PasskeySettingsPage> {
                   name: name.text.trim(),
                 ));
               },
-              child: GfText(l10n.settingsTotpNext),
             ),
           ],
         ),

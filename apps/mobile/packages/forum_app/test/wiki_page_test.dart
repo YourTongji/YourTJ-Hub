@@ -565,7 +565,7 @@ void main() {
 
     router.push('/wiki/guide/content');
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, '搜索'));
+    await tester.tap(find.widgetWithText(GfButton, '搜索'));
     await tester.pumpAndSettle();
     expect(router.state.uri.toString(), '/search?scope=wiki');
   });

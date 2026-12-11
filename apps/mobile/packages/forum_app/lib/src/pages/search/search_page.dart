@@ -941,7 +941,7 @@ String _scopeSymbol(String scope) => switch (scope) {
   'users' => 'users-round',
   'categories' => 'folder',
   'courses' => 'book-open',
-  'wiki' => 'book-open',
+  'wiki' => 'file-text',
   _ => 'layout-grid',
 };
 
@@ -981,7 +981,7 @@ class _ElsewhereShortcuts extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: _ElsewhereTile(
-              symbol: 'book-open',
+              symbol: 'file-text',
               tone: colors.warning,
               label: l10n.searchWiki,
               onTap: onWiki,
@@ -1010,7 +1010,7 @@ class _ElsewhereTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
-    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    final bool dark = colors.isDark;
     final double tintAlpha = dark ? 0.14 : 0.08;
     // The glyph sits on the tile's own wash over surfaceTonal; keep it readable
     // against that blended surface, matching the category-mark rule.
@@ -1336,7 +1336,7 @@ class _Suggestions extends StatelessWidget {
           onTap: onCourses,
         ),
         _SuggestionRow(
-          symbol: 'book-open',
+          symbol: 'file-text',
           label: l10n.searchWikiFor(query),
           onTap: onWiki,
         ),

@@ -21,24 +21,29 @@ class GfActivityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      padding: const EdgeInsets.fromLTRB(
+        GfSpace.gutter,
+        GfSpace.sm + 2,
+        GfSpace.gutter,
+        0,
+      ),
       child: Material(
-        color: colors.base100,
+        color: colors.surfaceTonal,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(GfRadius.md),
-          side: BorderSide(color: colors.line),
+          borderRadius: BorderRadius.circular(GfRadius.lg),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(GfSpace.md + 2),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 GfIconTile(symbol, color: color, size: 34),
-                const SizedBox(width: 12),
+                const SizedBox(width: GfSpace.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -47,16 +52,16 @@ class GfActivityCard extends StatelessWidget {
                         title,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
-                        style: GfTheme.typographyOf(
-                          context,
-                        ).body.copyWith(fontWeight: FontWeight.w600),
+                        style: typography.bodyStrong.copyWith(
+                          color: colors.textPrimary,
+                        ),
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: GfSpace.xs + 1),
                       GfText(
                         time,
-                        style: GfTheme.typographyOf(
-                          context,
-                        ).caption.copyWith(color: colors.iconMuted),
+                        style: typography.caption.copyWith(
+                          color: colors.textSecondary,
+                        ),
                       ),
                     ],
                   ),

@@ -199,18 +199,14 @@ class _ContentPageState extends ConsumerState<ContentPage> {
   }
 
   Future<void> _view(UserContentItem item) async {
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: GfText(item.title),
-        content: SizedBox(
-          width: 600,
-          child: SingleChildScrollView(
-            child: GfMarkdownView(data: item.content, images: item.images),
-          ),
-        ),
+    await showGfAlertDialog<void>(
+      context,
+      barrierDismissible: true,
+      builder: (context) => GfAlertDialog(
+        title: item.title.isEmpty ? null : GfText(item.title),
+        content: GfMarkdownView(data: item.content, images: item.images),
         actions: [
-          TextButton(
+          GfDialogAction(
             onPressed: () => Navigator.pop(context),
             child: GfText(AppLocalizations.of(context).commonCancel),
           ),
@@ -360,9 +356,20 @@ class _ContentPageState extends ConsumerState<ContentPage> {
         _error = null;
       });
     });
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     return Scaffold(
       appBar: GfAppBar(
         title: GfText(widget.deleted ? l10n.profileTrash : l10n.profileContent),
+        actions: [
+          if (!widget.deleted)
+            GfIconButton(
+              key: const ValueKey('content-recycle-bin-action'),
+              symbol: 'trash-2',
+              tooltip: l10n.profileTrash,
+              onPressed: () => context.push('/recycle-bin'),
+            ),
+        ],
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {
@@ -377,25 +384,70 @@ class _ContentPageState extends ConsumerState<ContentPage> {
                 child: SizedBox(
                   width: 280,
                   child: Material(
-                    color: GfTheme.colorsOf(context).base200,
+                    color: colors.canvasGrouped,
                     child: SingleChildScrollView(
                       key: const Key('content-type-sidebar'),
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(GfSpace.gutter),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           for (final entry in [
-                            (l10n.profileTopics, 'topic'),
-                            (l10n.profileReplies, 'post'),
-                          ])
-                            ListTile(
-                              title: GfText(entry.$1),
-                              selected: _type == entry.$2,
-                              onTap: _busy ? null : () => _selectType(entry.$2),
+                            (l10n.profileTopics, 'topic', 'file-text'),
+                            (l10n.profileReplies, 'post', 'message-circle'),
+                          ]) ...[
+                            Material(
+                              color: _type == entry.$2
+                                  ? colors.primarySoft
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(GfRadius.md),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: _busy
+                                    ? null
+                                    : () => _selectType(entry.$2),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: GfSpace.md + 2,
+                                    vertical: GfSpace.md,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      GfSymbol(
+                                        entry.$3,
+                                        size: GfIconSize.md,
+                                        color: _type == entry.$2
+                                            ? colors.primary
+                                            : colors.iconMuted,
+                                      ),
+                                      const SizedBox(width: GfSpace.md),
+                                      Expanded(
+                                        child: GfText(
+                                          entry.$1,
+                                          style: typography.bodyStrong.copyWith(
+                                            color: _type == entry.$2
+                                                ? colors.primary
+                                                : colors.textPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
+                            const SizedBox(height: GfSpace.xs),
+                          ],
                         ],
                       ),
                     ),
                   ),
+                ),
+              ),
+              Offstage(
+                offstage: !wide,
+                child: SizedBox(
+                  width: gfHairline(context),
+                  child: ColoredBox(color: colors.separator),
                 ),
               ),
               Expanded(
@@ -404,46 +456,110 @@ class _ContentPageState extends ConsumerState<ContentPage> {
                     Offstage(
                       offstage: wide,
                       child: Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(
+                          GfSpace.gutter,
+                          GfSpace.md,
+                          GfSpace.gutter,
+                          GfSpace.sm,
+                        ),
                         child: _typeSelector(l10n),
                       ),
                     ),
                     if (widget.deleted)
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: GfText(
-                          l10n.contentTrashHint,
-                          style: GfTheme.typographyOf(context).caption,
+                        padding: const EdgeInsets.fromLTRB(
+                          GfSpace.gutter,
+                          GfSpace.xs,
+                          GfSpace.gutter,
+                          GfSpace.sm,
+                        ),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: GfSpace.md + 2,
+                            vertical: GfSpace.sm + 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.surfaceTonal,
+                            borderRadius: BorderRadius.circular(GfRadius.md),
+                          ),
+                          child: Row(
+                            children: [
+                              GfSymbol(
+                                'info',
+                                size: GfIconSize.sm,
+                                color: colors.textSecondary,
+                              ),
+                              const SizedBox(width: GfSpace.sm),
+                              Expanded(
+                                child: GfText(
+                                  l10n.contentTrashHint,
+                                  style: typography.caption.copyWith(
+                                    color: colors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     if (!widget.deleted && _items.isNotEmpty)
-                      Row(
-                        children: [
-                          Checkbox(
-                            value: _selected.length == _items.length,
-                            onChanged: _busy
-                                ? null
-                                : (checked) => setState(() {
-                                    _selected.clear();
-                                    if (checked == true) {
-                                      _selected.addAll(
-                                        _items.take(50).map((item) => item.id),
-                                      );
-                                    }
-                                  }),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          GfSpace.gutter,
+                          GfSpace.xs,
+                          GfSpace.gutter,
+                          GfSpace.sm,
+                        ),
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(
+                            GfSpace.xs,
+                            GfSpace.xs,
+                            GfSpace.sm,
+                            GfSpace.xs,
                           ),
-                          Expanded(
-                            child: GfText(
-                              '${l10n.contentSelected} ${_selected.length} / 50',
-                            ),
+                          decoration: BoxDecoration(
+                            color: colors.surfaceTonal,
+                            borderRadius: BorderRadius.circular(GfRadius.md),
                           ),
-                          TextButton(
-                            onPressed: _busy || _selected.isEmpty
-                                ? null
-                                : _deleteSelected,
-                            child: GfText(l10n.contentDelete),
+                          child: Row(
+                            children: [
+                              Checkbox(
+                                value: _selected.length == _items.length,
+                                onChanged: _busy
+                                    ? null
+                                    : (checked) => setState(() {
+                                        _selected.clear();
+                                        if (checked == true) {
+                                          _selected.addAll(
+                                            _items
+                                                .take(50)
+                                                .map((item) => item.id),
+                                          );
+                                        }
+                                      }),
+                              ),
+                              Expanded(
+                                child: GfText(
+                                  '${l10n.contentSelected} ${_selected.length} / 50',
+                                  style: typography.subhead.copyWith(
+                                    color: colors.textPrimary,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: GfSpace.sm),
+                              GfButton(
+                                label: l10n.contentDelete,
+                                variant: GfButtonVariant.danger,
+                                size: GfButtonSize.small,
+                                onPressed: _busy || _selected.isEmpty
+                                    ? null
+                                    : _deleteSelected,
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     if (_error != null)
                       GfErrorRetry(message: _error!, onRetry: _load),
@@ -452,9 +568,19 @@ class _ContentPageState extends ConsumerState<ContentPage> {
                           ? const GfLoading()
                           : AppRefreshIndicator(
                               onRefresh: _load,
-                              child: ListView.builder(
+                              child: ListView.separated(
                                 physics: const AlwaysScrollableScrollPhysics(),
                                 itemCount: _items.length + 1,
+                                separatorBuilder: (context, index) =>
+                                    index < _items.length - 1
+                                    ? Divider(
+                                        height: gfHairline(context),
+                                        thickness: gfHairline(context),
+                                        indent: GfSpace.gutter,
+                                        endIndent: GfSpace.gutter,
+                                        color: colors.separator,
+                                      )
+                                    : const SizedBox.shrink(),
                                 itemBuilder: (context, index) {
                                   if (index == _items.length) {
                                     return _items.isEmpty
@@ -486,8 +612,28 @@ class _ContentPageState extends ConsumerState<ContentPage> {
                                             ? ''
                                             : dateText);
                                   return ListTile(
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: GfSpace.gutter,
+                                      vertical: GfSpace.xs + 2,
+                                    ),
                                     leading: widget.deleted
-                                        ? const GfSymbol('file-text')
+                                        ? Container(
+                                            width: 36,
+                                            height: 36,
+                                            decoration: BoxDecoration(
+                                              color: colors.surfaceTonal,
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                    GfRadius.sm,
+                                                  ),
+                                            ),
+                                            alignment: Alignment.center,
+                                            child: GfSymbol(
+                                              'file-text',
+                                              size: GfIconSize.md,
+                                              color: colors.iconMuted,
+                                            ),
+                                          )
                                         : Checkbox(
                                             value: _selected.contains(item.id),
                                             onChanged: _busy
@@ -505,6 +651,9 @@ class _ContentPageState extends ConsumerState<ContentPage> {
                                       primaryText,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
+                                      style: typography.bodyStrong.copyWith(
+                                        color: colors.textPrimary,
+                                      ),
                                     ),
                                     subtitle:
                                         !widget.deleted &&
@@ -516,6 +665,9 @@ class _ContentPageState extends ConsumerState<ContentPage> {
                                             secondaryText,
                                             maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
+                                            style: typography.caption.copyWith(
+                                              color: colors.textSecondary,
+                                            ),
                                           ),
                                     onTap: widget.deleted
                                         ? null

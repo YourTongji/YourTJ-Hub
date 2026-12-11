@@ -4097,6 +4097,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get timetableDisplay => '显示';
 
   @override
+  String get settingsDisplay => '显示';
+
+  @override
   String get timetableAlwaysShowWeekend => '始终显示周末';
 
   @override

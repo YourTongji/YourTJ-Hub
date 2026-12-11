@@ -1453,6 +1453,7 @@
   "timetableDayFree": "Nichts geplant. Tippe auf eine leere Zelle, um einen Block hinzuzufügen.",
   "timetableGestureTip": "Tippe auf einen Wochentag, um ihn hervorzuheben. Tippe auf eine leere Zelle, um einen Block hinzuzufügen, oder halte gedrückt und ziehe über mehrere Stunden.",
   "timetableDisplay": "Anzeige",
+  "settingsDisplay": "Anzeige",
   "timetableAlwaysShowWeekend": "Wochenenden immer anzeigen",
   "timetableAlwaysShowWeekendHint": "Wenn aus, werden Wochenenden ohne Termine ausgeblendet.",
   "timetableShowOtherWeeks": "Kurse anderer Wochen anzeigen",

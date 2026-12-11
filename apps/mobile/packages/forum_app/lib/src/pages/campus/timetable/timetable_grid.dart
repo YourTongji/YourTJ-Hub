@@ -51,7 +51,7 @@ double timetableTextScale(BuildContext context) {
   BuildContext context,
   int slot,
 ) {
-  final dark = Theme.of(context).brightness == Brightness.dark;
+  final dark = GfTheme.colorsOf(context).isDark;
   final fill = (dark
       ? kCourseSlotColorsDark
       : kCourseSlotColorsLight)[slot % kCourseColorSlotCount];
@@ -390,7 +390,10 @@ class _TimetableGridState extends State<TimetableGrid>
                 position: DecorationPosition.foreground,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(radius),
-                  border: Border.all(color: colors.line),
+                  border: Border.all(
+                    color: colors.separator,
+                    width: gfHairline(context),
+                  ),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(radius),
@@ -442,8 +445,8 @@ class _TimetableGridState extends State<TimetableGrid>
         child: CustomPaint(
           painter: _GridPainter(
             geometry: g,
-            line: colors.line,
-            band: colors.base200,
+            line: colors.separator,
+            band: colors.surfaceTonal,
             today: todayIndex,
             focus: focusIndex,
             highlight: colors.primary,
@@ -848,13 +851,15 @@ class TimetableSessionCard extends StatelessWidget {
     final block = item.kind == TimetableItemKind.block;
     final fade = phase == TimetableSessionPhase.past ? .5 : 1.0;
     final now = phase == TimetableSessionPhase.now;
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final dark = GfTheme.colorsOf(context).isDark;
     final radius = BorderRadius.circular(7);
     final fill = ghost
-        ? colors.base200.withValues(alpha: .6)
+        ? colors.surfaceTonal
         : palette.fill.withValues(alpha: (block ? .78 : 1) * fade);
     final ink = ghost ? colors.iconMuted : palette.ink.withValues(alpha: fade);
-    final accent = ghost ? colors.line : palette.accent.withValues(alpha: fade);
+    final accent = ghost
+        ? colors.separator
+        : palette.accent.withValues(alpha: fade);
     final weeks = formatDisplayWeeks(
       item.weeks,
       (parity) => parity == PkWeekParity.odd
@@ -914,9 +919,9 @@ class TimetableSessionCard extends StatelessWidget {
               color: now
                   ? palette.accent
                   : ghost
-                  ? colors.line
+                  ? colors.separator
                   : palette.accent.withValues(alpha: (dark ? .28 : .2) * fade),
-              width: now ? 1.5 : 1,
+              width: now ? 1.5 : gfHairline(context),
             ),
             boxShadow: ghost || phase == TimetableSessionPhase.past
                 ? null

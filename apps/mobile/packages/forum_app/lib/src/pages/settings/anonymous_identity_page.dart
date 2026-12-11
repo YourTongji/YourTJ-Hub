@@ -33,12 +33,18 @@ showAnonymousIdentitySheet(BuildContext context) =>
 class AnonymousIdentityPage extends StatelessWidget {
   const AnonymousIdentityPage({super.key});
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: GfAppBar(
-      title: GfText(AppLocalizations.of(context).anonymousIdentity),
-    ),
-    body: const SafeArea(top: false, child: _AnonymousIdentityContent()),
-  );
+  Widget build(BuildContext context) {
+    final colors = GfTheme.colorsOf(context);
+    return Scaffold(
+      backgroundColor: colors.canvasGrouped,
+      appBar: GfAppBar(
+        title: GfText(AppLocalizations.of(context).anonymousIdentity),
+        backgroundColor: colors.canvasGrouped,
+        showDivider: false,
+      ),
+      body: const SafeArea(top: false, child: _AnonymousIdentityContent()),
+    );
+  }
 }
 
 class _AnonymousIdentityContent extends ConsumerStatefulWidget {
@@ -179,7 +185,7 @@ class _AnonymousIdentityContentState
                     ],
                   ),
                 ),
-                const GfDivider(),
+                GfDivider(color: colors.separator),
               ],
               Expanded(
                 child: s == null
@@ -206,7 +212,7 @@ class _AnonymousIdentityContentState
                                   ],
                                 ),
                               )
-                            : const CircularProgressIndicator(),
+                            : const GfLoadingIndicator(),
                       )
                     : ListView(
                         padding: const EdgeInsets.all(20),
@@ -240,7 +246,9 @@ class _AnonymousIdentityContentState
                             // switches on a shared edge.
                             Material(
                               key: const ValueKey('anonymous-persona-card'),
-                              color: colors.base200.withValues(alpha: .6),
+                              color: widget.sheet
+                                  ? colors.surfaceTonal
+                                  : colors.surfaceGrouped,
                               borderRadius: BorderRadius.circular(GfRadius.lg),
                               clipBehavior: Clip.antiAlias,
                               child: Column(
@@ -256,10 +264,6 @@ class _AnonymousIdentityContentState
                                         : s.disabled
                                         ? l.anonymousInactive
                                         : l.anonymousReady,
-                                    trailing: const GfSymbol(
-                                      'chevron-right',
-                                      size: 18,
-                                    ),
                                     onTap: busy
                                         ? null
                                         : () {
@@ -275,7 +279,10 @@ class _AnonymousIdentityContentState
                                             }
                                           },
                                   ),
-                                  const GfDivider(inset: 16),
+                                  GfDivider(
+                                    inset: GfSpace.lg,
+                                    color: colors.separator,
+                                  ),
                                   GfSwitchRow(
                                     title: l.anonymousShowContent,
                                     description:
@@ -289,7 +296,10 @@ class _AnonymousIdentityContentState
                                       }
                                     },
                                   ),
-                                  const GfDivider(inset: 16),
+                                  GfDivider(
+                                    inset: GfSpace.lg,
+                                    color: colors.separator,
+                                  ),
                                   if (s.governanceDisabled)
                                     GfSettingRow(
                                       title: l.anonymousActiveLabel,
@@ -463,7 +473,7 @@ class _AnonymousIdentityContentState
                             ],
                             const SizedBox(height: 24),
                           ],
-                          const GfDivider(),
+                          GfDivider(color: colors.separator),
                           const SizedBox(height: 16),
                           GfText(
                             l.anonymousPrivacySummary,
@@ -493,8 +503,13 @@ class _AnonymousIdentityContentState
                   key: const ValueKey('anonymous-confirmation-footer'),
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                   decoration: BoxDecoration(
-                    color: colors.base100,
-                    border: Border(top: BorderSide(color: colors.line)),
+                    color: colors.surfaceRaised,
+                    border: Border(
+                      top: BorderSide(
+                        color: colors.separator,
+                        width: gfHairline(context),
+                      ),
+                    ),
                   ),
                   child: batch == null
                       ? GfButton(
@@ -687,16 +702,13 @@ class _NameOption extends StatelessWidget {
       child: Material(
         animationDuration: GfMotion.duration(context, GfMotion.selection),
         color: selected
-            ? Color.alphaBlend(
-                colors.primary.withValues(alpha: .08),
-                colors.base100,
-              )
-            : colors.base100,
+            ? colors.primarySoft
+            : colors.surfaceGrouped,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(GfRadius.md),
           side: BorderSide(
-            color: selected ? colors.primary : colors.line,
-            width: selected ? 1.5 : 1,
+            color: selected ? colors.primary : colors.separator,
+            width: selected ? 1.5 : gfHairline(context),
           ),
         ),
         child: InkWell(

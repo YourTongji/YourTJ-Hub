@@ -623,15 +623,14 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
         : _offeringSummary(offering);
     return InkWell(
       key: const Key('course-review-offering'),
-      borderRadius: BorderRadius.circular(GfRadius.lg),
+      borderRadius: BorderRadius.circular(GfRadius.full),
       onTap: readOnly || _submitting ? null : _pickOffering,
       child: Container(
         // 紧凑内边距：与星级共行时 chip 必须窄到单行放得下（390dp/100%）。
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: colors.base200,
-          borderRadius: BorderRadius.circular(GfRadius.lg),
-          border: Border.all(color: colors.line.withValues(alpha: 0.6)),
+          color: colors.surfaceTonal,
+          borderRadius: BorderRadius.circular(GfRadius.full),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -753,25 +752,24 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
     final CourseOfferingPayload? selected =
         await showGfBottomSheet<CourseOfferingPayload>(
           context,
+          showDragHandle: true,
           keyboardAware: true,
           builder: (sheetContext) => SafeArea(
             child: ListView(
               shrinkWrap: true,
+              padding: const EdgeInsets.only(bottom: 16),
               children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                  child: GfText(
-                    copy.selectOffering,
-                    style: GfTheme.typographyOf(context).heading,
-                  ),
-                ),
+                GfSheetHeader(title: copy.selectOffering),
                 for (final CourseOfferingPayload offering in widget.offerings)
-                  _offeringOption(
-                    offering,
-                    copy,
-                    colors,
-                    type,
-                    onTap: () => Navigator.pop(sheetContext, offering),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: _offeringOption(
+                      offering,
+                      copy,
+                      colors,
+                      type,
+                      onTap: () => Navigator.pop(sheetContext, offering),
+                    ),
                   ),
               ],
             ),
@@ -783,27 +781,34 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
 
   Future<void> _chooseTemplate() async {
     final l10n = AppLocalizations.of(context);
+    final colors = GfTheme.colorsOf(context);
     final selected = await showGfBottomSheet<CourseReviewTemplate>(
       context,
+      showDragHandle: true,
       keyboardAware: true,
       builder: (sheetContext) => SafeArea(
         child: ListView(
           shrinkWrap: true,
+          padding: const EdgeInsets.only(bottom: 12),
           children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: GfText(
-                l10n.courseReviewTemplates,
-                style: GfTheme.typographyOf(context).heading,
+            GfSheetHeader(title: l10n.courseReviewTemplates),
+            for (int i = 0; i < courseReviewTemplates.length; i++) ...<Widget>[
+              if (i > 0)
+                GfDivider(
+                  inset: GfListSection.iconRowIndent,
+                  color: colors.separator,
+                ),
+              GfSettingRow(
+                symbol: _templateIcon(courseReviewTemplates[i].id),
+                title: _templateName(l10n, courseReviewTemplates[i].id),
+                description: _templateDescription(
+                  l10n,
+                  courseReviewTemplates[i].id,
+                ),
+                onTap: () =>
+                    Navigator.pop(sheetContext, courseReviewTemplates[i]),
               ),
-            ),
-            for (final template in courseReviewTemplates)
-              ListTile(
-                leading: GfSymbol(_templateIcon(template.id), size: 20),
-                title: GfText(_templateName(l10n, template.id)),
-                subtitle: GfText(_templateDescription(l10n, template.id)),
-                onTap: () => Navigator.pop(sheetContext, template),
-              ),
+            ],
           ],
         ),
       ),
@@ -963,22 +968,27 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
   Future<void> _insertLink() async {
     final input = TextEditingController();
     final l10n = AppLocalizations.of(context);
-    final url = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
+    final url = await showGfAlertDialog<String>(
+      context,
+      barrierDismissible: true,
+      builder: (dialogContext) => GfAlertDialog(
         title: GfText(l10n.publishToolLink),
-        content: TextField(
-          controller: input,
-          autofocus: true,
-          keyboardType: TextInputType.url,
-          decoration: InputDecoration(hintText: 'https://'),
+        content: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: GfInput(
+            controller: input,
+            autofocus: true,
+            keyboardType: TextInputType.url,
+            hintText: 'https://',
+          ),
         ),
         actions: <Widget>[
-          TextButton(
+          GfDialogAction(
             onPressed: () => Navigator.pop(dialogContext),
             child: GfText(l10n.commonCancel),
           ),
-          TextButton(
+          GfDialogAction(
+            filled: true,
             onPressed: () => Navigator.pop(dialogContext, input.text.trim()),
             child: GfText(l10n.commonSave),
           ),
@@ -1026,18 +1036,20 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
     ].where((part) => part.isNotEmpty).toSet().join(' · ');
     final bool selected = _offeringId == offering.id;
     return InkWell(
+      borderRadius: BorderRadius.circular(GfRadius.md),
       onTap: onTap,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: colors.base200,
-          borderRadius: BorderRadius.circular(GfRadius.lg),
-          border: Border.all(
-            color: selected
-                ? colors.primary.withValues(alpha: 0.4)
-                : colors.line.withValues(alpha: 0.6),
-          ),
+          color: selected ? colors.primarySoft : colors.surfaceTonal,
+          borderRadius: BorderRadius.circular(GfRadius.md),
+          border: selected
+              ? Border.all(
+                  color: colors.primary.withValues(alpha: 0.35),
+                  width: gfHairline(context),
+                )
+              : null,
         ),
         child: Row(
           children: <Widget>[

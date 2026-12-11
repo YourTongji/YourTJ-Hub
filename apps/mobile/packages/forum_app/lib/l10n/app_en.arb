@@ -2128,6 +2128,7 @@
   "timetableDayFree": "Nothing scheduled. Tap an empty cell to add a block.",
   "timetableGestureTip": "Tap a weekday to focus it. Tap an empty cell to add a block, or long-press and drag to cover several sections.",
   "timetableDisplay": "Display",
+  "settingsDisplay": "Display",
   "timetableAlwaysShowWeekend": "Always show weekends",
   "timetableAlwaysShowWeekendHint": "When off, weekends without classes fold away.",
   "timetableShowOtherWeeks": "Show classes from other weeks",

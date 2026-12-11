@@ -271,10 +271,10 @@ class AppealStateCard extends StatelessWidget {
     ].join(' · ');
     return Container(
       key: const Key('appeal-state'),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(GfSpace.md + 2),
       decoration: BoxDecoration(
-        color: colors.base200,
-        borderRadius: BorderRadius.circular(GfTheme.radiiOf(context).box),
+        color: colors.surfaceTonal,
+        borderRadius: BorderRadius.circular(GfRadius.md),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -296,14 +296,12 @@ class AppealStateCard extends StatelessWidget {
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
+                      horizontal: GfSpace.md,
+                      vertical: GfSpace.sm,
                     ),
                     decoration: BoxDecoration(
-                      color: colors.base100,
-                      borderRadius: BorderRadius.circular(
-                        GfTheme.radiiOf(context).field,
-                      ),
+                      color: colors.surfaceRaised,
+                      borderRadius: BorderRadius.circular(GfRadius.sm),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

@@ -174,7 +174,12 @@ class GfButton extends StatelessWidget {
               dimension: size.iconSize,
               child: FittedBox(
                 child: IconTheme.merge(
-                  data: IconThemeData(size: size.iconSize, color: foreground),
+                  data: IconThemeData(
+                    size: size.iconSize,
+                    color: (!enabled && !loading)
+                        ? colors.textDisabled
+                        : foreground,
+                  ),
                   child: effectiveIcon,
                 ),
               ),

@@ -127,7 +127,7 @@ class ProfileHeaderSliver extends StatelessWidget {
               value:
                   isExpanded ||
                       hasCover ||
-                      Theme.of(context).brightness == Brightness.dark
+                      GfTheme.colorsOf(context).isDark
                   ? SystemUiOverlayStyle.light
                   : SystemUiOverlayStyle.dark,
               child: Stack(

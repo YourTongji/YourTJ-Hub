@@ -11,6 +11,7 @@ import '../../providers.dart';
 import '../../server_messages.dart';
 import '../../theme/glass_preferences_provider.dart';
 import '../../widgets/app_refresh_indicator.dart';
+import '../../widgets/skeletons.dart';
 import '../../widgets/status_views.dart';
 import '../../widgets/topic_list.dart';
 import '../topic/topic_page.dart';
@@ -152,7 +153,7 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
         ],
       ),
       body: _page.when(
-        loading: () => const GfLoading(),
+        loading: () => const GfTopicFeedSkeleton(),
         error: (e, _) => GfErrorRetry(
           message: resolveErrorMessage(l10n, e),
           onRetry: _load,
@@ -171,21 +172,25 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(
+                    GfSpace.gutter,
+                    GfSpace.md,
+                    GfSpace.gutter,
+                    GfSpace.md,
+                  ),
                       child: Container(
                         width: double.infinity,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
+                      horizontal: GfSpace.md + 2,
+                      vertical: GfSpace.sm + 2,
                         ),
                         decoration: BoxDecoration(
                           color: colors.surfaceTonal,
-                          borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(GfRadius.md),
                         ),
                         child: GfText(
                           props.category.description,
-                          style: GfTheme.typographyOf(context).small.copyWith(
-                            fontSize: 13.5,
+                      style: GfTheme.typographyOf(context).subhead.copyWith(
                             height: 1.45,
                             color: colors.textSecondary,
                           ),

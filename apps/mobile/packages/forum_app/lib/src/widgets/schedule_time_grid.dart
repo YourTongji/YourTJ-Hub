@@ -288,10 +288,11 @@ class _ScheduleTimeGridState extends State<ScheduleTimeGrid> {
             Container(
               decoration: BoxDecoration(
                 color: colors.base100,
-                borderRadius: BorderRadius.circular(
-                  GfTheme.radiiOf(context).box,
+                borderRadius: BorderRadius.circular(GfRadius.md),
+                border: Border.all(
+                  color: colors.separator,
+                  width: gfHairline(context),
                 ),
-                border: Border.all(color: colors.line),
               ),
               clipBehavior: Clip.antiAlias,
               child: Row(
@@ -431,14 +432,15 @@ class _HeaderCell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GfTheme.colorsOf(context);
+    final hairline = gfHairline(context);
     return Container(
       height: height,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: transparentFill ? null : colors.base200.withValues(alpha: .7),
         border: Border(
-          bottom: BorderSide(color: colors.line),
-          right: BorderSide(color: colors.line),
+          bottom: BorderSide(color: colors.separator, width: hairline),
+          right: BorderSide(color: colors.separator, width: hairline),
         ),
       ),
       child: GfText(
@@ -476,8 +478,14 @@ class _TimeCell extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 3),
       decoration: BoxDecoration(
         border: Border(
-          right: BorderSide(color: colors.line),
-          bottom: BorderSide(color: colors.line),
+          right: BorderSide(
+            color: colors.separator,
+            width: gfHairline(context),
+          ),
+          bottom: BorderSide(
+            color: colors.separator,
+            width: gfHairline(context),
+          ),
         ),
       ),
       child: FittedBox(
@@ -567,8 +575,14 @@ class _DayColumn extends StatelessWidget {
             child: Container(
               decoration: BoxDecoration(
                 border: Border(
-                  right: BorderSide(color: colors.line),
-                  bottom: BorderSide(color: colors.line),
+                  right: BorderSide(
+                    color: colors.separator,
+                    width: gfHairline(context),
+                  ),
+                  bottom: BorderSide(
+                    color: colors.separator,
+                    width: gfHairline(context),
+                  ),
                 ),
               ),
             ),
@@ -724,11 +738,9 @@ class _CourseCard extends StatelessWidget {
     );
     final String room = course.occupyRoom ?? '';
 
-    final accent = HSLColor.fromColor(fill)
-        .withLightness(
-          Theme.of(context).brightness == Brightness.dark ? .72 : .38,
-        )
-        .toColor();
+    final accent = HSLColor.fromColor(
+      fill,
+    ).withLightness(colors.isDark ? .72 : .38).toColor();
     final parity = detectWeekParity(course.occupyWeek);
     final compactWeeks = switch (parity) {
       PkWeekParity.odd => l10n.scheduleParityOdd,
@@ -866,7 +878,7 @@ class _CourseCard extends StatelessWidget {
           ? course.courseName
           : course.code,
     );
-    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    final bool dark = GfTheme.colorsOf(context).isDark;
     return (dark ? kCourseSlotColorsDark : kCourseSlotColorsLight)[(slot - 1) %
         8];
   }

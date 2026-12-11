@@ -287,7 +287,12 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
                 maxHeight: panelHeight,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    border: Border(top: BorderSide(color: colors.line)),
+                    border: Border(
+                      top: BorderSide(
+                        color: colors.separator,
+                        width: gfHairline(context),
+                      ),
+                    ),
                   ),
                   child: Padding(
                     padding: EdgeInsets.only(

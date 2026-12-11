@@ -408,80 +408,240 @@ class _DraftsPageState extends ConsumerState<DraftsPage> {
     _filter = _DraftFilter.all;
   });
 
-  Widget _section(String title) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-    child: GfText(title, style: GfTheme.typographyOf(context).title2),
-  );
+  Widget _section(String title) {
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        GfSpace.gutter,
+        GfSpace.xl,
+        GfSpace.gutter,
+        GfSpace.sm,
+      ),
+      child: GfText(
+        title,
+        style: typography.title3.copyWith(color: colors.textPrimary),
+      ),
+    );
+  }
 
-  Widget _retry(Object error, VoidCallback onRetry) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16),
-    child: Row(
-      children: [
-        Expanded(
-          child: GfText(
-            resolveErrorMessage(AppLocalizations.of(context), error),
-          ),
+  Widget _retry(Object error, VoidCallback onRetry) {
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: GfSpace.gutter,
+        vertical: GfSpace.xs,
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: GfSpace.md + 2,
+          vertical: GfSpace.sm + 2,
         ),
-        TextButton(
-          onPressed: onRetry,
-          child: GfText(AppLocalizations.of(context).commonRetry),
+        decoration: BoxDecoration(
+          color: colors.toneSoft(GfTone.error),
+          borderRadius: BorderRadius.circular(GfRadius.md),
         ),
-      ],
-    ),
-  );
+        child: Row(
+          children: [
+            GfSymbol('circle-alert', size: GfIconSize.md, color: colors.error),
+            const SizedBox(width: GfSpace.sm + 2),
+            Expanded(
+              child: GfText(
+                resolveErrorMessage(l10n, error),
+                style: typography.subhead.copyWith(color: colors.textPrimary),
+              ),
+            ),
+            const SizedBox(width: GfSpace.sm),
+            GfButton(
+              label: l10n.commonRetry,
+              variant: GfButtonVariant.ghost,
+              size: GfButtonSize.small,
+              onPressed: onRetry,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _sectionEmptyHint(String message) {
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: GfSpace.gutter,
+        vertical: GfSpace.xs,
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: GfSpace.lg,
+          vertical: GfSpace.md + 2,
+        ),
+        decoration: BoxDecoration(
+          color: colors.surfaceTonal,
+          borderRadius: BorderRadius.circular(GfRadius.md),
+        ),
+        child: GfText(
+          message,
+          style: typography.subhead.copyWith(color: colors.textSecondary),
+        ),
+      ),
+    );
+  }
 
   Widget _localRow(LocalDraft draft, AppLocalizations l10n) {
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     final updated = DateTime.fromMillisecondsSinceEpoch(
       draft.updatedAt,
     ).toIso8601String();
-    return ListTile(
+    final isReply =
+        draft.kind == DraftKind.reply || draft.kind == DraftKind.postEdit;
+    final metaText = [
+      _kindLabel(draft, l10n),
+      if (!isReply) PublishType.fromValue(draft.contentType).label(l10n),
+      timeAgo(updated, l10n: l10n),
+    ].join(' · ');
+    return InkWell(
       key: ValueKey(draft.key),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      leading:
-          (draft.kind == DraftKind.reply || draft.kind == DraftKind.postEdit)
-          ? const GfSymbol('corner-down-left')
-          : PublishTypeIcon(PublishType.fromValue(draft.contentType), size: 32),
-      title: GfText(
-        _title(draft, l10n),
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-      ),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (draft.title.isNotEmpty && draft.content.isNotEmpty)
-            GfText(draft.content, maxLines: 2, overflow: TextOverflow.ellipsis),
-          const SizedBox(height: 4),
-          GfText(
-            [
-              _kindLabel(draft, l10n),
-              if (draft.kind != DraftKind.reply &&
-                  draft.kind != DraftKind.postEdit)
-                PublishType.fromValue(draft.contentType).label(l10n),
-              timeAgo(updated, l10n: l10n),
-            ].join(' · '),
-          ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 8,
-            children: [
-              TextButton(
-                onPressed: _managing ? null : () => _openLocal(draft),
-                child: GfText(l10n.publishContinue),
-              ),
-              Tooltip(
-                message: l10n.draftDeleteLocal,
-                child: TextButton.icon(
-                  onPressed: _managing ? null : () => _delete(draft),
-                  icon: const GfSymbol('trash-2', size: 18),
-                  label: GfText(l10n.draftDeleteLocal),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
       onTap: _managing ? null : () => _openLocal(draft),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: GfSpace.gutter,
+          vertical: GfSpace.md + 2,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: colors.surfaceTonal,
+                borderRadius: BorderRadius.circular(GfRadius.sm),
+              ),
+              alignment: Alignment.center,
+              child: isReply
+                  ? GfSymbol(
+                      'corner-down-left',
+                      size: GfIconSize.md,
+                      color: colors.primary,
+                    )
+                  : PublishTypeIcon(
+                      PublishType.fromValue(draft.contentType),
+                      size: 26,
+                    ),
+            ),
+            const SizedBox(width: GfSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GfText(
+                    _title(draft, l10n),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: typography.heading.copyWith(
+                      color: colors.textPrimary,
+                    ),
+                  ),
+                  if (draft.title.isNotEmpty && draft.content.isNotEmpty) ...[
+                    const SizedBox(height: GfSpace.xs),
+                    GfText(
+                      draft.content,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: typography.caption.copyWith(
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: GfSpace.xs + 2),
+                  GfText(
+                    metaText,
+                    style: typography.meta.copyWith(
+                      color: colors.textPlaceholder,
+                    ),
+                  ),
+                  const SizedBox(height: GfSpace.sm),
+                  Wrap(
+                    spacing: GfSpace.sm,
+                    runSpacing: GfSpace.xs,
+                    children: [
+                      TextButton(
+                        onPressed: _managing ? null : () => _openLocal(draft),
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.primary,
+                          disabledForegroundColor: colors.textDisabled,
+                          backgroundColor: _managing
+                              ? colors.fill
+                              : colors.primarySoft,
+                          shape: const StadiumBorder(),
+                          minimumSize: const Size(
+                            GfControl.touch,
+                            GfControl.compact,
+                          ),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: GfSpace.md,
+                            vertical: GfSpace.xs + 2,
+                          ),
+                          textStyle: typography.meta.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        child: GfText(l10n.publishContinue),
+                      ),
+                      Tooltip(
+                        message: l10n.draftDeleteLocal,
+                        child: TextButton(
+                          onPressed: _managing ? null : () => _delete(draft),
+                          style: TextButton.styleFrom(
+                            foregroundColor: colors.error,
+                            disabledForegroundColor: colors.textDisabled,
+                            backgroundColor: _managing
+                                ? colors.fill
+                                : colors.toneSoft(GfTone.error),
+                            shape: const StadiumBorder(),
+                            minimumSize: const Size(
+                              GfControl.touch,
+                              GfControl.compact,
+                            ),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: GfSpace.md,
+                              vertical: GfSpace.xs + 2,
+                            ),
+                            textStyle: typography.meta.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              GfSymbol(
+                                'trash-2',
+                                size: 14,
+                                color: _managing
+                                    ? colors.textDisabled
+                                    : colors.error,
+                              ),
+                              const SizedBox(width: GfSpace.xs + 1),
+                              Flexible(child: GfText(l10n.draftDeleteLocal)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -517,8 +677,15 @@ class _DraftsPageState extends ConsumerState<DraftsPage> {
     final count = local.length + cloud.length;
     final ready =
         (!showLocal || _localLoaded) && (!showCloud || _page.hasValue);
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, includeBottomPadding ? 16 : 0),
+      padding: EdgeInsets.fromLTRB(
+        GfSpace.gutter,
+        GfSpace.md,
+        GfSpace.gutter,
+        includeBottomPadding ? GfSpace.lg : GfSpace.xs,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -528,37 +695,63 @@ class _DraftsPageState extends ConsumerState<DraftsPage> {
             clearLabel: l10n.courseCopyClearSearch,
             onChanged: (_) => setState(() {}),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: GfSpace.sm),
           GfText(
             l10n.draftSearchScope,
-            style: GfTheme.typographyOf(context).caption,
+            style: typography.caption.copyWith(color: colors.textSecondary),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: GfSpace.sm),
           SingleChildScrollView(
             scrollDirection: includeBottomPadding
                 ? Axis.vertical
                 : Axis.horizontal,
             child: Wrap(
+              spacing: GfSpace.sm,
+              runSpacing: GfSpace.xs,
               children: [
                 for (final filter in _DraftFilter.values)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: GfText(_filterLabel(filter, l10n)),
-                      selected: _filter == filter,
-                      onSelected: (_) => setState(() => _filter = filter),
-                    ),
+                  GfSelectTag(
+                    label: _filterLabel(filter, l10n),
+                    selected: _filter == filter,
+                    onChanged: (_) => setState(() => _filter = filter),
                   ),
               ],
             ),
           ),
-          if (ready) GfText(l10n.draftMatchCount(count)),
+          if (ready) ...[
+            const SizedBox(height: GfSpace.sm),
+            GfText(
+              l10n.draftMatchCount(count),
+              style: typography.caption.copyWith(color: colors.textSecondary),
+            ),
+          ],
           if (_filtered && count == 0 && ready) ...[
-            const SizedBox(height: 12),
-            GfText(l10n.draftNoMatches),
-            TextButton(
-              onPressed: _clearFilters,
-              child: GfText(l10n.draftClearFilters),
+            const SizedBox(height: GfSpace.md),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(GfSpace.lg),
+              decoration: BoxDecoration(
+                color: colors.surfaceTonal,
+                borderRadius: BorderRadius.circular(GfRadius.md),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GfText(
+                    l10n.draftNoMatches,
+                    style: typography.subhead.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: GfSpace.sm),
+                  GfButton(
+                    label: l10n.draftClearFilters,
+                    variant: GfButtonVariant.secondary,
+                    size: GfButtonSize.small,
+                    onPressed: _clearFilters,
+                  ),
+                ],
+              ),
             ),
           ],
         ],
@@ -628,64 +821,21 @@ class _DraftsPageState extends ConsumerState<DraftsPage> {
         ],
       ),
       bottomNavigationBar: _cloudDeletedTitle != null
-          ? SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      liveRegion: true,
-                      child: GfText(l10n.draftDeleteCloudDone),
-                    ),
-                    GfText(
-                      _cloudDeletedTitle!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: TextButton(
-                        onPressed: _managing
-                            ? null
-                            : () => _open('/recycle-bin'),
-                        child: GfText(l10n.draftOpenRecycleBin),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+          ? _DraftActionBar(
+              status: l10n.draftDeleteCloudDone,
+              title: _cloudDeletedTitle!,
+              actionLabel: l10n.draftOpenRecycleBin,
+              actionSymbol: 'trash-2',
+              onAction: _managing ? null : () => _open('/recycle-bin'),
             )
           : _deleted == null
           ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      liveRegion: true,
-                      child: GfText(l10n.draftDeleteDone),
-                    ),
-                    GfText(
-                      _title(_deleted!.draft, l10n),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Align(
-                      alignment: AlignmentDirectional.centerEnd,
-                      child: TextButton.icon(
-                        onPressed: _managing ? null : _undoDelete,
-                        icon: const GfSymbol('undo-2'),
-                        label: GfText(l10n.publishUndo),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+          : _DraftActionBar(
+              status: l10n.draftDeleteDone,
+              title: _title(_deleted!.draft, l10n),
+              actionLabel: l10n.publishUndo,
+              actionSymbol: 'undo-2',
+              onAction: _managing ? null : _undoDelete,
             ),
       body: GfScrollToTop(
         controller: _scrollToTopController,
@@ -731,13 +881,17 @@ class _DraftsPageState extends ConsumerState<DraftsPage> {
                       )
                     else if (_localLoaded && _localDrafts.isEmpty && !_filtered)
                       SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: GfText(l10n.draftLocalEmpty),
-                        ),
+                        child: _sectionEmptyHint(l10n.draftLocalEmpty),
                       ),
-                    SliverList.builder(
+                    SliverList.separated(
                       itemCount: local.length,
+                      separatorBuilder: (context, _) => Divider(
+                        height: gfHairline(context),
+                        thickness: gfHairline(context),
+                        indent: GfSpace.gutter,
+                        endIndent: GfSpace.gutter,
+                        color: GfTheme.colorsOf(context).separator,
+                      ),
                       itemBuilder: (context, index) =>
                           _localRow(local[index], l10n),
                     ),
@@ -747,8 +901,19 @@ class _DraftsPageState extends ConsumerState<DraftsPage> {
                     if ((_page.valueOrNull?.drafts.length ?? 0) >= 100)
                       SliverToBoxAdapter(
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: GfText(l10n.draftCloudLimit),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: GfSpace.gutter,
+                            vertical: GfSpace.xs,
+                          ),
+                          child: GfText(
+                            l10n.draftCloudLimit,
+                            style: GfTheme.typographyOf(context).caption
+                                .copyWith(
+                                  color: GfTheme.colorsOf(
+                                    context,
+                                  ).textSecondary,
+                                ),
+                          ),
                         ),
                       ),
                     if (_refreshError != null)
@@ -774,14 +939,18 @@ class _DraftsPageState extends ConsumerState<DraftsPage> {
                       data: (props) => cloud.isEmpty
                           ? SliverToBoxAdapter(
                               child: !_filtered && props.drafts.isEmpty
-                                  ? Padding(
-                                      padding: const EdgeInsets.all(16),
-                                      child: GfText(l10n.draftsEmpty),
-                                    )
+                                  ? _sectionEmptyHint(l10n.draftsEmpty)
                                   : const SizedBox.shrink(),
                             )
-                          : SliverList.builder(
+                          : SliverList.separated(
                               itemCount: cloud.length,
+                              separatorBuilder: (context, _) => Divider(
+                                height: gfHairline(context),
+                                thickness: gfHairline(context),
+                                indent: GfSpace.gutter,
+                                endIndent: GfSpace.gutter,
+                                color: GfTheme.colorsOf(context).separator,
+                              ),
                               itemBuilder: (context, index) {
                                 final draft = cloud[index];
                                 return GfDraftRow(
@@ -832,7 +1001,7 @@ class _DraftsPageState extends ConsumerState<DraftsPage> {
                   child: SizedBox(
                     width: _sidebarWidth,
                     child: ColoredBox(
-                      color: GfTheme.colorsOf(context).base200,
+                      color: GfTheme.colorsOf(context).canvasGrouped,
                       child: SingleChildScrollView(
                         key: const Key('draft-filter-sidebar'),
                         child: _filterPanel(
@@ -847,8 +1016,10 @@ class _DraftsPageState extends ConsumerState<DraftsPage> {
                 Offstage(
                   offstage: !wide,
                   child: SizedBox(
-                    width: 1,
-                    child: ColoredBox(color: GfTheme.colorsOf(context).line),
+                    width: gfHairline(context),
+                    child: ColoredBox(
+                      color: GfTheme.colorsOf(context).separator,
+                    ),
                   ),
                 ),
                 Expanded(child: list),
@@ -861,6 +1032,108 @@ class _DraftsPageState extends ConsumerState<DraftsPage> {
     return GfStatusBarScrollToTop(
       controller: _scrollToTopController,
       child: scaffold,
+    );
+  }
+}
+
+class _DraftActionBar extends StatelessWidget {
+  const _DraftActionBar({
+    required this.status,
+    required this.title,
+    required this.actionLabel,
+    required this.actionSymbol,
+    required this.onAction,
+  });
+
+  final String status;
+  final String title;
+  final String actionLabel;
+  final String actionSymbol;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceRaised,
+        border: Border(
+          top: BorderSide(color: colors.separator, width: gfHairline(context)),
+        ),
+        boxShadow: colors.elevation(GfElevation.mid),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            GfSpace.gutter,
+            GfSpace.md,
+            GfSpace.gutter,
+            GfSpace.sm + 2,
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final stack =
+                  constraints.maxWidth < 340 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 20;
+              final summary = Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    liveRegion: true,
+                    child: GfText(
+                      status,
+                      style: typography.subhead.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  GfText(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: typography.caption.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              );
+              final button = GfButton(
+                label: actionLabel,
+                icon: GfSymbol(actionSymbol, size: GfIconSize.sm),
+                variant: GfButtonVariant.secondary,
+                size: GfButtonSize.small,
+                onPressed: onAction,
+              );
+              if (stack) {
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    summary,
+                    const SizedBox(height: GfSpace.sm),
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: button,
+                    ),
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  Expanded(child: summary),
+                  const SizedBox(width: GfSpace.md),
+                  button,
+                ],
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 }

@@ -89,24 +89,56 @@ class _CampusCalendarRulesViewState
         if (rules != null) ...[
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: GfText(l.campusCalendarRulesHint),
+            child: GfText(
+              l.campusCalendarRulesHint,
+              style: GfTheme.typographyOf(
+                context,
+              ).caption.copyWith(color: GfTheme.colorsOf(context).textSecondary),
+            ),
           ),
           if (rules.holidays.isEmpty && rules.moves.isEmpty)
-            GfText(l.campusNoCalendarRules),
-          for (final h in rules.holidays)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const GfSymbol('calendar-x'),
-              title: GfText(h.name),
-              subtitle: GfText('${date(h.startDate)} – ${date(h.endDate)}'),
-            ),
-          for (final m in rules.moves)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const GfSymbol('calendar-days'),
-              title: GfText(m.name),
-              subtitle: GfText(
-                l.campusMakeupDate(date(m.fromDate), date(m.toDate)),
+            GfText(
+              l.campusNoCalendarRules,
+              style: GfTheme.typographyOf(
+                context,
+              ).small.copyWith(color: GfTheme.colorsOf(context).textSecondary),
+            )
+          else
+            Material(
+              color: GfTheme.colorsOf(context).surfaceTonal,
+              borderRadius: BorderRadius.circular(GfRadius.md),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final entry in [
+                    ...rules.holidays.map(
+                      (h) => (
+                        'calendar-x',
+                        h.name,
+                        '${date(h.startDate)} – ${date(h.endDate)}',
+                      ),
+                    ),
+                    ...rules.moves.map(
+                      (m) => (
+                        'calendar-days',
+                        m.name,
+                        l.campusMakeupDate(date(m.fromDate), date(m.toDate)),
+                      ),
+                    ),
+                  ].indexed) ...[
+                    if (entry.$1 > 0)
+                      GfDivider(
+                        inset: GfListSection.iconRowIndent,
+                        color: GfTheme.colorsOf(context).separator,
+                      ),
+                    GfSettingRow(
+                      symbol: entry.$2.$1,
+                      title: entry.$2.$2,
+                      description: entry.$2.$3,
+                    ),
+                  ],
+                ],
               ),
             ),
         ],

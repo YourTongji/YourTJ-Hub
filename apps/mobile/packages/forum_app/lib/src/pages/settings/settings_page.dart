@@ -53,6 +53,7 @@ import 'profile_image_editor.dart';
 import 'oauth_bindings_sheet.dart';
 import '../../widgets/profile_image_crop.dart';
 import '../../widgets/skeletons.dart';
+import '../../widgets/user_decoration.dart';
 
 enum _SettingsTab {
   profile,
@@ -537,6 +538,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final saved = await showDialog<bool>(
       context: context,
       animationStyle: GfMotion.dialogStyle(context),
+      barrierColor: GfTheme.colorsOf(context).scrim,
       barrierDismissible: false,
       builder: (_) => _SettingsAccountDialog(
         epoch: epoch,
@@ -624,6 +626,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     if (!mounted || user == null) return;
     await showGfBottomSheet<void>(
       context,
+      showDragHandle: true,
       builder: (_) => OAuthBindingsSheet(
         username: user.username,
         googleReady: _googleOAuthReady,
@@ -1099,6 +1102,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
+  String _sectionSlug(_SettingsTab section) =>
+      section == _SettingsTab.privacy ? 'privacy-controls' : section.name;
+
   void _openSection(_SettingsTab section) {
     if (_hasDirectory) {
       setState(() => _tab = section);
@@ -1114,11 +1120,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       MaterialPageRoute(
         builder: (_) => ReadingPageWindow(
           maxContentWidth: 1120,
-          child: SettingsPage(
-            initialSection: section == _SettingsTab.privacy
-                ? 'privacy-controls'
-                : section.name,
-          ),
+          child: SettingsPage(initialSection: _sectionSlug(section)),
         ),
       ),
     );
@@ -1140,160 +1142,230 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     ),
   );
 
+  String _themeModeLabel(AppLocalizations l10n, ThemeMode mode) =>
+      switch (mode) {
+        ThemeMode.system => l10n.settingsLanguageSystem,
+        ThemeMode.light => l10n.settingsThemeLight,
+        ThemeMode.dark => l10n.settingsThemeDark,
+      };
+
   Widget _buildIndexList(
     AppLocalizations l10n,
     ScrollController controller, {
     required bool hasDirectory,
     required _SettingsTab? activeTab,
-  }) => ListView(
-    controller: controller,
-    padding: const EdgeInsets.all(16),
-    children: [
-      if (_signedIn == true) ...[
-        _settingsSection(
-          context,
-          child: GfSettingRow(
-            key: const Key('settings-profile-card'),
-            symbol: 'user-round',
-            title:
-                _user.valueOrNull?.nickname ??
-                (_user.hasError ? l10n.commonRetry : l10n.settingsEditProfile),
-            description: _user.valueOrNull == null
-                ? (_user.hasError
-                      ? resolveErrorMessage(l10n, _user.error!)
-                      : l10n.commonLoading)
-                : '@${_user.valueOrNull!.username}',
-            trailing: _user.valueOrNull == null
-                ? null
-                : GfAvatar(
-                    src: resolveApiAssetUrl(_user.valueOrNull!.avatarUrl),
-                    size: 40,
-                  ),
-            onTap: _user.valueOrNull == null
-                ? (_user.hasError ? () => _loadUser() : null)
-                : () => _editProfile(_user.valueOrNull!),
+  }) {
+    final colors = GfTheme.colorsOf(context);
+    final user = _user.valueOrNull;
+    final inlineValue =
+        !hasDirectory && MediaQuery.textScalerOf(context).scale(16) < 24;
+    final themeLabel = _themeModeLabel(l10n, ref.watch(themeModeProvider));
+    final fontScaleLabel = textSizeLabel(l10n, ref.watch(appFontScaleProvider));
+    final commentViewLabel = switch (ref.watch(commentViewModeProvider)) {
+      CommentViewMode.tree => l10n.commentViewTree,
+      CommentViewMode.flat => l10n.commentViewFlat,
+    };
+    final languageLabel =
+        appLanguageNames[ref.watch(appLocaleProvider)?.languageCode] ??
+        l10n.settingsLanguageSystem;
+    return ListView(
+      controller: controller,
+      padding: const EdgeInsets.fromLTRB(
+        GfSpace.gutter,
+        GfSpace.md,
+        GfSpace.gutter,
+        GfSpace.xxxl,
+      ),
+      children: [
+        if (_signedIn == true) ...[
+          _settingsSection(
+            context,
+            child: GfSettingRow(
+              key: const Key('settings-profile-card'),
+              leading: user != null
+                  ? GfAvatar(
+                      src: resolveApiAssetUrl(user.avatarUrl),
+                      size: 48,
+                      frameColors: decorationColors(
+                        context,
+                        user.decoration?.avatarFrame,
+                      ),
+                      frameAssetUrl: decorationFrameAssetUrl(
+                        user.decoration?.avatarFrame,
+                      ),
+                      frameScale:
+                          user.decoration?.avatarFrame?.assetScale ?? 1.25,
+                    )
+                  : Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: colors.fill,
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: GfSymbol(
+                        'user-round',
+                        size: 22,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+              title: user != null
+                  ? (user.nickname.isNotEmpty ? user.nickname : user.username)
+                  : (_user.hasError ? l10n.commonRetry : l10n.settingsEditProfile),
+              description: user == null
+                  ? (_user.hasError
+                        ? resolveErrorMessage(l10n, _user.error!)
+                        : l10n.commonLoading)
+                  : '@${user.username}',
+              onTap: user == null
+                  ? (_user.hasError ? () => _loadUser() : null)
+                  : () => _editProfile(user),
+            ),
           ),
-        ),
-        const SizedBox(height: 20),
+          const SizedBox(height: GfSpace.section),
+          _settingsSection(
+            context,
+            title: l10n.settingsYourAccount,
+            dividerIndent: GfListSection.iconRowIndent,
+            children: [
+              for (final section in [
+                _SettingsTab.account,
+                _SettingsTab.privacy,
+                _SettingsTab.notifications,
+              ])
+                _categoryRow(
+                  hasDirectory: hasDirectory,
+                  activeTab: activeTab,
+                  key: ValueKey('settings-category-${section.name}'),
+                  section: section,
+                  symbol: switch (section) {
+                    _SettingsTab.account => 'shield-check',
+                    _SettingsTab.privacy => 'eye',
+                    _ => 'bell',
+                  },
+                  title: section.label(l10n),
+                  onTap: () => _openSection(section),
+                ),
+            ],
+          ),
+          const SizedBox(height: GfSpace.section),
+        ],
         _settingsSection(
           context,
-          title: l10n.settingsYourAccount,
+          title: l10n.settingsDisplay,
           dividerIndent: GfListSection.iconRowIndent,
           children: [
-            for (final section in [
-              _SettingsTab.account,
-              _SettingsTab.privacy,
-              _SettingsTab.notifications,
-            ])
-              _categoryRow(
-                key: ValueKey('settings-category-${section.name}'),
-                section: section,
-                hasDirectory: hasDirectory,
-                activeTab: activeTab,
-                symbol: switch (section) {
-                  _SettingsTab.account => 'shield-check',
-                  _SettingsTab.privacy => 'eye',
-                  _ => 'bell',
-                },
-                title: section.label(l10n),
-                onTap: () => _openSection(section),
-              ),
+            _categoryRow(
+              hasDirectory: hasDirectory,
+              activeTab: activeTab,
+              key: const ValueKey('settings-category-appearance'),
+              section: _SettingsTab.appearance,
+              symbol: 'palette',
+              title: _SettingsTab.appearance.label(l10n),
+              value: inlineValue ? themeLabel : null,
+              description: inlineValue ? null : themeLabel,
+              onTap: () => _openSection(_SettingsTab.appearance),
+            ),
+            _categoryRow(
+              hasDirectory: hasDirectory,
+              activeTab: activeTab,
+              key: const ValueKey('settings-category-textSize'),
+              section: _SettingsTab.textSize,
+              symbol: 'type',
+              title: _SettingsTab.textSize.label(l10n),
+              value: inlineValue ? fontScaleLabel : null,
+              description: inlineValue ? null : fontScaleLabel,
+              onTap: () => _openSection(_SettingsTab.textSize),
+            ),
+            _categoryRow(
+              hasDirectory: hasDirectory,
+              activeTab: activeTab,
+              key: const Key('settings-category-comment-view'),
+              symbol: 'message-circle',
+              title: l10n.settingsCommentView,
+              value: inlineValue ? commentViewLabel : null,
+              description: inlineValue ? null : commentViewLabel,
+              onTap: () => _showCommentViewModePicker(context),
+            ),
+            _categoryRow(
+              hasDirectory: hasDirectory,
+              activeTab: activeTab,
+              key: const Key('settings-category-language'),
+              symbol: 'languages',
+              title: l10n.settingsAppLanguage,
+              value: inlineValue ? languageLabel : null,
+              description: inlineValue ? null : languageLabel,
+              onTap: () => showAppLanguagePicker(context),
+            ),
           ],
         ),
-        const SizedBox(height: 20),
-      ],
-      _settingsSection(
-        context,
-        title: l10n.settingsDevice,
-        dividerIndent: GfListSection.iconRowIndent,
-        children: [
-          for (final section in [
-            _SettingsTab.appearance,
-            _SettingsTab.textSize,
-          ])
+        const SizedBox(height: GfSpace.section),
+        _settingsSection(
+          context,
+          title: l10n.settingsDevice,
+          dividerIndent: GfListSection.iconRowIndent,
+          children: [
             _categoryRow(
-              key: ValueKey('settings-category-${section.name}'),
-              section: section,
               hasDirectory: hasDirectory,
               activeTab: activeTab,
-              symbol: section == _SettingsTab.appearance ? 'palette' : 'type',
-              title: section.label(l10n),
-              onTap: () => _openSection(section),
+              key: const ValueKey('settings-category-widgets'),
+              section: _SettingsTab.widgets,
+              symbol: 'calendar-days',
+              title: _SettingsTab.widgets.label(l10n),
+              onTap: () => _openSection(_SettingsTab.widgets),
             ),
-          _categoryRow(
-            key: const Key('settings-category-comment-view'),
-            hasDirectory: hasDirectory,
-            activeTab: activeTab,
-            symbol: 'message-circle',
-            title: l10n.settingsCommentView,
-            description: switch (ref.watch(commentViewModeProvider)) {
-              CommentViewMode.tree => l10n.commentViewTree,
-              CommentViewMode.flat => l10n.commentViewFlat,
-            },
-            onTap: () => _showCommentViewModePicker(context),
-          ),
-          for (final section in [
-            _SettingsTab.widgets,
-            _SettingsTab.data,
-          ])
             _categoryRow(
-              key: ValueKey('settings-category-${section.name}'),
-              section: section,
               hasDirectory: hasDirectory,
               activeTab: activeTab,
-              symbol: section == _SettingsTab.widgets
-                  ? 'calendar-days'
-                  : 'folder',
-              title: section.label(l10n),
-              onTap: () => _openSection(section),
+              key: const ValueKey('settings-category-data'),
+              section: _SettingsTab.data,
+              symbol: 'folder',
+              title: _SettingsTab.data.label(l10n),
+              onTap: () => _openSection(_SettingsTab.data),
             ),
-          _categoryRow(
-            key: const Key('settings-category-language'),
+          ],
+        ),
+        const SizedBox(height: GfSpace.section),
+        _settingsSection(
+          context,
+          child: _categoryRow(
             hasDirectory: hasDirectory,
             activeTab: activeTab,
-            symbol: 'languages',
-            title: l10n.settingsAppLanguage,
-            description:
-                appLanguageNames[ref
-                    .watch(appLocaleProvider)
-                    ?.languageCode] ??
-                l10n.settingsLanguageSystem,
-            onTap: () => showAppLanguagePicker(context),
-          ),
-          _categoryRow(
             key: const Key('settings-category-about'),
-            hasDirectory: hasDirectory,
-            activeTab: activeTab,
             symbol: 'info',
             title: l10n.siteInfoTitle,
             onTap: () => context.push('/about'),
           ),
-        ],
-      ),
-      if (_signedIn == false) ...[
-        const SizedBox(height: 20),
-        GfButton(
-          label: l10n.authLoginTitle,
-          onPressed: () => context.push(
-            authLoginLocation(
-              returnTo: activeTab == null
-                  ? '/settings'
-                  : '/settings/${activeTab.name}',
+        ),
+        if (_signedIn == false) ...[
+          const SizedBox(height: GfSpace.section),
+          GfButton(
+            label: l10n.authLoginTitle,
+            size: GfButtonSize.large,
+            expanded: true,
+            onPressed: () => context.push(
+              authLoginLocation(
+                returnTo: activeTab == null
+                    ? '/settings'
+                    : '/settings/${_sectionSlug(activeTab)}',
+              ),
             ),
           ),
-        ),
+        ],
+        if (_signedIn == true) ...[
+          const SizedBox(height: GfSpace.section),
+          GfButton(
+            label: l10n.settingsLogout,
+            variant: GfButtonVariant.dangerSoft,
+            size: GfButtonSize.large,
+            expanded: true,
+            onPressed: _logout,
+          ),
+        ],
       ],
-      if (_signedIn == true) ...[
-        const SizedBox(height: 24),
-        GfButton(
-          label: l10n.settingsLogout,
-          variant: GfButtonVariant.outline,
-          expanded: true,
-          onPressed: _logout,
-        ),
-      ],
-    ],
-  );
+    );
+  }
 
   Widget _categoryRow({
     Key? key,
@@ -1302,6 +1374,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     required _SettingsTab? activeTab,
     required String symbol,
     required String title,
+    String? value,
     String? description,
     required VoidCallback onTap,
   }) {
@@ -1316,6 +1389,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           key: key,
           symbol: symbol,
           title: title,
+          value: value,
           description: description,
           trailing: selected
               ? GfSymbol(
@@ -1360,7 +1434,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           child: GfButton(
             label: l10n.authLoginTitle,
             onPressed: () => context.push(
-              authLoginLocation(returnTo: '/settings/${activeTab.name}'),
+              authLoginLocation(returnTo: '/settings/${_sectionSlug(activeTab)}'),
             ),
           ),
         );
@@ -1414,47 +1488,48 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final siteTheme = ref.watch(siteThemeProvider);
     return ListView(
       controller: controller,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(
+        GfSpace.gutter,
+        GfSpace.md,
+        GfSpace.gutter,
+        GfSpace.xxxl,
+      ),
       children: [
-        _settingsSection(
-          context,
-          child: RadioGroup<ThemeMode>(
+        RadioGroup<ThemeMode>(
             groupValue: mode,
             onChanged: (value) {
               if (value != null) {
                 ref.read(themeModeProvider.notifier).setMode(value);
               }
             },
-            child: Column(
+          child: _settingsSection(
+            context,
+            title: _hasDirectory ? l10n.settingsAppearance : null,
+            dividerIndent: 56,
               children: [
                 for (final choice in ThemeMode.values)
                   GfRadioListTile<ThemeMode>(
                     key: ValueKey('settings-theme-${choice.name}'),
-                    title: GfText(switch (choice) {
-                      ThemeMode.system => l10n.settingsLanguageSystem,
-                      ThemeMode.light => l10n.settingsThemeLight,
-                      ThemeMode.dark => l10n.settingsThemeDark,
-                    }),
+                  title: GfText(_themeModeLabel(l10n, choice)),
                     value: choice,
                   ),
               ],
             ),
           ),
-        ),
         if (siteTheme.available) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: GfSpace.section),
           _settingsSection(
             context,
-            child: SwitchListTile(
-              title: GfText(l10n.settingsFollowSiteTheme),
-              subtitle: GfText(l10n.settingsFollowSiteThemeDesc),
+            child: GfSwitchRow(
+              title: l10n.settingsFollowSiteTheme,
+              description: l10n.settingsFollowSiteThemeDesc,
               value: siteTheme.following,
               onChanged: (value) =>
                   ref.read(siteThemeProvider.notifier).setFollowing(value),
             ),
           ),
         ],
-        const SizedBox(height: 12),
+        const SizedBox(height: GfSpace.section),
         GfListSection(
           header: l10n.settingsNavigationStyle,
           footer: l10n.settingsNavigationStyleDesc,
@@ -1474,10 +1549,17 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   /// Account identity and security credentials.
   Widget _buildAccountTab(AppLocalizations l10n, ScrollController controller) {
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     return ListView(
       controller: controller,
       physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(
+        GfSpace.gutter,
+        GfSpace.md,
+        GfSpace.gutter,
+        GfSpace.xxxl,
+      ),
       children: <Widget>[
         if (_user.hasError && !_user.hasValue)
           _settingsSection(
@@ -1492,13 +1574,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         else
           _settingsSection(
             context,
+            title: l10n.settingsYourAccount,
             dividerIndent: GfListSection.iconRowIndent,
             children: [
               GfSettingRow(
                 symbol: 'at-sign',
                 title: l10n.authUsername,
-                description: _user.value?.username ?? '',
-                trailing: const GfSymbol('chevron-right', size: 18),
+                value: _user.value?.username,
                 onTap: _user.value == null ? null : _changeUsername,
               ),
               GfSettingRow(
@@ -1519,73 +1601,66 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   loading: () => GfText(l10n.commonLoading),
                   error: (_, _) => GfText(l10n.settingsEmailEdit),
                 ),
-                trailing: const GfSymbol('chevron-right', size: 18),
                 onTap: _changeEmail,
               ),
               GfSettingRow(
                 symbol: 'key-round',
                 title: l10n.settingsChangePassword,
                 description: l10n.settingsChangePasswordSub,
-                trailing: const GfSymbol('chevron-right', size: 18),
                 onTap: _changePassword,
               ),
             ],
           ),
-        const SizedBox(height: 16),
+        if (_requiresEmailVerification && _user.valueOrNull != null) ...[
+          const SizedBox(height: GfSpace.md),
         _settingsSection(
           context,
-          child: GfSettingRow(
+            child: Padding(
+              padding: const EdgeInsets.all(GfSpace.lg),
+              child: Column(
+                key: const ValueKey('account-activation-pending'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GfText(l10n.authVerificationPending, style: typography.title3),
+                  const SizedBox(height: GfSpace.sm),
+                  GfText(_user.value!.email, style: typography.bodyStrong),
+                  const SizedBox(height: GfSpace.xs),
+                  GfText(
+                    l10n.authVerificationPendingHint,
+                    style: typography.caption.copyWith(
+                      color: colors.textSecondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: GfSpace.md),
+        ActivationEmailAction(key: ValueKey(_activationRevision)),
+        const SizedBox(height: GfSpace.section),
+        _settingsSection(
+          context,
+          title: l10n.settingsTabSecurity,
+          dividerIndent: GfListSection.iconRowIndent,
+          children: [
+            GfSettingRow(
             symbol: 'link',
             title: l10n.settingsOAuth,
             description: l10n.settingsOAuthSub,
             onTap: _manageOAuth,
           ),
-        ),
-        if (_requiresEmailVerification && _user.valueOrNull != null) ...[
-          _settingsSection(
-            context,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                key: const ValueKey('account-activation-pending'),
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.authVerificationPending,
-                    style: GfTheme.typographyOf(context).title3,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(_user.value!.email),
-                  const SizedBox(height: 8),
-                  Text(l10n.authVerificationPendingHint),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-        ],
-        ActivationEmailAction(key: ValueKey(_activationRevision)),
-        const SizedBox(height: 12),
-        _settingsSection(
-          context,
-          title: l10n.settingsTotpTitle,
-          child: GfSettingRow(
+            GfSettingRow(
             symbol: 'shield-check',
-            title: l10n.settingsTotpEnable,
+              title: l10n.settingsTotpTitle,
             description: l10n.settingsTotpSetupSecret,
-            trailing: const GfSymbol('chevron-right', size: 18),
+              value: l10n.settingsTotpEnable,
             onTap: _manageTotp,
           ),
-        ),
-        const SizedBox(height: 12),
-        _settingsSection(
-          context,
-          title: l10n.settingsPasskeyTitle,
-          child: GfSettingRow(
+            GfSettingRow(
             symbol: 'key-round',
-            title: l10n.settingsPasskeyManage,
+              title: l10n.settingsPasskeyTitle,
             description: l10n.settingsPasskeyDescription,
-            trailing: const GfSymbol('chevron-right', size: 18),
             onTap: () => Navigator.of(context).push<void>(
               MaterialPageRoute<void>(
                 builder: (_) => const ReadingPageWindow(
@@ -1595,8 +1670,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ),
           ),
+          ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: GfSpace.section),
         _sessions.when(
           loading: () => _settingsSection(
             context,
@@ -1617,7 +1693,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 context,
                 title: l10n.settingsSessions,
                 child: Padding(
-                  padding: const EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(GfSpace.xxl),
                   child: GfEmpty(message: l10n.settingsSessionsEmpty),
                 ),
               );
@@ -1637,14 +1713,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     ),
                     subtitleWidget: GfText(
                       '${s.ipMasked} · ${_formatTs(s.createdAt)}',
-                      style: GfTheme.typographyOf(context).caption,
+                      style: typography.caption.copyWith(
+                        color: colors.textSecondary,
+                      ),
                     ),
                     trailing: s.isCurrent
                         ? GfText(
                             l10n.commonCurrent,
-                            style: GfTheme.typographyOf(context).caption
-                                .copyWith(
-                                  color: GfTheme.colorsOf(context).iconMuted,
+                            style: typography.caption.copyWith(
+                              color: colors.textSecondary,
                                 ),
                           )
                         : GfIconButton(
@@ -1655,11 +1732,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                           ),
                   ),
                 Padding(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(GfSpace.md),
                   child: GfButton(
                     label: l10n.settingsRevokeAll,
-                    variant: GfButtonVariant.danger,
-                    size: GfButtonSize.small,
+                    variant: GfButtonVariant.dangerSoft,
+                    size: GfButtonSize.medium,
+                    expanded: true,
                     onPressed: _revokeAll,
                   ),
                 ),
@@ -1667,7 +1745,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             );
           },
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: GfSpace.section),
         _settingsSection(
           context,
           child: GfSettingRow(
@@ -1685,7 +1763,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget _buildPrivacyTab(AppLocalizations l10n, ScrollController controller) =>
       ListView(
         controller: controller,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(
+          GfSpace.gutter,
+          GfSpace.md,
+          GfSpace.gutter,
+          GfSpace.xxxl,
+        ),
         children: [
           _settingsSection(
             context,
@@ -1726,13 +1809,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     ScrollController controller,
   ) => ListView(
     controller: controller,
-    padding: const EdgeInsets.all(16),
-    children: [
-      _settingsSection(
-        context,
-        title: l10n.unreadStyleTitle,
-        child: const UnreadDisplaySettings(),
+    padding: const EdgeInsets.fromLTRB(
+      GfSpace.gutter,
+      GfSpace.md,
+      GfSpace.gutter,
+      GfSpace.xxxl,
       ),
+    children: [
+      const UnreadDisplaySettings(),
+      const SizedBox(height: GfSpace.section),
       Consumer(
         builder: (context, ref, _) {
           final push = ref.watch(pushControllerProvider);
@@ -1751,7 +1836,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             PushChannelStatus.registrationFailed => l10n.settingsPushFailed,
             PushChannelStatus.permissionDenied => l10n.settingsPushDenied,
           };
-          return _settingsSection(
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _settingsSection(
             context,
             title: l10n.settingsPush,
             dividerIndent: GfListSection.iconRowIndent,
@@ -1774,8 +1862,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   }
                 },
               ),
-              Column(
-                children: [
                   GfSettingRow(
                     symbol: 'smartphone',
                     title: l10n.settingsPushDelivery,
@@ -1790,9 +1876,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                               ref.read(pushControllerProvider.notifier).enable()
                         : null,
                   ),
-                  const PushPreferencesPanel(),
-                ],
-              ),
               if (!isIOS)
                 GfSettingRow(
                   symbol: 'info',
@@ -1802,6 +1885,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                     mode: LaunchMode.externalApplication,
                   ),
                 ),
+            ],
+              ),
+              const SizedBox(height: GfSpace.md),
+              _settingsSection(context, child: const PushPreferencesPanel()),
             ],
           );
         },
@@ -1818,6 +1905,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final choice = await showDialog<({String mode, String password})>(
       context: context,
       animationStyle: GfMotion.dialogStyle(context),
+      barrierColor: GfTheme.colorsOf(context).scrim,
       builder: (_) => const AccountClosureDialog(),
     );
     if (choice == null || !mounted) return;
@@ -1989,9 +2077,11 @@ class _SettingsSessionsSkeleton extends StatelessWidget {
 Future<void> _showCommentViewModePicker(BuildContext context) =>
     showGfBottomSheet<void>(
       context,
+      showDragHandle: true,
       builder: (_) => Consumer(
         builder: (context, ref, _) {
           final l10n = AppLocalizations.of(context);
+          final colors = GfTheme.colorsOf(context);
           final selected = ref.watch(commentViewModeProvider);
           final options = [
             (
@@ -2008,26 +2098,28 @@ Future<void> _showCommentViewModePicker(BuildContext context) =>
             ),
           ];
           return SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+            padding: const EdgeInsets.only(bottom: GfSpace.lg),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GfSheetHeader(title: l10n.settingsCommentView),
+                GfListSection(
                 children: [
-                  GfText(
-                    l10n.settingsCommentView,
-                    style: GfTheme.typographyOf(context).title2,
-                  ),
-                  const SizedBox(height: 12),
                   for (final option in options)
-                    ListTile(
-                      key: option.key,
-                      title: GfText(option.title),
-                      subtitle: GfText(option.subtitle),
+                      Semantics(
                       selected: selected == option.mode,
+                        child: GfSettingRow(
+                          key: option.key,
+                          title: option.title,
+                          description: option.subtitle,
                       trailing: selected == option.mode
-                          ? const GfSymbol('check')
-                          : null,
+                              ? GfSymbol(
+                                  'check',
+                                  size: 18,
+                                  color: colors.primary,
+                                )
+                              : const SizedBox.shrink(),
                       onTap: () {
                         ref
                             .read(commentViewModeProvider.notifier)
@@ -2035,8 +2127,10 @@ Future<void> _showCommentViewModePicker(BuildContext context) =>
                         Navigator.pop(context);
                       },
                     ),
+                      ),
                 ],
               ),
+              ],
             ),
           );
         },

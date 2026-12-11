@@ -254,9 +254,11 @@ void main() {
     expect(find.text('108 正在关注'), findsOneWidget);
     expect(find.text('13 关注者'), findsOneWidget);
     expect(find.byType(ExpansionTile), findsNothing);
-    for (final title in ['草稿箱', '我的内容', '回收站']) {
+    for (final title in ['草稿箱', '我的内容', '表情库']) {
       expect(find.text(title), findsOneWidget);
     }
+    expect(find.text('回收站'), findsNothing);
+    expect(find.text('我的课程评价'), findsNothing);
     await tester.tap(find.text('108 正在关注'));
     await tester.pumpAndSettle();
     expect(app.router.state.uri.toString(), '/profile?stream=following');

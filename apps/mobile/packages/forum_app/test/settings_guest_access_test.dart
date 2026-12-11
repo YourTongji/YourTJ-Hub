@@ -163,8 +163,11 @@ void main() {
         await tester.drag(find.byType(ListView), const Offset(0, -1000));
         await tester.pumpAndSettle();
         expect(find.text(l10n.settingsLogout), findsNothing);
-        // Center the row after scrolling from the account section; its long
-        // description can otherwise place the title above the viewport.
+        await tester.scrollUntilVisible(
+          find.text(l10n.settingsAppLanguage),
+          -150,
+          scrollable: find.byType(Scrollable).first,
+        );
         await Scrollable.ensureVisible(
           tester.element(find.text(l10n.settingsAppLanguage)),
           alignment: 0.5,

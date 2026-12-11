@@ -55,6 +55,7 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
 
   AsyncValue<CourseListResultPayload> _page = const AsyncValue.loading();
   bool _canManageCourses = false;
+  bool _signedIn = false;
   List<CourseSummaryPayload> _courses = const <CourseSummaryPayload>[];
   bool _hasNext = false;
   bool _loadingMore = false;
@@ -186,6 +187,7 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
       if (!mounted) return;
       setState(() {
         _canManageCourses = payload.layout.viewer.canManageCourses;
+        _signedIn = payload.layout.viewer.isAuthenticated;
         _departmentOptions = departments;
         _termOptions = terms;
         _campusOptions = campuses;
@@ -431,6 +433,14 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 actions: <Widget>[
+                  if (_signedIn)
+                    GfIconButton(
+                      key: const ValueKey<String>('catalog-my-reviews'),
+                      symbol: 'square-pen',
+                      iconSize: 20,
+                      tooltip: l10n.myCourseReviewsTitle,
+                      onPressed: () => context.push('/my-course-reviews'),
+                    ),
                   if (_canManageCourses)
                     GfPopupMenuButton<String>(
                       tooltip: l10n.coursesManagement,
@@ -832,18 +842,37 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
     );
   }
 
-  Widget _retryNotice(String message, VoidCallback retry) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16),
+  Widget _retryNotice(String message, VoidCallback retry) {
+    final GfColors colors = GfTheme.colorsOf(context);
+    final GfTypography type = GfTheme.typographyOf(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+        decoration: BoxDecoration(
+          color: colors.surfaceTonal,
+          borderRadius: BorderRadius.circular(GfRadius.md),
+        ),
     child: Row(
       children: [
-        Expanded(child: GfText(message)),
-        TextButton(
+            Expanded(
+              child: GfText(
+                message,
+                style: type.small.copyWith(color: colors.textSecondary),
+              ),
+            ),
+            const SizedBox(width: 8),
+            GfButton(
+              label: AppLocalizations.of(context).commonRetry,
+              variant: GfButtonVariant.ghost,
+              size: GfButtonSize.small,
           onPressed: retry,
-          child: GfText(AppLocalizations.of(context).commonRetry),
         ),
       ],
     ),
+      ),
   );
+  }
 
   Widget _buildList(AppLocalizations l10n) {
     final copy = CourseCopy(l10n);
@@ -1226,21 +1255,13 @@ class _InstructorPickerSheetState extends State<_InstructorPickerSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: GfText(
-                    widget.title,
-                    style: type.heading.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                ),
-                TextButton(
+          GfSheetHeader(
+            title: widget.title,
+            trailing: GfButton(
+              label: copy.done,
+              variant: GfButtonVariant.ghost,
+              size: GfButtonSize.small,
                   onPressed: () => Navigator.pop(context, _draft),
-                  child: GfText(copy.done),
-                ),
-              ],
             ),
           ),
           GfDivider(color: colors.separator),
@@ -1372,6 +1393,8 @@ class _CourseOptionsSheetState extends State<_CourseOptionsSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final colors = GfTheme.colorsOf(context);
+    final type = GfTheme.typographyOf(context);
     final query = _search.text.trim().toLowerCase();
     final options = widget.options
         .where(
@@ -1384,21 +1407,13 @@ class _CourseOptionsSheetState extends State<_CourseOptionsSheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: GfText(
-                    widget.title,
-                    style: GfTheme.typographyOf(context).title2,
-                  ),
-                ),
-                TextButton(
+          GfSheetHeader(
+            title: widget.title,
+            trailing: GfButton(
+              label: l10n.courseCopyDone,
+              variant: GfButtonVariant.ghost,
+              size: GfButtonSize.small,
                   onPressed: () => Navigator.pop(context, _selected),
-                  child: GfText(l10n.courseCopyDone),
-                ),
-              ],
             ),
           ),
           Expanded(
@@ -1420,18 +1435,25 @@ class _CourseOptionsSheetState extends State<_CourseOptionsSheet> {
                 ),
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.fromLTRB(16, 6, 12, 4),
                     child: Wrap(
                       alignment: WrapAlignment.spaceBetween,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: 8,
                       children: [
-                        GfText(l10n.courseCopySelectedCount(_selected.length)),
-                        TextButton(
+                        GfText(
+                          l10n.courseCopySelectedCount(_selected.length),
+                          style: type.caption.copyWith(
+                            color: colors.textSecondary,
+                          ),
+                        ),
+                        GfButton(
+                          label: l10n.coursesClearSelection,
+                          variant: GfButtonVariant.ghost,
+                          size: GfButtonSize.small,
                           onPressed: _selected.isEmpty
                               ? null
                               : () => setState(_selected.clear),
-                          child: GfText(l10n.coursesClearSelection),
                         ),
                       ],
                     ),
@@ -1447,25 +1469,37 @@ class _CourseOptionsSheetState extends State<_CourseOptionsSheet> {
                           query.isEmpty
                               ? l10n.courseCopyNoOptions
                               : l10n.coursesFilterNoMatches,
+                          style: type.small.copyWith(
+                            color: colors.textSecondary,
+                          ),
                         ),
                       ),
                     ),
                   )
                 else
-                  SliverList.builder(
+                  SliverList.separated(
                     itemCount: options.length,
+                    separatorBuilder: (_, _) =>
+                        GfDivider(inset: 16, color: colors.separator),
                     itemBuilder: (context, index) {
                       final value = options[index];
-                      return CheckboxListTile(
-                        value: _selected.contains(value),
-                        title: GfText(widget.labels[value] ?? value),
-                        onChanged: (selected) => setState(() {
-                          if (selected == true) {
-                            _selected.add(value);
-                          } else {
+                      final checked = _selected.contains(value);
+                      void toggle() => setState(() {
+                        if (checked) {
                             _selected.remove(value);
+                        } else {
+                          _selected.add(value);
                           }
-                        }),
+                      });
+                      return GfSettingRow(
+                        title: widget.labels[value] ?? value,
+                        onTap: toggle,
+                        trailing: Checkbox(
+                          value: checked,
+                          activeColor: colors.primary,
+                          checkColor: colors.primaryContent,
+                          onChanged: (_) => toggle(),
+                        ),
                       );
                     },
                   ),

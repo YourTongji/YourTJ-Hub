@@ -166,9 +166,9 @@ Future<void> changeUserBlock(
   ref.invalidate(userBlocksProvider);
 }
 
-Future<void> showBlockedUsers(BuildContext context) => showDialog<void>(
-  context: context,
-  animationStyle: GfMotion.dialogStyle(context),
+Future<void> showBlockedUsers(BuildContext context) => showGfAlertDialog<void>(
+  context,
+  barrierDismissible: true,
   builder: (_) => const _BlockedUsersDialog(),
 );
 
@@ -177,48 +177,60 @@ class _BlockedUsersDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      scrollable: true,
+    final colors = GfTheme.colorsOf(context);
+    final hairline = gfHairline(context);
+    return GfAlertDialog(
       title: GfText(l10n.userBlocks),
-      content: SizedBox(
-        width: 420,
-        child: ref
-            .watch(userBlocksProvider)
-            .when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, _) => Column(
-                children: [
-                  GfText(resolveErrorMessage(l10n, error)),
-                  TextButton(
-                    onPressed: () => ref.invalidate(userBlocksProvider),
-                    child: GfText(l10n.commonRetry),
-                  ),
-                ],
-              ),
-              data: (data) => data.blocks.isEmpty
-                  ? GfText(l10n.userBlocksEmpty)
-                  : Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final item in data.blocks)
-                          ListTile(
-                            title: GfText(
-                              item.username.isEmpty
-                                  ? '#${item.targetUserId}'
-                                  : item.username,
-                            ),
-                            trailing: UserBlockButton(
-                              userId: item.targetUserId,
-                            ),
-                          ),
-                      ],
-                    ),
+      content: ref
+          .watch(userBlocksProvider)
+          .when(
+            loading: () => const Padding(
+              padding: EdgeInsets.symmetric(vertical: GfSpace.lg),
+              child: Center(child: GfLoadingIndicator(small: true)),
             ),
-      ),
+            error: (error, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                GfText(resolveErrorMessage(l10n, error)),
+                const SizedBox(height: GfSpace.md),
+                GfButton(
+                  label: l10n.commonRetry,
+                  variant: GfButtonVariant.secondary,
+                  size: GfButtonSize.small,
+                  onPressed: () => ref.invalidate(userBlocksProvider),
+                ),
+              ],
+            ),
+            data: (data) => data.blocks.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.symmetric(vertical: GfSpace.sm),
+                    child: GfText(l10n.userBlocksEmpty),
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < data.blocks.length; i++) ...[
+                        if (i > 0)
+                          Container(height: hairline, color: colors.separator),
+                        GfSettingRow(
+                          title: data.blocks[i].username.isEmpty
+                              ? '#${data.blocks[i].targetUserId}'
+                              : data.blocks[i].username,
+                          trailing: UserBlockButton(
+                            userId: data.blocks[i].targetUserId,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+          ),
       actions: [
-        TextButton(
+        GfButton(
+          label: l10n.commonClose,
+          variant: GfButtonVariant.secondary,
           onPressed: () => Navigator.pop(context),
-          child: GfText(l10n.commonClose),
         ),
       ],
     );

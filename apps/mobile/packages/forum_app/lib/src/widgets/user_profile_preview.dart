@@ -83,9 +83,7 @@ Future<void> showUserProfilePreview(
               child: BackdropFilter(
                 filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
                 child: ColoredBox(
-                  color: Theme.of(
-                    dialogContext,
-                  ).colorScheme.scrim.withValues(alpha: .46),
+                  color: GfTheme.colorsOf(dialogContext).scrim,
                 ),
               ),
             ),
@@ -334,11 +332,15 @@ class _UserProfilePreviewState extends ConsumerState<UserProfilePreview> {
     final coverUrl = cover?.isNotEmpty == true
         ? resolveApiAssetUrl(cover!)
         : null;
-    final isLightTheme = Theme.of(context).brightness == Brightness.light;
-    final actionSurface = colors.base100.withValues(alpha: .66);
+    final isLightTheme = !colors.isDark;
+    final actionSurface = coverUrl != null
+        ? colors.surfaceRaised.withValues(alpha: .72)
+        : colors.surfaceTonal;
     // Strengthen the hairline with the active foreground token so it survives
     // both ends of the cover-derived glass field.
-    final actionBorder = Color.lerp(colors.line, colors.baseContent, .48)!;
+    final actionBorder = coverUrl != null
+        ? Color.lerp(colors.outline, colors.textPrimary, .22)!
+        : colors.outline;
     final radii = BorderRadius.circular(GfRadius.xl);
     final viewportHeight = MediaQuery.sizeOf(context).height;
     final availableHeight =
@@ -354,70 +356,78 @@ class _UserProfilePreviewState extends ConsumerState<UserProfilePreview> {
           children: [
             Padding(
               padding: const EdgeInsets.only(top: 38),
-              child: Material(
-                color: colors.base100,
-                elevation: isLightTheme ? 2 : 0,
-                shape: RoundedRectangleBorder(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
                   borderRadius: radii,
-                  side: BorderSide(
-                    color: colors.line.withValues(
-                      alpha: isLightTheme ? 1 : .72,
+                  boxShadow: colors.elevation(GfElevation.high),
+                ),
+                child: Material(
+                  color: colors.surfaceRaised,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: radii,
+                    side: BorderSide(
+                      color: colors.separator,
+                      width: gfHairline(context),
                     ),
                   ),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Stack(
-                  children: [
-                    if (coverUrl != null) ...[
-                      Positioned.fill(
-                        child: ImageFiltered(
-                          imageFilter: ImageFilter.blur(sigmaX: 34, sigmaY: 42),
-                          child: GfNetworkImage(
-                            coverUrl,
-                            // Stretching only the blurred duplicate lets its
-                            // full-width color field flow through the tall card.
-                            fit: BoxFit.fill,
-                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                          ),
-                        ),
-                      ),
-                      Positioned.fill(
-                        child: ColoredBox(
-                          color: colors.base100.withValues(
-                            alpha: isLightTheme ? .60 : .52,
-                          ),
-                        ),
-                      ),
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        child: AspectRatio(
-                          // Covers are uploaded at 5:1; keep this banner sharp
-                          // while its lower edge fades into the full-card field.
-                          aspectRatio: 5,
-                          child: ShaderMask(
-                            blendMode: BlendMode.dstIn,
-                            shaderCallback: (bounds) => const LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.white,
-                                Colors.white,
-                                Colors.transparent,
-                              ],
-                              stops: [0, .58, 1],
-                            ).createShader(bounds),
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    children: [
+                      if (coverUrl != null) ...[
+                        Positioned.fill(
+                          child: ImageFiltered(
+                            imageFilter: ImageFilter.blur(
+                              sigmaX: 34,
+                              sigmaY: 42,
+                            ),
                             child: GfNetworkImage(
                               coverUrl,
-                              fit: BoxFit.cover,
+                              // Stretching only the blurred duplicate lets its
+                              // full-width color field flow through the tall card.
+                              fit: BoxFit.fill,
                               errorBuilder: (_, _, _) =>
-                                  ColoredBox(color: colors.base200),
+                                  const SizedBox.shrink(),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                        Positioned.fill(
+                          child: ColoredBox(
+                            color: colors.surfaceRaised.withValues(
+                              alpha: isLightTheme ? .62 : .54,
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          child: AspectRatio(
+                            // Covers are uploaded at 5:1; keep this banner sharp
+                            // while its lower edge fades into the full-card field.
+                            aspectRatio: 5,
+                            child: ShaderMask(
+                              blendMode: BlendMode.dstIn,
+                              shaderCallback: (bounds) => const LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.white,
+                                  Colors.white,
+                                  Colors.transparent,
+                                ],
+                                stops: [0, .58, 1],
+                              ).createShader(bounds),
+                              child: GfNetworkImage(
+                                coverUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) =>
+                                    ColoredBox(color: colors.surfaceTonal),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ConstrainedBox(
                       constraints: BoxConstraints(
                         maxHeight: math.max(0.0, maxHeight - 38),
@@ -749,6 +759,7 @@ class _UserProfilePreviewState extends ConsumerState<UserProfilePreview> {
                   ],
                 ),
               ),
+              ),
             ),
             Positioned(
               left: 20,
@@ -756,8 +767,8 @@ class _UserProfilePreviewState extends ConsumerState<UserProfilePreview> {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: colors.base100,
-                  boxShadow: GfTheme.shadowsOf(context).floating,
+                  color: colors.surfaceRaised,
+                  boxShadow: colors.elevation(GfElevation.mid),
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(4),
@@ -797,6 +808,7 @@ class _UserProfilePreviewState extends ConsumerState<UserProfilePreview> {
   Widget _closedAccount(UserCardPayload user, AppLocalizations l10n) {
     final context = this.context;
     final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     return Column(
       children: [
         GfUserCard(
@@ -826,8 +838,8 @@ class _UserProfilePreviewState extends ConsumerState<UserProfilePreview> {
               const SizedBox(height: 8),
               GfText(
                 l10n.profileAccountClosedTitle,
-                style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                  color: colors.baseContent,
+                style: typography.subhead.copyWith(
+                  color: colors.textPrimary,
                   fontWeight: FontWeight.w700,
                 ),
                 textAlign: TextAlign.center,
@@ -835,8 +847,8 @@ class _UserProfilePreviewState extends ConsumerState<UserProfilePreview> {
               const SizedBox(height: 6),
               GfText(
                 l10n.profileAccountClosedDescription,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: colors.iconMuted,
+                style: typography.caption.copyWith(
+                  color: colors.textSecondary,
                   height: 1.5,
                 ),
                 textAlign: TextAlign.center,
@@ -854,7 +866,7 @@ class _UserProfilePreviewState extends ConsumerState<UserProfilePreview> {
     AppLocalizations l10n,
   ) {
     final colors = GfTheme.colorsOf(context);
-    final isLightTheme = Theme.of(context).brightness == Brightness.light;
+    final isLightTheme = !colors.isDark;
     final notes = PrivateNotesScope.of(context);
     final links = publicProfileLinks(user).take(8).toList();
     final joinedAt = user.createdAt.trim().isEmpty
@@ -881,9 +893,12 @@ class _UserProfilePreviewState extends ConsumerState<UserProfilePreview> {
     Widget statusBadge(GfBadge badge, {required double radius}) => isLightTheme
         ? DecoratedBox(
             decoration: BoxDecoration(
-              color: colors.base100.withValues(alpha: .72),
+              color: colors.surfaceRaised.withValues(alpha: .76),
               borderRadius: BorderRadius.circular(radius),
-              border: Border.all(color: colors.line.withValues(alpha: .72)),
+              border: Border.all(
+                color: colors.separator,
+                width: gfHairline(context),
+              ),
             ),
             child: badge,
           )

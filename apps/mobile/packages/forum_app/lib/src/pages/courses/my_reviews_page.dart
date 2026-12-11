@@ -238,8 +238,13 @@ class _MyCourseReviewsPageState extends ConsumerState<MyCourseReviewsPage> {
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: colors.base100,
-                    border: Border.all(color: colors.line),
+                    color: colors.surfaceTonal,
+                    border: colors.isDark
+                        ? Border.all(
+                            color: colors.separator,
+                            width: gfHairline(context),
+                          )
+                        : null,
                     borderRadius: BorderRadius.circular(GfRadius.lg),
                   ),
                   child: Column(

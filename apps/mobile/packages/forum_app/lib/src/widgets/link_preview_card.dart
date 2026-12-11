@@ -34,8 +34,7 @@ class _GfLinkPreviewCardState extends ConsumerState<GfLinkPreviewCard> {
   Widget build(BuildContext context) {
     final LinkPreviewPayload preview = widget.preview;
     final GfColors colors = GfTheme.colorsOf(context);
-    final GfBorders borders = GfTheme.bordersOf(context);
-    final GfRadii radii = GfTheme.radiiOf(context);
+    final GfTypography typography = GfTheme.typographyOf(context);
     final String? coverUrl =
         !_coverFailed && preview.imageUrl?.isNotEmpty == true
         ? resolveApiAssetUrl(preview.imageUrl!)
@@ -116,34 +115,30 @@ class _GfLinkPreviewCardState extends ConsumerState<GfLinkPreviewCard> {
                           sourceLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: colors.textSecondary),
+                          style: typography.meta.copyWith(
+                            color: colors.textSecondary,
+                          ),
                         ),
                       ),
                       // 资源类型徽标只在严格识别出平台资源时出现（服务端
                       // platform + resourceType），通用卡片上不会有它。
                       if (platformLabels.resourceType.isNotEmpty) ...<Widget>[
-                        const SizedBox(width: 6),
+                        const SizedBox(width: GfSpace.xs + 2),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
+                            horizontal: GfSpace.xs + 2,
                             vertical: 2,
                           ),
                           decoration: BoxDecoration(
+                            color: colors.fill,
                             borderRadius: BorderRadius.circular(GfRadius.full),
-                            border: Border.all(
-                              color: colors.line,
-                              width: borders.width,
-                            ),
                           ),
                           child: GfText(
                             platformLabels.resourceType,
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  fontSize: 11,
-                                  height: 1.2,
-                                  color: colors.textSecondary,
-                                ),
+                            style: typography.label.copyWith(
+                              fontWeight: FontWeight.w500,
+                              color: colors.textSecondary,
+                            ),
                           ),
                         ),
                       ],
@@ -152,52 +147,48 @@ class _GfLinkPreviewCardState extends ConsumerState<GfLinkPreviewCard> {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: GfSpace.xs),
             GfText(
               title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: colors.baseContent,
+              style: typography.subhead.copyWith(
+                color: colors.textPrimary,
                 fontWeight: FontWeight.w600,
                 height: 1.35,
               ),
             ),
             // 作者/艺术家缺失就整行省略：服务端从不合成字段，客户端也不留空标签。
             if (platformLabels.author.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 4),
+              const SizedBox(height: GfSpace.xs),
               GfText(
                 platformLabels.author,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 12,
-                  color: colors.textSecondary,
-                ),
+                style: typography.meta.copyWith(color: colors.textSecondary),
               ),
             ],
             if (description.isNotEmpty && descriptionLines > 0) ...<Widget>[
-              const SizedBox(height: 12),
+              const SizedBox(height: GfSpace.sm + 2),
               GfText(
                 description,
                 maxLines: descriptionLines,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 13,
+                style: typography.caption.copyWith(
                   color: colors.textSecondary,
                   height: 1.4,
                 ),
               ),
             ],
             if (hostLabel.isNotEmpty) ...<Widget>[
-              const SizedBox(height: 12),
+              const SizedBox(height: GfSpace.sm + 2),
               GfText(
                 hostLabel,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  fontSize: 11,
-                  color: colors.textSecondary,
+                style: typography.label.copyWith(
+                  fontWeight: FontWeight.w400,
+                  color: colors.textPlaceholder,
                 ),
               ),
             ],
@@ -215,12 +206,15 @@ class _GfLinkPreviewCardState extends ConsumerState<GfLinkPreviewCard> {
               ? l10n?.linkPreviewExternalTitle
               : null,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
+            padding: const EdgeInsets.symmetric(vertical: GfSpace.sm),
             child: Material(
-              color: colors.base100,
+              color: colors.surfaceTonal,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(radii.box),
-                side: BorderSide(color: colors.line, width: borders.width),
+                borderRadius: BorderRadius.circular(GfRadius.md),
+                side: BorderSide(
+                  color: colors.separator,
+                  width: gfHairline(context),
+                ),
               ),
               clipBehavior: Clip.antiAlias,
               child: InkWell(

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:forum_app/src/widgets/account_drawer.dart';
+import 'package:forum_app/src/widgets/stickers/sticker_strings.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import 'fixtures/page_fixtures.dart';
@@ -93,7 +94,7 @@ void _expectSectionDivider(
           find.descendant(of: divider, matching: find.byType(Divider)),
         )
         .color,
-    GfTheme.colorsOf(tester.element(divider)).line,
+    GfTheme.colorsOf(tester.element(divider)).separator,
   );
   // Decorative: the hairline owns no semantics, tap or focus target.
   expect(
@@ -123,10 +124,10 @@ void main() {
       'signed-in drawer separates the account entries from the rest (${brightness.name})',
       (tester) async {
         await _openDrawer(tester, signedIn: true, brightness: brightness);
-        final l10n = AppLocalizations.of(tester.element(find.byType(Drawer)));
+        final drawerContext = tester.element(find.byType(Drawer));
         _expectSectionDivider(
           tester,
-          lastAccountEntry: l10n.myCourseReviewsTitle,
+          lastAccountEntry: StickerStrings(drawerContext).title,
         );
       },
     );

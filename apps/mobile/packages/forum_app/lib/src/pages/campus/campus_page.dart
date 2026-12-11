@@ -436,12 +436,15 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         GfText(l.campusDataNeedsRefresh),
-        TextButton.icon(
+        const SizedBox(height: 6),
+        GfButton(
           onPressed: loading
               ? null
               : () => ref.read(campusControllerProvider.notifier).refresh(),
-          icon: const GfSymbol('refresh-cw', size: 18),
-          label: GfText(l.commonRefresh),
+          icon: const GfSymbol('refresh-cw', size: 16),
+          label: l.commonRefresh,
+          variant: GfButtonVariant.ghost,
+          size: GfButtonSize.small,
         ),
       ],
     );
@@ -723,12 +726,17 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
         GfText(wishes[_wish], style: GfTheme.typographyOf(context).body),
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton.icon(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: GfButton(
             onPressed: () => setState(
               () => _wish = (_wish + 1 + math.Random().nextInt(3)) % 4,
             ),
             icon: const GfSymbol('refresh-cw', size: 16),
-            label: GfText(l.campusAnotherWish),
+              label: l.campusAnotherWish,
+              variant: GfButtonVariant.ghost,
+              size: GfButtonSize.small,
+            ),
           ),
         ),
         const SizedBox(height: 20),
@@ -852,9 +860,11 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
       child: _section(
         l.campusMessages,
         _dataset(state, 'messages', (data) => _messages(data, recent: true)),
-        action: TextButton(
+        action: GfButton(
+          label: l.campusAllNotices,
+          variant: GfButtonVariant.ghost,
+          size: GfButtonSize.small,
           onPressed: () => _select('messages'),
-          child: GfText(l.campusAllNotices),
         ),
       ),
     );
@@ -1093,15 +1103,20 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
             children: [
               const CampusConnection(compact: true),
               const SizedBox(height: 12),
-              TextButton(
+              GfButton(
                 key: const Key('campus-timetable-courses'),
+                label: l.coursesTitle,
+                variant: GfButtonVariant.secondary,
+                expanded: true,
                 onPressed: () => context.push('/courses'),
-                child: GfText(l.coursesTitle, textAlign: TextAlign.center),
               ),
-              TextButton(
+              const SizedBox(height: 8),
+              GfButton(
                 key: const Key('campus-timetable-schedule'),
+                label: l.scheduleTitle,
+                variant: GfButtonVariant.ghost,
+                expanded: true,
                 onPressed: () => context.push('/schedule'),
-                child: GfText(l.scheduleTitle, textAlign: TextAlign.center),
               ),
             ],
           ),
@@ -1789,9 +1804,11 @@ class _CampusRefreshSkeletonState extends State<_CampusRefreshSkeleton>
           Column(
             children: [_messageCard(recent: true), _messageCard(recent: true)],
           ),
-          action: TextButton(
+          action: GfButton(
+            label: l.campusAllNotices,
+            variant: GfButtonVariant.ghost,
+            size: GfButtonSize.small,
             onPressed: widget.onSelectMessages,
-            child: GfText(l.campusAllNotices),
           ),
         ),
       ],

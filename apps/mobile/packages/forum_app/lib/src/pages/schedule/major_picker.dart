@@ -40,6 +40,7 @@ class _ScheduleMajorPickerState extends State<ScheduleMajorPicker> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final colors = GfTheme.colorsOf(context);
     final query = _search.text.trim().toLowerCase();
     final items = widget.items
         .where(
@@ -54,32 +55,11 @@ class _ScheduleMajorPickerState extends State<ScheduleMajorPicker> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      GfText(
-                        l.scheduleMajor,
-                        style: GfTheme.typographyOf(context).title3,
-                      ),
-                      GfText(
-                        widget.contextLabel,
-                        style: GfTheme.typographyOf(context).small,
-                      ),
-                    ],
-                  ),
-                ),
-                GfIconButton(
-                  symbol: 'x',
-                  tooltip: l.commonClose,
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
+          GfSheetHeader(
+            title: l.scheduleMajor,
+            description: widget.contextLabel,
+            closeLabel: l.commonClose,
+            onClose: () => Navigator.pop(context),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -100,26 +80,38 @@ class _ScheduleMajorPickerState extends State<ScheduleMajorPicker> {
                         : l.scheduleMajorNoMatch,
                     action: query.isEmpty
                         ? null
-                        : TextButton(
+                        : GfButton(
+                            label: l.courseCopyClearSearch,
+                            variant: GfButtonVariant.ghost,
+                            size: GfButtonSize.small,
                             onPressed: _clear,
-                            child: GfText(l.courseCopyClearSearch),
                           ),
                   )
-                : ListView.builder(
+                : ListView.separated(
                     shrinkWrap: true,
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     itemCount: items.length,
+                    separatorBuilder: (_, _) =>
+                        GfDivider(inset: 16, color: colors.separator),
                     itemBuilder: (context, index) {
                       final item = items[index];
                       final selected = item.code == widget.selectedCode;
-                      return ListTile(
-                        key: ValueKey('schedule-major-option-${item.code}'),
-                        title: GfText(_displayName(item)),
-                        subtitle: GfText(item.code),
+                      return Semantics(
                         selected: selected,
-                        trailing: selected ? const GfSymbol('check') : null,
-                        onTap: () => Navigator.pop(context, item),
+                        child: GfSettingRow(
+                          key: ValueKey('schedule-major-option-${item.code}'),
+                          title: _displayName(item),
+                          description: item.code,
+                          trailing: selected
+                              ? GfSymbol(
+                                  'check',
+                                  size: 18,
+                                  color: colors.primary,
+                                )
+                              : const SizedBox.shrink(),
+                          onTap: () => Navigator.pop(context, item),
+                        ),
                       );
                     },
                   ),
