@@ -10,7 +10,6 @@ import 'package:share_plus/share_plus.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../../../l10n/app_localizations.dart';
-import '../../schedule/schedule_grid.dart';
 import '../../schedule/schedule_store.dart';
 import '../../widgets/schedule_time_grid.dart';
 
@@ -25,7 +24,7 @@ Future<void> exportSchedulePng({
 }) async {
   final AppLocalizations l10n = AppLocalizations.of(context);
   try {
-    final Uint8List bytes = await captureSchedulePng(context, grid, times);
+    final Uint8List bytes = await _captureSchedulePng(context, grid, times);
     if (!context.mounted) return;
     final Directory dir = Directory.systemTemp;
     final File file = File('${dir.path}/yourtj-schedule.png');
@@ -42,8 +41,7 @@ Future<void> exportSchedulePng({
   }
 }
 
-@visibleForTesting
-Future<Uint8List> captureSchedulePng(
+Future<Uint8List> _captureSchedulePng(
   BuildContext context,
   ScheduleGridData grid,
   List<SectionTime> times,
