@@ -6,7 +6,7 @@
 >
 > Owner: Platform maintainers
 >
-> Last verified: 2026-12-02
+> Last verified: 2026-12-03
 
 This standard applies the native reading direction in [0037](../decisions/0037-adaptive-mobile-reading-window.md)
 to the Flutter app. [Mobile experience](mobile-experience.md) records implemented behavior. Rules marked
@@ -154,14 +154,22 @@ tab row remain stable. Direct selection by tap animates the same icon, label and
 with the 180 ms content motion. Loaded pages and scroll positions are independent per stream, while obsolete
 requests are cancelled or ignored.
 Device preferences are separate from account editing, account security and privacy. The settings
-directory and compact index share the same groups, with one profile editor and a separate combined
-badge editor. Standard setting-row icons use a 24-pixel slot; custom avatars and artwork preserve
+directory and compact index share the same reorganized groups (`Your account`, `Display`, `This device`,
+and `About`) with an avatar-left profile header, live right-aligned preference values on compact widths,
+one profile editor and a separate combined badge editor. All settings sub-pages (Account & Security,
+Appearance, Text Size, Notifications, Data & Storage, and Home Screen Schedule Widget) share
+`canvasGrouped` with inset `GfListSection` cards and native `GfAlertDialog`/`GfBottomSheet`/`GfInput`/`GfButton`
+forms. Standard setting-row icons use a 24-pixel slot; custom avatars and artwork preserve
 their dimensions, with a 24-pixel minimum column for smaller marks;
 destructive rows use error text and omit navigation chevrons. Appearance offers System,
-Light and Dark, and an already open choice sheet updates with the selected theme. Device
+Light and Dark inside grouped radio rows with inset hairlines and a framed navigation-style preview,
+and an already open choice sheet updates with the selected theme. Device
 preferences also include Comment view (Tree default or Flat, persisted on-device), so Topic
 Detail's replies header keeps the reply count on the left and the right-aligned sort capsule
-on one row at standard phone widths.
+on one row at standard phone widths. The left account drawer keeps focused core account links
+(Profile, Bookmarks, Drafts, My Content, Sticker Library, and permission-gated workspaces) above a
+pinned bottom `Settings` and theme quick-toggle footer; Recycle Bin lives directly in Content
+Management's AppBar and My Course Reviews lives directly in Course Catalog's AppBar.
 
 `Current`: the profile editor's single-line nickname input, label and trailing length counter share
 the row's vertical center. The counter updates by grapheme cluster without reserving a second line
@@ -184,7 +192,10 @@ lives in [mobile experience](mobile-experience.md#publishing).
 
 `Current`: profile and password editing use pages and preserve input on failed saves. Shared short
 choice sheets use a drag handle, 28-pixel top corners, one safe-area boundary and a 640-pixel width
-limit. Menus, choices and confirmations use Material presentation on every platform; see
+limit. Menus, choices and confirmations use Material presentation on every platform via shared
+`GfAlertDialog`, `GfBottomSheet`, `GfInput`, `GfButton` and `showGfToast` surfaces across Drafts,
+Content, Messages, Notifications, Courses, Schedule, Campus, Wiki, Stickers, Auth, Settings and Admin,
+paired with flat `surfaceTonal` cards and `separator` hairlines; see
 [0100](../decisions/0100-material-interaction-surfaces-on-ios.md).
 `Partial`: legacy forms still use bounded scrollable sheets; profile, password and course
 review editing confirm discarding changed input.
@@ -307,7 +318,7 @@ Comment and conversation marks use ReIcon `chat` Outline; the new-message FAB us
 `message-favorite` Outline.
 The login wordmark uses the matching light and dark brand assets; the Tongji SSO seal keeps its
 official blue in light mode and uses the theme's lighter blue in dark mode for contrast.
-Disabled icons use a subdued foreground. The login theme switch
+Disabled button labels and icons dim together to `textDisabled` in both themes. The login theme switch
 announces the theme it will select. Campus connection explains which snapshots remain on-device
 and provides the same confirmed cache-clearing control as Settings; the control preserves drafts,
 schedule plans and the school binding.

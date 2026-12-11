@@ -98,20 +98,45 @@ class _WikiHomePageState extends ConsumerState<WikiHomePage> {
                         style: GfTheme.typographyOf(context).display,
                       ),
                       const SizedBox(height: 16),
-                      InkWell(
-                        onTap: () => context.push('/search?scope=wiki'),
-                        child: Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: GfTheme.colorsOf(context).base200,
-                            borderRadius: BorderRadius.circular(GfRadius.sm),
-                          ),
-                          child: Row(
-                            children: [
-                              const GfSymbol('search', size: 20),
-                              const SizedBox(width: 12),
-                              Expanded(child: GfText(l10n.wikiSearchHint)),
-                            ],
+                      Material(
+                        color: GfTheme.colorsOf(context).surfaceTonal,
+                        shape: const StadiumBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => context.push('/search?scope=wiki'),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: GfControl.regular,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                children: [
+                                  GfSymbol(
+                                    'search',
+                                    size: 18,
+                                    color: GfTheme.colorsOf(
+                                      context,
+                                    ).textPlaceholder,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: GfText(
+                                      l10n.wikiSearchHint,
+                                      style: GfTheme.typographyOf(context).body
+                                          .copyWith(
+                                            color: GfTheme.colorsOf(
+                                              context,
+                                            ).textPlaceholder,
+                                          ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ),
@@ -151,8 +176,10 @@ class _WikiHomePageState extends ConsumerState<WikiHomePage> {
                     ),
                   ),
                   SizedBox(
-                    width: wide ? 1 : 0,
-                    child: ColoredBox(color: GfTheme.colorsOf(context).line),
+                    width: wide ? gfHairline(context) : 0,
+                    child: ColoredBox(
+                      color: GfTheme.colorsOf(context).separator,
+                    ),
                   ),
                   Expanded(
                     child: ListView(
@@ -228,12 +255,10 @@ class _NamespaceCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: colors.base200,
-                  borderRadius: BorderRadius.circular(
-                    GfTheme.radiiOf(context).selector,
-                  ),
+                  color: colors.surfaceTonal,
+                  borderRadius: BorderRadius.circular(GfRadius.full),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -264,12 +289,17 @@ class _NamespaceCard extends StatelessWidget {
           if (namespace.updatedAt.isNotEmpty) ...<Widget>[
             const SizedBox(height: 8),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: <Widget>[
-                GfSymbol('clock', size: 12, color: faint),
+                GfSymbol('clock', size: 13, color: faint),
                 const SizedBox(width: 4),
                 GfText(
                   formatDateTime(namespace.updatedAt),
-                  style: typography.caption.copyWith(color: faint),
+                  style: typography.caption.copyWith(
+                    color: faint,
+                    height: 1.2,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ],
             ),

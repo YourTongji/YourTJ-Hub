@@ -19,31 +19,61 @@ Future<bool> showGfImageSaveSheet(
   required String saveImageLabel,
 }) async {
   final GfColors colors = GfTheme.colorsOf(context);
-  final GfBorders borders = GfTheme.bordersOf(context);
+  final GfTypography typography = GfTheme.typographyOf(context);
   return await showModalBottomSheet<bool>(
         context: context,
         // Keep the action sheet above the persistent mobile shell and viewer route.
         useRootNavigator: true,
         sheetAnimationStyle: GfMotion.sheetStyle(context),
         showDragHandle: true,
-        backgroundColor: colors.base100,
+        backgroundColor: colors.surfaceRaised,
         shape: RoundedRectangleBorder(
           borderRadius: const BorderRadius.vertical(
             top: Radius.circular(GfRadius.xl),
           ),
-          side: BorderSide(color: colors.line, width: borders.width),
+          side: colors.isDark
+              ? BorderSide(color: colors.separator, width: gfHairline(context))
+              : BorderSide.none,
         ),
         builder: (BuildContext sheetContext) => SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: ListTile(
-              minVerticalPadding: 14,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(GfRadius.lg),
+            padding: const EdgeInsets.fromLTRB(
+              GfSpace.gutter,
+              0,
+              GfSpace.gutter,
+              GfSpace.md,
+            ),
+            child: Material(
+              color: colors.surfaceTonal,
+              borderRadius: BorderRadius.circular(GfRadius.lg),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => Navigator.of(sheetContext).pop(true),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: GfSpace.lg,
+                    vertical: GfSpace.md + 2,
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      GfSymbol(
+                        'download',
+                        size: GfIconSize.md,
+                        color: colors.primary,
+                      ),
+                      const SizedBox(width: GfSpace.md),
+                      Expanded(
+                        child: GfText(
+                          saveImageLabel,
+                          style: typography.bodyStrong.copyWith(
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              leading: GfSymbol('download', color: colors.primary),
-              title: GfText(saveImageLabel),
-              onTap: () => Navigator.of(sheetContext).pop(true),
             ),
           ),
         ),

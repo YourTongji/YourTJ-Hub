@@ -200,5 +200,31 @@ void main() {
       );
       expect(find.byIcon(Icons.add), findsOneWidget);
     });
+
+    testWidgets(
+      'disabled button dims its icon to textDisabled in both themes',
+      (tester) async {
+        await forEachBrightness(tester, (tester, brightness) async {
+          final colors = GfColors.forBrightness(brightness);
+          await tester.pumpWidget(
+            gfApp(
+              const GfButton(
+                label: 'Reset',
+                variant: GfButtonVariant.ghost,
+                icon: GfSymbol('rotate-ccw'),
+                onPressed: null,
+              ),
+              brightness: brightness,
+            ),
+          );
+          await tester.pumpAndSettle();
+          final svg = tester.widget<SvgPicture>(find.byType(SvgPicture));
+          expect(
+            svg.colorFilter,
+            ColorFilter.mode(colors.textDisabled, BlendMode.srcIn),
+          );
+        });
+      },
+    );
   });
 }

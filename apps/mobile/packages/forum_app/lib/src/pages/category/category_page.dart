@@ -8,6 +8,7 @@ import '../../widgets/app_refresh_indicator.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers.dart';
 import '../../server_messages.dart';
+import '../../widgets/skeletons.dart';
 import '../../widgets/status_views.dart';
 import '../../widgets/topic_list.dart';
 
@@ -102,7 +103,7 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
         ),
       ),
       body: _page.when(
-        loading: () => const GfLoading(),
+        loading: () => const GfTopicFeedSkeleton(),
         error: (e, _) => GfErrorRetry(
           message: resolveErrorMessage(AppLocalizations.of(context), e),
           onRetry: _load,
@@ -114,21 +115,25 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
             children: [
               if (props.category.description.isNotEmpty) ...[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  padding: const EdgeInsets.fromLTRB(
+                    GfSpace.gutter,
+                    GfSpace.md,
+                    GfSpace.gutter,
+                    GfSpace.md,
+                  ),
                   child: Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
+                      horizontal: GfSpace.md + 2,
+                      vertical: GfSpace.sm + 2,
                     ),
                     decoration: BoxDecoration(
                       color: colors.surfaceTonal,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(GfRadius.md),
                     ),
                     child: GfText(
                       props.category.description,
-                      style: GfTheme.typographyOf(context).small.copyWith(
-                        fontSize: 13.5,
+                      style: GfTheme.typographyOf(context).subhead.copyWith(
                         height: 1.45,
                         color: colors.textSecondary,
                       ),

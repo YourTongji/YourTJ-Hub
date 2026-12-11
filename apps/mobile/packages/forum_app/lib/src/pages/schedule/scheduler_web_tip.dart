@@ -14,15 +14,16 @@ class SchedulerWebTip extends StatelessWidget {
   final VoidCallback? onOpen;
   @override
   Widget build(BuildContext context) {
-    final colors = GfTheme.colorsOf(context);
     final l10n = AppLocalizations.of(context);
     return Align(
       alignment: Alignment.centerRight,
       child: Tooltip(
         message: l10n.schedulerWebTitle,
-        child: TextButton.icon(
-          icon: GfSymbol('external-link', size: 18, color: colors.primary),
-          label: GfText(l10n.scheduleOpenWebShort),
+        child: GfButton(
+          icon: const GfSymbol('external-link', size: 16),
+          label: l10n.scheduleOpenWebShort,
+          variant: GfButtonVariant.ghost,
+          size: GfButtonSize.small,
           onPressed:
               onOpen ??
               () async {
@@ -37,9 +38,7 @@ class SchedulerWebTip extends StatelessWidget {
                   /* Report a failed browser handoff below. */
                 }
                 if (context.mounted) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: GfText(l10n.commonRetry)));
+                  showGfToast(context, l10n.commonRetry, error: true);
                 }
               },
         ),

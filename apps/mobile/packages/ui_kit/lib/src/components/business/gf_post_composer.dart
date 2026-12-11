@@ -187,10 +187,15 @@ class _GfPostComposerState extends State<GfPostComposer> {
     final bool expand = widget.expandEditor;
     return Material(
       key: const Key('reply-composer-surface'),
-      color: colors.base100,
+      color: colors.canvas,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: colors.line)),
+          border: Border(
+            top: BorderSide(
+              color: colors.separator,
+              width: gfHairline(context),
+            ),
+          ),
         ),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
@@ -274,7 +279,7 @@ class _GfPostComposerState extends State<GfPostComposer> {
                                   errorBuilder: (_, _, _) => Container(
                                     width: 112,
                                     height: 88,
-                                    color: colors.base200,
+                                    color: colors.surfaceTonal,
                                     alignment: Alignment.center,
                                     child: GfSymbol(
                                       'image-off',
@@ -331,7 +336,7 @@ class _GfPostComposerState extends State<GfPostComposer> {
                                 ),
                                 curve: GfMotion.enterCurve,
                                 decoration: BoxDecoration(
-                                  color: colors.base200,
+                                  color: colors.surfaceTonal,
                                   borderRadius: BorderRadius.circular(
                                     GfRadius.xl,
                                   ),

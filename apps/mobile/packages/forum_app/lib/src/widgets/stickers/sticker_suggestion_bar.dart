@@ -178,7 +178,7 @@ class _StickerSuggestionBarState extends ConsumerState<StickerSuggestionBar> {
         height: StickerSuggestionBar.cellExtent + 8,
         margin: widget.margin,
         decoration: BoxDecoration(
-          color: colors.base200,
+          color: colors.surfaceTonal,
           borderRadius: BorderRadius.circular(GfRadius.lg),
         ),
         child: candidates.isEmpty
@@ -190,9 +190,9 @@ class _StickerSuggestionBarState extends ConsumerState<StickerSuggestionBar> {
                       )
                     : GfText(
                         strings.noMatches,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: colors.iconMuted,
-                        ),
+                        style: GfTheme.typographyOf(
+                          context,
+                        ).caption.copyWith(color: colors.textSecondary),
                       ),
               )
             : ListView.separated(

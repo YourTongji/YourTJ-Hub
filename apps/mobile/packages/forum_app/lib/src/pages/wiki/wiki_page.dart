@@ -111,48 +111,48 @@ class _WikiPageState extends ConsumerState<WikiPage> {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final String? selected = await showGfBottomSheet<String>(
       context,
-      builder: (sheetContext) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-              child: GfText(
-                l10n.wikiToc,
-                style: GfTheme.typographyOf(
-                  sheetContext,
-                ).heading.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-            for (final WikiTocItem item in items)
-              InkWell(
-                onTap: () => Navigator.pop(sheetContext, item.id),
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    12 + ((item.level - 1) * 8).toDouble(),
-                    10,
-                    16,
-                    10,
-                  ),
-                  child: GfText(
-                    item.text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GfTheme.typographyOf(sheetContext).small.copyWith(
-                      color: GfTheme.colorsOf(
-                        sheetContext,
-                      ).baseContent.withValues(alpha: 0.7),
-                      fontWeight: item.level <= 1
-                          ? FontWeight.w600
-                          : FontWeight.w400,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final colors = GfTheme.colorsOf(sheetContext);
+        final typography = GfTheme.typographyOf(sheetContext);
+        return SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 12),
+            children: <Widget>[
+              GfSheetHeader(title: l10n.wikiToc),
+              for (int i = 0; i < items.length; i++) ...<Widget>[
+                if (i > 0) GfDivider(inset: 16, color: colors.separator),
+                InkWell(
+                  onTap: () => Navigator.pop(sheetContext, items[i].id),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      16 + ((items[i].level - 1) * 12).toDouble(),
+                      12,
+                      16,
+                      12,
+                    ),
+                    child: GfText(
+                      items[i].text,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          (items[i].level <= 1
+                                  ? typography.bodyStrong
+                                  : typography.small)
+                              .copyWith(
+                                color: items[i].level <= 1
+                                    ? colors.textPrimary
+                                    : colors.textSecondary,
+                              ),
                     ),
                   ),
                 ),
-              ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
+              ],
+            ],
+          ),
+        );
+      },
     );
     if (!mounted || selected == null || selected.isEmpty) return;
     // 目录条目 id 与正文标题锚点一致(goldmark headingid)。
@@ -161,30 +161,38 @@ class _WikiPageState extends ConsumerState<WikiPage> {
 
   Widget _tocList(List<WikiTocItem> items) {
     final l10n = AppLocalizations.of(context);
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     return ListView(
       key: const Key('wiki-toc-sidebar'),
       padding: const EdgeInsets.symmetric(vertical: 16),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: GfText(
-            l10n.wikiToc,
-            style: GfTheme.typographyOf(context).heading,
-          ),
+          child: GfText(l10n.wikiToc, style: typography.heading),
         ),
         for (final item in items)
-          TextButton(
-            style: TextButton.styleFrom(
-              alignment: Alignment.centerLeft,
+          InkWell(
+            onTap: () => _htmlKey.currentState?.scrollToAnchor(item.id),
+            child: Padding(
               padding: EdgeInsets.fromLTRB(
-                16 + ((item.level - 1) * 8).toDouble(),
-                12,
+                16 + ((item.level - 1) * 10).toDouble(),
+                10,
                 16,
-                12,
+                10,
+              ),
+              child: GfText(
+                item.text,
+                softWrap: true,
+                style:
+                    (item.level <= 1 ? typography.bodyStrong : typography.small)
+                        .copyWith(
+                          color: item.level <= 1
+                              ? colors.textPrimary
+                              : colors.textSecondary,
+                        ),
               ),
             ),
-            onPressed: () => _htmlKey.currentState?.scrollToAnchor(item.id),
-            child: GfText(item.text, softWrap: true),
           ),
       ],
     );
@@ -323,9 +331,10 @@ class _WikiPageState extends ConsumerState<WikiPage> {
             ),
             actions: [
               if (page != null && page.canEdit && page.editUrl.isNotEmpty)
-                IconButton(
+                GfIconButton(
                   tooltip: l10n.wikiEditOnGithub,
-                  icon: const GfSymbol('external-link', size: 20),
+                  symbol: 'external-link',
+                  iconSize: 20,
                   onPressed: () => _openEdit(page.editUrl),
                 ),
             ],
@@ -335,25 +344,41 @@ class _WikiPageState extends ConsumerState<WikiPage> {
               : SafeArea(
                   top: false,
                   child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
                     decoration: BoxDecoration(
+                      color: GfTheme.colorsOf(context).canvas,
                       border: Border(
-                        top: BorderSide(color: GfTheme.colorsOf(context).line),
+                        top: BorderSide(
+                          color: GfTheme.colorsOf(context).separator,
+                          width: gfHairline(context),
+                        ),
                       ),
                     ),
                     child: Row(
                       children: [
                         if (page.toc.isNotEmpty && !wide)
                           Expanded(
-                            child: TextButton.icon(
-                              icon: const GfSymbol('list', size: 18),
-                              label: GfText(l10n.wikiToc),
+                            child: GfButton(
+                              icon: const GfSymbol('list', size: 16),
+                              label: l10n.wikiToc,
+                              variant: GfButtonVariant.ghost,
+                              size: GfButtonSize.small,
+                              expanded: true,
                               onPressed: () => _openToc(page.toc),
                             ),
                           ),
+                        if (page.toc.isNotEmpty && !wide)
+                          const SizedBox(width: 8),
                         Expanded(
-                          child: TextButton.icon(
-                            icon: const GfSymbol('search', size: 18),
-                            label: GfText(l10n.commonSearch),
+                          child: GfButton(
+                            icon: const GfSymbol('search', size: 16),
+                            label: l10n.commonSearch,
+                            variant: GfButtonVariant.ghost,
+                            size: GfButtonSize.small,
+                            expanded: true,
                             onPressed: () => context.push('/search?scope=wiki'),
                           ),
                         ),
@@ -378,8 +403,8 @@ class _WikiPageState extends ConsumerState<WikiPage> {
                   ),
                 ),
                 SizedBox(
-                  width: wide ? 1 : 0,
-                  child: ColoredBox(color: GfTheme.colorsOf(context).line),
+                  width: wide ? gfHairline(context) : 0,
+                  child: ColoredBox(color: GfTheme.colorsOf(context).separator),
                 ),
                 Expanded(
                   child: _WikiProse(
@@ -437,7 +462,6 @@ class _WikiProse extends StatelessWidget {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final GfColors colors = GfTheme.colorsOf(context);
     final GfTypography typography = GfTheme.typographyOf(context);
-    final GfRadii radii = GfTheme.radiiOf(context);
     final Color faint = colors.textSecondary;
 
     final Widget body;
@@ -477,8 +501,11 @@ class _WikiProse extends StatelessWidget {
               onTap: () => onImageTap(resolved),
               child: Container(
                 decoration: BoxDecoration(
-                  border: Border.all(color: colors.line),
-                  borderRadius: BorderRadius.circular(radii.box),
+                  border: Border.all(
+                    color: colors.mediaBorder,
+                    width: gfHairline(context),
+                  ),
+                  borderRadius: BorderRadius.circular(GfRadius.md),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: GfNetworkImage(
@@ -510,7 +537,7 @@ class _WikiProse extends StatelessWidget {
               children: <Widget>[
                 body,
                 const SizedBox(height: 14),
-                GfDivider(),
+                GfDivider(color: colors.separator),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 18,

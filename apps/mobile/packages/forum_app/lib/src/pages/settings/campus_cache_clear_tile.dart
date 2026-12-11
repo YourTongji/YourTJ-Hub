@@ -85,9 +85,7 @@ class _CampusCacheClearTileState extends ConsumerState<CampusCacheClearTile> {
       description: _failed
           ? l.campusCacheClearFailed
           : l.campusCacheClearDescription,
-      trailing: _busy
-          ? const GfLoadingIndicator(small: true)
-          : const GfSymbol('chevron-right', size: 18),
+      trailing: _busy ? const GfLoadingIndicator(small: true) : null,
       onTap: _busy ? null : _clear,
     );
   }

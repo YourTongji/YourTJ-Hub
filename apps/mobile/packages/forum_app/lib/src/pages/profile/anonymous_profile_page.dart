@@ -131,7 +131,7 @@ class _AnonymousProfilePageState extends ConsumerState<AnonymousProfilePage> {
       return Scaffold(
         appBar: GfAppBar(title: GfText(l.anonymousIdentity)),
         body: error == null
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(child: GfLoadingIndicator())
             : GfErrorRetry(
                 message: resolveErrorMessage(l, error!),
                 onRetry: load,
@@ -241,7 +241,11 @@ class _AnonymousProfilePageState extends ConsumerState<AnonymousProfilePage> {
                     ),
                   ),
                   if (showContent) ...[
-                    const SliverToBoxAdapter(child: GfDivider()),
+                    SliverToBoxAdapter(
+                      child: GfDivider(
+                        color: GfTheme.colorsOf(context).separator,
+                      ),
+                    ),
                     SliverPersistentHeader(
                       pinned: true,
                       delegate: ProfileTabsHeader(

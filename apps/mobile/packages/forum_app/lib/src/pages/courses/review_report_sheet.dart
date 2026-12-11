@@ -117,72 +117,89 @@ class _CourseReviewReportSheetState
           maxHeight: MediaQuery.sizeOf(context).height * 0.8,
         ),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          padding: const EdgeInsets.fromLTRB(0, 12, 0, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              GfText(
-                l10n.contentReport,
-                style: GfTheme.typographyOf(context).heading,
+              GfSheetHeader(
+                title: l10n.contentReport,
+                onClose: _busy ? null : () => Navigator.pop(context),
               ),
-              const SizedBox(height: 16),
-              GfDropdownButtonFormField<String>(
-                initialValue: _reason,
-                isExpanded: true,
-                decoration: InputDecoration(
-                  hintText: l10n.courseReviewReportReasonHint,
-                ),
-                items: [
-                  for (final entry in reasons.entries)
-                    DropdownMenuItem(
-                      value: entry.key,
-                      child: GfText(entry.value),
-                    ),
-                ],
-                onChanged: _busy || stale
-                    ? null
-                    : (value) => setState(() => _reason = value),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _note,
-                enabled: !_busy && !stale,
-                inputFormatters: const [_RuneLengthLimitingFormatter(300)],
-                onChanged: (_) => setState(() {}),
-                maxLines: 3,
-                decoration: InputDecoration(
-                  labelText: l10n.courseReviewReportNoteLabel,
-                  hintText: l10n.topicReportHint,
-                  counterText: '${_note.text.runes.length}/300',
-                ),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 4),
-                GfText(
-                  _error!,
-                  style: TextStyle(color: GfTheme.colorsOf(context).error),
-                ),
-              ],
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _busy ? null : () => Navigator.pop(context),
-                      child: GfText(l10n.commonCancel),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _busy || stale || _reason == null
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    GfDropdownButtonFormField<String>(
+                      initialValue: _reason,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        hintText: l10n.courseReviewReportReasonHint,
+                      ),
+                      items: [
+                        for (final entry in reasons.entries)
+                          DropdownMenuItem(
+                            value: entry.key,
+                            child: GfText(entry.value),
+                          ),
+                      ],
+                      onChanged: _busy || stale
                           ? null
-                          : _submit,
-                      child: GfText(l10n.topicReportSubmit),
+                          : (value) => setState(() => _reason = value),
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _note,
+                      enabled: !_busy && !stale,
+                      inputFormatters: const [_RuneLengthLimitingFormatter(300)],
+                      onChanged: (_) => setState(() {}),
+                      maxLines: 3,
+                      decoration: InputDecoration(
+                        labelText: l10n.courseReviewReportNoteLabel,
+                        hintText: l10n.topicReportHint,
+                        counterText: '${_note.text.runes.length}/300',
+                      ),
+                    ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 8),
+                      GfText(
+                        _error!,
+                        style: GfTheme.typographyOf(
+                          context,
+                        ).small.copyWith(color: GfTheme.colorsOf(context).error),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: GfButton(
+                            label: l10n.commonCancel,
+                            variant: GfButtonVariant.secondary,
+                            expanded: true,
+                            onPressed: _busy
+                                ? null
+                                : () => Navigator.pop(context),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: GfButton(
+                            label: l10n.topicReportSubmit,
+                            variant: GfButtonVariant.primary,
+                            loading: _busy,
+                            expanded: true,
+                            onPressed: _busy || stale || _reason == null
+                                ? null
+                                : _submit,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

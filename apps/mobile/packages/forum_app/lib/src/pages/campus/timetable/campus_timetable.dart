@@ -580,7 +580,7 @@ class _GlassActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GfTheme.colorsOf(context);
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final dark = colors.isDark;
     final tint = colors.primary;
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -678,7 +678,7 @@ class _AgendaRow extends StatelessWidget {
               height: 16,
               margin: const EdgeInsetsDirectional.only(start: 10, top: 12),
               decoration: BoxDecoration(
-                color: ghost ? colors.line : palette.accent,
+                color: ghost ? colors.separator : palette.accent,
                 borderRadius: BorderRadius.circular(1.5),
               ),
             ),

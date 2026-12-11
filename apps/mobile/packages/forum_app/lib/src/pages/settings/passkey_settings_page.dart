@@ -80,55 +80,58 @@ class _PasskeySettingsPageState extends ConsumerState<PasskeySettingsPage> {
     final code = TextEditingController();
     final name = TextEditingController(text: initialName);
     try {
-      return await showDialog<
+      return await showGfAlertDialog<
         ({String password, String totpCode, String name})
       >(
-        context: context,
-        builder: (context) => AlertDialog(
+        context,
+        builder: (context) => GfAlertDialog(
           title: GfText(title),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (includeName) ...[
-                  TextField(
-                    controller: name,
-                    maxLength: 80,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: InputDecoration(
-                      labelText: l10n.settingsPasskeyName,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                TextField(
-                  controller: password,
-                  obscureText: true,
-                  autofillHints: const [AutofillHints.password],
-                  decoration: InputDecoration(
-                    labelText: l10n.settingsPasskeyPassword,
-                  ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (includeName) ...[
+                GfInput(
+                  controller: name,
+                  maxLength: 80,
+                  textCapitalization: TextCapitalization.words,
+                  labelText: l10n.settingsPasskeyName,
+                  textInputAction: TextInputAction.next,
                 ),
-                if (_totpEnabled) ...[
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: code,
-                    keyboardType: TextInputType.number,
-                    autofillHints: const [AutofillHints.oneTimeCode],
-                    decoration: InputDecoration(
-                      labelText: l10n.settingsTotpCode,
-                    ),
-                  ),
-                ],
+                const SizedBox(height: GfSpace.md),
               ],
-            ),
+              GfInput(
+                controller: password,
+                obscureText: true,
+                autocorrect: false,
+                enableSuggestions: false,
+                autofillHints: const [AutofillHints.password],
+                labelText: l10n.settingsPasskeyPassword,
+                textInputAction: _totpEnabled
+                    ? TextInputAction.next
+                    : TextInputAction.done,
+              ),
+              if (_totpEnabled) ...[
+                const SizedBox(height: GfSpace.md),
+                GfInput(
+                  controller: code,
+                  keyboardType: TextInputType.number,
+                  autocorrect: false,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                  labelText: l10n.settingsTotpCode,
+                  textInputAction: TextInputAction.done,
+                ),
+              ],
+            ],
           ),
           actions: [
-            TextButton(
+            GfButton(
+              label: l10n.commonCancel,
+              variant: GfButtonVariant.ghost,
               onPressed: () => Navigator.pop(context),
-              child: GfText(l10n.commonCancel),
             ),
-            FilledButton(
+            GfButton(
+              label: l10n.settingsTotpNext,
               onPressed: () {
                 if (password.text.isEmpty ||
                     (_totpEnabled && code.text.trim().isEmpty) ||
@@ -141,7 +144,6 @@ class _PasskeySettingsPageState extends ConsumerState<PasskeySettingsPage> {
                   name: name.text.trim(),
                 ));
               },
-              child: GfText(l10n.settingsTotpNext),
             ),
           ],
         ),

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:ui_kit/ui_kit.dart';
 import 'package:forum_app/src/pages/campus/campus_calendar_export.dart';
 import 'package:forum_app/src/pages/campus/campus_calendar_rules.dart';
 import 'package:forum_app/src/pages/campus/campus_state.dart';
@@ -109,7 +110,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        tester.widget<GfSwitchRow>(find.byType(GfSwitchRow)).value,
         isTrue,
       );
       await tester.tap(find.text('开启调休规则'));

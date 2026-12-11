@@ -1512,30 +1512,56 @@ class _LoginPageState extends ConsumerState<LoginPage>
               ],
               if (_registration?.termsOfServiceEnabled == true ||
                   _registration?.privacyPolicyEnabled == true) ...[
-                Material(
-                  color: Colors.transparent,
-                  child: CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    value: _agreed,
-                    onChanged: (value) =>
-                        setState(() => _agreed = value == true),
-                    title: GfText(l10n.authAgreePolicies),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(
+                    GfSpace.xs,
+                    GfSpace.xs,
+                    GfSpace.md,
+                    GfSpace.xs,
                   ),
-                ),
-                Wrap(
-                  children: [
-                    if (_registration!.termsOfServiceEnabled)
-                      TextButton(
-                        onPressed: () => context.push('/terms'),
-                        child: GfText(l10n.siteInfoTerms),
+                  decoration: BoxDecoration(
+                    color: colors.surfaceTonal,
+                    borderRadius: BorderRadius.circular(GfRadius.md),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Material(
+                        color: Colors.transparent,
+                        child: CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          dense: true,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: _agreed,
+                          onChanged: (value) =>
+                              setState(() => _agreed = value == true),
+                          title: GfText(
+                            l10n.authAgreePolicies,
+                            style: GfTheme.typographyOf(
+                              context,
+                            ).subhead.copyWith(color: colors.textPrimary),
+                          ),
+                        ),
                       ),
-                    if (_registration!.privacyPolicyEnabled)
-                      TextButton(
-                        onPressed: () => context.push('/privacy'),
-                        child: GfText(l10n.siteInfoPrivacy),
+                      Padding(
+                        padding: const EdgeInsets.only(left: GfSpace.sm),
+                        child: Wrap(
+                          children: [
+                            if (_registration!.termsOfServiceEnabled)
+                              TextButton(
+                                onPressed: () => context.push('/terms'),
+                                child: GfText(l10n.siteInfoTerms),
+                              ),
+                            if (_registration!.privacyPolicyEnabled)
+                              TextButton(
+                                onPressed: () => context.push('/privacy'),
+                                child: GfText(l10n.siteInfoPrivacy),
+                              ),
+                          ],
+                        ),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ],
@@ -1642,7 +1668,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                 icon: _passkeyBusy
                     ? const SizedBox.square(
                         dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: GfProgressIndicator(strokeWidth: 2),
                       )
                     : const GfSymbol('key-round', size: 20),
                 label: GfText(l10n.authPasskey),
@@ -1669,7 +1695,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                 child: _passkeyStatusLoading
                     ? const SizedBox.square(
                         dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: GfProgressIndicator(strokeWidth: 2),
                       )
                     : GfText(l10n.commonRetry),
               ),

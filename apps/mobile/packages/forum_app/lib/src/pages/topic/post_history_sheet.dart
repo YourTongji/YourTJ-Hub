@@ -69,6 +69,8 @@ class _PostHistorySheetState extends ConsumerState<PostHistorySheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
     ref.listen(offlineCacheEpochProvider, (_, _) {
       if (mounted) Navigator.pop(context);
     });
@@ -77,62 +79,122 @@ class _PostHistorySheetState extends ConsumerState<PostHistorySheet> {
         height: MediaQuery.sizeOf(context).height * .8,
         child: Column(
           children: [
-            ListTile(
-              title: GfText(
-                l10n.topicHistory,
-                style: GfTheme.typographyOf(context).title3,
+            Container(
+              padding: const EdgeInsets.fromLTRB(
+                GfSpace.gutter,
+                GfSpace.xs,
+                GfSpace.sm,
+                GfSpace.sm,
               ),
-              trailing: IconButton(
-                tooltip: l10n.commonClose,
-                icon: const GfSymbol('x'),
-                onPressed: () => Navigator.pop(context),
+              decoration: BoxDecoration(
+                border: Border(
+                  bottom: BorderSide(
+                    color: colors.separator,
+                    width: gfHairline(context),
+                  ),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GfText(
+                      l10n.topicHistory,
+                      style: typography.title3.copyWith(
+                        color: colors.textPrimary,
+                      ),
+                    ),
+                  ),
+                  GfIconButton(
+                    tooltip: l10n.commonClose,
+                    symbol: 'x',
+                    size: GfControl.touch,
+                    iconSize: GfIconSize.md,
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
               ),
             ),
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(GfSpace.gutter),
                 children: [
                   for (final version in _versions)
-                    ExpansionTile(
-                      key: ValueKey(version.version),
-                      initiallyExpanded: _expandedVersions.contains(
-                        version.version,
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: GfSpace.md),
+                      child: Material(
+                        color: colors.surfaceTonal,
+                        borderRadius: BorderRadius.circular(GfRadius.md),
+                        clipBehavior: Clip.antiAlias,
+                        child: ExpansionTile(
+                          key: ValueKey(version.version),
+                          shape: const Border(),
+                          collapsedShape: const Border(),
+                          tilePadding: const EdgeInsets.symmetric(
+                            horizontal: GfSpace.lg,
+                            vertical: GfSpace.xs,
+                          ),
+                          initiallyExpanded: _expandedVersions.contains(
+                            version.version,
+                          ),
+                          onExpansionChanged: (expanded) => setState(() {
+                            if (expanded) {
+                              _expandedVersions.add(version.version);
+                            } else {
+                              _expandedVersions.remove(version.version);
+                            }
+                          }),
+                          trailing: AnimatedRotation(
+                            turns: _expandedVersions.contains(version.version)
+                                ? .5
+                                : 0,
+                            duration: MediaQuery.disableAnimationsOf(context)
+                                ? Duration.zero
+                                : GfMotion.content,
+                            child: GfSymbol(
+                              'chevron-down',
+                              size: GfIconSize.md,
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                          title: GfText(
+                            'v${version.version} · ${privateDisplayName(context, version.editor.id, version.editor.username, version.editor.nickname)}',
+                            style: typography.bodyStrong.copyWith(
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                          subtitle: GfText(
+                            version.createdAt,
+                            style: typography.caption.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                          childrenPadding: const EdgeInsets.fromLTRB(
+                            GfSpace.lg,
+                            0,
+                            GfSpace.lg,
+                            GfSpace.md,
+                          ),
+                          children: [
+                            version.content.isEmpty
+                                ? GfText(
+                                    l10n.topicHistoryUnavailable,
+                                    style: typography.subhead.copyWith(
+                                      color: colors.textSecondary,
+                                    ),
+                                  )
+                                : GfMarkdownView(
+                                    data: version.content,
+                                    selectable: true,
+                                  ),
+                          ],
+                        ),
                       ),
-                      onExpansionChanged: (expanded) => setState(() {
-                        if (expanded) {
-                          _expandedVersions.add(version.version);
-                        } else {
-                          _expandedVersions.remove(version.version);
-                        }
-                      }),
-                      trailing: AnimatedRotation(
-                        turns: _expandedVersions.contains(version.version)
-                            ? .5
-                            : 0,
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : GfMotion.content,
-                        child: const GfSymbol('chevron-down'),
-                      ),
-                      title: GfText(
-                        'v${version.version} · ${privateDisplayName(context, version.editor.id, version.editor.username, version.editor.nickname)}',
-                      ),
-                      subtitle: GfText(version.createdAt),
-                      childrenPadding: const EdgeInsets.all(12),
-                      children: [
-                        version.content.isEmpty
-                            ? GfText(l10n.topicHistoryUnavailable)
-                            : GfMarkdownView(
-                                data: version.content,
-                                selectable: true,
-                              ),
-                      ],
                     ),
                   if (_error != null)
                     GfErrorRetry(message: _error!, onRetry: _load),
                   if (_loading)
                     const Padding(
-                      padding: EdgeInsets.all(16),
+                      padding: EdgeInsets.all(GfSpace.lg),
                       child: Center(child: GfProgressIndicator()),
                     ),
                   if (!_loading && _error == null && _versions.isEmpty)

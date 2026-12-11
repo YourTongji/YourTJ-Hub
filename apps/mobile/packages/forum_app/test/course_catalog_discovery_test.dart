@@ -62,14 +62,25 @@ class _Courses extends CourseRepository {
 }
 
 class _Pages extends FakePageRepository {
-  _Pages(super.client);
+  _Pages(super.client, {this.signedIn = false});
   bool fail = false;
+  final bool signedIn;
   int calls = 0;
   @override
   Future<PagePayload> fetch(String path, {Object? cancelToken}) async {
     calls++;
     if (fail) throw const NetworkException(fallbackMessage: 'offline');
-    return super.fetch(path);
+    final page = await super.fetch(path);
+    if (!signedIn) return page;
+    return page.copyWith(
+      layout: page.layout.copyWith(
+        viewer: page.layout.viewer.copyWith(
+          id: 7,
+          username: 'student',
+          isAuthenticated: true,
+        ),
+      ),
+    );
   }
 }
 
@@ -336,10 +347,10 @@ void main() {
       );
       await tester.enterText(input, '数学');
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(CheckboxListTile));
+      await tester.tap(find.byType(Checkbox));
       await tester.enterText(input, '物理');
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(CheckboxListTile));
+      await tester.tap(find.byType(Checkbox));
       await tester.tap(find.text('完成'));
       await tester.pump();
       expect(courses.requests.last.departments, ['数学科学学院', '物理科学与工程学院']);
@@ -377,7 +388,7 @@ void main() {
       expect(find.text('筛选项加载失败，请重试。'), findsNothing);
       await tester.tap(find.text('院系'));
       await tester.pumpAndSettle();
-      expect(find.byType(CheckboxListTile), findsNWidgets(2));
+      expect(find.byType(Checkbox), findsNWidgets(2));
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
@@ -396,17 +407,17 @@ void main() {
       await tester.enterText(input, '2025-2026-1');
       await tester.pumpAndSettle();
       expect(find.text('2025-2026 第一学期'), findsOneWidget);
-      await tester.tap(find.byType(CheckboxListTile));
+      await tester.tap(find.byType(Checkbox));
       await tester.enterText(input, '第一学期');
       await tester.pumpAndSettle();
       expect(
-        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        tester.widget<Checkbox>(find.byType(Checkbox)).value,
         isTrue,
       );
       await tester.tap(find.text('清空选择'));
       await tester.pump();
       expect(
-        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        tester.widget<Checkbox>(find.byType(Checkbox)).value,
         isFalse,
       );
       await tester.tap(find.text('完成'));
@@ -482,6 +493,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l10n.coursesFilterNoMatches), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('signed-in catalog shows direct entry to /my-course-reviews', (
+    tester,
+  ) async {
+    final client = GfApiClient(
+      dio: Dio(),
+      tokenStorage: MemoryTokenStorage(),
+      baseUrl: 'http://fake.local',
+    );
+    final courses = _Courses(client);
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const CourseCatalogPage()),
+        GoRoute(
+          path: '/my-course-reviews',
+          builder: (_, _) => const Scaffold(body: Text('my-reviews-dest')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          courseRepositoryProvider.overrideWithValue(courses),
+          pageRepositoryProvider.overrideWithValue(
+            _Pages(client, signedIn: true),
+          ),
+        ],
+        child: MaterialApp.router(
+          routerConfig: router,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('zh'),
+        ),
+      ),
+    );
+    await tester.pump();
+    courses.requests.first.result.complete(_result('高等数学'));
+    await tester.pumpAndSettle();
+
+    final button = find.byKey(const ValueKey<String>('catalog-my-reviews'));
+    expect(button, findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('my-reviews-dest'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

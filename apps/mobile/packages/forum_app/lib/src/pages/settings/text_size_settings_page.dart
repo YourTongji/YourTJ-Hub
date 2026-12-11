@@ -74,12 +74,18 @@ class _TextSizeSettingsPageState extends ConsumerState<TextSizeSettingsPage> {
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
+    final GfColors colors = GfTheme.colorsOf(context);
     final double appScale = ref.watch(appFontScaleProvider);
     final double readingScale = ref.watch(contentFontScaleProvider);
     return Scaffold(
+      backgroundColor: colors.canvasGrouped,
       appBar: widget.embedded
           ? null
-          : GfAppBar(title: GfText(l10n.textSizeTitle)),
+          : GfAppBar(
+              title: GfText(l10n.textSizeTitle),
+              backgroundColor: colors.canvasGrouped,
+              showDivider: false,
+            ),
       body: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) => Column(
           children: <Widget>[
@@ -133,7 +139,6 @@ class _TextSizePreview extends StatelessWidget {
     final GfColors colors = GfTheme.colorsOf(context);
     final GfTypography type = GfTheme.typographyOf(context);
     final GfRadii radii = GfTheme.radiiOf(context);
-    final GfBorders borders = GfTheme.bordersOf(context);
     final Duration duration = GfMotion.duration(context, GfMotion.layout);
     final TextStyle meta = type.caption.copyWith(color: colors.iconMuted);
     final bool focusApp = active == _TextSizeAxis.app;
@@ -159,7 +164,7 @@ class _TextSizePreview extends StatelessWidget {
     );
 
     final Widget post = Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -186,7 +191,7 @@ class _TextSizePreview extends StatelessWidget {
               data: l10n.textSizePreviewBody,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           chrome(
             // The button moves to its own line when large text leaves no
             // room beside the counts.
@@ -279,12 +284,13 @@ class _TextSizePreview extends StatelessWidget {
       duration: duration,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: colors.base100,
-        borderRadius: BorderRadius.circular(radii.box),
+        color: colors.surfaceGrouped,
+        borderRadius: BorderRadius.circular(GfRadius.lg),
         border: Border.all(
-          color: focusApp ? colors.primary : colors.line,
-          width: focusApp ? 1.5 : borders.width,
+          color: focusApp ? colors.primary : colors.separator,
+          width: focusApp ? 1.5 : gfHairline(context),
         ),
+        boxShadow: colors.elevation(GfElevation.low),
       ),
       child: child,
     );
@@ -329,12 +335,12 @@ class _TextSizePreview extends StatelessWidget {
                         Color(0xFF000000),
                         Color(0x00000000),
                       ],
-                      stops: <double>[0, .04, .92, 1],
+                      stops: <double>[0, .03, .96, 1],
                     ).createShader(bounds),
                     child: Scrollbar(
                       child: ListView(
                         key: const ValueKey('text-size-preview-scroll'),
-                        padding: const EdgeInsets.only(bottom: 16),
+                        padding: const EdgeInsets.only(bottom: 24),
                         children: <Widget>[row, post],
                       ),
                     ),
@@ -371,8 +377,10 @@ class _TextSizeControls extends ConsumerWidget {
         (appScale * 100).round() == 100 && (readingScale * 100).round() == 100;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.base100,
-        border: Border(top: BorderSide(color: colors.line)),
+        color: colors.surfaceRaised,
+        border: Border(
+          top: BorderSide(color: colors.separator, width: gfHairline(context)),
+        ),
       ),
       child: SafeArea(
         top: false,
@@ -407,8 +415,10 @@ class _TextSizeControls extends ConsumerWidget {
               // Last in the panel so it never shifts the sliders above it.
               Align(
                 alignment: AlignmentDirectional.centerEnd,
-                child: TextButton.icon(
+                child: GfButton(
                   key: const ValueKey('text-size-reset'),
+                  variant: GfButtonVariant.ghost,
+                  size: GfButtonSize.small,
                   onPressed: isDefault
                       ? null
                       : () {
@@ -419,8 +429,8 @@ class _TextSizeControls extends ConsumerWidget {
                               .read(contentFontScaleProvider.notifier)
                               .resetToDefault();
                         },
-                  icon: const GfSymbol('undo-2', size: 18),
-                  label: GfText(l10n.textSizeReset),
+                  icon: const GfSymbol('undo-2', size: 16),
+                  label: l10n.textSizeReset,
                 ),
               ),
             ],
@@ -491,23 +501,31 @@ class _TextSizeSlider extends StatelessWidget {
             Expanded(
               child: Semantics(
                 label: title,
-                child: Slider(
-                  key: ValueKey('text-size-${axis.name}'),
-                  value: value.clamp(min, max),
-                  min: min,
-                  max: max,
-                  divisions: ((max - min) * 10).round(),
-                  semanticFormatterCallback: (double v) =>
-                      textSizeLabel(l10n, v),
-                  onChangeStart: (double _) => onStart(axis),
-                  // Divisions yield values like 1.0000000002; keep whole
-                  // percents so the stored value matches the label.
-                  onChanged: (double v) =>
-                      notifier.setScale((v * 100).round() / 100),
-                  onChangeEnd: (double _) {
-                    notifier.persistScale();
-                    onEnd();
-                  },
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    overlayShape: const RoundSliderOverlayShape(
+                      overlayRadius: 16,
+                    ),
+                  ),
+                  child: Slider(
+                    key: ValueKey('text-size-${axis.name}'),
+                    value: value.clamp(min, max),
+                    min: min,
+                    max: max,
+                    divisions: ((max - min) * 10).round(),
+                    semanticFormatterCallback: (double v) =>
+                        textSizeLabel(l10n, v),
+                    onChangeStart: (double _) => onStart(axis),
+                    // Divisions yield values like 1.0000000002; keep whole
+                    // percents so the stored value matches the label.
+                    onChanged: (double v) =>
+                        notifier.setScale((v * 100).round() / 100),
+                    onChangeEnd: (double _) {
+                      notifier.persistScale();
+                      onEnd();
+                    },
+                  ),
                 ),
               ),
             ),

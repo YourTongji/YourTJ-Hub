@@ -2774,9 +2774,14 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                                                         ),
                                                                     child: GfText(
                                                                       l10n.publishCaptchaExplanation,
-                                                                      style: Theme.of(
-                                                                        context,
-                                                                      ).textTheme.bodySmall,
+                                                                      style:
+                                                                          GfTheme.typographyOf(
+                                                                            context,
+                                                                          ).caption.copyWith(
+                                                                            color: GfTheme.colorsOf(
+                                                                              context,
+                                                                            ).textSecondary,
+                                                                          ),
                                                                     ),
                                                                   ),
                                                                 Row(

@@ -175,13 +175,13 @@ class _WeekCell extends StatelessWidget {
         color: selected
             ? colors.primary
             : busy
-            ? colors.base200
+            ? colors.surfaceTonal
             : Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: selected || busy
               ? BorderSide.none
-              : BorderSide(color: colors.line),
+              : BorderSide(color: colors.separator, width: gfHairline(context)),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -322,12 +322,14 @@ class CampusCourseDetails extends ConsumerWidget {
             if (text.isNotEmpty) _InfoRow(symbol: symbol, text: text),
           const SizedBox(height: 20),
           if (!memo.loaded)
-            const Center(child: CircularProgressIndicator())
+            const Center(child: GfLoadingIndicator())
           else if (!store.canEdit) ...[
             _memoError(context),
-            TextButton(
+            GfButton(
+              label: l.commonRetry,
+              variant: GfButtonVariant.ghost,
+              size: GfButtonSize.small,
               onPressed: store.retryLoad,
-              child: GfText(l.commonRetry),
             ),
           ] else
             _CourseNotes(
@@ -536,7 +538,7 @@ class _MemoReady extends ConsumerWidget {
         children: [
           Padding(
             padding: EdgeInsets.symmetric(vertical: 24),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: GfLoadingIndicator()),
           ),
         ],
       );
@@ -547,7 +549,12 @@ class _MemoReady extends ConsumerWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           _memoError(context),
-          TextButton(onPressed: store.retryLoad, child: GfText(l.commonRetry)),
+          GfButton(
+            label: l.commonRetry,
+            variant: GfButtonVariant.ghost,
+            size: GfButtonSize.small,
+            onPressed: store.retryLoad,
+          ),
         ],
       );
     }
@@ -1560,13 +1567,18 @@ class _TimetableOptions extends ConsumerWidget {
     final memo = ref.watch(timetableMemoProvider);
     final store = ref.read(timetableMemoProvider.notifier);
     final prefs = memo.prefs;
-    if (!memo.loaded) return const Center(child: CircularProgressIndicator());
+    if (!memo.loaded) return const Center(child: GfLoadingIndicator());
     if (!store.canEdit) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           _memoError(context),
-          TextButton(onPressed: store.retryLoad, child: GfText(l.commonRetry)),
+          GfButton(
+            label: l.commonRetry,
+            variant: GfButtonVariant.ghost,
+            size: GfButtonSize.small,
+            onPressed: store.retryLoad,
+          ),
         ],
       );
     }

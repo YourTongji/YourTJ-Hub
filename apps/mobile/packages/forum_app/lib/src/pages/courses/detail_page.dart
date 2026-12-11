@@ -1994,9 +1994,11 @@ class _AiSummaryCardState extends ConsumerState<_AiSummaryCard> {
                 style: type.caption.copyWith(color: colors.textSecondary),
               ),
             ),
-            TextButton(
+            GfButton(
+              label: copy.summaryRefresh,
+              variant: GfButtonVariant.ghost,
+              size: GfButtonSize.small,
               onPressed: () => _load(),
-              child: GfText(copy.summaryRefresh),
             ),
           ],
         ),
@@ -3066,10 +3068,18 @@ class _OfferingRow extends StatelessWidget {
               ],
             ),
             if ((offering.classCode?.trim() ?? '').isNotEmpty)
-              TextButton.icon(
-                icon: const GfSymbol('calendar-days', size: 18),
-                label: GfText(AppLocalizations.of(context).courseAddToPlanner),
-                onPressed: onPlan,
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: GfButton(
+                    icon: const GfSymbol('calendar-days', size: 16),
+                    label: AppLocalizations.of(context).courseAddToPlanner,
+                    variant: GfButtonVariant.tonal,
+                    size: GfButtonSize.small,
+                    onPressed: onPlan,
+                  ),
+                ),
               ),
             if (meta.isNotEmpty) ...<Widget>[
               const SizedBox(height: 2),

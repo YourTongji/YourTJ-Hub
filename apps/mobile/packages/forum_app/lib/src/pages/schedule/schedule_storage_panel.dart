@@ -74,39 +74,46 @@ class _ScheduleStoragePanelState extends ConsumerState<ScheduleStoragePanel> {
     final allowed = oldOwner == null || oldOwner == 0 || oldOwner == owner;
     final accepted = await showGfAlertDialog<bool>(
       context,
-      builder: (context) => GfAlertDialog(
-        title: GfText(strings.review),
-        content: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GfText(strings.explanation),
-              const SizedBox(height: 12),
-              GfSelectableText(
-                '$site\n${user?.username ?? strings.guest} · ID $owner',
-              ),
-              const SizedBox(height: 12),
-              GfText(strings.summary(_count)),
-              if (!allowed)
-                GfText(
-                  strings.ownerMismatch(oldOwner),
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+      builder: (context) {
+        final colors = GfTheme.colorsOf(context);
+        return GfAlertDialog(
+          title: GfText(strings.review),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                GfText(strings.explanation),
+                const SizedBox(height: 12),
+                GfSelectableText(
+                  '$site\n${user?.username ?? strings.guest} · ID $owner',
                 ),
-            ],
+                const SizedBox(height: 12),
+                GfText(strings.summary(_count)),
+                if (!allowed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: GfText(
+                      strings.ownerMismatch(oldOwner),
+                      style: TextStyle(color: colors.error),
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: GfText(strings.cancel),
-          ),
-          FilledButton(
-            onPressed: allowed ? () => Navigator.pop(context, true) : null,
-            child: GfText(strings.restore),
-          ),
-        ],
-      ),
+          actions: [
+            GfDialogAction(
+              onPressed: () => Navigator.pop(context, false),
+              child: GfText(strings.cancel),
+            ),
+            GfDialogAction(
+              filled: true,
+              onPressed: allowed ? () => Navigator.pop(context, true) : null,
+              child: GfText(strings.restore),
+            ),
+          ],
+        );
+      },
     );
     if (accepted != true || !mounted) return;
     bool current() =>
@@ -122,8 +129,10 @@ class _ScheduleStoragePanelState extends ConsumerState<ScheduleStoragePanel> {
     );
     if (!mounted) return;
     setState(() => _busy = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: GfText(restored ? strings.restored : strings.failed)),
+    showGfToast(
+      context,
+      restored ? strings.restored : strings.failed,
+      error: !restored,
     );
     if (restored) {
       // Rebuild CAS state only after the explicit move succeeds.
@@ -156,9 +165,7 @@ class _ScheduleStoragePanelState extends ConsumerState<ScheduleStoragePanel> {
       );
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: GfText(strings.failed)));
+        showGfToast(context, strings.failed, error: true);
       }
     }
   }
@@ -166,6 +173,8 @@ class _ScheduleStoragePanelState extends ConsumerState<ScheduleStoragePanel> {
   @override
   Widget build(BuildContext context) {
     final strings = ScheduleStorageStrings(context);
+    final colors = GfTheme.colorsOf(context);
+    final type = GfTheme.typographyOf(context);
     final notifier = ref.watch(scheduleStoreProvider.notifier);
     final identity = ref.watch(currentUserProvider);
     void reloadScope() {
@@ -188,58 +197,103 @@ class _ScheduleStoragePanelState extends ConsumerState<ScheduleStoragePanel> {
           if (error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: GfText(
-                strings.storageError,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ),
-          if (error != null)
-            TextButton(
-              onPressed: notifier.retryPersistence,
-              child: GfText(strings.retry),
-            ),
-          if (_readFailed)
-            TextButton(onPressed: _load, child: GfText(strings.retry)),
-          if (_legacy?.isNotEmpty != true && _archive.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: TextButton(
-                onPressed: _busy ? null : _export,
-                child: GfText(strings.exportArchive),
-              ),
-            ),
-          if (_legacy?.isNotEmpty == true)
-            Card(
-              child: Padding(
+              child: Container(
                 padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colors.toneSoft(GfTone.error),
+                  borderRadius: BorderRadius.circular(GfRadius.md),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     GfText(
-                      strings.found,
-                      style: Theme.of(context).textTheme.titleSmall,
+                      strings.storageError,
+                      style: type.small.copyWith(color: colors.error),
                     ),
                     const SizedBox(height: 6),
-                    GfText(strings.summary(_count)),
-                    GfText(strings.exportHint),
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        TextButton(
-                          onPressed:
-                              _busy || identity.isLoading || identity.hasError
-                              ? null
-                              : _review,
-                          child: GfText(strings.review),
-                        ),
-                        TextButton(
-                          onPressed: _busy ? null : _export,
-                          child: GfText(strings.export),
-                        ),
-                      ],
+                    GfButton(
+                      label: strings.retry,
+                      variant: GfButtonVariant.ghost,
+                      size: GfButtonSize.small,
+                      onPressed: notifier.retryPersistence,
                     ),
                   ],
                 ),
+              ),
+            ),
+          if (_readFailed)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: GfButton(
+                label: strings.retry,
+                variant: GfButtonVariant.ghost,
+                size: GfButtonSize.small,
+                onPressed: _load,
+              ),
+            ),
+          if (_legacy?.isNotEmpty != true && _archive.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: GfButton(
+                  label: strings.exportArchive,
+                  variant: GfButtonVariant.tonal,
+                  size: GfButtonSize.small,
+                  onPressed: _busy ? null : _export,
+                ),
+              ),
+            ),
+          if (_legacy?.isNotEmpty == true)
+            Container(
+              padding: const EdgeInsets.all(GfSpace.lg),
+              decoration: BoxDecoration(
+                color: colors.surfaceTonal,
+                borderRadius: BorderRadius.circular(GfRadius.lg),
+                border: colors.isDark
+                    ? Border.all(
+                        color: colors.separator,
+                        width: gfHairline(context),
+                      )
+                    : null,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GfText(strings.found, style: type.bodyStrong),
+                  const SizedBox(height: 6),
+                  GfText(
+                    strings.summary(_count),
+                    style: type.small.copyWith(color: colors.textSecondary),
+                  ),
+                  const SizedBox(height: 2),
+                  GfText(
+                    strings.exportHint,
+                    style: type.caption.copyWith(color: colors.textSecondary),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      GfButton(
+                        label: strings.review,
+                        variant: GfButtonVariant.tonal,
+                        size: GfButtonSize.small,
+                        onPressed:
+                            _busy || identity.isLoading || identity.hasError
+                            ? null
+                            : _review,
+                      ),
+                      GfButton(
+                        label: strings.export,
+                        variant: GfButtonVariant.secondary,
+                        size: GfButtonSize.small,
+                        onPressed: _busy ? null : _export,
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
         ],

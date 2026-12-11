@@ -704,6 +704,21 @@ void main() {
     final fields = tester
         .widgetList<TextField>(find.byType(TextField))
         .toList();
+    final semantics = tester.ensureSemantics();
+    try {
+      await tester.pump();
+      for (final (key, label) in [
+        ('settings-old-password', 'Current password'),
+        ('settings-new-password', 'New password'),
+      ]) {
+        expect(
+          tester.getSemantics(find.byKey(ValueKey(key))).label,
+          contains(label),
+        );
+      }
+    } finally {
+      semantics.dispose();
+    }
     expect(fields.first.autofillHints, contains(AutofillHints.password));
     expect(fields.last.autofillHints, contains(AutofillHints.newPassword));
     for (final field in fields) {

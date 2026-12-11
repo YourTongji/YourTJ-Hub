@@ -1451,8 +1451,9 @@ class _PublishPageState extends ConsumerState<PublishPage>
     final text = TextPainter(
       text: TextSpan(
         text: label,
-        style: (Theme.of(context).textTheme.labelLarge ?? const TextStyle())
-            .copyWith(fontSize: 14, fontWeight: FontWeight.w600),
+        style: GfTheme.typographyOf(
+          context,
+        ).subhead.copyWith(fontWeight: FontWeight.w600),
       ),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
@@ -1664,7 +1665,12 @@ class _PublishPageState extends ConsumerState<PublishPage>
                           padding: const EdgeInsets.only(bottom: 12),
                           child: GfText(
                             l10n.publishCaptchaExplanation,
-                            style: Theme.of(context).textTheme.bodySmall,
+                            style: GfTheme.typographyOf(context).caption
+                                .copyWith(
+                                  color: GfTheme.colorsOf(
+                                    context,
+                                  ).textSecondary,
+                                ),
                           ),
                         ),
                       Row(
@@ -2519,10 +2525,10 @@ class _PublishPageState extends ConsumerState<PublishPage>
   Future<void> _insertLink() async {
     final l10n = AppLocalizations.of(context);
     String value = '';
-    final url = await showDialog<String>(
-      context: context,
-      animationStyle: GfMotion.dialogStyle(context),
-      builder: (context) => AlertDialog(
+    final url = await showGfAlertDialog<String>(
+      context,
+      barrierDismissible: true,
+      builder: (context) => GfAlertDialog(
         title: GfText(l10n.publishToolLink),
         content: GfInput(
           autofocus: true,
@@ -2530,13 +2536,15 @@ class _PublishPageState extends ConsumerState<PublishPage>
           hintText: 'https://',
           autocorrect: false,
           onChanged: (text) => value = text,
+          onSubmitted: (text) => Navigator.pop(context, text.trim()),
         ),
         actions: [
-          TextButton(
+          GfDialogAction(
             onPressed: () => Navigator.pop(context),
             child: GfText(l10n.commonCancel),
           ),
-          FilledButton(
+          GfDialogAction(
+            filled: true,
             onPressed: () => Navigator.pop(context, value.trim()),
             child: GfText(l10n.commonConfirm),
           ),

@@ -4351,6 +4351,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get timetableDisplay => 'Anzeige';
 
   @override
+  String get settingsDisplay => 'Anzeige';
+
+  @override
   String get timetableAlwaysShowWeekend => 'Wochenenden immer anzeigen';
 
   @override

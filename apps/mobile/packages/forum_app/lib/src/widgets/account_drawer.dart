@@ -336,9 +336,12 @@ final accountLayoutProvider = FutureProvider.autoDispose<LayoutPayload>((
   return (await ref.watch(pageRepositoryProvider).home()).layout;
 });
 
-/// Marks the decorative hairline separating the account group (sign-in or the
-/// signed-in entries) from the settings, about and appearance entries below.
+/// Marks the decorative hairline separating the scrollable account entries from
+/// the pinned utility footer below.
 const Key drawerSectionDividerKey = ValueKey('drawer-section-divider');
+
+/// Key for the theme quick-toggle button in the drawer footer.
+const Key drawerThemeToggleKey = ValueKey('drawer-theme-toggle');
 
 // Keyed by the server viewer ID; a session change discards cached identity.
 final accountCardProvider = FutureProvider.autoDispose
@@ -412,14 +415,14 @@ class AccountDrawer extends ConsumerWidget {
       VoidCallback? onTap,
     }) => ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 24),
-      minTileHeight: 56,
-      minLeadingWidth: 24,
+      minTileHeight: 52,
+      minLeadingWidth: 22,
       horizontalTitleGap: 16,
-      leading: GfSymbol(icon, size: 24, color: colors.textPrimary),
+      leading: GfSymbol(icon, size: 22, color: colors.textPrimary),
       title: GfText(
         title,
         style: type.bodyStrong.copyWith(
-          fontSize: 18,
+          fontSize: 17,
           height: 1.3,
           color: colors.textPrimary,
         ),
@@ -427,147 +430,198 @@ class AccountDrawer extends ConsumerWidget {
       trailing: trailing,
       onTap: onTap ?? (path == null ? null : () => open(path)),
     );
+    final showModeration =
+        signedIn && (viewer!.canAccessAdmin || viewer.isModerator);
     return Drawer(
       width: (MediaQuery.sizeOf(context).width * .84).clamp(0.0, 400.0),
-      backgroundColor: GfTheme.colorsOf(context).base100,
+      backgroundColor: colors.canvas,
       shape: const RoundedRectangleBorder(),
       child: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 14, 24, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(top: 8, bottom: 12),
                 children: [
-                  InkWell(
-                    borderRadius: BorderRadius.circular(GfRadius.xl),
-                    onTap: () =>
-                        open(signedIn ? '/settings/profile' : '/login'),
-                    child: GfAvatar(
-                      frameColors: decorationColors(
-                        context,
-                        user?.decoration?.avatarFrame ??
-                            viewer?.decoration?.avatarFrame,
-                      ),
-                      frameAssetUrl: decorationFrameAssetUrl(
-                        user?.decoration?.avatarFrame ??
-                            viewer?.decoration?.avatarFrame,
-                      ),
-                      frameScale:
-                          (user?.decoration?.avatarFrame ??
-                                  viewer?.decoration?.avatarFrame)
-                              ?.assetScale ??
-                          1.25,
-                      src: resolveApiAssetUrl(
-                        user?.avatarUrl ?? viewer?.avatarUrl ?? '',
-                      ),
-                      size: 56,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  GfDecoratedName(
-                    signedIn
-                        ? (user?.nickname.isNotEmpty == true
-                              ? user!.nickname
-                              : viewer!.username)
-                        : 'YourTJ',
-                    colors: decorationColors(
-                      context,
-                      user?.decoration?.nicknameStyle ??
-                          viewer?.decoration?.nicknameStyle,
-                    ),
-                    style: type.title2.copyWith(
-                      fontSize: 20,
-                      color: colors.textPrimary,
-                    ),
-                  ),
-                  if (signedIn) ...[
-                    const SizedBox(height: 2),
-                    GfText(
-                      '@${viewer!.username}',
-                      style: type.small.copyWith(color: colors.textSecondary),
-                    ),
-                  ],
-                  if (signedIn) ...[
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 18,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 12, 20, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        connection(
-                          l10n.accountFollowing,
-                          user?.followingCount,
-                          'following',
-                        ),
-                        connection(
-                          l10n.accountFollowers,
-                          user?.followerCount,
-                          'followers',
-                        ),
-                        if (card?.hasError == true)
-                          IconButton(
-                            tooltip: l10n.commonRetry,
-                            onPressed: () =>
-                                ref.invalidate(accountCardProvider(viewer!.id)),
-                            icon: const GfSymbol('refresh-cw', size: 18),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(GfRadius.full),
+                          onTap: () => open(signedIn ? '/profile' : '/login'),
+                          child: GfAvatar(
+                            frameColors: decorationColors(
+                              context,
+                              user?.decoration?.avatarFrame ??
+                                  viewer?.decoration?.avatarFrame,
+                            ),
+                            frameAssetUrl: decorationFrameAssetUrl(
+                              user?.decoration?.avatarFrame ??
+                                  viewer?.decoration?.avatarFrame,
+                            ),
+                            frameScale:
+                                (user?.decoration?.avatarFrame ??
+                                        viewer?.decoration?.avatarFrame)
+                                    ?.assetScale ??
+                                1.25,
+                            src: resolveApiAssetUrl(
+                              user?.avatarUrl ?? viewer?.avatarUrl ?? '',
+                            ),
+                            size: 48,
                           ),
+                        ),
+                        const SizedBox(height: 12),
+                        GfDecoratedName(
+                          signedIn
+                              ? (user?.nickname.isNotEmpty == true
+                                    ? user!.nickname
+                                    : viewer!.username)
+                              : 'YourTJ',
+                          colors: decorationColors(
+                            context,
+                            user?.decoration?.nicknameStyle ??
+                                viewer?.decoration?.nicknameStyle,
+                          ),
+                          style: type.title2.copyWith(
+                            fontSize: 18,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                        if (signedIn) ...[
+                          const SizedBox(height: 2),
+                          GfText(
+                            '@${viewer!.username}',
+                            style: type.subhead.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 16,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              connection(
+                                l10n.accountFollowing,
+                                user?.followingCount,
+                                'following',
+                              ),
+                              connection(
+                                l10n.accountFollowers,
+                                user?.followerCount,
+                                'followers',
+                              ),
+                              if (card?.hasError == true)
+                                IconButton(
+                                  tooltip: l10n.commonRetry,
+                                  onPressed: () => ref.invalidate(
+                                    accountCardProvider(viewer.id),
+                                  ),
+                                  icon: const GfSymbol('refresh-cw', size: 18),
+                                ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
+                  ),
+                  if (!signedIn)
+                    entry('user-round', l10n.loginModeLogin, '/login'),
+                  if (signedIn) ...[
+                    entry(
+                      'user-round',
+                      l10n.settingsSectionProfile,
+                      '/profile',
+                    ),
+                    entry(
+                      'bookmark',
+                      l10n.profileBookmarks,
+                      '/profile?stream=bookmarks',
+                    ),
+                    entry('file-text', l10n.draftsTitle, '/drafts'),
+                    entry('archive', l10n.accountContent, '/my-content'),
+                    entry('smile', StickerStrings(context).title, '/stickers'),
+                    if (showModeration) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: GfDivider(inset: 24, color: colors.separator),
+                      ),
+                      if (viewer.canAccessAdmin)
+                        entry(
+                          'sliders-horizontal',
+                          l10n.profileAdmin,
+                          '/admin',
+                        ),
+                      entry(
+                        'shield-check',
+                        l10n.profileModeration,
+                        '/moderation',
+                      ),
+                    ],
                   ],
                 ],
               ),
             ),
-            if (!signedIn) entry('user-round', l10n.loginModeLogin, '/login'),
-            if (signedIn) ...[
-              entry('user-round', l10n.settingsSectionProfile, '/profile'),
-              entry(
-                'bookmark',
-                l10n.profileBookmarks,
-                '/profile?stream=bookmarks',
-              ),
-              entry('file-text', l10n.draftsTitle, '/drafts'),
-              entry('archive', l10n.accountContent, '/my-content'),
-              entry('smile', StickerStrings(context).title, '/stickers'),
-              entry('trash-2', l10n.profileTrash, '/recycle-bin'),
-              entry(
-                'book-open',
-                l10n.myCourseReviewsTitle,
-                '/my-course-reviews',
-              ),
-              if (viewer!.canAccessAdmin)
-                entry('shield-check', l10n.profileAdmin, '/admin'),
-              if (viewer.isModerator || viewer.canAccessAdmin)
-                entry('shield-check', l10n.profileModeration, '/moderation'),
-              if (viewer.canManageCourses) ...[
-                entry(
-                  'book-open',
-                  l10n.coursesManagement,
-                  '/moderation/courses',
-                ),
-                entry(
-                  'shield-check',
-                  l10n.coursesReviewModeration,
-                  '/moderation/course-reviews',
-                ),
-              ],
-            ],
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 8),
-              child: GfDivider(key: drawerSectionDividerKey, inset: 24),
+            GfDivider(
+              key: drawerSectionDividerKey,
+              inset: 24,
+              color: colors.separator,
             ),
-            entry('settings', l10n.settingsTitle, '/settings'),
-            entry('book-open', l10n.siteInfoTitle, '/about'),
-            entry(
-              'moon',
-              l10n.settingsAppearance,
-              null,
-              trailing: GfSymbol(
-                'chevron-down',
-                size: 18,
-                color: colors.iconMuted,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(GfRadius.md),
+                      onTap: () => open('/settings'),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          minHeight: GfControl.touch,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            children: [
+                              GfSymbol(
+                                'settings',
+                                size: 22,
+                                color: colors.textPrimary,
+                              ),
+                              const SizedBox(width: 16),
+                              Expanded(
+                                child: GfText(
+                                  l10n.settingsTitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: type.bodyStrong.copyWith(
+                                    fontSize: 17,
+                                    height: 1.3,
+                                    color: colors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  GfIconButton(
+                    key: drawerThemeToggleKey,
+                    symbol: colors.isDark ? 'sun' : 'moon',
+                    tooltip: l10n.settingsAppearance,
+                    iconSize: 22,
+                    color: colors.textPrimary,
+                    onPressed: () => _showThemeModeSheet(context),
+                  ),
+                ],
               ),
-              onTap: () => _showThemeModeSheet(context),
             ),
           ],
         ),
@@ -579,51 +633,76 @@ class AccountDrawer extends ConsumerWidget {
 Future<void> _showThemeModeSheet(BuildContext context) =>
     showGfBottomSheet<void>(
       context,
+      showDragHandle: true,
       builder: (_) => Consumer(
         builder: (context, ref, _) {
           final l10n = AppLocalizations.of(context);
           final mode = ref.watch(themeModeProvider);
+          final colors = GfTheme.colorsOf(context);
           final type = GfTheme.typographyOf(context);
+          final hairline = gfHairline(context);
           const choices = <ThemeMode>[
             ThemeMode.system,
             ThemeMode.light,
             ThemeMode.dark,
           ];
           return SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  GfText(l10n.settingsAppearance, style: type.title2),
-                  const SizedBox(height: 12),
-                  RadioGroup<ThemeMode>(
-                    groupValue: mode,
-                    onChanged: (value) {
-                      if (value != null) {
-                        ref.read(themeModeProvider.notifier).setMode(value);
-                      }
-                    },
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final choice in choices)
-                          GfRadioListTile<ThemeMode>(
-                            value: choice,
-                            controlAffinity: ListTileControlAffinity.trailing,
-                            contentPadding: EdgeInsets.zero,
-                            title: GfText(switch (choice) {
-                              ThemeMode.system => l10n.settingsLanguageSystem,
-                              ThemeMode.light => l10n.settingsThemeLight,
-                              ThemeMode.dark => l10n.settingsThemeDark,
-                            }, style: type.body),
-                          ),
-                      ],
-                    ),
+            padding: const EdgeInsets.only(bottom: GfSpace.md),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    GfSpace.xl,
+                    GfSpace.xs,
+                    GfSpace.xl,
+                    GfSpace.sm,
                   ),
-                ],
-              ),
+                  child: Semantics(
+                    header: true,
+                    child: GfText(l10n.settingsAppearance, style: type.title2),
+                  ),
+                ),
+                RadioGroup<ThemeMode>(
+                  groupValue: mode,
+                  onChanged: (value) {
+                    if (value != null) {
+                      ref.read(themeModeProvider.notifier).setMode(value);
+                    }
+                  },
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < choices.length; i++) ...[
+                        if (i > 0)
+                          Padding(
+                            padding: const EdgeInsetsDirectional.only(
+                              start: 56,
+                              end: GfSpace.xl,
+                            ),
+                            child: Container(
+                              height: hairline,
+                              color: colors.separator,
+                            ),
+                          ),
+                        GfRadioListTile<ThemeMode>(
+                          value: choices[i],
+                          controlAffinity: ListTileControlAffinity.leading,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: GfSpace.lg,
+                          ),
+                          title: GfText(switch (choices[i]) {
+                            ThemeMode.system => l10n.settingsLanguageSystem,
+                            ThemeMode.light => l10n.settingsThemeLight,
+                            ThemeMode.dark => l10n.settingsThemeDark,
+                          }, style: type.body),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ),
           );
         },
