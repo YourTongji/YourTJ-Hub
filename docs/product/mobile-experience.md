@@ -231,9 +231,9 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   gesture. Wiki bodies keep consuming the server `rendered_html` (heading ids, table of contents
   anchors and relative URLs unchanged), and course reviews render the API's `contentHtml`, so the
   server stays the only place that normalizes legacy review headings. Feed cards use a high-density
-  X-aligned layout (12dp leading and 14dp trailing padding) with 36-pixel avatars aligned toward
-  the title at the bottom of their 44-pixel targets
-  and one timestamp. Author, time and compact category pills (20px visual height inside 44-pixel targets)
+  X-aligned layout (12dp leading and 14dp trailing padding) with 40-pixel avatars centered inside
+  44-pixel targets so the avatar top aligns flush with the author line across the author and first
+  title line, and one timestamp. Author, time and compact category pills (20px visual height inside 44-pixel targets)
   share one metadata row aligned along the avatar axis without overlapping the title below. Long author
   names ellipsize, and the category group scrolls horizontally when space is tight, retaining separate
   non-overlapping touch targets. Titles use 15.5px semibold (`1.32` line height) above a lighter 14px
