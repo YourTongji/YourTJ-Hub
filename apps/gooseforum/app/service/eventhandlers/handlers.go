@@ -11,7 +11,7 @@ func Handlers() []cqrs.EventHandler {
 		cqrs.NewEventHandler("PostUpdatedHandler", handlePostUpdated),
 		cqrs.NewEventHandler("TopicMentionPublishedHandler", handleTopicMentionPublished),
 		cqrs.NewEventHandler("TopicQuotePublishedHandler", handleTopicQuotePublished),
-		cqrs.NewEventHandler("TopicQuotePublishedHandler", handleEditedQuotePublished),
+		cqrs.NewEventHandler("EditedQuotePublishedHandler", handleEditedQuotePublished),
 		cqrs.NewEventHandler("UserFollowedHandler", handleUserFollowed),
 		cqrs.NewEventHandler("PostLikedHandler", handlePostLiked),
 		cqrs.NewEventHandler("TopicRepostedHandler", handleTopicReposted),
