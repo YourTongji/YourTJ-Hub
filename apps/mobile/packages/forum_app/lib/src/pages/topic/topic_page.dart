@@ -2190,7 +2190,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
                   removeBottom: true,
                   child: TopicSideActions(
                     onBack: _goBack,
-                    actions: _topicActions(context),
+                    actions: _topicActions(context, includeRepost: true),
                     currentNo: _currentFloor,
                     maxNo: _page.valueOrNull?.postStream.maxPostNo,
                     onFloorTap: _composerOpen ? null : _toggleFloorRail,
@@ -2252,20 +2252,26 @@ class _TopicPageState extends ConsumerState<TopicPage>
     });
   }
 
-  List<GfTopicAction> _topicActions(BuildContext context) {
+  String _repostActionTitle(AppLocalizations l10n) =>
+      '${_reposted ? l10n.topicReposted : l10n.topicRepost} · ${formatNumber(_repostCount)}';
+
+  List<GfTopicAction> _topicActions(
+    BuildContext context, {
+    required bool includeRepost,
+  }) {
     final colors = GfTheme.colorsOf(context);
     final l10n = AppLocalizations.of(context);
     return [
       if (_topicAvailable) ...[
-        GfTopicAction(
-          symbol: 'repeat-2',
-          active: _reposted,
-          acting: _reposting,
-          title:
-              '${_reposted ? l10n.topicReposted : l10n.topicRepost} · ${formatNumber(_repostCount)}',
-          activeColor: colors.success,
-          onTap: _openRepostSheet,
-        ),
+        if (includeRepost)
+          GfTopicAction(
+            symbol: 'repeat-2',
+            active: _reposted,
+            acting: _reposting,
+            title: _repostActionTitle(l10n),
+            activeColor: colors.success,
+            onTap: _openRepostSheet,
+          ),
         GfTopicAction(
           symbol: _liked ? 'heart-filled' : 'heart',
           active: _liked,
@@ -2325,6 +2331,14 @@ class _TopicPageState extends ConsumerState<TopicPage>
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          if (!sideActions && _topicAvailable)
+            GfIconButton(
+              key: const Key('topic-repost-action'),
+              symbol: 'repeat-2',
+              tooltip: _repostActionTitle(l10n),
+              size: 44,
+              onPressed: _reposting ? null : _openRepostSheet,
+            ),
           if (!_fromCache && _page.valueOrNull != null)
             TopicActions(
               props: _page.valueOrNull!,
@@ -2916,7 +2930,10 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                 ? const SizedBox.shrink()
                                 : GfFloatingControls(
                                     joinLabel: l10n.topicJoinDiscussion,
-                                    actions: _topicActions(context),
+                                    actions: _topicActions(
+                                      context,
+                                      includeRepost: false,
+                                    ),
                                     onOpenReply: _canReply
                                         ? () => _openComposer()
                                         : null,

@@ -170,6 +170,9 @@ window space rather than device names; see [0095](../decisions/0095-adaptive-ios
   tab (`/u/:id/activity/reposts`, governed by `profileTopics` privacy) showing `"You reposted"` /
   `"{name} reposted"` attribution above each card, and notifications handle `repost` and `quote`
   events with localized copy.
+  On compact topic pages, the repost and quote actions open from the header. Wide topic pages
+  expose them in the side rail. The compact reply dock keeps space for its floor number and
+  reply label.
 
 - `Current`: Home offers a server-defined Following sort. It requires sign-in and shows only
   currently followed authors' public forum topics, newest creation time first with descending
