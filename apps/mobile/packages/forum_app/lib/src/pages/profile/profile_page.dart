@@ -100,6 +100,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
   final _interactionBusy = <_ContentKey>{};
   final _interactions =
       <_ContentKey, ({int revision, PostReturnState state})>{};
+  final _repostBusy = <int>{};
+  final _repostStates =
+      <int, ({int revision, bool reposted, int repostCount})>{};
   bool _loginRequired = false;
 
   bool get _isShellProfile => widget.userId == null;
@@ -136,6 +139,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     _streams.clear();
     _interactionBusy.clear();
     _interactions.clear();
+    _repostBusy.clear();
+    _repostStates.clear();
     _seenTopicReturns.clear();
     _seenPostReturns.clear();
     _interactionRevision++;
@@ -258,12 +263,34 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         }
       }
 
+      void acceptRepost(int topicId, bool? reposted, int count) {
+        if (reposted == null || _repostBusy.contains(topicId)) return;
+        final update = _repostStates[topicId];
+        if (update == null || update.revision <= interactionRevision) {
+          _setRepostState(topicId, reposted: reposted, repostCount: count);
+        }
+      }
+
       for (final topic in props.topics) {
         accept(
           (false, topic.id),
           topic.liked,
           topic.bookmarked,
           topic.likeCount,
+        );
+        acceptRepost(topic.id, topic.reposted, topic.repostCount);
+      }
+      for (final repost in props.reposts) {
+        accept(
+          (false, repost.topic.id),
+          repost.topic.liked,
+          repost.topic.bookmarked,
+          repost.topic.likeCount,
+        );
+        acceptRepost(
+          repost.topic.id,
+          repost.topic.reposted,
+          repost.topic.repostCount,
         );
       }
       for (final activity in props.activities) {
@@ -285,6 +312,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
       if (nextUrl != null && previous != null) {
         props = props.copyWith(
           topics: _merge(previous.topics, props.topics, (item) => item.id),
+          reposts: _merge(previous.reposts, props.reposts, (item) => item.id),
           activities: _merge(
             previous.activities,
             props.activities,
@@ -372,6 +400,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             : [
                 ('topics', l10n.profilePosts),
                 ('replies', l10n.profileReplies),
+                ('reposts', l10n.profileReposts),
                 ('likes', l10n.profileLikedPosts),
                 if (props.isOwnProfile) ('bookmarks', l10n.profileBookmarks),
                 ('badges', l10n.profileBadges),
@@ -486,10 +515,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     UserProfileProps props,
     int readRevision, {
     _ContentKey? only,
+    int? onlyRepostTopicId,
   }) {
     PostReturnState? state(_ContentKey? key) {
       if (key == null) return null;
       if (only != null && only != key) return null;
+      if (onlyRepostTopicId != null) return null;
       final value = _interactions[key];
       return value != null &&
               (_interactionBusy.contains(key) || value.revision > readRevision)
@@ -497,17 +528,41 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
           : null;
     }
 
+    ({int revision, bool reposted, int repostCount})? repostState(int topicId) {
+      if (only != null) return null;
+      if (onlyRepostTopicId != null && onlyRepostTopicId != topicId) {
+        return null;
+      }
+      final value = _repostStates[topicId];
+      return value != null &&
+              (_repostBusy.contains(topicId) || value.revision > readRevision)
+          ? value
+          : null;
+    }
+
+    TopicPayload applyTopic(TopicPayload topic) {
+      var next = topic;
+      if (state((false, topic.id)) case final update?) {
+        next = next.copyWith(
+          liked: update.liked,
+          bookmarked: update.bookmarked,
+          likeCount: update.likeCount,
+        );
+      }
+      if (repostState(topic.id) case final repost?) {
+        next = next.copyWith(
+          reposted: repost.reposted,
+          repostCount: repost.repostCount,
+        );
+      }
+      return next;
+    }
+
     return props.copyWith(
-      topics: [
-        for (final topic in props.topics)
-          if (state((false, topic.id)) case final update?)
-            topic.copyWith(
-              liked: update.liked,
-              bookmarked: update.bookmarked,
-              likeCount: update.likeCount,
-            )
-          else
-            topic,
+      topics: [for (final topic in props.topics) applyTopic(topic)],
+      reposts: [
+        for (final repost in props.reposts)
+          repost.copyWith(topic: applyTopic(repost.topic)),
       ],
       activities: [
         for (final activity in props.activities)
@@ -543,6 +598,27 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     }
   }
 
+  void _setRepostState(
+    int topicId, {
+    required bool reposted,
+    required int repostCount,
+  }) {
+    _repostStates[topicId] = (
+      revision: ++_interactionRevision,
+      reposted: reposted,
+      repostCount: repostCount,
+    );
+    for (final stream in _streams.values) {
+      if (stream.props != null) {
+        stream.props = _mergeInteractionState(
+          stream.props!,
+          -1,
+          onlyRepostTopicId: topicId,
+        );
+      }
+    }
+  }
+
   void _syncReturnedInteractions() {
     if (!mounted || ref.read(currentUserProvider).valueOrNull == null) return;
     setState(() {
@@ -560,6 +636,13 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             ),
           );
         }
+        if (state.reposted != null) {
+          _setRepostState(
+            entry.key,
+            reposted: state.reposted!,
+            repostCount: state.repostCount,
+          );
+        }
       }
       for (final entry in ref.read(postReturnStatesProvider).entries) {
         if (_seenPostReturns[entry.key] == entry.value) continue;
@@ -567,6 +650,94 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         _setInteraction((true, entry.key), entry.value);
       }
     });
+  }
+
+  Future<bool> _toggleRepost(TopicPayload topic, bool target) async {
+    if (ref.read(currentUserProvider).valueOrNull == null) {
+      await context.push(
+        authLoginLocation(returnTo: GoRouterState.of(context).uri.toString()),
+      );
+      return false;
+    }
+    if (!_repostBusy.add(topic.id)) return false;
+    final epoch = ref.read(offlineCacheEpochProvider);
+    final generation = _profileGeneration;
+    bool current() =>
+        mounted &&
+        generation == _profileGeneration &&
+        epoch == ref.read(offlineCacheEpochProvider);
+    final previousReposted =
+        _repostStates[topic.id]?.reposted ?? (topic.reposted ?? false);
+    final previousCount =
+        _repostStates[topic.id]?.repostCount ?? topic.repostCount;
+    final optimisticCount = math.max(
+      0,
+      previousCount + (previousReposted == target ? 0 : (target ? 1 : -1)),
+    );
+    setState(() {
+      _setRepostState(
+        topic.id,
+        reposted: target,
+        repostCount: optimisticCount,
+      );
+    });
+    try {
+      final applied = await ref
+          .read(topicRepositoryProvider)
+          .repostTopic(topicId: topic.id, action: target ? 1 : 2);
+      if (!current()) return false;
+      setState(() {
+        _setRepostState(
+          topic.id,
+          reposted: applied.reposted,
+          repostCount: applied.repostCount,
+        );
+      });
+      final old = ref.read(topicReturnStatesProvider)[topic.id];
+      if (old != null) {
+        ref.read(topicReturnStatesProvider)[topic.id] = (
+          unseen: old.unseen,
+          liked: old.liked,
+          bookmarked: old.bookmarked,
+          reposted: applied.reposted,
+          likeCount: old.likeCount,
+          repostCount: applied.repostCount,
+          replyCount: old.replyCount,
+          viewCount: old.viewCount,
+        );
+      }
+      return true;
+    } catch (error) {
+      if (mounted && current()) {
+        setState(() {
+          _setRepostState(
+            topic.id,
+            reposted: previousReposted,
+            repostCount: previousCount,
+          );
+        });
+        showGfToast(
+          context,
+          resolveErrorMessage(AppLocalizations.of(context), error),
+          error: true,
+        );
+      }
+      return false;
+    } finally {
+      if (current()) {
+        setState(() {
+          _repostBusy.remove(topic.id);
+          final value = _repostStates[topic.id];
+          if (value != null) {
+            _repostStates[topic.id] = (
+              revision: ++_interactionRevision,
+              reposted: value.reposted,
+              repostCount: value.repostCount,
+            );
+          }
+        });
+      }
+    }
   }
 
   Future<bool> _toggleInteraction(
@@ -639,7 +810,9 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
             unseen: old.unseen,
             liked: next.liked,
             bookmarked: next.bookmarked,
+            reposted: old.reposted,
             likeCount: next.likeCount,
+            repostCount: old.repostCount,
             replyCount: old.replyCount,
             viewCount: old.viewCount,
           );
@@ -1286,6 +1459,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                       onFollow: _toggleConnection,
                                       onReturn: _syncReturnedInteractions,
                                       onInteraction: _toggleInteraction,
+                                      onRepost: _toggleRepost,
                                       interactionBusy: _interactionBusy,
                                     ),
                                   if (streamProps != null &&
@@ -1621,6 +1795,7 @@ class _ProfileBody extends StatelessWidget {
     required this.onFollow,
     required this.onReturn,
     required this.onInteraction,
+    required this.onRepost,
     required this.interactionBusy,
   });
 
@@ -1632,6 +1807,7 @@ class _ProfileBody extends StatelessWidget {
   final Set<_ContentKey> interactionBusy;
   final Future<bool> Function(_ContentKey, PostReturnState, bool, bool)
   onInteraction;
+  final Future<bool> Function(TopicPayload, bool) onRepost;
 
   @override
   Widget build(BuildContext context) {
@@ -1666,6 +1842,7 @@ class _ProfileBody extends StatelessWidget {
             : _badgeGallery(context),
       'topics' => _topicRows(context, l10n, removed),
       'replies' => _replyRows(context, l10n, removed),
+      'reposts' => _repostRows(context, l10n, removed),
       'likes' => _likeRows(context, l10n, removed),
       'bookmarks' => _bookmarkRows(context, l10n, removed),
       'following' => _connectionRows(
@@ -1966,6 +2143,9 @@ class _ProfileBody extends StatelessWidget {
               topic,
               stickerUrlByName: stickerUrlByName,
               onReturn: onReturn,
+              onRepost: topic.reposted != null
+                  ? (target) => onRepost(topic, target)
+                  : null,
               onLike: known
                   ? (target) => onInteraction(key, state, false, target)
                   : null,
@@ -1982,6 +2162,101 @@ class _ProfileBody extends StatelessWidget {
         : TopicStickerExcerpts(
             library: library,
             topics: props.topics,
+            builder: build,
+          );
+  }
+
+  Widget _repostRows(
+    BuildContext context,
+    AppLocalizations l10n,
+    Set<int> removed,
+  ) {
+    final reposts = props.reposts
+        .where((item) => !removed.contains(item.topic.id))
+        .toList();
+    if (reposts.isEmpty) {
+      return _empty('repeat-2', l10n.profileEmptyReposts);
+    }
+    final user = props.user;
+    final ownerName = privateDisplayName(
+      context,
+      user.userId,
+      user.username,
+      user.nickname,
+    );
+    final String repostLabel = props.isOwnProfile
+        ? l10n.topicRepostedByYou
+        : l10n.topicRepostedBy(ownerName);
+    final GfColors colors = GfTheme.colorsOf(context);
+    SliverList build(Map<String, String> stickerUrlByName) =>
+        SliverList.builder(
+          itemCount: reposts.length,
+          itemBuilder: (BuildContext context, int index) {
+            final UserRepostPayload repost = reposts[index];
+            final TopicPayload topic = repost.topic;
+            final key = (false, topic.id);
+            final known = topic.liked != null && topic.bookmarked != null;
+            final state = (
+              liked: topic.liked ?? false,
+              bookmarked: topic.bookmarked ?? false,
+              likeCount: topic.likeCount,
+            );
+            return Column(
+              key: ValueKey<String>('profile-repost-${repost.id}'),
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(36, 8, 14, 0),
+                  child: Row(
+                    children: <Widget>[
+                      GfSymbol(
+                        'repeat-2',
+                        size: 13,
+                        color: colors.textSecondary,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: GfText(
+                          repostLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: colors.textSecondary,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            height: 1.3,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                buildTopicFeedCard(
+                  context,
+                  topic,
+                  stickerUrlByName: stickerUrlByName,
+                  onReturn: onReturn,
+                  onRepost: topic.reposted != null
+                      ? (target) => onRepost(topic, target)
+                      : null,
+                  onLike: known
+                      ? (target) => onInteraction(key, state, false, target)
+                      : null,
+                  onBookmark: known
+                      ? (target) => onInteraction(key, state, true, target)
+                      : null,
+                ),
+              ],
+            );
+          },
+        );
+
+    final StickerLibrary? library = stickerLibrary;
+    return library == null
+        ? build(const <String, String>{})
+        : TopicStickerExcerpts(
+            library: library,
+            topics: [for (final item in props.reposts) item.topic],
             builder: build,
           );
   }

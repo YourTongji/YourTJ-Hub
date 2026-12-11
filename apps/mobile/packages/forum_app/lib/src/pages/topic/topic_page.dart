@@ -36,6 +36,7 @@ import '../../images/image_save.dart';
 import '../../server_messages.dart';
 import '../../widgets/moderation_blocked_dialog.dart';
 import '../../widgets/markdown_view.dart';
+import '../../widgets/repost_sheet.dart';
 import '../../widgets/status_views.dart';
 import '../../widgets/skeletons.dart';
 import '../../widgets/user_badge.dart';
@@ -137,7 +138,10 @@ class _TopicPageState extends ConsumerState<TopicPage>
   bool _liked = false;
   bool _bookmarked = false;
   bool _watched = false;
+  bool _reposted = false;
+  bool _reposting = false;
   int _likeCount = 0;
+  int _repostCount = 0;
 
   // 轻量 Markdown 回复输入。
   final StickerTextEditingController _replyController =
@@ -510,7 +514,9 @@ class _TopicPageState extends ConsumerState<TopicPage>
       _liked = props.topic.isLiked;
       _bookmarked = props.topic.isBookmarked;
       _watched = props.topic.isWatched;
+      _reposted = props.topic.isReposted;
       _likeCount = props.topic.likeCount;
+      _repostCount = props.topic.repostCount;
     });
   }
 
@@ -1010,6 +1016,60 @@ class _TopicPageState extends ConsumerState<TopicPage>
     }
   }
 
+  Future<bool> _toggleRepost(bool target) async {
+    if (!_topicAvailable || _reposting) return false;
+    final topic = _page.valueOrNull?.topic;
+    if (topic == null) return false;
+    final bool previousReposted = _reposted;
+    final int previousCount = _repostCount;
+    final epoch = ref.read(offlineCacheEpochProvider);
+    final clearEpoch =
+        ref.read(cacheClearEpochProvider)[CacheCategory.forum] ?? 0;
+    setState(() {
+      _reposting = true;
+      _reposted = target;
+      _repostCount = math.max(0, previousCount + (target ? 1 : -1));
+    });
+    try {
+      final applied = await ref
+          .read(topicRepositoryProvider)
+          .repostTopic(topicId: topic.id, action: target ? 1 : 2);
+      if (!_interactionCurrent(epoch, clearEpoch)) return false;
+      setState(() {
+        _reposted = applied.reposted;
+        _repostCount = applied.repostCount;
+      });
+      _recordReturnState();
+      return true;
+    } catch (error) {
+      if (!mounted || !_interactionCurrent(epoch, clearEpoch)) return false;
+      setState(() {
+        _reposted = previousReposted;
+        _repostCount = previousCount;
+      });
+      showGfToast(
+        context,
+        resolveErrorMessage(AppLocalizations.of(context), error),
+        error: true,
+      );
+      return false;
+    } finally {
+      if (mounted) setState(() => _reposting = false);
+    }
+  }
+
+  Future<void> _openRepostSheet() async {
+    if (!_topicAvailable) return;
+    final topic = _page.valueOrNull?.topic;
+    if (topic == null) return;
+    await openRepostOrQuoteSheet(
+      context,
+      topicId: topic.id,
+      reposted: _reposted,
+      onToggleRepost: _toggleRepost,
+    );
+  }
+
   /// 记录返回列表时可原位合并的话题最新状态;只来自服务器响应与成功动作,
   /// 失败回滚与离线缓存回退不写入。
   void _recordReturnState() {
@@ -1019,7 +1079,9 @@ class _TopicPageState extends ConsumerState<TopicPage>
       unseen: false,
       liked: _liked,
       bookmarked: _bookmarked,
+      reposted: _reposted,
       likeCount: _likeCount,
+      repostCount: _repostCount,
       replyCount: topic.replyCount,
       viewCount: topic.viewCount,
     );
@@ -1975,7 +2037,10 @@ class _TopicPageState extends ConsumerState<TopicPage>
     _liked = false;
     _bookmarked = false;
     _watched = false;
+    _reposted = false;
+    _reposting = false;
     _likeCount = 0;
+    _repostCount = 0;
     _loadingMore = false;
     _jumping = false;
     _opScanning = false;
@@ -2125,7 +2190,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
                   removeBottom: true,
                   child: TopicSideActions(
                     onBack: _goBack,
-                    actions: _topicActions(context),
+                    actions: _topicActions(context, includeRepost: true),
                     currentNo: _currentFloor,
                     maxNo: _page.valueOrNull?.postStream.maxPostNo,
                     onFloorTap: _composerOpen ? null : _toggleFloorRail,
@@ -2187,11 +2252,26 @@ class _TopicPageState extends ConsumerState<TopicPage>
     });
   }
 
-  List<GfTopicAction> _topicActions(BuildContext context) {
+  String _repostActionTitle(AppLocalizations l10n) =>
+      '${_reposted ? l10n.topicReposted : l10n.topicRepost} · ${formatNumber(_repostCount)}';
+
+  List<GfTopicAction> _topicActions(
+    BuildContext context, {
+    required bool includeRepost,
+  }) {
     final colors = GfTheme.colorsOf(context);
     final l10n = AppLocalizations.of(context);
     return [
       if (_topicAvailable) ...[
+        if (includeRepost)
+          GfTopicAction(
+            symbol: 'repeat-2',
+            active: _reposted,
+            acting: _reposting,
+            title: _repostActionTitle(l10n),
+            activeColor: colors.success,
+            onTap: _openRepostSheet,
+          ),
         GfTopicAction(
           symbol: _liked ? 'heart-filled' : 'heart',
           active: _liked,
@@ -2251,6 +2331,14 @@ class _TopicPageState extends ConsumerState<TopicPage>
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          if (!sideActions && _topicAvailable)
+            GfIconButton(
+              key: const Key('topic-repost-action'),
+              symbol: 'repeat-2',
+              tooltip: _repostActionTitle(l10n),
+              size: 44,
+              onPressed: _reposting ? null : _openRepostSheet,
+            ),
           if (!_fromCache && _page.valueOrNull != null)
             TopicActions(
               props: _page.valueOrNull!,
@@ -2299,6 +2387,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
                 _TopicHeader(
                   titleKey: _titleKey,
                   topic: props.topic,
+                  repostCount: _repostCount,
                   mainPost: mainPost,
                   mainPostUnavailable: _mainPostUnavailable,
                   isOwnTopic: props.permissions.isOwnTopic,
@@ -2846,7 +2935,10 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                 ? const SizedBox.shrink()
                                 : GfFloatingControls(
                                     joinLabel: l10n.topicJoinDiscussion,
-                                    actions: _topicActions(context),
+                                    actions: _topicActions(
+                                      context,
+                                      includeRepost: false,
+                                    ),
                                     onOpenReply: _canReply
                                         ? () => _openComposer()
                                         : null,
@@ -3025,6 +3117,7 @@ class _TopicHeader extends StatelessWidget {
   const _TopicHeader({
     required this.titleKey,
     required this.topic,
+    required this.repostCount,
     required this.mainPost,
     required this.mainPostUnavailable,
     required this.isOwnTopic,
@@ -3032,6 +3125,7 @@ class _TopicHeader extends StatelessWidget {
 
   final Key titleKey;
   final TopicDetailPayload topic;
+  final int repostCount;
   final PostPayload? mainPost;
   final bool mainPostUnavailable;
   final bool isOwnTopic;
@@ -3201,6 +3295,12 @@ class _TopicHeader extends StatelessWidget {
             const SizedBox(height: 12),
             GfText(topic.description, style: readingBodyStyle(context)),
           ],
+          if (available && topic.quotedTopic != null) ...<Widget>[
+            const SizedBox(height: 14),
+            GfQuotedTopicCard(
+              data: buildQuotedTopicData(context, topic.quotedTopic!),
+            ),
+          ],
           const SizedBox(height: 18),
           Wrap(
             spacing: 16,
@@ -3216,6 +3316,12 @@ class _TopicHeader extends StatelessWidget {
                 value: formatNumber(topic.replyCount),
                 label: l10n.topicReplies(topic.replyCount),
               ),
+              if (repostCount > 0)
+                _TopicStat(
+                  symbol: 'repeat-2',
+                  value: formatNumber(repostCount),
+                  label: '${l10n.topicRepost} · ${formatNumber(repostCount)}',
+                ),
             ],
           ),
         ],

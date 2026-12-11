@@ -11,6 +11,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pointsRecord"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/taskQueue"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topicUserAction"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userOAuth"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
@@ -125,6 +126,27 @@ func TestSchemaMigratesOnPostgreSQL(t *testing.T) {
 	if !db.Migrator().HasColumn(&users.EntityComplete{}, "anonymous_governance_blocked") || !db.Migrator().HasColumn(&topics.Entity{}, "persona_uid") {
 		t.Fatal("anonymous columns missing")
 	}
+	// Repost & Quote columns and indexes on fresh PostgreSQL schema.
+	for _, column := range []string{"repost_count", "quote_topic_id"} {
+		if !db.Migrator().HasColumn(&topics.Entity{}, column) {
+			t.Errorf("topics.%s column missing after postgres migration", column)
+		}
+	}
+	if !db.Migrator().HasIndex(&topics.Entity{}, "idx_topics_quote_topic") {
+		t.Error("topics.idx_topics_quote_topic index missing after postgres migration")
+	}
+	var repostedAtType string
+	if err := db.Raw(`SELECT data_type FROM information_schema.columns
+		WHERE table_schema = current_schema() AND table_name = 'topic_user_action'
+		AND column_name = 'reposted_at'`).Scan(&repostedAtType).Error; err != nil {
+		t.Fatalf("read repost timestamp column type: %v", err)
+	}
+	if repostedAtType != "timestamp with time zone" {
+		t.Errorf("topic_user_action.reposted_at type = %q, want timestamp with time zone", repostedAtType)
+	}
+	if !db.Migrator().HasIndex(&topicUserAction.Entity{}, "idx_tua_user_repost") {
+		t.Error("topic_user_action.idx_tua_user_repost index missing after postgres migration")
+	}
 	assertUniqueUserEmailSchema(t, db)
 	assertPkFetchLogLeaseSchema(t, db)
 	assertPointsSourceKeySchema(t, db)
@@ -152,7 +174,7 @@ func TestSchemaUpgradeCreatesNewTablesOnPostgreSQL(t *testing.T) {
 	if err := db.Exec(`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`).Error; err != nil {
 		t.Fatalf("reset schema: %v", err)
 	}
-	legacy := []any{&users.EntityComplete{}, &userOAuth.Entity{}, &topics.Entity{}, &pointsRecord.Entity{}, &posts.Entity{}}
+	legacy := []any{&users.EntityComplete{}, &userOAuth.Entity{}, &topics.Entity{}, &topicUserAction.Entity{}, &pointsRecord.Entity{}, &posts.Entity{}}
 	if err := db.AutoMigrate(legacy...); err != nil {
 		t.Fatalf("AutoMigrate legacy subset failed: %v", err)
 	}
@@ -185,6 +207,7 @@ func TestSchemaUpgradeCreatesNewTablesOnPostgreSQL(t *testing.T) {
 		"last_public_reply_at", "rank_due_at", "rank_score", "daily_score",
 		"rank_engaged", "rank_components", "rank_source", "rank_ready",
 		"rank_params_hash", "rank_scored_at", "first_public_at", "first_public_estimated",
+		"repost_count", "quote_topic_id",
 	} {
 		if err := db.Migrator().DropColumn(&topics.Entity{}, legacyMissingTopicColumn); err != nil {
 			t.Fatalf("drop legacy-missing topics.%s: %v", legacyMissingTopicColumn, err)
@@ -193,6 +216,13 @@ func TestSchemaUpgradeCreatesNewTablesOnPostgreSQL(t *testing.T) {
 	if err := db.Exec(`INSERT INTO topics (id, title, category_id, user_id, excerpt, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NOW(), NOW())`,
 		1301, "legacy topic title", "[]", 1, "legacy topic excerpt").Error; err != nil {
 		t.Fatalf("insert legacy topic: %v", err)
+	}
+	if err := db.Migrator().DropColumn(&topicUserAction.Entity{}, "reposted_at"); err != nil {
+		t.Fatalf("drop legacy-missing topic_user_action.reposted_at: %v", err)
+	}
+	if err := db.Exec(`INSERT INTO topic_user_action (user_id, topic_id, liked_at, created_at, updated_at) VALUES (?, ?, NOW(), NOW(), NOW())`,
+		1, 1301).Error; err != nil {
+		t.Fatalf("insert legacy topic_user_action: %v", err)
 	}
 	// The current model includes actor_type, but a true legacy users table did
 	// not. Remove it before the upgrade so this test exercises column addition.
@@ -256,11 +286,17 @@ func TestSchemaUpgradeCreatesNewTablesOnPostgreSQL(t *testing.T) {
 	if err := validateUniqueUserEmails(db); err != nil {
 		t.Fatalf("email preflight on postgres upgrade failed: %v", err)
 	}
+	if err := upgradeTopicRepostQuoteSchema(db); err != nil {
+		t.Fatalf("repost/quote schema upgrade on postgres failed: %v", err)
+	}
 	if err := db.AutoMigrate(SchemaModels()...); err != nil {
 		t.Fatalf("upgrade AutoMigrate on postgres failed: %v", err)
 	}
 	if err := xpmodel.EnsureAppendOnlyGuards(db); err != nil {
 		t.Fatalf("install XP append-only guards on upgraded postgres: %v", err)
+	}
+	if err := upgradeTopicRepostQuoteSchema(db); err != nil {
+		t.Fatalf("repeat repost/quote schema upgrade on postgres failed: %v", err)
 	}
 	if err := db.AutoMigrate(SchemaModels()...); err != nil {
 		t.Fatalf("repeat AutoMigrate on upgraded postgres: %v", err)
@@ -381,8 +417,10 @@ func TestSchemaUpgradeCreatesNewTablesOnPostgreSQL(t *testing.T) {
 		RankSource           string
 		AgentRepliesDisabled bool
 		AgentCommentDisabled bool
+		RepostCount          uint64
+		QuoteTopicId         uint64
 	}
-	if err := db.Table("topics").Select("title, excerpt, persona_uid, rank_score, daily_score, rank_source, agent_replies_disabled, agent_comment_disabled").
+	if err := db.Table("topics").Select("title, excerpt, persona_uid, rank_score, daily_score, rank_source, agent_replies_disabled, agent_comment_disabled, repost_count, quote_topic_id").
 		Where("id = ?", 1301).Take(&legacyTopic).Error; err != nil {
 		t.Fatalf("legacy topic missing after upgrade: %v", err)
 	}
@@ -390,7 +428,7 @@ func TestSchemaUpgradeCreatesNewTablesOnPostgreSQL(t *testing.T) {
 		t.Errorf("legacy topic content after upgrade = (%q, %q), want it preserved", legacyTopic.Title, legacyTopic.Excerpt)
 	}
 	if legacyTopic.PersonaUid != "" || legacyTopic.RankScore != 0 || legacyTopic.DailyScore != 0 || legacyTopic.RankSource != "" ||
-		legacyTopic.AgentRepliesDisabled || legacyTopic.AgentCommentDisabled {
+		legacyTopic.AgentRepliesDisabled || legacyTopic.AgentCommentDisabled || legacyTopic.RepostCount != 0 || legacyTopic.QuoteTopicId != 0 {
 		t.Errorf("legacy topic new columns = %+v, want zero defaults", legacyTopic)
 	}
 	for _, column := range []string{
@@ -398,10 +436,33 @@ func TestSchemaUpgradeCreatesNewTablesOnPostgreSQL(t *testing.T) {
 		"last_public_reply_at", "rank_due_at", "rank_score", "daily_score",
 		"rank_engaged", "rank_components", "rank_source", "rank_ready",
 		"rank_params_hash", "rank_scored_at", "first_public_at", "first_public_estimated",
+		"repost_count", "quote_topic_id",
 	} {
 		if !db.Migrator().HasColumn(&topics.Entity{}, column) {
 			t.Errorf("topics.%s column missing after upgrade migration", column)
 		}
+	}
+	if !db.Migrator().HasIndex(&topics.Entity{}, "idx_topics_quote_topic") {
+		t.Error("topics.idx_topics_quote_topic index missing after upgrade migration")
+	}
+	var repostedAtType string
+	if err := db.Raw(`SELECT data_type FROM information_schema.columns
+		WHERE table_schema = current_schema() AND table_name = 'topic_user_action'
+		AND column_name = 'reposted_at'`).Scan(&repostedAtType).Error; err != nil {
+		t.Fatalf("read repost timestamp column type: %v", err)
+	}
+	if repostedAtType != "timestamp with time zone" {
+		t.Errorf("topic_user_action.reposted_at type = %q, want timestamp with time zone", repostedAtType)
+	}
+	if !db.Migrator().HasIndex(&topicUserAction.Entity{}, "idx_tua_user_repost") {
+		t.Error("topic_user_action.idx_tua_user_repost index missing after upgrade migration")
+	}
+	var legacyAction topicUserAction.Entity
+	if err := db.Where("user_id = ? AND topic_id = ?", 1, 1301).Take(&legacyAction).Error; err != nil {
+		t.Fatalf("legacy topic_user_action missing after upgrade: %v", err)
+	}
+	if legacyAction.LikedAt == nil || legacyAction.RepostedAt != nil {
+		t.Errorf("legacy topic_user_action after upgrade = (liked=%v, reposted=%v), want liked preserved and reposted nil", legacyAction.LikedAt, legacyAction.RepostedAt)
 	}
 	// 标题列必须保持 varchar(512)：整表重建或方言专属类型会在这里暴露。
 	var titleType string

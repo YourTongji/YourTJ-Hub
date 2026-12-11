@@ -4878,4 +4878,56 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get commentTreeCollapseReplies => 'Collapse';
+
+  @override
+  String get topicRepost => 'Repost';
+
+  @override
+  String get topicUndoRepost => 'Undo repost';
+
+  @override
+  String get topicQuote => 'Quote';
+
+  @override
+  String get topicReposted => 'Reposted';
+
+  @override
+  String get topicRepostedByYou => 'You reposted';
+
+  @override
+  String topicRepostedBy(String name) {
+    return '$name reposted';
+  }
+
+  @override
+  String get topicQuoteUnavailable => 'This post is unavailable';
+
+  @override
+  String get topicQuoteRemove => 'Remove quote';
+
+  @override
+  String get profileReposts => 'Reposts';
+
+  @override
+  String get profileEmptyReposts => 'No reposts yet';
+
+  @override
+  String notificationRepost(String actor) {
+    return '$actor reposted your post';
+  }
+
+  @override
+  String notificationRepostTopic(String actor, String topic) {
+    return '$actor reposted “$topic”';
+  }
+
+  @override
+  String notificationQuote(String actor) {
+    return '$actor quoted your post';
+  }
+
+  @override
+  String notificationQuoteTopic(String actor, String topic) {
+    return '$actor quoted “$topic”';
+  }
 }

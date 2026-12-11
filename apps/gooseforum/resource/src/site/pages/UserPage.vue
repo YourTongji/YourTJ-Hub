@@ -9,7 +9,7 @@ import ProfileStats from '@/site/components/ProfileStats.vue'
 import ProfileSectionPrivacy from '@/site/components/ProfileSectionPrivacy.vue'
 import PrivateNoteEditor from '@/site/components/PrivateNoteEditor.vue'
 import { userDisplayName } from '@/runtime/private-notes'
-import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, shallowReactive, watch } from 'vue'
 import {
   ArrowLeft,
   Bird,
@@ -24,6 +24,7 @@ import {
   Feather,
   PenLine,
   Radio,
+  Repeat2,
   UserRound,
   UserRoundCheck,
   UserPlus,
@@ -36,12 +37,16 @@ import { fetchPage } from '@/runtime/router'
 import { useContentUpdates } from '@/runtime/content-updates'
 import { topicDescription, topicDisplayLabel } from '@/runtime/topic-description'
 import EmptyState from '@/site/components/EmptyState.vue'
+import TopicCardActions from '@/site/components/TopicCardActions.vue'
+import TopicFeedPreview from '@/site/components/TopicFeedPreview.vue'
 import TopicList from '@/site/components/TopicList.vue'
 import TopicListFooter from '@/site/components/TopicListFooter.vue'
 import UserAvatar from '@/site/components/UserAvatar.vue'
+import { useResolvedStickers } from '@/site/composables/useResolvedStickers'
 import { badgeClass, badgeIconURL } from '@/site/utils/badge-style'
 import { socialIcons, socialLabels } from '@/site/utils/social-icons'
-import type { LayoutPayload, PagePayload, ProfileSectionVisibility, TopicPayload, UserActivityPayload, UserBookmarkPayload, UserConnectionPayload, UserLikePayload, UserProfileProps } from '@gooseforum/client'
+import { createTopicCardInteraction, type TopicCardInteraction } from '@/site/utils/topic-card-interactions'
+import type { LayoutPayload, PagePayload, ProfileSectionVisibility, TopicPayload, UserActivityPayload, UserBookmarkPayload, UserConnectionPayload, UserLikePayload, UserProfileProps, UserRepostPayload } from '@gooseforum/client'
 import { useI18n } from 'vue-i18n'
 
 const page = defineProps<{
@@ -58,10 +63,46 @@ const connectionLoading = ref<number | null>(null)
 const followError = ref('')
 const coverUrl = ref(page.props.user.profileCoverUrl || '')
 const activityTopics = ref<TopicPayload[]>([])
+const reposts = ref<UserRepostPayload[]>([])
 const activities = ref<UserActivityPayload[]>([])
 const likes = ref<UserLikePayload[]>([])
 const bookmarks = ref<UserBookmarkPayload[]>([])
 const connections = ref<UserConnectionPayload[]>([])
+const { resolvedUrls: repostStickerUrls, ensureContentStickers: ensureRepostStickers } = useResolvedStickers()
+const repostInteractions = shallowReactive(new Map<number, TopicCardInteraction>())
+function clearRepostInteractions() {
+  for (const interaction of repostInteractions.values()) interaction.dispose()
+  repostInteractions.clear()
+}
+watch(() => page.layout.viewer?.id ?? 0, clearRepostInteractions, { flush: 'sync' })
+watch(
+  () => reposts.value.map(item => [item.topic, item.topic.liked, item.topic.bookmarked, item.topic.likeCount, item.topic.reposted, item.topic.repostCount]),
+  () => {
+    const ids = new Set(reposts.value.map(item => item.topic.id))
+    for (const [id, interaction] of repostInteractions) {
+      if (!ids.has(id)) {
+        interaction.dispose()
+        repostInteractions.delete(id)
+      }
+    }
+    for (const item of reposts.value) {
+      const existing = repostInteractions.get(item.topic.id)
+      if (existing) existing.sync(item.topic)
+      else repostInteractions.set(item.topic.id, createTopicCardInteraction(item.topic, t))
+    }
+    if (reposts.value.length) {
+      void ensureRepostStickers(reposts.value.flatMap(item => [item.topic.description ?? '', item.topic.quotedTopic?.description ?? '']))
+    }
+  },
+  { immediate: true },
+)
+watch(() => page.layout.viewer?.id ?? 0, () => {
+  for (const item of reposts.value) {
+    if (!repostInteractions.has(item.topic.id)) {
+      repostInteractions.set(item.topic.id, createTopicCardInteraction(item.topic, t))
+    }
+  }
+})
 const pagination = ref(page.props.pagination)
 const loadingMore = ref(false)
 const loadError = ref('')
@@ -85,7 +126,7 @@ const visibleTopics = computed(() => view.value.topics)
 const visibleBadges = computed(() => page.props.user.displayBadges ?? page.props.badges.slice(0, 5))
 const isStandaloneConnections = computed(() => page.props.section === 'following' || page.props.section === 'followers')
 const activeConnections = computed(() => isStandaloneConnections.value ? connections.value : page.props.activityTab === 'following' ? view.value.following : view.value.followers)
-const isWaterfallTab = computed(() => isStandaloneConnections.value || page.props.section === 'bookmarks' || (page.props.section === 'activity' && (page.props.activityTab === 'timeline' || page.props.activityTab === 'topics' || page.props.activityTab === 'likes' || page.props.activityTab === 'bookmarks')))
+const isWaterfallTab = computed(() => isStandaloneConnections.value || page.props.section === 'bookmarks' || (page.props.section === 'activity' && (page.props.activityTab === 'timeline' || page.props.activityTab === 'topics' || page.props.activityTab === 'reposts' || page.props.activityTab === 'likes' || page.props.activityTab === 'bookmarks')))
 const connectionTabItems = computed(() => [
   { key: 'following', label: t('user.tabs.following'), url: `/u/${page.props.user.userId}/following` },
   { key: 'followers', label: t('user.tabs.followers'), url: `/u/${page.props.user.userId}/followers` },
@@ -100,7 +141,8 @@ const connectionVisibility = computed(() => {
 })
 const activityVisibility = computed(() => {
   switch (page.props.activityTab) {
-    case 'topics': return visibility.value?.profileTopics
+    case 'topics':
+    case 'reposts': return visibility.value?.profileTopics
     case 'likes': return visibility.value?.profileLikes
     case 'following':
     case 'followers': return connectionVisibility.value
@@ -111,6 +153,7 @@ const activityVisibility = computed(() => {
 const tabSections: Record<string, keyof NonNullable<UserProfileProps['visibility']>> = {
   timeline: 'profileActivity',
   topics: 'profileTopics',
+  reposts: 'profileTopics',
   likes: 'profileLikes',
   following: 'followingList',
   followers: 'followersList',
@@ -133,6 +176,7 @@ const privacyProps = computed(() => ({
   settingsUrl: page.props.settingsUrl,
 }))
 const hasActivityTopics = computed(() => activityTopics.value.length > 0)
+const hasReposts = computed(() => reposts.value.length > 0)
 const hasActivities = computed(() => activities.value.length > 0)
 const hasLikes = computed(() => likes.value.length > 0)
 const hasBookmarks = computed(() => bookmarks.value.length > 0)
@@ -183,6 +227,7 @@ watch(
     coverUrl.value = page.props.user.profileCoverUrl || ''
     followError.value = ''
     activityTopics.value = [...page.props.topics]
+    reposts.value = [...(page.props.reposts || [])]
     activities.value = [...page.props.activities]
     likes.value = [...page.props.likes]
     bookmarks.value = [...(page.props.bookmarks || [])]
@@ -232,6 +277,7 @@ async function refreshAfterFollowChange() {
     const next = payload.props
     refreshedProps.value = next
     activityTopics.value = [...next.topics]
+    reposts.value = [...(next.reposts || [])]
     activities.value = [...next.activities]
     likes.value = [...next.likes]
     if (isStandaloneConnections.value) connections.value = [...(page.props.section === 'following' ? next.following : next.followers)]
@@ -268,6 +314,7 @@ function userTabLabel(key: string) {
 function userActivityTabLabel(key: string) {
   if (key === 'timeline') return t('user.tabs.timeline')
   if (key === 'topics') return t('user.tabs.topics')
+  if (key === 'reposts') return t('user.tabs.reposts')
   if (key === 'likes') return t('user.tabs.likes')
   if (key === 'bookmarks') return t('user.tabs.bookmarks')
   if (key === 'following') return t('user.tabs.following')
@@ -327,6 +374,8 @@ async function loadMore() {
     } else if (page.props.activityTab === 'topics') {
       activityTopics.value = mergeTopics(activityTopics.value, payload.props.topics)
       loadedContentPages++
+    } else if (page.props.activityTab === 'reposts') {
+      reposts.value = mergeReposts(reposts.value, payload.props.reposts || [])
     } else if (page.props.activityTab === 'likes') {
       likes.value = mergeLikes(likes.value, payload.props.likes)
     } else if (page.props.section === 'bookmarks' || page.props.activityTab === 'bookmarks') {
@@ -345,6 +394,11 @@ async function loadMore() {
 function mergeTopics(current: TopicPayload[], incoming: TopicPayload[]) {
   const seen = new Set(current.map((topic) => topic.id))
   return [...current, ...incoming.filter((topic) => !seen.has(topic.id))]
+}
+
+function mergeReposts(current: UserRepostPayload[], incoming: UserRepostPayload[]) {
+  const seen = new Set(current.map((repost) => repost.id))
+  return [...current, ...incoming.filter((repost) => !seen.has(repost.id))]
 }
 
 function mergeActivities(current: UserActivityPayload[], incoming: UserActivityPayload[]) {
@@ -431,6 +485,7 @@ onDeactivated(() => {
 })
 onBeforeUnmount(() => {
   contentGeneration++
+  clearRepostInteractions()
   observer?.disconnect()
   offFollowChange?.()
 })
@@ -740,16 +795,17 @@ function safeProfileUrl(value?: string) {
         </div>
 
         <div v-else-if="page.props.section === 'activity'">
-          <div class="grid grid-cols-3 border-b border-line">
+          <div class="flex items-stretch overflow-x-auto border-b border-line">
             <a
               v-for="tab in activityTabItems"
               :key="tab.key"
               :href="tab.url"
-              class="inline-flex h-10 min-w-0 items-center justify-center gap-2 px-2 text-sm font-medium"
+              class="inline-flex h-10 min-w-0 flex-1 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap px-2 text-sm font-medium"
               :class="tab.active ? 'text-primary shadow-[inset_0_-2px_0_var(--gf-color-primary)]' : 'text-base-content/55 hover:text-base-content'"
             >
               <List v-if="tab.key === 'timeline'" class="h-4 w-4 shrink-0" />
               <FileText v-else-if="tab.key === 'topics'" class="h-4 w-4 shrink-0" />
+              <Repeat2 v-else-if="tab.key === 'reposts'" class="h-4 w-4 shrink-0" />
               <Heart v-else-if="tab.key === 'likes'" class="h-4 w-4 shrink-0" />
               <UserPlus v-else-if="tab.key === 'following'" class="h-4 w-4 shrink-0" />
               <UserRound v-else class="h-4 w-4 shrink-0" />
@@ -812,6 +868,45 @@ function safeProfileUrl(value?: string) {
                 :pagination="pagination"
                 :loading-more="loadingMore"
                 :has-topics="hasActivityTopics"
+                :load-error="loadError"
+                @load-more="loadMore"
+              />
+            </div>
+          </div>
+
+          <div v-else-if="page.props.activityTab === 'reposts'">
+            <div class="space-y-4 p-4">
+              <div
+                v-for="repost in reposts"
+                :key="repost.id"
+                data-test="user-repost-item"
+                class="gf-card group relative overflow-hidden [&_a.gf-topic-chip]:pointer-events-auto [&_a.gf-topic-chip]:relative [&_a.gf-topic-chip]:z-10 [&_.gf-quoted-topic-card]:pointer-events-auto [&_.gf-quoted-topic-card]:relative [&_.gf-quoted-topic-card]:z-10"
+              >
+                <div class="flex items-center gap-1.5 px-3.5 pt-3 text-xs font-medium text-base-content/55" data-test="repost-attribution">
+                  <Repeat2 class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span>{{ page.props.isOwnProfile ? t('user.repostedByYou') : t('user.repostedBy', { name: displayName }) }}</span>
+                  <span aria-hidden="true">·</span>
+                  <time class="tabular-nums">{{ timeAgo(repost.repostedAt) }}</time>
+                </div>
+                <TopicFeedPreview :topic="repost.topic" :sticker-urls="repostStickerUrls" compact :show-stats="false" class="pointer-events-none" />
+                <a
+                  :href="repost.topic.url"
+                  class="absolute inset-0 outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                  :aria-label="topicDisplayLabel(repost.topic.id, repost.topic.title, repost.topic.description)"
+                />
+                <TopicCardActions
+                  :topic="repost.topic"
+                  :interaction="repostInteractions.get(repost.topic.id)"
+                  class="relative px-3.5 pb-3"
+                />
+              </div>
+              <EmptyState v-if="!hasReposts" :icon="Repeat2" :title="t('user.emptyReposts')" />
+            </div>
+            <div v-if="pagination.hasNext || hasReposts" ref="loadMoreSentinel">
+              <TopicListFooter
+                :pagination="pagination"
+                :loading-more="loadingMore"
+                :has-topics="hasReposts"
                 :load-error="loadError"
                 @load-more="loadMore"
               />

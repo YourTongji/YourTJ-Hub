@@ -3,6 +3,7 @@ package eventNotification
 import (
 	"encoding/json"
 	"gorm.io/gorm"
+	"strconv"
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/queryopt"
@@ -196,6 +197,34 @@ func MentionRecipientsForPost(topicID, postID uint64, userIDs []uint64) (map[uin
 	return seen, err
 }
 
+// HasByUserTopicAndType reports whether a notification row already exists for
+// the given recipient, topic, and event type (used to deduplicate quote notices
+// across republish cycles).
+func HasByUserTopicAndType(userID, topicID uint64, eventType string) (bool, error) {
+	if userID == 0 || topicID == 0 || eventType == "" {
+		return false, nil
+	}
+	var count int64
+	err := builder().
+		Where(queryopt.Eq("user_id", userID)).
+		Where(queryopt.Eq("topic_id", topicID)).
+		Where(queryopt.Eq("event_type", eventType)).
+		Limit(1).
+		Count(&count).Error
+	return count > 0, err
+}
+
+// HasRepostByActorTx deduplicates repeat toggles by the same actor. Call with
+// the interaction user locks held so concurrent deliveries see the same row.
+func HasRepostByActorTx(tx *gorm.DB, userID, topicID, actorID uint64) (bool, error) {
+	var ids []uint64
+	err := tx.Model(&Entity{}).
+		Where("user_id = ? AND topic_id = ? AND event_type = ?", userID, topicID, EventTypeRepost).
+		Where("(private_actor_id = ? OR CAST(payload ->> 'actorId' AS TEXT) = ?)", actorID, strconv.FormatUint(actorID, 10)).
+		Limit(1).Pluck("id", &ids).Error
+	return len(ids) > 0, err
+}
+
 func ValidCategory(category string) bool {
 	switch category {
 	case "", "all", "mentions", "replies", "likes", "following", "system":
@@ -212,13 +241,13 @@ func badgeCategoryScope(conn *gorm.DB, categories []string) *gorm.DB {
 		case "mentions":
 			scope = scope.Or("event_type = ? OR has_direct_mention = ?", EventTypeMention, true)
 		case "replies":
-			scope = scope.Or("event_type IN ? AND has_direct_mention = ?", []string{EventTypeComment, EventTypePostReply}, false)
+			scope = scope.Or("event_type IN ? AND has_direct_mention = ?", []string{EventTypeComment, EventTypePostReply, EventTypeQuote}, false)
 		case "likes":
-			scope = scope.Or("event_type = ?", EventTypeLike)
+			scope = scope.Or("event_type IN ?", []string{EventTypeLike, EventTypeRepost})
 		case "following":
 			scope = scope.Or("event_type IN ?", []string{EventTypeFollow, EventTypeTopicPost, EventTypeWikiUpdated})
 		case "system":
-			scope = scope.Or("event_type NOT IN ?", []string{EventTypeMention, EventTypeComment, EventTypePostReply, EventTypeLike, EventTypeFollow, EventTypeTopicPost, EventTypeWikiUpdated})
+			scope = scope.Or("event_type NOT IN ?", []string{EventTypeMention, EventTypeComment, EventTypePostReply, EventTypeQuote, EventTypeLike, EventTypeRepost, EventTypeFollow, EventTypeTopicPost, EventTypeWikiUpdated})
 		}
 	}
 	return scope

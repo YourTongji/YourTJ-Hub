@@ -81,6 +81,7 @@ class TopicRepository {
     required int topicStatus,
     int contentType = 3,
     List<String>? images,
+    int? quoteTopicId,
     String? captchaId,
     String? captchaCode,
     String? identity,
@@ -93,6 +94,7 @@ class TopicRepository {
       topicStatus: topicStatus,
       contentType: contentType,
       images: images,
+      quoteTopicId: quoteTopicId,
       captchaId: captchaId,
       captchaCode: captchaCode,
       identity: identity,
@@ -111,6 +113,7 @@ class TopicRepository {
     int contentType = 3,
     bool agentRepliesDisabled = false,
     List<String>? images,
+    int? quoteTopicId,
     String? captchaId,
     String? captchaCode,
     String? identity,
@@ -127,6 +130,8 @@ class TopicRepository {
         if (topicId == 0) 'agentRepliesDisabled': agentRepliesDisabled,
         'contentType': contentType == 0 ? 3 : contentType,
         'images': ?images,
+        if (quoteTopicId != null && quoteTopicId > 0)
+          'quoteTopicId': quoteTopicId,
         if (captchaId != null && captchaId.isNotEmpty) 'captchaId': captchaId,
         if (captchaCode != null && captchaCode.isNotEmpty)
           'captchaCode': captchaCode,
@@ -193,6 +198,31 @@ class TopicRepository {
             ),
     );
     return true;
+  }
+
+  /// action: 1 转发, 2 取消转发。返回服务端应用后的状态与最新转发数。
+  Future<({bool reposted, int repostCount})> repostTopic({
+    required int topicId,
+    required int action,
+    TopicPayload? feedTopic,
+  }) async {
+    final result = await _client.post<Object?>(
+      '/api/forum/topics/repost',
+      body: {'topicId': topicId, 'action': action},
+      headers: feedTopic == null
+          ? null
+          : FeedTelemetry.instance.headers(
+              '/api/forum/topics/repost',
+              topic: feedTopic,
+            ),
+    );
+    if (result is Map<String, dynamic>) {
+      return (
+        reposted: result['reposted'] == true,
+        repostCount: (result['repostCount'] as num?)?.toInt() ?? 0,
+      );
+    }
+    return (reposted: action == 1, repostCount: 0);
   }
 
   /// action: 1 收藏, 2 取消收藏。

@@ -70,9 +70,9 @@ func Group(eventType string) string {
 		return "inboxmail"
 	case "chat_message":
 		return "chat"
-	case "mention", "post_reply", "comment":
+	case "mention", "post_reply", "comment", "quote":
 		return "mentionsAndReplies"
-	case "like":
+	case "like", "repost":
 		return "activity"
 	case "follow", "topic_post", "wiki_updated":
 		return "following"
@@ -231,7 +231,7 @@ func Trace(channel, reason string, t Task) {
 
 // Throttle only low-value hints; persisted notifications and chat are untouched.
 func Throttle(task *taskQueue.Entity, t Task, n eventNotification.Entity, channel string) (bool, error) {
-	if n.EventType != "like" && n.EventType != "topic_post" && n.EventType != "wiki_updated" && n.EventType != "follow" {
+	if n.EventType != "like" && n.EventType != "repost" && n.EventType != "topic_post" && n.EventType != "wiki_updated" && n.EventType != "follow" {
 		return false, nil
 	}
 	target := n.Payload.TopicId

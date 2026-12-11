@@ -39,6 +39,7 @@ _$PublishTopicPayloadImpl _$$PublishTopicPayloadImplFromJson(
       const <int>[],
   topicStatus: (json['topicStatus'] as num).toInt(),
   contentType: (json['contentType'] as num?)?.toInt() ?? 3,
+  quoteTopicId: (json['quoteTopicId'] as num?)?.toInt(),
 );
 
 Map<String, dynamic> _$$PublishTopicPayloadImplToJson(
@@ -52,6 +53,7 @@ Map<String, dynamic> _$$PublishTopicPayloadImplToJson(
   'categoryIds': instance.categoryIds,
   'topicStatus': instance.topicStatus,
   'contentType': instance.contentType,
+  'quoteTopicId': instance.quoteTopicId,
 };
 
 _$PublishPagePropsImpl _$$PublishPagePropsImplFromJson(
@@ -63,6 +65,11 @@ _$PublishPagePropsImpl _$$PublishPagePropsImplFromJson(
       .map((e) => PublishCategoryPayload.fromJson(e as Map<String, dynamic>))
       .toList(),
   topic: PublishTopicPayload.fromJson(json['topic'] as Map<String, dynamic>),
+  quotedTopic: json['quotedTopic'] == null
+      ? null
+      : QuotedTopicPayload.fromJson(
+          json['quotedTopic'] as Map<String, dynamic>,
+        ),
 );
 
 Map<String, dynamic> _$$PublishPagePropsImplToJson(
@@ -72,6 +79,7 @@ Map<String, dynamic> _$$PublishPagePropsImplToJson(
   'isEditing': instance.isEditing,
   'categories': instance.categories,
   'topic': instance.topic,
+  'quotedTopic': instance.quotedTopic,
 };
 
 _$CategoryHeaderPayloadImpl _$$CategoryHeaderPayloadImplFromJson(

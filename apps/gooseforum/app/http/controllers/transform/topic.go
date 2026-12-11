@@ -136,6 +136,8 @@ func topicsWithUser2VoContext(ctx context.Context, data []*topics.Entity, catego
 			AvatarUrl:      avatarUrl,
 			ViewCount:      t.ViewCount,
 			LikeCount:      t.LikeCount,
+			RepostCount:    t.RepostCount,
+			QuoteTopicId:   t.QuoteTopicId,
 			CommentCount:   t.ReplyCount,
 			PinWeight:      t.PinWeight,
 			Categories:     categoryNames,

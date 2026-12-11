@@ -20,7 +20,7 @@ func redactAnonymousActors(tx *gorm.DB, rows []*eventNotification.Entity) error 
 	}
 	topicIDs := []uint64{}
 	for _, n := range rows {
-		if n.EventType == eventNotification.EventTypeLike && n.Payload.PostId == 0 {
+		if (n.EventType == eventNotification.EventTypeLike || n.EventType == eventNotification.EventTypeRepost) && n.Payload.PostId == 0 {
 			topicIDs = append(topicIDs, n.Payload.TopicId)
 		}
 	}
@@ -56,7 +56,7 @@ func redactAnonymousActors(tx *gorm.DB, rows []*eventNotification.Entity) error 
 	}
 	for _, n := range rows {
 		p, ok := byID[n.Payload.PostId]
-		if n.EventType == eventNotification.EventTypeLike && anonymousTopics[n.Payload.TopicId] {
+		if (n.EventType == eventNotification.EventTypeLike || n.EventType == eventNotification.EventTypeRepost) && anonymousTopics[n.Payload.TopicId] {
 			n.PrivateActorID = n.Payload.ActorId
 			n.Payload.ActorId = 0
 			n.Payload.ActorName = ""
@@ -66,7 +66,7 @@ func redactAnonymousActors(tx *gorm.DB, rows []*eventNotification.Entity) error 
 			continue
 		}
 		n.PrivateActorID = n.Payload.ActorId
-		if n.EventType == eventNotification.EventTypeLike {
+		if n.EventType == eventNotification.EventTypeLike || n.EventType == eventNotification.EventTypeRepost {
 			n.Payload.ActorId = 0
 			n.Payload.ActorName = ""
 			continue

@@ -703,6 +703,9 @@ final GoRouter appRouter = GoRouter(
       maxContentWidth: 1120,
       builder: (BuildContext context, GoRouterState state) => PublishPage(
         topicId: publishTopicIdFromUri(state.uri),
+        quoteTopicId: int.tryParse(
+          state.uri.queryParameters['quoteTopicId'] ?? '',
+        ),
         localDraftKey: state.uri.queryParameters['local'],
         initialContentType: switch (state.uri.queryParameters['type'] ??
             state.uri.queryParameters['contentType']) {

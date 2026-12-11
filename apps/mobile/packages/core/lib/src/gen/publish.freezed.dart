@@ -226,6 +226,7 @@ mixin _$PublishTopicPayload {
   List<int> get categoryIds => throw _privateConstructorUsedError;
   int get topicStatus => throw _privateConstructorUsedError;
   int get contentType => throw _privateConstructorUsedError;
+  int? get quoteTopicId => throw _privateConstructorUsedError;
 
   /// Serializes this PublishTopicPayload to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -253,6 +254,7 @@ abstract class $PublishTopicPayloadCopyWith<$Res> {
     List<int> categoryIds,
     int topicStatus,
     int contentType,
+    int? quoteTopicId,
   });
 }
 
@@ -279,6 +281,7 @@ class _$PublishTopicPayloadCopyWithImpl<$Res, $Val extends PublishTopicPayload>
     Object? categoryIds = null,
     Object? topicStatus = null,
     Object? contentType = null,
+    Object? quoteTopicId = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -314,6 +317,10 @@ class _$PublishTopicPayloadCopyWithImpl<$Res, $Val extends PublishTopicPayload>
                 ? _value.contentType
                 : contentType // ignore: cast_nullable_to_non_nullable
                       as int,
+            quoteTopicId: freezed == quoteTopicId
+                ? _value.quoteTopicId
+                : quoteTopicId // ignore: cast_nullable_to_non_nullable
+                      as int?,
           )
           as $Val,
     );
@@ -338,6 +345,7 @@ abstract class _$$PublishTopicPayloadImplCopyWith<$Res>
     List<int> categoryIds,
     int topicStatus,
     int contentType,
+    int? quoteTopicId,
   });
 }
 
@@ -363,6 +371,7 @@ class __$$PublishTopicPayloadImplCopyWithImpl<$Res>
     Object? categoryIds = null,
     Object? topicStatus = null,
     Object? contentType = null,
+    Object? quoteTopicId = freezed,
   }) {
     return _then(
       _$PublishTopicPayloadImpl(
@@ -398,6 +407,10 @@ class __$$PublishTopicPayloadImplCopyWithImpl<$Res>
             ? _value.contentType
             : contentType // ignore: cast_nullable_to_non_nullable
                   as int,
+        quoteTopicId: freezed == quoteTopicId
+            ? _value.quoteTopicId
+            : quoteTopicId // ignore: cast_nullable_to_non_nullable
+                  as int?,
       ),
     );
   }
@@ -415,6 +428,7 @@ class _$PublishTopicPayloadImpl implements _PublishTopicPayload {
     final List<int> categoryIds = const <int>[],
     required this.topicStatus,
     this.contentType = 3,
+    this.quoteTopicId,
   }) : _images = images,
        _categoryIds = categoryIds;
 
@@ -454,10 +468,12 @@ class _$PublishTopicPayloadImpl implements _PublishTopicPayload {
   @override
   @JsonKey()
   final int contentType;
+  @override
+  final int? quoteTopicId;
 
   @override
   String toString() {
-    return 'PublishTopicPayload(agentRepliesDisabled: $agentRepliesDisabled, identity: $identity, title: $title, content: $content, images: $images, categoryIds: $categoryIds, topicStatus: $topicStatus, contentType: $contentType)';
+    return 'PublishTopicPayload(agentRepliesDisabled: $agentRepliesDisabled, identity: $identity, title: $title, content: $content, images: $images, categoryIds: $categoryIds, topicStatus: $topicStatus, contentType: $contentType, quoteTopicId: $quoteTopicId)';
   }
 
   @override
@@ -479,7 +495,9 @@ class _$PublishTopicPayloadImpl implements _PublishTopicPayload {
             (identical(other.topicStatus, topicStatus) ||
                 other.topicStatus == topicStatus) &&
             (identical(other.contentType, contentType) ||
-                other.contentType == contentType));
+                other.contentType == contentType) &&
+            (identical(other.quoteTopicId, quoteTopicId) ||
+                other.quoteTopicId == quoteTopicId));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -494,6 +512,7 @@ class _$PublishTopicPayloadImpl implements _PublishTopicPayload {
     const DeepCollectionEquality().hash(_categoryIds),
     topicStatus,
     contentType,
+    quoteTopicId,
   );
 
   /// Create a copy of PublishTopicPayload
@@ -523,6 +542,7 @@ abstract class _PublishTopicPayload implements PublishTopicPayload {
     final List<int> categoryIds,
     required final int topicStatus,
     final int contentType,
+    final int? quoteTopicId,
   }) = _$PublishTopicPayloadImpl;
 
   factory _PublishTopicPayload.fromJson(Map<String, dynamic> json) =
@@ -544,6 +564,8 @@ abstract class _PublishTopicPayload implements PublishTopicPayload {
   int get topicStatus;
   @override
   int get contentType;
+  @override
+  int? get quoteTopicId;
 
   /// Create a copy of PublishTopicPayload
   /// with the given fields replaced by the non-null parameter values.
@@ -564,6 +586,7 @@ mixin _$PublishPageProps {
   List<PublishCategoryPayload> get categories =>
       throw _privateConstructorUsedError;
   PublishTopicPayload get topic => throw _privateConstructorUsedError;
+  QuotedTopicPayload? get quotedTopic => throw _privateConstructorUsedError;
 
   /// Serializes this PublishPageProps to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -587,9 +610,11 @@ abstract class $PublishPagePropsCopyWith<$Res> {
     bool isEditing,
     List<PublishCategoryPayload> categories,
     PublishTopicPayload topic,
+    QuotedTopicPayload? quotedTopic,
   });
 
   $PublishTopicPayloadCopyWith<$Res> get topic;
+  $QuotedTopicPayloadCopyWith<$Res>? get quotedTopic;
 }
 
 /// @nodoc
@@ -611,6 +636,7 @@ class _$PublishPagePropsCopyWithImpl<$Res, $Val extends PublishPageProps>
     Object? isEditing = null,
     Object? categories = null,
     Object? topic = null,
+    Object? quotedTopic = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -630,6 +656,10 @@ class _$PublishPagePropsCopyWithImpl<$Res, $Val extends PublishPageProps>
                 ? _value.topic
                 : topic // ignore: cast_nullable_to_non_nullable
                       as PublishTopicPayload,
+            quotedTopic: freezed == quotedTopic
+                ? _value.quotedTopic
+                : quotedTopic // ignore: cast_nullable_to_non_nullable
+                      as QuotedTopicPayload?,
           )
           as $Val,
     );
@@ -642,6 +672,20 @@ class _$PublishPagePropsCopyWithImpl<$Res, $Val extends PublishPageProps>
   $PublishTopicPayloadCopyWith<$Res> get topic {
     return $PublishTopicPayloadCopyWith<$Res>(_value.topic, (value) {
       return _then(_value.copyWith(topic: value) as $Val);
+    });
+  }
+
+  /// Create a copy of PublishPageProps
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $QuotedTopicPayloadCopyWith<$Res>? get quotedTopic {
+    if (_value.quotedTopic == null) {
+      return null;
+    }
+
+    return $QuotedTopicPayloadCopyWith<$Res>(_value.quotedTopic!, (value) {
+      return _then(_value.copyWith(quotedTopic: value) as $Val);
     });
   }
 }
@@ -660,10 +704,13 @@ abstract class _$$PublishPagePropsImplCopyWith<$Res>
     bool isEditing,
     List<PublishCategoryPayload> categories,
     PublishTopicPayload topic,
+    QuotedTopicPayload? quotedTopic,
   });
 
   @override
   $PublishTopicPayloadCopyWith<$Res> get topic;
+  @override
+  $QuotedTopicPayloadCopyWith<$Res>? get quotedTopic;
 }
 
 /// @nodoc
@@ -684,6 +731,7 @@ class __$$PublishPagePropsImplCopyWithImpl<$Res>
     Object? isEditing = null,
     Object? categories = null,
     Object? topic = null,
+    Object? quotedTopic = freezed,
   }) {
     return _then(
       _$PublishPagePropsImpl(
@@ -703,6 +751,10 @@ class __$$PublishPagePropsImplCopyWithImpl<$Res>
             ? _value.topic
             : topic // ignore: cast_nullable_to_non_nullable
                   as PublishTopicPayload,
+        quotedTopic: freezed == quotedTopic
+            ? _value.quotedTopic
+            : quotedTopic // ignore: cast_nullable_to_non_nullable
+                  as QuotedTopicPayload?,
       ),
     );
   }
@@ -716,6 +768,7 @@ class _$PublishPagePropsImpl implements _PublishPageProps {
     required this.isEditing,
     required final List<PublishCategoryPayload> categories,
     required this.topic,
+    this.quotedTopic,
   }) : _categories = categories;
 
   factory _$PublishPagePropsImpl.fromJson(Map<String, dynamic> json) =>
@@ -735,10 +788,12 @@ class _$PublishPagePropsImpl implements _PublishPageProps {
 
   @override
   final PublishTopicPayload topic;
+  @override
+  final QuotedTopicPayload? quotedTopic;
 
   @override
   String toString() {
-    return 'PublishPageProps(topicId: $topicId, isEditing: $isEditing, categories: $categories, topic: $topic)';
+    return 'PublishPageProps(topicId: $topicId, isEditing: $isEditing, categories: $categories, topic: $topic, quotedTopic: $quotedTopic)';
   }
 
   @override
@@ -753,7 +808,9 @@ class _$PublishPagePropsImpl implements _PublishPageProps {
               other._categories,
               _categories,
             ) &&
-            (identical(other.topic, topic) || other.topic == topic));
+            (identical(other.topic, topic) || other.topic == topic) &&
+            (identical(other.quotedTopic, quotedTopic) ||
+                other.quotedTopic == quotedTopic));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -764,6 +821,7 @@ class _$PublishPagePropsImpl implements _PublishPageProps {
     isEditing,
     const DeepCollectionEquality().hash(_categories),
     topic,
+    quotedTopic,
   );
 
   /// Create a copy of PublishPageProps
@@ -789,6 +847,7 @@ abstract class _PublishPageProps implements PublishPageProps {
     required final bool isEditing,
     required final List<PublishCategoryPayload> categories,
     required final PublishTopicPayload topic,
+    final QuotedTopicPayload? quotedTopic,
   }) = _$PublishPagePropsImpl;
 
   factory _PublishPageProps.fromJson(Map<String, dynamic> json) =
@@ -802,6 +861,8 @@ abstract class _PublishPageProps implements PublishPageProps {
   List<PublishCategoryPayload> get categories;
   @override
   PublishTopicPayload get topic;
+  @override
+  QuotedTopicPayload? get quotedTopic;
 
   /// Create a copy of PublishPageProps
   /// with the given fields replaced by the non-null parameter values.

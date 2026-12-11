@@ -144,6 +144,7 @@ class _RecordingTopicRepository extends TopicRepository {
     int contentType = 3,
     bool agentRepliesDisabled = false,
     List<String>? images,
+    int? quoteTopicId,
     String? captchaId,
     String? captchaCode,
     String? identity,

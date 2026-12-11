@@ -173,6 +173,24 @@ bool _sameVariants(
     left.indexed.every((entry) => entry.$2 == right[entry.$1]);
 
 @freezed
+abstract class QuotedTopicPayload with _$QuotedTopicPayload {
+  const factory QuotedTopicPayload({
+    required int id,
+    String? title,
+    String? description,
+    String? url,
+    UserBriefPayload? author,
+    List<String>? images,
+    String? createdAt,
+    int? contentType,
+    @Default(false) bool unavailable,
+  }) = _QuotedTopicPayload;
+
+  factory QuotedTopicPayload.fromJson(Map<String, dynamic> json) =>
+      _$QuotedTopicPayloadFromJson(json);
+}
+
+@freezed
 abstract class TopicPayload with _$TopicPayload {
   const factory TopicPayload({
     String? feedTrace,
@@ -192,6 +210,7 @@ abstract class TopicPayload with _$TopicPayload {
     required int replyCount,
     required int viewCount,
     @Default(0) int likeCount,
+    @Default(0) int repostCount,
     required int pinWeight,
     required int processStatus,
     required String activityText,
@@ -200,6 +219,8 @@ abstract class TopicPayload with _$TopicPayload {
     // Absent when the server cannot provide authenticated interaction state.
     bool? liked,
     bool? bookmarked,
+    bool? reposted,
+    QuotedTopicPayload? quotedTopic,
   }) = _TopicPayload;
 
   factory TopicPayload.fromJson(Map<String, dynamic> json) =>
@@ -228,9 +249,12 @@ abstract class TopicDetailPayload with _$TopicDetailPayload {
     required int maxPostNo,
     required int viewCount,
     required int likeCount,
+    @Default(0) int repostCount,
     required bool isLiked,
     required bool isBookmarked,
     required bool isWatched,
+    @Default(false) bool isReposted,
+    QuotedTopicPayload? quotedTopic,
     required String createdAt,
     required String updatedAt,
   }) = _TopicDetailPayload;

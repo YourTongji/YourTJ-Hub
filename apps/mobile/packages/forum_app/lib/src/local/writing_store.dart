@@ -54,6 +54,7 @@ class LocalDraft {
     this.agentRepliesDisabled = false,
     this.identity = "member",
     this.replyToPostId = 0,
+    this.quoteTopicId,
     this.postId = 0,
     this.postOriginalContent,
     this.replyTargetName,
@@ -63,6 +64,7 @@ class LocalDraft {
   final bool agentRepliesDisabled;
   final String identity;
   final int replyToPostId, postId;
+  final int? quoteTopicId;
   final String? postOriginalContent;
   final String? replyTargetName, replyMentionPrefix;
   final String key, title, content;
@@ -77,13 +79,15 @@ class LocalDraft {
       images.isEmpty &&
       categories.isEmpty &&
       !agentRepliesDisabled &&
-      replyToPostId == 0;
+      replyToPostId == 0 &&
+      quoteTopicId == null;
   Map<String, dynamic> toJson() => {
     'version': 2,
     'identity': identity,
     'kind': kind.name,
     'agentRepliesDisabled': agentRepliesDisabled,
     'replyToPostId': replyToPostId,
+    if (quoteTopicId != null) 'quoteTopicId': quoteTopicId,
     'postId': postId,
     'postOriginalContent': postOriginalContent,
     'replyTargetName': replyTargetName,
@@ -108,6 +112,7 @@ class LocalDraft {
             ? DraftKind.topicEdit
             : DraftKind.newTopic),
     replyToPostId: json['replyToPostId'] as int? ?? 0,
+    quoteTopicId: json['quoteTopicId'] as int?,
     postId: json['postId'] as int? ?? 0,
     postOriginalContent: json['postOriginalContent'] as String?,
     replyTargetName: json['replyTargetName'] as String?,

@@ -160,6 +160,18 @@ abstract class UserConnectionPayload with _$UserConnectionPayload {
 }
 
 @freezed
+abstract class UserRepostPayload with _$UserRepostPayload {
+  const factory UserRepostPayload({
+    required int id,
+    required TopicPayload topic,
+    required String repostedAt,
+  }) = _UserRepostPayload;
+
+  factory UserRepostPayload.fromJson(Map<String, dynamic> json) =>
+      _$UserRepostPayloadFromJson(json);
+}
+
+@freezed
 abstract class UserProfileProps with _$UserProfileProps {
   const factory UserProfileProps({
     required UserCardPayload user,
@@ -173,6 +185,7 @@ abstract class UserProfileProps with _$UserProfileProps {
     required PaginationPayload pagination,
     @JsonKey(defaultValue: []) required List<UserBadgePayload> badges,
     required List<TopicPayload> topics,
+    @JsonKey(defaultValue: []) @Default([]) List<UserRepostPayload> reposts,
     required List<UserActivityPayload> activities,
     @JsonKey(defaultValue: []) @Default([]) List<UserReplyPayload> replies,
     required List<UserLikePayload> likes,

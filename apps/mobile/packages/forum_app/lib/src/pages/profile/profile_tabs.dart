@@ -241,6 +241,7 @@ class _ProfileTabsState extends State<ProfileTabs>
     'timeline' => 'activity',
     'topics' => 'file-text',
     'replies' => 'message-circle',
+    'reposts' => 'repeat-2',
     'likes' => 'heart',
     'bookmarks' => 'bookmark',
     'badges' => 'award',

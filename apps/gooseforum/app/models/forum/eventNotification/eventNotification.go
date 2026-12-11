@@ -16,6 +16,8 @@ const (
 	EventTypeFollow      = "follow"       // 关注通知
 	EventTypeBadge       = "badge"        // 徽章通知
 	EventTypeLike        = "like"         // 楼层点赞通知
+	EventTypeRepost      = "repost"       // 主题转发通知
+	EventTypeQuote       = "quote"        // 主题引用通知
 	EventTypeWikiUpdated = "wiki_updated" // wiki 页面审核通过后的更新通知
 	EventTypeMention     = "mention"      // @mention 通知（issue #563）
 	// Manual review links to the candidate; rejection links to content management.
@@ -31,6 +33,8 @@ const (
 	TemplateFollow      = "notifications.templates.follow"
 	TemplateBadge       = "notifications.templates.badge"
 	TemplateLike        = "notifications.templates.like"
+	TemplateRepost      = "notifications.templates.repost"
+	TemplateQuote       = "notifications.templates.quote"
 	TemplateWikiUpdated = "notifications.templates.wikiUpdated"
 	TemplateMention     = "notifications.templates.mention"
 	// 人工审核结果模板（issue #975）。

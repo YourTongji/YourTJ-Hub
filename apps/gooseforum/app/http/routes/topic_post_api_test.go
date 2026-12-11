@@ -28,6 +28,7 @@ func TestForumTopicPostWriteRoutesUseTopicPostNames(t *testing.T) {
 		"POST /api/forum/posts/update",
 		"POST /api/forum/posts/delete",
 		"POST /api/forum/topics/like",
+		"POST /api/forum/topics/repost",
 		"POST /api/forum/topics/bookmark",
 		"POST /api/forum/topics/watch",
 	} {

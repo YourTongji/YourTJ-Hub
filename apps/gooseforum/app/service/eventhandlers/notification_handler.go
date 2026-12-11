@@ -363,3 +363,62 @@ func handlePostLiked(ctx context.Context, event *PostLikedEvent) error {
 	}
 	return notificationservice.SendLikeNotification(event.UserId, event.TopicId, event.TopicTitle, event.PostId, event.PostNo, event.LikerId)
 }
+
+// TopicRepostedEvent 主题转发事件
+type TopicRepostedEvent struct {
+	UserId     uint64 // 主题作者
+	TopicId    uint64
+	Title      string
+	ReposterId uint64
+}
+
+// handleTopicReposted 发送主题转发通知（自己转发自己不通知）
+func handleTopicReposted(ctx context.Context, event *TopicRepostedEvent) error {
+	if event == nil || event.UserId == 0 || event.TopicId == 0 || event.ReposterId == event.UserId {
+		return nil
+	}
+	return notificationservice.SendRepostNotification(event.UserId, event.TopicId, event.Title, event.ReposterId)
+}
+
+// handleTopicQuotePublished notifies the quoted topic's author when a quoting
+// topic becomes public. Deduplicates per (recipient, quoteTopicId) so unlisting
+// and republishing does not spam repeat notifications.
+func handleTopicQuotePublished(ctx context.Context, event *TopicPublishedEvent) error {
+	return notifyPublicQuote(ctx, event)
+}
+
+// TopicQuotePublishedEvent represents a saved quote becoming public through an edit.
+type TopicQuotePublishedEvent TopicPublishedEvent
+
+func handleEditedQuotePublished(ctx context.Context, event *TopicQuotePublishedEvent) error {
+	return notifyPublicQuote(ctx, (*TopicPublishedEvent)(event))
+}
+
+func notifyPublicQuote(ctx context.Context, event *TopicPublishedEvent) error {
+	if event == nil || event.Topic == nil || event.FirstPost == nil || event.Topic.QuoteTopicId == 0 {
+		return nil
+	}
+	visible, err := mentionPostIsPublic(ctx, event.Topic.Id, event.FirstPost.Id)
+	if err != nil || !visible || (event.FirstPost.IsAnonymous && event.FirstPost.PersonaUID == "") {
+		return err
+	}
+	quoted, err := topics.GetWithContext(ctx, event.Topic.QuoteTopicId)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil
+	}
+	if err != nil || quoted.UserId == 0 || quoted.UserId == event.Topic.UserId {
+		return err
+	}
+	exists, err := eventNotification.HasByUserTopicAndType(quoted.UserId, event.Topic.Id, eventNotification.EventTypeQuote)
+	if err != nil || exists {
+		return err
+	}
+	return notificationservice.SendQuoteNotification(
+		quoted.UserId,
+		event.Topic.Id,
+		event.FirstPost.Id,
+		event.Topic.Title,
+		TakeUpTo64Chars(event.FirstPost.Content),
+		event.Topic.UserId,
+	)
+}

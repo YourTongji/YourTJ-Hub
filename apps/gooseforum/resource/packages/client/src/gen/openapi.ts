@@ -1750,6 +1750,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/forum/topics/repost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Repost or undo repost on a topic
+         * @description Set-semantics and idempotent: repeating the same transition returns the authoritative
+         *     `{reposted, repostCount}` without double counting. Action=1 requires a publicly readable
+         *     forum topic (wiki topics are rejected with `topic.operationDenied`); self-repost is allowed.
+         *     A cancel (action=2) by a caller holding an existing repost stays allowed even when the topic
+         *     has since been hidden or deleted, so counters never get stuck. Business failures:
+         *     `topic.notFound`, `topic.operationDenied`, `common.request.invalidParams`.
+         */
+        post: operations["repostTopic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/forum/topics/bookmark": {
         parameters: {
             query?: never;
@@ -10216,6 +10241,11 @@ export interface components {
             contentType: 0 | 1 | 2 | 3;
             /** @description 图集图片 URL 列表，须为当前用户已上传的 /file/img/ 文件（服务端校验归属）；数量上限与单条长度上限同服务端。 */
             images?: string[];
+            /**
+             * Format: uint64
+             * @description Optional quoted forum topic ID on creation (immutable after creation; 0 or omitted means non-quote).
+             */
+            quoteTopicId?: number;
         };
         WriteTopicSuccess: components["schemas"]["ApiSuccess"] & {
             result: number | true;
@@ -10228,11 +10258,24 @@ export interface components {
              */
             topicId: number;
             /**
-             * @description 1 sets the interaction (like/bookmark/watch), 2 clears it. Values outside 1-2 fail with `common.request.invalidParams` (HTTP 200).
+             * @description 1 sets the interaction (like/bookmark/watch/repost), 2 clears it. Values outside 1-2 fail with `common.request.invalidParams` (HTTP 200).
              * @enum {integer}
              */
             action: 1 | 2;
         };
+        RepostTopicResult: {
+            /** @description Viewer's repost state after applying the action. */
+            reposted: boolean;
+            /**
+             * Format: uint64
+             * @description Authoritative combined repost + public quote count on the topic.
+             */
+            repostCount: number;
+        };
+        RepostTopicSuccess: components["schemas"]["ApiSuccess"] & {
+            result: components["schemas"]["RepostTopicResult"];
+        };
+        RepostTopicResponse: components["schemas"]["RepostTopicSuccess"] | components["schemas"]["ApiFailure"];
         PostInteractionRequest: {
             /**
              * Format: uint64
@@ -15018,6 +15061,19 @@ export interface components {
             url: string;
             color: string;
         };
+        QuotedTopicPayload: {
+            /** Format: uint64 */
+            id: number;
+            title?: string;
+            description?: string;
+            url?: string;
+            author?: components["schemas"]["TopicAuthorPayload"];
+            images?: string[];
+            createdAt?: string;
+            contentType?: number;
+            /** @description True when the quoted topic is deleted, hidden, or otherwise no longer publicly readable (all content and author fields are omitted). */
+            unavailable?: boolean;
+        };
         TopicPayload: {
             feedTrace?: string;
             feedPosition?: number;
@@ -15048,14 +15104,29 @@ export interface components {
              * @description Denormalized topic-level like counter (mirrors TopicDetailPayload.likeCount).
              */
             likeCount: number;
+            /**
+             * Format: uint64
+             * @description Combined direct repost + public quote counter.
+             */
+            repostCount?: number;
             activityText: string;
             lastUpdateTime: string;
             /** @description Authenticated viewer's like state; absent when unavailable. */
             liked?: boolean;
             /** @description Authenticated viewer's bookmark state; absent when unavailable. */
             bookmarked?: boolean;
+            /** @description Authenticated viewer's repost state; absent when unavailable. */
+            reposted?: boolean;
+            quotedTopic?: components["schemas"]["QuotedTopicPayload"];
             /** @description Present only for authenticated viewers with unseen tracking. */
             unseen?: boolean;
+        };
+        UserRepostPayload: {
+            /** Format: uint64 */
+            id: number;
+            topic: components["schemas"]["TopicPayload"];
+            /** Format: date-time */
+            repostedAt: string;
         };
         ImageMetadata: {
             /** @description The original image URL already present in firstImageUrl or images. */
@@ -20755,6 +20826,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InteractionResponse"];
+                };
+            };
+            /** @description Missing, invalid, expired, or revoked access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Authenticated account is frozen or its account information cannot be resolved. A cross-site cookie-authenticated request (missing or mismatched Origin/Referer) is rejected by the CSRF gate before the handler with HTTP 403 `auth.csrf.rejected`; the session cookie is not cleared (issue #406). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Interaction rate limit (action `interact`) exceeded. */
+            429: {
+                headers: {
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimitedFailure"];
+                };
+            };
+        };
+    };
+    repostTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TopicInteractionRequest"];
+            };
+        };
+        responses: {
+            /** @description Authoritative repost state and count, or a legacy business failure envelope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepostTopicResponse"];
                 };
             };
             /** @description Missing, invalid, expired, or revoked access token. */

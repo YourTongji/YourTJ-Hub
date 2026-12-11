@@ -2033,5 +2033,19 @@
   "commentAuthorOp": "作者",
   "commentTreeReplyTo": "回复 {name}",
   "commentTreeExpandReplies": "展开 {count} 条回复",
-  "commentTreeCollapseReplies": "收起"
+  "commentTreeCollapseReplies": "收起",
+  "topicRepost": "转发",
+  "topicUndoRepost": "取消转发",
+  "topicQuote": "引用",
+  "topicReposted": "已转发",
+  "topicRepostedByYou": "你已转发",
+  "topicRepostedBy": "{name} 转发了",
+  "topicQuoteUnavailable": "该帖子已不可用",
+  "topicQuoteRemove": "移除引用",
+  "profileReposts": "转发",
+  "profileEmptyReposts": "还没有转发",
+  "notificationRepost": "{actor} 转发了你的帖子",
+  "notificationRepostTopic": "{actor} 转发了《{topic}》",
+  "notificationQuote": "{actor} 引用了你的帖子",
+  "notificationQuoteTopic": "{actor} 引用了《{topic}》"
 }
