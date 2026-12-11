@@ -48,11 +48,11 @@ import type { UserCardShowDetail } from '@/runtime/user-card-events'
 import UserAvatar from './UserAvatar.vue'
 import AnonymousProfileLink from './AnonymousProfileLink.vue'
 import type UserCardComponent from './UserCard.vue'
-import WikiSidebar from './WikiSidebar.vue'
-import WikiSearchPanel from './WikiSearchPanel.vue'
+const WikiSidebar = defineAsyncComponent(() => import('./WikiSidebar.vue'))
+const WikiSearchPanel = defineAsyncComponent(() => import('./WikiSearchPanel.vue'))
 import PublishMenu from './PublishMenu.vue'
 import { loadQuickPublishModal, useEverOpenedQuickPublish } from '@/site/composables/useQuickPublish'
-import ModerationBlockedDialog from '@/site/components/ModerationBlockedDialog.vue'
+const ModerationBlockedDialog = defineAsyncComponent(() => import('@/site/components/ModerationBlockedDialog.vue'))
 import { myStickersDialogUsed } from '@/site/composables/useMyStickersDialog'
 
 import { useShellSidebar } from '@/runtime/shell-sidebar'

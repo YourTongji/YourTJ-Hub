@@ -712,6 +712,7 @@ func UpdateTopicStatus(req component.BetterRequest[TopicStatusReq]) component.Re
 	if topic.Status == nextStatus {
 		return component.SuccessResponse(true)
 	}
+	statusChanged := false
 	if err := db.ConnectContext(betterRequestContext(req)).Transaction(func(tx *gorm.DB) error {
 		var first posts.Entity
 		if topic.FirstPostId > 0 {
@@ -732,17 +733,18 @@ func UpdateTopicStatus(req component.BetterRequest[TopicStatusReq]) component.Re
 		if locked.Status == nextStatus {
 			return nil
 		}
-		wasPublic := locked.Status == 1 && locked.ProcessStatus == topics.ProcessStatusNormal &&
-			first.Id > 0 && first.ProcessStatus == posts.ProcessStatusNormal && !first.DeletedAt.Valid &&
+		firstPostPublic := first.Id > 0 && first.TopicId == locked.Id &&
+			first.ProcessStatus == posts.ProcessStatusNormal && !first.DeletedAt.Valid &&
 			first.VisibilityStatus == posts.VisibilityActive
+		wasPublic := locked.Status == 1 && locked.ProcessStatus == topics.ProcessStatusNormal && firstPostPublic
 		if err := topics.UpdateStatusTx(tx, locked.Id, nextStatus); err != nil {
 			return err
 		}
 		topic = locked
 		topic.Status = nextStatus
+		statusChanged = true
 		if topic.QuoteTopicId > 0 {
-			if nextStatus == 1 && first.Id > 0 && first.ProcessStatus == posts.ProcessStatusNormal &&
-				!first.DeletedAt.Valid && first.VisibilityStatus == posts.VisibilityActive {
+			if nextStatus == 1 && firstPostPublic {
 				if err := topics.IncrementRepostTx(tx, topic.QuoteTopicId); err != nil {
 					return err
 				}
@@ -774,6 +776,9 @@ func UpdateTopicStatus(req component.BetterRequest[TopicStatusReq]) component.Re
 		return searchservice.EnqueueTopicSearchTask(tx, topic.Id)
 	}); err != nil {
 		return component.FailResponseCode(component.MessageTopicSaveFailed, nil)
+	}
+	if !statusChanged {
+		return component.SuccessResponse(true)
 	}
 	firstPost := posts.Get(topic.FirstPostId)
 	statusCategories := append([]uint64(nil), topic.CategoryIds...)

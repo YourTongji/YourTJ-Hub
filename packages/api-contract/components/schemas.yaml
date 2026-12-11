@@ -3404,11 +3404,11 @@ PkCalendarItem:
     startDate:
       type: [string, 'null']
       format: date
-      description: 学期开始日期（YYYY-MM-DD）；未配置学期日期时为 null。
+      description: 学期开始日期（YYYY-MM-DD）；无可靠学期日期时为 null。
     endDate:
       type: [string, 'null']
       format: date
-      description: 学期结束日期（YYYY-MM-DD）；未配置学期日期时为 null。
+      description: 学期结束日期（YYYY-MM-DD）；无可靠学期日期时为 null。
   additionalProperties: false
 
 PkCampusItem:

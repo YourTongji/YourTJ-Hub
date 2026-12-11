@@ -220,7 +220,7 @@ func HasRepostByActorTx(tx *gorm.DB, userID, topicID, actorID uint64) (bool, err
 	var ids []uint64
 	err := tx.Model(&Entity{}).
 		Where("user_id = ? AND topic_id = ? AND event_type = ?", userID, topicID, EventTypeRepost).
-		Where("private_actor_id = ? OR CAST(payload ->> 'actorId' AS TEXT) = ?", actorID, strconv.FormatUint(actorID, 10)).
+		Where("(private_actor_id = ? OR CAST(payload ->> 'actorId' AS TEXT) = ?)", actorID, strconv.FormatUint(actorID, 10)).
 		Limit(1).Pluck("id", &ids).Error
 	return len(ids) > 0, err
 }

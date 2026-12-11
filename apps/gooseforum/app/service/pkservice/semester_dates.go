@@ -14,9 +14,9 @@ import (
 //
 // 配置形态（键 = calendar_id_i18n，值为 start/end 纯日期）：
 //
-//	[pk.semester_dates."2025-2026-1"]
-//	start = "2025-09-08"
-//	end = "2026-01-18"
+//	[pk.semester_dates."2026-2027学年第1学期"]
+//	start = "2026-09-14"
+//	end = "2027-01-15"
 const semesterDateLayout = "2006-01-02"
 
 // semesterDateRange 单个学期的起止日期（任一端可缺，非法配置静默忽略）。
@@ -79,4 +79,35 @@ func parseSemesterDates(raw any) map[string]semesterDateRange {
 // 包级 var 便于测试注入，避免污染全局 viper 状态。
 var loadSemesterDates = func() map[string]semesterDateRange {
 	return parseSemesterDates(preferences.GetRaw("pk.semester_dates"))
+}
+
+// fillMissing completes compatible bounds without replacing values from a higher-priority source.
+func (dates *semesterDateRange) fillMissing(candidate semesterDateRange) {
+	if candidate.Start != nil && candidate.End != nil && candidate.Start.After(*candidate.End) {
+		return
+	}
+	if dates.Start == nil && candidate.Start != nil && (dates.End == nil || !candidate.Start.After(*dates.End)) {
+		dates.Start = candidate.Start
+	}
+	if dates.End == nil && candidate.End != nil && (dates.Start == nil || !candidate.End.Before(*dates.Start)) {
+		dates.End = candidate.End
+	}
+}
+
+// publishedUndergraduateSemesterDates supplies verified dates for already-synced, undated calendars.
+// Require the upstream ID and a verified spelling for that term, not a broad fuzzy match.
+func publishedUndergraduateSemesterDates(calendarID uint64, name string) semesterDateRange {
+	if calendarID != 122 {
+		return semesterDateRange{}
+	}
+	switch strings.TrimSpace(name) {
+	case "2026-2027学年第1学期", "2026-2027学年第一学期":
+	default:
+		return semesterDateRange{}
+	}
+	// 同济大学本科生院 2026–2027 学年第一学期校历（G0030107000-2026-0001）。
+	return semesterDateRange{
+		Start: parseSemesterDate("2026-09-14"),
+		End:   parseSemesterDate("2027-01-15"),
+	}
 }

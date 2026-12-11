@@ -205,11 +205,12 @@ describe('AppShell 抽屉接线', () => {
     expect(drawer.text()).not.toContain('同济新手教程')
   })
 
-  test('桌面侧栏在 wiki 模式下渲染 wiki 树（桌面行为不变）', () => {
+  test('桌面侧栏在 wiki 模式下渲染 wiki 树（桌面行为不变）', async () => {
     const wrapper = mount(AppShell, {
       props: { layout: makeLayout('wiki') },
       global: { plugins: [i18n] },
     })
+    await flushPromises()
     const sidebar = wrapper.get('aside[aria-label="Sidebar"]')
     expect(sidebar.text()).toContain('同济新手教程')
     expect(sidebar.text()).toContain('学校简介')

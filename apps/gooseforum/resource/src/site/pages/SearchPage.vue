@@ -117,6 +117,8 @@ function courseUrl(course: { id: number }) {
 // 原生 GET 提交会先卸载整页再渲染（期间白屏），故拦截 submit 复用
 // router.push 的 X-Goose-Page JSON 拉取路径（顶部 loading bar，旧页保持）。
 // action/method 保留作无 JS 环境的原生回退。
+let retryingCurrentSearch = false
+
 async function submitSearch(event: SubmitEvent) {
   event.preventDefault()
   const form = event.currentTarget as HTMLFormElement
@@ -126,12 +128,22 @@ async function submitSearch(event: SubmitEvent) {
   if (q) params.set('q', q)
   if (scope.value !== 'all') params.set('scope', scope.value)
   const qs = params.toString()
+  const retry = hasQuery.value && q === page.props.query && page.props.pagination.page === 1 &&
+    (searchUnavailable.value || hasPartialFailure.value)
+  if (retry && retryingCurrentSearch) return
+  if (retry) retryingCurrentSearch = true
   try {
-    const failure = await router.push(qs ? `/search?${qs}` : '/search')
+    // A failed first page needs a fresh request, even when the form still points to this URL.
+    const { path, query: currentQuery, hash } = router.currentRoute.value
+    const failure = retry
+      ? await router.replace({ path, query: currentQuery, hash, force: true })
+      : await router.push(qs ? `/search?${qs}` : '/search')
     // Keep the cached results page's input in sync when Back reactivates it.
     if (!failure) query.value = page.props.query
   } catch {
     form.submit()
+  } finally {
+    if (retry) retryingCurrentSearch = false
   }
 }
 

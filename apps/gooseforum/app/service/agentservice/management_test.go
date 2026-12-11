@@ -52,6 +52,7 @@ func TestAgentManagementOwnershipAndAccountState(t *testing.T) {
 	if err := conn.Create(&rolePermissionRs.Entity{RoleId: 777, PermissionId: 0}).Error; err != nil {
 		t.Fatal(err)
 	}
+	ClearManagementAccessCache()
 	if !CanManage(stranger.Id, bot.Id) || !CanAccessManagement(stranger.Id) {
 		t.Fatal("custom administrator rejected")
 	}
@@ -59,6 +60,7 @@ func TestAgentManagementOwnershipAndAccountState(t *testing.T) {
 		if err := conn.Model(&owner).Updates(patch).Error; err != nil {
 			t.Fatal(err)
 		}
+		ClearManagementAccessCache()
 		if CanManage(owner.Id, bot.Id) || CanAccessManagement(owner.Id) {
 			t.Fatal("ineligible creator allowed")
 		}

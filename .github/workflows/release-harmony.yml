@@ -45,7 +45,8 @@ jobs:
       DEV_PLATFORM: harmonyos
       RELEASE_SOURCE_ROOT: .source
       HARMONY_APP_DIRECTORY: .source/apps/mobile/build/release/harmonyos
-      FLUTTER_STORAGE_BASE_URL: https://storage.flutter-io.cn
+      # Regional mirrors may omit artifacts required by the pinned Flutter engine.
+      FLUTTER_STORAGE_BASE_URL: https://storage.googleapis.com
       PUB_HOSTED_URL: https://pub.dev
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
     steps:

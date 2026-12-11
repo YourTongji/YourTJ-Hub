@@ -6,7 +6,7 @@
 >
 > Owner: Platform maintainers
 >
-> Last verified: 2026-11-03
+> Last verified: 2026-12-05
 
 `Current`: every push merged into dev requests the trusted-main **Dev / Distribute** workflow with the
 same full source SHA. Web deployment and Android/iOS developer packages start independently from that
@@ -46,12 +46,14 @@ the same immutable identity; [numbering rules](releases.md#build-identities) own
 Retrying the original run restores original artifacts or the exact Apple build. Missing originals after
 distribution fail rather than rebuilding the same identity. A new current-dev run consumes a new ID.
 
-## Freeze, fixes and QA
+## Fixes and QA
 
-Ordinary dev PRs are not frozen. The compatibility `release-freeze` check now acknowledges normal
-review/CI; it does not read old release-cycle state. A new merge may supersede a queued build. Actual
-platform completion may differ temporarily; do not claim all platforms are on the newest source until
-the recorded platform sources agree.
+Ordinary dev PRs are not frozen, and dev has no freeze status check or ruleset entry: normal review and
+CI govern merges. The former `release-freeze` workflow is retired, so legacy recovery no longer
+re-evaluates dev PR heads and merge groups; it only completes, cancels or reassigns operations that
+already exist. A new merge may supersede a queued build. Actual platform completion may differ
+temporarily; do not claim all platforms are on the newest source until the recorded platform sources
+agree.
 
 The `dev-latest` GitHub prerelease contains current dev SHA, latest successful source/run/downloads
 for each platform and `dev-status.json`. Every successful platform receipt triggers a short serialized

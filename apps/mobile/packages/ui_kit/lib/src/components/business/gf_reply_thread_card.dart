@@ -4,6 +4,7 @@ import '../../theme/gf_theme.dart';
 import '../../twemoji/twemoji_text.dart';
 import '../atoms/gf_avatar.dart';
 import '../atoms/gf_decorated_name.dart';
+import '../gf_action_feedback.dart';
 import '../gf_symbol.dart';
 
 /// X-style vertical avatar-connector thread card for profile Replies.
@@ -111,6 +112,7 @@ class GfReplyThreadCard extends StatelessWidget {
     final hasActions =
         onTap != null ||
         (onLike != null && liked != null) ||
+        (likeCount != null && likeCount! > 0) ||
         (onBookmark != null && bookmarked != null);
 
     return Material(
@@ -530,24 +532,23 @@ class _ParentContent extends StatelessWidget {
           ),
         if (topicReplyCount > 0 || topicViewCount > 0)
           Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Wrap(
-              spacing: 14,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (topicReplyCount > 0)
-                  _TinyStat(
-                    symbol: 'message-circle',
-                    count: topicReplyCount,
-                    color: colors.textSecondary,
-                  ),
-                if (topicViewCount > 0)
-                  _TinyStat(
-                    symbol: 'eye',
-                    count: topicViewCount,
-                    color: colors.textSecondary,
-                  ),
-              ],
+            padding: const EdgeInsets.only(top: 8),
+            child: _ThreadActionGrid(
+              first: topicReplyCount > 0
+                  ? _ThreadMetric(
+                      symbol: 'message-circle',
+                      count: topicReplyCount,
+                      color: colors.textSecondary,
+                    )
+                  : const SizedBox.shrink(),
+              second: topicViewCount > 0
+                  ? _ThreadMetric(
+                      symbol: 'eye',
+                      count: topicViewCount,
+                      color: colors.textSecondary,
+                    )
+                  : const SizedBox.shrink(),
+              trailing: const SizedBox.shrink(),
             ),
           ),
       ],
@@ -555,36 +556,103 @@ class _ParentContent extends StatelessWidget {
   }
 }
 
-class _TinyStat extends StatelessWidget {
-  const _TinyStat({
+TextStyle _threadMetricTextStyle(Color color) => TextStyle(
+  fontSize: 12,
+  height: 16 / 12,
+  fontWeight: FontWeight.w400,
+  color: color,
+  fontFeatures: const [FontFeature.tabularFigures()],
+);
+
+/// Shared 3-column action/metric grid used by both the parent node and the
+/// reply node so icon glyphs line up vertically across the thread card:
+/// - Column 0: replies (`message-circle`), left-aligned with body text.
+/// - Column 1: views (`eye`) on parent / likes (`heart`) on reply.
+/// - Column 2: bookmark (`bookmark`) on reply, equal-width placeholder on
+///   parent so columns 0 and 1 keep identical horizontal origins.
+class _ThreadActionGrid extends StatelessWidget {
+  const _ThreadActionGrid({
+    required this.first,
+    required this.second,
+    required this.trailing,
+  });
+
+  final Widget first;
+  final Widget second;
+  final Widget trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: 6),
+              child: first,
+            ),
+          ),
+        ),
+        Expanded(
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: 6),
+              child: second,
+            ),
+          ),
+        ),
+        SizedBox(
+          width: GfControl.touch,
+          child: Center(child: trailing),
+        ),
+      ],
+    );
+  }
+}
+
+class _ThreadMetric extends StatelessWidget {
+  const _ThreadMetric({
     required this.symbol,
     required this.count,
     required this.color,
+    this.minHeight = 0,
   });
 
   final String symbol;
   final int count;
   final Color color;
+  final double minHeight;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final row = Row(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        GfSymbol(symbol, size: 13, color: color),
+        GfSymbol(symbol, size: GfIconSize.sm, color: color),
         const SizedBox(width: 4),
-        GfText(
-          '$count',
-          maxLines: 1,
-          softWrap: false,
-          style: TextStyle(
-            fontSize: 12,
-            height: 1.2,
-            color: color,
-            fontFeatures: const [FontFeature.tabularFigures()],
+        Flexible(
+          child: GfText(
+            '$count',
+            maxLines: 1,
+            softWrap: false,
+            overflow: TextOverflow.ellipsis,
+            style: _threadMetricTextStyle(color),
           ),
         ),
       ],
+    );
+    if (minHeight <= 0) return row;
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: minHeight),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        widthFactor: 1,
+        child: row,
+      ),
     );
   }
 }
@@ -619,69 +687,102 @@ class _ReplyActionBar extends StatelessWidget {
     final colors = GfTheme.colorsOf(context);
     final isLiked = liked == true;
     final isBookmarked = bookmarked == true;
-    return Row(
-      children: [
-        if (onOpenThread != null)
-          IconButton(
-            tooltip: replyActionLabel.isEmpty ? null : replyActionLabel,
-            onPressed: onOpenThread,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            icon: GfSymbol(
-              'message-circle',
-              size: 16,
-              color: colors.textSecondary,
-            ),
-          ),
-        if (onLike != null && liked != null)
-          Tooltip(
-            message: likeLabel,
-            child: TextButton.icon(
-              onPressed: busy ? null : onLike,
-              icon: GfSymbol(
-                isLiked ? 'heart-filled' : 'heart',
-                size: 16,
-                color: isLiked ? colors.error : colors.textSecondary,
+    final likeColor = isLiked ? colors.error : colors.textSecondary;
+    return _ThreadActionGrid(
+      first: onOpenThread != null
+          ? IconButton(
+              tooltip: replyActionLabel.isEmpty ? null : replyActionLabel,
+              onPressed: onOpenThread,
+              alignment: AlignmentDirectional.centerStart,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(
+                minWidth: GfControl.touch,
+                minHeight: GfControl.touch,
               ),
-              label: GfText(
-                '${likeCount ?? 0}',
-                semanticsLabel: '${likeCount ?? 0}',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: isLiked ? colors.error : colors.textSecondary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              style: const ButtonStyle(
+                alignment: AlignmentDirectional.centerStart,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              icon: GfSymbol(
+                'message-circle',
+                size: GfIconSize.sm,
+                color: colors.textSecondary,
+              ),
+            )
+          : const SizedBox.shrink(),
+      second: onLike != null && liked != null
+          ? Tooltip(
+              message: likeLabel,
+              child: GfActionFeedback(
+                active: isLiked,
+                onPressed: busy ? null : onLike,
+                child: GfSymbol(
+                  isLiked ? 'heart-filled' : 'heart',
+                  size: GfIconSize.sm,
+                  color: likeColor,
+                ),
+                builder: (activate, visual) => TextButton(
+                  onPressed: activate,
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(GfControl.touch, GfControl.touch),
+                    padding: EdgeInsets.zero,
+                    alignment: AlignmentDirectional.centerStart,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    foregroundColor: likeColor,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      visual,
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: GfText(
+                          '${likeCount ?? 0}',
+                          semanticsLabel: '${likeCount ?? 0}',
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: _threadMetricTextStyle(likeColor),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(44, 44),
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                foregroundColor: isLiked ? colors.error : colors.textSecondary,
-              ),
-            ),
-          )
-        else if (likeCount != null && likeCount! > 0)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: _TinyStat(
+            )
+          : likeCount != null && likeCount! > 0
+          ? _ThreadMetric(
               symbol: 'heart',
               count: likeCount!,
               color: colors.textSecondary,
-            ),
-          ),
-        if (onBookmark != null && bookmarked != null)
-          IconButton(
-            tooltip: bookmarkLabel.isEmpty ? null : bookmarkLabel,
-            onPressed: busy ? null : onBookmark,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-            icon: GfSymbol(
-              isBookmarked ? 'bookmark-filled' : 'bookmark',
-              size: 16,
-              color: isBookmarked ? colors.primary : colors.textSecondary,
-            ),
-          ),
-      ],
+              minHeight: GfControl.touch,
+            )
+          : const SizedBox.shrink(),
+      trailing: onBookmark != null && bookmarked != null
+          ? GfActionFeedback(
+              active: isBookmarked,
+              onPressed: busy ? null : onBookmark,
+              child: GfSymbol(
+                isBookmarked ? 'bookmark-filled' : 'bookmark',
+                size: GfIconSize.sm,
+                color: isBookmarked ? colors.primary : colors.textSecondary,
+              ),
+              builder: (activate, visual) => IconButton(
+                tooltip: bookmarkLabel.isEmpty ? null : bookmarkLabel,
+                onPressed: activate,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints.tightFor(
+                  width: GfControl.touch,
+                  height: GfControl.touch,
+                ),
+                style: const ButtonStyle(
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: visual,
+              ),
+            )
+          : const SizedBox.shrink(),
     );
   }
 }

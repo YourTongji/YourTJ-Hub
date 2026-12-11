@@ -3299,8 +3299,8 @@ func buildUserConnectionsForViewer(list []*users.EntityComplete, currentUserID u
 		}
 	}
 	decorations := decorationservice.EffectiveBatch(context.Background(), ids)
-	// 一次批量查询填充互关态，避免逐行查库。
-	mutual := userFollow.MutualFollowingMap(currentUserID, ids)
+	// 一次批量查询填充关注与互关态，避免逐行查库。
+	following, mutual := userFollow.FollowingAndMutualMaps(currentUserID, ids)
 	res := make([]UserConnectionPayload, 0, len(list))
 	for _, user := range list {
 		if user == nil || user.Id == 0 {
@@ -3308,7 +3308,7 @@ func buildUserConnectionsForViewer(list []*users.EntityComplete, currentUserID u
 		}
 		isSelf := currentUserID > 0 && currentUserID == user.Id
 		// 本人条目不可关注自己：存量自关注行（status=1）也不能得出「与自己互关」。
-		isFollowing := !isSelf && userFollow.IsFollowing(currentUserID, user.Id)
+		isFollowing := !isSelf && following[user.Id]
 		res = append(res, UserConnectionPayload{
 			Decoration:        decorations[user.Id],
 			ID:                user.Id,

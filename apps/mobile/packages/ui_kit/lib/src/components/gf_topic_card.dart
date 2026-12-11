@@ -156,7 +156,12 @@ class GfTopicCard extends StatefulWidget {
 }
 
 class _GfTopicCardState extends State<GfTopicCard> {
-  static const double _avatarTop = 8;
+  static const double _avatarSize = 40;
+  // Centers the 40px avatar in its 44px touch target (y = 18..62) so its top
+  // edge (y = 20) aligns flush with the bottom-biased author line (y = 20.5).
+  static const double _avatarTop = 18;
+  static const double _avatarBottom =
+      _avatarTop + (GfControl.touch + _avatarSize) / 2;
   static bool _firstMediaFrameRecorded = false;
 
   bool get _liked => widget.liked;
@@ -494,14 +499,13 @@ class _GfTopicCardState extends State<GfTopicCard> {
               child: SizedBox(
                 width: GfControl.touch,
                 height: GfControl.touch,
-                child: Align(
-                  alignment: Alignment.bottomCenter,
+                child: Center(
                   child: GfAvatar(
                     frameColors: widget.avatarFrameColors,
                     frameAssetUrl: widget.avatarFrameAssetUrl,
                     frameScale: widget.avatarFrameScale,
                     src: widget.authorAvatarUrl,
-                    size: 36,
+                    size: _avatarSize,
                   ),
                 ),
               ),
@@ -579,9 +583,8 @@ class _FeedReasonState extends State<_FeedReason>
   static const double _gap = 6;
   // The like control's shrink-wrapped 44px tap target sets the footer height.
   static const double _line = GfControl.touch;
-  // The avatar is bottom-aligned inside its touch target.
-  static const double _trailTop =
-      _GfTopicCardState._avatarTop + GfControl.touch + _gap;
+  // The 40px avatar sits centered in its 44px touch target at _avatarTop.
+  static const double _trailTop = _GfTopicCardState._avatarBottom + _gap;
   static const double _trailBottom = (_line + _seal) / 2 + _gap;
   static const Duration _hold = Duration(seconds: 2);
 
@@ -967,8 +970,9 @@ class _AuthorMeta extends StatelessWidget {
   final bool pinned;
   final VoidCallback? onAuthorTap;
 
-  // Bottom-biases the visual author line inside the 44px hit band so it shares
-  // the 40px avatar's vertical center (y = 30) and sits ~4.5px above the title.
+  // Bottom-biases the visual author line inside the 44px hit band so it sits
+  // ~4.5px above the title and aligns its top (y = 20.5) flush with the 40px
+  // avatar (y = 20..60).
   static const double _slotY = 0.64;
   static const AlignmentDirectional _slotAlignment = AlignmentDirectional(
     -1,

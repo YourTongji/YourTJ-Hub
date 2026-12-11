@@ -297,13 +297,20 @@ void main() {
         tester.getCenter(find.text('Category')).dy - card.top,
         closeTo(30, .5),
       );
-      expect(avatar.top - card.top, closeTo(16, .5));
-      expect(avatar.size, const Size.square(36));
-      expect(avatar.center.dy - author.center.dy, closeTo(4, .5));
-      final avatarTarget = find
+      expect(avatar.size, const Size.square(40));
+      expect(avatar.top - card.top, closeTo(20, .5));
+      expect((avatar.top - author.top).abs(), lessThanOrEqualTo(3));
+      expect(avatar.bottom, greaterThan(title.top));
+      expect(avatar.bottom, lessThanOrEqualTo(title.bottom));
+      final avatarTargetFinder = find
           .ancestor(of: find.byType(GfAvatar), matching: find.byType(InkWell))
           .first;
-      expect(tester.getSize(avatarTarget), const Size.square(44));
+      final avatarTarget = tester.getRect(avatarTargetFinder);
+      expect(avatarTarget.size, const Size.square(44));
+      expect(avatarTarget.overlaps(authorTarget), isFalse);
+      expect(avatarTarget.overlaps(categoryTarget), isFalse);
+      expect(avatarTarget.overlaps(title), isFalse);
+      expect(authorTarget.overlaps(categoryTarget), isFalse);
       expect(title.top - author.bottom, inInclusiveRange(3, 6));
       expect(body.top - title.bottom, inInclusiveRange(2.5, 3.5));
       expect(action.top - body.bottom, closeTo(0, .5));
@@ -804,6 +811,7 @@ void main() {
   group('feed context', () {
     Widget card({
       GfTopicContext? feedContext,
+      String description = 'A short preview',
       double scale = 1,
       VoidCallback? onTap,
       TextDirection direction = TextDirection.ltr,
@@ -818,7 +826,7 @@ void main() {
               width: 390,
               child: GfTopicCard(
                 title: 'Campus',
-                description: '',
+                description: description,
                 authorName: 'Student',
                 authorAvatarUrl: '',
                 activityText: 'now',
@@ -935,26 +943,30 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('large text keeps the seal clear of the avatar', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        card(
-          scale: 2,
-          feedContext: const GfTopicContext(
-            label: 'New replies',
-            symbol: 'message-circle',
-            newReplies: true,
-          ),
-        ),
+    for (final scale in [1.0, 2.0]) {
+      testWidgets(
+        'short title-only card keeps the seal clear of the avatar at ${scale}x',
+        (tester) async {
+          await tester.pumpWidget(
+            card(
+              description: '',
+              scale: scale,
+              feedContext: const GfTopicContext(
+                label: 'New replies',
+                symbol: 'message-circle',
+                newReplies: true,
+              ),
+            ),
+          );
+          // The seal is a 28px disc around the glyph's center.
+          expect(
+            tester.getCenter(seal('message-circle')).dy - 14,
+            greaterThan(tester.getBottomLeft(find.byType(GfAvatar)).dy),
+          );
+          expect(tester.takeException(), isNull);
+        },
       );
-      // The seal is a 28px disc around the glyph's center.
-      expect(
-        tester.getCenter(seal('message-circle')).dy - 14,
-        greaterThan(tester.getBottomLeft(find.byType(GfAvatar)).dy),
-      );
-      expect(tester.takeException(), isNull);
-    });
+    }
 
     testWidgets('new replies tint the reply count; other reasons do not', (
       tester,

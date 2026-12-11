@@ -44,7 +44,7 @@ const regularTopics = computed(() => pinnedTopics.value.length
 // 表情解析的边界是整份列表：一次批量解析，行/卡片只消费结果（issue #1304）。
 const { resolvedUrls: stickerUrls, ensureContentStickers } = useResolvedStickers()
 
-// 置顶条是小字视图：贴纸显示 [名字] 纯文本（卡片视图才渲染图片）。
+// 置顶条是小字视图：保留可读名称，生成名用本地化占位（卡片才渲染图片）。
 // 标题是纯文本不做贴纸处理（与 SSR topicListLabel 对齐），只处理无标题回退的摘要。
 const pinnedLabel = (topic: TopicPayload) =>
   topic.title?.trim()
@@ -52,6 +52,7 @@ const pinnedLabel = (topic: TopicPayload) =>
     : stickerLabelText(
         topicRenderableLabel(topic.id, topic.title, topic.description, stickerUrls.value),
         stickerUrls.value,
+        t('stickers.custom'),
       )
 watch(() => props.topics.flatMap(topic => [topic.description ?? '', topic.quotedTopic?.description ?? '']), (contents) => {
   void ensureContentStickers(contents)

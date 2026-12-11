@@ -152,7 +152,7 @@ func TestRepostCounterWriteFailureRollsBackState(t *testing.T) {
 	viewer := createHTTPContractUser(t, conn, contractTestID())
 	topicID := contractTestID()
 	createContractPublishedTopic(t, conn, topicID, topicID+1, author.Id)
-	if err := conn.Exec(fmt.Sprintf(`CREATE TEMP TRIGGER fail_repost_count
+	if err := conn.Exec(fmt.Sprintf(`CREATE TRIGGER fail_repost_count
 		BEFORE UPDATE OF repost_count ON topics WHEN OLD.id = %d
 		BEGIN SELECT RAISE(ABORT, 'fixture: counter update failed'); END`, topicID)).Error; err != nil {
 		t.Fatalf("install counter error fixture: %v", err)

@@ -226,6 +226,9 @@ func Create(p CreateParams) (CreateResult, error) {
 		}
 		return nil
 	})
+	if err == nil {
+		InvalidateManagementAccessCache(p.CreatedBy)
+	}
 	if err != nil {
 		if errors.Is(err, gorm.ErrDuplicatedKey) {
 			return CreateResult{}, ErrAgentUsernameExists

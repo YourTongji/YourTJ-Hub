@@ -3122,6 +3122,8 @@ export default {
     noUploadableImages: 'Keine hochladbaren Bilddateien',
     topicUpdated: 'Thema aktualisiert.',
     topicPublished: 'Thema veröffentlicht.',
+    newerEditsNotPublished: 'Neuere Änderungen sind noch im Editor und wurden nicht gesendet.',
+    withdrawToDraft: 'Einreichung zurückziehen und als Entwurf speichern',
     saveFailed: 'Speichern fehlgeschlagen',
     draftSaveFailed: 'Speichern des Entwurfs fehlgeschlagen',
     saveDraft: 'Entwurf speichern',
