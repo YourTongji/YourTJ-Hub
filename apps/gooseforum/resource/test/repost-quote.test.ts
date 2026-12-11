@@ -32,7 +32,10 @@ vi.mock('@/runtime/api', async importOriginal => ({
   resolveForumStickers: apiMocks.resolveForumStickers,
 }))
 
-vi.mock('@/runtime/router', () => ({ fetchPage: vi.fn() }))
+vi.mock('@/runtime/router', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/runtime/router')>(),
+  fetchPage: vi.fn(),
+}))
 vi.mock('@/runtime/content-updates', () => ({ useContentUpdates: vi.fn() }))
 
 vi.mock('@/site/components/VditorOfficial.vue', () => ({

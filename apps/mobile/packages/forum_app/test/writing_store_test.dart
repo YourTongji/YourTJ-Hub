@@ -59,6 +59,14 @@ void main() {
     images: ['https://example.com/a.png'],
     updatedAt: 1,
   );
+  test('a saved local quote retains its target', () async {
+    const scope = 'site:1';
+    final store = WritingStore();
+    final quote = LocalDraft.fromJson({...draft.toJson(), 'quoteTopicId': 42});
+    await store.save(scope, quote);
+    expect((await store.drafts(scope)).single.quoteTopicId, 42);
+    expect(LocalDraft.fromJson(draft.toJson()).quoteTopicId, isNull);
+  });
   test(
     'reply edit has its own identity, old-reader domain and deletion fence',
     () async {

@@ -373,8 +373,9 @@ class _PublishPageState extends ConsumerState<PublishPage>
     _draftKind ??= draft.kind;
     _contentType = draft.contentType;
     _currentTopicId = draft.topicId;
-    if (_currentTopicId == 0)
+    if (_currentTopicId == 0) {
       _quoteTopicId = draft.quoteTopicId ?? _quoteTopicId;
+    }
     _identity = draft.identity;
     _title.text = draft.title;
     _simple.text = draft.content;
