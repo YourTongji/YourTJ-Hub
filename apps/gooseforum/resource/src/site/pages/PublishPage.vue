@@ -63,6 +63,9 @@ const uploading = ref(false)
 const uploadTotal = ref(0)
 const uploadDone = ref(0)
 const message = ref('')
+const hasSubmittedTopic = ref(page.props.topic.topicStatus === 1)
+const isUpdating = computed(() => page.props.isEditing || hasSubmittedTopic.value)
+const draftActionLabel = computed(() => t(hasSubmittedTopic.value ? 'publish.withdrawToDraft' : 'publish.saveDraft'))
 const website = ref('')
 const error = ref('')
 const { code: writeRecoveryCode, capture: captureWriteFailure } = useWriteRecovery(error)
@@ -240,7 +243,6 @@ function hasUnsavedChanges() {
 }
 const {
   leavePromptOpen,
-  forceNextNavigation,
   closeLeavePrompt,
   discardAndLeave,
   saveDraftAndLeave,
@@ -276,10 +278,6 @@ function bodyImageUrls(source: string): string[] {
     .filter(token => token.type === 'image')
     .map(token => token.attrGet('src') ?? '')
     .filter(Boolean)
-}
-
-function syncSavedSnapshot() {
-  savedSnapshot.value = editorSnapshot()
 }
 
 function toggleCategory(id: number) {
@@ -448,6 +446,8 @@ async function uploadImageFiles(files: File[]) {
 
 async function save() {
   if (submitting.value || uploading.value || !(await validateRequiredFields())) return
+  const submittedSnapshot = editorSnapshot()
+  const wasUpdating = isUpdating.value
   submitting.value = true
   error.value = ''
   message.value = ''
@@ -460,7 +460,7 @@ async function save() {
       images: submissionImages.value,
       categoryId: categoryIds.value,
       agentRepliesDisabled: agentRepliesDisabled.value,
-      topicStatus: 1, identity: page.props.isEditing ? undefined : identity.value,
+      topicStatus: 1, identity: wasUpdating ? undefined : identity.value,
       website: website.value,
       captchaId: captchaId.value,
       captchaCode: captchaCode.value,
@@ -468,9 +468,16 @@ async function save() {
     })
     clearCaptcha()
     currentTopicId.value = id
-    syncSavedSnapshot()
-    forceNextNavigation()
-    message.value = page.props.isEditing ? t('publish.topicUpdated') : t('publish.topicPublished')
+    hasSubmittedTopic.value = true
+    savedSnapshot.value = submittedSnapshot
+    message.value = pendingReview ? pendingReviewMessage({ checking }) : t(wasUpdating ? 'publish.topicUpdated' : 'publish.topicPublished')
+    // The successful response applies only to the payload we sent, not to
+    // anything typed while the request was in flight.
+    if (hasUnsavedChanges()) {
+      message.value += ` ${t('publish.newerEditsNotPublished')}`
+      return
+    }
+    // The saved snapshot already lets this navigation proceed; do not disable later unload protection.
     // 待审（issue #975）：明确告知“已提交审核，通过后可见”，跨整页跳转保留提示。
     if (pendingReview) queueFlashMessage(pendingReviewMessage({ checking }), 'info')
     window.location.href = `/p/post/${id}`
@@ -517,10 +524,10 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
     })
     clearCaptcha()
     currentTopicId.value = id
+    hasSubmittedTopic.value = false
     savedSnapshot.value = submittedSnapshot
     if (pendingReview) queueFlashMessage(pendingReviewMessage({ checking }), 'info')
     if (redirect && !hasUnsavedChanges()) {
-      forceNextNavigation()
       window.location.href = nextUrl || '/drafts'
     }
     return true
@@ -761,7 +768,7 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
           <div class="flex flex-col gap-x-6 gap-y-2 sm:flex-row sm:items-center sm:justify-between">
             <div class="flex min-w-0 items-center gap-2">
               <span class="shrink-0 text-sm font-semibold text-base-content/75">{{ t('anonymous.publishAs') }}</span>
-              <IdentityPicker :key="page.layout.viewer.id" :viewer="page.layout.viewer" v-model="identity" :disabled="page.props.isEditing || submitting" />
+              <IdentityPicker :key="page.layout.viewer.id" :viewer="page.layout.viewer" v-model="identity" :disabled="isUpdating || submitting" />
             </div>
             <div v-if="currentTopicId === 0" class="flex items-center justify-between gap-4 sm:justify-end">
               <div class="min-w-0 sm:text-end">
@@ -820,7 +827,7 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
                 :disabled="submitting || uploading"
                 @click="saveDraft"
               >
-                {{ submitting ? t('common.saving') : t('publish.saveDraft') }}
+                {{ submitting ? t('common.saving') : draftActionLabel }}
               </button>
               <button
                 type="button"
@@ -829,7 +836,7 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
                 @click="save"
               >
                 <Send class="h-4 w-4" />
-                {{ submitting ? t('common.saving') : props.isEditing ? t('publish.updateTopic') : t('publish.publishTopic') }}
+                {{ submitting ? t('common.saving') : isUpdating ? t('publish.updateTopic') : t('publish.publishTopic') }}
               </button>
             </div>
           </div>
@@ -887,7 +894,7 @@ async function persistDraft(nextUrl?: string, redirect = true): Promise<boolean>
                 >
                   <Loader2 v-if="submitting" class="h-4 w-4 animate-spin" />
                   <FileText v-else class="h-4 w-4" />
-                  {{ submitting ? t('common.saving') : t('publish.saveDraft') }}
+                  {{ submitting ? t('common.saving') : draftActionLabel }}
                 </button>
               </div>
             </div>

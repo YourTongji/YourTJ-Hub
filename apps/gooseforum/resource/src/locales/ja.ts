@@ -3106,6 +3106,8 @@ export default {
     noUploadableImages: 'アップロードできる画像ファイルがありません',
     topicUpdated: 'トピックを更新しました。',
     topicPublished: 'トピックを公開しました。',
+    newerEditsNotPublished: 'その後の変更はまだ送信されていません。エディターに残っています。',
+    withdrawToDraft: '送信を取り消して下書きに保存',
     saveFailed: '保存に失敗しました',
     draftSaveFailed: '下書きの保存に失敗しました',
     saveDraft: '下書きを保存',
