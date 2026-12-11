@@ -1189,7 +1189,9 @@ void main() {
         unseen: false,
         liked: true,
         bookmarked: true,
+        reposted: false,
         likeCount: 3,
+        repostCount: 0,
         replyCount: 0,
         viewCount: 1,
       );
@@ -1620,7 +1622,7 @@ void main() {
     _select(tester, '赞过');
     await tester.pump();
     final indicator = find.byKey(const ValueKey('profile-tab-indicator'));
-    final selected = find.byKey(const ValueKey('profile-tab-segment-2'));
+    final selected = find.byKey(const ValueKey('profile-tab-segment-3'));
     final rect = tester.getRect(indicator);
     expect(rect.center.dx, closeTo(tester.getRect(selected).center.dx, .1));
     await tester.pump(const Duration(milliseconds: 110));
@@ -1637,7 +1639,7 @@ void main() {
     'profile tab segments stay contiguous as the active segment moves',
     (tester) async {
       await _pump(tester, _Profiles());
-      const labels = ['内容', '回复', '赞过', '收藏', '徽章'];
+      const labels = ['内容', '回复', '转发', '赞过', '收藏', '徽章'];
       Finder cell(String label) => find
           .descendant(of: _tab(label), matching: find.byType(InkWell))
           .first;
@@ -1660,7 +1662,7 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 110));
       expectNoGaps();
-      segment = find.byKey(const ValueKey('profile-tab-segment-2')).first;
+      segment = find.byKey(const ValueKey('profile-tab-segment-3')).first;
       final halfway = tester.getRect(segment).center.dx;
       expect(halfway, greaterThan(start));
       await tester.pumpAndSettle();

@@ -45,6 +45,7 @@ export 'src/components/surfaces/gf_toast.dart';
 export 'src/components/surfaces/gf_list_section.dart';
 export 'src/components/gf_panel.dart';
 export 'src/components/gf_tab_bar.dart';
+export 'src/components/gf_quoted_topic_card.dart';
 export 'src/components/gf_topic_card.dart';
 export 'src/components/atoms/gf_alert.dart';
 export 'src/components/atoms/gf_avatar.dart';

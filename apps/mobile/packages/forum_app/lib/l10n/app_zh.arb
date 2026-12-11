@@ -2060,5 +2060,19 @@
   "settingsRailEdgeLeading": "左侧",
   "settingsRailEdgeDesc": "在折叠屏展开横屏下调整竖排拇指导航栏贴边方向；选“左侧”方便左手单手拇指操作，“自动”将随系统分屏位置自动镜像。",
   "settingsGlassPreviewBadge": "实时预览",
-  "settingsPasskeyBiometricHint": "系统弹出验证提示时，请使用触控 ID（含侧边按钮）、面容 ID 或设备密码完成确认。"
+  "settingsPasskeyBiometricHint": "系统弹出验证提示时，请使用触控 ID（含侧边按钮）、面容 ID 或设备密码完成确认。",
+  "topicRepost": "转发",
+  "topicUndoRepost": "取消转发",
+  "topicQuote": "引用",
+  "topicReposted": "已转发",
+  "topicRepostedByYou": "你已转发",
+  "topicRepostedBy": "{name} 转发了",
+  "topicQuoteUnavailable": "该帖子已不可用",
+  "topicQuoteRemove": "移除引用",
+  "profileReposts": "转发",
+  "profileEmptyReposts": "还没有转发",
+  "notificationRepost": "{actor} 转发了你的帖子",
+  "notificationRepostTopic": "{actor} 转发了《{topic}》",
+  "notificationQuote": "{actor} 引用了你的帖子",
+  "notificationQuoteTopic": "{actor} 引用了《{topic}》"
 }

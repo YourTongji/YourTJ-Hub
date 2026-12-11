@@ -15,6 +15,7 @@ import 'gf_image_viewer.dart';
 import 'gf_symbol.dart';
 import 'gf_media_image.dart';
 import 'gf_motion.dart';
+import 'gf_quoted_topic_card.dart';
 import 'gf_topic_row.dart';
 
 class GfTopicImageVariant {
@@ -61,6 +62,7 @@ class GfTopicCard extends StatefulWidget {
     required this.replyCount,
     required this.viewCount,
     this.likeCount = 0,
+    this.repostCount = 0,
     this.onTap,
     this.onAuthorTap,
     this.onAvatarTap,
@@ -69,14 +71,18 @@ class GfTopicCard extends StatefulWidget {
     this.saveImageLabel = 'Save image',
     this.onShareImage,
     this.shareImageLabel = 'Share image',
+    this.onRepost,
     this.onLike,
     this.onBookmark,
     this.onFirstMediaFrame,
+    this.repostTooltip,
     this.likeTooltip,
     this.bookmarkTooltip,
     this.bookmarkedTooltip,
+    this.reposted = false,
     this.liked = false,
     this.bookmarked = false,
+    this.quotedTopic,
     this.imageMetadata = const <GfTopicImageMetadata>[],
     this.imageAspectRatio,
     this.pinned = false,
@@ -110,6 +116,7 @@ class GfTopicCard extends StatefulWidget {
   final int replyCount;
   final int viewCount;
   final int likeCount;
+  final int repostCount;
   final VoidCallback? onTap;
   final VoidCallback? onAuthorTap;
   final VoidCallback? onAvatarTap;
@@ -118,16 +125,20 @@ class GfTopicCard extends StatefulWidget {
   final String saveImageLabel;
   final Future<void> Function(String imageUrl)? onShareImage;
   final String shareImageLabel;
+  final VoidCallback? onRepost;
   final Future<bool> Function(bool target)? onLike;
   final Future<bool> Function(bool target)? onBookmark;
   final VoidCallback? onFirstMediaFrame;
+  final String? repostTooltip;
   final String? likeTooltip;
   final String? bookmarkTooltip;
   final String? bookmarkedTooltip;
 
   /// Controlled by the owning list so recycling never resets server state.
+  final bool reposted;
   final bool liked;
   final bool bookmarked;
+  final GfQuotedTopicData? quotedTopic;
   final List<GfTopicImageMetadata> imageMetadata;
 
   /// Optional first-image ratio; otherwise uses intrinsic metadata or a legacy fallback.
@@ -405,33 +416,62 @@ class _GfTopicCardState extends State<GfTopicCard> {
             },
           ),
         ],
+        if (widget.quotedTopic case final GfQuotedTopicData quoted) ...<Widget>[
+          const SizedBox(height: 6),
+          GfQuotedTopicCard(data: quoted),
+        ],
       ],
     );
 
     final GfTopicContext? feedContext = widget.feedContext;
-    final Widget footer = Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 8,
-      runSpacing: 4,
+    final Widget footer = Row(
       children: <Widget>[
-        _Metric(
-          icon: 'message-circle',
-          value: '${widget.replyCount}',
-          color: widget.feedContext?.newReplies == true ? colors.primary : null,
+        Expanded(
+          child: _Metric(
+            icon: 'message-circle',
+            value: _formatCompactCount(widget.replyCount),
+            color: widget.feedContext?.newReplies == true
+                ? colors.primary
+                : null,
+          ),
         ),
-        _Metric(icon: 'eye', value: '${widget.viewCount}'),
-        if (widget.onLike != null)
-          _LikeAction(
-            count: widget.likeCount,
-            liked: _liked,
-            activeColor: colors.error,
-            inactiveColor: colors.textSecondary,
-            tooltip: widget.likeTooltip,
-            onPressed: _likeBusy ? null : _toggleLike,
-          )
-        else
-          _Metric(icon: 'heart', value: '${widget.likeCount}'),
+        Expanded(
+          child: widget.onRepost != null
+              ? _RepostAction(
+                  count: widget.repostCount,
+                  reposted: widget.reposted,
+                  activeColor: colors.success,
+                  inactiveColor: colors.textSecondary,
+                  tooltip: widget.repostTooltip,
+                  onPressed: widget.onRepost,
+                )
+              : _Metric(
+                  icon: 'repeat-2',
+                  value: _formatCompactCount(widget.repostCount),
+                  color: widget.reposted ? colors.success : null,
+                ),
+        ),
+        Expanded(
+          child: widget.onLike != null
+              ? _LikeAction(
+                  count: widget.likeCount,
+                  liked: _liked,
+                  activeColor: colors.error,
+                  inactiveColor: colors.textSecondary,
+                  tooltip: widget.likeTooltip,
+                  onPressed: _likeBusy ? null : _toggleLike,
+                )
+              : _Metric(
+                  icon: 'heart',
+                  value: _formatCompactCount(widget.likeCount),
+                ),
+        ),
+        Expanded(
+          child: _Metric(
+            icon: 'eye',
+            value: _formatCompactCount(widget.viewCount),
+          ),
+        ),
         if (widget.onBookmark != null)
           _BookmarkAction(
             bookmarked: _bookmarked,
@@ -728,6 +768,80 @@ class _TrailPainter extends CustomPainter {
       old.progress != progress || old.rest != rest || old.traced != traced;
 }
 
+String _formatCompactCount(int value) {
+  if (value < 1000) return '$value';
+  if (value < 1000000) {
+    final double scaled = value / 1000;
+    return '${scaled.toStringAsFixed(scaled.truncateToDouble() == scaled ? 0 : 1)}k';
+  }
+  final double scaled = value / 1000000;
+  return '${scaled.toStringAsFixed(scaled.truncateToDouble() == scaled ? 0 : 1)}m';
+}
+
+class _RepostAction extends StatelessWidget {
+  const _RepostAction({
+    required this.count,
+    required this.reposted,
+    required this.activeColor,
+    required this.inactiveColor,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final int count;
+  final bool reposted;
+  final Color activeColor;
+  final Color inactiveColor;
+  final String? tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color color = reposted ? activeColor : inactiveColor;
+    return GfActionFeedback(
+      active: reposted,
+      onPressed: onPressed,
+      child: GfSymbol('repeat-2', size: GfIconSize.sm, color: color),
+      builder: (activate, visual) => SizedBox(
+        width: double.infinity,
+        height: 44,
+        child: IconButton(
+          tooltip: tooltip,
+          onPressed: activate,
+          alignment: AlignmentDirectional.centerStart,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          style: const ButtonStyle(
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          icon: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                visual,
+                const SizedBox(width: 4),
+                GfText(
+                  _formatCompactCount(count),
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 12,
+                    height: 16 / 12,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _LikeAction extends StatelessWidget {
   const _LikeAction({
     required this.count,
@@ -755,31 +869,40 @@ class _LikeAction extends StatelessWidget {
         size: GfIconSize.sm,
         color: color,
       ),
-      builder: (activate, visual) => IconButton(
-        tooltip: tooltip,
-        onPressed: activate,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-        style: const ButtonStyle(
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
-        icon: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            visual,
-            const SizedBox(width: 4),
-            GfText(
-              '$count',
-              style: TextStyle(
-                color: color,
-                fontSize: 12,
-                height: 16 / 12,
-                fontFeatures: const <FontFeature>[
-                  FontFeature.tabularFigures(),
-                ],
-              ),
+      builder: (activate, visual) => SizedBox(
+        width: double.infinity,
+        height: 44,
+        child: IconButton(
+          tooltip: tooltip,
+          onPressed: activate,
+          alignment: AlignmentDirectional.centerStart,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          style: const ButtonStyle(
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          icon: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                visual,
+                const SizedBox(width: 4),
+                GfText(
+                  _formatCompactCount(count),
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 12,
+                    height: 16 / 12,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -1201,23 +1324,36 @@ class _Metric extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          GfSymbol(icon, size: GfIconSize.sm, color: color ?? colors.textSecondary),
-          const SizedBox(width: 4),
-          GfText(
-            value,
-            style: TextStyle(
-              color: color ?? colors.textSecondary,
-              fontSize: 12,
-              height: 16 / 12,
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-            ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 44),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              GfSymbol(
+                icon,
+                size: GfIconSize.sm,
+                color: color ?? colors.textSecondary,
+              ),
+              const SizedBox(width: 4),
+              GfText(
+                value,
+                style: TextStyle(
+                  color: color ?? colors.textSecondary,
+                  fontSize: 12,
+                  height: 16 / 12,
+                  fontFeatures: const <FontFeature>[
+                    FontFeature.tabularFigures(),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

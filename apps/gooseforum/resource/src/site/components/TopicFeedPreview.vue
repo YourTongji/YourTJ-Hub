@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import QuotedTopicCard from '@/site/components/QuotedTopicCard.vue'
 import TopicFeedMeta from '@/site/components/TopicFeedMeta.vue'
 import type { TopicPayload } from '@gooseforum/client'
 
@@ -45,26 +46,35 @@ const singleImageClass = computed(() => {
 
 <template>
   <div :class="compact ? 'p-3.5' : 'p-4 sm:p-5'">
-    <div v-if="singleImage" :class="compact ? 'flex gap-3 sm:gap-4' : 'flex flex-col gap-3 sm:flex-row sm:gap-4'">
-      <TopicFeedMeta
-        :topic="topic"
-        :compact="compact"
-        :show-categories="showCategories"
-        :show-hot="showHot"
-        :show-pinned="showPinned"
-        :show-stats="showStats"
+    <template v-if="singleImage">
+      <div :class="compact ? 'flex gap-3 sm:gap-4' : 'flex flex-col gap-3 sm:flex-row sm:gap-4'">
+        <TopicFeedMeta
+          :topic="topic"
+          :compact="compact"
+          :show-categories="showCategories"
+          :show-hot="showHot"
+          :show-pinned="showPinned"
+          :show-stats="showStats"
+          :show-quote="false"
+          :sticker-urls="stickerUrls"
+          class="min-w-0 flex-1"
+        />
+        <img
+          :src="images[0]"
+          :alt="topic.title"
+          loading="lazy"
+          decoding="async"
+          class="shrink-0 self-center object-cover ring-1 ring-black/5 [data-theme='gf-dark']:ring-white/10"
+          :class="singleImageClass"
+        />
+      </div>
+      <QuotedTopicCard
+        v-if="topic.quotedTopic"
+        :quoted-topic="topic.quotedTopic"
         :sticker-urls="stickerUrls"
-        class="min-w-0 flex-1"
+        class="mt-2.5"
       />
-      <img
-        :src="images[0]"
-        :alt="topic.title"
-        loading="lazy"
-        decoding="async"
-        class="shrink-0 self-center object-cover ring-1 ring-black/5 [data-theme='gf-dark']:ring-white/10"
-        :class="singleImageClass"
-      />
-    </div>
+    </template>
 
     <template v-else>
       <TopicFeedMeta

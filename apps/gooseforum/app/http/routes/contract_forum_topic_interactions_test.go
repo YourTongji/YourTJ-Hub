@@ -244,6 +244,61 @@ func TestWatchTopicHTTPContract(t *testing.T) {
 	contractTopicActionScenarios(t, "/api/forum/topics/watch", "topic-watch")
 }
 
+func TestRepostTopicHTTPContract(t *testing.T) {
+	const path = "/api/forum/topics/repost"
+
+	t.Run("success", func(t *testing.T) {
+		conn, router := setupForumInteractionContractTest(t)
+		user := createHTTPContractUser(t, conn, contractTestID())
+		base := contractTestID()
+		topicID, firstPostID := base, base+1
+		createContractPublishedTopic(t, conn, topicID, firstPostID, user.Id)
+		body := fmt.Sprintf(`{"topicId":%d,"action":1}`, topicID)
+		recorder := serveJSON(router, path, body, contractSessionToken(t, user))
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("repost status = %d, want 200: %s", recorder.Code, recorder.Body.String())
+		}
+		assertFixtureEnvelope(t, decodeContractEnvelope(t, recorder), contractFixture(t, "topic-repost-success.json"))
+	})
+
+	t.Run("missing session returns 401", func(t *testing.T) {
+		_, router := setupForumInteractionContractTest(t)
+		assertInteractionUnauthenticated(t, router, path, `{}`, "auth-required.json")
+	})
+
+	t.Run("frozen account returns 403", func(t *testing.T) {
+		conn, router := setupForumInteractionContractTest(t)
+		assertInteractionForbidden(t, conn, router, path, `{}`, "account-frozen.json")
+	})
+
+	t.Run("rate limit returns 429 with retry metadata", func(t *testing.T) {
+		conn, router := setupForumInteractionContractTest(t)
+		assertInteractionRateLimited(t, conn, router, path,
+			`{"topicId":987654321,"action":1}`,
+			"account-close-rate-limited.json", middleware.RateLimitInteract)
+	})
+
+	t.Run("unknown topic returns business failure", func(t *testing.T) {
+		conn, router := setupForumInteractionContractTest(t)
+		user := createHTTPContractUser(t, conn, contractTestID())
+		recorder := serveJSON(router, path, `{"topicId":987654321,"action":1}`, contractSessionToken(t, user))
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("unknown topic status = %d, want 200: %s", recorder.Code, recorder.Body.String())
+		}
+		assertFixtureEnvelope(t, decodeContractEnvelope(t, recorder), contractFixture(t, "admin-topic-categories-edit-topic-not-found.json"))
+	})
+
+	t.Run("invalid action stays a legacy HTTP 200 validation failure", func(t *testing.T) {
+		conn, router := setupForumInteractionContractTest(t)
+		user := createHTTPContractUser(t, conn, contractTestID())
+		recorder := serveJSON(router, path, `{"topicId":1,"action":3}`, contractSessionToken(t, user))
+		if recorder.Code != http.StatusOK {
+			t.Fatalf("invalid params status = %d, want 200: %s", recorder.Code, recorder.Body.String())
+		}
+		assertFixtureEnvelope(t, decodeContractEnvelope(t, recorder), contractFixture(t, "invalid-params.json"))
+	})
+}
+
 func TestFollowUserHTTPContract(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		conn, router := setupForumInteractionContractTest(t)

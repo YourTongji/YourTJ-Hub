@@ -63,8 +63,8 @@ sign. The pair starts level with the plain keyboard and is optically centred, so
 it sits at the same height as its toolbar neighbours. ReIcon has no dismiss
 glyph, and the plain `keyboard` asset stays reserved for switching back to the
 software keyboard, so the two actions never share a symbol.
-The `circle`, `circle-dot`, and `strikethrough` assets remain control glyphs
-because ReIcon has no matching radio or strikethrough symbol; see
+The `circle`, `circle-dot`, `repeat-2`, and `strikethrough` assets remain control glyphs
+because ReIcon has no matching radio, repost, or strikethrough symbol; see
 [LICENSE-lucide.txt](LICENSE-lucide.txt). Provider and social brand marks
 (`bilibili`, `github`, `google`, `linkedin`, `twitter`, `weibo`, `zhihu`)
 retain their artwork. Google and GitHub retain the approved Figma marks; the

@@ -1516,6 +1516,375 @@ abstract class _CategoryBriefPayload implements CategoryBriefPayload {
   get copyWith => throw _privateConstructorUsedError;
 }
 
+QuotedTopicPayload _$QuotedTopicPayloadFromJson(Map<String, dynamic> json) {
+  return _QuotedTopicPayload.fromJson(json);
+}
+
+/// @nodoc
+mixin _$QuotedTopicPayload {
+  int get id => throw _privateConstructorUsedError;
+  String? get title => throw _privateConstructorUsedError;
+  String? get description => throw _privateConstructorUsedError;
+  String? get url => throw _privateConstructorUsedError;
+  UserBriefPayload? get author => throw _privateConstructorUsedError;
+  List<String>? get images => throw _privateConstructorUsedError;
+  String? get createdAt => throw _privateConstructorUsedError;
+  int? get contentType => throw _privateConstructorUsedError;
+  bool get unavailable => throw _privateConstructorUsedError;
+
+  /// Serializes this QuotedTopicPayload to a JSON map.
+  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+
+  /// Create a copy of QuotedTopicPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $QuotedTopicPayloadCopyWith<QuotedTopicPayload> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $QuotedTopicPayloadCopyWith<$Res> {
+  factory $QuotedTopicPayloadCopyWith(
+    QuotedTopicPayload value,
+    $Res Function(QuotedTopicPayload) then,
+  ) = _$QuotedTopicPayloadCopyWithImpl<$Res, QuotedTopicPayload>;
+  @useResult
+  $Res call({
+    int id,
+    String? title,
+    String? description,
+    String? url,
+    UserBriefPayload? author,
+    List<String>? images,
+    String? createdAt,
+    int? contentType,
+    bool unavailable,
+  });
+
+  $UserBriefPayloadCopyWith<$Res>? get author;
+}
+
+/// @nodoc
+class _$QuotedTopicPayloadCopyWithImpl<$Res, $Val extends QuotedTopicPayload>
+    implements $QuotedTopicPayloadCopyWith<$Res> {
+  _$QuotedTopicPayloadCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of QuotedTopicPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? id = null,
+    Object? title = freezed,
+    Object? description = freezed,
+    Object? url = freezed,
+    Object? author = freezed,
+    Object? images = freezed,
+    Object? createdAt = freezed,
+    Object? contentType = freezed,
+    Object? unavailable = null,
+  }) {
+    return _then(
+      _value.copyWith(
+            id: null == id
+                ? _value.id
+                : id // ignore: cast_nullable_to_non_nullable
+                      as int,
+            title: freezed == title
+                ? _value.title
+                : title // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            description: freezed == description
+                ? _value.description
+                : description // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            url: freezed == url
+                ? _value.url
+                : url // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            author: freezed == author
+                ? _value.author
+                : author // ignore: cast_nullable_to_non_nullable
+                      as UserBriefPayload?,
+            images: freezed == images
+                ? _value.images
+                : images // ignore: cast_nullable_to_non_nullable
+                      as List<String>?,
+            createdAt: freezed == createdAt
+                ? _value.createdAt
+                : createdAt // ignore: cast_nullable_to_non_nullable
+                      as String?,
+            contentType: freezed == contentType
+                ? _value.contentType
+                : contentType // ignore: cast_nullable_to_non_nullable
+                      as int?,
+            unavailable: null == unavailable
+                ? _value.unavailable
+                : unavailable // ignore: cast_nullable_to_non_nullable
+                      as bool,
+          )
+          as $Val,
+    );
+  }
+
+  /// Create a copy of QuotedTopicPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $UserBriefPayloadCopyWith<$Res>? get author {
+    if (_value.author == null) {
+      return null;
+    }
+
+    return $UserBriefPayloadCopyWith<$Res>(_value.author!, (value) {
+      return _then(_value.copyWith(author: value) as $Val);
+    });
+  }
+}
+
+/// @nodoc
+abstract class _$$QuotedTopicPayloadImplCopyWith<$Res>
+    implements $QuotedTopicPayloadCopyWith<$Res> {
+  factory _$$QuotedTopicPayloadImplCopyWith(
+    _$QuotedTopicPayloadImpl value,
+    $Res Function(_$QuotedTopicPayloadImpl) then,
+  ) = __$$QuotedTopicPayloadImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({
+    int id,
+    String? title,
+    String? description,
+    String? url,
+    UserBriefPayload? author,
+    List<String>? images,
+    String? createdAt,
+    int? contentType,
+    bool unavailable,
+  });
+
+  @override
+  $UserBriefPayloadCopyWith<$Res>? get author;
+}
+
+/// @nodoc
+class __$$QuotedTopicPayloadImplCopyWithImpl<$Res>
+    extends _$QuotedTopicPayloadCopyWithImpl<$Res, _$QuotedTopicPayloadImpl>
+    implements _$$QuotedTopicPayloadImplCopyWith<$Res> {
+  __$$QuotedTopicPayloadImplCopyWithImpl(
+    _$QuotedTopicPayloadImpl _value,
+    $Res Function(_$QuotedTopicPayloadImpl) _then,
+  ) : super(_value, _then);
+
+  /// Create a copy of QuotedTopicPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({
+    Object? id = null,
+    Object? title = freezed,
+    Object? description = freezed,
+    Object? url = freezed,
+    Object? author = freezed,
+    Object? images = freezed,
+    Object? createdAt = freezed,
+    Object? contentType = freezed,
+    Object? unavailable = null,
+  }) {
+    return _then(
+      _$QuotedTopicPayloadImpl(
+        id: null == id
+            ? _value.id
+            : id // ignore: cast_nullable_to_non_nullable
+                  as int,
+        title: freezed == title
+            ? _value.title
+            : title // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        description: freezed == description
+            ? _value.description
+            : description // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        url: freezed == url
+            ? _value.url
+            : url // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        author: freezed == author
+            ? _value.author
+            : author // ignore: cast_nullable_to_non_nullable
+                  as UserBriefPayload?,
+        images: freezed == images
+            ? _value._images
+            : images // ignore: cast_nullable_to_non_nullable
+                  as List<String>?,
+        createdAt: freezed == createdAt
+            ? _value.createdAt
+            : createdAt // ignore: cast_nullable_to_non_nullable
+                  as String?,
+        contentType: freezed == contentType
+            ? _value.contentType
+            : contentType // ignore: cast_nullable_to_non_nullable
+                  as int?,
+        unavailable: null == unavailable
+            ? _value.unavailable
+            : unavailable // ignore: cast_nullable_to_non_nullable
+                  as bool,
+      ),
+    );
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _$QuotedTopicPayloadImpl implements _QuotedTopicPayload {
+  const _$QuotedTopicPayloadImpl({
+    required this.id,
+    this.title,
+    this.description,
+    this.url,
+    this.author,
+    final List<String>? images,
+    this.createdAt,
+    this.contentType,
+    this.unavailable = false,
+  }) : _images = images;
+
+  factory _$QuotedTopicPayloadImpl.fromJson(Map<String, dynamic> json) =>
+      _$$QuotedTopicPayloadImplFromJson(json);
+
+  @override
+  final int id;
+  @override
+  final String? title;
+  @override
+  final String? description;
+  @override
+  final String? url;
+  @override
+  final UserBriefPayload? author;
+  final List<String>? _images;
+  @override
+  List<String>? get images {
+    final value = _images;
+    if (value == null) return null;
+    if (_images is EqualUnmodifiableListView) return _images;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(value);
+  }
+
+  @override
+  final String? createdAt;
+  @override
+  final int? contentType;
+  @override
+  @JsonKey()
+  final bool unavailable;
+
+  @override
+  String toString() {
+    return 'QuotedTopicPayload(id: $id, title: $title, description: $description, url: $url, author: $author, images: $images, createdAt: $createdAt, contentType: $contentType, unavailable: $unavailable)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$QuotedTopicPayloadImpl &&
+            (identical(other.id, id) || other.id == id) &&
+            (identical(other.title, title) || other.title == title) &&
+            (identical(other.description, description) ||
+                other.description == description) &&
+            (identical(other.url, url) || other.url == url) &&
+            (identical(other.author, author) || other.author == author) &&
+            const DeepCollectionEquality().equals(other._images, _images) &&
+            (identical(other.createdAt, createdAt) ||
+                other.createdAt == createdAt) &&
+            (identical(other.contentType, contentType) ||
+                other.contentType == contentType) &&
+            (identical(other.unavailable, unavailable) ||
+                other.unavailable == unavailable));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode => Object.hash(
+    runtimeType,
+    id,
+    title,
+    description,
+    url,
+    author,
+    const DeepCollectionEquality().hash(_images),
+    createdAt,
+    contentType,
+    unavailable,
+  );
+
+  /// Create a copy of QuotedTopicPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$QuotedTopicPayloadImplCopyWith<_$QuotedTopicPayloadImpl> get copyWith =>
+      __$$QuotedTopicPayloadImplCopyWithImpl<_$QuotedTopicPayloadImpl>(
+        this,
+        _$identity,
+      );
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$$QuotedTopicPayloadImplToJson(this);
+  }
+}
+
+abstract class _QuotedTopicPayload implements QuotedTopicPayload {
+  const factory _QuotedTopicPayload({
+    required final int id,
+    final String? title,
+    final String? description,
+    final String? url,
+    final UserBriefPayload? author,
+    final List<String>? images,
+    final String? createdAt,
+    final int? contentType,
+    final bool unavailable,
+  }) = _$QuotedTopicPayloadImpl;
+
+  factory _QuotedTopicPayload.fromJson(Map<String, dynamic> json) =
+      _$QuotedTopicPayloadImpl.fromJson;
+
+  @override
+  int get id;
+  @override
+  String? get title;
+  @override
+  String? get description;
+  @override
+  String? get url;
+  @override
+  UserBriefPayload? get author;
+  @override
+  List<String>? get images;
+  @override
+  String? get createdAt;
+  @override
+  int? get contentType;
+  @override
+  bool get unavailable;
+
+  /// Create a copy of QuotedTopicPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$QuotedTopicPayloadImplCopyWith<_$QuotedTopicPayloadImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
 TopicPayload _$TopicPayloadFromJson(Map<String, dynamic> json) {
   return _TopicPayload.fromJson(json);
 }
@@ -1541,6 +1910,7 @@ mixin _$TopicPayload {
   int get replyCount => throw _privateConstructorUsedError;
   int get viewCount => throw _privateConstructorUsedError;
   int get likeCount => throw _privateConstructorUsedError;
+  int get repostCount => throw _privateConstructorUsedError;
   int get pinWeight => throw _privateConstructorUsedError;
   int get processStatus => throw _privateConstructorUsedError;
   String get activityText => throw _privateConstructorUsedError;
@@ -1549,6 +1919,8 @@ mixin _$TopicPayload {
       throw _privateConstructorUsedError; // Absent when the server cannot provide authenticated interaction state.
   bool? get liked => throw _privateConstructorUsedError;
   bool? get bookmarked => throw _privateConstructorUsedError;
+  bool? get reposted => throw _privateConstructorUsedError;
+  QuotedTopicPayload? get quotedTopic => throw _privateConstructorUsedError;
 
   /// Serializes this TopicPayload to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -1585,6 +1957,7 @@ abstract class $TopicPayloadCopyWith<$Res> {
     int replyCount,
     int viewCount,
     int likeCount,
+    int repostCount,
     int pinWeight,
     int processStatus,
     String activityText,
@@ -1592,9 +1965,12 @@ abstract class $TopicPayloadCopyWith<$Res> {
     bool? unseen,
     bool? liked,
     bool? bookmarked,
+    bool? reposted,
+    QuotedTopicPayload? quotedTopic,
   });
 
   $UserBriefPayloadCopyWith<$Res> get author;
+  $QuotedTopicPayloadCopyWith<$Res>? get quotedTopic;
 }
 
 /// @nodoc
@@ -1629,6 +2005,7 @@ class _$TopicPayloadCopyWithImpl<$Res, $Val extends TopicPayload>
     Object? replyCount = null,
     Object? viewCount = null,
     Object? likeCount = null,
+    Object? repostCount = null,
     Object? pinWeight = null,
     Object? processStatus = null,
     Object? activityText = null,
@@ -1636,6 +2013,8 @@ class _$TopicPayloadCopyWithImpl<$Res, $Val extends TopicPayload>
     Object? unseen = freezed,
     Object? liked = freezed,
     Object? bookmarked = freezed,
+    Object? reposted = freezed,
+    Object? quotedTopic = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -1707,6 +2086,10 @@ class _$TopicPayloadCopyWithImpl<$Res, $Val extends TopicPayload>
                 ? _value.likeCount
                 : likeCount // ignore: cast_nullable_to_non_nullable
                       as int,
+            repostCount: null == repostCount
+                ? _value.repostCount
+                : repostCount // ignore: cast_nullable_to_non_nullable
+                      as int,
             pinWeight: null == pinWeight
                 ? _value.pinWeight
                 : pinWeight // ignore: cast_nullable_to_non_nullable
@@ -1735,6 +2118,14 @@ class _$TopicPayloadCopyWithImpl<$Res, $Val extends TopicPayload>
                 ? _value.bookmarked
                 : bookmarked // ignore: cast_nullable_to_non_nullable
                       as bool?,
+            reposted: freezed == reposted
+                ? _value.reposted
+                : reposted // ignore: cast_nullable_to_non_nullable
+                      as bool?,
+            quotedTopic: freezed == quotedTopic
+                ? _value.quotedTopic
+                : quotedTopic // ignore: cast_nullable_to_non_nullable
+                      as QuotedTopicPayload?,
           )
           as $Val,
     );
@@ -1747,6 +2138,20 @@ class _$TopicPayloadCopyWithImpl<$Res, $Val extends TopicPayload>
   $UserBriefPayloadCopyWith<$Res> get author {
     return $UserBriefPayloadCopyWith<$Res>(_value.author, (value) {
       return _then(_value.copyWith(author: value) as $Val);
+    });
+  }
+
+  /// Create a copy of TopicPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $QuotedTopicPayloadCopyWith<$Res>? get quotedTopic {
+    if (_value.quotedTopic == null) {
+      return null;
+    }
+
+    return $QuotedTopicPayloadCopyWith<$Res>(_value.quotedTopic!, (value) {
+      return _then(_value.copyWith(quotedTopic: value) as $Val);
     });
   }
 }
@@ -1778,6 +2183,7 @@ abstract class _$$TopicPayloadImplCopyWith<$Res>
     int replyCount,
     int viewCount,
     int likeCount,
+    int repostCount,
     int pinWeight,
     int processStatus,
     String activityText,
@@ -1785,10 +2191,14 @@ abstract class _$$TopicPayloadImplCopyWith<$Res>
     bool? unseen,
     bool? liked,
     bool? bookmarked,
+    bool? reposted,
+    QuotedTopicPayload? quotedTopic,
   });
 
   @override
   $UserBriefPayloadCopyWith<$Res> get author;
+  @override
+  $QuotedTopicPayloadCopyWith<$Res>? get quotedTopic;
 }
 
 /// @nodoc
@@ -1822,6 +2232,7 @@ class __$$TopicPayloadImplCopyWithImpl<$Res>
     Object? replyCount = null,
     Object? viewCount = null,
     Object? likeCount = null,
+    Object? repostCount = null,
     Object? pinWeight = null,
     Object? processStatus = null,
     Object? activityText = null,
@@ -1829,6 +2240,8 @@ class __$$TopicPayloadImplCopyWithImpl<$Res>
     Object? unseen = freezed,
     Object? liked = freezed,
     Object? bookmarked = freezed,
+    Object? reposted = freezed,
+    Object? quotedTopic = freezed,
   }) {
     return _then(
       _$TopicPayloadImpl(
@@ -1900,6 +2313,10 @@ class __$$TopicPayloadImplCopyWithImpl<$Res>
             ? _value.likeCount
             : likeCount // ignore: cast_nullable_to_non_nullable
                   as int,
+        repostCount: null == repostCount
+            ? _value.repostCount
+            : repostCount // ignore: cast_nullable_to_non_nullable
+                  as int,
         pinWeight: null == pinWeight
             ? _value.pinWeight
             : pinWeight // ignore: cast_nullable_to_non_nullable
@@ -1928,6 +2345,14 @@ class __$$TopicPayloadImplCopyWithImpl<$Res>
             ? _value.bookmarked
             : bookmarked // ignore: cast_nullable_to_non_nullable
                   as bool?,
+        reposted: freezed == reposted
+            ? _value.reposted
+            : reposted // ignore: cast_nullable_to_non_nullable
+                  as bool?,
+        quotedTopic: freezed == quotedTopic
+            ? _value.quotedTopic
+            : quotedTopic // ignore: cast_nullable_to_non_nullable
+                  as QuotedTopicPayload?,
       ),
     );
   }
@@ -1954,6 +2379,7 @@ class _$TopicPayloadImpl implements _TopicPayload {
     required this.replyCount,
     required this.viewCount,
     this.likeCount = 0,
+    this.repostCount = 0,
     required this.pinWeight,
     required this.processStatus,
     required this.activityText,
@@ -1961,6 +2387,8 @@ class _$TopicPayloadImpl implements _TopicPayload {
     this.unseen,
     this.liked,
     this.bookmarked,
+    this.reposted,
+    this.quotedTopic,
   }) : _images = images,
        _imageMetadata = imageMetadata,
        _participants = participants,
@@ -2034,6 +2462,9 @@ class _$TopicPayloadImpl implements _TopicPayload {
   @JsonKey()
   final int likeCount;
   @override
+  @JsonKey()
+  final int repostCount;
+  @override
   final int pinWeight;
   @override
   final int processStatus;
@@ -2048,10 +2479,14 @@ class _$TopicPayloadImpl implements _TopicPayload {
   final bool? liked;
   @override
   final bool? bookmarked;
+  @override
+  final bool? reposted;
+  @override
+  final QuotedTopicPayload? quotedTopic;
 
   @override
   String toString() {
-    return 'TopicPayload(feedTrace: $feedTrace, feedPosition: $feedPosition, feedReason: $feedReason, id: $id, title: $title, description: $description, contentType: $contentType, firstImageUrl: $firstImageUrl, images: $images, imageMetadata: $imageMetadata, url: $url, author: $author, participants: $participants, categories: $categories, replyCount: $replyCount, viewCount: $viewCount, likeCount: $likeCount, pinWeight: $pinWeight, processStatus: $processStatus, activityText: $activityText, lastUpdateTime: $lastUpdateTime, unseen: $unseen, liked: $liked, bookmarked: $bookmarked)';
+    return 'TopicPayload(feedTrace: $feedTrace, feedPosition: $feedPosition, feedReason: $feedReason, id: $id, title: $title, description: $description, contentType: $contentType, firstImageUrl: $firstImageUrl, images: $images, imageMetadata: $imageMetadata, url: $url, author: $author, participants: $participants, categories: $categories, replyCount: $replyCount, viewCount: $viewCount, likeCount: $likeCount, repostCount: $repostCount, pinWeight: $pinWeight, processStatus: $processStatus, activityText: $activityText, lastUpdateTime: $lastUpdateTime, unseen: $unseen, liked: $liked, bookmarked: $bookmarked, reposted: $reposted, quotedTopic: $quotedTopic)';
   }
 
   @override
@@ -2094,6 +2529,8 @@ class _$TopicPayloadImpl implements _TopicPayload {
                 other.viewCount == viewCount) &&
             (identical(other.likeCount, likeCount) ||
                 other.likeCount == likeCount) &&
+            (identical(other.repostCount, repostCount) ||
+                other.repostCount == repostCount) &&
             (identical(other.pinWeight, pinWeight) ||
                 other.pinWeight == pinWeight) &&
             (identical(other.processStatus, processStatus) ||
@@ -2105,7 +2542,11 @@ class _$TopicPayloadImpl implements _TopicPayload {
             (identical(other.unseen, unseen) || other.unseen == unseen) &&
             (identical(other.liked, liked) || other.liked == liked) &&
             (identical(other.bookmarked, bookmarked) ||
-                other.bookmarked == bookmarked));
+                other.bookmarked == bookmarked) &&
+            (identical(other.reposted, reposted) ||
+                other.reposted == reposted) &&
+            (identical(other.quotedTopic, quotedTopic) ||
+                other.quotedTopic == quotedTopic));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2129,6 +2570,7 @@ class _$TopicPayloadImpl implements _TopicPayload {
     replyCount,
     viewCount,
     likeCount,
+    repostCount,
     pinWeight,
     processStatus,
     activityText,
@@ -2136,6 +2578,8 @@ class _$TopicPayloadImpl implements _TopicPayload {
     unseen,
     liked,
     bookmarked,
+    reposted,
+    quotedTopic,
   ]);
 
   /// Create a copy of TopicPayload
@@ -2171,6 +2615,7 @@ abstract class _TopicPayload implements TopicPayload {
     required final int replyCount,
     required final int viewCount,
     final int likeCount,
+    final int repostCount,
     required final int pinWeight,
     required final int processStatus,
     required final String activityText,
@@ -2178,6 +2623,8 @@ abstract class _TopicPayload implements TopicPayload {
     final bool? unseen,
     final bool? liked,
     final bool? bookmarked,
+    final bool? reposted,
+    final QuotedTopicPayload? quotedTopic,
   }) = _$TopicPayloadImpl;
 
   factory _TopicPayload.fromJson(Map<String, dynamic> json) =
@@ -2218,6 +2665,8 @@ abstract class _TopicPayload implements TopicPayload {
   @override
   int get likeCount;
   @override
+  int get repostCount;
+  @override
   int get pinWeight;
   @override
   int get processStatus;
@@ -2231,6 +2680,10 @@ abstract class _TopicPayload implements TopicPayload {
   bool? get liked;
   @override
   bool? get bookmarked;
+  @override
+  bool? get reposted;
+  @override
+  QuotedTopicPayload? get quotedTopic;
 
   /// Create a copy of TopicPayload
   /// with the given fields replaced by the non-null parameter values.
@@ -2266,9 +2719,12 @@ mixin _$TopicDetailPayload {
   int get maxPostNo => throw _privateConstructorUsedError;
   int get viewCount => throw _privateConstructorUsedError;
   int get likeCount => throw _privateConstructorUsedError;
+  int get repostCount => throw _privateConstructorUsedError;
   bool get isLiked => throw _privateConstructorUsedError;
   bool get isBookmarked => throw _privateConstructorUsedError;
   bool get isWatched => throw _privateConstructorUsedError;
+  bool get isReposted => throw _privateConstructorUsedError;
+  QuotedTopicPayload? get quotedTopic => throw _privateConstructorUsedError;
   String get createdAt => throw _privateConstructorUsedError;
   String get updatedAt => throw _privateConstructorUsedError;
 
@@ -2309,14 +2765,18 @@ abstract class $TopicDetailPayloadCopyWith<$Res> {
     int maxPostNo,
     int viewCount,
     int likeCount,
+    int repostCount,
     bool isLiked,
     bool isBookmarked,
     bool isWatched,
+    bool isReposted,
+    QuotedTopicPayload? quotedTopic,
     String createdAt,
     String updatedAt,
   });
 
   $UserBriefPayloadCopyWith<$Res> get author;
+  $QuotedTopicPayloadCopyWith<$Res>? get quotedTopic;
 }
 
 /// @nodoc
@@ -2353,9 +2813,12 @@ class _$TopicDetailPayloadCopyWithImpl<$Res, $Val extends TopicDetailPayload>
     Object? maxPostNo = null,
     Object? viewCount = null,
     Object? likeCount = null,
+    Object? repostCount = null,
     Object? isLiked = null,
     Object? isBookmarked = null,
     Object? isWatched = null,
+    Object? isReposted = null,
+    Object? quotedTopic = freezed,
     Object? createdAt = null,
     Object? updatedAt = null,
   }) {
@@ -2437,6 +2900,10 @@ class _$TopicDetailPayloadCopyWithImpl<$Res, $Val extends TopicDetailPayload>
                 ? _value.likeCount
                 : likeCount // ignore: cast_nullable_to_non_nullable
                       as int,
+            repostCount: null == repostCount
+                ? _value.repostCount
+                : repostCount // ignore: cast_nullable_to_non_nullable
+                      as int,
             isLiked: null == isLiked
                 ? _value.isLiked
                 : isLiked // ignore: cast_nullable_to_non_nullable
@@ -2449,6 +2916,14 @@ class _$TopicDetailPayloadCopyWithImpl<$Res, $Val extends TopicDetailPayload>
                 ? _value.isWatched
                 : isWatched // ignore: cast_nullable_to_non_nullable
                       as bool,
+            isReposted: null == isReposted
+                ? _value.isReposted
+                : isReposted // ignore: cast_nullable_to_non_nullable
+                      as bool,
+            quotedTopic: freezed == quotedTopic
+                ? _value.quotedTopic
+                : quotedTopic // ignore: cast_nullable_to_non_nullable
+                      as QuotedTopicPayload?,
             createdAt: null == createdAt
                 ? _value.createdAt
                 : createdAt // ignore: cast_nullable_to_non_nullable
@@ -2469,6 +2944,20 @@ class _$TopicDetailPayloadCopyWithImpl<$Res, $Val extends TopicDetailPayload>
   $UserBriefPayloadCopyWith<$Res> get author {
     return $UserBriefPayloadCopyWith<$Res>(_value.author, (value) {
       return _then(_value.copyWith(author: value) as $Val);
+    });
+  }
+
+  /// Create a copy of TopicDetailPayload
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $QuotedTopicPayloadCopyWith<$Res>? get quotedTopic {
+    if (_value.quotedTopic == null) {
+      return null;
+    }
+
+    return $QuotedTopicPayloadCopyWith<$Res>(_value.quotedTopic!, (value) {
+      return _then(_value.copyWith(quotedTopic: value) as $Val);
     });
   }
 }
@@ -2502,15 +2991,20 @@ abstract class _$$TopicDetailPayloadImplCopyWith<$Res>
     int maxPostNo,
     int viewCount,
     int likeCount,
+    int repostCount,
     bool isLiked,
     bool isBookmarked,
     bool isWatched,
+    bool isReposted,
+    QuotedTopicPayload? quotedTopic,
     String createdAt,
     String updatedAt,
   });
 
   @override
   $UserBriefPayloadCopyWith<$Res> get author;
+  @override
+  $QuotedTopicPayloadCopyWith<$Res>? get quotedTopic;
 }
 
 /// @nodoc
@@ -2546,9 +3040,12 @@ class __$$TopicDetailPayloadImplCopyWithImpl<$Res>
     Object? maxPostNo = null,
     Object? viewCount = null,
     Object? likeCount = null,
+    Object? repostCount = null,
     Object? isLiked = null,
     Object? isBookmarked = null,
     Object? isWatched = null,
+    Object? isReposted = null,
+    Object? quotedTopic = freezed,
     Object? createdAt = null,
     Object? updatedAt = null,
   }) {
@@ -2630,6 +3127,10 @@ class __$$TopicDetailPayloadImplCopyWithImpl<$Res>
             ? _value.likeCount
             : likeCount // ignore: cast_nullable_to_non_nullable
                   as int,
+        repostCount: null == repostCount
+            ? _value.repostCount
+            : repostCount // ignore: cast_nullable_to_non_nullable
+                  as int,
         isLiked: null == isLiked
             ? _value.isLiked
             : isLiked // ignore: cast_nullable_to_non_nullable
@@ -2642,6 +3143,14 @@ class __$$TopicDetailPayloadImplCopyWithImpl<$Res>
             ? _value.isWatched
             : isWatched // ignore: cast_nullable_to_non_nullable
                   as bool,
+        isReposted: null == isReposted
+            ? _value.isReposted
+            : isReposted // ignore: cast_nullable_to_non_nullable
+                  as bool,
+        quotedTopic: freezed == quotedTopic
+            ? _value.quotedTopic
+            : quotedTopic // ignore: cast_nullable_to_non_nullable
+                  as QuotedTopicPayload?,
         createdAt: null == createdAt
             ? _value.createdAt
             : createdAt // ignore: cast_nullable_to_non_nullable
@@ -2678,9 +3187,12 @@ class _$TopicDetailPayloadImpl implements _TopicDetailPayload {
     required this.maxPostNo,
     required this.viewCount,
     required this.likeCount,
+    this.repostCount = 0,
     required this.isLiked,
     required this.isBookmarked,
     required this.isWatched,
+    this.isReposted = false,
+    this.quotedTopic,
     required this.createdAt,
     required this.updatedAt,
   }) : _images = images,
@@ -2753,11 +3265,19 @@ class _$TopicDetailPayloadImpl implements _TopicDetailPayload {
   @override
   final int likeCount;
   @override
+  @JsonKey()
+  final int repostCount;
+  @override
   final bool isLiked;
   @override
   final bool isBookmarked;
   @override
   final bool isWatched;
+  @override
+  @JsonKey()
+  final bool isReposted;
+  @override
+  final QuotedTopicPayload? quotedTopic;
   @override
   final String createdAt;
   @override
@@ -2765,7 +3285,7 @@ class _$TopicDetailPayloadImpl implements _TopicDetailPayload {
 
   @override
   String toString() {
-    return 'TopicDetailPayload(agentRepliesDisabled: $agentRepliesDisabled, id: $id, title: $title, description: $description, contentType: $contentType, firstImageUrl: $firstImageUrl, images: $images, url: $url, topicStatus: $topicStatus, processStatus: $processStatus, authorDeleted: $authorDeleted, moderatorRemoved: $moderatorRemoved, author: $author, participants: $participants, categories: $categories, replyCount: $replyCount, maxPostNo: $maxPostNo, viewCount: $viewCount, likeCount: $likeCount, isLiked: $isLiked, isBookmarked: $isBookmarked, isWatched: $isWatched, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'TopicDetailPayload(agentRepliesDisabled: $agentRepliesDisabled, id: $id, title: $title, description: $description, contentType: $contentType, firstImageUrl: $firstImageUrl, images: $images, url: $url, topicStatus: $topicStatus, processStatus: $processStatus, authorDeleted: $authorDeleted, moderatorRemoved: $moderatorRemoved, author: $author, participants: $participants, categories: $categories, replyCount: $replyCount, maxPostNo: $maxPostNo, viewCount: $viewCount, likeCount: $likeCount, repostCount: $repostCount, isLiked: $isLiked, isBookmarked: $isBookmarked, isWatched: $isWatched, isReposted: $isReposted, quotedTopic: $quotedTopic, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -2810,11 +3330,17 @@ class _$TopicDetailPayloadImpl implements _TopicDetailPayload {
                 other.viewCount == viewCount) &&
             (identical(other.likeCount, likeCount) ||
                 other.likeCount == likeCount) &&
+            (identical(other.repostCount, repostCount) ||
+                other.repostCount == repostCount) &&
             (identical(other.isLiked, isLiked) || other.isLiked == isLiked) &&
             (identical(other.isBookmarked, isBookmarked) ||
                 other.isBookmarked == isBookmarked) &&
             (identical(other.isWatched, isWatched) ||
                 other.isWatched == isWatched) &&
+            (identical(other.isReposted, isReposted) ||
+                other.isReposted == isReposted) &&
+            (identical(other.quotedTopic, quotedTopic) ||
+                other.quotedTopic == quotedTopic) &&
             (identical(other.createdAt, createdAt) ||
                 other.createdAt == createdAt) &&
             (identical(other.updatedAt, updatedAt) ||
@@ -2844,9 +3370,12 @@ class _$TopicDetailPayloadImpl implements _TopicDetailPayload {
     maxPostNo,
     viewCount,
     likeCount,
+    repostCount,
     isLiked,
     isBookmarked,
     isWatched,
+    isReposted,
+    quotedTopic,
     createdAt,
     updatedAt,
   ]);
@@ -2889,9 +3418,12 @@ abstract class _TopicDetailPayload implements TopicDetailPayload {
     required final int maxPostNo,
     required final int viewCount,
     required final int likeCount,
+    final int repostCount,
     required final bool isLiked,
     required final bool isBookmarked,
     required final bool isWatched,
+    final bool isReposted,
+    final QuotedTopicPayload? quotedTopic,
     required final String createdAt,
     required final String updatedAt,
   }) = _$TopicDetailPayloadImpl;
@@ -2938,11 +3470,17 @@ abstract class _TopicDetailPayload implements TopicDetailPayload {
   @override
   int get likeCount;
   @override
+  int get repostCount;
+  @override
   bool get isLiked;
   @override
   bool get isBookmarked;
   @override
   bool get isWatched;
+  @override
+  bool get isReposted;
+  @override
+  QuotedTopicPayload? get quotedTopic;
   @override
   String get createdAt;
   @override

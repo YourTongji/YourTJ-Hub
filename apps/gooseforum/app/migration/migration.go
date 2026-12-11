@@ -135,6 +135,9 @@ func migrateSchema() error {
 	if err = upgradeAnonymousProfilePrivacy(db); err != nil {
 		return err
 	}
+	if err = upgradeTopicRepostQuoteSchema(db); err != nil {
+		return fmt.Errorf("dbconnect topic repost/quote schema upgrade failed: %w", err)
+	}
 	if err = db.AutoMigrate(SchemaModels()...); err != nil {
 		// 迁移失败必须上层按非零码退出，否则服务会带着残缺 schema 继续启动，
 		// 登录/注册等依赖新表的接口在运行期才会报错，故障被发现时已影响线上。
@@ -406,6 +409,41 @@ func upgradeAnonymousProfilePrivacy(db *gorm.DB) error {
 	}
 	if err := db.Exec("ALTER TABLE anonymous_personas ADD COLUMN show_content BOOLEAN NOT NULL DEFAULT TRUE").Error; err != nil {
 		return fmt.Errorf("add anonymous_personas.show_content: %w", err)
+	}
+	return nil
+}
+
+// upgradeTopicRepostQuoteSchema adds repost_count and quote_topic_id to topics
+// and reposted_at to topic_user_action via explicit ALTER TABLE before
+// AutoMigrate so existing SQLite databases never trigger a destructive table
+// rebuild. Indexes (idx_topics_quote_topic, idx_tua_user_repost) are created
+// immediately afterward by AutoMigrate on both fresh and upgraded schemas.
+func upgradeTopicRepostQuoteSchema(db *gorm.DB) error {
+	if db.Migrator().HasTable(&topics.Entity{}) {
+		if !db.Migrator().HasColumn(&topics.Entity{}, "repost_count") {
+			if err := db.Exec("ALTER TABLE topics ADD COLUMN repost_count BIGINT NOT NULL DEFAULT 0").Error; err != nil {
+				return fmt.Errorf("add topics.repost_count column: %w", err)
+			}
+			slog.Info("dbconnect topics.repost_count column added (default 0)")
+		}
+		if !db.Migrator().HasColumn(&topics.Entity{}, "quote_topic_id") {
+			if err := db.Exec("ALTER TABLE topics ADD COLUMN quote_topic_id BIGINT NOT NULL DEFAULT 0").Error; err != nil {
+				return fmt.Errorf("add topics.quote_topic_id column: %w", err)
+			}
+			slog.Info("dbconnect topics.quote_topic_id column added (default 0)")
+		}
+	}
+	if db.Migrator().HasTable(&topicUserAction.Entity{}) {
+		if !db.Migrator().HasColumn(&topicUserAction.Entity{}, "reposted_at") {
+			columnType := "TIMESTAMP"
+			if db.Dialector.Name() == "postgres" {
+				columnType = "TIMESTAMPTZ"
+			}
+			if err := db.Exec("ALTER TABLE topic_user_action ADD COLUMN reposted_at " + columnType + " NULL").Error; err != nil {
+				return fmt.Errorf("add topic_user_action.reposted_at column: %w", err)
+			}
+			slog.Info("dbconnect topic_user_action.reposted_at column added")
+		}
 	}
 	return nil
 }

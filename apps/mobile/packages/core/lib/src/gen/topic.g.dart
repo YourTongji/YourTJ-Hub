@@ -130,6 +130,36 @@ Map<String, dynamic> _$$CategoryBriefPayloadImplToJson(
   'color': instance.color,
 };
 
+_$QuotedTopicPayloadImpl _$$QuotedTopicPayloadImplFromJson(
+  Map<String, dynamic> json,
+) => _$QuotedTopicPayloadImpl(
+  id: (json['id'] as num).toInt(),
+  title: json['title'] as String?,
+  description: json['description'] as String?,
+  url: json['url'] as String?,
+  author: json['author'] == null
+      ? null
+      : UserBriefPayload.fromJson(json['author'] as Map<String, dynamic>),
+  images: (json['images'] as List<dynamic>?)?.map((e) => e as String).toList(),
+  createdAt: json['createdAt'] as String?,
+  contentType: (json['contentType'] as num?)?.toInt(),
+  unavailable: json['unavailable'] as bool? ?? false,
+);
+
+Map<String, dynamic> _$$QuotedTopicPayloadImplToJson(
+  _$QuotedTopicPayloadImpl instance,
+) => <String, dynamic>{
+  'id': instance.id,
+  'title': instance.title,
+  'description': instance.description,
+  'url': instance.url,
+  'author': instance.author,
+  'images': instance.images,
+  'createdAt': instance.createdAt,
+  'contentType': instance.contentType,
+  'unavailable': instance.unavailable,
+};
+
 _$TopicPayloadImpl _$$TopicPayloadImplFromJson(Map<String, dynamic> json) =>
     _$TopicPayloadImpl(
       feedTrace: json['feedTrace'] as String?,
@@ -160,6 +190,7 @@ _$TopicPayloadImpl _$$TopicPayloadImplFromJson(Map<String, dynamic> json) =>
       replyCount: (json['replyCount'] as num).toInt(),
       viewCount: (json['viewCount'] as num).toInt(),
       likeCount: (json['likeCount'] as num?)?.toInt() ?? 0,
+      repostCount: (json['repostCount'] as num?)?.toInt() ?? 0,
       pinWeight: (json['pinWeight'] as num).toInt(),
       processStatus: (json['processStatus'] as num).toInt(),
       activityText: json['activityText'] as String,
@@ -167,6 +198,12 @@ _$TopicPayloadImpl _$$TopicPayloadImplFromJson(Map<String, dynamic> json) =>
       unseen: json['unseen'] as bool?,
       liked: json['liked'] as bool?,
       bookmarked: json['bookmarked'] as bool?,
+      reposted: json['reposted'] as bool?,
+      quotedTopic: json['quotedTopic'] == null
+          ? null
+          : QuotedTopicPayload.fromJson(
+              json['quotedTopic'] as Map<String, dynamic>,
+            ),
     );
 
 Map<String, dynamic> _$$TopicPayloadImplToJson(_$TopicPayloadImpl instance) =>
@@ -188,6 +225,7 @@ Map<String, dynamic> _$$TopicPayloadImplToJson(_$TopicPayloadImpl instance) =>
       'replyCount': instance.replyCount,
       'viewCount': instance.viewCount,
       'likeCount': instance.likeCount,
+      'repostCount': instance.repostCount,
       'pinWeight': instance.pinWeight,
       'processStatus': instance.processStatus,
       'activityText': instance.activityText,
@@ -195,6 +233,8 @@ Map<String, dynamic> _$$TopicPayloadImplToJson(_$TopicPayloadImpl instance) =>
       'unseen': instance.unseen,
       'liked': instance.liked,
       'bookmarked': instance.bookmarked,
+      'reposted': instance.reposted,
+      'quotedTopic': instance.quotedTopic,
     };
 
 _$TopicDetailPayloadImpl _$$TopicDetailPayloadImplFromJson(
@@ -223,9 +263,16 @@ _$TopicDetailPayloadImpl _$$TopicDetailPayloadImplFromJson(
   maxPostNo: (json['maxPostNo'] as num).toInt(),
   viewCount: (json['viewCount'] as num).toInt(),
   likeCount: (json['likeCount'] as num).toInt(),
+  repostCount: (json['repostCount'] as num?)?.toInt() ?? 0,
   isLiked: json['isLiked'] as bool,
   isBookmarked: json['isBookmarked'] as bool,
   isWatched: json['isWatched'] as bool,
+  isReposted: json['isReposted'] as bool? ?? false,
+  quotedTopic: json['quotedTopic'] == null
+      ? null
+      : QuotedTopicPayload.fromJson(
+          json['quotedTopic'] as Map<String, dynamic>,
+        ),
   createdAt: json['createdAt'] as String,
   updatedAt: json['updatedAt'] as String,
 );
@@ -252,9 +299,12 @@ Map<String, dynamic> _$$TopicDetailPayloadImplToJson(
   'maxPostNo': instance.maxPostNo,
   'viewCount': instance.viewCount,
   'likeCount': instance.likeCount,
+  'repostCount': instance.repostCount,
   'isLiked': instance.isLiked,
   'isBookmarked': instance.isBookmarked,
   'isWatched': instance.isWatched,
+  'isReposted': instance.isReposted,
+  'quotedTopic': instance.quotedTopic,
   'createdAt': instance.createdAt,
   'updatedAt': instance.updatedAt,
 };

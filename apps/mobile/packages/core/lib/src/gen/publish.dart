@@ -30,6 +30,7 @@ abstract class PublishTopicPayload with _$PublishTopicPayload {
     @Default(<int>[]) List<int> categoryIds,
     required int topicStatus,
     @Default(3) int contentType,
+    int? quoteTopicId,
   }) = _PublishTopicPayload;
 
   factory PublishTopicPayload.fromJson(Map<String, dynamic> json) =>
@@ -43,6 +44,7 @@ abstract class PublishPageProps with _$PublishPageProps {
     required bool isEditing,
     required List<PublishCategoryPayload> categories,
     required PublishTopicPayload topic,
+    QuotedTopicPayload? quotedTopic,
   }) = _PublishPageProps;
 
   factory PublishPageProps.fromJson(Map<String, dynamic> json) =>

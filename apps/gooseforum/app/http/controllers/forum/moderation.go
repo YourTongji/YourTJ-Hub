@@ -233,7 +233,7 @@ func applyTopicModerationStatus(ctx context.Context, actorID uint64, topic topic
 
 func applyTopicModerationStatusTx(tx *gorm.DB, topic topics.Entity, nextStatus int8) (bool, error) {
 	var current topics.Entity
-	if err := tx.Select("process_status").First(&current, topic.Id).Error; err != nil {
+	if err := tx.Select("status", "process_status", "visibility_status", "quote_topic_id").First(&current, topic.Id).Error; err != nil {
 		return false, err
 	}
 	if current.ProcessStatus == nextStatus {
@@ -241,6 +241,17 @@ func applyTopicModerationStatusTx(tx *gorm.DB, topic topics.Entity, nextStatus i
 	}
 	if err := topics.UpdateProcessStatusTx(tx, topic.Id, nextStatus); err != nil {
 		return false, err
+	}
+	if current.QuoteTopicId > 0 && current.Status == 1 && current.VisibilityStatus == topics.VisibilityActive {
+		if current.ProcessStatus == topics.ProcessStatusNormal && nextStatus != topics.ProcessStatusNormal {
+			if err := topics.DecrementRepostTx(tx, current.QuoteTopicId); err != nil {
+				return false, err
+			}
+		} else if current.ProcessStatus != topics.ProcessStatusNormal && nextStatus == topics.ProcessStatusNormal {
+			if err := topics.IncrementRepostTx(tx, current.QuoteTopicId); err != nil {
+				return false, err
+			}
+		}
 	}
 	if err := searchservice.EnqueueTopicSearchTask(tx, topic.Id); err != nil {
 		return false, err
@@ -255,6 +266,11 @@ func afterTopicModerationStatusChanged(actorID uint64, topic topics.Entity, next
 		fileusageservice.PromotePendingTopicFiles(topic.Id, topic.FirstPostId)
 	}
 	hotdataserve.InvalidateTopicListCacheForCategories(topic.CategoryIds...)
+	if topic.QuoteTopicId > 0 {
+		if quoted := topics.Get(topic.QuoteTopicId); quoted.Id > 0 {
+			hotdataserve.InvalidateTopicListCacheForCategories(quoted.CategoryIds...)
+		}
+	}
 	// 审核封禁/解封不发布事件，同步清理 LLMS 投影缓存，避免封禁内容在 10s 窗口内继续导出。
 	llmsservice.ClearCache()
 	moderationservice.TopicStatusChanged(actorID, topic.Id, topic.Title, nextStatus == 1)

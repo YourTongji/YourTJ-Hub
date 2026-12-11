@@ -4709,4 +4709,56 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get settingsPasskeyBiometricHint =>
       '系统弹出验证提示时，请使用触控 ID（含侧边按钮）、面容 ID 或设备密码完成确认。';
+
+  @override
+  String get topicRepost => '转发';
+
+  @override
+  String get topicUndoRepost => '取消转发';
+
+  @override
+  String get topicQuote => '引用';
+
+  @override
+  String get topicReposted => '已转发';
+
+  @override
+  String get topicRepostedByYou => '你已转发';
+
+  @override
+  String topicRepostedBy(String name) {
+    return '$name 转发了';
+  }
+
+  @override
+  String get topicQuoteUnavailable => '该帖子已不可用';
+
+  @override
+  String get topicQuoteRemove => '移除引用';
+
+  @override
+  String get profileReposts => '转发';
+
+  @override
+  String get profileEmptyReposts => '还没有转发';
+
+  @override
+  String notificationRepost(String actor) {
+    return '$actor 转发了你的帖子';
+  }
+
+  @override
+  String notificationRepostTopic(String actor, String topic) {
+    return '$actor 转发了《$topic》';
+  }
+
+  @override
+  String notificationQuote(String actor) {
+    return '$actor 引用了你的帖子';
+  }
+
+  @override
+  String notificationQuoteTopic(String actor, String topic) {
+    return '$actor 引用了《$topic》';
+  }
 }

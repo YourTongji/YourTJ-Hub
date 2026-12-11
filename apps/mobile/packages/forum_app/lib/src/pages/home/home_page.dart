@@ -59,12 +59,14 @@ class HomePage extends ConsumerStatefulWidget {
   ConsumerState<HomePage> createState() => _HomePageState();
 }
 
-/// Per-action overrides keep a failed like independent of a concurrent bookmark.
+enum _TopicInteractionKind { like, bookmark, repost }
+
+/// Per-action overrides keep a failed like independent of concurrent bookmark/repost.
 typedef _InteractionOverride = ({
   int revision,
   int epoch,
   bool value,
-  int? likeCount,
+  int? count,
 });
 
 /// Each visited sort owns its request generation, pagination and reading
@@ -124,7 +126,6 @@ class _HomePageState extends ConsumerState<HomePage>
   int? _selectedTopicId;
   final Map<int, GlobalKey> _embeddedTopicKeys = <int, GlobalKey>{};
   bool _pinnedExpanded = false;
-  final _pendingInteractions = <(int, bool)>{};
 
   GlobalKey _topicKeyFor(int topicId) {
     _embeddedTopicKeys.removeWhere((id, _) => id != topicId);
@@ -135,7 +136,9 @@ class _HomePageState extends ConsumerState<HomePage>
     if (_selectedTopicId == topic.id) return;
     setState(() => _selectedTopicId = topic.id);
   }
-  final _interactionOverrides = <(int, bool), _InteractionOverride>{};
+  final _pendingInteractions = <(int, _TopicInteractionKind)>{};
+  final _interactionOverrides =
+      <(int, _TopicInteractionKind), _InteractionOverride>{};
   final _returnedTopicOverrides =
       <int, ({int revision, int epoch, TopicReturnState state})>{};
 
@@ -161,13 +164,15 @@ class _HomePageState extends ConsumerState<HomePage>
         unseen: state.unseen,
         liked: state.liked,
         bookmarked: state.bookmarked,
+        reposted: state.reposted ?? result.reposted,
         likeCount: state.likeCount,
+        repostCount: state.repostCount,
         replyCount: state.replyCount,
         viewCount: state.viewCount,
       );
     }
-    for (final bookmark in [false, true]) {
-      final key = (topic.id, bookmark);
+    for (final kind in _TopicInteractionKind.values) {
+      final key = (topic.id, kind);
       final update = _interactionOverrides[key];
       if (update == null) continue;
       if (update.epoch != ref.read(offlineCacheEpochProvider)) {
@@ -179,9 +184,19 @@ class _HomePageState extends ConsumerState<HomePage>
           update.revision <= math.max(readRevision, returnRevision)) {
         continue;
       }
-      result = bookmark
-          ? result.copyWith(bookmarked: update.value)
-          : result.copyWith(liked: update.value, likeCount: update.likeCount!);
+      result = switch (kind) {
+        _TopicInteractionKind.bookmark => result.copyWith(
+          bookmarked: update.value,
+        ),
+        _TopicInteractionKind.like => result.copyWith(
+          liked: update.value,
+          likeCount: update.count!,
+        ),
+        _TopicInteractionKind.repost => result.copyWith(
+          reposted: update.value,
+          repostCount: update.count!,
+        ),
+      };
     }
     return result;
   }
@@ -706,10 +721,10 @@ class _HomePageState extends ConsumerState<HomePage>
   Future<bool> _toggleTopicInteraction(
     TopicPayload topic,
     bool target, {
-    bool bookmark = false,
+    _TopicInteractionKind kind = _TopicInteractionKind.like,
   }) async {
     if (!mounted || _activeFeed.cached || _activeFeed.cleared) return false;
-    final key = (topic.id, bookmark);
+    final key = (topic.id, kind);
     if (!_pendingInteractions.add(key)) return false;
     final epoch = ref.read(offlineCacheEpochProvider);
     final clearEpoch =
@@ -717,44 +732,77 @@ class _HomePageState extends ConsumerState<HomePage>
     final topics = _activeFeed.topics;
     final index = topics.indexWhere((t) => t.id == topic.id);
     final current = index >= 0 ? topics[index] : topic;
-    // 乐观更新先于请求落盘：图标与点赞计数立即切换并记录 override（并发刷新
+    // 乐观更新先于请求落盘：图标与计数立即切换并记录 override（并发刷新
     // 据此折叠）；失败按字段回滚，过期会话丢弃结果，避免跨会话污染。
     final snapshot = (
       liked: current.liked,
       bookmarked: current.bookmarked,
+      reposted: current.reposted,
       likeCount: current.likeCount,
+      repostCount: current.repostCount,
       override: _interactionOverrides[key],
     );
+    final int? optimisticCount = switch (kind) {
+      _TopicInteractionKind.bookmark => null,
+      _TopicInteractionKind.like => math.max(
+        0,
+        snapshot.likeCount + (target ? 1 : -1),
+      ),
+      _TopicInteractionKind.repost => math.max(
+        0,
+        snapshot.repostCount + (target ? 1 : -1),
+      ),
+    };
     final optimistic = (
       revision: ++_interactionRevision,
       epoch: epoch,
       value: target,
-      likeCount: bookmark
-          ? null
-          : math.max(0, snapshot.likeCount + (target ? 1 : -1)),
+      count: optimisticCount,
     );
     setState(() {
       _interactionOverrides[key] = optimistic;
       _updateLoadedTopic(
         topic.id,
-        (loaded) => bookmark
-            ? loaded.copyWith(bookmarked: target)
-            : loaded.copyWith(liked: target, likeCount: optimistic.likeCount!),
+        (loaded) => switch (kind) {
+          _TopicInteractionKind.bookmark => loaded.copyWith(bookmarked: target),
+          _TopicInteractionKind.like => loaded.copyWith(
+            liked: target,
+            likeCount: optimisticCount!,
+          ),
+          _TopicInteractionKind.repost => loaded.copyWith(
+            reposted: target,
+            repostCount: optimisticCount!,
+          ),
+        },
       );
     });
     try {
       final repository = ref.read(topicRepositoryProvider);
-      final success = bookmark
-          ? await repository.bookmarkTopic(
-              topicId: topic.id,
-              action: target ? 1 : 2,
-              feedTopic: topic,
-            )
-          : await repository.likeTopic(
+      bool success = true;
+      bool appliedValue = optimistic.value;
+      int? appliedCount = optimistic.count;
+      switch (kind) {
+        case _TopicInteractionKind.bookmark:
+          success = await repository.bookmarkTopic(
               topicId: topic.id,
               action: target ? 1 : 2,
               feedTopic: topic,
             );
+        case _TopicInteractionKind.like:
+          success = await repository.likeTopic(
+            topicId: topic.id,
+            action: target ? 1 : 2,
+            feedTopic: topic,
+          );
+        case _TopicInteractionKind.repost:
+          final applied = await repository.repostTopic(
+            topicId: topic.id,
+            action: target ? 1 : 2,
+            feedTopic: topic,
+          );
+          appliedValue = applied.reposted;
+          appliedCount = applied.repostCount;
+      }
       if (!mounted ||
           clearEpoch !=
               (ref.read(cacheClearEpochProvider)[CacheCategory.forum] ?? 0) ||
@@ -762,7 +810,7 @@ class _HomePageState extends ConsumerState<HomePage>
         return false;
       }
       if (!success) {
-        _rollbackInteraction(topic.id, bookmark, snapshot);
+        _rollbackInteraction(topic.id, kind, snapshot);
         showGfToast(
           context,
           AppLocalizations.of(context).commonLoadFailed,
@@ -775,16 +823,27 @@ class _HomePageState extends ConsumerState<HomePage>
       _interactionOverrides[key] = (
         revision: ++_interactionRevision,
         epoch: epoch,
-        value: optimistic.value,
-        likeCount: optimistic.likeCount,
+        value: appliedValue,
+        count: appliedCount,
       );
+      if (kind == _TopicInteractionKind.repost) {
+        setState(() {
+          _updateLoadedTopic(
+            topic.id,
+            (loaded) => loaded.copyWith(
+              reposted: appliedValue,
+              repostCount: appliedCount!,
+            ),
+          );
+        });
+      }
       return true;
     } catch (error) {
       if (mounted &&
           clearEpoch ==
               (ref.read(cacheClearEpochProvider)[CacheCategory.forum] ?? 0) &&
           epoch == ref.read(offlineCacheEpochProvider)) {
-        _rollbackInteraction(topic.id, bookmark, snapshot);
+        _rollbackInteraction(topic.id, kind, snapshot);
         showGfToast(
           context,
           resolveErrorMessage(AppLocalizations.of(context), error),
@@ -804,18 +863,20 @@ class _HomePageState extends ConsumerState<HomePage>
 
   void _rollbackInteraction(
     int topicId,
-    bool bookmark,
+    _TopicInteractionKind kind,
     ({
       bool? liked,
       bool? bookmarked,
+      bool? reposted,
       int likeCount,
+      int repostCount,
       _InteractionOverride? override,
     })
     snapshot,
   ) {
     if (!mounted) return;
     setState(() {
-      final key = (topicId, bookmark);
+      final key = (topicId, kind);
       if (snapshot.override == null) {
         _interactionOverrides.remove(key);
       } else {
@@ -823,12 +884,19 @@ class _HomePageState extends ConsumerState<HomePage>
       }
       _updateLoadedTopic(
         topicId,
-        (topic) => bookmark
-            ? topic.copyWith(bookmarked: snapshot.bookmarked)
-            : topic.copyWith(
+        (topic) => switch (kind) {
+          _TopicInteractionKind.bookmark => topic.copyWith(
+            bookmarked: snapshot.bookmarked,
+          ),
+          _TopicInteractionKind.like => topic.copyWith(
                 liked: snapshot.liked,
                 likeCount: snapshot.likeCount,
               ),
+          _TopicInteractionKind.repost => topic.copyWith(
+            reposted: snapshot.reposted,
+            repostCount: snapshot.repostCount,
+          ),
+        },
       );
     });
   }
@@ -1302,11 +1370,21 @@ class _HomePageState extends ConsumerState<HomePage>
             selectedTopicId: splitActive ? _selectedTopicId : null,
             onSelectTopic: splitActive ? _selectSplitTopic : null,
             onFirstMediaFrame: recordFirstHomeMediaFrame,
+          onRepostTopic: feed.cached
+              ? null
+              : (topic, target) => _toggleTopicInteraction(
+                  topic,
+                  target,
+                  kind: _TopicInteractionKind.repost,
+                ),
             onLikeTopic: feed.cached ? null : _toggleTopicInteraction,
             onBookmarkTopic: feed.cached
                 ? null
-                : (topic, target) =>
-                      _toggleTopicInteraction(topic, target, bookmark: true),
+              : (topic, target) => _toggleTopicInteraction(
+                  topic,
+                  target,
+                  kind: _TopicInteractionKind.bookmark,
+                ),
             onReturnFromTopic: () => _refreshAfterReturn(feed),
             hasMore: !feed.cached && props.pagination.hasNext,
             onLoadMore: () => _loadMore(feed),

@@ -280,6 +280,10 @@ function notificationTemplateText(item: NotificationPayload) {
       return t('notifications.templates.comment')
     case 'notifications.templates.mention':
       return t('notifications.templates.mention')
+    case 'notifications.templates.repost':
+      return t('notifications.templates.repost')
+    case 'notifications.templates.quote':
+      return t('notifications.templates.quote')
     case 'notifications.templates.postReply':
       return t('notifications.templates.postReply')
     case 'notifications.templates.topicPost':
@@ -315,6 +319,7 @@ function notificationTone(item: NotificationPayload) {
   if (item.eventType === 'review_approved') return item.isRead ? 'text-base-content/55' : 'text-success'
   if (item.eventType === 'review_rejected') return item.isRead ? 'text-base-content/55' : 'text-error'
   if (item.eventType === 'follow') return item.isRead ? 'text-base-content/55' : 'text-success'
+  if (item.eventType === 'repost') return item.isRead ? 'text-base-content/55' : 'text-success'
   if (item.eventType === 'badge') return item.isRead ? 'text-base-content/55' : 'text-warning'
   if (item.eventType === 'system') return item.isRead ? 'text-base-content/55' : 'text-warning'
   return item.isRead ? 'text-base-content/55' : 'text-primary'

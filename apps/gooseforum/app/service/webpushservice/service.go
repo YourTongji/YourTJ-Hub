@@ -446,7 +446,8 @@ func buildPushContent(notification eventNotification.Entity, lang string) *pushC
 		}
 	case eventNotification.EventTypeComment, eventNotification.EventTypePostReply,
 		eventNotification.EventTypeTopicPost, eventNotification.EventTypeMention,
-		eventNotification.EventTypeLike, eventNotification.EventTypeReviewApproved:
+		eventNotification.EventTypeLike, eventNotification.EventTypeRepost,
+		eventNotification.EventTypeQuote, eventNotification.EventTypeReviewApproved:
 		url = topicURL(payload)
 		title = truncateTitle(topicTitle(payload))
 	case eventNotification.EventTypeReviewPending:
@@ -472,7 +473,7 @@ func buildPushContent(notification eventNotification.Entity, lang string) *pushC
 
 	// Public actors are resolved through persona-aware payload fields.
 	switch eventType {
-	case eventNotification.EventTypeComment, eventNotification.EventTypePostReply, eventNotification.EventTypeMention, eventNotification.EventTypeLike, eventNotification.EventTypeFollow, eventNotification.EventTypeTopicPost:
+	case eventNotification.EventTypeComment, eventNotification.EventTypePostReply, eventNotification.EventTypeMention, eventNotification.EventTypeLike, eventNotification.EventTypeRepost, eventNotification.EventTypeQuote, eventNotification.EventTypeFollow, eventNotification.EventTypeTopicPost:
 		name := actorName(payload)
 		if name == "" {
 			name = map[string]string{"zh": "一位用户", "en": "A user", "ja": "ユーザー", "de": "Ein Nutzer"}[lang]

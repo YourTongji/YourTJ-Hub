@@ -760,6 +760,11 @@ WriteTopicRequest:
       items:
         type: string
       description: 图集图片 URL 列表，须为当前用户已上传的 /file/img/ 文件（服务端校验归属）；数量上限与单条长度上限同服务端。
+    quoteTopicId:
+      type: integer
+      format: uint64
+      minimum: 0
+      description: Optional quoted forum topic ID on creation (immutable after creation; 0 or omitted means non-quote).
   additionalProperties: false
 
 WriteTopicSuccess:
@@ -1224,6 +1229,34 @@ TopicCategoryPayload:
       type: string
   additionalProperties: false
 
+QuotedTopicPayload:
+  type: object
+  required: [id]
+  properties:
+    id:
+      type: integer
+      format: uint64
+    title:
+      type: string
+    description:
+      type: string
+    url:
+      type: string
+    author:
+      $ref: '#/TopicAuthorPayload'
+    images:
+      type: array
+      items:
+        type: string
+    createdAt:
+      type: string
+    contentType:
+      type: integer
+    unavailable:
+      type: boolean
+      description: True when the quoted topic is deleted, hidden, or otherwise no longer publicly readable (all content and author fields are omitted).
+  additionalProperties: false
+
 TopicPayload:
   type: object
   required: [id, title, description, url, pinWeight, processStatus, author, participants, categories, replyCount, viewCount, likeCount, activityText, lastUpdateTime]
@@ -1278,6 +1311,10 @@ TopicPayload:
       type: integer
       format: uint64
       description: Denormalized topic-level like counter (mirrors TopicDetailPayload.likeCount).
+    repostCount:
+      type: integer
+      format: uint64
+      description: Combined direct repost + public quote counter.
     activityText:
       type: string
     lastUpdateTime:
@@ -1288,9 +1325,28 @@ TopicPayload:
     bookmarked:
       type: boolean
       description: Authenticated viewer's bookmark state; absent when unavailable.
+    reposted:
+      type: boolean
+      description: Authenticated viewer's repost state; absent when unavailable.
+    quotedTopic:
+      $ref: '#/QuotedTopicPayload'
     unseen:
       type: boolean
       description: Present only for authenticated viewers with unseen tracking.
+  additionalProperties: false
+
+UserRepostPayload:
+  type: object
+  required: [id, topic, repostedAt]
+  properties:
+    id:
+      type: integer
+      format: uint64
+    topic:
+      $ref: '#/TopicPayload'
+    repostedAt:
+      type: string
+      format: date-time
   additionalProperties: false
 
 ImageMetadata:
@@ -2838,8 +2894,36 @@ TopicInteractionRequest:
     action:
       type: integer
       enum: [1, 2]
-      description: 1 sets the interaction (like/bookmark/watch), 2 clears it. Values outside 1-2 fail with `common.request.invalidParams` (HTTP 200).
+      description: 1 sets the interaction (like/bookmark/watch/repost), 2 clears it. Values outside 1-2 fail with `common.request.invalidParams` (HTTP 200).
   additionalProperties: false
+
+RepostTopicResult:
+  type: object
+  required: [reposted, repostCount]
+  properties:
+    reposted:
+      type: boolean
+      description: Viewer's repost state after applying the action.
+    repostCount:
+      type: integer
+      format: uint64
+      minimum: 0
+      description: Authoritative combined repost + public quote count on the topic.
+  additionalProperties: false
+
+RepostTopicSuccess:
+  allOf:
+    - $ref: '#/ApiSuccess'
+    - type: object
+      required: [result]
+      properties:
+        result:
+          $ref: '#/RepostTopicResult'
+
+RepostTopicResponse:
+  oneOf:
+    - $ref: '#/RepostTopicSuccess'
+    - $ref: '#/ApiFailure'
 
 PostInteractionRequest:
   type: object

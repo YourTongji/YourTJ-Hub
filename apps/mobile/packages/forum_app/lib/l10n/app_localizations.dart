@@ -8851,6 +8851,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'When prompted by the system, confirm with Touch ID (including the side button), Face ID, or your device passcode.'**
   String get settingsPasskeyBiometricHint;
+
+  /// No description provided for @topicRepost.
+  ///
+  /// In en, this message translates to:
+  /// **'Repost'**
+  String get topicRepost;
+
+  /// No description provided for @topicUndoRepost.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo repost'**
+  String get topicUndoRepost;
+
+  /// No description provided for @topicQuote.
+  ///
+  /// In en, this message translates to:
+  /// **'Quote'**
+  String get topicQuote;
+
+  /// No description provided for @topicReposted.
+  ///
+  /// In en, this message translates to:
+  /// **'Reposted'**
+  String get topicReposted;
+
+  /// No description provided for @topicRepostedByYou.
+  ///
+  /// In en, this message translates to:
+  /// **'You reposted'**
+  String get topicRepostedByYou;
+
+  /// No description provided for @topicRepostedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} reposted'**
+  String topicRepostedBy(String name);
+
+  /// No description provided for @topicQuoteUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This post is unavailable'**
+  String get topicQuoteUnavailable;
+
+  /// No description provided for @topicQuoteRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove quote'**
+  String get topicQuoteRemove;
+
+  /// No description provided for @profileReposts.
+  ///
+  /// In en, this message translates to:
+  /// **'Reposts'**
+  String get profileReposts;
+
+  /// No description provided for @profileEmptyReposts.
+  ///
+  /// In en, this message translates to:
+  /// **'No reposts yet'**
+  String get profileEmptyReposts;
+
+  /// No description provided for @notificationRepost.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} reposted your post'**
+  String notificationRepost(String actor);
+
+  /// No description provided for @notificationRepostTopic.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} reposted “{topic}”'**
+  String notificationRepostTopic(String actor, String topic);
+
+  /// No description provided for @notificationQuote.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} quoted your post'**
+  String notificationQuote(String actor);
+
+  /// No description provided for @notificationQuoteTopic.
+  ///
+  /// In en, this message translates to:
+  /// **'{actor} quoted “{topic}”'**
+  String notificationQuoteTopic(String actor, String topic);
 }
 
 class _AppLocalizationsDelegate

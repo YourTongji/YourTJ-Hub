@@ -287,6 +287,64 @@ func SendLikeNotification(userId uint64, topicId uint64, topicTitle string, post
 	return err
 }
 
+// SendRepostNotification sends a topic repost notification to the topic author.
+func SendRepostNotification(userId uint64, topicId uint64, topicTitle string, reposterId uint64) error {
+	payload := eventNotification.NotificationPayload{
+		TemplateKey: eventNotification.TemplateRepost,
+		ActorId:     reposterId,
+		TopicId:     topicId,
+		TopicTitle:  topicTitle,
+	}
+
+	notification := &eventNotification.Entity{
+		UserId:    userId,
+		EventType: eventNotification.EventTypeRepost,
+		TopicID:   topicId,
+		Payload:   payload,
+	}
+
+	created, err := persistInteractions(db.Connect(), []*eventNotification.Entity{notification})
+	if err == nil && len(created) > 0 {
+		notificationCommitted(userId)
+		webpushservice.EnqueueNotification(userId, notification.Id)
+		nativepushservice.EnqueueNotification(userId, notification.Id)
+	}
+	return err
+}
+
+// SendQuoteNotification sends a topic quote notification to the quoted topic author.
+// Passing quotePostId lets redactAnonymousActors project persona actors safely
+// without leaking real user identity when the quoting topic is anonymous.
+func SendQuoteNotification(userId uint64, quoteTopicId uint64, quotePostId uint64, quoteTitle string, preview string, quoterId uint64) error {
+	payload := eventNotification.NotificationPayload{
+		Content:     preview,
+		TemplateKey: eventNotification.TemplateQuote,
+		TemplateParams: eventNotification.NotificationTemplateParams{
+			Preview: preview,
+		},
+		ActorId:    quoterId,
+		TopicId:    quoteTopicId,
+		TopicTitle: quoteTitle,
+		PostId:     quotePostId,
+		PostNo:     1,
+	}
+
+	notification := &eventNotification.Entity{
+		UserId:    userId,
+		EventType: eventNotification.EventTypeQuote,
+		TopicID:   quoteTopicId,
+		Payload:   payload,
+	}
+
+	created, err := persistInteractions(db.Connect(), []*eventNotification.Entity{notification})
+	if err == nil && len(created) > 0 {
+		notificationCommitted(userId)
+		webpushservice.EnqueueNotification(userId, notification.Id)
+		nativepushservice.EnqueueNotification(userId, notification.Id)
+	}
+	return err
+}
+
 // SendFollowNotification 发送关注通知
 func SendFollowNotification(userId uint64, followerId uint64, followerName string) error {
 	payload := eventNotification.NotificationPayload{
@@ -368,9 +426,19 @@ func persistInteractions(conn *gorm.DB, notifications []*eventNotification.Entit
 			}
 		}
 		for _, n := range notifications {
-			if n != nil && allowed[n.Payload.ActorId][n.UserId] {
-				committed = append(committed, n)
+			if n == nil || !allowed[n.Payload.ActorId][n.UserId] {
+				continue
 			}
+			if n.EventType == eventNotification.EventTypeRepost {
+				exists, err := eventNotification.HasRepostByActorTx(tx, n.UserId, n.TopicID, n.Payload.ActorId)
+				if err != nil {
+					return err
+				}
+				if exists {
+					continue
+				}
+			}
+			committed = append(committed, n)
 		}
 		if err := redactAnonymousActors(tx, committed); err != nil {
 			return err

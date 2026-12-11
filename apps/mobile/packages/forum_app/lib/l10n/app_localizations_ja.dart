@@ -4771,4 +4771,56 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get settingsPasskeyBiometricHint =>
       'システム確認が表示されたら、Touch ID（サイドボタン含む）、Face ID、またはデバイスのパスコードで認証してください。';
+
+  @override
+  String get topicRepost => 'リポスト';
+
+  @override
+  String get topicUndoRepost => 'リポストを取り消す';
+
+  @override
+  String get topicQuote => '引用';
+
+  @override
+  String get topicReposted => 'リポスト済み';
+
+  @override
+  String get topicRepostedByYou => 'リポスト済み';
+
+  @override
+  String topicRepostedBy(String name) {
+    return '$name さんがリポストしました';
+  }
+
+  @override
+  String get topicQuoteUnavailable => 'この投稿は表示できません';
+
+  @override
+  String get topicQuoteRemove => '引用を削除';
+
+  @override
+  String get profileReposts => 'リポスト';
+
+  @override
+  String get profileEmptyReposts => 'リポストはまだありません';
+
+  @override
+  String notificationRepost(String actor) {
+    return '$actor があなたの投稿をリポストしました';
+  }
+
+  @override
+  String notificationRepostTopic(String actor, String topic) {
+    return '$actor が「$topic」をリポストしました';
+  }
+
+  @override
+  String notificationQuote(String actor) {
+    return '$actor があなたの投稿を引用しました';
+  }
+
+  @override
+  String notificationQuoteTopic(String actor, String topic) {
+    return '$actor が「$topic」を引用しました';
+  }
 }

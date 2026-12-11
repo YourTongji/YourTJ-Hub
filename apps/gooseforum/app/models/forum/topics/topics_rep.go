@@ -636,6 +636,22 @@ func DecrementLike(entity Entity) int64 {
 	return builder().Exec("UPDATE topics SET like_count = like_count - 1 WHERE id = ?", entity.Id).RowsAffected
 }
 
+// IncrementRepostTx increments repost_count inside a caller-owned transaction.
+func IncrementRepostTx(tx *gorm.DB, id uint64) error {
+	if id == 0 {
+		return nil
+	}
+	return tx.Exec("UPDATE topics SET repost_count = repost_count + 1 WHERE id = ?", id).Error
+}
+
+// DecrementRepostTx decrements repost_count without underflow inside a caller-owned transaction.
+func DecrementRepostTx(tx *gorm.DB, id uint64) error {
+	if id == 0 {
+		return nil
+	}
+	return tx.Exec("UPDATE topics SET repost_count = CASE WHEN repost_count > 0 THEN repost_count - 1 ELSE 0 END WHERE id = ?", id).Error
+}
+
 func IncrementViews(counts map[uint64]uint64) error {
 	for topicID, count := range counts {
 		if topicID == 0 || count == 0 {
@@ -817,9 +833,9 @@ func markDeletedTransition(id uint64, visibility string, deletedBy uint64, reaso
 	return nil
 }
 
-// Restore 恢复主题：清除软删标记并回到正常生命周期。
-func Restore(id uint64) error {
-	result := builder().Unscoped().Where(queryopt.Eq("id", id)).
+// RestoreTx clears a recoverable topic's deletion state inside the caller's transaction.
+func RestoreTx(tx *gorm.DB, id uint64) error {
+	result := tx.Model(&Entity{}).Unscoped().Where(queryopt.Eq("id", id)).
 		Where(queryopt.Eq("retention_status", RetentionRecoverable)).
 		Where(queryopt.In("visibility_status", []string{VisibilityUserDeleted, VisibilityModeratorRemoved})).
 		Updates(map[string]any{

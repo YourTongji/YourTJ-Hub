@@ -4,9 +4,11 @@ import { Ban, Bell, Bookmark, CornerDownLeft, Flag, Heart, History, MoreHorizont
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import type { PostPayload } from '@gooseforum/client'
 import type { PostStreamTopicActions } from './PostStream.vue'
+import RepostMenuPopover from './RepostMenuPopover.vue'
 import { useI18n } from 'vue-i18n'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
+  topicId?: number
   authenticated: boolean
   canPost: boolean
   isQuestionTopic: boolean
@@ -17,6 +19,9 @@ const props = defineProps<{
   replyTarget: PostPayload | null
   isLiked: boolean
   actingLike: boolean
+  isReposted?: boolean
+  repostCount?: number
+  actingRepost?: boolean
   isBookmarked: boolean
   actingBookmark: boolean
   isWatched: boolean
@@ -24,10 +29,16 @@ const props = defineProps<{
   actingModeration: boolean
   actionMessage: string
   actionMessageSuccess: boolean
-}>()
+}>(), {
+  topicId: 0,
+  isReposted: false,
+  repostCount: 0,
+  actingRepost: false,
+})
 
 const emit = defineEmits<{
   reply: []
+  repost: []
   like: []
   bookmark: []
   watch: []
@@ -73,6 +84,18 @@ const hasMenuItems = computed(() =>
           <CornerDownLeft class="h-4 w-4 shrink-0" />
           <span>{{ isQuestionTopic ? t('topic.writeAnswer') : t('topic.reply') }}</span>
         </button>
+
+        <!-- 转发/引用按钮 -->
+        <RepostMenuPopover
+          v-if="topicId > 0"
+          :topic-id="topicId"
+          :reposted="authenticated ? isReposted : undefined"
+          :repost-count="repostCount"
+          :acting="actingRepost"
+          :disabled="topicRemoved"
+          variant="bar"
+          @repost="emit('repost')"
+        />
 
         <!-- 点赞按钮 -->
         <button
@@ -185,6 +208,18 @@ const hasMenuItems = computed(() =>
     <div data-test="mobile-topic-actions" class="flex sm:hidden items-center justify-between gap-1">
       <!-- 移动端主题互动；回复由悬浮入口提供 -->
       <div class="flex items-center gap-1.5">
+        <!-- 转发/引用按钮 -->
+        <RepostMenuPopover
+          v-if="topicId > 0"
+          :topic-id="topicId"
+          :reposted="authenticated ? isReposted : undefined"
+          :repost-count="repostCount"
+          :acting="actingRepost"
+          :disabled="topicRemoved"
+          variant="bar-mobile"
+          @repost="emit('repost')"
+        />
+
         <!-- 点赞按钮 -->
         <button
           type="button"

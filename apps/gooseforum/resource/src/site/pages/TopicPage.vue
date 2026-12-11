@@ -7,7 +7,7 @@ import PersonaTag from '@/site/components/PersonaTag.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { userDisplayName } from '@/runtime/private-notes'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { BookOpen, Clock, Eye, FileText, Heart, HelpCircle, MessageSquare, Sparkles } from '@lucide/vue'
+import { BookOpen, Clock, Eye, FileText, Heart, HelpCircle, MessageSquare, Repeat2, Sparkles } from '@lucide/vue'
 import { formatDateTime, formatNumber } from '@/runtime/format'
 import { useShellState } from '@/runtime/shell-state'
 import { showUserCard } from '@/runtime/user-card-events'
@@ -51,6 +51,8 @@ const { t } = useI18n()
 const shellState = useShellState()
 const likeCount = ref(view.value.topic.likeCount)
 const isLiked = ref(view.value.topic.isLiked)
+const repostCount = ref(view.value.topic.repostCount ?? 0)
+const isReposted = ref(view.value.topic.isReposted ?? false)
 const isBookmarked = ref(view.value.topic.isBookmarked)
 
 const topicHeaderEl = ref<HTMLElement | null>(null)
@@ -170,6 +172,8 @@ watch(
   () => {
     likeCount.value = view.value.topic.likeCount
     isLiked.value = view.value.topic.isLiked
+    repostCount.value = view.value.topic.repostCount ?? 0
+    isReposted.value = view.value.topic.isReposted ?? false
     isBookmarked.value = view.value.topic.isBookmarked
     mobileHeaderTitleVisible.value = false
     if (typeof window !== 'undefined') {
@@ -208,6 +212,11 @@ onBeforeUnmount(() => {
 
 function handleTopicState(nextLikeCount: number) {
   likeCount.value = nextLikeCount
+}
+
+function handleRepostState(state: { repostCount: number; isReposted: boolean }) {
+  repostCount.value = state.repostCount
+  isReposted.value = state.isReposted
 }
 </script>
 
@@ -268,6 +277,10 @@ function handleTopicState(nextLikeCount: number) {
         <span class="inline-flex items-center gap-1.5">
           <MessageSquare class="h-3.5 w-3.5" />
           {{ formatNumber(view.topic.replyCount) }}
+        </span>
+        <span class="inline-flex items-center gap-1.5">
+          <Repeat2 class="h-3.5 w-3.5" />
+          {{ formatNumber(repostCount) }}
         </span>
         <span class="inline-flex items-center gap-1.5">
           <Eye class="h-3.5 w-3.5" />
@@ -331,6 +344,10 @@ function handleTopicState(nextLikeCount: number) {
               <span class="tabular-nums font-medium">{{ formatNumber(view.topic.replyCount) }}</span>
             </span>
             <span class="inline-flex items-center gap-1">
+              <Repeat2 class="h-3.5 w-3.5" />
+              <span class="tabular-nums font-medium">{{ formatNumber(repostCount) }}</span>
+            </span>
+            <span class="inline-flex items-center gap-1">
               <Eye class="h-3.5 w-3.5" />
               <span class="tabular-nums font-medium">{{ formatNumber(view.topic.viewCount) }}</span>
             </span>
@@ -364,9 +381,12 @@ function handleTopicState(nextLikeCount: number) {
       :hot-topics="view.hotTopics"
       :topic-actions="{
         likeCount: view.topic.likeCount,
+        repostCount: view.topic.repostCount ?? 0,
         isLiked: view.topic.isLiked,
+        isReposted: view.topic.isReposted ?? false,
         isBookmarked: view.topic.isBookmarked,
         isWatched: view.topic.isWatched,
+        quotedTopic: view.topic.quotedTopic,
         processStatus: view.topic.processStatus,
         authorDeleted: view.topic.authorDeleted,
         moderatorRemoved: view.topic.moderatorRemoved,
@@ -382,6 +402,7 @@ function handleTopicState(nextLikeCount: number) {
         description: view.topic.description,
       }"
       @topic-state="handleTopicState"
+      @repost-state="handleRepostState"
     />
   </div>
 </template>

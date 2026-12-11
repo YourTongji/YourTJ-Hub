@@ -177,6 +177,21 @@ nudged clear of active vertical hinges):
   [0095](../decisions/0095-adaptive-ios-interaction-surfaces.md).
 
 
+- `Current`: feed cards (`GfTopicCard`) and topic detail expose X-style Repost and Quote actions in a
+  balanced 5-column action row (`reply`, `repost`, `like`, `views`, `bookmark`), using the `repeat-2`
+  glyph tinted with `colors.success` when reposted. Tapping Repost opens a flat choice sheet
+  (`showGfBottomSheet`) offering Repost / Undo Repost and Quote (`POST /api/forum/topics/repost` with
+  optimistic per-action rollback, or navigating to `/publish?quoteTopicId=:id` defaulting to Moment
+  when type is unset). Feed cards, topic detail and the publish composer render a single-depth
+  embedded `GfQuotedTopicCard` (preserving anonymous author privacy and degrading to a neutral
+  unavailable placeholder when the target is hidden or deleted). Public profiles include a `reposts`
+  tab (`/u/:id/activity/reposts`, governed by `profileTopics` privacy) showing `"You reposted"` /
+  `"{name} reposted"` attribution above each card, and notifications handle `repost` and `quote`
+  events with localized copy.
+  On compact topic pages, the repost and quote actions open from the header. Wide topic pages
+  expose them in the side rail. The compact reply dock keeps space for its floor number and
+  reply label.
+
 - `Current`: Home offers a server-defined Following sort. It requires sign-in and shows only
   currently followed authors' public forum topics, newest creation time first with descending
   topic ID for ties. Pagination uses an opaque cursor in `nextUrl`; edits, replies and pinning

@@ -5021,4 +5021,56 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get settingsPasskeyBiometricHint =>
       'Bestätige bei der Systemabfrage mit Touch ID (einschließlich Seitentaste), Face ID oder deinem Gerätecode.';
+
+  @override
+  String get topicRepost => 'Reposten';
+
+  @override
+  String get topicUndoRepost => 'Repost rückgängig machen';
+
+  @override
+  String get topicQuote => 'Zitieren';
+
+  @override
+  String get topicReposted => 'Repostet';
+
+  @override
+  String get topicRepostedByYou => 'Du hast repostet';
+
+  @override
+  String topicRepostedBy(String name) {
+    return '$name hat repostet';
+  }
+
+  @override
+  String get topicQuoteUnavailable => 'Dieser Beitrag ist nicht verfügbar';
+
+  @override
+  String get topicQuoteRemove => 'Zitat entfernen';
+
+  @override
+  String get profileReposts => 'Reposts';
+
+  @override
+  String get profileEmptyReposts => 'Noch keine Reposts';
+
+  @override
+  String notificationRepost(String actor) {
+    return '$actor hat deinen Beitrag repostet';
+  }
+
+  @override
+  String notificationRepostTopic(String actor, String topic) {
+    return '$actor hat „$topic“ repostet';
+  }
+
+  @override
+  String notificationQuote(String actor) {
+    return '$actor hat deinen Beitrag zitiert';
+  }
+
+  @override
+  String notificationQuoteTopic(String actor, String topic) {
+    return '$actor hat „$topic“ zitiert';
+  }
 }

@@ -432,9 +432,12 @@ export interface TopicDetailPayload {
   maxPostNo: number
   viewCount: number
   likeCount: number
+  repostCount?: number
   isLiked: boolean
   isBookmarked: boolean
   isWatched: boolean
+  isReposted?: boolean
+  quotedTopic?: QuotedTopicPayload
   createdAt: string
   updatedAt: string
   contentType: 0 | 1 | 2 | 3
@@ -534,6 +537,33 @@ export interface PostWindowPayload {
   maxPostNo: number
 }
 
+export interface QuotedTopicPayload {
+  id: number
+  title?: string
+  description?: string
+  url?: string
+  author?: {
+    kind?: 'member' | 'persona' | 'anonymous'
+    publicUid?: string
+    profileUrl?: string
+    id: number
+    username: string
+    nickname?: string
+    decoration?: UserDecoration
+    avatarUrl: string
+    wornBadge?: UserBadgePayload | null
+  }
+  images?: string[]
+  createdAt?: string
+  contentType?: 0 | 1 | 2 | 3
+  unavailable?: boolean
+}
+
+export interface RepostTopicResult {
+  reposted: boolean
+  repostCount: number
+}
+
 export interface TopicPayload {
   feedTrace?: string
   feedPosition?: number
@@ -560,6 +590,7 @@ export interface TopicPayload {
   replyCount: number
   viewCount: number
   likeCount: number
+  repostCount?: number
   pinWeight: number
   processStatus: number
   activityText: string
@@ -568,6 +599,8 @@ export interface TopicPayload {
   /** Absent when authenticated interaction state is unavailable. */
   liked?: boolean
   bookmarked?: boolean
+  reposted?: boolean
+  quotedTopic?: QuotedTopicPayload
   contentType: 0 | 1 | 2 | 3
 }
 
@@ -748,15 +781,22 @@ export interface UserReplyPayload {
   topicViewCount: number
 }
 
+export interface UserRepostPayload {
+  id: number
+  topic: TopicPayload
+  repostedAt: string
+}
+
 export interface UserProfileProps {
   user: UserCardPayload
   section: 'summary' | 'activity' | 'badges' | 'bookmarks' | 'following' | 'followers'
-  activityTab: 'timeline' | 'topics' | 'replies' | 'likes' | 'bookmarks' | 'following' | 'followers'
+  activityTab: 'timeline' | 'topics' | 'reposts' | 'replies' | 'likes' | 'bookmarks' | 'following' | 'followers'
   tabs: Array<{ key: string; label?: string; url: string; active: boolean }>
   activityTabs: Array<{ key: string; label?: string; url: string; active: boolean }>
   pagination: PaginationPayload
   badges: UserBadgePayload[]
   topics: TopicPayload[]
+  reposts?: UserRepostPayload[]
   activities: UserActivityPayload[]
   replies?: UserReplyPayload[]
   likes: UserLikePayload[]
@@ -982,6 +1022,8 @@ export interface NotificationListResponse {
 export type NotificationTemplateKey =
   | 'notifications.templates.mention'
   | 'notifications.templates.like'
+  | 'notifications.templates.repost'
+  | 'notifications.templates.quote'
   | 'notifications.templates.comment'
   | 'notifications.templates.postReply'
   | 'notifications.templates.topicPost'
@@ -1150,7 +1192,9 @@ export interface PublishPageProps {
     agentRepliesDisabled?: boolean
     identity?: 'member' | 'persona'
     contentType?: 0 | 1 | 2 | 3 // 0=regular, 1=question, 2=thought, 3=article
+    quoteTopicId?: number
   }
+  quotedTopic?: QuotedTopicPayload
 }
 
 export interface PublishCategoryPayload {

@@ -1711,5 +1711,19 @@
   "settingsRailEdgeLeading": "Links",
   "settingsRailEdgeDesc": "Wähle die Kante der vertikalen Daumenleiste auf aufgeklappten Displays. „Links“ erleichtert die Bedienung mit der linken Hand; „Automatisch“ spiegelt im Split View.",
   "settingsGlassPreviewBadge": "Live-Vorschau",
-  "settingsPasskeyBiometricHint": "Bestätige bei der Systemabfrage mit Touch ID (einschließlich Seitentaste), Face ID oder deinem Gerätecode."
+  "settingsPasskeyBiometricHint": "Bestätige bei der Systemabfrage mit Touch ID (einschließlich Seitentaste), Face ID oder deinem Gerätecode.",
+  "topicRepost": "Reposten",
+  "topicUndoRepost": "Repost rückgängig machen",
+  "topicQuote": "Zitieren",
+  "topicReposted": "Repostet",
+  "topicRepostedByYou": "Du hast repostet",
+  "topicRepostedBy": "{name} hat repostet",
+  "topicQuoteUnavailable": "Dieser Beitrag ist nicht verfügbar",
+  "topicQuoteRemove": "Zitat entfernen",
+  "profileReposts": "Reposts",
+  "profileEmptyReposts": "Noch keine Reposts",
+  "notificationRepost": "{actor} hat deinen Beitrag repostet",
+  "notificationRepostTopic": "{actor} hat „{topic}“ repostet",
+  "notificationQuote": "{actor} hat deinen Beitrag zitiert",
+  "notificationQuoteTopic": "{actor} hat „{topic}“ zitiert"
 }
