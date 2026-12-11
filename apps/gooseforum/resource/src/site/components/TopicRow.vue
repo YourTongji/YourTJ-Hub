@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { authorURL } from '@/runtime/anonymous-identity'
-import { computed, nextTick, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { MessageSquare, Pin, Sparkles, HelpCircle, BookOpen } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { formatNumber, timeAgo } from '@/runtime/format'
@@ -14,8 +14,9 @@ import { topicDescription, topicRenderableLabel } from '@/runtime/topic-descript
 import { stickerLabelText } from '@/site/utils/sticker-token'
 import { feedReasonKey } from '@/site/utils/feed-reason'
 import AvatarStack from '@/site/components/AvatarStack.vue'
-import TopicFeedPreview from '@/site/components/TopicFeedPreview.vue'
 import type { TopicPayload } from '@gooseforum/client'
+
+const TopicFeedPreview = defineAsyncComponent(() => import('@/site/components/TopicFeedPreview.vue'))
 
 const props = withDefaults(defineProps<{
   topic: TopicPayload
@@ -32,8 +33,12 @@ const props = withDefaults(defineProps<{
   stickerUrls: () => new Map<string, string>(),
 })
 
-// 列表行是小字视图：贴纸显示 [名字] 纯文本，未知/停用被省略后可能没有可见内容。
-const descriptionText = computed(() => stickerLabelText(topicDescription(props.topic), props.stickerUrls))
+const { t } = useI18n()
+
+// 小字视图保留可读名称，生成名用本地化占位；未知/停用贴纸省略。
+const descriptionText = computed(() =>
+  stickerLabelText(topicDescription(props.topic), props.stickerUrls, t('stickers.custom')),
+)
 const showDescription = computed(() => Boolean(props.topic.title) && descriptionText.value !== '')
 // 无标题即时的链接文案同样用纯文本，避免空链接或图片撑高列表行。
 // 标题是纯文本：topicRenderableLabel 有标题时原样返回，这里不再二次处理；
@@ -43,10 +48,10 @@ const untitledLabel = computed(() => {
   return stickerLabelText(
     topicRenderableLabel(props.topic.id, props.topic.title, props.topic.description, props.stickerUrls),
     props.stickerUrls,
+    t('stickers.custom'),
   )
 })
 
-const { t } = useI18n()
 const feedReason = (reason?: string | null) => { const key = feedReasonKey(reason); return key ? t(key) : '' }
 
 // 桌面端：悬停行停留片刻后，以弹层形式预览信息流卡片。

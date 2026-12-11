@@ -45,8 +45,8 @@ borderless capsule pills (`surfaceTonal` idle, `primarySoft` with check mark whe
 height inside ≥48dp touch targets), with full single-line labels and touch targets that grow with system
 text. Announcements and collapsed Home pins remain reachable through compact borderless `surfaceTonal`
 strips; category selection filters Home in place, with a visible current filter and a clear-to-all action.
-Feed cards use a high-density two-column layout (`GfTopicCard`: 36px avatar aligned toward the title beside a tight
-author/title/excerpt column, compact 20px-painted category pills, compact media heights and action bar,
+Feed cards use an X-aligned high-density two-column layout (`GfTopicCard`: 40px avatar top-aligned with the
+author line beside a tight author/title/excerpt column, compact 20px-painted category pills, compact media heights and action bar,
 and full-bleed `separator` hairlines) while preserving ≥44 × 44 non-overlapping hit targets. Returning to a stream
 restores its items, cursor and reading position. Latest, popular, trending and following are distinct
 streams; following contains posts from followed authors in `created_at DESC, id DESC` order, with

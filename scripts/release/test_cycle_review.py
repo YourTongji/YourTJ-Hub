@@ -102,21 +102,25 @@ class CycleReviewTests(unittest.TestCase):
                 return runs.get(endpoint.split('=')[1], [])
             return [group]
         remote.pages.side_effect = pages
+        remote.api.side_effect = lambda endpoint, **kwargs: (
+            {'id': 389017610} if endpoint.endswith('release-freeze.yml') else None)
         refresh_checks(remote)
         calls = [(c.args[0], c.kwargs.get('method')) for c in remote.api.call_args_list]
-        self.assertEqual(calls, [('actions/runs/11/rerun', 'POST'), ('actions/runs/30/rerun', 'POST')])
+        self.assertEqual([call for call in calls if '/rerun' in call[0]],
+                         [('actions/runs/11/rerun', 'POST'), ('actions/runs/30/rerun', 'POST')])
         self.assertFalse(any('check-runs' in c[0] for c in calls))
 
-    def test_freeze_workflow_job_is_named_like_the_required_check(self):
+    def test_retired_freeze_workflow_skips_legacy_reruns(self):
         root = Path(__file__).resolve().parents[2] / '.github/workflows'
-        workflow = (root / 'release-freeze.yml').read_text()
-        self.assertIn('    name: release-freeze\n', workflow)
-        self.assertNotIn('strategy:', workflow)
-        self.assertNotIn('checks: write', workflow)
-        self.assertNotIn('cycle_control.py check-pr', workflow)
-        self.assertIn('Dev delivery is continuous', workflow)
+        self.assertFalse((root / 'release-freeze.yml').exists())
         source = (Path(__file__).resolve().parent / 'cycle_control.py').read_text()
         self.assertNotIn('check-runs', source)
+        remote = Mock()
+        remote.api.return_value = None  # GitHub answers 404 once the workflow is deleted.
+        refresh_checks(remote)
+        self.assertEqual([(c.args[0], c.kwargs) for c in remote.api.call_args_list],
+                         [('actions/workflows/release-freeze.yml', {'missing': True})])
+        remote.pages.assert_not_called()
 
     def test_failed_projection_is_a_separate_rerunnable_job(self):
         workflow = (Path(__file__).resolve().parents[2] / '.github/workflows/release-control.yml').read_text()

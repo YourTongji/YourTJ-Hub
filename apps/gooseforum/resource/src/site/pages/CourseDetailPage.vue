@@ -186,7 +186,12 @@ function activeOfferingId(): number {
 }
 
 function setOfferingFocus(offeringId: number) {
+  if (focusOfferingId.value === offeringId) return
   focusOfferingId.value = offeringId
+  // A failed request for the new filter must not expose the old list or cursor.
+  reviews.value = []
+  reviewTotal.value = 0
+  reviewNextCursor.value = ''
   // 切班聚焦后重新加载评价列表（offering 过滤），并回到顶部评价区。
   reviewLoaded.value = false
   void loadReviews()
@@ -212,6 +217,7 @@ let reviewsLoadSeq = 0
 // （丢弃旧快照后不重拉会只剩本地写入的一条、旧评价丢失）。
 function invalidateReviews() {
   reviewsLoadSeq += 1
+  reviewLoadingMore.value = false
   if (reviewLoading.value || !reviewLoaded.value) {
     void loadReviews()
   }
@@ -237,6 +243,8 @@ const reviewLoader = createReviewPageLoader((offeringId, cursor) =>
 
 async function loadReviews() {
   const seq = ++reviewsLoadSeq
+  reviewLoadingMore.value = false
+  reviewLoadMoreError.value = ''
   reviewLoading.value = true
   reviewError.value = ''
   try {
@@ -247,22 +255,20 @@ async function loadReviews() {
     reviews.value = reviewPage.list
     reviewTotal.value = reviewPage.total
     reviewNextCursor.value = reviewPage.nextCursor ?? ''
+    reviewLoaded.value = true
   } catch (error) {
     // 旧代际的失败不覆盖新状态（避免已成功的写操作被错误提示淹没）。
     if (seq !== reviewsLoadSeq) return
     reviewError.value = error instanceof Error ? error.message : t('courseDetailPage.reviewsLoadFailed')
   } finally {
-    // 仅当前代际可动 loading/loaded：旧代际完成时新代际仍在途，保留其 loading 状态。
-    if (seq === reviewsLoadSeq) {
-      reviewLoading.value = false
-      reviewLoaded.value = true
-    }
+    // 仅当前代际可以结束首屏加载。
+    if (seq === reviewsLoadSeq) reviewLoading.value = false
   }
 }
 
 // 加载更多（B2 cursor 分页，issue #174）
 async function loadMoreReviews() {
-  if (!reviewNextCursor.value || reviewLoadingMore.value) return
+  if (reviewLoading.value || reviewError.value || !reviewNextCursor.value || reviewLoadingMore.value) return
   const seq = reviewsLoadSeq
   reviewLoadingMore.value = true
   reviewLoadMoreError.value = ''
@@ -277,7 +283,8 @@ async function loadMoreReviews() {
     if (seq !== reviewsLoadSeq) return
     reviewLoadMoreError.value = error instanceof Error ? error.message : t('courseDetailPage.reviewsLoadFailed')
   } finally {
-    reviewLoadingMore.value = false
+    // A stale page must not release a newer filter’s active pagination request.
+    if (seq === reviewsLoadSeq) reviewLoadingMore.value = false
   }
 }
 
@@ -309,6 +316,18 @@ const reviewEditor = ref<InstanceType<typeof VditorOfficialComponent> | null>(nu
 const reviewEditorReady = ref(false)
 const reviewEditorFailed = ref(false)
 const uploadingReviewImages = ref(false)
+let reviewTextPending = false
+
+function markReviewTextPending(event: Event) {
+  if (event.target instanceof Element && event.target.closest('.vditor-reset[contenteditable="true"]')) {
+    reviewTextPending = true
+  }
+}
+
+function onReviewEditorInput() {
+  reviewTextPending = false
+  clearSensitiveHighlight()
+}
 
 watch(
   () => [reviewEditor.value?.editorReady, reviewEditor.value?.editorFailed] as const,
@@ -371,6 +390,7 @@ function onReviewEditorError(editorError: Error) {
 }
 
 function openCreateForm() {
+  reviewTextPending = false
   editingReviewId.value = null
   clearSensitiveHighlight()
   // 聚焦教学班时写评默认选该班，否则回退第一个开课实例。
@@ -386,6 +406,7 @@ function openCreateForm() {
 }
 
 function startEdit(review: ReviewPayload) {
+  reviewTextPending = false
   editingReviewId.value = review.id
   clearSensitiveHighlight()
   formOfferingId.value = review.offeringId
@@ -437,6 +458,13 @@ async function submitForm() {
   if (formRating.value < 1 || formRating.value > 5) {
     formError.value = t('courseDetailPage.ratingRequired')
     return
+  }
+  // Vditor's deferred callback may not have seen the latest keystroke when
+  // the user submits. Only read the live editor after outstanding body input,
+  // so submitting a rating-only edit does not reserialize the saved Markdown.
+  if (reviewTextPending) {
+    reviewTextPending = false
+    formContent.value = reviewEditor.value?.syncValue() ?? formContent.value
   }
   if (!formContent.value.trim()) {
     formError.value = t('courseDetailPage.contentRequired')
@@ -967,9 +995,12 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <p v-if="reviewError" class="mb-3 rounded border border-error/25 bg-error/10 px-3 py-2 text-sm text-error">
-        {{ reviewError }}
-      </p>
+      <div v-if="reviewError" class="mb-3 flex flex-wrap items-center gap-2 rounded border border-error/25 bg-error/10 px-3 py-2 text-sm text-error">
+        <span role="alert">{{ reviewError }}</span>
+        <button type="button" class="gf-button gf-button-sm gf-button-ghost" @click="loadReviews">
+          {{ t('common.retry') }}
+        </button>
+      </div>
 
       <!-- 写评 / 编辑表单：外层 grid wrapper 承担打开时的真实高度展开（0fr→1fr），
            内层保持内容高度自适应；关闭由 CSS 做柔和的固定位移淡出。 -->
@@ -1031,7 +1062,11 @@ onBeforeUnmount(() => {
             <span class="mb-1.5 block text-[13px] text-base-content/70">{{ t('courseDetailPage.content') }}</span>
             <!-- 不用 overflow-hidden 裁圆角：那会把 more 下拉（.vditor-hint）一并裁掉；
                  改为让内层 .vditor 继承圆角，下拉可自然溢出覆盖到下方表单 -->
-            <div class="relative min-h-[380px] rounded-[var(--gf-radius-box)] border border-line/70 bg-base-100 [&_.vditor]:rounded-[inherit]">
+            <div
+              class="relative min-h-[380px] rounded-[var(--gf-radius-box)] border border-line/70 bg-base-100 [&_.vditor]:rounded-[inherit]"
+              @input.capture="markReviewTextPending"
+              @compositionend.capture="markReviewTextPending"
+            >
               <!-- 与发布/回复同款富文本编辑器；slim-mobile：课评表单嵌套层级多（vw-64），
                    移动端用 7 项精简行，≤320px 视口也单行完整（10 项会在 320px 裁掉 more） -->
               <VditorOfficial
@@ -1042,7 +1077,7 @@ onBeforeUnmount(() => {
                 :slim-mobile="true"
                 :sensitive-words="sensitiveWords"
                 :placeholder="t('courseDetailPage.contentPlaceholder')"
-                @input="clearSensitiveHighlight"
+                @input="onReviewEditorInput"
                 @upload="uploadReviewImages"
                 @error="onReviewEditorError"
               />
@@ -1123,7 +1158,7 @@ onBeforeUnmount(() => {
         <EmptyState :icon="MessageSquareText" :title="t('courseDetailPage.reviewsLoading')" loading />
       </div>
       <EmptyState
-        v-else-if="reviewLoaded && !reviews.length"
+        v-else-if="reviewLoaded && !reviewError && !reviews.length"
         class="gf-panel"
         :icon="MessageSquareText"
         :title="t('courseDetailPage.reviewsEmpty')"
@@ -1249,7 +1284,7 @@ onBeforeUnmount(() => {
         </li>
       </ul>
       <InfiniteScrollFooter
-        v-if="reviewLoaded && (reviews.length || reviewNextCursor)"
+        v-if="reviewLoaded && !reviewLoading && !reviewError && (reviews.length || reviewNextCursor)"
         :has-next="!!reviewNextCursor"
         :loading="reviewLoadingMore"
         :error="reviewLoadMoreError"
