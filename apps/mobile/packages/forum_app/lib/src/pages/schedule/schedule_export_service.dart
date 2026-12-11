@@ -24,7 +24,7 @@ Future<void> exportSchedulePng({
 }) async {
   final AppLocalizations l10n = AppLocalizations.of(context);
   try {
-    final Uint8List bytes = await _captureSchedulePng(context, grid, times);
+    final Uint8List bytes = await captureSchedulePng(context, grid, times);
     if (!context.mounted) return;
     final Directory dir = Directory.systemTemp;
     final File file = File('${dir.path}/yourtj-schedule.png');
@@ -41,7 +41,7 @@ Future<void> exportSchedulePng({
   }
 }
 
-Future<Uint8List> _captureSchedulePng(
+Future<Uint8List> captureSchedulePng(
   BuildContext context,
   ScheduleGridData grid,
   List<SectionTime> times,
