@@ -95,3 +95,120 @@ InboxMessageResponse:
     code: { type: integer, const: 0 }
     result:
       $ref: '#/InboxMessageView'
+
+InboxAudienceSpec:
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: { type: string, const: all }
+    - type: object
+      additionalProperties: false
+      required: [kind, payload]
+      properties:
+        kind: { type: string, const: filter }
+        payload:
+          type: object
+          additionalProperties: false
+          required: [where]
+          properties:
+            includeBots: { type: boolean, default: false }
+            where:
+              $ref: '#/InboxAudienceNode'
+
+InboxAudienceNode:
+  description: >-
+    Up to 3 groups deep, 24 leaves and 100 IN elements in total.
+    Booleans and actor support eq. IDs, role and locale support eq/in.
+    Dates use RFC3339 gte/lte or an inclusive within_days (1–3650).
+    Badge compares a code via eq/ne. Numbers use eq/gte/lte.
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [all]
+      properties:
+        all:
+          type: array
+          minItems: 1
+          maxItems: 24
+          items:
+            $ref: '#/InboxAudienceNode'
+    - type: object
+      additionalProperties: false
+      required: [any]
+      properties:
+        any:
+          type: array
+          minItems: 1
+          maxItems: 24
+          items:
+            $ref: '#/InboxAudienceNode'
+    - type: object
+      additionalProperties: false
+      required: [field, op, value]
+      properties:
+        field:
+          type: string
+          enum:
+            - user_id
+            - account.actor_type
+            - account.frozen
+            - account.activated
+            - auth.has_password
+            - role
+            - locale
+            - registered_at
+            - last_active
+            - stats.topics
+            - stats.replies
+            - stats.following
+            - stats.followers
+            - stats.likes_given
+            - stats.likes_received
+            - stats.collections
+            - badge.has
+            - points.current
+            - prestige
+        op: { type: string, enum: [eq, ne, gte, lte, within_days, in] }
+        value:
+          oneOf:
+            - { type: integer }
+            - { type: boolean }
+            - { type: string, maxLength: 64 }
+            - type: array
+              minItems: 1
+              maxItems: 100
+              items:
+                oneOf:
+                  - { type: integer, minimum: 0 }
+                  - { type: string, maxLength: 16 }
+
+InboxAudiencePreview:
+  type: object
+  additionalProperties: false
+  required: [evaluationAt, count, sample, excluded]
+  properties:
+    evaluationAt: { type: string, format: date-time }
+    count: { type: integer, minimum: 0 }
+    sample:
+      type: array
+      maxItems: 10
+      uniqueItems: true
+      items: { type: integer, minimum: 1 }
+    excluded:
+      type: object
+      additionalProperties: false
+      required: [bots, deleted]
+      properties:
+        bots: { type: integer, minimum: 0 }
+        deleted: { type: integer, minimum: 0 }
+
+InboxAudienceResponse:
+  type: object
+  required: [code, result]
+  additionalProperties: false
+  properties:
+    code: { type: integer, const: 0 }
+    result:
+      $ref: '#/InboxAudiencePreview'

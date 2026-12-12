@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/inbox-mail/audience-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count matching recipients and sample their user IDs
+         * @description Requires Admin, a writable account and CSRF for cookie sessions. At most 32 KiB of JSON. The server pins evaluationAt. Deleted accounts are excluded first, bots by default. Excluded totals cover only matches. Samples contain up to ten IDs in ascending order.
+         */
+        post: operations["previewInboxAudience"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/inbox-mail/message-preview": {
         parameters: {
             query?: never;
@@ -15683,6 +15703,45 @@ export interface components {
             publicUid: string;
             reason: string;
         };
+        /** @description Up to 3 groups deep, 24 leaves and 100 IN elements in total. Booleans and actor support eq. IDs, role and locale support eq/in. Dates use RFC3339 gte/lte or an inclusive within_days (1–3650). Badge compares a code via eq/ne. Numbers use eq/gte/lte. */
+        InboxAudienceNode: {
+            all: components["schemas"]["InboxAudienceNode"][];
+        } | {
+            any: components["schemas"]["InboxAudienceNode"][];
+        } | {
+            /** @enum {string} */
+            field: "user_id" | "account.actor_type" | "account.frozen" | "account.activated" | "auth.has_password" | "role" | "locale" | "registered_at" | "last_active" | "stats.topics" | "stats.replies" | "stats.following" | "stats.followers" | "stats.likes_given" | "stats.likes_received" | "stats.collections" | "badge.has" | "points.current" | "prestige";
+            /** @enum {string} */
+            op: "eq" | "ne" | "gte" | "lte" | "within_days" | "in";
+            value: number | boolean | string | (number | string)[];
+        };
+        InboxAudienceSpec: {
+            /** @constant */
+            kind: "all";
+        } | {
+            /** @constant */
+            kind: "filter";
+            payload: {
+                /** @default false */
+                includeBots: boolean;
+                where: components["schemas"]["InboxAudienceNode"];
+            };
+        };
+        InboxAudiencePreview: {
+            /** Format: date-time */
+            evaluationAt: string;
+            count: number;
+            sample: number[];
+            excluded: {
+                bots: number;
+                deleted: number;
+            };
+        };
+        InboxAudienceResponse: {
+            /** @constant */
+            code: 0;
+            result: components["schemas"]["InboxAudiencePreview"];
+        };
         InboxReference: string;
         InboxBlock: {
             /** @constant */
@@ -17412,6 +17471,66 @@ export interface operations {
             };
             /** @description Frozen/pending account, or missing administration permission. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    previewInboxAudience: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxAudienceSpec"];
+            };
+        };
+        responses: {
+            /** @description Count matching recipients and sample their user IDs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxAudienceResponse"];
+                };
+            };
+            /** @description Malformed or invalid parameters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing or invalid session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing permission, account not writable or CSRF failure. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Operation failed. No internal details are returned. */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

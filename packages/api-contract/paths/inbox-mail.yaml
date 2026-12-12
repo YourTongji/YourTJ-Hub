@@ -57,3 +57,69 @@ previewInboxMessage:
                 externalValue: ../fixtures/admin-agent-create-permission-denied.json
               frozen:
                 externalValue: ../fixtures/account-frozen.json
+
+previewInboxAudience:
+  post:
+    tags: [Admin]
+    operationId: previewInboxAudience
+    summary: Count matching recipients and sample their user IDs
+    description: >-
+      Requires Admin, a writable account and CSRF for cookie sessions. At most 32 KiB of JSON.
+      The server pins evaluationAt. Deleted accounts are excluded first, bots by default.
+      Excluded totals cover only matches. Samples contain up to ten IDs in ascending order.
+    security:
+      - bearerAuth: []
+      - accessTokenCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/inbox-mail.yaml#/InboxAudienceSpec
+    responses:
+      '200':
+        description: Count matching recipients and sample their user IDs.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/inbox-mail.yaml#/InboxAudienceResponse
+            examples:
+              success:
+                externalValue: ../fixtures/inbox-audience-preview.json
+      '400':
+        description: Malformed or invalid parameters.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              invalid:
+                externalValue: ../fixtures/invalid-params.json
+              parse:
+                externalValue: ../fixtures/parse-failed.json
+      '401':
+        description: Missing or invalid session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              required:
+                externalValue: ../fixtures/auth-required.json
+      '403':
+        description: Missing permission, account not writable or CSRF failure.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              denied:
+                externalValue: ../fixtures/admin-agent-create-permission-denied.json
+              frozen:
+                externalValue: ../fixtures/account-frozen.json
+      '500':
+        description: Operation failed. No internal details are returned.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
