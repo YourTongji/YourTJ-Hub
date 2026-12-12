@@ -1,0 +1,80 @@
+package routes
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/inboxmailservice"
+)
+
+func TestInboxCampaignAdminContract(t *testing.T) {
+	const prefix = "/api/admin/inbox-mail/campaigns/"
+	db, router := setupInboxMailContract(t)
+	if err := db.AutoMigrate(inboxmail.AllModels()...); err != nil {
+		t.Fatal(err)
+	}
+	admin := createContractAdmin(t, db)
+	token := contractSessionToken(t, admin)
+	for _, op := range []string{"create", "update", "publish", "pause", "resume", "cancel", "retract"} {
+		assertInteractionUnauthenticated(t, router, prefix+op, "{}", "auth-required.json")
+		assertAdminOpsPermissionDenied(t, db, router, prefix+op, "admin-agent-create-permission-denied.json")
+	}
+	call := func(action, body string, status int) contractEnvelope {
+		t.Helper()
+		rec := serveJSON(router, prefix+action, body, token)
+		if rec.Code != status {
+			t.Fatalf("%s: got %d want %d, %s", action, rec.Code, status, rec.Body)
+		}
+		return decodeContractEnvelope(t, rec)
+	}
+	spec := fmt.Sprintf(`{"name":"test","message":{"title":"Welcome"},"scheduleType":"immediate","audience":{"kind":"filter","payload":{"where":{"field":"user_id","op":"eq","value":%d}}}}`, admin.Id)
+	assertFixtureEnvelope(t, call("create", `{"sender":"other"}`, 400), contractFixture(t, "parse-failed.json"))
+	assertFixtureEnvelope(t, call("create", `{"spec":{"name":"test"}}`, 400), contractFixture(t, "invalid-params.json"))
+	assertFixtureEnvelope(t, call("pause", `{"id":999999999999,"revision":1,"confirmHash":"`+strings.Repeat("a", 64)+`"}`, 404), contractFixture(t, "inbox-not-found.json"))
+	var current inboxmailservice.CampaignReceipt
+	success := func(action, body, expected string) {
+		t.Helper()
+		envelope := call(action, body, http.StatusOK)
+		if err := json.Unmarshal(envelope.Result, &current); err != nil {
+			t.Fatal(err)
+		}
+		if current.ID == 0 || current.MessageVersionID == 0 || len(current.ConfigHash) != 64 || current.Status != expected {
+			t.Fatalf("bad response: %v", current)
+		}
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(envelope.Result, &fields); err != nil {
+			t.Fatal(err)
+		}
+		fields["id"] = json.RawMessage("1")
+		fields["messageVersionId"] = json.RawMessage("42")
+		fields["configHash"] = json.RawMessage(`"` + strings.Repeat("a", 64) + `"`)
+		normalized, err := json.Marshal(fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		envelope.Result = normalized
+		assertFixtureEnvelope(t, envelope, contractFixture(t, "inbox-campaign-"+action+".json"))
+	}
+	success("create", `{"requestId":"welcome","spec":`+spec+`}`, "draft")
+	update := fmt.Sprintf(`{"id":%d,"revision":1,"spec":%s}`, current.ID, strings.ReplaceAll(spec, "Welcome", "Edited"))
+	success("update", update, "draft")
+	command := func() string {
+		return fmt.Sprintf(`{"id":%d,"revision":%d,"confirmHash":"%s"}`, current.ID, current.Revision, current.ConfigHash)
+	}
+	publish := command()
+	success("publish", publish, "running")
+	success("publish", publish, "running")
+	assertFixtureEnvelope(t, call("update", update, 409), contractFixture(t, "inbox-conflict.json"))
+	success("pause", command(), "paused")
+	success("resume", command(), "running")
+	success("cancel", command(), "cancelled")
+	success("retract", command(), "cancelled")
+	var n int64
+	if err := db.Model(&inboxmail.DeliveryEntity{}).Where("campaign_id=?", current.ID).Count(&n).Error; err != nil || n != 0 {
+		t.Fatalf("HTTP wrote %d deliveries: %v", n, err)
+	}
+}

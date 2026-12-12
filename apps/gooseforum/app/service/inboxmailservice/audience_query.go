@@ -2,6 +2,7 @@ package inboxmailservice
 
 import (
 	"database/sql"
+	"strings"
 	"time"
 
 	"gorm.io/gorm"
@@ -21,15 +22,35 @@ type AudiencePreview struct {
 	Excluded     Exclusions `json:"excluded"`
 }
 
+var sqliteAudienceTimes = strings.NewReplacer(
+	"u.created_at", "julianday(u.created_at)",
+	"s.last_active_time", "julianday(s.last_active_time)",
+	"b.granted_at", "julianday(b.granted_at)",
+	"b.revoked_at", "julianday(b.revoked_at)",
+)
+
 func (p *AudiencePlan) candidates(db *gorm.DB) *gorm.DB {
-	q := db.Table("users AS u").Where("u.created_at <= ?", p.at)
+	// SQLite compares timestamp strings lexically. Account rows can be written
+	// in the server's local zone while scheduled campaigns always use UTC.
+	// Normalize only the registry's fixed date expressions, never user input.
+	predicate := "u.created_at <= ? AND (" + p.predicate + ")"
+	args := append([]any{p.at}, p.args...)
+	if db.Dialector.Name() == "sqlite" {
+		predicate = sqliteAudienceTimes.Replace(predicate)
+		for i, v := range args {
+			if at, ok := v.(time.Time); ok {
+				args[i] = gorm.Expr("julianday(?)", at)
+			}
+		}
+	}
+	q := db.Table("users AS u")
 	if p.needStats {
 		q = q.Joins("LEFT JOIN user_statistics s ON s.user_id=u.id")
 	}
 	if p.needPoints {
 		q = q.Joins("LEFT JOIN user_points p ON p.user_id=u.id")
 	}
-	return q.Where(p.predicate, p.args...)
+	return q.Where(predicate, args...)
 }
 
 func (p *AudiencePlan) eligible(db *gorm.DB) *gorm.DB {

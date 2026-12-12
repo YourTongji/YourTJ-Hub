@@ -264,3 +264,29 @@ func TestAudienceKeysetUsesIndexedLookups(t *testing.T) {
 		}
 	}
 }
+
+func TestAudienceDBTimeZones(t *testing.T) {
+	db := openDB(t)
+	migrateAudience(t, db)
+	local := time.FixedZone("east", 8*3600)
+	now := time.Date(2026, 1, 15, 14, 0, 0, 0, local)
+	earlier := now.Add(-time.Hour)
+	for _, row := range []any{&users.EntityComplete{Id: 1, Username: "early", CreatedAt: earlier},
+		&users.EntityComplete{Id: 2, Username: "later", CreatedAt: now.Add(time.Minute)},
+		&userStatistics.Entity{UserId: 1, LastActiveTime: earlier},
+		&userBadges.Entity{UserId: 1, BadgeCode: "ok", GrantedAt: earlier}} {
+		if err := db.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, s := range []inboxmail.AudienceSpec{{Kind: "all"}, filter(`{"all":[{"field":"last_active","op":"within_days","value":1},{"field":"registered_at","op":"lte","value":"2026-01-15T06:00:00Z"},{"field":"badge.has","op":"eq","value":"ok"}]}`)} {
+		p, err := CompileAudience(s, now.UTC())
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids, err := p.Batch(db, 0, 10)
+		if err != nil || !slices.Equal(ids, []uint64{1}) {
+			t.Fatalf("same instant must work for offset timestamps: %v %v", ids, err)
+		}
+	}
+}

@@ -64,6 +64,20 @@ paths:
     $ref: ./paths/decorations.yaml#/equipDecorations
   /api/admin/inbox-mail/audience-preview:
     $ref: ./paths/inbox-mail.yaml#/previewInboxAudience
+  /api/admin/inbox-mail/campaigns/create:
+    $ref: ./paths/inbox-mail.yaml#/createInboxCampaign
+  /api/admin/inbox-mail/campaigns/update:
+    $ref: ./paths/inbox-mail.yaml#/updateInboxCampaign
+  /api/admin/inbox-mail/campaigns/publish:
+    $ref: ./paths/inbox-mail.yaml#/publishInboxCampaign
+  /api/admin/inbox-mail/campaigns/pause:
+    $ref: ./paths/inbox-mail.yaml#/pauseInboxCampaign
+  /api/admin/inbox-mail/campaigns/resume:
+    $ref: ./paths/inbox-mail.yaml#/resumeInboxCampaign
+  /api/admin/inbox-mail/campaigns/cancel:
+    $ref: ./paths/inbox-mail.yaml#/cancelInboxCampaign
+  /api/admin/inbox-mail/campaigns/retract:
+    $ref: ./paths/inbox-mail.yaml#/retractInboxCampaign
   /api/admin/inbox-mail/message-preview:
     $ref: ./paths/inbox-mail.yaml#/previewInboxMessage
   /api/admin/decorations:

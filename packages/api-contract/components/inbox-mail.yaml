@@ -212,3 +212,112 @@ InboxAudienceResponse:
     code: { type: integer, const: 0 }
     result:
       $ref: '#/InboxAudiencePreview'
+
+InboxAttachmentInput:
+  type: object
+  additionalProperties: false
+  required: [key, handler, name, payload]
+  properties:
+    key:
+      $ref: '#/InboxReference'
+    handler: { type: string, const: badge }
+    name: { type: string, minLength: 1, maxLength: 128 }
+    description: { type: string, maxLength: 500 }
+    payload:
+      type: object
+      additionalProperties: false
+      required: [badgeCode]
+      properties:
+        badgeCode:
+          $ref: '#/InboxReference'
+    expiresAt: { type: string, format: date-time }
+
+InboxPresentation:
+  type: object
+  additionalProperties: false
+  properties:
+    popupEnabled: { type: boolean, default: false }
+    popupDelaySeconds: { type: integer, minimum: 0, maximum: 86400 }
+
+InboxCampaignSpec:
+  type: object
+  description: >-
+    Scheduled sends require a future scheduledAt. Immediate sends omit it.
+    Delivery cannot start before startsAt. endsAt stops future dispatch.
+    expiresAt hides previously delivered messages. A zero recipient cap means unlimited.
+  additionalProperties: false
+  required: [name, message, audience, scheduleType]
+  properties:
+    name: { type: string, minLength: 1, maxLength: 128 }
+    message:
+      $ref: '#/InboxMessageInput'
+    audience:
+      $ref: '#/InboxAudienceSpec'
+    presentation:
+      $ref: '#/InboxPresentation'
+    attachments:
+      type: array
+      maxItems: 64
+      items:
+        $ref: '#/InboxAttachmentInput'
+    scheduleType: { type: string, enum: [immediate, scheduled] }
+    scheduledAt: { type: string, format: date-time }
+    startsAt: { type: string, format: date-time }
+    endsAt: { type: string, format: date-time }
+    expiresAt: { type: string, format: date-time }
+    category:
+      $ref: '#/InboxReference'
+    priority: { type: integer, minimum: 0, maximum: 100, default: 0 }
+    maxRecipients: { type: integer, minimum: 0, maximum: 9007199254740991, default: 0 }
+    dedupePolicy: { type: string, const: campaign_version_user }
+
+InboxCampaignCreate:
+  type: object
+  additionalProperties: false
+  required: [requestId, spec]
+  properties:
+    requestId:
+      $ref: '#/InboxReference'
+    spec:
+      $ref: '#/InboxCampaignSpec'
+
+InboxCampaignUpdate:
+  type: object
+  additionalProperties: false
+  required: [id, revision, spec]
+  properties:
+    id: { type: integer, minimum: 1 }
+    revision: { type: integer, minimum: 1 }
+    spec:
+      $ref: '#/InboxCampaignSpec'
+
+InboxCampaignAction:
+  type: object
+  additionalProperties: false
+  required: [id, revision, confirmHash]
+  properties:
+    id: { type: integer, minimum: 1 }
+    revision: { type: integer, minimum: 1 }
+    confirmHash: { type: string, pattern: '^[a-f0-9]{64}$' }
+
+InboxCampaignReceipt:
+  type: object
+  additionalProperties: false
+  required: [id, messageVersionId, revision, status, configHash, estimatedRecipients, retracted]
+  properties:
+    id: { type: integer, minimum: 1 }
+    messageVersionId: { type: integer, minimum: 1 }
+    revision: { type: integer, minimum: 1 }
+    status: { type: string, enum: [draft, scheduled, running, paused, completed, cancelled, failed] }
+    configHash: { type: string, pattern: '^[a-f0-9]{64}$' }
+    estimatedRecipients: { type: integer, minimum: 0 }
+    retracted: { type: boolean }
+
+InboxCampaignResponse:
+  type: object
+  required: [code, result]
+  additionalProperties: false
+  properties:
+    code: { type: integer, const: 0 }
+    result:
+      $ref: '#/InboxCampaignReceipt'

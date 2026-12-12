@@ -55,6 +55,17 @@ type PresentationSpec struct {
 // CampaignEntity 是管理端一次性/定时/事件投递任务，固定引用一个已发布
 // Message Version；受众、呈现、附件解耦存放，发布内容不可变。
 type CampaignEntity struct {
+	// Revision fences stale admin actions. ConfigHash includes the draft text and
+	// ordered attachments as well as audience, schedule and delivery policy.
+	Revision            uint64           `gorm:"column:revision;not null;default:1" json:"revision"`
+	ConfigHash          string           `gorm:"column:config_hash;type:varchar(64);not null;default:''" json:"configHash"`
+	Category            string           `gorm:"column:category;type:varchar(64);not null;default:'general'" json:"category"`
+	Priority            int              `gorm:"column:priority;not null;default:0" json:"priority"`
+	StartsAt            *time.Time       `gorm:"column:starts_at" json:"startsAt,omitempty"`
+	EndsAt              *time.Time       `gorm:"column:ends_at" json:"endsAt,omitempty"`
+	ExpiresAt           *time.Time       `gorm:"column:expires_at" json:"expiresAt,omitempty"`
+	RetractedAt         *time.Time       `gorm:"column:retracted_at" json:"retractedAt,omitempty"`
+	DedupePolicy        string           `gorm:"column:dedupe_policy;type:varchar(32);not null;default:'campaign_version_user'" json:"dedupePolicy"`
 	Id                  uint64           `gorm:"primaryKey;column:id;autoIncrement;not null" json:"id"`
 	MessageId           uint64           `gorm:"column:message_id;not null;default:0;index:idx_inbox_campaign_message" json:"messageId"`
 	MessageVersionId    uint64           `gorm:"column:message_version_id;not null;default:0;index:idx_inbox_campaign_message_version" json:"messageVersionId"`
@@ -103,6 +114,7 @@ func (itself *CampaignAttachmentEntity) TableName() string {
 // 快速展示的物化聚合（真源始终是 inbox_delivery 行）。lease_token/lease_expires_at
 // 供 #774 Worker 的原子领取与崩溃回收使用（taskQueue 同款 fencing 语义）。
 type CampaignRunEntity struct {
+	TaskId         uint64     `gorm:"column:task_id;not null;default:0;index" json:"taskId"`
 	Id             uint64     `gorm:"primaryKey;column:id;autoIncrement;not null;index:idx_inbox_campaign_run_status,priority:2" json:"id"`
 	CampaignId     uint64     `gorm:"column:campaign_id;not null;default:0;uniqueIndex:uniq_inbox_campaign_run_no,priority:1" json:"campaignId"`
 	RunNo          int        `gorm:"column:run_no;not null;default:1;uniqueIndex:uniq_inbox_campaign_run_no,priority:2" json:"runNo"`

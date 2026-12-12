@@ -1,0 +1,12 @@
+{
+  "code": 0,
+  "result": {
+    "id": 1,
+    "messageVersionId": 42,
+    "revision": 1,
+    "status": "draft",
+    "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "estimatedRecipients": 0,
+    "retracted": false
+  }
+}
