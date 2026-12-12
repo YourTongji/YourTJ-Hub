@@ -19,6 +19,7 @@ import '../../app_config.dart';
 import '../../apple/apple_sign_in.dart';
 import '../../navigation/auth_navigation.dart';
 import '../../providers.dart';
+import '../../server_message_catalog.dart';
 import '../../server_messages.dart';
 import '../../current_user.dart';
 import '../../theme_mode.dart';
@@ -184,6 +185,11 @@ class _LoginPageState extends ConsumerState<LoginPage>
             return mounted
                 ? resolveErrorMessage(AppLocalizations.of(context), error)
                 : null;
+          },
+          passwordLoginMessage: (code) {
+            if (!mounted) return null;
+            final locale = AppLocalizations.of(context).localeName;
+            return serverMessageCatalog[locale]?[code];
           },
         );
     _authIme = AuthImeStabilizer<FocusNode>(
