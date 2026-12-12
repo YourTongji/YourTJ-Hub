@@ -341,7 +341,10 @@ class _GfSideThumbRailState extends State<GfSideThumbRail>
     _lastHapticSlot = target;
     _stretch = 0.0;
     _animateLiftTo(0.0);
-    _animateSlotTo(target.toDouble(), velocity: slotVelocity.clamp(-12.0, 12.0));
+    _animateSlotTo(
+      target.toDouble(),
+      velocity: slotVelocity.clamp(-12.0, 12.0),
+    );
     if (target != widget.currentIndex) {
       widget.onSelected(target);
     }
@@ -365,28 +368,25 @@ class _GfSideThumbRailState extends State<GfSideThumbRail>
 
   void _openItemMenu(int index) {
     if (_openMenuHandle != null) return;
-    final List<GfDockMenuEntry>? entries = widget.items[index].menu?.call();
-    final RenderObject? source = _keyForItem(
-      index,
-    ).currentContext?.findRenderObject();
-    final RenderObject? surface =
-        _capsuleSurfaceKey.currentContext?.findRenderObject();
-    if (entries == null ||
-        entries.isEmpty ||
-        source is! RenderBox ||
-        surface is! RenderBox) {
-      return;
-    }
-    if (widget.enableHaptics) HapticFeedback.mediumImpact();
-    final GfDockMenuHandle handle = _openMenuHandle = showGfDockMenu(
+    final surface = _capsuleSurfaceKey.currentContext?.findRenderObject();
+    if (surface is! RenderBox) return;
+    final GfDockMenuHandle handle = _openMenuHandle = showGfTabMenu(
       context,
-      entries: entries,
-      source: source.localToGlobal(Offset.zero) & source.size,
+      items: widget.items,
+      index: index,
+      currentIndex: widget.currentIndex,
+      onSelected: widget.onSelected,
+      enableHaptics: widget.enableHaptics,
+      reduceMotion: !_usesFluidMotion(context),
+      boundsOf: (i) {
+        final slot =
+            _keyForItem(i).currentContext!.findRenderObject()! as RenderBox;
+        return slot.localToGlobal(Offset.zero) & slot.size;
+      },
       dock: RRect.fromRectAndRadius(
         surface.localToGlobal(Offset.zero) & surface.size,
         const Radius.circular(GfSideThumbRail.capsuleWidth / 2),
       ),
-      label: widget.items[index].label,
       placement: GfDockMenuPlacement.beside,
     );
     handle.closed.whenComplete(() {
@@ -405,7 +405,9 @@ class _GfSideThumbRailState extends State<GfSideThumbRail>
       final bool matchesEdge = edge == GfVerticalBarEdge.trailing
           ? rect.right >= metrics.size.width - 120.0
           : rect.left <= 120.0;
-      if (matchesEdge && rect.top < 200.0 && rect.bottom + GfSpace.sm > clearance) {
+      if (matchesEdge &&
+          rect.top < 200.0 &&
+          rect.bottom + GfSpace.sm > clearance) {
         clearance = rect.bottom + GfSpace.sm;
       }
     }
@@ -432,10 +434,13 @@ class _GfSideThumbRailState extends State<GfSideThumbRail>
       GfSideThumbRail.innerInset,
     );
     final double topPad = _resolveTopClearance(context, effectiveMetrics, edge);
-    final double bottomPad =
-        math.max(MediaQuery.paddingOf(context).bottom, widget.bottomMargin);
+    final double bottomPad = math.max(
+      MediaQuery.paddingOf(context).bottom,
+      widget.bottomMargin,
+    );
 
-    final Widget? builtTopAction = widget.topAction ??
+    final Widget? builtTopAction =
+        widget.topAction ??
         (widget.onTopAction != null
             ? GfGlassIconButton(
                 symbol: widget.topActionSymbol,
@@ -533,9 +538,7 @@ class _GfSideThumbRailState extends State<GfSideThumbRail>
                                   : 1.0,
                               colors: colors,
                               onTap: () => _handleTap(i),
-                              onOpenMenu: widget.items[i].menu == null
-                                  ? null
-                                  : () => _openItemMenu(i),
+                              onOpenMenu: () => _openItemMenu(i),
                               onMoveMenu: (Offset p) =>
                                   _openMenuHandle?.track(p),
                               onReleaseMenu: (Offset p) =>
@@ -638,7 +641,7 @@ class _SideRailDestinationButton extends StatelessWidget {
   final double scale;
   final GfColors colors;
   final VoidCallback onTap;
-  final VoidCallback? onOpenMenu;
+  final VoidCallback onOpenMenu;
   final ValueChanged<Offset> onMoveMenu;
   final ValueChanged<Offset> onReleaseMenu;
   final VoidCallback onCancelMenu;
@@ -648,6 +651,8 @@ class _SideRailDestinationButton extends StatelessWidget {
     final Color fg = selected ? colors.primary : colors.iconMuted;
     Widget glyph = GfBadgedGlyph(
       size: 24.0,
+      maxTrailingExtent:
+          GfSideThumbRail.capsuleWidth / 2 - GfSideThumbRail.innerInset,
       visible: item.badge,
       count: item.badgeCount,
       glyph: GfSymbol(
@@ -667,18 +672,19 @@ class _SideRailDestinationButton extends StatelessWidget {
         enabled: true,
         selected: selected,
         onTap: onTap,
-        onLongPress: onOpenMenu,
+        onLongPress: item.menu == null ? null : onOpenMenu,
         hint: item.menuHint,
         child: GfDockMenuPress(
-          enabled: onOpenMenu != null,
-          onOpen: onOpenMenu ?? () {},
+          enabled: true,
+          onOpen: onOpenMenu,
           onMove: onMoveMenu,
           onRelease: onReleaseMenu,
           onCancel: onCancelMenu,
           child: TooltipVisibility(
-            visible: onOpenMenu == null,
+            visible: item.menu == null,
             child: Tooltip(
               message: item.label,
+              triggerMode: TooltipTriggerMode.manual,
               excludeFromSemantics: true,
               child: ExcludeSemantics(
                 child: FocusableActionDetector(

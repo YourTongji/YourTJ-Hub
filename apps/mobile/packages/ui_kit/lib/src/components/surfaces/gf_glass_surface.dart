@@ -522,7 +522,9 @@ class _GfGlassSurfaceState extends State<GfGlassSurface> {
       createShader: () => GfGlassShaderCache.createForTheme(
         glassTheme: glassTheme,
         clarity: clarity,
-        tintColor: fill,
+        // A group may reuse its backdrop across buttons with different tints.
+        // Leave the primary color to the foreground painter, even on Impeller.
+        tintColor: variant == GfGlassVariant.tinted ? Colors.transparent : fill,
         cornerRadiusDp: radius.topLeft.x,
         devicePixelRatio: dpr,
         refractionScale: widget.refractionScale,
@@ -949,6 +951,9 @@ class GfGlassRimPainter extends CustomPainter {
   final Color fill;
   final double rimStroke;
   final double dividerStroke;
+
+  /// When false, the shader handles rim and sheen. A primary button always
+  /// paints its own tint so its contrast survives shared backdrop capture.
   final bool paintFillAndRim;
 
   @override
@@ -982,10 +987,12 @@ class GfGlassRimPainter extends CustomPainter {
           )
         : radius.toRRect(bounds).scaleRadii();
 
-    if (paintFillAndRim) {
-      // 1. Translucent tint fill (never 100% opaque while BackdropFilter runs).
+    // Keep primary actions legible even if a shared backdrop loses its tint.
+    if (paintFillAndRim || variant == GfGlassVariant.tinted) {
       canvas.drawRRect(pill, Paint()..color = fill);
+    }
 
+    if (paintFillAndRim) {
       // 2. Subtle top luminous sheen (concentrated in upper 40% so text stays crisp).
       final Paint sheenPaint = Paint()
         ..shader = ui.Gradient.linear(

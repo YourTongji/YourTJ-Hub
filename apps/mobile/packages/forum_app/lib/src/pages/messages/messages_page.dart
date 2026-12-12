@@ -686,14 +686,15 @@ class _MessagesPageState extends ConsumerState<MessagesPage>
                 nativeWindow: baseMetrics.nativeWindow,
               )
             : baseMetrics;
-        final bool edgeNavigation = ReadingWindowScope.edgeNavigationOf(
-          context,
-        );
+        // A chat pushed from a compact window can unfold above the shell.
+        // Only a visible edge rail occupies space within this workspace.
+        final window = ReadingWindowScope.maybeOf(context);
+        final reserveRail = window?.edgeNavigation ?? false;
         final GfSplitGeometry geometry = GfSplitGeometry.resolve(
           totalWidth: constraints.maxWidth,
           metrics: splitMetrics,
           preset: GfSplitPreset.chat,
-          reserveRailSpace: true,
+          reserveRailSpace: reserveRail,
         );
         _wideLayout = geometry.isSplit;
         final showDirectory = _wideLayout || targetConversation == null;
@@ -703,8 +704,6 @@ class _MessagesPageState extends ConsumerState<MessagesPage>
             if (mounted) _visibilityChanged();
           });
         }
-        final window = context
-            .dependOnInheritedWidgetOfExactType<ReadingWindowScope>();
         final bottomInset =
             window != null &&
                 !window.hasRail &&
@@ -757,13 +756,14 @@ class _MessagesPageState extends ConsumerState<MessagesPage>
           statusBarScrollToTopController: _scrollToTopController,
           body: (top, bottom) => _conversationBody(drafts, top, bottom),
         );
-        final Widget masterPane = MediaQuery.removePadding(
-          context: context,
-          removeRight: _wideLayout,
-          child: directory,
-        );
         final Widget detailContent = Padding(
-          padding: EdgeInsets.only(bottom: bottomInset),
+          // The input's SafeArea already consumes the home indicator.
+          padding: EdgeInsets.only(
+            bottom: math.max(
+              0.0,
+              bottomInset - MediaQuery.paddingOf(context).bottom,
+            ),
+          ),
           child: targetConversation == null
               ? _ChatEmptyState(
                   title: l10n.messagesStartChat,
@@ -776,8 +776,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage>
                   viewerDecoration: _viewerDecoration,
                   viewerUsername: _viewerUsername,
                   onBack:
-                      !_wideLayout &&
-                          _selectedConversation != null &&
+                      _selectedConversation != null &&
                           widget.targetUserId == null
                       ? () {
                           FocusManager.instance.primaryFocus?.unfocus();
@@ -787,16 +786,6 @@ class _MessagesPageState extends ConsumerState<MessagesPage>
                       : null,
                 ),
         );
-        final Widget detailPane = MediaQuery.removePadding(
-          context: context,
-          removeLeft: _wideLayout,
-          child: detailContent,
-        );
-        // Avoid double-padding when ReadingWindow edgeNavigation already puts
-        // the side-pocket clearance into MediaQuery.padding.right.
-        final bool applyRailPadding =
-            !edgeNavigation &&
-            MediaQuery.paddingOf(context).right < splitMetrics.railWidth * 0.5;
         return GfGlassGroup(
           child: GfAdaptiveSplitView(
             preset: GfSplitPreset.chat,
@@ -804,10 +793,9 @@ class _MessagesPageState extends ConsumerState<MessagesPage>
             showDetailOnSinglePane: targetConversation != null,
             masterBackgroundColor: colors.base100,
             detailBackgroundColor: colors.canvasGrouped,
-            applyRailPaddingToContent: applyRailPadding,
-            reserveRailSpace: true,
-            master: masterPane,
-            detail: detailPane,
+            reserveRailSpace: reserveRail,
+            master: directory,
+            detail: detailContent,
           ),
         );
       },
@@ -2293,6 +2281,7 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
       context,
     ).isLandscapeKeyboardCrunchForInset(effectiveKeyboardInset);
 
+    final EdgeInsets insets = MediaQuery.paddingOf(context);
     final page = PopScope(
       canPop: !_selecting && widget.onBack == null,
       onPopInvokedWithResult: (didPop, _) {
@@ -2320,7 +2309,7 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
                 : widget.onBack != null
                 ? Center(
                     child: SizedBox.square(
-                      dimension: 40,
+                      dimension: GfControl.touch,
                       child: GfGlassSurface.regular(
                         shape: GfGlassShape.circle,
                         elevation: true,
@@ -2425,7 +2414,12 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
                   },
                   child: Stack(
                     children: [
+                      // Keep every message and its visibility measurement
+                      // inside the same safe width as the composer, including
+                      // on a cover screen with a native side pocket.
                       Positioned.fill(
+                        left: insets.left,
+                        right: insets.right,
                         child: ColoredBox(
                           key: _viewportKey,
                           color: colors.canvasGrouped,
@@ -2454,16 +2448,11 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
                             : ListView.builder(
                                 controller: _scrollController,
                                 physics: const ChatViewportScrollPhysics(),
-                                // Only the timeline scrolls clear of the side
-                                // capsule; the input keeps its own safe area.
-                                padding: EdgeInsets.fromLTRB(
+                                padding: const EdgeInsets.fromLTRB(
                                   12,
                                   12,
                                   12,
-                                  18 +
-                                      ReadingWindowScope.edgeContentBottomInsetOf(
-                                        context,
-                                      ),
+                                  18,
                                 ),
                                 itemCount:
                                     timeline.length +
@@ -2721,12 +2710,8 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
                       if (_replyReturnToMessageId != null)
                         Positioned(
                           top: 12,
-                          left: 16,
-                          right:
-                              12 +
-                              (ReadingWindowScope.edgeNavigationOf(context)
-                                  ? MediaQuery.paddingOf(context).right
-                                  : 0),
+                          left: 16 + insets.left,
+                          right: 12 + insets.right,
                           child: Align(
                             alignment: Alignment.centerRight,
                             child: GfFloatingStatusPill(
@@ -2742,11 +2727,7 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
                         ),
                       if (_unseenNewMessages)
                         Positioned(
-                          right:
-                              12 +
-                              (ReadingWindowScope.edgeNavigationOf(context)
-                                  ? MediaQuery.paddingOf(context).right
-                                  : 0),
+                          right: 12 + insets.right,
                           bottom: 12,
                           child: GfFloatingStatusPill(
                             key: const Key('chat-new-messages'),
@@ -2960,11 +2941,14 @@ class _ConversationList extends ConsumerWidget {
               false);
     }).toList();
     if (filtered.isEmpty) {
-      return _ConversationEmptyState(
-        title: emptyMessage,
-        description: emptyDescription,
-        actionLabel: actionLabel,
-        onStart: onStart,
+      return Padding(
+        padding: padding,
+        child: _ConversationEmptyState(
+          title: emptyMessage,
+          description: emptyDescription,
+          actionLabel: actionLabel,
+          onStart: onStart,
+        ),
       );
     }
     final AppLocalizations l10n = AppLocalizations.of(context);
@@ -3176,7 +3160,21 @@ class _NewChatSheetState extends State<_NewChatSheet> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: _buildSheet);
+
+  Widget _buildSheet(BuildContext context, BoxConstraints constraints) {
+    // Keep at least one result in view above a landscape keyboard. Use the
+    // space left by the route rather than subtracting the keyboard twice.
+    final compact =
+        constraints.maxHeight - MediaQuery.paddingOf(context).bottom <
+        48 + 64 + 76; // Title, search, and one padded contact.
+    final close = GfGlassIconButton.regular(
+      symbol: 'x',
+      tooltip: AppLocalizations.of(context).commonClose,
+      size: 40,
+      iconSize: 18,
+      onPressed: () => Navigator.pop(context),
+    );
     final GfColors colors = GfTheme.colorsOf(context);
     final String query = _search.text.trim().toLowerCase();
     final List<UserConnectionPayload> users = widget.users.where((user) {
@@ -3188,35 +3186,34 @@ class _NewChatSheetState extends State<_NewChatSheet> {
       top: false,
       child: Column(
         children: <Widget>[
-          ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: <Widget>[
-                  Expanded(
-                    child: GfText(
-                      widget.title,
-                      style: TextStyle(
-                        color: colors.baseContent,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
+          if (!compact)
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: GfText(
+                        widget.title,
+                        style: TextStyle(
+                          color: colors.baseContent,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
-                  GfGlassIconButton.regular(
-                    symbol: 'x',
-                    tooltip: AppLocalizations.of(context).commonClose,
-                    size: 40,
-                    iconSize: 18,
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ],
+                    close,
+                  ],
+                ),
               ),
             ),
-          ),
           Container(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            // Retain focus while the title disappears during the inset animation.
+            key: const ValueKey('new-chat-search'),
+            padding: compact
+                ? const EdgeInsets.symmetric(horizontal: 12, vertical: 4)
+                : const EdgeInsets.fromLTRB(12, 8, 12, 12),
             decoration: BoxDecoration(
               border: Border(
                 bottom: BorderSide(
@@ -3225,12 +3222,21 @@ class _NewChatSheetState extends State<_NewChatSheet> {
                 ),
               ),
             ),
-            child: GfGlassSearchPill(
-              controller: _search,
-              hintText: widget.searchHint,
-              clearLabel: AppLocalizations.of(context).courseCopyClearSearch,
-              autofocus: true,
-              onChanged: (_) => setState(() {}),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GfGlassSearchPill(
+                    controller: _search,
+                    hintText: widget.searchHint,
+                    clearLabel: AppLocalizations.of(
+                      context,
+                    ).courseCopyClearSearch,
+                    autofocus: true,
+                    onChanged: (_) => setState(() {}),
+                  ),
+                ),
+                if (compact) close,
+              ],
             ),
           ),
           Expanded(
@@ -3291,7 +3297,7 @@ class _NewChatEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           mainAxisSize: MainAxisSize.min,

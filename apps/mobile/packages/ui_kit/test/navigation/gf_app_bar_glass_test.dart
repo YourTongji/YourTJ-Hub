@@ -10,6 +10,78 @@ import 'package:ui_kit/src/theme/gf_theme_data.dart';
 import '../helpers.dart';
 
 void main() {
+  testWidgets('cover toolbar does not reserve a previously removed HUD', (
+    tester,
+  ) async {
+    const size = Size(466, 678);
+    const safeArea = EdgeInsets.only(right: 84);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gfThemeData(Brightness.light),
+        home: FoldableLayoutScope(
+          metrics: FoldableLayoutMetrics.resolve(
+            size: size,
+            safeArea: safeArea,
+            nativeWindow: const GfNativeWindowSnapshot(
+              size: size,
+              safeArea: safeArea,
+              occlusionRects: [Rect.fromLTWH(392, 0, 74, 108)],
+              userInterfaceIdiom: GfUserInterfaceIdiom.phone,
+            ),
+          ),
+          child: const MediaQuery(
+            data: MediaQueryData(size: Size(382, 678)),
+            child: Scaffold(
+              appBar: GfAppBar(
+                title: Text('Home'),
+                actions: [Icon(Icons.search)],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(GfAppBar.radialHudClearanceKey), findsNothing);
+  });
+
+  testWidgets('Duo and phone actions ignore already-cleared status bars', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final size in [const Size(402, 874), const Size(669, 951)]) {
+      tester.view.physicalSize = size;
+      tester.view.padding = tester.view.viewPadding = const FakeViewPadding(
+        top: 62,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          home: FoldableLayoutScope(
+            metrics: FoldableLayoutMetrics.resolve(
+              size: size,
+              safeArea: const EdgeInsets.only(top: 62),
+              nativeWindow: GfNativeWindowSnapshot(
+                size: size,
+                safeArea: const EdgeInsets.only(top: 62),
+                occlusionRects: [Rect.fromLTWH(0, 0, size.width, 62)],
+                userInterfaceIdiom: GfUserInterfaceIdiom.phone,
+              ),
+            ),
+            child: const Scaffold(
+              appBar: GfAppBar(
+                title: Text('Account'),
+                actions: [Icon(Icons.more_horiz)],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(GfAppBar.radialHudClearanceKey), findsNothing);
+    }
+  });
+
   testWidgets(
     'GfAppBar renders floatingGlass soft edge blur and detached circular glass back orb',
     (tester) async {
@@ -77,17 +149,12 @@ void main() {
       MaterialApp(
         theme: gfThemeData(Brightness.light),
         home: const Scaffold(
-          appBar: GfAppBar(
-            title: Text('排课表'),
-            style: GfAppBarStyle.hardEdge,
-          ),
+          appBar: GfAppBar(title: Text('排课表'), style: GfAppBarStyle.hardEdge),
         ),
       ),
     );
     expect(
-      tester
-          .widget<GfScrollEdgeBlur>(find.byKey(GfAppBar.scrollEdgeKey))
-          .style,
+      tester.widget<GfScrollEdgeBlur>(find.byKey(GfAppBar.scrollEdgeKey)).style,
       GfScrollEdgeStyle.hard,
     );
 
@@ -95,10 +162,7 @@ void main() {
       MaterialApp(
         theme: gfThemeData(Brightness.light),
         home: const Scaffold(
-          appBar: GfAppBar(
-            title: Text('Legacy'),
-            style: GfAppBarStyle.solid,
-          ),
+          appBar: GfAppBar(title: Text('Legacy'), style: GfAppBarStyle.solid),
         ),
       ),
     );

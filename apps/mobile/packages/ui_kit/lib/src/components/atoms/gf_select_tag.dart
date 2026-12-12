@@ -46,7 +46,7 @@ class GfSelectTag extends StatelessWidget {
               visualDensity: VisualDensity.standard,
               shape: const WidgetStatePropertyAll(StadiumBorder()),
               textStyle: WidgetStatePropertyAll(
-                TextStyle(
+                GfTheme.typographyOf(context).label.copyWith(
                   fontSize: 13.5,
                   height: 20 / 13.5,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,

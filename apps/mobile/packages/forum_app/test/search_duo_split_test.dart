@@ -140,6 +140,7 @@ Future<GoRouter> _pumpSearch(
   FoldableLayoutMetrics? metrics,
   bool highContrast = false,
   String initialQuery = 'duo',
+  String initialScope = 'all',
   _FakeTopicSearchRepo? topicRepo,
 }) async {
   await tester.binding.setSurfaceSize(surfaceSize);
@@ -148,10 +149,22 @@ Future<GoRouter> _pumpSearch(
     routes: <RouteBase>[
       GoRoute(
         path: '/',
-        builder: (_, _) {
-          Widget page = SearchPage(initialQuery: initialQuery);
+        builder: (context, _) {
+          Widget page = SearchPage(
+            initialQuery: initialQuery,
+            initialScope: initialScope,
+          );
           if (metrics != null) {
-            page = FoldableLayoutScope(metrics: metrics, child: page);
+            final inset = metrics.nativeWindow?.safeArea ?? metrics.safeArea;
+            page = FoldableLayoutScope(
+              metrics: metrics,
+              child: MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(padding: inset, viewPadding: inset),
+                child: page,
+              ),
+            );
           }
           if (highContrast) {
             page = MediaQuery(
@@ -202,7 +215,7 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets(
-    'Duo landscape renders Linear-style GfSplitPreset.search (32%/58.5%/9.5%) with live rich preview',
+    'Duo keeps search preview after reserving the native status strip once',
     (WidgetTester tester) async {
       const Size duoLandscape = Size(951, 669);
       const Rect hinge = Rect.fromLTWH(475, 0, 1, 669);
@@ -231,8 +244,12 @@ void main() {
       );
       expect(masterRect.width, closeTo(duoLandscape.width * 0.32, 12.0));
       expect(masterRect.right, lessThan(hinge.left - 12.0));
+      final detail = tester.getRect(
+        find.byKey(const ValueKey<String>('search-preview-pane')),
+      );
+      expect(detail.right, duoLandscape.width - 84);
 
-      // Morphing glass search pill + glass segmented scope control present.
+      // Search and the scope selector are both available.
       expect(find.byType(GfGlassSearchPill), findsOneWidget);
       expect(
         find.byKey(const ValueKey<String>('search-scope-segmented')),
@@ -281,7 +298,7 @@ void main() {
       router.pop();
       await tester.pumpAndSettle();
 
-      // Switch scope via GfGlassSegmentedControl -> queries topics scope.
+      // Switch scope via GfTabBar -> queries topics scope.
       await tester.tap(
         find.descendant(
           of: find.byKey(const ValueKey<String>('search-scope-segmented')),
@@ -293,6 +310,46 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final (scope, title) in [
+    ('wiki', 'Duo Ergonomics Wiki'),
+    ('courses', 'Computer Graphics'),
+  ]) {
+    testWidgets(
+      'tablet $scope selection paints the highlight on the tile ink surface',
+      (tester) async {
+        await _pumpSearch(
+          tester,
+          surfaceSize: const Size(1280, 800),
+          initialScope: scope,
+        );
+        if (scope == 'wiki') {
+          expect(
+            find
+                .descendant(
+                  of: find.byKey(const ValueKey('search-sidebar')),
+                  matching: find.text('Wiki'),
+                )
+                .hitTestable(),
+            findsOneWidget,
+          );
+        }
+        final tile = find.widgetWithText(ListTile, title);
+        expect(tile.hitTestable(), findsOneWidget);
+        final context = tester.element(tile);
+        final material = context.findAncestorWidgetOfExactType<Material>();
+        expect(material?.color, GfTheme.colorsOf(context).primarySoft);
+        expect(
+          find.descendant(
+            of: find.byKey(GfAdaptiveSplitView.detailPaneKey),
+            matching: find.text(title),
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('compact posture stays single-pane and pushes result directly', (
     WidgetTester tester,

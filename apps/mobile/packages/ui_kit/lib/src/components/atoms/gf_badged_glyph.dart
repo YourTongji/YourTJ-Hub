@@ -20,6 +20,7 @@ class GfBadgedGlyph extends StatefulWidget {
     required this.visible,
     this.count,
     this.max = 99,
+    this.maxTrailingExtent = double.infinity,
   });
 
   final Widget glyph;
@@ -31,6 +32,10 @@ class GfBadgedGlyph extends StatefulWidget {
   /// Null or zero shows a dot.
   final int? count;
   final int max;
+
+  /// Horizontal room from the glyph center to the trailing edge of a
+  /// narrow slot or an adjacent label. Count badges tuck inward as needed.
+  final double maxTrailingExtent;
 
   static const double _pill = 16;
   static const double _dot = 8;
@@ -176,10 +181,13 @@ class _GfBadgedGlyphState extends State<GfBadgedGlyph>
     } else {
       // A count starts just past the glyph's middle and rides its top edge,
       // growing toward the trailing side as digits are added.
+      final width = _currentWidth;
+      final inset = math.max(0.0, s * 0.05 + width - widget.maxTrailingExtent);
+      // A wide mark moves up, too, so it leaves the glyph recognizable.
       rect = Rect.fromLTWH(
-        s * 0.55,
-        s * 0.16 - GfBadgedGlyph._pill / 2,
-        _currentWidth,
+        s * 0.55 - inset,
+        s * 0.16 - GfBadgedGlyph._pill / 2 - math.min(inset / 2, s * 0.2),
+        width,
         GfBadgedGlyph._pill,
       );
     }

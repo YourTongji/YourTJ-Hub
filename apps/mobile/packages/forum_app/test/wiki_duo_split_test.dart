@@ -350,7 +350,11 @@ void main() {
       expect(appBar.style, GfAppBarStyle.floatingGlass);
       final Scaffold scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
       expect(scaffold.bottomNavigationBar, isNull);
-      expect(find.byKey(WikiPage.floatingActionBarKey), findsOneWidget);
+      expect(
+        tester.getRect(find.byKey(WikiPage.floatingActionBarKey)).left,
+        greaterThanOrEqualTo(railRect.left),
+        reason: 'Search should not sit on top of the Wiki text',
+      );
       expect(find.byKey(const Key('wiki-toc-sidebar')), findsOneWidget);
 
       // 3. Scroll reader, then collapse sidebar via circular GfGlassIconButton toggle.

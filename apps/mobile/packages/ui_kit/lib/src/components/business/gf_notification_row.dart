@@ -18,6 +18,7 @@ class GfNotificationRow extends StatelessWidget {
     required this.subtitle,
     required this.time,
     required this.unread,
+    this.selected = false,
     this.actorName = '',
     this.avatarFrameColors = const [],
     this.avatarFrameAssetUrl = '',
@@ -40,6 +41,9 @@ class GfNotificationRow extends StatelessWidget {
   final String actorName;
   final String? avatarUrl;
   final bool unread;
+
+  /// An active split preview is independent of the unread state.
+  final bool selected;
   final VoidCallback? onTap, onMarkRead, onActorTap, onAvatarTap;
   final String markReadLabel;
 
@@ -58,7 +62,9 @@ class GfNotificationRow extends StatelessWidget {
       GfNotificationTone.primary => colors.primary,
       GfNotificationTone.like => const Color(0xFFF91880),
     };
-    final Color background = unread
+    final Color background = selected
+        ? Color.alphaBlend(colors.primarySoft, colors.canvas)
+        : unread
         ? Color.alphaBlend(
             colors.primary.withValues(alpha: colors.isDark ? 0.07 : 0.035),
             colors.canvas,
@@ -122,6 +128,11 @@ class GfNotificationRow extends StatelessWidget {
 
     return Material(
       color: background,
+      shape: selected
+          ? BorderDirectional(
+              start: BorderSide(color: colors.primary, width: 3),
+            )
+          : null,
       child: InkWell(
         onTap: onTap,
         child: Padding(

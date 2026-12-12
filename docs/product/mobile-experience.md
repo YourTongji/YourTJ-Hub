@@ -139,8 +139,9 @@ left pane and comments occupy the right pane (`42%`, capped at `420` pixels). Ea
 independently; reply composition and the floor picker stay in the comments pane. In Duo side-pocket
 mode, `TopicSideActions` groups a detached circular `GfGlassIconButton.regular` back orb, a unified
 `GfGlassSurface.regular` floor/like/bookmark/watch capsule and a detached `GfGlassIconButton.tinted`
-quick-reply orb (Zero Glass-on-Glass), paired with a baseline-aligned `GfFloatingComposer` and
-long-press `showGfContextMenu` actions. Folding combines both panes into one reading column up to
+quick-reply orb, paired with a baseline-aligned `GfFloatingComposer` and long-press
+`showGfContextMenu` actions. The reader and floor picker end above the measured action row or
+multiline quick reply. The expanded editor can occupy the full comments pane. Folding combines both panes into one reading column up to
 `720` pixels while mapping relative scroll offsets and preserving the unsent reply draft; see
 [0111](../decisions/0111-topic-content-and-comments-panes.md).
 
@@ -156,19 +157,23 @@ nudged clear of active vertical hinges):
 - Home and Category (`GfSplitPreset.forum`, `35.5% / 55.0% / 9.5%`) pair the single active feed (with
   collapsible `GfFloatingStatusPill` pinned strip and selected-row highlight) beside an embedded live
   `TopicPage` reader (with an expand-to-full-screen control and zero duplicate Hot feed fetch). On
-  compact, portrait and enlarged-text (`> 1.4×`) windows, Home centers cleanly at `720dp` without
-  double gutters while keeping the same `ScrollPosition` instance across fold/unfold transitions.
+  compact, portrait and enlarged-text (`> 1.4×`) windows, the selected topic stays visible
+  after a fold. Back restores the retained feed. Home bounds single-column reading to `720dp`.
 - Messages (`GfSplitPreset.chat`, `35.5% / 55.0% / 9.5%`) pairs the conversation directory beside the
   active chat with `GlobalKey` element reparenting across resize, long-press `GfContextMenu` grid
   actions, `GfFloatingStatusPill` unread/return pills and landscape keyboard-crunch compaction.
-  Notifications (`GfSplitPreset.chat`) pairs the categorized list beside a live detail preview pane.
+  Notifications (`GfSplitPreset.chat`) pairs the categorized list with a detail preview.
+  The highlighted row and preview share one selection. Changing filters clears the old preview.
+  Opening an unread row keeps its preview visible after the row leaves the unread list.
 - Schedule PK (`GfSplitPreset.schedule`, `56.0% / 34.5% / 9.5%`) pairs the 7-day `ScheduleTimeGrid`
   (with sticky weekday header under `GfScrollEdgeBlur.hard`) beside the candidate/conflict inspector,
-  degraded to a compact sheet and status bar on narrow postures.
+  using a compact sheet and status bar on narrow postures. Add and export appear once, in the
+  side rail, bottom status bar or header according to the available space.
 - Courses (`GfSplitPreset.forum`), Wiki (`GfSplitPreset.wiki`, `28.0% / 62.5% / 9.5%` with collapsible
-  TOC sidebar, `680pt` reader measure, floating glass action bar with `GfPopoverMenu` TOC and
+  TOC sidebar, `680pt` reader measure, search in the action rail when the sidebar is visible,
+  a compact floating bar with `GfPopoverMenu` TOC and
   `GfHorizontalScrollGestureGuard` for tables/code), Search (`GfSplitPreset.search`,
-  `32.0% / 58.5% / 9.5%` with live preview), Publish (`GfSplitPreset.publish`, `46.0% / 44.5% / 9.5%`
+  live preview using the preset’s 32:58.5 content ratio after system insets), Publish (`GfSplitPreset.publish`, `46.0% / 44.5% / 9.5%`
   full-height preview without the legacy `520dp` cap plus focus-mode toggle), Campus (`24%` directory
   + content workspace with inline `CampusMessagePage` preview), Profile (`35.5%` identity showcase +
   stream), Decorations (`38%` live try-on stage + grid) and Settings (`33%` directory + detail) keep
@@ -327,17 +332,19 @@ nudged clear of active vertical hinges):
   icon-only floating dock on compact windows: a 56-logical-pixel pill, centered within 20-pixel side
   margins and at most 330 pixels wide, so labels never add height or grow with text size. On iOS it
   floats over the home indicator; on Android it sits above the system navigation. Content scrolls
-  under it and stays tappable beside it. Each destination keeps its localized name for screen
-  readers and shows it as a long-press tooltip. Unread marks are tucked into the top-trailing corner
+  beneath a moving backdrop that shields the covered rows from taps. Each destination keeps
+  its localized name for screen readers. Unread marks are tucked into the top-trailing corner
   of the destination icon, as system tab bars place them: a dot, or a count capsule with tabular
   digits capped at `99+`. Instead of a coloured ring, each mark knocks a thin gap out of the icon
   behind it so it reads on glass and on the lens alike; it travels and magnifies with its icon,
   scales in when unread content arrives, nudges once when the count grows, rolls its digits up or
   down as the count changes, and eases its width between digit counts. The wide rail uses the same
   mark. Reduced motion shows changes at once.
-  Holding Campus or Notifications for about a third of a second opens a shortcut menu that blooms
-  out of the destination above the dock, or toward the content beside a vertical rail, with a
-  medium haptic, while the page behind dims and frosts and navigation itself stays clear.
+  Holding any destination for 320 ms magnifies its glyph, name and unread mark. Slide along
+  the dock or rail to inspect another destination and release over it to switch. Lifting over
+  the original destination closes a preview with no shortcuts. Campus and signed-in Notifications
+  include shortcuts below the enlarged destination. The panel opens above the dock or toward the
+  content beside a vertical rail.
   Ordinary rails and icon-only side-pocket rails offer the same shortcuts, hints and held-slide
   selection as the bottom dock. Side menus stay within the root window's content safe area and
   above the keyboard, independently of the rail's removed safe-area padding.
@@ -351,8 +358,8 @@ nudged clear of active vertical hinges):
   The same press can slide onto a shortcut — one highlight follows the finger from
   row to row with a selection haptic, never dropping out between rows; it fades where it is when
   the finger leaves and returns under the finger — and releasing over it opens that section; releasing
-  elsewhere leaves the menu open for a tap, and tapping outside, Escape or system back dismisses
-  it. When the shortcuts do not fit above the dock, as with large text or a short window, the menu
+  over the source leaves the shortcut menu open for a tap. Tapping outside, Escape or system
+  back dismisses it. When the shortcuts do not fit above the dock, as with large text or a short window, the menu
   stops above the dock and scrolls: the opening press scrolls it by holding near its top or bottom
   edge, and a drag that scrolls never picks a row. A sideways move before the menu opens still scrubs the dock, and screen readers open the
   menu through the destination's long-press action.
@@ -379,7 +386,11 @@ nudged clear of active vertical hinges):
   `clear`/`balanced` to `frosted`, and Reduce Motion settles the lens immediately without removing
   static blur unless transparency is also reduced. This is an in-house Flutter Impeller pipeline and
   does not bridge UIKit PlatformView glass. Search is a pushed
-  page, reachable from Home. Campus links to the native course catalog, scheduler and Wiki;
+  page, reachable from Home. Starting at a 900dp window width, search can keep the selected
+  result beside its preview when the safe column supports a split and text is at most 1.5×.
+  Both panes share the space remaining after system insets. The scope bar reveals the active
+  tab on direct entry and when labels need horizontal scrolling.
+  Campus links to the native course catalog, scheduler and Wiki;
   returning preserves the selected destination.
   About links to native friend links, sponsors, terms and privacy pages using the site’s published
   configuration; disabled policies remain hidden.
@@ -505,15 +516,18 @@ nudged clear of active vertical hinges):
   settle follows a fast release fling, otherwise the net movement since the drag began, so a small
   release jitter cannot reverse it. Hiding or showing them does not rebuild the root surface. Near the top they stay attached to the content; edge bounce is ignored. Content insets
   never change, so the feed does not jump. Hidden headers are clipped at the system safe-area edge;
-  the compose button follows the bottom dock, 16 pixels above it. Header borders are one physical pixel.
+  the opaque header shields the entire title and filter area. Header borders are one physical pixel.
+  Scrolling a split detail leaves the directory header in place. The Campus workspace keeps a
+  fixed header across both panes.
   While controls are hidden, off-screen tab panes scroll their reserved header band away, so a pane
   swiped or tapped into shows content rather than a blank band; the pane on screen never moves and
   returning controls restore those offsets. Reaching the top or changing destination restores the
   controls; the account drawer overlays the page and leaves their state unchanged.
   Reduced motion removes the transition; keyboard/modal interaction keeps controls visible.
   Editors and scheduler grids are pushed pages outside this behavior.
-- `Current`: Home has a `tinted` Liquid Glass compose button that expands three `regular` glass
-  choices: moment, article and question. Their Lucide icons and purple, amber and emerald tints match
+- `Current`: Home places its compose button next to Search when the centered logo and both
+  actions fit. Its menu opens below the trigger in the feed column. Narrower columns keep the
+  floating trigger above the bottom navigation. Both offer moment, article and question. Their Lucide icons and purple, amber and emerald tints match
   Web. Choosing one opens the corresponding editor; tapping outside, the close button or system back
   dismisses the menu over a lightweight non-blurring scrim. Campus and Notifications omit the floating
   compose button (`showComposeAction: false`); Messages provides a direct new-chat button (floating on

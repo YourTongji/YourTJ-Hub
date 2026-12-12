@@ -121,9 +121,7 @@ Future<void> _pumpTopic(
         tokenStorageProvider.overrideWithValue(MemoryTokenStorage()),
         offlineTopicCacheProvider.overrideWithValue(NoopOfflineCache()),
         writingStoreProvider.overrideWithValue(WritingStore()),
-        glassClarityProvider.overrideWith(
-          () => _FixedClarityNotifier(clarity),
-        ),
+        glassClarityProvider.overrideWith(() => _FixedClarityNotifier(clarity)),
         if (reserved != null)
           windowReservedRegionsProvider.overrideWith(
             (_) => Stream<WindowReservedRegions>.value(reserved),
@@ -146,6 +144,51 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
+  });
+
+  testWidgets('Duo topic reading viewport ends above floating actions', (
+    tester,
+  ) async {
+    await _pumpTopic(
+      tester,
+      size: const Size(528, 590),
+      padding: const EdgeInsets.only(bottom: 20),
+    );
+    final dock = tester.getRect(find.byType(GfFloatingControls));
+    final reader = tester.getRect(find.byKey(const Key('topic-replies-pane')));
+    expect(reader.bottom, lessThanOrEqualTo(dock.top));
+    expect(dock.top - reader.bottom, lessThanOrEqualTo(16));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Duo cover grows the reply area without covering the reader', (
+    tester,
+  ) async {
+    await _pumpTopic(
+      tester,
+      size: const Size(466, 678),
+      padding: const EdgeInsets.only(right: 84, bottom: 20),
+      reserved: const WindowReservedRegions(
+        size: Size(466, 678),
+        safeArea: EdgeInsets.only(right: 84, bottom: 20),
+        occlusions: [Rect.fromLTWH(382, 0, 84, 120)],
+      ),
+    );
+    final input = find.byType(GfFloatingComposer);
+    final reader = find.byKey(const Key('topic-replies-pane'));
+    final initialBottom = tester.getRect(reader).bottom;
+    expect(initialBottom, lessThanOrEqualTo(tester.getRect(input).top));
+    await tester.enterText(
+      find.descendant(of: input, matching: find.byType(EditableText)),
+      '一行\n两行\n三行',
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getRect(reader).bottom, lessThan(initialBottom));
+    expect(
+      tester.getRect(reader).bottom,
+      lessThanOrEqualTo(tester.getRect(input).top),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets(

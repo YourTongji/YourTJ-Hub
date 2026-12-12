@@ -6,8 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:forum_app/src/current_user.dart';
 import 'package:forum_app/src/navigation/reading_window.dart';
+import 'package:forum_app/src/navigation/window_reserved_regions.dart';
 import 'package:forum_app/src/offline/drift_cache.dart';
-import 'package:forum_app/src/pages/category/category_page.dart';
 import 'package:forum_app/src/pages/home/home_page.dart';
 import 'package:forum_app/src/pages/topic/topic_page.dart';
 import 'package:forum_app/src/providers.dart';
@@ -300,7 +300,28 @@ void main() {
       final pages = _DuoForumPages(pins: 2);
       final router = GoRouter(
         routes: [
-          GoRoute(path: '/', builder: (_, _) => const HomePage()),
+          GoRoute(
+            path: '/',
+            builder: (_, _) => const ReadingWindow(
+              enableDuoAdaptiveShell: true,
+              maxContentWidth: 1120,
+              reservedRegions: WindowReservedRegions(
+                size: Size(466, 678),
+                safeArea: EdgeInsets.only(right: 84, bottom: 34),
+                occlusions: [Rect.fromLTWH(382, 0, 84, 190)],
+              ),
+              navigationRailWidth: 220,
+              rail: SizedBox.expand(key: Key('cover-rail')),
+              duoThumbRail: SizedBox.shrink(),
+              duoPortraitBottomNavigation: SizedBox(height: 68),
+              bottomNavigation: SizedBox(key: Key('folded-dock'), height: 68),
+              child: HomePage(),
+            ),
+          ),
+          GoRoute(
+            path: '/publish',
+            builder: (_, state) => Text('publish:${state.uri.query}'),
+          ),
           GoRoute(
             path: '/p/:id',
             builder: (_, state) =>
@@ -331,6 +352,23 @@ void main() {
       // Pinned topics floating status pill present and toggles pinned strip.
       final pinnedPill = find.byKey(const ValueKey('home-pinned-status-pill'));
       expect(pinnedPill, findsOneWidget);
+      final compose = find.byKey(const ValueKey('root-compose-action'));
+      expect(
+        tester.getRect(pinnedPill).overlaps(tester.getRect(compose)),
+        isFalse,
+      );
+      expect(
+        tester.getCenter(compose).dy,
+        closeTo(tester.getCenter(find.byTooltip('搜索')).dy, 1),
+      );
+      await tester.tap(compose);
+      await tester.pumpAndSettle();
+      final menu = tester.getRect(find.byType(GfMenuSurface));
+      expect(menu.top, greaterThanOrEqualTo(tester.getRect(compose).bottom));
+      expect(menu.left, lessThan(tester.getCenter(compose).dx));
+      expect(menu.right, greaterThan(tester.getCenter(compose).dx));
+      await tester.tapAt(const Offset(800, 500));
+      await tester.pumpAndSettle();
       await tester.tap(pinnedPill);
       await tester.pumpAndSettle();
       expect(find.text('置顶帖 2'), findsOneWidget);
@@ -350,17 +388,70 @@ void main() {
         findsOneWidget,
       );
 
+      // Tablet's 220pt sidebar already occupies the left edge. The resulting
+      // 1060pt local pane must not reserve a second rail on the right.
+      tester.view.physicalSize = const Size(1280, 800);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byType(GfTopicList)).left, closeTo(220, 1));
+      expect(tester.getRect(find.byType(TopicPage)).right, closeTo(1280, 1));
+
       // Folding down to DuoCover (466x678) preserves the selected topic cleanly.
       tester.view.physicalSize = const Size(466, 678);
       await tester.pumpAndSettle();
       expect(find.byType(TopicPage), findsOneWidget);
       expect(find.text('嵌入式详情正文 #200'), findsOneWidget);
 
+      final controls = tester.getRect(find.byType(GfFloatingControls));
+      final dock = tester.getRect(find.byKey(const Key('folded-dock')));
+      expect(controls.bottom, lessThanOrEqualTo(dock.top));
+      final retainedFeed = find.byType(GfTopicList, skipOffstage: false);
+      expect(
+        TickerMode.valuesOf(tester.element(retainedFeed)).enabled,
+        isFalse,
+      );
+
       // Tapping back returns cleanly to the Home feed.
       await tester.tap(find.byTooltip('返回'));
       await tester.pumpAndSettle();
       expect(find.byType(TopicPage), findsNothing);
       expect(find.byType(GfTopicList), findsOneWidget);
+      // An unusually narrow window keeps its floating action.
+      tester.view.physicalSize = const Size(240, 678);
+      await tester.pumpAndSettle();
+      expect(tester.getCenter(compose).dy, greaterThan(500));
+
+      // The dock leaves the full title row available above a compact feed.
+      final logo = find.byKey(const ValueKey('home-logo-scroll-to-top'));
+      for (final size in const [
+        Size(402, 874),
+        Size(669, 951),
+        Size(360, 800),
+        Size(466, 678),
+      ]) {
+        tester.view.physicalSize = size;
+        await tester.pumpAndSettle();
+        final search = tester.getRect(find.byTooltip('搜索'));
+        final publish = tester.getRect(compose);
+        expect(publish.center.dy, closeTo(search.center.dy, 1));
+        expect(publish.right, lessThan(search.left));
+        expect(tester.getCenter(logo).dx, closeTo(size.width / 2, 1));
+      }
+
+      // A matched native pocket replaces the dock on the same cover.
+      tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+      tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('cover-rail')), findsOneWidget);
+      expect(
+        tester.getCenter(compose).dy,
+        closeTo(tester.getCenter(find.byTooltip('搜索')).dy, 1),
+      );
+      expect(tester.getCenter(logo).dx, closeTo(382 / 2, 1));
+      await tester.tap(compose);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('瞬间'));
+      await tester.pumpAndSettle();
+      expect(find.text('publish:type=2'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -370,10 +461,10 @@ void main() {
     (tester) async {
       final pages = _DuoForumPages();
       final router = GoRouter(
+        initialLocation: '/c/life/7',
         routes: [
-          GoRoute(
-            path: '/',
-            builder: (_, _) => const CategoryPage(slug: 'life', categoryId: 7),
+          appRouter.configuration.routes.whereType<GoRoute>().singleWhere(
+            (route) => route.path == '/c/:slug/:id',
           ),
           GoRoute(
             path: '/p/:id',

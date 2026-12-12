@@ -122,6 +122,40 @@ YOURTJ_TEST_ARTIFACTS=/absolute/path/to/screenshots flutter drive \
 测试验证 Web 表单收到该文件,不会提交导入。`YOURTJ_TEST_FILES_ONLY=true` 可跳过已覆盖的
 后台模块遍历,缩短这项单独检查;文件选择等待上限为五分钟。
 
+## 多窗口导航与阅读验收
+
+`Current`：多窗口脚本使用本地样例数据和内存数据库，沿应用路由检查首页、长按菜单、话题、
+通知、账户抽屉、私信、校园和常用二级页面。脚本保留开发构建提示条以检查顶部避让。
+截图仅作人工验收，存放在 Git 之外。模拟窗口和原生运行的结果分开保存。
+
+在 `forum_app` 目录执行以下命令，检查七种尺寸的深浅主题。结果写入
+`build/adaptive-gallery/`。完整中文字体参数是同目录两个字体文件的共同前缀，
+文件名以 `-Regular.otf` 和 `-Bold.otf` 结尾。省略该参数时仅使用测试字体子集。
+
+```bash
+flutter test test/adaptive_gallery.dart \
+  --dart-define=YOURTJ_ENVIRONMENT=dev \
+  --dart-define=YOURTJ_CJK=/path/to/NotoSansCJKsc
+```
+
+在 Android 模拟器或 Xcode 的 iOS 模拟器上，每种窗口形态分别运行一次。先用
+`flutter devices` 确定 `YOURTJ_TEST_DEVICE`。每次新建输出目录以区分不同设备和方向。
+
+```bash
+output="$(mktemp -d)"
+echo "$output"
+YOURTJ_TEST_ARTIFACTS="$output" flutter drive --debug \
+  --driver=test_driver/integration_driver.dart \
+  --target=integration_test/adaptive_gallery_test.dart -d "$YOURTJ_TEST_DEVICE" \
+  --dart-define=YOURTJ_ENVIRONMENT=dev \
+  --dart-define=YOURTJ_PREVIEW=true \
+  --dart-define=YOURTJ_API_BASE_URL=https://dev.yourtj.de \
+  --dart-define=YOURTJ_OIDC_ISSUER=https://dev.yourtj.de/api/oauth
+```
+
+检查菜单名称和角标、列表与详情的选择对应关系、滚动后的输入区和侧栏位置。
+系统状态区、真实键盘、折叠连续性和辅助功能需要在目标平台另外检查。
+
 ## 收藏分页原生验收
 
 `integration_test/profile_bookmarks_native_test.dart` 在真实 iOS 模拟器窗口和安全区中渲染

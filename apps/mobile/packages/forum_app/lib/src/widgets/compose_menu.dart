@@ -8,14 +8,42 @@ import 'package:ui_kit/ui_kit.dart';
 import '../../l10n/app_localizations.dart';
 import '../pages/publish/publish_type.dart';
 
-/// A modal first level above the FAB. The route owns dismissal and focus, so
-/// taps cannot reach the feed or retained destination underneath it.
+/// Anchor the chooser to a toolbar control or, with [bottom], a floating
+/// action button. Both presentations block taps on the underlying feed.
 Future<void> showComposeMenu(
   BuildContext context, {
-  required double bottom,
+  double? bottom,
   Future<void> Function(PublishType type)? onCompose,
 }) async {
   final l10n = AppLocalizations.of(context);
+  final type = bottom == null
+      ? await showGfPopoverMenu<PublishType>(
+          context,
+          maxWidth: 220,
+          items: [
+            for (final option in PublishType.values)
+              GfPopoverMenuItem(
+                value: option,
+                label: option.label(l10n),
+                leading: PublishTypeIcon(option, size: 28),
+              ),
+          ],
+        )
+      : await _floatingChooser(context, bottom, l10n);
+  if (type != null && context.mounted) {
+    if (onCompose != null) {
+      await onCompose(type);
+    } else {
+      context.push('/publish?type=${type.value}');
+    }
+  }
+}
+
+Future<PublishType?> _floatingChooser(
+  BuildContext context,
+  double bottom,
+  AppLocalizations l10n,
+) {
   final source = context.findRenderObject();
   final window = MediaQuery.of(
     Navigator.of(context, rootNavigator: true).context,
@@ -34,7 +62,7 @@ Future<void> showComposeMenu(
               MediaQuery.paddingOf(context).right)
           .clamp(0.0, window.size.width);
   final options = PublishType.values;
-  final type = await showGeneralDialog<PublishType>(
+  return showGeneralDialog<PublishType>(
     context: context,
     barrierDismissible: true,
     barrierLabel: l10n.commonClose,
@@ -112,13 +140,6 @@ Future<void> showComposeMenu(
       ),
     ),
   );
-  if (type != null && context.mounted) {
-    if (onCompose != null) {
-      await onCompose(type);
-    } else {
-      context.push('/publish?type=${type.value}');
-    }
-  }
 }
 
 /// Dims the page and, on glass, frosts it, so the menu's glass reads against

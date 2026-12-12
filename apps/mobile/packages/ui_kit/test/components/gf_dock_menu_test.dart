@@ -330,6 +330,44 @@ void main() {
     expect(picked, <String>['s7']);
   });
 
+  testWidgets('a magnified title stays clear of a scrolled shortcut list', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(400, 420);
+    addTearDown(tester.view.reset);
+    final picked = <String>[];
+    final entries = [
+      ..._sections(picked),
+      GfDockMenuEntry(
+        label: '当前分区',
+        symbol: 'sun',
+        selected: true,
+        onSelected: () => picked.add('current'),
+      ),
+    ];
+    await tester.pumpWidget(
+      _bottomApp(_dock(picked: picked, entries: entries), textScale: 1.6),
+    );
+    final gesture = await tester.startGesture(tester.getCenter(_target(1)));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    final title = tester.getRect(
+      find.byKey(const ValueKey('gf-dock-menu-preview')),
+    );
+    final rows = tester.getRect(find.byType(SingleChildScrollView));
+    expect(title.top, greaterThanOrEqualTo(16));
+    expect(title.bottom, lessThanOrEqualTo(rows.top));
+    expect(rows.contains(tester.getCenter(find.text('当前分区'))), isTrue);
+    await gesture.moveTo(title.center);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(picked, isEmpty);
+    await tester.tap(find.text('当前分区'));
+    await tester.pumpAndSettle();
+    expect(picked, ['current']);
+  });
+
   testWidgets('a drag that scrolls the rows picks nothing', (tester) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(400, 420);
@@ -347,7 +385,8 @@ void main() {
 
     await tester.dragFrom(
       Offset(rows.center.dx, rows.bottom - 24),
-      const Offset(0, -200),
+      // Scroll far enough for the last row even with the enlarged header.
+      Offset(0, -rows.height * 1.5),
     );
     await tester.pumpAndSettle();
     expect(picked, isEmpty);

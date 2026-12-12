@@ -228,7 +228,20 @@ class AccountDrawerLayerState extends State<AccountDrawerLayer>
                     width: _drawerWidth,
                     child: FocusScope(
                       node: _focusScopeNode,
-                      child: const AccountDrawer(),
+                      child: MediaQuery.removePadding(
+                        context: context,
+                        // A floating leading drawer never reaches the far
+                        // side of a wide window, even when the rail moves.
+                        removeRight:
+                            _direction > 0 &&
+                            constraints.maxWidth - _drawerWidth >=
+                                MediaQuery.paddingOf(context).right,
+                        removeLeft:
+                            _direction < 0 &&
+                            constraints.maxWidth - _drawerWidth >=
+                                MediaQuery.paddingOf(context).left,
+                        child: const AccountDrawer(),
+                      ),
                     ),
                   ),
                 ],

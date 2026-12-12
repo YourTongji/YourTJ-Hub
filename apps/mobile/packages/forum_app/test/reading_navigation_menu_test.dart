@@ -68,6 +68,10 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pumpAndSettle();
         expect(_row(0), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('gf-dock-menu-preview')),
+          findsOneWidget,
+        );
         final panel = tester.getRect(
           find.byKey(const ValueKey('gf-dock-menu-panel')),
         );
@@ -95,6 +99,55 @@ void main() {
         expect(tester.takeException(), isNull);
       });
     }
+  }
+
+  for (final width in [96.0, 220.0]) {
+    testWidgets('wide rail ($width) magnifies and scrubs to a visible tab', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1280, 800);
+      addTearDown(tester.view.reset);
+      final selected = <int>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          home: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              width: width,
+              child: ReadingNavigationRail(
+                items: _items([]),
+                currentIndex: 0,
+                onSelected: selected.add,
+              ),
+            ),
+          ),
+        ),
+      );
+      final gesture = await tester.startGesture(
+        tester.getCenter(_destination(0)),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      final viewer = find.byKey(const ValueKey('gf-dock-menu-preview'));
+      expect(
+        find.descendant(of: viewer, matching: find.text('Home')),
+        findsOneWidget,
+      );
+      expect(tester.getRect(viewer).left, greaterThanOrEqualTo(width));
+      await gesture.moveTo(tester.getCenter(_destination(2)));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: viewer, matching: find.text('Notifications')),
+        findsOneWidget,
+      );
+      expect(selected, isEmpty);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(selected, [2]);
+      expect(viewer, findsNothing);
+    });
   }
 
   testWidgets(

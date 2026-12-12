@@ -22,7 +22,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../format.dart';
 import '../../asset_url.dart';
 import '../../providers.dart';
-import '../../navigation/reading_window.dart';
+import '../../navigation/reading_chrome.dart';
 import '../../navigation/tab_scroll_registry.dart';
 import '../../navigation/shell_sections.dart';
 import '../../widgets/root_surface.dart';
@@ -81,7 +81,6 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   final Set<int> _reading = {};
   final Set<int> _acknowledged = {};
   final Map<int, String> _readErrors = {};
-  int? _selectedNotificationId;
   NotificationPayload? _selectedNotification;
   bool _splitLayout = false;
   final _scrolls = <String, GfScrollToTopController>{};
@@ -148,6 +147,9 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     if (!silent) {
       setState(() {
         _loadMoreError = null;
+        // A different filter/category must not expose the previous preview
+        // while loading, on failure, or when the new result is empty.
+        _selectedNotification = null;
         _list = const AsyncValue.loading();
       });
     }
@@ -172,13 +174,13 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         _items.clear();
         _items.addAll(_mergeRead(resp.items));
         _cursor = resp.nextCursor;
-        if (_selectedNotificationId != null) {
-          for (final item in _items) {
-            if (item.id == _selectedNotificationId) {
-              _selectedNotification = item;
-              break;
-            }
-          }
+        final selected = _selectedNotification;
+        if (selected != null) {
+          // Opening an unread row acknowledges it, which removes the row
+          // from this filter. Keep that explicit selection readable.
+          _selectedNotification =
+              _items.where((item) => item.id == selected.id).firstOrNull ??
+              (filter == 'unread' && selected.isRead ? selected : null);
         }
       });
     } catch (e, st) {
@@ -308,6 +310,9 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       setState(() {
         _acknowledged.addAll(ids);
         _readErrors.clear();
+        if (ids.contains(_selectedNotification?.id)) {
+          _selectedNotification = _selectedNotification?.copyWith(isRead: true);
+        }
         final items = _mergeRead(_items).toList();
         _items
           ..clear()
@@ -385,33 +390,20 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
   void _openNotification(NotificationPayload n) {
     _markRead(n);
     if (_splitLayout) {
-      setState(() {
-        _selectedNotificationId = n.id;
-        _selectedNotification = n;
-      });
+      setState(() => _selectedNotification = n);
       return;
     }
     final target = notificationTarget(n);
     if (target != null) context.push(target);
   }
 
-  NotificationPayload? _activePreviewNotification() {
-    final int? selectedId = _selectedNotificationId;
-    if (selectedId != null) {
-      for (final NotificationPayload item in _items) {
-        if (item.id == selectedId) return item;
-      }
-      if (_selectedNotification?.id == selectedId) {
-        return _selectedNotification;
-      }
-    }
-    return _items.isNotEmpty ? _items.first : null;
-  }
+  NotificationPayload? _activePreviewNotification() =>
+      _list.hasValue ? _selectedNotification ?? _items.firstOrNull : null;
 
   (String, GfNotificationTone) _visualFor(NotificationPayload n) =>
       switch (notificationAppeal(n).isNotEmpty
-          ? notificationAppeal(n)
-          : notificationEvent(n)) {
+      ? notificationAppeal(n)
+      : notificationEvent(n)) {
         'appealSubmitted' => ('undo-2', GfNotificationTone.info),
         'appealApproved' => ('circle-check', GfNotificationTone.success),
         'appealRejected' => ('circle-alert', GfNotificationTone.warning),
@@ -458,7 +450,6 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       _markingAll = false;
       _refreshing = false;
       _realtimeDirty = false;
-      _selectedNotificationId = null;
       _selectedNotification = null;
       _cursor = 0;
       _load();
@@ -586,8 +577,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                                           ? l10n.notificationsUnreadEmpty
                                           : l10n.notificationsEmpty,
                                       description: _filter == 'unread'
-                                          ? l10n
-                                                .notificationsUnreadEmptyDescription
+                                          ? l10n.notificationsUnreadEmptyDescription
                                           : l10n.notificationsEmptyDescription,
                                       symbol: 'bell',
                                       action: GfButton(
@@ -659,16 +649,13 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                                     : '';
                                 final bool isSelected =
                                     splitActive && activePreview?.id == n.id;
-                                return DecoratedBox(
+                                return Semantics(
                                   key: ValueKey(n.id),
-                                  decoration: BoxDecoration(
-                                    color: isSelected
-                                        ? colors.primarySoft
-                                        : Colors.transparent,
-                                  ),
+                                  selected: splitActive ? isSelected : null,
                                   child: Column(
                                     children: [
                                       GfNotificationRow(
+                                        selected: isSelected,
                                         avatarFrameColors:
                                             n.actor.publicUid != null
                                             ? const []
@@ -803,17 +790,22 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                 ),
               ),
             ),
+            // The fade belongs to the bottom edge of the moving toolbar.
+            // A fixed band here would blur rows halfway down the viewport.
             Positioned(
-              top: top,
+              top: 0,
               left: 0,
               right: 0,
-              height: 18,
-              child: IgnorePointer(
-                child: GfScrollEdgeBlur(
-                  edge: GfScrollEdgePosition.top,
-                  style: GfScrollEdgeStyle.soft,
-                  extent: 18,
-                  baseColor: colors.base100,
+              child: ReadingChromeSlide(
+                direction: -1,
+                child: Padding(
+                  padding: EdgeInsets.only(top: top),
+                  child: GfScrollEdgeBlur(
+                    edge: GfScrollEdgePosition.top,
+                    style: GfScrollEdgeStyle.soft,
+                    extent: 18,
+                    baseColor: colors.base100,
+                  ),
                 ),
               ),
             ),
@@ -866,44 +858,32 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         final NotificationPayload? activePreview = _splitLayout
             ? _activePreviewNotification()
             : null;
-        final bool edgeNavigation = ReadingWindowScope.edgeNavigationOf(
-          context,
+        final Widget master = buildMasterSurface(
+          splitActive: _splitLayout,
+          activePreview: activePreview,
         );
-        final bool applyRailPadding =
-            !edgeNavigation &&
-            MediaQuery.paddingOf(context).right < splitMetrics.railWidth * 0.5;
-        final Widget master = MediaQuery.removePadding(
-          context: context,
-          removeRight: _splitLayout,
-          child: buildMasterSurface(
-            splitActive: _splitLayout,
-            activePreview: activePreview,
-          ),
-        );
-        final Widget detail = MediaQuery.removePadding(
-          context: context,
-          removeLeft: _splitLayout,
-          child: activePreview == null
-              ? _NotificationEmptyDetail(
-                  title: l10n.notificationsTitle,
-                  description: l10n.notificationsEmptyDescription,
-                )
-              : _NotificationDetailPane(
-                  notification: activePreview,
-                  visual: _visualFor(activePreview),
-                  markingRead: _reading.contains(activePreview.id),
-                  onMarkRead:
-                      activePreview.isRead ||
-                          _reading.contains(activePreview.id) ||
-                          _markingAll
-                      ? null
-                      : () => _markRead(activePreview),
-                  onOpenTarget: () {
-                    final String? target = notificationTarget(activePreview);
-                    if (target != null) context.push(target);
-                  },
-                ),
-        );
+        final Widget detail = activePreview == null
+            ? _NotificationEmptyDetail(
+                title: l10n.notificationsTitle,
+                description: l10n.notificationsEmptyDescription,
+              )
+            : _NotificationDetailPane(
+                notification: activePreview,
+                visual: _visualFor(activePreview),
+                markingRead: _reading.contains(activePreview.id),
+                onMarkRead:
+                    activePreview.isRead ||
+                        _reading.contains(activePreview.id) ||
+                        _markingAll
+                    ? null
+                    : () => _markRead(activePreview),
+                onOpenTarget: () {
+                  final target = notificationTarget(activePreview);
+                  if (target == null) return;
+                  _markRead(activePreview);
+                  context.push(target);
+                },
+              );
         return GfGlassGroup(
           child: GfAdaptiveSplitView(
             preset: GfSplitPreset.chat,
@@ -911,7 +891,6 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
             showDetailOnSinglePane: false,
             masterBackgroundColor: colors.base100,
             detailBackgroundColor: colors.canvasGrouped,
-            applyRailPaddingToContent: applyRailPadding,
             reserveRailSpace: true,
             master: master,
             detail: detail,
@@ -1017,6 +996,8 @@ class _NotificationDetailPane extends StatelessWidget {
         ],
       ),
       body: SingleChildScrollView(
+        key: ValueKey(('notification-detail-scroll', notification.id)),
+        primary: false,
         padding: EdgeInsets.fromLTRB(
           20,
           16,

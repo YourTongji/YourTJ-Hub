@@ -20,6 +20,7 @@ import '../../format.dart';
 import '../../navigation/reading_window.dart';
 import '../../navigation/tab_scroll_registry.dart';
 import '../../theme/glass_preferences_provider.dart';
+import '../../widgets/compose_menu.dart';
 import '../topic/topic_page.dart';
 import '../../server_messages.dart';
 import '../../widgets/status_views.dart';
@@ -95,6 +96,10 @@ class _HomeFeedState {
     loadCancel?.cancel("home feed disposed");
     loadMoreCancel?.cancel("home feed disposed");
   }
+
+  bool get collapsePinned => category == null
+      ? sort != 'following'
+      : page.valueOrNull?.sort == 'latest';
 
   final scrollToTop = GfScrollToTopController();
 }
@@ -1065,6 +1070,9 @@ class _HomePageState extends ConsumerState<HomePage>
         _feeds[_swipeLoadingFeedKey]?.page.isLoading != true) {
       _swipeLoadingFeedKey = null;
     }
+    final pinnedCount = _activeFeed.collapsePinned && _activeFeed.page.hasValue
+        ? _activeFeed.topics.where((topic) => topic.pinWeight > 0).length
+        : 0;
     final FoldableLayoutMetrics ambientMetrics = FoldableLayoutMetrics.of(
       context,
     );
@@ -1088,12 +1096,22 @@ class _HomePageState extends ConsumerState<HomePage>
                 userRailEdgeOverride: railEdgeOverride,
                 userClarity: userClarity,
               );
+        final window = ReadingWindowScope.maybeOf(context);
         final bool useSplit =
             effectiveMetrics.supportsSplitView &&
             effectiveMetrics.textScale <= 1.4;
-        final Widget surface = KeyedSubtree(
-          key: _masterSurfaceKey,
-          child: RootSurface(
+        Widget buildFeedSurface(BuildContext context, BoxConstraints pane) {
+          // Keep the logo centred even when the rail moves to the other side.
+          // Measure the actual pane, after the split has consumed its gutter.
+          final available =
+              pane.maxWidth - MediaQuery.paddingOf(context).horizontal;
+          final trailing =
+              8 + 44 + 4 + 44 + GfAppBar.headerTrailingInset(context);
+          final headerCompose = available >= 48 + 2 * trailing;
+          final actionClearance = headerCompose && pinnedCount <= 1
+              ? 0.0
+              : 72.0;
+          return RootSurface(
             swipeTabIndex: selectedSortIndex,
             swipeTabCount: sortKeys.length,
             onSwipeTabChanged: (index) =>
@@ -1108,7 +1126,36 @@ class _HomePageState extends ConsumerState<HomePage>
             ),
             headerStretch: _pullRefresh.stretch,
             contentShift: _pullRefresh.contentShift,
+            showComposeAction: !headerCompose,
+            actionAccessory: pinnedCount <= 1
+                ? null
+                : GfFloatingStatusPill(
+                    key: const ValueKey<String>('home-pinned-status-pill'),
+                    collapsible: true,
+                    collapsed: !_pinnedExpanded,
+                    symbol: 'pin-filled',
+                    label: _pinnedExpanded
+                        ? l10n.announcementCollapseAction
+                        : l10n.homePinnedTopics(pinnedCount),
+                    onPressed: () {
+                      setState(() => _pinnedExpanded = !_pinnedExpanded);
+                      if (_pinnedExpanded) {
+                        unawaited(_scrollToTopController.scrollToTop());
+                      }
+                    },
+                  ),
             actions: [
+              if (headerCompose) ...[
+                Builder(
+                  builder: (anchor) => GfGlassIconButton.tinted(
+                    key: const ValueKey('root-compose-action'),
+                    tooltip: l10n.navPublish,
+                    symbol: 'plus',
+                    onPressed: () => showComposeMenu(anchor),
+                  ),
+                ),
+                const SizedBox(width: 4),
+              ],
               GfGlassIconButton.regular(
                 symbol: 'search',
                 tooltip: l10n.commonSearch,
@@ -1140,7 +1187,7 @@ class _HomePageState extends ConsumerState<HomePage>
                 _activeFeed,
                 controller,
                 top,
-                bottom,
+                bottom + actionClearance,
                 splitActive: useSplit,
               ),
             ),
@@ -1153,7 +1200,9 @@ class _HomePageState extends ConsumerState<HomePage>
               final feed = _sort.isEmpty && sort == selectedSort
                   ? _activeFeed
                   : _feeds[_key(sort, _category)];
-              if (feed == null) return const LogoMotionLoader(showMessage: true);
+              if (feed == null) {
+                return const LogoMotionLoader(showMessage: true);
+              }
               return GfScrollToTop(
                 key: feed.scrollKey,
                 semanticLabel: l10n.commonBackToTop,
@@ -1163,46 +1212,23 @@ class _HomePageState extends ConsumerState<HomePage>
                   feed,
                   controller,
                   top,
-                  bottom,
+                  bottom + actionClearance,
                   swipePreview: true,
                   splitActive: useSplit,
                 ),
               );
             },
-          ),
-        );
-
-        final int? selectedId = _selectedTopicId;
-        // Fold-down continuity: preserve an active detail topic on top of the
-        // kept-alive master feed so folding from Duo landscape to cover/portrait
-        // neither loses the open topic nor resets the feed scroll offset.
-        if (!useSplit && selectedId != null) {
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              Offstage(offstage: true, child: surface),
-              TopicPage(
-                key: _topicKeyFor(selectedId),
-                topicId: selectedId,
-                embedded: true,
-                onBackOverride: () => setState(() => _selectedTopicId = null),
-                onExpandFullScreen: () => context.push('/p/$selectedId'),
-              ),
-            ],
           );
         }
 
-        // Keep one stable MediaQuery wrapper chain around `surface` across both
-        // split and single-column modes so `ScrollableState` never re-runs
-        // `didChangeDependencies` and retains the exact `ScrollPosition` instance
-        // across fold/unfold/resize transitions.
+        final surface = LayoutBuilder(
+          key: _masterSurfaceKey,
+          builder: buildFeedSurface,
+        );
+        final int? selectedId = _selectedTopicId;
         final Widget masterPane;
         if (useSplit || constraints.maxWidth <= 720) {
-          masterPane = MediaQuery.removePadding(
-            context: context,
-            removeRight: useSplit,
-            child: surface,
-          );
+          masterPane = surface;
         } else {
           // Large-text (> 1.4x) wide single-column fallback: center cleanly at
           // 720pt without duplicating ReadingWindow vertical borders (D-07).
@@ -1266,19 +1292,34 @@ class _HomePageState extends ConsumerState<HomePage>
                 userClarity: userClarity,
               );
 
+        // A folded reader is still inside the Home branch. TopicPage owns
+        // its safe-area padding, and the keyboard temporarily hides the dock.
+        final dockInset =
+            !useSplit &&
+                selectedId != null &&
+                window?.hasRail == false &&
+                media.viewInsets.bottom == 0
+            ? RootSurface.navigationMetricsOf(context).contentBottomInset -
+                  media.padding.bottom
+            : 0.0;
         return GfAdaptiveSplitView(
           preset: GfSplitPreset.forum,
           metrics: splitMetrics,
+          // A tablet sidebar already sits outside this column. Only an
+          // overlaid thumb rail needs a corridor inside the split.
+          reserveRailSpace: window?.edgeNavigation ?? true,
           master: masterPane,
+          showDetailOnSinglePane: selectedId != null,
           detail: selectedId == null
               ? null
-              : MediaQuery.removePadding(
-                  context: context,
-                  removeLeft: true,
+              : Padding(
+                  padding: EdgeInsets.only(bottom: dockInset),
                   child: TopicPage(
                     key: _topicKeyFor(selectedId),
                     topicId: selectedId,
                     embedded: true,
+                    onBackOverride: () =>
+                        setState(() => _selectedTopicId = null),
                     onExpandFullScreen: () => context.push('/p/$selectedId'),
                   ),
                 ),
@@ -1324,13 +1365,7 @@ class _HomePageState extends ConsumerState<HomePage>
         ),
       ),
       data: (props) {
-        final bool collapsePinned = feed.category == null
-            ? feed.sort != 'following'
-            : props.sort == 'latest';
-        final int pinnedCount = collapsePinned
-            ? feed.topics.where((topic) => topic.pinWeight > 0).length
-            : 0;
-        final Widget list = LogoPullRefresh(
+        return LogoPullRefresh(
           controller: _pullRefresh,
           enabled: !swipePreview,
           onRefresh: () => _load(silent: true, target: feed),
@@ -1363,7 +1398,7 @@ class _HomePageState extends ConsumerState<HomePage>
             onCategorySelected: _filterCategory,
             stickerLibrary: ref.watch(stickerLibraryProvider),
             feedMode: _feedMode,
-            collapsePinned: collapsePinned,
+            collapsePinned: feed.collapsePinned,
             pinnedExpanded: _pinnedExpanded,
             onPinnedExpandedChanged: (expanded) =>
                 setState(() => _pinnedExpanded = expanded),
@@ -1389,28 +1424,6 @@ class _HomePageState extends ConsumerState<HomePage>
             hasMore: !feed.cached && props.pagination.hasNext,
             onLoadMore: () => _loadMore(feed),
           ),
-        );
-        if (swipePreview || pinnedCount <= 1) return list;
-        return Stack(
-          children: [
-            list,
-            PositionedDirectional(
-              end: 14,
-              bottom: math.max(12.0, bottom) + 8,
-              child: GfFloatingStatusPill(
-                key: const ValueKey<String>('home-pinned-status-pill'),
-                collapsible: true,
-                collapsed: !_pinnedExpanded,
-                symbol: 'pin-filled',
-                count: pinnedCount,
-                label: _pinnedExpanded
-                    ? l10n.announcementCollapseAction
-                    : l10n.homePinnedTopics(pinnedCount),
-                onPressed: () =>
-                    setState(() => _pinnedExpanded = !_pinnedExpanded),
-              ),
-            ),
-          ],
         );
       },
     );

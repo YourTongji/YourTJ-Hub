@@ -192,50 +192,65 @@ class _PreviewStatusHostState extends State<PreviewStatusHost>
         if (_validity != PreviewValidity.current)
           Material(
             color: Theme.of(context).colorScheme.secondaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final stacked =
-                      constraints.maxWidth < 600 ||
-                      MediaQuery.textScalerOf(context).scale(14) > 21;
-                  final message = GfText(
-                    _validity == PreviewValidity.building
-                        ? l10n.previewBuildPending
-                        : _validity == PreviewValidity.stale
-                        ? l10n.previewStale
-                        : l10n.previewStatusUnknown,
-                  );
-                  return Flex(
-                    direction: stacked ? Axis.vertical : Axis.horizontal,
-                    crossAxisAlignment: stacked
-                        ? CrossAxisAlignment.stretch
-                        : CrossAxisAlignment.center,
-                    children: [
-                      if (stacked) message else Expanded(child: message),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: () async {
-                            try {
-                              await launchUrl(
-                                Uri.parse(previewStatusUrl),
-                                mode: LaunchMode.externalApplication,
-                              );
-                            } catch (_) {
-                              // Keep the notice and app available when no browser can open.
-                            }
-                          },
-                          child: GfText(l10n.previewStatusLink),
+            child: SafeArea(
+              top: false,
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final stacked =
+                        constraints.maxWidth < 600 ||
+                        MediaQuery.textScalerOf(context).scale(14) > 21;
+                    final message = GfText(
+                      _validity == PreviewValidity.building
+                          ? l10n.previewBuildPending
+                          : _validity == PreviewValidity.stale
+                          ? l10n.previewStale
+                          : l10n.previewStatusUnknown,
+                    );
+                    return Flex(
+                      direction: stacked ? Axis.vertical : Axis.horizontal,
+                      crossAxisAlignment: stacked
+                          ? CrossAxisAlignment.stretch
+                          : CrossAxisAlignment.center,
+                      children: [
+                        if (stacked) message else Expanded(child: message),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () async {
+                              try {
+                                await launchUrl(
+                                  Uri.parse(previewStatusUrl),
+                                  mode: LaunchMode.externalApplication,
+                                );
+                              } catch (_) {
+                                // Keep the notice and app available when no browser can open.
+                              }
+                            },
+                            child: GfText(l10n.previewStatusLink),
+                          ),
                         ),
-                      ),
-                    ],
-                  );
-                },
+                      ],
+                    );
+                  },
+                ),
               ),
             ),
           ),
-        Expanded(child: widget.child),
+        // The development label already spans the status bar. Keep the
+        // original viewport size so native side-pocket coordinates still match.
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: widget.child,
+          ),
+        ),
       ],
     );
   }

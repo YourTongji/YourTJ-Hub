@@ -46,6 +46,53 @@ class GfBottomNavigationItem {
       : label;
 }
 
+/// A held tab reveals a magnified glyph and title. Only the opening tab
+/// supplies shortcuts. Other tabs can be inspected and chosen by sliding.
+GfDockMenuHandle showGfTabMenu(
+  BuildContext context, {
+  required List<GfBottomNavigationItem> items,
+  required int index,
+  required int currentIndex,
+  required ValueChanged<int> onSelected,
+  required RRect dock,
+  required Rect Function(int) boundsOf,
+  GfDockMenuPlacement placement = GfDockMenuPlacement.above,
+  bool enableHaptics = true,
+  bool reduceMotion = false,
+  bool magnify = true,
+}) {
+  final targets = [
+    for (int i = 0; i < items.length; i++)
+      GfDockMenuTarget(
+        bounds: boundsOf(i),
+        label: items[i].label,
+        symbol: items[i].selectedSymbol,
+        badge: items[i].badge,
+        badgeCount: items[i].badgeCount,
+        onSelected: i == currentIndex ? null : () => onSelected(i),
+      ),
+  ];
+  final entries = items[index].menu?.call() ?? const <GfDockMenuEntry>[];
+  if (enableHaptics) {
+    if (entries.isEmpty) {
+      HapticFeedback.selectionClick();
+    } else {
+      HapticFeedback.mediumImpact();
+    }
+  }
+  return showGfDockMenu(
+    context,
+    entries: entries,
+    label: items[index].label,
+    targets: magnify ? targets : const [],
+    source: targets[index].bounds,
+    dock: dock,
+    placement: placement,
+    enableHaptics: enableHaptics,
+    reduceMotion: reduceMotion,
+  );
+}
+
 /// Shared geometry for the compact navigation shell.
 ///
 /// Keeping these offsets here prevents page content and floating actions from
@@ -844,20 +891,22 @@ class _DockState extends State<_Dock> with TickerProviderStateMixin {
 
   void _openMenu(int index) {
     if (_menu != null) return;
-    final List<GfDockMenuEntry>? entries = widget.items[index].menu?.call();
     final RenderObject? box = context.findRenderObject();
-    if (entries == null || entries.isEmpty || box is! RenderBox) return;
+    if (box is! RenderBox) return;
     _pressUp();
-    HapticFeedback.mediumImpact();
     final Offset origin = box.localToGlobal(Offset.zero);
     final Rect dock = origin & box.size;
-    final double center = origin.dx + _geometry.centerOf(index.toDouble());
-    final GfDockMenuHandle menu = _menu = showGfDockMenu(
+    final GfDockMenuHandle menu = _menu = showGfTabMenu(
       context,
-      entries: entries,
-      label: widget.items[index].label,
-      source: Rect.fromCenter(
-        center: Offset(center, dock.center.dy),
+      items: widget.items,
+      index: index,
+      currentIndex: widget.currentIndex,
+      onSelected: widget.onSelected,
+      boundsOf: (i) => Rect.fromCenter(
+        center: Offset(
+          origin.dx + _geometry.centerOf(i.toDouble()),
+          dock.center.dy,
+        ),
         width: _geometry.pitch,
         height: dock.height,
       ),
@@ -1032,7 +1081,7 @@ class _DockState extends State<_Dock> with TickerProviderStateMixin {
               hint: widget.items[i].menuHint,
               child: ExcludeSemantics(
                 child: GfDockMenuPress(
-                  enabled: widget.items[i].menu != null,
+                  enabled: true,
                   onOpen: () => _openMenu(i),
                   onMove: (Offset position) => _menu?.track(position),
                   onRelease: (Offset position) => _menu?.release(position),
@@ -1260,26 +1309,23 @@ class _BarState extends State<_Bar> {
 
   void _openMenu(int index) {
     if (_menu != null) return;
-    final List<GfDockMenuEntry>? entries = widget.items[index].menu?.call();
     final RenderObject? bar = context.findRenderObject();
-    final RenderObject? slot = _slots[index].currentContext?.findRenderObject();
-    if (entries == null ||
-        entries.isEmpty ||
-        bar is! RenderBox ||
-        slot is! RenderBox) {
-      return;
-    }
-    HapticFeedback.mediumImpact();
+    if (bar is! RenderBox) return;
     // The glyph rises back from the press; its platter stays lit.
     setState(() {
       _pressed = -1;
       _held = index;
     });
-    final GfDockMenuHandle menu = _menu = showGfDockMenu(
+    final GfDockMenuHandle menu = _menu = showGfTabMenu(
       context,
-      entries: entries,
-      label: widget.items[index].label,
-      source: slot.localToGlobal(Offset.zero) & slot.size,
+      items: widget.items,
+      index: index,
+      currentIndex: widget.currentIndex,
+      onSelected: widget.onSelected,
+      boundsOf: (i) {
+        final slot = _slots[i].currentContext!.findRenderObject()! as RenderBox;
+        return slot.localToGlobal(Offset.zero) & slot.size;
+      },
       dock: RRect.fromRectAndRadius(
         bar.localToGlobal(Offset.zero) & bar.size,
         Radius.zero,
@@ -1336,7 +1382,7 @@ class _BarState extends State<_Bar> {
         hint: item.menuHint,
         child: ExcludeSemantics(
           child: GfDockMenuPress(
-            enabled: item.menu != null,
+            enabled: true,
             onOpen: () => _openMenu(i),
             onMove: (Offset position) => _menu?.track(position),
             onRelease: (Offset position) => _menu?.release(position),
@@ -1513,8 +1559,7 @@ class _BarDestinationContent extends StatelessWidget {
   );
 }
 
-/// Icon-only destinations reveal their name on long press; the destination
-/// node already carries it for screen readers.
+/// Hover still reveals icon-only labels. Touch uses the enlarged preview.
 class _LabelTooltip extends StatelessWidget {
   const _LabelTooltip({
     required this.label,
@@ -1528,7 +1573,12 @@ class _LabelTooltip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => enabled
-      ? Tooltip(message: label, excludeFromSemantics: true, child: child)
+      ? Tooltip(
+          message: label,
+          triggerMode: TooltipTriggerMode.manual,
+          excludeFromSemantics: true,
+          child: child,
+        )
       : child;
 }
 

@@ -53,6 +53,118 @@ class _DetachingPageState extends State<_DetachingPage> {
 }
 
 void main() {
+  testWidgets('root title stays centered and only avoids an overlapping HUD', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final (size, top, rects) in const [
+      (Size(669, 951), 0.0, [Rect.fromLTWH(550, 0, 110, 70)]),
+      (Size(669, 951), 80.0, [Rect.fromLTWH(550, 0, 110, 70)]),
+      // On ordinary phones UIKit reports the full-width status bar.
+      (Size(402, 874), 62.0, [Rect.fromLTWH(0, 0, 402, 62)]),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.padding = FakeViewPadding(top: top);
+      tester.view.viewPadding = FakeViewPadding(top: top);
+      final metrics = FoldableLayoutMetrics.resolve(
+        size: size,
+        safeArea: EdgeInsets.only(top: top),
+        nativeWindow: GfNativeWindowSnapshot(
+          size: size,
+          safeArea: EdgeInsets.only(top: top),
+          userInterfaceIdiom: GfUserInterfaceIdiom.phone,
+          occlusionRects: rects,
+        ),
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            accountLayoutProvider.overrideWith(
+              (_) async => LayoutPayload.fromJson(minimalLayoutJson()),
+            ),
+          ],
+          child: MaterialApp(
+            theme: gfThemeData(Brightness.light),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: FoldableLayoutScope(
+              metrics: metrics,
+              child: RootSurface(
+                showLogo: true,
+                actions: [
+                  IconButton(onPressed: () {}, icon: const Icon(Icons.search)),
+                ],
+                body: (_, _) => const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getCenter(find.byType(GfLogo)).dx,
+        closeTo(size.width / 2, 1),
+      );
+      final search = tester.getRect(find.byIcon(Icons.search));
+      expect(
+        search.right,
+        top == 0 ? lessThan(550) : greaterThan(size.width - 30),
+      );
+    }
+  });
+
+  testWidgets(
+    'the full root toolbar shields content and intercepts stray taps',
+    (tester) async {
+      final boundary = GlobalKey();
+      var taps = 0;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            accountLayoutProvider.overrideWith(
+              (_) async => LayoutPayload.fromJson(minimalLayoutJson()),
+            ),
+          ],
+          child: MaterialApp(
+            theme: gfThemeData(Brightness.light),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: RepaintBoundary(
+              key: boundary,
+              child: RootSurface(
+                toolbarHeight: 96,
+                toolbar: const SizedBox.expand(),
+                body: (_, _) => GestureDetector(
+                  onTap: () => taps++,
+                  child: const ColoredBox(color: Colors.red),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      const point = Offset(100, 142);
+      await tester.runAsync(() async {
+        final box =
+            boundary.currentContext!.findRenderObject()!
+                as RenderRepaintBoundary;
+        final image = await box.toImage();
+        final pixels = (await image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        ))!;
+        final offset = (point.dy.toInt() * image.width + point.dx.toInt()) * 4;
+        image.dispose();
+        expect(pixels.getUint8(offset + 1), greaterThan(220));
+      });
+      await tester.tapAt(point);
+      expect(taps, 0);
+      await tester.tapAt(const Offset(100, 155));
+      expect(taps, 1);
+    },
+  );
+
   testWidgets('an empty feed still supports pull to refresh', (tester) async {
     var refreshed = 0;
     await tester.pumpWidget(

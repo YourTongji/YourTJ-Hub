@@ -114,6 +114,102 @@ void main() {
     );
   });
 
+  testWidgets(
+    'adaptive rail respects the selected edge when the native pocket is opposite',
+    (tester) async {
+      const size = Size(951, 669);
+      const safe = EdgeInsets.only(right: 84, bottom: 20);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      tester.view.padding = tester.view.viewPadding = const FakeViewPadding(
+        right: 84,
+        bottom: 20,
+      );
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          home: FoldableLayoutScope(
+            metrics: FoldableLayoutMetrics.resolve(
+              size: size,
+              safeArea: safe,
+              userRailEdgeOverride: GfVerticalBarEdge.leading,
+            ),
+            child: const ReadingWindow(
+              reservedRegions: WindowReservedRegions(
+                size: size,
+                safeArea: safe,
+                occlusions: [Rect.fromLTWH(867, 0, 84, 105)],
+              ),
+              enableDuoAdaptiveShell: true,
+              maxContentWidth: 1120,
+              rail: SizedBox.expand(key: Key('native-rail')),
+              duoThumbRail: SizedBox.expand(key: Key('left-rail')),
+              bottomNavigation: SizedBox.shrink(),
+              child: GfAdaptiveSplitView(
+                master: SafeArea(child: SizedBox.expand(key: Key('master'))),
+                detail: SafeArea(child: SizedBox.expand(key: Key('detail'))),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.byKey(const Key('native-rail')), findsNothing);
+      final rail = tester.getRect(find.byKey(const Key('left-rail')));
+      expect(rail.left, 0);
+      expect(tester.getRect(find.byKey(const Key('master'))).left, rail.right);
+      expect(tester.getRect(find.byKey(const Key('detail'))).right, 867);
+    },
+  );
+
+  testWidgets(
+    'adaptive cover keeps all content outside either rail while typing',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = media.size;
+      addTearDown(tester.view.reset);
+      for (final leading in [false, true]) {
+        final padding = FakeViewPadding(
+          left: leading ? 84 : 0,
+          right: leading ? 0 : 84,
+          bottom: 34,
+        );
+        tester.view.padding = padding;
+        tester.view.viewPadding = padding;
+        final reserved = WindowReservedRegions(
+          size: media.size,
+          safeArea: EdgeInsets.fromViewPadding(padding, 1),
+          occlusions: [Rect.fromLTWH(leading ? 0 : 382, 0, 84, 190)],
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: gfThemeData(Brightness.light),
+            home: ReadingWindow(
+              reservedRegions: reserved,
+              enableDuoAdaptiveShell: true,
+              maxContentWidth: 1120,
+              rail: const SizedBox.expand(key: Key('capsule')),
+              bottomNavigation: const SizedBox.shrink(),
+              child: const SizedBox.expand(key: Key('cover-feed')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final feed = tester.getRect(find.byKey(const Key('cover-feed')));
+        expect(
+          feed.overlaps(tester.getRect(find.byKey(const Key('capsule')))),
+          isFalse,
+        );
+        expect(feed.width, 382);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 286);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(find.byKey(const Key('cover-feed'))), feed);
+        expect(find.byKey(const Key('capsule')), findsNothing);
+        tester.view.resetViewInsets();
+      }
+    },
+  );
+
   testWidgets('content extends beneath navigation in the clear side strip', (
     tester,
   ) async {
@@ -352,6 +448,51 @@ void main() {
     });
   }
 
+  testWidgets('Duo preview notice consumes top once and clears the side HUD', (
+    tester,
+  ) async {
+    const size = Size(951, 669);
+    const insets = FakeViewPadding(top: 38, right: 84, bottom: 20);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    tester.view.padding = insets;
+    tester.view.viewPadding = insets;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gfThemeData(Brightness.light),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: PreviewStatusHost(
+          fetchStatus: () async => null,
+          child: ReadingWindow(
+            reservedRegions: const WindowReservedRegions(
+              size: size,
+              safeArea: EdgeInsets.only(top: 38, right: 84, bottom: 20),
+              occlusions: [Rect.fromLTWH(867, 0, 84, 180)],
+            ),
+            rail: const SizedBox.expand(key: Key('pocket')),
+            bottomNavigation: const SizedBox.shrink(),
+            maxContentWidth: 1120,
+            child: const SafeArea(
+              key: Key('window'),
+              child: SizedBox.expand(key: Key('article')),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final viewport = tester.getRect(find.byKey(const Key('window')));
+    expect(tester.getRect(find.byKey(const Key('article'))).top, viewport.top);
+    expect(
+      tester.getRect(find.text('Dev builds')).right,
+      lessThanOrEqualTo(867),
+    );
+    expect(tester.getRect(find.byKey(const Key('pocket'))).top, 180);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('preview notice leaves navigation in the system side pocket', (
     tester,
   ) async {
@@ -377,7 +518,10 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('Cannot read dev distribution status'), findsOneWidget);
+    expect(
+      find.textContaining('Cannot read dev distribution status'),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('bottom')), findsNothing);
     final rail = tester.getRect(find.byKey(const Key('rail')));
     final content = tester.getRect(find.byKey(const Key('content')));

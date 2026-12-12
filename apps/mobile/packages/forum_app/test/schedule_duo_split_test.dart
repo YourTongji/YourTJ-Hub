@@ -305,6 +305,9 @@ void main() {
       // Right-rail Liquid Glass action corridor is present and compact floating bar is absent.
       expect(find.byKey(ScheduleSideActions.railActionsKey), findsOneWidget);
       expect(find.byKey(ScheduleFloatingStatusBar.barKey), findsNothing);
+      final l10n = AppLocalizations.of(tester.element(splitFinder));
+      expect(find.byTooltip(l10n.scheduleAddCustomEvent), findsOneWidget);
+      expect(find.byTooltip(l10n.scheduleExportPng), findsOneWidget);
 
       // 2. Sticky weekday header uses GfScrollEdgeBlur(style: GfScrollEdgeStyle.hard).
       final Finder stickyHeaderFinder = find.byKey(
@@ -380,6 +383,9 @@ void main() {
         final AppLocalizations l10n = AppLocalizations.of(
           tester.element(find.byType(SchedulePage)),
         );
+        expect(find.byTooltip(l10n.scheduleAddCustomEvent), findsOneWidget);
+        expect(find.byTooltip(l10n.scheduleExportCsv), findsOneWidget);
+        expect(find.byTooltip(l10n.scheduleExportPng), findsNothing);
         await tester.tap(find.text(l10n.scheduleTabTimetable));
         await tester.pumpAndSettle();
 

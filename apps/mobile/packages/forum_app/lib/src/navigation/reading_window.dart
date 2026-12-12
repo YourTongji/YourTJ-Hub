@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import 'window_reserved_regions.dart';
 
-/// Uses visible labels in ordinary rails and tooltips in a narrow side pocket;
+/// Labels stay visible on wide rails. Holding a tab reveals it at a larger size;
 /// accessibility exposes the same named, selectable actions in both layouts.
 class ReadingNavigationRail extends StatefulWidget {
   const ReadingNavigationRail({
@@ -75,27 +74,27 @@ class _ReadingNavigationRailState extends State<ReadingNavigationRail> {
 
   GfDockMenuHandle? _menu;
 
-  void _openMenu(int index) {
+  void _openMenu(int index, {bool fromSemantics = false}) {
     if (_menu != null) return;
-    final entries = widget.items[index].menu?.call();
-    final source = _target(index).currentContext?.findRenderObject();
     final surface = _surfaceKey.currentContext?.findRenderObject();
-    if (entries == null ||
-        entries.isEmpty ||
-        source is! RenderBox ||
-        surface is! RenderBox) {
-      return;
-    }
-    HapticFeedback.mediumImpact();
-    final menu = _menu = showGfDockMenu(
+    if (surface is! RenderBox) return;
+    final bounds = surface.localToGlobal(Offset.zero) & surface.size;
+    final menu = _menu = showGfTabMenu(
       context,
-      entries: entries,
-      source: source.localToGlobal(Offset.zero) & source.size,
-      dock: RRect.fromRectAndRadius(
-        surface.localToGlobal(Offset.zero) & surface.size,
-        const Radius.circular(28),
-      ),
-      label: widget.items[index].label,
+      items: widget.items,
+      index: index,
+      currentIndex: widget.currentIndex,
+      onSelected: widget.onSelected,
+      // The visible rail already names the destination for a reader opening
+      // its shortcuts without a held gesture.
+      magnify: !fromSemantics,
+      boundsOf: (i) {
+        // A short, scrollable rail can have unmounted or clipped tabs.
+        final tab = _target(i).currentContext?.findRenderObject();
+        if (tab is! RenderBox || !tab.hasSize) return Rect.zero;
+        return (tab.localToGlobal(Offset.zero) & tab.size).intersect(bounds);
+      },
+      dock: RRect.fromRectAndRadius(bounds, const Radius.circular(28)),
       placement: GfDockMenuPlacement.beside,
     );
     menu.closed.whenComplete(() {
@@ -177,10 +176,10 @@ class _ReadingNavigationRailState extends State<ReadingNavigationRail> {
                                 onTap: () => widget.onSelected(i),
                                 onLongPress: widget.items[i].menu == null
                                     ? null
-                                    : () => _openMenu(i),
+                                    : () => _openMenu(i, fromSemantics: true),
                                 hint: widget.items[i].menuHint,
                                 child: GfDockMenuPress(
-                                  enabled: widget.items[i].menu != null,
+                                  enabled: true,
                                   onOpen: () => _openMenu(i),
                                   onMove: (position) => _menu?.track(position),
                                   onRelease: (position) =>
@@ -190,6 +189,7 @@ class _ReadingNavigationRailState extends State<ReadingNavigationRail> {
                                     visible: widget.items[i].menu == null,
                                     child: Tooltip(
                                       message: widget.items[i].label,
+                                      triggerMode: TooltipTriggerMode.manual,
                                       excludeFromSemantics: true,
                                       child: ExcludeSemantics(
                                         child: TextButton(
@@ -228,6 +228,7 @@ class _ReadingNavigationRailState extends State<ReadingNavigationRail> {
                                             children: [
                                               GfBadgedGlyph(
                                                 size: extended ? 26 : 24,
+                                                maxTrailingExtent: 24,
                                                 visible: widget.items[i].badge,
                                                 count:
                                                     widget.items[i].badgeCount,
@@ -307,10 +308,39 @@ class ReadingPageWindow extends StatelessWidget {
     super.key,
     required this.child,
     this.maxContentWidth = 720,
+    this.usesActionRail = false,
   });
 
   final Widget child;
   final double maxContentWidth;
+  final bool usesActionRail;
+
+  // Pushed pages put actions at the bottom of a dedicated rail. Reuse a
+  // matching native pocket only when that entire group fits below the HUD.
+  // Keep unrelated pages and stale/mismatched snapshots inside SafeArea.
+  GfVerticalBarEdge? _actionPocket(BuildContext context, Size size) {
+    if (!usesActionRail || size.width > maxContentWidth || size.height < 500) {
+      return null;
+    }
+    final metrics = FoldableLayoutMetrics.of(context);
+    if (!metrics.usesSideThumbRail || metrics.textScale > 1.4) return null;
+    final media = MediaQuery.of(context);
+    final frame = WindowReservedRegions.fromSnapshot(metrics.nativeWindow)
+        ?.navigationFrame(
+          media.copyWith(viewInsets: EdgeInsets.zero),
+          size,
+          topInset: media.size.height - size.height,
+        );
+    if (frame == null ||
+        frame.width > metrics.railWidth ||
+        frame.bottom < size.height - media.viewPadding.bottom - 0.5) {
+      return null;
+    }
+    final edge = frame.left == 0
+        ? GfVerticalBarEdge.leading
+        : GfVerticalBarEdge.trailing;
+    return metrics.railEdge == edge ? edge : null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -321,44 +351,51 @@ class ReadingPageWindow extends StatelessWidget {
     return ReadingPageWindowScope(
       child: ColoredBox(
         color: colors.base200,
-        child: SafeArea(
-          top: false,
-          bottom: false,
-          child: LayoutBuilder(
-            builder: (context, outerConstraints) {
-              final hasHorizontalGutter =
-                  outerConstraints.maxWidth > maxContentWidth + 1;
-              return Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: maxContentWidth),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colors.base100,
-                      border: hasHorizontalGutter
-                          ? Border.symmetric(
-                              vertical: BorderSide(color: colors.line),
-                            )
-                          : null,
-                    ),
-                    child: LayoutBuilder(
-                      builder: (context, constraints) => MediaQuery(
-                        // Page layout uses the column, while dialogs still open in
-                        // the full root overlay with its original system insets.
-                        data: MediaQuery.of(context).copyWith(
-                          size: Size(
-                            constraints.maxWidth,
-                            constraints.maxHeight,
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            final pocket = _actionPocket(context, bounds.biggest);
+            return SafeArea(
+              left: pocket != GfVerticalBarEdge.leading,
+              right: pocket != GfVerticalBarEdge.trailing,
+              top: false,
+              bottom: false,
+              child: LayoutBuilder(
+                builder: (context, outerConstraints) {
+                  final hasHorizontalGutter =
+                      outerConstraints.maxWidth > maxContentWidth + 1;
+                  return Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: maxContentWidth),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: colors.base100,
+                          border: hasHorizontalGutter
+                              ? Border.symmetric(
+                                  vertical: BorderSide(color: colors.line),
+                                )
+                              : null,
+                        ),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) => MediaQuery(
+                            // Page layout uses the column, while dialogs still open in
+                            // the full root overlay with its original system insets.
+                            data: MediaQuery.of(context).copyWith(
+                              size: Size(
+                                constraints.maxWidth,
+                                constraints.maxHeight,
+                              ),
+                            ),
+                            child: child,
                           ),
                         ),
-                        child: child,
                       ),
                     ),
-                  ),
-                ),
-              );
-            },
-          ),
+                  );
+                },
+              ),
+            );
+          },
         ),
       ),
     );
@@ -405,13 +442,23 @@ class ReadingWindow extends StatelessWidget {
         // The keyboard hides side-pocket navigation, just like the bottom
         // dock. It must not turn that workspace into an ordinary left rail
         // and take width away from the retained page or chat directory.
-        final edgeFrame = reservedRegions?.navigationFrame(
+        final nativeFrame = reservedRegions?.navigationFrame(
           media.copyWith(viewInsets: EdgeInsets.zero),
           constraints.biggest,
           // The root router fills the window, or its bottom-aligned remainder
           // below PreviewStatusHost. Translate native frames past that notice.
           topInset: media.size.height - constraints.maxHeight,
         );
+        // The split reserves the selected edge. If the user moved the rail,
+        // an available pocket on the opposite edge belongs to the system.
+        final leading = layoutMetrics.railEdge == GfVerticalBarEdge.leading;
+        final edgeFrame =
+            enableDuoAdaptiveShell &&
+                layoutMetrics.usesSideThumbRail &&
+                nativeFrame != null &&
+                (nativeFrame.left == 0) != leading
+            ? null
+            : nativeFrame;
         final bool duoErgonomicPortrait =
             enableDuoAdaptiveShell &&
             edgeFrame == null &&
@@ -431,6 +478,19 @@ class ReadingWindow extends StatelessWidget {
             (duoErgonomicLandscape || available >= 600);
         final bool usesEdgeOverlay = edgeFrame != null || duoErgonomicLandscape;
         final hasRail = usesEdgeOverlay || wide;
+        // A single-column cover has no split pane to reserve the rail.
+        // Consume that strip horizontally, even while the keyboard hides
+        // navigation, so scrolling never brings a row underneath the rail.
+        final railInset = duoErgonomicLandscape
+            ? (leading ? media.padding.left : media.padding.right)
+            : 0.0;
+        final consumeSides =
+            railInset > 0 ||
+            !usesEdgeOverlay ||
+            (enableDuoAdaptiveShell &&
+                edgeFrame != null &&
+                (!layoutMetrics.usesSideThumbRail ||
+                    layoutMetrics.textScale > 1.5));
         final colors = GfTheme.colorsOf(context);
         final railWidth = wide && !usesEdgeOverlay ? navigationRailWidth : 0.0;
         final outerMargin = wide && !usesEdgeOverlay
@@ -445,7 +505,8 @@ class ReadingWindow extends StatelessWidget {
         return ReadingWindowScope(
           hasRail: hasRail,
           edgeNavigation: usesEdgeOverlay,
-          edgeContentBottomInset: edgeFrame == null || keyboardOpen
+          edgeContentBottomInset:
+              edgeFrame == null || keyboardOpen || enableDuoAdaptiveShell
               ? 0
               : constraints.maxHeight -
                     edgeFrame.bottom +
@@ -458,17 +519,16 @@ class ReadingWindow extends StatelessWidget {
                 child: Padding(
                   padding: EdgeInsets.only(
                     left:
-                        (!usesEdgeOverlay ? media.padding.left : 0) +
+                        (consumeSides ? media.padding.left : 0) +
                         outerMargin +
                         railWidth,
                     right:
-                        (!usesEdgeOverlay ? media.padding.right : 0) +
-                        outerMargin,
+                        (consumeSides ? media.padding.right : 0) + outerMargin,
                   ),
                   child: MediaQuery.removePadding(
                     context: context,
-                    removeLeft: !usesEdgeOverlay,
-                    removeRight: !usesEdgeOverlay,
+                    removeLeft: consumeSides,
+                    removeRight: consumeSides,
                     child: Align(
                       alignment: Alignment.topLeft,
                       child: Container(
@@ -513,12 +573,8 @@ class ReadingWindow extends StatelessWidget {
               ),
               if (duoErgonomicLandscape)
                 Positioned(
-                  left: layoutMetrics.railEdge == GfVerticalBarEdge.leading
-                      ? 0
-                      : null,
-                  right: layoutMetrics.railEdge == GfVerticalBarEdge.trailing
-                      ? 0
-                      : null,
+                  left: leading ? railInset : null,
+                  right: leading ? null : railInset,
                   top: 0,
                   bottom: 0,
                   width: layoutMetrics.railWidth,

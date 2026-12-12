@@ -310,7 +310,7 @@ class GfAdaptiveSplitPaneScope extends InheritedWidget {
 ///   with subtle tonal separation (`base100` master vs `canvasGrouped` detail),
 ///   a crisp 1-physical-pixel divider, automatic hinge-avoidance nudging,
 ///   smooth width transitions, and optional floating [railSlot] overlay.
-class GfAdaptiveSplitView extends StatelessWidget {
+class GfAdaptiveSplitView extends StatefulWidget {
   const GfAdaptiveSplitView({
     super.key,
     required this.master,
@@ -354,18 +354,26 @@ class GfAdaptiveSplitView extends StatelessWidget {
   final bool reserveRailSpace;
 
   @override
+  State<GfAdaptiveSplitView> createState() => _GfAdaptiveSplitViewState();
+}
+
+class _GfAdaptiveSplitViewState extends State<GfAdaptiveSplitView> {
+  GfSplitGeometry? _previousGeometry;
+
+  @override
   Widget build(BuildContext context) {
     final colors = GfTheme.colorsOf(context);
-    final Color resolvedMasterBg = masterBackgroundColor ?? colors.base100;
+    final Color resolvedMasterBg =
+        widget.masterBackgroundColor ?? colors.base100;
     final Color resolvedDetailBg =
-        detailBackgroundColor ?? colors.canvasGrouped;
-    final Color resolvedDividerColor = dividerColor ?? colors.separator;
+        widget.detailBackgroundColor ?? colors.canvasGrouped;
+    final Color resolvedDividerColor = widget.dividerColor ?? colors.separator;
     final double dividerWidth = gfPhysicalHairline(context);
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final FoldableLayoutMetrics effectiveMetrics =
-            metrics ??
+            widget.metrics ??
             FoldableLayoutScope.maybeOf(context) ??
             FoldableLayoutMetrics.fromContext(
               context,
@@ -375,19 +383,32 @@ class GfAdaptiveSplitView extends StatelessWidget {
         final GfSplitGeometry geometry = GfSplitGeometry.resolve(
           totalWidth: constraints.maxWidth,
           metrics: effectiveMetrics,
-          preset: preset,
-          masterFractionOverride: masterFractionOverride,
-          hingeClearance: hingeClearance,
-          reserveRailSpace: reserveRailSpace,
+          preset: widget.preset,
+          masterFractionOverride: widget.masterFractionOverride,
+          hingeClearance: widget.hingeClearance,
+          reserveRailSpace: widget.reserveRailSpace,
         );
 
         final bool showingSingleDetail =
-            !geometry.isSplit && showDetailOnSinglePane && detail != null;
+            !geometry.isSplit &&
+            widget.showDetailOnSinglePane &&
+            widget.detail != null;
+        // Animate preset changes inside a stable workspace. During a resize
+        // the old full-width master can otherwise crush the newly mounted
+        // reader to a few pixels before the first animation frame.
+        final previous = _previousGeometry;
+        _previousGeometry = geometry;
         final Duration effectiveDuration =
             geometry.isSplit &&
-                animateTransitions &&
+                previous != null &&
+                previous.isSplit &&
+                previous.totalWidth == geometry.totalWidth &&
+                previous.leadingRailPadding == geometry.leadingRailPadding &&
+                previous.trailingRailPadding == geometry.trailingRailPadding &&
+                previous.hingeGapWidth == geometry.hingeGapWidth &&
+                widget.animateTransitions &&
                 effectiveMetrics.usesFluidMotion
-            ? transitionDuration
+            ? widget.transitionDuration
             : Duration.zero;
 
         final EdgeInsets masterRailPadding = geometry.isSplit
@@ -397,10 +418,8 @@ class GfAdaptiveSplitView extends StatelessWidget {
           right: geometry.trailingRailPadding,
         );
 
-        // Keep `master` at one stable element path across `isSplit: true <-> false`
-        // so descendant Scrollables / TextFields never trigger `deactivate()` /
-        // `didChangeDependencies()` and keep the exact ScrollPosition instance
-        // across fold/unfold/resize transitions.
+        // Keep the same widget path through folds. Each pane inherits only
+        // the exterior safe edge that remains outside the rail corridor.
         final Widget masterBody = GfAdaptiveSplitPaneScope(
           isSplit: geometry.isSplit,
           role: geometry.isSplit
@@ -409,15 +428,22 @@ class GfAdaptiveSplitView extends StatelessWidget {
           railPadding: masterRailPadding,
           geometry: geometry,
           child: Padding(
-            padding: applyRailPaddingToContent
+            padding: widget.applyRailPaddingToContent
                 ? masterRailPadding
                 : EdgeInsets.zero,
-            child: master,
+            child: MediaQuery.removePadding(
+              context: context,
+              removeLeft:
+                  widget.applyRailPaddingToContent &&
+                  masterRailPadding.left > 0,
+              removeRight: geometry.isSplit,
+              child: ClipRect(child: widget.master),
+            ),
           ),
         );
 
         final Widget resolvedDetailChild =
-            detail ?? emptyDetail ?? const SizedBox.shrink();
+            widget.detail ?? widget.emptyDetail ?? const SizedBox.shrink();
         final Widget detailBody = GfAdaptiveSplitPaneScope(
           isSplit: geometry.isSplit,
           role: geometry.isSplit
@@ -426,10 +452,17 @@ class GfAdaptiveSplitView extends StatelessWidget {
           railPadding: detailRailPadding,
           geometry: geometry,
           child: Padding(
-            padding: applyRailPaddingToContent
+            padding: widget.applyRailPaddingToContent
                 ? detailRailPadding
                 : EdgeInsets.zero,
-            child: resolvedDetailChild,
+            child: MediaQuery.removePadding(
+              context: context,
+              removeLeft: geometry.isSplit,
+              removeRight:
+                  widget.applyRailPaddingToContent &&
+                  detailRailPadding.right > 0,
+              child: ClipRect(child: resolvedDetailChild),
+            ),
           ),
         );
 
@@ -446,7 +479,7 @@ class GfAdaptiveSplitView extends StatelessWidget {
                     child: TickerMode(
                       enabled: !showingSingleDetail,
                       child: AnimatedContainer(
-                        key: masterPaneKey,
+                        key: GfAdaptiveSplitView.masterPaneKey,
                         duration: effectiveDuration,
                         curve: const Cubic(0.22, 1.0, 0.36, 1.0),
                         width: geometry.isSplit
@@ -467,7 +500,7 @@ class GfAdaptiveSplitView extends StatelessWidget {
                   Expanded(
                     key: const ValueKey('gf-split-detail-slot'),
                     child: ColoredBox(
-                      key: detailPaneKey,
+                      key: GfAdaptiveSplitView.detailPaneKey,
                       color: resolvedDetailBg,
                       child: detailBody,
                     ),
@@ -476,7 +509,7 @@ class GfAdaptiveSplitView extends StatelessWidget {
             ),
             if (geometry.isSplit && geometry.hingeGapWidth == 0)
               AnimatedPositioned(
-                key: dividerKey,
+                key: GfAdaptiveSplitView.dividerKey,
                 duration: effectiveDuration,
                 curve: const Cubic(0.22, 1.0, 0.36, 1.0),
                 left: geometry.dividerX,
@@ -488,10 +521,10 @@ class GfAdaptiveSplitView extends StatelessWidget {
                 ),
               ),
             if (geometry.isSplit &&
-                railSlot != null &&
+                widget.railSlot != null &&
                 effectiveMetrics.usesSideThumbRail)
               Positioned(
-                key: railSlotKey,
+                key: GfAdaptiveSplitView.railSlotKey,
                 left: effectiveMetrics.railEdge == GfVerticalBarEdge.leading
                     ? 0
                     : null,
@@ -501,7 +534,12 @@ class GfAdaptiveSplitView extends StatelessWidget {
                 top: 0,
                 bottom: 0,
                 width: effectiveMetrics.railWidth,
-                child: railSlot!,
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeLeft: true,
+                  removeRight: true,
+                  child: widget.railSlot!,
+                ),
               ),
           ],
         );

@@ -8,6 +8,79 @@ import 'package:ui_kit/src/theme/gf_theme_data.dart';
 import '../helpers.dart';
 
 void main() {
+  testWidgets('Duo rail and SafeArea consume the same edge only once', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(951, 669);
+    addTearDown(tester.view.reset);
+    for (final edge in GfVerticalBarEdge.values) {
+      final leading = edge == GfVerticalBarEdge.leading;
+      final safe = EdgeInsets.only(
+        left: leading ? 84 : 0,
+        right: leading ? 0 : 84,
+        bottom: 20,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: const Size(951, 669),
+              padding: safe,
+              viewPadding: safe,
+            ),
+            child: GfAdaptiveSplitView(
+              metrics: FoldableLayoutMetrics.resolve(
+                size: const Size(951, 669),
+                safeArea: safe,
+                userRailEdgeOverride: edge,
+              ),
+              master: const SafeArea(
+                child: SizedBox.expand(key: Key('directory')),
+              ),
+              detail: const SafeArea(
+                child: SizedBox.expand(key: Key('reader')),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final master = tester.getRect(find.byKey(const Key('directory')));
+      final detail = tester.getRect(find.byKey(const Key('reader')));
+      expect(master.left, leading ? 88 : 0);
+      expect(master.right, closeTo(detail.left, .01));
+      expect(detail.right, leading ? 951 : 863);
+      expect(detail.bottom, 649);
+    }
+  });
+
+  testWidgets('Duo unfolding never presents a squeezed detail column', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 1100);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gfThemeData(Brightness.light),
+        home: const GfAdaptiveSplitView(
+          master: SizedBox.expand(),
+          detail: SizedBox.expand(key: Key('reader')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(951, 669);
+    await tester.pump();
+    expect(
+      tester.getSize(find.byKey(const Key('reader'))).width,
+      greaterThanOrEqualTo(340),
+    );
+    await tester.pumpAndSettle();
+  });
+
   group('GfSplitGeometry presets and hinge avoidance', () {
     test('resolves all 6 PRD presets accurately on DuoInnerLandscape (951x669)', () {
       final metrics = FoldableLayoutMetrics.resolve(size: const Size(951, 669));

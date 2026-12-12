@@ -42,6 +42,7 @@ class GfGlassSegmentedControl<T> extends StatefulWidget {
     this.expanded = true,
     this.minHeight = GfControl.touch,
     this.enableHaptics = true,
+    this.labelPadding = GfSpace.md,
   }) : assert(segments.length >= 2, 'GfGlassSegmentedControl needs >= 2 items');
 
   final List<GfGlassSegment<T>> segments;
@@ -52,6 +53,9 @@ class GfGlassSegmentedControl<T> extends StatefulWidget {
   final bool expanded;
   final double minHeight;
   final bool enableHaptics;
+
+  /// Horizontal inset inside each segment, independent of its touch target.
+  final double labelPadding;
 
   @override
   State<GfGlassSegmentedControl<T>> createState() =>
@@ -261,7 +265,7 @@ class _GfGlassSegmentedControlState<T> extends State<GfGlassSegmentedControl<T>>
           hoverColor: Colors.transparent,
           child: Container(
             constraints: BoxConstraints(minHeight: minHeight),
-            padding: const EdgeInsets.symmetric(horizontal: GfSpace.md),
+            padding: EdgeInsets.symmetric(horizontal: widget.labelPadding),
             alignment: Alignment.center,
             child: Row(
               mainAxisSize: MainAxisSize.min,

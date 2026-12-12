@@ -20,6 +20,8 @@ import 'package:forum_app/src/pages/settings/passkey_settings_page.dart';
 import 'package:forum_app/src/pages/settings/settings_page.dart';
 import 'package:forum_app/src/providers.dart';
 import 'package:forum_app/src/push/push_service.dart';
+import 'package:forum_app/src/router.dart';
+import 'package:go_router/go_router.dart';
 import 'package:forum_app/src/site_theme.dart';
 import 'package:forum_app/src/theme/glass_preferences_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -268,6 +270,23 @@ void main() {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(951, 669);
       addTearDown(tester.view.reset);
+      const safe = FakeViewPadding(right: 84, bottom: 20);
+      tester.view.padding = safe;
+      tester.view.viewPadding = safe;
+      const native = GfNativeWindowSnapshot(
+        size: Size(951, 669),
+        safeArea: EdgeInsets.only(right: 84, bottom: 20),
+        occlusionRects: [Rect.fromLTWH(867, 0, 84, 118)],
+      );
+      final router = GoRouter(
+        initialLocation: '/u/1',
+        routes: [
+          appRouter.configuration.routes.whereType<GoRoute>().singleWhere(
+            (route) => route.path == '/u/:userId',
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
 
       final ProviderContainer container = ProviderContainer(
         overrides: <Override>[
@@ -285,12 +304,19 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp(
+          child: MaterialApp.router(
+            routerConfig: router,
             theme: gfThemeData(Brightness.light),
             locale: const Locale('zh'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
-            home: const ProfilePage(userId: 1),
+            builder: (context, child) => FoldableLayoutScope(
+              metrics: FoldableLayoutMetrics.fromContext(
+                context,
+                nativeWindow: native,
+              ),
+              child: child!,
+            ),
           ),
         ),
       );
@@ -300,6 +326,14 @@ void main() {
         const ValueKey('profile-adaptive-split'),
       );
       expect(splitFinder, findsOneWidget);
+      final stream = tester.getRect(
+        find.byKey(const ValueKey('profile-stream-pane')),
+      );
+      expect(
+        stream.right,
+        951 - 88,
+        reason: 'The native pocket already contains the action rail',
+      );
       expect(
         tester.widget<GfAdaptiveSplitView>(splitFinder).preset,
         GfSplitPreset.forum,

@@ -2580,667 +2580,615 @@ class _TopicPageState extends ConsumerState<TopicPage>
                   ),
               ],
             );
-            return Stack(
-              children: <Widget>[
-                Positioned.fill(
-                  key: const Key('topic-replies-pane'),
-                  left: commentsLeft,
-                  child: NotificationListener<ScrollNotification>(
-                    onNotification: (notification) =>
-                        _trackReadingPane(notification, replies: true),
-                    child: GfScrollToTop(
-                      semanticLabel: l10n.commonBackToTop,
-                      showButton: false,
-                      controller: _scrollToTop,
-                      threshold: 360,
-                      bottomInset: 84,
-                      builder: (context, scrollController) {
-                        _listScrollController = scrollController;
-                        return AppRefreshIndicator(
-                          // 正序从已加载的最早一楼重建窗口:_currentFloor 会被
-                          // 尾窗改写成最后一楼,拿它作锚点只能取到锚点之后的
-                          // 楼层。倒序仍取最新尾窗;锚点 ≤1 落回默认首窗。
-                          onRefresh: () =>
-                              _load(silent: true, postNo: _firstReplyPostNo),
-                          child: CustomScrollView(
-                            keyboardDismissBehavior:
-                                ScrollViewKeyboardDismissBehavior.onDrag,
-                            controller: scrollController,
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            slivers: <Widget>[
-                              if (!split)
-                                SliverToBoxAdapter(child: mainContent),
-                              SliverToBoxAdapter(
-                                child: SizedBox(
-                                  key: _discussionKey,
-                                  child: _ReplySectionHeader(
-                                    count: props.topic.replyCount,
-                                    sort: _sort,
-                                    onSortChanged: _setCommentSort,
-                                  ),
-                                ),
+            final replies = NotificationListener<ScrollNotification>(
+              onNotification: (notification) =>
+                  _trackReadingPane(notification, replies: true),
+              child: GfScrollToTop(
+                semanticLabel: l10n.commonBackToTop,
+                showButton: false,
+                controller: _scrollToTop,
+                threshold: 360,
+                bottomInset: 84,
+                builder: (context, scrollController) {
+                  _listScrollController = scrollController;
+                  return AppRefreshIndicator(
+                    // 正序从已加载的最早一楼重建窗口:_currentFloor 会被
+                    // 尾窗改写成最后一楼,拿它作锚点只能取到锚点之后的
+                    // 楼层。倒序仍取最新尾窗;锚点 ≤1 落回默认首窗。
+                    onRefresh: () =>
+                        _load(silent: true, postNo: _firstReplyPostNo),
+                    child: CustomScrollView(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      controller: scrollController,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      slivers: <Widget>[
+                        if (!split) SliverToBoxAdapter(child: mainContent),
+                        SliverToBoxAdapter(
+                          child: SizedBox(
+                            key: _discussionKey,
+                            child: _ReplySectionHeader(
+                              count: props.topic.replyCount,
+                              sort: _sort,
+                              onSortChanged: _setCommentSort,
+                            ),
+                          ),
+                        ),
+                        if (_sort == CommentSort.desc
+                            ? (_hasMorePosts || _latestLoadFailed)
+                            : _hasEarlierPosts)
+                          SliverToBoxAdapter(
+                            child: TextButton(
+                              onPressed: _loadingMore
+                                  ? null
+                                  : _latestLoadFailed &&
+                                        _sort == CommentSort.desc
+                                  ? _retryLatestReplies
+                                  : () => _loadMore(earlier: true),
+                              child: GfText(
+                                _sort == CommentSort.desc
+                                    ? l10n.topicLaterReplies
+                                    : l10n.topicEarlierReplies,
                               ),
-                              if (_sort == CommentSort.desc
-                                  ? (_hasMorePosts || _latestLoadFailed)
-                                  : _hasEarlierPosts)
-                                SliverToBoxAdapter(
-                                  child: TextButton(
-                                    onPressed: _loadingMore
-                                        ? null
-                                        : _latestLoadFailed &&
-                                              _sort == CommentSort.desc
-                                        ? _retryLatestReplies
-                                        : () => _loadMore(earlier: true),
-                                    child: GfText(
-                                      _sort == CommentSort.desc
-                                          ? l10n.topicLaterReplies
-                                          : l10n.topicEarlierReplies,
-                                    ),
+                            ),
+                          ),
+                        if (replyPosts.isEmpty)
+                          SliverToBoxAdapter(
+                            child: GfEmpty(
+                              symbol: 'message-circle',
+                              message: _sort == CommentSort.onlyOp
+                                  ? (_hasEarlierPosts || _hasMorePosts
+                                        ? l10n.topicOpRepliesPending
+                                        : l10n.topicOpRepliesEmpty)
+                                  : l10n.topicReplies(0),
+                              description: l10n.topicReplyHint,
+                            ),
+                          )
+                        else if (viewMode == CommentViewMode.tree)
+                          SliverList.builder(
+                            key: _replyListSliverKey,
+                            itemCount: treeRows.length,
+                            itemBuilder: (BuildContext context, int index) {
+                              final _CommentTreeRow row = treeRows[index];
+                              return switch (row) {
+                                _TreeRootRow(:final thread) => RepaintBoundary(
+                                  key: thread.root.id == _revealPostId
+                                      ? _revealPostKey
+                                      : ValueKey<int>(thread.root.id),
+                                  child: Column(
+                                    children: <Widget>[
+                                      Builder(
+                                        builder: (tileContext) =>
+                                            TreeRootCommentTile(
+                                              thread: thread,
+                                              topicTitle: topicTitle,
+                                              topicAvailable: _topicAvailable,
+                                              isOp: isTopicAuthorPost(
+                                                thread.root,
+                                                props.topic,
+                                              ),
+                                              hasChildren:
+                                                  thread.children.isNotEmpty,
+                                              readOnly: _fromCache,
+                                              onReply: _canReply
+                                                  ? () => _openComposer(
+                                                      replyTo: thread.root,
+                                                    )
+                                                  : null,
+                                              onReport: () =>
+                                                  _reportPost(thread.root),
+                                              onPostPatched: _patchPost,
+                                              onChanged: () => _load(
+                                                silent: true,
+                                                postNo: _currentFloor,
+                                              ),
+                                              onLongPress: () =>
+                                                  _showPostContextMenu(
+                                                    tileContext,
+                                                    thread.root,
+                                                  ),
+                                            ),
+                                      ),
+                                      if (row.showDividerAfter)
+                                        GfDivider(
+                                          inset: kCommentTreeContentInset,
+                                          color: colors.separator,
+                                        ),
+                                    ],
                                   ),
                                 ),
-                              if (replyPosts.isEmpty)
-                                SliverToBoxAdapter(
-                                  child: GfEmpty(
-                                    symbol: 'message-circle',
-                                    message: _sort == CommentSort.onlyOp
-                                        ? (_hasEarlierPosts || _hasMorePosts
-                                              ? l10n.topicOpRepliesPending
-                                              : l10n.topicOpRepliesEmpty)
-                                        : l10n.topicReplies(0),
-                                    description: l10n.topicReplyHint,
+                                _TreeChildRow(:final child) => RepaintBoundary(
+                                  key: child.post.id == _revealPostId
+                                      ? _revealPostKey
+                                      : ValueKey<int>(child.post.id),
+                                  child: Column(
+                                    children: <Widget>[
+                                      Builder(
+                                        builder: (tileContext) =>
+                                            TreeChildCommentTile(
+                                              child: child,
+                                              topicTitle: topicTitle,
+                                              topicAvailable: _topicAvailable,
+                                              isOp: isTopicAuthorPost(
+                                                child.post,
+                                                props.topic,
+                                              ),
+                                              readOnly: _fromCache,
+                                              onReply: _canReply
+                                                  ? () => _openComposer(
+                                                      replyTo: child.post,
+                                                    )
+                                                  : null,
+                                              onReport: () =>
+                                                  _reportPost(child.post),
+                                              onPostPatched: _patchPost,
+                                              onChanged: () => _load(
+                                                silent: true,
+                                                postNo: _currentFloor,
+                                              ),
+                                              onLongPress: () =>
+                                                  _showPostContextMenu(
+                                                    tileContext,
+                                                    child.post,
+                                                  ),
+                                            ),
+                                      ),
+                                      if (row.showDividerAfter)
+                                        GfDivider(
+                                          inset: kCommentTreeContentInset,
+                                          color: colors.separator,
+                                        ),
+                                    ],
                                   ),
-                                )
-                              else if (viewMode == CommentViewMode.tree)
-                                SliverList.builder(
-                                  key: _replyListSliverKey,
-                                  itemCount: treeRows.length,
-                                  itemBuilder:
-                                      (BuildContext context, int index) {
-                                        final _CommentTreeRow row =
-                                            treeRows[index];
-                                        return switch (row) {
-                                          _TreeRootRow(:final thread) =>
-                                            RepaintBoundary(
-                                              key: thread.root.id == _revealPostId
-                                                  ? _revealPostKey
-                                                  : ValueKey<int>(
-                                                      thread.root.id,
-                                                    ),
-                                              child: Column(
-                                                children: <Widget>[
-                                                  Builder(
-                                                    builder: (tileContext) =>
-                                                        TreeRootCommentTile(
-                                                          thread: thread,
-                                                          topicTitle:
-                                                              topicTitle,
-                                                          topicAvailable:
-                                                              _topicAvailable,
-                                                          isOp:
-                                                              isTopicAuthorPost(
-                                                                thread.root,
-                                                                props.topic,
-                                                              ),
-                                                          hasChildren: thread
-                                                              .children
-                                                              .isNotEmpty,
-                                                          readOnly: _fromCache,
-                                                          onReply: _canReply
-                                                              ? () =>
-                                                                    _openComposer(
-                                                                      replyTo:
-                                                                          thread
-                                                                              .root,
-                                                                    )
-                                                              : null,
-                                                          onReport: () =>
-                                                              _reportPost(
-                                                                thread.root,
-                                                              ),
-                                                          onPostPatched:
-                                                              _patchPost,
-                                                          onChanged: () =>
-                                                              _load(
-                                                                silent: true,
-                                                                postNo:
-                                                                    _currentFloor,
-                                                              ),
-                                                          onLongPress: () =>
-                                                              _showPostContextMenu(
-                                                                tileContext,
-                                                                thread.root,
-                                                              ),
-                                                        ),
-                                                  ),
-                                                  if (row.showDividerAfter)
-                                                    GfDivider(
-                                                      inset:
-                                                          kCommentTreeContentInset,
-                                                      color: colors.separator,
-                                                    ),
-                                                ],
-                                              ),
+                                ),
+                                _TreeToggleRow(
+                                  :final rootPostId,
+                                  :final expanded,
+                                  :final hiddenCount,
+                                ) =>
+                                  Column(
+                                    key: ValueKey<String>(
+                                      'thread-toggle-row-$rootPostId',
+                                    ),
+                                    children: <Widget>[
+                                      ThreadExpandToggle(
+                                        rootPostId: rootPostId,
+                                        expanded: expanded,
+                                        hiddenCount: hiddenCount,
+                                        onToggle: () =>
+                                            _toggleThreadExpanded(rootPostId),
+                                      ),
+                                      if (row.showDividerAfter)
+                                        GfDivider(
+                                          inset: kCommentTreeContentInset,
+                                          color: colors.separator,
+                                        ),
+                                    ],
+                                  ),
+                              };
+                            },
+                          )
+                        else
+                          SliverList.builder(
+                            key: _replyListSliverKey,
+                            itemCount: replyPosts.length,
+                            itemBuilder: (BuildContext context, int index) {
+                              final PostPayload post = replyPosts[index];
+                              return RepaintBoundary(
+                                // 新回复用可定位的锚点 key,便于滚入视野。
+                                key: post.id == _revealPostId
+                                    ? _revealPostKey
+                                    : ValueKey<int>(post.id),
+                                child: Column(
+                                  children: <Widget>[
+                                    Builder(
+                                      builder: (tileContext) => _PostCard(
+                                        post: post,
+                                        topicTitle: topicTitle,
+                                        topicAvailable: _topicAvailable,
+                                        readOnly: _fromCache,
+                                        showReplyQuote: _showReplyQuote(
+                                          post,
+                                          mainPost,
+                                        ),
+                                        quoteTarget:
+                                            _replyTargets[post.replyToPostId],
+                                        onReply: _canReply
+                                            ? () => _openComposer(replyTo: post)
+                                            : null,
+                                        onReport: () => _reportPost(post),
+                                        onPostPatched: _patchPost,
+                                        onChanged: () => _load(
+                                          silent: true,
+                                          postNo: _currentFloor,
+                                        ),
+                                        onLongPress: () => _showPostContextMenu(
+                                          tileContext,
+                                          post,
+                                        ),
+                                      ),
+                                    ),
+                                    if (index < replyPosts.length - 1)
+                                      GfDivider(
+                                        inset: 16,
+                                        color: colors.separator,
+                                      ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        SliverToBoxAdapter(
+                          child: GfListFooter(
+                            progressKey: (_sort, _posts.length),
+                            // Sparse author-only scans retain their five-window budget.
+                            autoLoad:
+                                !_opScanning &&
+                                (_sort != CommentSort.onlyOp || _hasOpReply()),
+                            loading: _loadingMore,
+                            hasMore: _sort == CommentSort.desc
+                                ? _hasEarlierPosts
+                                : _hasMorePosts,
+                            onLoadMore: () async {
+                              await _loadMore();
+                              if (_sort == CommentSort.onlyOp) {
+                                await _scanForOpReplies();
+                              }
+                            },
+                          ),
+                        ),
+                        if (_composerOpen)
+                          const SliverToBoxAdapter(
+                            child: _ReplyDockClearance(),
+                          ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            );
+            final composer = LayoutBuilder(
+              builder: (context, box) => SafeArea(
+                top: false,
+                bottom: !_composerOpen,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: <Widget>[
+                      if (_composerOpen && !_replyStickerOpen)
+                        Flexible(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 560),
+                            child: ListenableBuilder(
+                              listenable: _mentionSession,
+                              builder: (context, _) => MentionCandidatesPanel(
+                                session: _mentionSession,
+                                messages: MentionPanelMessages(
+                                  listboxLabel: l10n.mentionListboxLabel,
+                                  loading: l10n.mentionLoading,
+                                  noResults: l10n.mentionNoResults,
+                                  searchFailed: l10n.mentionSearchFailed,
+                                  keepTyping: l10n.mentionKeepTyping,
+                                  tagReplyTarget: l10n.mentionTagReplyTarget,
+                                  tagTopicAuthor: l10n.mentionTagTopicAuthor,
+                                  tagParticipant: l10n.mentionTagParticipant,
+                                  agentLabel: l10n.mentionAgentLabel,
+                                ),
+                                onSelect: _selectMentionCandidate,
+                              ),
+                            ),
+                          ),
+                        ),
+                      _composerOpen
+                          ? Flexible(
+                              key: const Key('topic-reply-composer'),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 560,
+                                ),
+                                child: ValueListenableBuilder<TextEditingValue>(
+                                  valueListenable: _replyController,
+                                  builder: (context, value, _) {
+                                    return GfPostComposer(
+                                      leading: IdentityPicker(
+                                        value: _replyIdentity,
+                                        disabled: _replying,
+                                        compact: true,
+                                        onMenuChanged:
+                                            _onReplyIdentityMenuChanged,
+                                        onChanged: (v) {
+                                          setState(() {
+                                            _replyIdentity = v;
+                                            _replyRevision++;
+                                          });
+                                          unawaited(_saveReplyDraft());
+                                        },
+                                      ),
+                                      hideKeyboardLabel:
+                                          l10n.commonHideKeyboard,
+                                      hidePanelLabel: StickerStrings(
+                                        context,
+                                      ).hidePanel,
+                                      onHideAccessory: _hideReplyAccessory,
+                                      onCollapse: _closeComposer,
+                                      collapseLabel: l10n.draftCollapse,
+                                      controller: _replyController,
+                                      focusNode: _replyFocus,
+                                      targetName: _replyTargetDisplayName(
+                                        context,
+                                      ),
+                                      targetLabel: _replyTargetName == null
+                                          ? null
+                                          : l10n.topicReplyTarget(
+                                              _replyTargetDisplayName(context)!,
                                             ),
-                                          _TreeChildRow(:final child) =>
-                                            RepaintBoundary(
-                                              key: child.post.id == _revealPostId
-                                                  ? _revealPostKey
-                                                  : ValueKey<int>(
-                                                      child.post.id,
-                                                    ),
-                                              child: Column(
-                                                children: <Widget>[
-                                                  Builder(
-                                                    builder: (tileContext) =>
-                                                        TreeChildCommentTile(
-                                                          child: child,
-                                                          topicTitle:
-                                                              topicTitle,
-                                                          topicAvailable:
-                                                              _topicAvailable,
-                                                          isOp:
-                                                              isTopicAuthorPost(
-                                                                child.post,
-                                                                props.topic,
-                                                              ),
-                                                          readOnly: _fromCache,
-                                                          onReply: _canReply
-                                                              ? () =>
-                                                                    _openComposer(
-                                                                      replyTo:
-                                                                          child
-                                                                              .post,
-                                                                    )
-                                                              : null,
-                                                          onReport: () =>
-                                                              _reportPost(
-                                                                child.post,
-                                                              ),
-                                                          onPostPatched:
-                                                              _patchPost,
-                                                          onChanged: () =>
-                                                              _load(
-                                                                silent: true,
-                                                                postNo:
-                                                                    _currentFloor,
-                                                              ),
-                                                          onLongPress: () =>
-                                                              _showPostContextMenu(
-                                                                tileContext,
-                                                                child.post,
-                                                              ),
-                                                        ),
-                                                  ),
-                                                  if (row.showDividerAfter)
-                                                    GfDivider(
-                                                      inset:
-                                                          kCommentTreeContentInset,
-                                                      color: colors.separator,
-                                                    ),
-                                                ],
-                                              ),
+                                      onCloseTarget: () {
+                                        _clearReplyTarget();
+                                        setState(() {});
+                                      },
+                                      onPickImage: _pickReplyImage,
+                                      onPickSticker: _pickReplySticker,
+                                      stickerOpen: _replyStickerOpen,
+                                      compactEditor:
+                                          (_replyStickerOpen &&
+                                              _replyEditorCompact) ||
+                                          keyboardCrunch,
+                                      stickerTooltip: _replyStickerOpen
+                                          ? StickerStrings(context).keyboard
+                                          : StickerStrings(context).title,
+                                      preview: StickerSuggestionBar.text(
+                                        controller: _replyController,
+                                      ),
+                                      imageTooltip: l10n.publishToolImage,
+                                      imageUrl: _replyImageUrl == null
+                                          ? null
+                                          : resolveApiAssetUrl(_replyImageUrl!),
+                                      onRemoveImage: _removeReplyImage,
+                                      removeImageTooltip:
+                                          l10n.publishRemoveImage,
+                                      uploading: _uploadingReplyImage,
+                                      publishing: _replying,
+                                      canPublish: value.text.trim().isNotEmpty,
+                                      publishLabel: l10n.commonSend,
+                                      hintText: l10n.topicReplyHint,
+                                      onPublish: _submitReply,
+                                      status: _replySaveStatus.isEmpty
+                                          ? null
+                                          : _ReplySaveStatus(
+                                              text: _replySaveStatus,
+                                              failed: _replySaveFailed,
+                                              retryLabel: l10n.commonRetry,
+                                              onRetry: _saveReplyDraft,
                                             ),
-                                          _TreeToggleRow(
-                                            :final rootPostId,
-                                            :final expanded,
-                                            :final hiddenCount,
-                                          ) =>
-                                            Column(
-                                              key: ValueKey<String>(
-                                                'thread-toggle-row-$rootPostId',
-                                              ),
-                                              children: <Widget>[
-                                                ThreadExpandToggle(
-                                                  rootPostId: rootPostId,
-                                                  expanded: expanded,
-                                                  hiddenCount: hiddenCount,
-                                                  onToggle: () =>
-                                                      _toggleThreadExpanded(
-                                                        rootPostId,
-                                                      ),
+                                      toolbar:
+                                          _replyCaptcha == null &&
+                                              _replyWriteFailure?.messageCode !=
+                                                  'permission.emailRequired'
+                                          ? null
+                                          : Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                EmailVerificationRecovery(
+                                                  compact: true,
+                                                  error: _replyWriteFailure,
+                                                  preserveDraft:
+                                                      _saveReplyDraft,
                                                 ),
-                                                if (row.showDividerAfter)
-                                                  GfDivider(
-                                                    inset:
-                                                        kCommentTreeContentInset,
-                                                    color: colors.separator,
+                                                if (_replyCaptcha != null)
+                                                  Column(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Column(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .start,
+                                                        children: [
+                                                          if (_showReplyCaptchaExplanation)
+                                                            Padding(
+                                                              padding:
+                                                                  const EdgeInsets.only(
+                                                                    bottom: 8,
+                                                                  ),
+                                                              child: GfText(
+                                                                l10n.publishCaptchaExplanation,
+                                                                style:
+                                                                    GfTheme.typographyOf(
+                                                                      context,
+                                                                    ).caption.copyWith(
+                                                                      color: GfTheme.colorsOf(
+                                                                        context,
+                                                                      ).textSecondary,
+                                                                    ),
+                                                              ),
+                                                            ),
+                                                          Row(
+                                                            children: [
+                                                              InkWell(
+                                                                onTap:
+                                                                    _replyCaptchaLoading
+                                                                    ? null
+                                                                    : _loadReplyCaptcha,
+                                                                child: GfCaptchaImage(
+                                                                  imageData:
+                                                                      _replyCaptcha!
+                                                                          .captchaImg,
+                                                                  width: 80,
+                                                                  height: 42,
+                                                                  fit: BoxFit
+                                                                      .contain,
+                                                                ),
+                                                              ),
+                                                              const SizedBox(
+                                                                width: 8,
+                                                              ),
+                                                              Expanded(
+                                                                child: GfInput(
+                                                                  key: const Key(
+                                                                    'reply-captcha',
+                                                                  ),
+                                                                  controller:
+                                                                      _replyCaptchaCode,
+                                                                  labelText: l10n
+                                                                      .authCaptcha,
+                                                                  textCapitalization:
+                                                                      TextCapitalization
+                                                                          .characters,
+                                                                ),
+                                                              ),
+                                                              IconButton(
+                                                                tooltip: l10n
+                                                                    .commonRefresh,
+                                                                onPressed:
+                                                                    _replyCaptchaLoading
+                                                                    ? null
+                                                                    : _loadReplyCaptcha,
+                                                                icon: const GfSymbol(
+                                                                  'refresh-cw',
+                                                                ),
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ],
                                                   ),
                                               ],
                                             ),
-                                        };
-                                      },
-                                )
-                              else
-                                SliverList.builder(
-                                  key: _replyListSliverKey,
-                                  itemCount: replyPosts.length,
-                                  itemBuilder:
-                                      (BuildContext context, int index) {
-                                        final PostPayload post =
-                                            replyPosts[index];
-                                        return RepaintBoundary(
-                                          // 新回复用可定位的锚点 key,便于滚入视野。
-                                          key: post.id == _revealPostId
-                                              ? _revealPostKey
-                                              : ValueKey<int>(post.id),
-                                          child: Column(
-                                            children: <Widget>[
-                                              Builder(
-                                                builder: (tileContext) =>
-                                                    _PostCard(
-                                                      post: post,
-                                                      topicTitle: topicTitle,
-                                                      topicAvailable:
-                                                          _topicAvailable,
-                                                      readOnly: _fromCache,
-                                                      showReplyQuote:
-                                                          _showReplyQuote(
-                                                            post,
-                                                            mainPost,
-                                                          ),
-                                                      quoteTarget:
-                                                          _replyTargets[post
-                                                              .replyToPostId],
-                                                      onReply: _canReply
-                                                          ? () => _openComposer(
-                                                              replyTo: post,
-                                                            )
-                                                          : null,
-                                                      onReport: () =>
-                                                          _reportPost(post),
-                                                      onPostPatched: _patchPost,
-                                                      onChanged: () => _load(
-                                                        silent: true,
-                                                        postNo: _currentFloor,
-                                                      ),
-                                                      onLongPress: () =>
-                                                          _showPostContextMenu(
-                                                            tileContext,
-                                                            post,
-                                                          ),
-                                                    ),
-                                              ),
-                                              if (index < replyPosts.length - 1)
-                                                GfDivider(
-                                                  inset: 16,
-                                                  color: colors.separator,
-                                                ),
-                                            ],
-                                          ),
-                                        );
-                                      },
-                                ),
-                              SliverToBoxAdapter(
-                                child: GfListFooter(
-                                  progressKey: (_sort, _posts.length),
-                                  // Sparse author-only scans retain their five-window budget.
-                                  autoLoad:
-                                      !_opScanning &&
-                                      (_sort != CommentSort.onlyOp ||
-                                          _hasOpReply()),
-                                  loading: _loadingMore,
-                                  hasMore: _sort == CommentSort.desc
-                                      ? _hasEarlierPosts
-                                      : _hasMorePosts,
-                                  onLoadMore: () async {
-                                    await _loadMore();
-                                    if (_sort == CommentSort.onlyOp) {
-                                      await _scanForOpReplies();
-                                    }
+                                    );
                                   },
                                 ),
                               ),
-                              const SliverToBoxAdapter(
-                                child: _ReplyDockClearance(),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                Positioned(
-                  key: const Key('topic-composer-pane'),
-                  left: commentsLeft + (_composerOpen ? 0 : 12),
-                  right: _composerOpen ? 0 : 12,
-                  bottom: _composerOpen ? 0 : 12,
-                  // The open composer spans the body; its accessory slot owns
-                  // the bottom edge, keyboard inset and safe area included.
-                  top: _composerOpen ? 0 : null,
-                  child: LayoutBuilder(
-                    builder: (context, box) => SafeArea(
-                      top: false,
-                      bottom: !_composerOpen,
-                      child: Align(
-                        alignment: Alignment.bottomCenter,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: <Widget>[
-                            if (_composerOpen && !_replyStickerOpen)
-                              Flexible(
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(
-                                    maxWidth: 560,
-                                  ),
-                                  child: ListenableBuilder(
-                                    listenable: _mentionSession,
-                                    builder: (context, _) =>
-                                        MentionCandidatesPanel(
-                                          session: _mentionSession,
-                                          messages: MentionPanelMessages(
-                                            listboxLabel:
-                                                l10n.mentionListboxLabel,
-                                            loading: l10n.mentionLoading,
-                                            noResults: l10n.mentionNoResults,
-                                            searchFailed:
-                                                l10n.mentionSearchFailed,
-                                            keepTyping: l10n.mentionKeepTyping,
-                                            tagReplyTarget:
-                                                l10n.mentionTagReplyTarget,
-                                            tagTopicAuthor:
-                                                l10n.mentionTagTopicAuthor,
-                                            tagParticipant:
-                                                l10n.mentionTagParticipant,
-                                            agentLabel: l10n.mentionAgentLabel,
-                                          ),
-                                          onSelect: _selectMentionCandidate,
-                                        ),
-                                  ),
-                                ),
-                              ),
-                            _composerOpen
-                                ? Flexible(
-                                    key: const Key('topic-reply-composer'),
-                                    child: ConstrainedBox(
-                                      constraints: const BoxConstraints(
-                                        maxWidth: 560,
+                            )
+                          : sideActions
+                          ? (_canReply
+                                ? ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      maxWidth: 560,
+                                    ),
+                                    child: GfFloatingComposer(
+                                      key: const Key(
+                                        'topic-side-floating-composer',
                                       ),
-                                      child: ValueListenableBuilder<TextEditingValue>(
-                                        valueListenable: _replyController,
-                                        builder: (context, value, _) {
-                                          return GfPostComposer(
-                                            leading: IdentityPicker(
-                                              value: _replyIdentity,
-                                              disabled: _replying,
-                                              compact: true,
-                                              onMenuChanged:
-                                                  _onReplyIdentityMenuChanged,
-                                              onChanged: (v) {
-                                                setState(() {
-                                                  _replyIdentity = v;
-                                                  _replyRevision++;
-                                                });
-                                                unawaited(_saveReplyDraft());
-                                              },
-                                            ),
-                                            hideKeyboardLabel:
-                                                l10n.commonHideKeyboard,
-                                            hidePanelLabel: StickerStrings(
-                                              context,
-                                            ).hidePanel,
-                                            onHideAccessory:
-                                                _hideReplyAccessory,
-                                            onCollapse: _closeComposer,
-                                            collapseLabel: l10n.draftCollapse,
-                                            controller: _replyController,
-                                            focusNode: _replyFocus,
-                                            targetName: _replyTargetDisplayName(
-                                              context,
-                                            ),
-                                            targetLabel:
-                                                _replyTargetName == null
-                                                ? null
-                                                : l10n.topicReplyTarget(
-                                                    _replyTargetDisplayName(
-                                                      context,
-                                                    )!,
-                                                  ),
-                                            onCloseTarget: () {
-                                              _clearReplyTarget();
-                                              setState(() {});
-                                            },
-                                            onPickImage: _pickReplyImage,
-                                            onPickSticker: _pickReplySticker,
-                                            stickerOpen: _replyStickerOpen,
-                                            compactEditor:
-                                                (_replyStickerOpen &&
-                                                    _replyEditorCompact) ||
-                                                keyboardCrunch,
-                                            stickerTooltip: _replyStickerOpen
-                                                ? StickerStrings(
-                                                    context,
-                                                  ).keyboard
-                                                : StickerStrings(context).title,
-                                            preview: StickerSuggestionBar.text(
-                                              controller: _replyController,
-                                            ),
-                                            imageTooltip: l10n.publishToolImage,
-                                            imageUrl: _replyImageUrl == null
-                                                ? null
-                                                : resolveApiAssetUrl(
-                                                    _replyImageUrl!,
-                                                  ),
-                                            onRemoveImage: _removeReplyImage,
-                                            removeImageTooltip:
-                                                l10n.publishRemoveImage,
-                                            uploading: _uploadingReplyImage,
-                                            publishing: _replying,
-                                            canPublish: value.text
-                                                .trim()
-                                                .isNotEmpty,
-                                            publishLabel: l10n.commonSend,
-                                            hintText: l10n.topicReplyHint,
-                                            onPublish: _submitReply,
-                                            status: _replySaveStatus.isEmpty
-                                                ? null
-                                                : _ReplySaveStatus(
-                                                    text: _replySaveStatus,
-                                                    failed: _replySaveFailed,
-                                                    retryLabel:
-                                                        l10n.commonRetry,
-                                                    onRetry: _saveReplyDraft,
-                                                  ),
-                                            toolbar:
-                                                _replyCaptcha == null &&
-                                                    _replyWriteFailure
-                                                            ?.messageCode !=
-                                                        'permission.emailRequired'
-                                                ? null
-                                                : Column(
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    children: [
-                                                      EmailVerificationRecovery(
-                                                        compact: true,
-                                                        error:
-                                                            _replyWriteFailure,
-                                                        preserveDraft:
-                                                            _saveReplyDraft,
-                                                      ),
-                                                      if (_replyCaptcha != null)
-                                                        Column(
-                                                          mainAxisSize:
-                                                              MainAxisSize.min,
-                                                          crossAxisAlignment:
-                                                              CrossAxisAlignment
-                                                                  .start,
-                                                          children: [
-                                                            Column(
-                                                              crossAxisAlignment:
-                                                                  CrossAxisAlignment
-                                                                      .start,
-                                                              children: [
-                                                                if (_showReplyCaptchaExplanation)
-                                                                  Padding(
-                                                                    padding:
-                                                                        const EdgeInsets.only(
-                                                                          bottom:
-                                                                              8,
-                                                                        ),
-                                                                    child: GfText(
-                                                                      l10n.publishCaptchaExplanation,
-                                                                      style:
-                                                                          GfTheme.typographyOf(
-                                                                        context,
-                                                                          ).caption.copyWith(
-                                                                            color: GfTheme.colorsOf(
-                                                                              context,
-                                                                            ).textSecondary,
-                                                                          ),
-                                                                    ),
-                                                                  ),
-                                                                Row(
-                                                                  children: [
-                                                                    InkWell(
-                                                                      onTap:
-                                                                          _replyCaptchaLoading
-                                                                          ? null
-                                                                          : _loadReplyCaptcha,
-                                                                      child: GfCaptchaImage(
-                                                                        imageData:
-                                                                            _replyCaptcha!.captchaImg,
-                                                                        width:
-                                                                            80,
-                                                                        height:
-                                                                            42,
-                                                                        fit: BoxFit
-                                                                            .contain,
-                                                                      ),
-                                                                    ),
-                                                                    const SizedBox(
-                                                                      width: 8,
-                                                                    ),
-                                                                    Expanded(
-                                                                      child: GfInput(
-                                                                        key: const Key(
-                                                                          'reply-captcha',
-                                                                        ),
-                                                                        controller:
-                                                                            _replyCaptchaCode,
-                                                                        labelText:
-                                                                            l10n.authCaptcha,
-                                                                        textCapitalization:
-                                                                            TextCapitalization.characters,
-                                                                      ),
-                                                                    ),
-                                                                    IconButton(
-                                                                      tooltip: l10n
-                                                                          .commonRefresh,
-                                                                      onPressed:
-                                                                          _replyCaptchaLoading
-                                                                          ? null
-                                                                          : _loadReplyCaptcha,
-                                                                      icon: const GfSymbol(
-                                                                        'refresh-cw',
-                                                                      ),
-                                                                    ),
-                                                                  ],
-                                                                ),
-                                                              ],
-                                                            ),
-                                                          ],
-                                                        ),
-                                                    ],
-                                                  ),
-                                          );
-                                        },
-                                      ),
+                                      controller: _replyController,
+                                      hintText: l10n.topicReplyHint,
+                                      clearOnSend: false,
+                                      horizontalPadding: 0,
+                                      leadingSymbol: 'plus',
+                                      leadingTooltip: l10n.topicReply,
+                                      onLeadingAction: () => _openComposer(),
+                                      sendTooltip: l10n.commonSend,
+                                      onSend: (_) => _submitReply(),
+                                      onSecondaryTrailingAction: () =>
+                                          _openComposer(),
+                                      secondaryTrailingSymbol: 'comment-plus',
+                                      secondaryTrailingTooltip: l10n.topicReply,
+                                      onChanged: (_) => _replyChanged(),
                                     ),
                                   )
-                                : sideActions
-                                ? (_canReply
-                                      ? ConstrainedBox(
-                                          constraints: const BoxConstraints(
-                                            maxWidth: 560,
-                                          ),
-                                          child: GfFloatingComposer(
-                                            key: const Key(
-                                              'topic-side-floating-composer',
-                                            ),
-                                            controller: _replyController,
-                                            hintText: l10n.topicReplyHint,
-                                            clearOnSend: false,
-                                            horizontalPadding: 0,
-                                            leadingSymbol: 'plus',
-                                            leadingTooltip: l10n.topicReply,
-                                            onLeadingAction: () =>
-                                                _openComposer(),
-                                            sendTooltip: l10n.commonSend,
-                                            onSend: (_) => _submitReply(),
-                                            onSecondaryTrailingAction: () =>
-                                                _openComposer(),
-                                            secondaryTrailingSymbol:
-                                                'comment-plus',
-                                            secondaryTrailingTooltip:
-                                                l10n.topicReply,
-                                            onChanged: (_) => _replyChanged(),
-                                          ),
-                                        )
-                                      : const SizedBox.shrink())
-                                : GfFloatingControls(
-                                    joinLabel: l10n.topicJoinDiscussion,
-                                    actions: _topicActions(
-                                      context,
-                                      includeRepost: false,
+                                : const SizedBox.shrink())
+                          : GfFloatingControls(
+                              joinLabel: l10n.topicJoinDiscussion,
+                              actions: _topicActions(
+                                context,
+                                includeRepost: false,
+                              ),
+                              onOpenReply: _canReply
+                                  ? () => _openComposer()
+                                  : null,
+                              currentNo: _currentFloor,
+                              maxNo: props.postStream.maxPostNo,
+                              onFloorTap: _toggleFloorRail,
+                            ),
+                      if (_composerOpen)
+                        GfInputAccessorySlot(
+                          accessory: _replyAccessory,
+                          panelFocusNode: _replyPanelFocus,
+                          availableHeight: box.maxHeight,
+                          minPanelHeight: StickerPicker.comfortableHeight,
+                          panelBuilder: (_) =>
+                              StickerPicker(onInsert: _insertReplySticker),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+
+            // Lay out the actual dock first. A quick reply can grow to several
+            // lines, so a fixed trailing sliver cannot protect the reader or
+            // its floor picker. Only the full editor needs the whole pane.
+            return Stack(
+              children: <Widget>[
+                Positioned.fill(
+                  left: commentsLeft,
+                  child: Column(
+                    children: [
+                      Expanded(
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              key: const Key('topic-replies-pane'),
+                              child: replies,
+                            ),
+                            if (_railOpen && !_composerOpen)
+                              Positioned(
+                                left: 16,
+                                right: 16,
+                                bottom: 8,
+                                child: SafeArea(
+                                  top: false,
+                                  bottom: false,
+                                  child: GfGlassSurface.regular(
+                                    shape: GfGlassShape.superellipse,
+                                    borderRadius: const BorderRadius.all(
+                                      Radius.circular(20),
                                     ),
-                                    onOpenReply: _canReply
-                                        ? () => _openComposer()
-                                        : null,
-                                    currentNo: _currentFloor,
-                                    maxNo: props.postStream.maxPostNo,
-                                    onFloorTap: _toggleFloorRail,
+                                    elevation: true,
+                                    padding: const EdgeInsets.all(8),
+                                    child: GfPostPositionRail(
+                                      current: _currentFloor,
+                                      max: props.postStream.maxPostNo,
+                                      startLabel: l10n.topicEarliest,
+                                      endLabel: l10n.topicLatest,
+                                      onSelect: _jumpToFloor,
+                                      onEarliest: () => _jumpToFloor(1),
+                                      onLatest: () => _jumpToFloor(
+                                        props.postStream.maxPostNo,
+                                      ),
+                                    ),
                                   ),
-                            if (_composerOpen)
-                              GfInputAccessorySlot(
-                                accessory: _replyAccessory,
-                                panelFocusNode: _replyPanelFocus,
-                                availableHeight: box.maxHeight,
-                                minPanelHeight: StickerPicker.comfortableHeight,
-                                panelBuilder: (_) => StickerPicker(
-                                  onInsert: _insertReplySticker,
                                 ),
                               ),
                           ],
                         ),
                       ),
-                    ),
+                      if (!_composerOpen)
+                        Padding(
+                          key: const Key('topic-composer-pane'),
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                          child: composer,
+                        ),
+                    ],
                   ),
                 ),
+                if (_composerOpen)
+                  Positioned.fill(
+                    key: const Key('topic-composer-pane'),
+                    left: commentsLeft,
+                    child: composer,
+                  ),
                 if (_jumping)
                   const Positioned(
                     top: 0,
                     left: 0,
                     right: 0,
                     child: LinearProgressIndicator(),
-                  ),
-                if (_railOpen && !_composerOpen)
-                  Positioned(
-                    left: commentsLeft + 16,
-                    right: 16,
-                    bottom: sideActions ? 12 : 76,
-                    child: SafeArea(
-                      top: false,
-                      child: GfGlassSurface.regular(
-                        shape: GfGlassShape.superellipse,
-                        borderRadius: const BorderRadius.all(
-                          Radius.circular(20),
-                        ),
-                        elevation: true,
-                        padding: const EdgeInsets.all(8),
-                        child: GfPostPositionRail(
-                          current: _currentFloor,
-                          max: props.postStream.maxPostNo,
-                          startLabel: l10n.topicEarliest,
-                          endLabel: l10n.topicLatest,
-                          onSelect: _jumpToFloor,
-                          onEarliest: () => _jumpToFloor(1),
-                          onLatest: () =>
-                              _jumpToFloor(props.postStream.maxPostNo),
-                        ),
-                      ),
-                    ),
                   ),
                 if (split)
                   Positioned(
@@ -3778,10 +3726,10 @@ class _CommentSortCapsule extends StatelessWidget {
             bottom: 5,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: colors.fill.withValues(alpha: 0.78),
+                color: colors.fill,
                 borderRadius: BorderRadius.circular(GfRadius.full),
                 border: Border.all(
-                  color: colors.separator.withValues(alpha: 0.55),
+                  color: colors.separator,
                   width: gfPhysicalHairline(context),
                 ),
               ),

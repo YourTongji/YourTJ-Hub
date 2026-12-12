@@ -252,9 +252,13 @@ void main() {
     expect(find.bySemanticsLabel('校园'), findsOneWidget);
     expect(tester.getSize(_restingLayer).height, 56);
     expect(tester.getSize(_target(1)).height, greaterThanOrEqualTo(44));
-    await tester.longPress(_target(1));
+    final press = await tester.startGesture(tester.getCenter(_target(1)));
+    await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
     expect(find.text('校园'), findsOneWidget);
+    await press.up();
+    await tester.pumpAndSettle();
+    expect(find.text('校园'), findsNothing);
   });
 
   testWidgets('the dock floats inside the margins and lets content through', (

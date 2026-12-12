@@ -132,11 +132,12 @@ Navigation uses the same destinations, icons and unread meaning at every window 
 rail stays reachable independently of reading scroll; compact controls reclaim vertical reading
 space. Compose menus follow their source column and consume system insets once. Implemented
 breakpoints and bounds live in [mobile experience](mobile-experience.md#navigation-and-reading).
-`Current`: navigation shortcuts open above a bottom dock or toward the content beside a rail,
-including side-pocket navigation. Window, safe-area and keyboard changes cancel the transient
-menu before a held pointer can select at its old coordinates. Layout follows the current window,
-as required by [Apple's Duo resizing guidance](https://developer.apple.com/iphone-duo/prepare/),
-rather than a device name or orientation.
+`Current`: holding a destination reveals a larger glyph, localized title and unread mark above
+a bottom dock or beside a rail. Available shortcuts share that panel. The preview follows the
+finger across destinations and keeps the previous selection until release. This Flutter interaction
+draws on the [large content viewer](https://developer.apple.com/documentation/uikit/uilargecontentviewerinteraction)
+and also supports ordinary text sizes. Window, safe-area and keyboard changes dismiss the panel
+before a held pointer can select at stale coordinates.
 `Current`: `FoldableLayoutMetrics` (`foldable_layout_metrics.dart`, distributed via
 `FoldableLayoutScope` inside `AppFoldableGlassScope`) classifies every container into five canonical
 postures (`GfWindowClass`) from local `LayoutBuilder` dimensions, clamped text scale
@@ -158,8 +159,12 @@ workspaces; the page receives its actual pane width and retains scroll and draft
 changes. Image viewer, management and login retain full-viewport canvases, with login centering its
 `<= 460dp` auth card beside a collapsible Duo brand pane. `GfAppBar` defaults to
 `GfAppBarStyle.floatingGlass` (transparent chrome over progressive `GfScrollEdgeBlur.soft`, circular
-glass back/action orbs and automatic `radialHudTopRightInset` clearance) with `GfAppBarStyle.hardEdge`
-for structured grids such as the 7-day timetable.
+glass back/action orbs and clearance for a status display intersecting the toolbar) with
+`GfAppBarStyle.hardEdge` for structured grids such as the 7-day timetable. The build notice owns
+the top inset when present. Split panes clip at the divider and inherit only their outside safe
+edges. The navigation rail, page action rail or safe area consumes a side inset once. A change
+in window width, rail edge or split state uses the new geometry on the first frame. Preset
+changes within a stable split can animate.
 
 `Current`: during `isLandscapeKeyboardCrunch` (`viewInsets.bottom > 120` on `duoInnerLandscape`),
 `GfSideThumbRail` dims (`opacity: 0.36`) and applies `IgnorePointer` without altering split column
@@ -350,9 +355,9 @@ The bottom bar and wide rail switch each active destination from Outline to the 
 ReIcon glyph. The compact shell bottom bar is a floating dock by default, or a full-width classic
 bar chosen in Appearance (frosted chrome under a hairline, with a selection pill per destination;
 the two morph into each other) — either is icon-only at a fixed compact
-height with 44-pixel targets; destination names stay in the accessibility label and a long-press
-tooltip, except where a long press opens that destination's shortcut menu. Its floating shape, glass material, lens selection, drag gestures and accessibility
-fallbacks follow the
+height with 44-pixel targets. Destination names appear in the accessibility label and the
+long-press preview. The floating shape, glass material, lens selection, drag gestures and
+accessibility fallbacks follow the
 [shell navigation entry](mobile-experience.md#navigation-and-reading). The root
 header keeps a one-physical-pixel whisper `separator` hairline instead of a logical-pixel rule; the floating
 dock separates from content by subtle ambient elevation and a single one-physical-pixel `separator` edge.
@@ -367,9 +372,8 @@ high-contrast mode, Low Power mode and serious/critical thermal states force opa
 with structural borders, `Accessible Navigation` raises `clear`/`balanced` clarity to `frosted`, while
 `Reduce Motion` replaces spring overshoot and lens travel with instant or `150–180 ms` fade transitions
 without stripping static blur unless transparency is also reduced. The root compose action uses a
-`tinted` `GfGlassButton` / `GfGlassPillButton` (`>= 4.5:1` / `>= 3.0:1` contrast) whose menu items
-bloom as `regular` glass capsules over a non-blurring dimmed scrim, with the close button transforming
-in place over the trigger. Selecting or scrubbing a destination moves `GfGlassLens` horizontally on the
+`tinted` glass control. A header trigger opens a menu below the button. The floating fallback opens
+its choices above the trigger with a close button in its place. Selecting or scrubbing a destination moves `GfGlassLens` horizontally on the
 dock or vertically on `GfSideThumbRail` with `HapticFeedback.selectionClick()`. Selected ratings use a filled counterpart. Brand marks and functional radio and
 strikethrough glyphs retain their source artwork, as recorded in the
 [UI Kit asset inventory](../../apps/mobile/packages/ui_kit/assets/README.md).

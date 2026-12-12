@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:forum_app/src/current_user.dart';
+import 'package:forum_app/src/navigation/reading_chrome.dart';
 import 'package:forum_app/src/navigation/route_visibility.dart';
 import 'package:forum_app/src/pages/home/home_page.dart';
 import 'package:forum_app/src/providers.dart';
@@ -208,6 +209,50 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     shellDrawerOpen.value = false;
+  });
+
+  testWidgets('Duo detail scroll leaves the feed header in place', (
+    tester,
+  ) async {
+    final container = await _mount(
+      tester,
+      size: const Size(951, 669),
+      home: GfAdaptiveSplitView(
+        master: const _GesturePage(),
+        detail: ListView(
+          key: const Key('detail'),
+          children: const [SizedBox(height: 3200)],
+        ),
+      ),
+    );
+    final chrome = container.read(readingChromeProvider);
+    await tester.drag(find.byKey(const Key('detail')), const Offset(0, -220));
+    await tester.pumpAndSettle();
+    expect(chrome.reveal.value.value, 1);
+    await tester.drag(
+      find.byKey(const Key('drawer-vertical-list')),
+      const Offset(0, -220),
+    );
+    await tester.pumpAndSettle();
+    expect(chrome.hidden, isTrue);
+    await tester.drag(find.byKey(const Key('detail')), const Offset(0, 220));
+    await tester.pumpAndSettle();
+    expect(chrome.hidden, isTrue);
+  });
+
+  testWidgets('Duo drawer ignores the opposite edge pocket', (tester) async {
+    await _mount(
+      tester,
+      size: const Size(951, 669),
+      padding: const EdgeInsets.only(right: 84),
+    );
+    _openDrawer();
+    await tester.pumpAndSettle();
+    final panel = tester.getRect(find.byType(Drawer));
+    final toggle = tester.getRect(find.byKey(drawerThemeToggleKey));
+    expect(panel.right - toggle.right, lessThanOrEqualTo(32));
+    _closeDrawer();
+    await tester.pumpAndSettle();
   });
 
   for (final branch in [0, 1, 2, 3]) {
