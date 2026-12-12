@@ -1,0 +1,38 @@
+{
+  "code": 0,
+  "result": {
+    "attachments": [
+      {
+        "id": 74,
+        "key": "welcome",
+        "kind": "badge",
+        "iconUrl": "/file/gift.png",
+        "name": "欢迎徽章",
+        "description": "欢迎加入",
+        "quantity": 1,
+        "status": "dry_run",
+        "deadline": "2099-01-02T03:04:05Z"
+      }
+    ],
+    "item": {
+      "deliveryId": 7201,
+      "title": "公告",
+      "summary": "新信",
+      "createdAt": "2026-01-02T03:04:05Z",
+      "isRead": false,
+      "isArchived": false,
+      "claimState": "none",
+      "claimable": false,
+      "isTest": true,
+      "expiresAt": "2099-01-02T03:04:05Z"
+    },
+    "message": {
+      "schemaVersion": 1,
+      "title": "公告",
+      "summary": "新信",
+      "bodyMarkdown": "",
+      "renderedHTML": "",
+      "blocks": []
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "code": 0,
+  "result": {
+    "items": [
+      {
+        "id": 1,
+        "name": "开学指南",
+        "status": "draft",
+        "scheduleType": "immediate",
+        "revision": 1,
+        "updatedAt": "2026-01-02T03:04:05Z"
+      }
+    ],
+    "nextCursor": 0
+  }
+}

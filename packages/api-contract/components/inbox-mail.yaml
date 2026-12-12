@@ -241,6 +241,9 @@ InboxPresentation:
   properties:
     popupEnabled: { type: boolean, default: false }
     popupDelaySeconds: { type: integer, minimum: 0, maximum: 86400 }
+    dailyLimit: { type: integer, minimum: 0, maximum: 2, description: Zero uses the global 24-hour cap of two. }
+    maxImpressions: { type: integer, minimum: 0, maximum: 3, description: Zero uses the global per-letter cap of three. }
+    snoozeDays: { type: integer, enum: [0, 1, 7], description: Suggested snooze. Users can always choose one or seven days. }
 
 InboxCampaignSpec:
   type: object
@@ -394,6 +397,7 @@ InboxMailItem:
     expiresAt: { type: string, format: date-time }
     isRead: { type: boolean }
     isArchived: { type: boolean }
+    isTest: { type: boolean, description: Private test copy. No grant possible. }
     claimState: { type: string, enum: [none, unclaimed, partial, claimed, expired] }
     claimable:
       type: boolean
@@ -428,7 +432,7 @@ InboxAttachmentView:
     name: { type: string }
     description: { type: string }
     quantity: { type: integer, const: 1 }
-    status: { type: string, enum: [unclaimed, pending, granted, already_owned, failed, expired] }
+    status: { type: string, enum: [unclaimed, pending, granted, already_owned, failed, expired, dry_run] }
     deadline:
       type: string
       format: date-time
@@ -507,3 +511,137 @@ InboxClaimResponse:
     code: { type: integer, const: 0 }
     result:
       $ref: '#/InboxClaimResult'
+
+InboxCampaignListRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    cursor: { type: integer, minimum: 0 }
+    limit: { type: integer, minimum: 0, description: Default 20 and capped at 50. }
+
+InboxCampaignId:
+  type: object
+  additionalProperties: false
+  required: [id]
+  properties:
+    id: { type: integer, minimum: 1 }
+
+InboxEditorRequest:
+  type: object
+  additionalProperties: false
+
+InboxCampaignSummary:
+  type: object
+  additionalProperties: false
+  required: [id, name, status, revision, scheduleType, updatedAt]
+  properties:
+    id: { type: integer, minimum: 1 }
+    name: { type: string }
+    status: { type: string, enum: [draft, scheduled, running, paused, completed, cancelled, failed] }
+    revision: { type: integer, minimum: 1 }
+    scheduleType: { type: string, enum: [immediate, scheduled, event] }
+    updatedAt: { type: string, format: date-time }
+
+InboxCampaignPage:
+  type: object
+  additionalProperties: false
+  required: [items, nextCursor]
+  properties:
+    items:
+      type: array
+      maxItems: 50
+      items:
+        $ref: '#/InboxCampaignSummary'
+    nextCursor: { type: integer, minimum: 0 }
+
+InboxCampaignRecord:
+  type: object
+  additionalProperties: false
+  required: [receipt, spec, versionNo, createdBy, updatedBy, createdAt, updatedAt]
+  properties:
+    receipt:
+      $ref: '#/InboxCampaignReceipt'
+    spec:
+      $ref: '#/InboxCampaignSpec'
+    versionNo: { type: integer, minimum: 1 }
+    createdBy: { type: integer, minimum: 0 }
+    updatedBy: { type: integer, minimum: 0 }
+    createdAt: { type: string, format: date-time }
+    updatedAt: { type: string, format: date-time }
+    publishedAt: { type: string, format: date-time }
+
+InboxEditorOptions:
+  type: object
+  additionalProperties: false
+  required: [fields, badges, sender]
+  properties:
+    sender: { type: string, const: official }
+    fields:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [key, type, operators, source, privacy]
+        properties:
+          key: { type: string }
+          type: { type: string }
+          operators:
+            type: array
+            items: { type: string }
+          source: { type: string }
+          privacy: { type: string }
+    badges:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [code, name, iconUrl]
+        properties:
+          code: { type: string }
+          name: { type: string }
+          iconUrl: { type: string }
+
+InboxTestReceipt:
+  type: object
+  required: [deliveryId, dryRun, expiresAt]
+  additionalProperties: false
+  properties:
+    deliveryId: { type: integer, minimum: 1 }
+    dryRun: { type: boolean, const: true }
+    expiresAt: { type: string, format: date-time }
+
+InboxCampaignPageResponse:
+  type: object
+  required: [code, result]
+  additionalProperties: false
+  properties:
+    code: { type: integer, const: 0 }
+    result:
+      $ref: '#/InboxCampaignPage'
+
+InboxCampaignRecordResponse:
+  type: object
+  required: [code, result]
+  additionalProperties: false
+  properties:
+    code: { type: integer, const: 0 }
+    result:
+      $ref: '#/InboxCampaignRecord'
+
+InboxEditorOptionsResponse:
+  type: object
+  required: [code, result]
+  additionalProperties: false
+  properties:
+    code: { type: integer, const: 0 }
+    result:
+      $ref: '#/InboxEditorOptions'
+
+InboxTestReceiptResponse:
+  type: object
+  required: [code, result]
+  additionalProperties: false
+  properties:
+    code: { type: integer, const: 0 }
+    result:
+      $ref: '#/InboxTestReceipt'

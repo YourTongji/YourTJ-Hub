@@ -107,6 +107,7 @@ final class InboxMailItem {
           : DateTime.parse(json['expiresAt'] as String),
       isRead = json['isRead'] as bool,
       isArchived = json['isArchived'] as bool,
+      isTest = json['isTest'] as bool? ?? false,
       claimState = json['claimState'] as String,
       claimable = json['claimable'] as bool;
 
@@ -117,6 +118,7 @@ final class InboxMailItem {
   final DateTime? expiresAt;
   final bool isRead;
   final bool isArchived;
+  final bool isTest;
   final String claimState;
   final bool claimable;
 }

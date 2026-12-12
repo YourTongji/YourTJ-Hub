@@ -941,6 +941,18 @@
   },
   {
     "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/detail"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/list"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/options"
+  },
+  {
+    "method": "POST",
     "path": "/api/admin/inbox-mail/campaigns/pause"
   },
   {
@@ -954,6 +966,10 @@
   {
     "method": "POST",
     "path": "/api/admin/inbox-mail/campaigns/retract"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/test-send"
   },
   {
     "method": "POST",

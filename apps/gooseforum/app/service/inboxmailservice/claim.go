@@ -84,7 +84,7 @@ func claimAll(db *gorm.DB, userID, id uint64, clock func() time.Time) (ClaimResu
 }
 
 func (s claimScope) owned(db *gorm.DB) *gorm.DB {
-	return db.Model(&inboxmail.DeliveryEntity{}).Where("id=? AND user_id=? AND status=?", s.id, s.userID, inboxmail.DeliveryStatusDelivered)
+	return db.Model(&inboxmail.DeliveryEntity{}).Where("id=? AND user_id=? AND status=? AND source_type<>?", s.id, s.userID, inboxmail.DeliveryStatusDelivered, inboxmail.DeliverySourceTest)
 }
 
 // Campaign SHARE fences retraction. Serialize only the recipient's delivery.
@@ -93,7 +93,7 @@ func (s claimScope) locked(db *gorm.DB, fn func(*gorm.DB, claimTarget) error) er
 	return db.Transaction(func(tx *gorm.DB) error {
 		var c inboxmail.CampaignEntity
 		err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Select("id", "created_by", "expires_at").
-			Where("id=? AND retracted_at IS NULL", s.campaignID).Take(&c).Error
+			Where("id=? AND retracted_at IS NULL AND status<>?", s.campaignID, inboxmail.CampaignStatusTest).Take(&c).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return ErrMailForbidden
 		}

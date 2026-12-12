@@ -67,6 +67,10 @@ export const adminRouter = createRouter({
     { path: '/admin/decorations', component: () => import('@/admin/pages/management/DecorationsManagementPage.vue') },
     { path: '/admin/user-decorations', component: () => import('@/admin/pages/management/UserDecorationsManagementPage.vue') },
     {
+      path: '/admin/inbox-mail',
+      component: () => import('@/admin/pages/management/inbox/InboxMailPage.vue'),
+    },
+    {
       path: '/admin/badges',
       component: () => import('@/admin/pages/management/BadgesManagementPage.vue'),
     },

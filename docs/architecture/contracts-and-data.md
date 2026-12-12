@@ -930,6 +930,26 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
 成功与过期混合时 `partial` 也可能没有可重试项。客户端只在 `claimable` 为真时提供重试；
 HTTP 200 不能单独用作所有附件均已领取的判断。
 
+### 管理端发信向导
+
+`Current`：`/admin/inbox-mail` 是管理后台的发信入口。内容、受众、时间、展示、附件、
+预览与发布确认七步共用一份草稿。全新草稿的默认受众为当前管理员，服务器拒绝任意发送者字段。
+浏览器会话只记住最近步骤编号，正文和受众仅在明确保存、试发或进入发布确认时写到服务端草稿。
+已发布的内容、受众和奖励为只读。确认页再次读取服务端版本、修订号、配置哈希和最新受众预估。
+预估不锁定未来受众；没有配置人数上限时明确标出未设上限，避免将估算当成发奖上界。
+
+`POST /api/admin/inbox-mail/campaigns/{list,detail,options,test-send}` 与写入接口共用登录、
+可写账号、管理员检查。列表使用 ID 倒序游标，默认 20 条、最多 50 条。
+`options` 只提供已审核的受众字段、可手动授予的徽章及固定官方身份。
+展示策略接受 `dailyLimit`（最多 2）、`maxImpressions`（最多 3）及 `snoozeDays`（1 或 7）；
+缺省沿用全局策略。建议提醒间隔不限制收件人选择。
+
+试发创建独立的 `test` 活动与私有投递。按编辑人、草稿、修订号、UTC 日期去重，24 小时后不可见。
+试发不计正式活动、不派发任务、不自动弹窗，附件只保留展示快照且返回 `dry_run`，
+不能通过领取接口发奖。前端回归使用 `resource/test/admin-inbox.browser.mjs`，只连接本地 Vite
+和模拟的 API。真实 HTTP 中间件和 SQL 事务由 Go 的 TestInboxCampaignAdminContract、
+TestInboxComposer 和 TestPostgreSQLInboxComposer 覆盖。
+
 ## Persistent anonymous personas
 
 `Current`: `anonymous_personas` owns public UID/name, server-persisted `show_content` (default true),

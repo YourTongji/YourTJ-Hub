@@ -1,0 +1,48 @@
+{
+  "code": 0,
+  "result": {
+    "receipt": {
+      "id": 1,
+      "messageVersionId": 42,
+      "revision": 1,
+      "status": "draft",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "estimatedRecipients": 0,
+      "retracted": false
+    },
+    "spec": {
+      "name": "开学指南",
+      "message": {
+        "title": "欢迎新同学",
+        "summary": "报到须知",
+        "bodyMarkdown": "**欢迎**",
+        "blocks": [],
+        "schemaVersion": 1
+      },
+      "audience": {
+        "kind": "filter",
+        "payload": {
+          "where": {
+            "field": "user_id",
+            "op": "eq",
+            "value": 7
+          }
+        }
+      },
+      "attachments": [],
+      "presentation": {
+        "popupEnabled": false
+      },
+      "scheduleType": "immediate",
+      "priority": 0,
+      "maxRecipients": 0,
+      "dedupePolicy": "campaign_version_user",
+      "category": "general"
+    },
+    "versionNo": 1,
+    "createdBy": 7,
+    "updatedBy": 7,
+    "createdAt": "2026-01-02T03:04:05Z",
+    "updatedAt": "2026-01-02T03:04:05Z"
+  }
+}

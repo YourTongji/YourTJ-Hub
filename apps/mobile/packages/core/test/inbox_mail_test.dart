@@ -13,6 +13,16 @@ Map<String, dynamic> mailFixture(String name) =>
         as Map<String, dynamic>;
 
 void main() {
+  test('editor test copies have inert rewards and never offer claims', () {
+    final result = InboxMailContent.fromJson(mailFixture('inbox-mail-test'));
+    expect(result.item.isTest, isTrue);
+    expect(result.item.claimable, isFalse);
+    expect(result.attachments.single.status, 'dry_run');
+    expect(
+      InboxMailContent.fromJson(mailFixture('inbox-mail-content')).item.isTest,
+      isFalse,
+    );
+  });
   test(
     'claim-all distinguishes terminal grants and retryable partial results',
     () {

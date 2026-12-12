@@ -16,6 +16,7 @@ const (
 // Delivery 来源：campaign 由 Campaign Run 批量物化，trigger 由事件 Trigger 产生。
 // dedupe_key 的命名空间与之一一对应。
 const (
+	DeliverySourceTest     = "test"
 	DeliverySourceCampaign = "campaign"
 	DeliverySourceTrigger  = "trigger"
 )

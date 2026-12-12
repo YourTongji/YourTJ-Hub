@@ -150,7 +150,9 @@ func (s CampaignSpec) validate(now time.Time) error {
 		return ErrInvalidCampaign
 	}
 	p := s.Presentation
-	if len(p.Payload) != 0 || p.PopupDelaySeconds < 0 || p.PopupDelaySeconds > 86400 || (!p.PopupEnabled && p.PopupDelaySeconds != 0) {
+	if len(p.Payload) != 0 || p.PopupDelaySeconds < 0 || p.PopupDelaySeconds > 86400 || p.DailyLimit < 0 || p.DailyLimit > 2 || p.MaxImpressions < 0 || p.MaxImpressions > 3 ||
+		(p.SnoozeDays != 0 && p.SnoozeDays != 1 && p.SnoozeDays != 7) ||
+		(!p.PopupEnabled && (p.PopupDelaySeconds != 0 || p.DailyLimit != 0 || p.MaxImpressions != 0 || p.SnoozeDays != 0)) {
 		return ErrInvalidCampaign
 	}
 	if err := validateContent(s.Message.Content()); err != nil {
