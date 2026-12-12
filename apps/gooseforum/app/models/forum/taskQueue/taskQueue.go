@@ -6,6 +6,8 @@ import (
 
 const tableName = "task_queue"
 
+const InboxDispatchPrefix = "inboxmail.dispatch."
+
 // 任务状态常量
 const (
 	StatusPending  = 0 // 待处理

@@ -114,6 +114,8 @@ func (itself *CampaignAttachmentEntity) TableName() string {
 // 快速展示的物化聚合（真源始终是 inbox_delivery 行）。lease_token/lease_expires_at
 // 供 #774 Worker 的原子领取与崩溃回收使用（taskQueue 同款 fencing 语义）。
 type CampaignRunEntity struct {
+	EvaluationAt   *time.Time `gorm:"column:evaluation_at" json:"evaluationAt,omitempty"`
+	EstimatedCount int64      `gorm:"column:estimated_count;not null;default:0" json:"estimatedCount"`
 	TaskId         uint64     `gorm:"column:task_id;not null;default:0;index" json:"taskId"`
 	Id             uint64     `gorm:"primaryKey;column:id;autoIncrement;not null;index:idx_inbox_campaign_run_status,priority:2" json:"id"`
 	CampaignId     uint64     `gorm:"column:campaign_id;not null;default:0;uniqueIndex:uniq_inbox_campaign_run_no,priority:1" json:"campaignId"`

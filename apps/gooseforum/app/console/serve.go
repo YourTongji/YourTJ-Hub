@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/feedservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/inboxmailservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/publicationservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/stickerservice"
 	"log/slog"
@@ -295,6 +296,7 @@ func (r *serveRuntime) runStartup() (fatalErr error) {
 // migration succeeds or defers via a non-fatal sentinel.
 func startBusinessServices() {
 	agentwebhookservice.Register()
+	backgroundservice.RunManagedWorker("inbox_dispatch_worker", taskQueue.InboxDispatchPrefix, inboxmailservice.HandleDispatch)
 	backgroundservice.RunManagedWorker("agent_interaction_worker", "agent-interaction.", agenteventservice.HandleTask)
 	backgroundservice.RunManagedWorker("agent_webhook_worker", "agent-webhook.", agentwebhookservice.HandleTask)
 	feedservice.Start()
