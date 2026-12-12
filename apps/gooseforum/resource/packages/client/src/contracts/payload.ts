@@ -245,6 +245,9 @@ export interface UnreadStatusPayload {
   latestNotificationType?: string
   /** 最新一条未读通知的 id（单调递增；仅在有未读时存在）。 */
   latestUnreadId?: number
+  inboxMail?: boolean
+  unreadCount?: number
+  claimable?: boolean
 }
 
 export interface SitePayload {

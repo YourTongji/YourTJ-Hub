@@ -33,6 +33,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/category"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/eventNotification"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pageConfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/postRevisions"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/postUserAction"
@@ -187,6 +188,7 @@ type ThemePayload struct {
 }
 
 type UnreadStatusPayload struct {
+	*inboxmail.MailboxSignals
 	Notifications          bool     `json:"notifications"`
 	Messages               bool     `json:"messages"`
 	ModerationReports      bool     `json:"moderationReports"`
@@ -981,6 +983,7 @@ func buildAdminPermissions(userID uint64) []uint64 {
 func buildUnreadStatus(userID uint64) UnreadStatusPayload {
 	status := unreadservice.GetStatus(userID)
 	return UnreadStatusPayload{
+		MailboxSignals:         status.MailboxSignals,
 		Notifications:          status.Notifications,
 		Messages:               status.Messages,
 		ModerationReports:      moderationservice.HasOpenReports(userID),

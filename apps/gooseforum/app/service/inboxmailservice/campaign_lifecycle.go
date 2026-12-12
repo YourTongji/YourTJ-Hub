@@ -224,6 +224,5 @@ func moveCampaign(tx *gorm.DB, c *inboxmail.CampaignEntity, action string, now t
 // VisibleDeliveries is the recipient-side scope for list, detail and claims.
 // Cancelling stops future work. Only retraction or expiry hides prior mail.
 func VisibleDeliveries(db *gorm.DB, userID uint64, now time.Time) *gorm.DB {
-	campaigns := db.Model(&inboxmail.CampaignEntity{}).Select("id").Where("retracted_at IS NULL AND (expires_at IS NULL OR expires_at > ?)", now.UTC())
-	return db.Model(&inboxmail.DeliveryEntity{}).Where("user_id = ? AND user_id > 0 AND status = ? AND campaign_id IN (?)", userID, inboxmail.DeliveryStatusDelivered, campaigns)
+	return inboxmail.VisibleDeliveries(db, userID, now)
 }

@@ -355,3 +355,103 @@ InboxTriggerSpec:
             userId: { type: integer, minimum: 1 }
             fromLevel: { type: integer, minimum: 1, maximum: 5 }
             toLevel: { type: integer, minimum: 2, maximum: 6 }
+
+InboxMailQuery:
+  type: object
+  additionalProperties: false
+  properties:
+    filter: { type: string, enum: [all, unread, claimable, archived], default: all }
+    cursor: { type: integer, format: int64, minimum: 0, default: 0 }
+    limit:
+      type: integer
+      minimum: 0
+      default: 20
+      description: Zero selects 20. Larger pages are capped at 50.
+
+InboxDeliveryRequest:
+  type: object
+  required: [deliveryId]
+  additionalProperties: false
+  properties:
+    deliveryId: { type: integer, format: int64, minimum: 1 }
+
+InboxReadAllRequest:
+  type: object
+  additionalProperties: false
+
+InboxMailItem:
+  type: object
+  required: [deliveryId, title, summary, createdAt, isRead, isArchived, claimState, claimable]
+  additionalProperties: false
+  properties:
+    deliveryId: { type: integer, format: int64, minimum: 1 }
+    title: { type: string }
+    summary: { type: string }
+    createdAt: { type: string, format: date-time }
+    expiresAt: { type: string, format: date-time }
+    isRead: { type: boolean }
+    isArchived: { type: boolean }
+    claimState: { type: string, enum: [none, unclaimed, partial, claimed, expired] }
+    claimable:
+      type: boolean
+      description: At least one non-terminal attachment with time remaining, independent of read and archive state.
+
+InboxMailPage:
+  type: object
+  required: [items, nextCursor]
+  additionalProperties: false
+  properties:
+    items:
+      type: array
+      maxItems: 50
+      items:
+        $ref: '#/InboxMailItem'
+    nextCursor:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Exclusive upper bound for the next page. Zero means end.
+
+InboxMailContent:
+  type: object
+  required: [item, message]
+  additionalProperties: false
+  properties:
+    item:
+      $ref: '#/InboxMailItem'
+    message:
+      $ref: '#/InboxMessageView'
+
+InboxMailChange:
+  type: object
+  required: [changed]
+  additionalProperties: false
+  properties:
+    changed: { type: integer, minimum: 0 }
+
+InboxMailPageResponse:
+  type: object
+  required: [code, result]
+  additionalProperties: false
+  properties:
+    code: { type: integer, const: 0 }
+    result:
+      $ref: '#/InboxMailPage'
+
+InboxMailContentResponse:
+  type: object
+  required: [code, result]
+  additionalProperties: false
+  properties:
+    code: { type: integer, const: 0 }
+    result:
+      $ref: '#/InboxMailContent'
+
+InboxMailChangeResponse:
+  type: object
+  required: [code, result]
+  additionalProperties: false
+  properties:
+    code: { type: integer, const: 0 }
+    result:
+      $ref: '#/InboxMailChange'

@@ -20,3 +20,13 @@ func registerInboxMailAdminRoutes(admin *gin.RouterGroup) {
 	mail.POST("audience-preview", middleware.CheckPermission(permission.Admin), UpLimitedStrictJsonReq(32<<10, api.PreviewInboxAudience))
 	mail.POST("message-preview", middleware.CheckPermission(permission.Admin), UpLimitedStrictJsonReq(maxContentWriteBodyBytes, api.PreviewInboxMessage))
 }
+
+func registerInboxMailRoutes(login *gin.RouterGroup) {
+	mail := login.Group("inbox-mail")
+	mail.POST("list", UpLimitedStrictJsonReq(4096, api.ListInboxMail))
+	mail.POST("detail", UpLimitedStrictJsonReq(4096, api.GetInboxMail))
+	for _, action := range []string{"read", "archive", "unarchive"} {
+		mail.POST(action, middleware.CheckWritableAccountAllowPendingActivation, UpLimitedStrictJsonReq(4096, api.ChangeInboxMail(action)))
+	}
+	mail.POST("read-all", middleware.CheckWritableAccountAllowPendingActivation, UpLimitedStrictJsonReq(4096, api.ReadAllInboxMail))
+}

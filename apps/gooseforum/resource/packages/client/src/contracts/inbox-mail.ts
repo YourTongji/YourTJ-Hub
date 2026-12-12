@@ -56,3 +56,10 @@ export type InboxCampaignAction = components['schemas']['InboxCampaignAction']
 export type InboxCampaignReceipt = components['schemas']['InboxCampaignReceipt']
 
 export type InboxTriggerSpec = components['schemas']['InboxTriggerSpec']
+
+export type InboxMailQuery = components['schemas']['InboxMailQuery']
+export type InboxDeliveryRequest = components['schemas']['InboxDeliveryRequest']
+export type InboxMailItem = components['schemas']['InboxMailItem']
+export type InboxMailPage = components['schemas']['InboxMailPage']
+export type InboxMailContent = components['schemas']['InboxMailContent']
+export type InboxMailChange = components['schemas']['InboxMailChange']

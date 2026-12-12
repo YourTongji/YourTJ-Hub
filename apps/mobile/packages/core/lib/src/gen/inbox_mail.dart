@@ -93,3 +93,59 @@ final class InboxAction extends InboxBlock {
 final class UnsupportedInboxBlock extends InboxBlock {
   const UnsupportedInboxBlock();
 }
+
+/// Inbox delivery flags are independent. A claim can expire without a read or
+/// an archive operation. Paging and requests use the delivery ID, never a user ID.
+final class InboxMailItem {
+  InboxMailItem.fromJson(Map<String, dynamic> json)
+    : deliveryId = json['deliveryId'] as int,
+      title = json['title'] as String,
+      summary = json['summary'] as String,
+      createdAt = DateTime.parse(json['createdAt'] as String),
+      expiresAt = json['expiresAt'] == null
+          ? null
+          : DateTime.parse(json['expiresAt'] as String),
+      isRead = json['isRead'] as bool,
+      isArchived = json['isArchived'] as bool,
+      claimState = json['claimState'] as String,
+      claimable = json['claimable'] as bool;
+
+  final int deliveryId;
+  final String title;
+  final String summary;
+  final DateTime createdAt;
+  final DateTime? expiresAt;
+  final bool isRead;
+  final bool isArchived;
+  final String claimState;
+  final bool claimable;
+}
+
+final class InboxMailPage {
+  InboxMailPage.fromJson(Map<String, dynamic> json)
+    : items = [
+        for (final item in json['items'] as List)
+          InboxMailItem.fromJson(item as Map<String, dynamic>),
+      ],
+      nextCursor = json['nextCursor'] as int;
+
+  final List<InboxMailItem> items;
+  final int nextCursor;
+}
+
+final class InboxMailContent {
+  InboxMailContent.fromJson(Map<String, dynamic> json)
+    : item = InboxMailItem.fromJson(json['item'] as Map<String, dynamic>),
+      message = InboxMessageView.fromJson(
+        json['message'] as Map<String, dynamic>,
+      );
+
+  final InboxMailItem item;
+  final InboxMessageView message;
+}
+
+final class InboxMailChange {
+  InboxMailChange.fromJson(Map<String, dynamic> json)
+    : changed = json['changed'] as int;
+  final int changed;
+}

@@ -884,6 +884,20 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
 （保留事实行、剥离身份并轮换唯一键）是预留的清理边界；接入账号关闭与保留期限策略由 #787 负责。
 该域不扩展 `event_notification` 或私信表，存量通知/私信的行与表结构不因升级改变。
 
+### 用户信箱与未读聚合
+
+`Current`：登录用户通过 `POST /api/inbox-mail/{list,detail,read,read-all,archive,unarchive}`
+操作自己的投递。所有请求拒绝未知字段，读取和写入都在 SQL 中限定会话用户、已投递且未撤回或过期的信件。
+越权与不存在的 ID 返回同一个 404。`list` 默认 20 条，上限 50 条，按投递 ID 倒序；
+`nextCursor` 非零时传给下一页的 `cursor` 作为开区间上界。`all/unread/claimable` 不含已归档信件，
+`archived` 只返回已归档信件。详情按固定版本渲染，预取不改变状态，正文实际可见后客户端调用 `read`。
+
+`read-all` 仅标记未归档的可见信件。重复操作不改首次时间戳，归档独立于已读和领取。
+`unread-status` 和初始页面增加可选的 `inboxMail`（存在未读）、`unreadCount`、`claimable`（有可领取附件）。
+三者均不含归档信件，使用同一时刻的最新数据库事实，跳过通知与私信的 TTL 缓存；
+查询失败时一起省略。`claimable` 按附件截止时间及领取终态过滤，客户端无需推测是否能领取。
+列表和详情均返回 `claimState`、`claimable`，有限期时另含 `expiresAt`。
+
 ## Persistent anonymous personas
 
 `Current`: `anonymous_personas` owns public UID/name, server-persisted `show_content` (default true),
