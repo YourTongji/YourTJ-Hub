@@ -817,6 +817,27 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
 执行 `go test ./app/service/inboxmailservice -run TestPostgreSQLDispatchPoolHeadroom -count=1 -v` 验证
 十万收件人和双连接池下的并发读取。
 
+### 事件触发投递
+
+`Current`：配置 `scheduleType: event` 时必须填写注册的 `trigger`，不传 `scheduledAt`。
+发布创建一个持续运行的 Run，不生成全站展开任务。触发器按事件名和运行状态索引匹配；
+每次只为事件所属的一个用户求值，并复用受众逻辑检查当前账号状态。管理员不能从 HTTP 发出事件。
+活动的 `estimatedRecipients` 是发布当时的受众人数，不能用来预测未来注册的人数。
+
+```json
+{"scheduleType":"event","trigger":{"event":"user.signup","schemaVersion":1},"audience":{"kind":"all"}}
+```
+
+注册流程已有的 `UserSignUpEvent` 只转交用户 ID，使用账号创建时间判断活动发布与开始时间，
+避免重放旧事件补发新活动。v1 内部载荷为 `{"userId":42}`。每个活动按
+`event_occurrence_user` 去重，注册事实键为 `first`。可选 `filter` 为精确匹配的数值字段。
+投递与 Run 计数同事务写入。暂停期间不投递，恢复不主动扫描历史事件；截止时间、撤回和人数上限
+在逐次处理时生效。当前注册事件本身沿用既有事件总线的可靠性语义。
+
+`Planned`：`user.level_up` 只预留 v1 协议和测试，示例为
+`{"userId":42,"fromLevel":1,"toLevel":2}`。目标等级对应事实键 `level-2`，再次到达同一级别
+不会重复发信。没有新增业务事件生产者、XP 变更或升级计算。
+
 ### 持久化不变量
 
 主模型固定为 `Message → Message Version → Campaign → Campaign Run → Delivery → Claim`，共七张表：
