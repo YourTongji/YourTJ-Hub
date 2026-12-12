@@ -94,6 +94,14 @@ paths:
     $ref: ./paths/inbox-mail.yaml#/unarchiveInboxMail
   /api/inbox-mail/claim-all:
     $ref: ./paths/inbox-mail.yaml#/claimAllInboxMail
+  /api/admin/inbox-mail/campaigns/list:
+    $ref: ./paths/inbox-mail.yaml#/listInboxCampaigns
+  /api/admin/inbox-mail/campaigns/detail:
+    $ref: ./paths/inbox-mail.yaml#/getInboxCampaign
+  /api/admin/inbox-mail/campaigns/options:
+    $ref: ./paths/inbox-mail.yaml#/getInboxEditorOptions
+  /api/admin/inbox-mail/campaigns/test-send:
+    $ref: ./paths/inbox-mail.yaml#/sendInboxTest
   /api/admin/inbox-mail/message-preview:
     $ref: ./paths/inbox-mail.yaml#/previewInboxMessage
   /api/admin/decorations:

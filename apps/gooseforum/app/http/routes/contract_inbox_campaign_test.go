@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/badges"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/badgeservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/inboxmailservice"
 )
 
@@ -19,7 +21,7 @@ func TestInboxCampaignAdminContract(t *testing.T) {
 	}
 	admin := createContractAdmin(t, db)
 	token := contractSessionToken(t, admin)
-	for _, op := range []string{"create", "update", "publish", "pause", "resume", "cancel", "retract"} {
+	for _, op := range []string{"create", "update", "publish", "pause", "resume", "cancel", "retract", "list", "options", "detail", "test-send"} {
 		assertInteractionUnauthenticated(t, router, prefix+op, "{}", "auth-required.json")
 		assertAdminOpsPermissionDenied(t, db, router, prefix+op, "admin-agent-create-permission-denied.json")
 	}
@@ -73,6 +75,29 @@ func TestInboxCampaignAdminContract(t *testing.T) {
 		return fmt.Sprintf(`{"id":%d,"revision":%d,"confirmHash":"%s"}`, current.ID, current.Revision, current.ConfigHash)
 	}
 	publish := command()
+	if err := db.AutoMigrate(&badges.Entity{}); err != nil {
+		t.Fatal(err)
+	}
+	badgeservice.InvalidateDefinitions()
+	t.Cleanup(badgeservice.InvalidateDefinitions)
+	var opts inboxmailservice.ComposerOptions
+	if err := json.Unmarshal(call("options", "{}", 200).Result, &opts); err != nil || opts.Sender != "official" || len(opts.Fields) != len(inboxmailservice.AudienceFields()) || len(opts.Badges) == 0 {
+		t.Fatal(opts, err)
+	}
+	var record inboxmailservice.CampaignRecord
+	if err := json.Unmarshal(call("detail", fmt.Sprintf(`{"id":%d}`, current.ID), 200).Result, &record); err != nil || record.Receipt != current || record.Spec.Message.Title != "Edited" || record.VersionNo < 1 {
+		t.Fatal(record, err)
+	}
+	var page inboxmailservice.CampaignPage
+	if err := json.Unmarshal(call("list", "{}", 200).Result, &page); err != nil || len(page.Items) != 1 || page.Items[0].ID != current.ID {
+		t.Fatal(page, err)
+	}
+	var sample inboxmailservice.TestReceipt
+	if err := json.Unmarshal(call("test-send", publish, 200).Result, &sample); err != nil || !sample.DryRun || sample.DeliveryID == 0 {
+		t.Fatal(sample, err)
+	}
+	assertFixtureEnvelope(t, call("test-send", `{"userId":1}`, 400), contractFixture(t, "parse-failed.json"))
+	assertFixtureEnvelope(t, call("detail", `{"id":9999999}`, 404), contractFixture(t, "inbox-not-found.json"))
 	success("publish", publish, "running")
 	success("publish", publish, "running")
 	assertFixtureEnvelope(t, call("update", update, 409), contractFixture(t, "inbox-conflict.json"))

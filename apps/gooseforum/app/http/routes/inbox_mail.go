@@ -12,6 +12,10 @@ import (
 func registerInboxMailAdminRoutes(admin *gin.RouterGroup) {
 	mail := admin.Group("inbox-mail")
 	campaigns := mail.Group("campaigns")
+	campaigns.POST("list", middleware.CheckPermission(permission.Admin), UpLimitedStrictJsonReq(4096, api.ListInboxCampaigns))
+	campaigns.POST("detail", middleware.CheckPermission(permission.Admin), UpLimitedStrictJsonReq(4096, api.GetInboxCampaign))
+	campaigns.POST("options", middleware.CheckPermission(permission.Admin), UpLimitedStrictJsonReq(4096, api.GetInboxEditorOptions))
+	campaigns.POST("test-send", middleware.CheckPermission(permission.Admin), middleware.RateLimit(middleware.RateLimitInteract), UpLimitedStrictJsonReq(4096, api.SendInboxTest))
 	campaigns.POST("create", middleware.CheckPermission(permission.Admin), UpLimitedStrictJsonReq(maxContentWriteBodyBytes, api.CreateInboxCampaign))
 	campaigns.POST("update", middleware.CheckPermission(permission.Admin), UpLimitedStrictJsonReq(maxContentWriteBodyBytes, api.UpdateInboxCampaign))
 	for _, action := range []string{inboxmailservice.ActionPublish, inboxmailservice.ActionPause, inboxmailservice.ActionResume, inboxmailservice.ActionCancel, inboxmailservice.ActionRetract} {

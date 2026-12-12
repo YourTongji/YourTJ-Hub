@@ -28,6 +28,7 @@ type MailItem struct {
 	ExpiresAt  *time.Time `json:"expiresAt,omitempty"`
 	IsRead     bool       `json:"isRead"`
 	IsArchived bool       `json:"isArchived"`
+	IsTest     bool       `json:"isTest,omitempty"`
 	ClaimState string     `json:"claimState"`
 	Claimable  bool       `json:"claimable"`
 }
@@ -69,7 +70,7 @@ func mailRows(db *gorm.DB, userID uint64, now time.Time) *gorm.DB {
 	return VisibleDeliveries(db, userID, now).
 		Joins("JOIN inbox_campaign AS c ON c.id=inbox_delivery.campaign_id").
 		Joins("JOIN inbox_message_version AS v ON v.id=inbox_delivery.message_version_id AND v.status=?", inboxmail.StatusPublished).
-		Select(`inbox_delivery.id AS delivery_id, inbox_delivery.message_version_id, inbox_delivery.campaign_id,
+		Select(`inbox_delivery.id AS delivery_id, inbox_delivery.message_version_id, inbox_delivery.campaign_id, inbox_delivery.source_type = 'test' AS is_test,
    v.title, v.summary, inbox_delivery.created_at, c.expires_at, inbox_delivery.expires_at AS delivery_expires_at,
    inbox_delivery.is_read, inbox_delivery.is_archived, inbox_delivery.claim_state, `+inboxmail.ClaimableSQL+" AS claimable", now.UTC())
 }
@@ -133,6 +134,11 @@ func MailDetail(db *gorm.DB, userID, id uint64, now time.Time) (MailContent, err
 	attachments, err := attachmentViews(db, userID, id, r.CampaignID, item.ExpiresAt, now)
 	if err != nil {
 		return out, err
+	}
+	if item.IsTest {
+		for i := range attachments {
+			attachments[i].Status = "dry_run"
+		}
 	}
 	return MailContent{Item: item, Message: message, Attachments: attachments}, nil
 }

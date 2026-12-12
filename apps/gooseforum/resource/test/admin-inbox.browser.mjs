@@ -1,0 +1,125 @@
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
+import { createServer } from 'vite'
+
+const read = name => JSON.parse(readFileSync(new URL(`../../../../packages/api-contract/fixtures/inbox-${name}.json`, import.meta.url), 'utf8')).result
+let server, browser, origin
+before(async () => {
+  server = await createServer({
+    root: fileURLToPath(new URL('../', import.meta.url)), logLevel: 'error',
+    server: { host: '127.0.0.1', port: 0, open: false },
+  })
+  await server.listen()
+  origin = `http://127.0.0.1:${server.httpServer.address().port}`
+  browser = await chromium.launch({ executablePath: process.env.YOURTJ_BROWSER_PATH || undefined })
+})
+after(async () => { await browser?.close(); await server?.close() })
+
+for (const width of [390, 1280]) {
+  test(`inbox campaign save, restore, dry run and publish at ${width}px`, async () => {
+    const page = await browser.newPage({ viewport: { width, height: 900 } })
+    page.setDefaultTimeout(20000)
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    const requests = []
+    const record = read('campaign-record')
+    const index = read('campaign-page')
+    index.items = []
+    await page.route('**/api/admin/inbox-mail/**', async route => {
+      const req = route.request()
+      const action = req.url().split('/').at(-1)
+      const body = req.postDataJSON()
+      requests.push({ action, body })
+      function success(result) { return route.fulfill({ json: { code: 0, result } }) }
+      if (action === 'list') return success(index)
+      if (action === 'options') return success(read('editor-options'))
+      if (action === 'detail') return success(record)
+      if (action === 'test-send') return success(read('test-receipt'))
+      if (action === 'message-preview') return success({ ...body, renderedHTML: '<p>Message body</p>' })
+      if (action === 'audience-preview') return success({ evaluationAt: '2026-01-02T03:04:05Z', count: 34, excluded: { bots: 2, deleted: 1 }, sample: [7, 42] })
+      if (action === 'create' || action === 'update') {
+        record.spec = body.spec
+        if (action === 'update') record.receipt.revision++
+        index.items = [{ ...read('campaign-page').items[0], name: body.spec.name, revision: record.receipt.revision }]
+        return success(record.receipt)
+      }
+      if (action === 'publish') {
+        record.receipt.status = index.items[0].status = 'running'
+        record.receipt.revision++
+        return success(record.receipt)
+      }
+      return route.abort()
+    })
+    const button = name => page.getByRole('button', { name, exact: true })
+    const label = name => page.getByLabel(name, { exact: true })
+    const select = name => page.getByRole('combobox', { name, exact: true })
+    const next = () => button('Next').click()
+    async function capture(stage) {
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, stage)
+      if (process.env.YOURTJ_SCREENSHOT_DIR) await page.screenshot({
+        fullPage: true, path: join(process.env.YOURTJ_SCREENSHOT_DIR, `inbox-${stage}-${width}.png`),
+      })
+    }
+    try {
+      await page.goto(`${origin}/assets/test/fixtures/browser/inbox-admin.html?theme=${width < 600 ? 'gf-dark' : 'gf-light'}`, { waitUntil: 'domcontentloaded', timeout: 45000 })
+      await button('New campaign').click()
+      await label('Campaign name').fill('Welcome')
+      await label('Subject').fill('Campus guide')
+      await page.locator('.vditor [contenteditable="true"]').first().waitFor()
+      await capture('content')
+      await button('Edit Markdown').click()
+      await label('Message body').fill('Hello **campus**')
+      await next()
+      await select('Recipients').selectOption('all')
+      await page.locator('input[type="number"]').fill('12')
+      await button('Estimate audience').click()
+      await page.getByText('34 matching accounts').waitFor()
+      await capture('audience')
+      await next()
+      await select('Delivery mode').selectOption('event')
+      await next()
+      await select('Placement').selectOption('popup')
+      await select('Limit per letter').selectOption('2')
+      await next()
+      await page.locator('select').first().selectOption('contributor')
+      await button('Attach badge').click()
+      await button('Reward list').click()
+      await page.getByText('12', { exact: true }).waitFor()
+      await button('Save draft').click()
+      await page.getByText('Draft saved.').waitFor()
+      await button('Back to list').click()
+      await page.getByText('Welcome', { exact: true }).click()
+      await page.getByRole('heading', { name: 'Rewards' }).waitFor()
+      await next()
+      for (const surface of ['Mobile', 'Popup', 'Inbox list', 'Desktop']) await button(surface).click()
+      await button('Send to myself').click()
+      await page.getByText('Test delivered as letter 7201.').waitFor()
+      await capture('preview')
+      await next()
+      await page.getByText('34 matching accounts').waitFor()
+      await capture('review')
+      await button('Publish campaign').click()
+      await page.getByTestId('admin-confirm').click()
+      await page.getByText('Running', { exact: true }).waitFor()
+      await page.getByText('Welcome', { exact: true }).click()
+      await page.getByText('Configuration locked.', { exact: false }).waitFor()
+      assert.equal(await button('Save draft').count(), 0)
+      const saved = requests.find(r => r.action === 'create').body
+      assert.equal(saved.spec.message.bodyMarkdown, 'Hello **campus**')
+      assert.equal(saved.spec.message.blocks[0].type, 'reward_bundle')
+      assert.equal(saved.spec.presentation.maxImpressions, 2)
+      assert.equal(saved.spec.trigger.event, 'user.signup')
+      assert.equal(saved.spec.maxRecipients, 12)
+      assert.deepEqual(requests.find(r => r.action === 'test-send').body, { id: 1, revision: 1, confirmHash: 'a'.repeat(64) })
+      assert.equal(requests.filter(r => r.action === 'publish').length, 1)
+      assert.deepEqual(errors, [])
+    } catch (error) {
+      console.error(errors, (await page.locator('body').innerText()).slice(0, 450))
+      throw error
+    } finally { await page.close() }
+  })
+}

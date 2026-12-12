@@ -1,0 +1,21 @@
+import type {
+  InboxAudiencePreview, InboxAudienceSpec, InboxCampaignAction, InboxCampaignPage,
+  InboxCampaignReceipt, InboxCampaignRecord, InboxCampaignSpec, InboxEditorOptions,
+  InboxMessageInput, InboxMessageView, InboxTestReceipt,
+} from '@gooseforum/client'
+import { postJson } from '@/admin/runtime/api'
+
+const base = '/api/admin/inbox-mail'
+export const campaigns = {
+  list: (cursor = 0) => postJson<InboxCampaignPage>(`${base}/campaigns/list`, { cursor }),
+  detail: (id: number) => postJson<InboxCampaignRecord>(`${base}/campaigns/detail`, { id }),
+  options: () => postJson<InboxEditorOptions>(`${base}/campaigns/options`),
+  create: (requestId: string, spec: InboxCampaignSpec) =>
+    postJson<InboxCampaignReceipt>(`${base}/campaigns/create`, { requestId, spec }),
+  update: (id: number, revision: number, spec: InboxCampaignSpec) =>
+    postJson<InboxCampaignReceipt>(`${base}/campaigns/update`, { id, revision, spec }),
+  audience: (audience: InboxAudienceSpec) => postJson<InboxAudiencePreview>(`${base}/audience-preview`, audience),
+  message: (input: InboxMessageInput) => postJson<InboxMessageView>(`${base}/message-preview`, input),
+  test: (input: InboxCampaignAction) => postJson<InboxTestReceipt>(`${base}/campaigns/test-send`, input),
+  publish: (input: InboxCampaignAction) => postJson<InboxCampaignReceipt>(`${base}/campaigns/publish`, input),
+}

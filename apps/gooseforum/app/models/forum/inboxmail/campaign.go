@@ -8,6 +8,7 @@ import (
 // Campaign 生命周期（#773）：draft → scheduled → running → completed，
 // 允许 running/paused 之间切换，cancelled 与 failed 为终态。
 const (
+	CampaignStatusTest      = "test" // short-lived self-test, never an operational campaign
 	CampaignStatusDraft     = "draft"
 	CampaignStatusScheduled = "scheduled"
 	CampaignStatusRunning   = "running"
@@ -49,6 +50,9 @@ type AudienceSpec struct {
 type PresentationSpec struct {
 	PopupEnabled      bool            `json:"popupEnabled"`
 	PopupDelaySeconds int             `json:"popupDelaySeconds,omitempty"`
+	DailyLimit        int             `json:"dailyLimit,omitempty"`
+	MaxImpressions    int             `json:"maxImpressions,omitempty"`
+	SnoozeDays        int             `json:"snoozeDays,omitempty"`
 	Payload           json.RawMessage `json:"payload,omitempty"`
 }
 

@@ -1,0 +1,212 @@
+{
+  "code": 0,
+  "result": {
+    "sender": "official",
+    "fields": [
+      {
+        "key": "user_id",
+        "type": "id",
+        "operators": [
+          "eq",
+          "in"
+        ],
+        "source": "account",
+        "privacy": "identifier"
+      },
+      {
+        "key": "account.actor_type",
+        "type": "actor",
+        "operators": [
+          "eq"
+        ],
+        "source": "account",
+        "privacy": "account"
+      },
+      {
+        "key": "account.frozen",
+        "type": "bool",
+        "operators": [
+          "eq"
+        ],
+        "source": "account",
+        "privacy": "account"
+      },
+      {
+        "key": "account.activated",
+        "type": "bool",
+        "operators": [
+          "eq"
+        ],
+        "source": "account",
+        "privacy": "account"
+      },
+      {
+        "key": "auth.has_password",
+        "type": "bool",
+        "operators": [
+          "eq"
+        ],
+        "source": "authentication",
+        "privacy": "restricted"
+      },
+      {
+        "key": "role",
+        "type": "role",
+        "operators": [
+          "eq",
+          "in"
+        ],
+        "source": "account",
+        "privacy": "account"
+      },
+      {
+        "key": "locale",
+        "type": "locale",
+        "operators": [
+          "eq",
+          "in"
+        ],
+        "source": "account",
+        "privacy": "preference"
+      },
+      {
+        "key": "registered_at",
+        "type": "time",
+        "operators": [
+          "gte",
+          "lte",
+          "within_days"
+        ],
+        "source": "account",
+        "privacy": "account"
+      },
+      {
+        "key": "last_active",
+        "type": "time",
+        "operators": [
+          "gte",
+          "lte",
+          "within_days"
+        ],
+        "source": "statistics",
+        "privacy": "activity"
+      },
+      {
+        "key": "stats.topics",
+        "type": "count",
+        "operators": [
+          "eq",
+          "gte",
+          "lte"
+        ],
+        "source": "statistics",
+        "privacy": "activity"
+      },
+      {
+        "key": "stats.replies",
+        "type": "count",
+        "operators": [
+          "eq",
+          "gte",
+          "lte"
+        ],
+        "source": "statistics",
+        "privacy": "activity"
+      },
+      {
+        "key": "stats.following",
+        "type": "count",
+        "operators": [
+          "eq",
+          "gte",
+          "lte"
+        ],
+        "source": "statistics",
+        "privacy": "activity"
+      },
+      {
+        "key": "stats.followers",
+        "type": "count",
+        "operators": [
+          "eq",
+          "gte",
+          "lte"
+        ],
+        "source": "statistics",
+        "privacy": "activity"
+      },
+      {
+        "key": "stats.likes_given",
+        "type": "count",
+        "operators": [
+          "eq",
+          "gte",
+          "lte"
+        ],
+        "source": "statistics",
+        "privacy": "activity"
+      },
+      {
+        "key": "stats.likes_received",
+        "type": "count",
+        "operators": [
+          "eq",
+          "gte",
+          "lte"
+        ],
+        "source": "statistics",
+        "privacy": "activity"
+      },
+      {
+        "key": "stats.collections",
+        "type": "count",
+        "operators": [
+          "eq",
+          "gte",
+          "lte"
+        ],
+        "source": "statistics",
+        "privacy": "activity"
+      },
+      {
+        "key": "badge.has",
+        "type": "badge",
+        "operators": [
+          "eq",
+          "ne"
+        ],
+        "source": "badges",
+        "privacy": "activity"
+      },
+      {
+        "key": "points.current",
+        "type": "integer",
+        "operators": [
+          "eq",
+          "gte",
+          "lte"
+        ],
+        "source": "points",
+        "privacy": "balance"
+      },
+      {
+        "key": "prestige",
+        "type": "integer",
+        "operators": [
+          "eq",
+          "gte",
+          "lte"
+        ],
+        "source": "account",
+        "privacy": "balance"
+      }
+    ],
+    "badges": [
+      {
+        "code": "contributor",
+        "name": "贡献者",
+        "iconUrl": "/static/badges/contributor.svg"
+      }
+    ]
+  }
+}

@@ -11,61 +11,14 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import yaml from "js-yaml";
-import Ajv2020 from "@redocly/ajv/dist/2020.js";
+import { responseCompiler } from "./response-schema.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const bundlePath = join(root, ".tmp", "openapi.bundle.yaml");
 
 const doc = yaml.load(readFileSync(bundlePath, "utf8"), { schema: yaml.CORE_SCHEMA });
 
-// Resolve an internal JSON pointer like '#/components/schemas/WikiHomeResponse'.
-function resolveRef(doc, ref) {
-  if (!ref.startsWith("#/")) {
-    throw new Error(`unsupported $ref "${ref}" (only internal pointers are expected in the bundle)`);
-  }
-  let node = doc;
-  for (const rawPart of ref.slice(2).split("/")) {
-    const part = decodeURIComponent(rawPart);
-    node = node?.[part];
-    if (node === undefined) {
-      throw new Error(`unresolved $ref "${ref}"`);
-    }
-  }
-  return node;
-}
-
-// Fully dereference a schema subtree so ajv can compile it standalone
-// (the bundle keeps internal $refs; ajv cannot resolve them from an
-// extracted schema object without the full document registered).
-// Recursive schemas (e.g. WikiTreeNode.children → WikiTreeNode, PR #303)
-// cannot be expanded into a finite object; fixtures are finite and shallow,
-// so $ref expansion is depth-capped and anything below the cap matches the
-// empty schema. Every reachable fixture level still validates against the
-// real schema.
-const maxDerefDepth = 50;
-
-function deref(doc, node, depth = 0) {
-  if (Array.isArray(node)) return node.map((n) => deref(doc, n, depth));
-  if (!node || typeof node !== "object") return node;
-  const out = {};
-  for (const [key, value] of Object.entries(node)) {
-    if (key === "$ref" && typeof value === "string") {
-      if (depth >= maxDerefDepth) {
-        // Recursion cap reached: emit the empty schema for this ref.
-        continue;
-      }
-      const target = deref(doc, resolveRef(doc, value), depth + 1);
-      for (const [tk, tv] of Object.entries(target)) {
-        if (!(tk in out)) out[tk] = tv;
-      }
-      continue;
-    }
-    out[key] = deref(doc, value, depth);
-  }
-  return out;
-}
-
-const ajv = new Ajv2020({ strict: false, allErrors: true, logger: false });
+const compile = responseCompiler(doc.components);
 let checked = 0;
 let failed = 0;
 const failures = [];
@@ -83,7 +36,7 @@ for (const [pathKey, pathItem] of Object.entries(doc.paths ?? {})) {
         checked++;
         let validate;
         try {
-          validate = ajv.compile(deref(doc, schema));
+          validate = compile(schema);
         } catch (err) {
           failed++;
           failures.push(`${operation.operationId ?? `${method.toUpperCase()} ${pathKey}`} ${status} example "${exampleName}": schema compile failed: ${err.message}`);

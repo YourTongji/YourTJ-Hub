@@ -64,3 +64,28 @@ func campaignResponse(result any, err error) component.Response {
 		return component.BuildResponse(http.StatusInternalServerError, component.FailDataCode(component.MessageOperationFailed, nil))
 	}
 }
+
+type InboxCampaignListRequest struct {
+	Cursor uint64 `json:"cursor"`
+	Limit  int    `json:"limit"`
+}
+
+type InboxCampaignID struct {
+	ID uint64 `json:"id"`
+}
+
+func ListInboxCampaigns(req component.BetterRequest[InboxCampaignListRequest]) component.Response {
+	return campaignResponse(inboxmailservice.ListCampaigns(inboxDB(req), req.Params.Cursor, req.Params.Limit))
+}
+
+func GetInboxCampaign(req component.BetterRequest[InboxCampaignID]) component.Response {
+	return campaignResponse(inboxmailservice.CampaignInfo(inboxDB(req), req.Params.ID))
+}
+
+func GetInboxEditorOptions(req component.BetterRequest[struct{}]) component.Response {
+	return component.SuccessResponse(inboxmailservice.EditorOptions())
+}
+
+func SendInboxTest(req component.BetterRequest[inboxmailservice.CampaignAction]) component.Response {
+	return campaignResponse(inboxmailservice.SendTestMail(inboxDB(req), req.UserId, req.Params, time.Now().UTC()))
+}

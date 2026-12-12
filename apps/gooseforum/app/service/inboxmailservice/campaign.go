@@ -27,7 +27,7 @@ func receipt(c inboxmail.CampaignEntity) CampaignReceipt {
 
 func lockCampaign(tx *gorm.DB, id uint64) (inboxmail.CampaignEntity, error) {
 	var c inboxmail.CampaignEntity
-	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", id).Take(&c).Error
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND status <> ?", id, inboxmail.CampaignStatusTest).Take(&c).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return c, ErrCampaignNotFound
 	}
