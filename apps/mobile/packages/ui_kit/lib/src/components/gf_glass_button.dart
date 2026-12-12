@@ -346,12 +346,15 @@ class _GfGlassPillButtonState extends State<GfGlassPillButton>
               if (widget.label != null) const SizedBox(width: GfSpace.xs),
             ],
             if (widget.label != null)
-              GfText(
-                widget.label!,
-                style: typography.bodyStrong.copyWith(
-                  fontSize: 15,
-                  height: 20 / 15,
-                  color: foreground,
+              Flexible(
+                child: GfText(
+                  widget.label!,
+                  textAlign: TextAlign.center,
+                  style: typography.bodyStrong.copyWith(
+                    fontSize: 15,
+                    height: 20 / 15,
+                    color: foreground,
+                  ),
                 ),
               ),
           ],

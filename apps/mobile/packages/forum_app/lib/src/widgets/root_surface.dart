@@ -29,6 +29,7 @@ class RootSurface extends ConsumerWidget {
     this.onAction,
     this.showComposeAction = true,
     this.actionLabel,
+    this.actionAccessory,
     this.actionSymbol = 'plus',
     this.swipeTabIndex,
     this.swipeTabCount = 0,
@@ -49,6 +50,10 @@ class RootSurface extends ConsumerWidget {
   final VoidCallback? onAction;
   final bool showComposeAction;
   final String? actionLabel;
+
+  /// A secondary control that shares the compose action's safe-area and dock
+  /// offset. A single row keeps their hit targets separate during a drag.
+  final Widget? actionAccessory;
   final String actionSymbol;
   final int? swipeTabIndex;
   final int swipeTabCount;
@@ -65,16 +70,8 @@ class RootSurface extends ConsumerWidget {
   /// How far the content moves down to stay under a stretched header.
   final ValueListenable<double>? contentShift;
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Only the pieces that depend on hidden chrome listen to it, so a flip
-    // mid-scroll never rebuilds the page underneath.
-    bool watchHidden(WidgetRef ref) =>
-        ref.watch(readingChromeProvider.select((chrome) => chrome.hidden));
-    final colors = GfTheme.colorsOf(context);
-    final bottom = MediaQuery.paddingOf(context).bottom;
-    final hasRail = ReadingWindowScope.hasRailOf(context);
-    final edgeNavigation = ReadingWindowScope.edgeNavigationOf(context);
+  /// Also used by a folded detail page that shares the root dock.
+  static GfBottomNavigationMetrics navigationMetricsOf(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     // Mirror the labels of the shell's own bottom bar so the precomputed
     // content insets stay in lockstep with the measured bar height.
@@ -90,15 +87,27 @@ class RootSurface extends ConsumerWidget {
       ),
       showLabels: shellNavigationShowsLabels,
     );
-    final navMetrics = GfBottomNavigation.metricsOf(
-      context,
-      barHeight: navigationHeight,
-    );
+    return GfBottomNavigation.metricsOf(context, barHeight: navigationHeight);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Only the pieces that depend on hidden chrome listen to it, so a flip
+    // mid-scroll never rebuilds the page underneath.
+    bool watchHidden(WidgetRef ref) =>
+        ref.watch(readingChromeProvider.select((chrome) => chrome.hidden));
+    final colors = GfTheme.colorsOf(context);
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final hasRail = ReadingWindowScope.hasRailOf(context);
+    final edgeNavigation = ReadingWindowScope.edgeNavigationOf(context);
+    final l10n = AppLocalizations.of(context);
+    final hudClearance = GfAppBar.headerTrailingInset(context);
+    final navMetrics = navigationMetricsOf(context);
     // Insets stay fixed while chrome slides, so content never jumps.
     final top = 56 + toolbarHeight;
-    // The header (plus its hairline) leaves at the speed of the content.
+    // The hairline is painted inside the header.
     if (TickerMode.valuesOf(context).enabled) {
-      ref.read(readingChromeProvider).travel = top + 1;
+      ref.read(readingChromeProvider).travel = top;
     }
     final contentBottom = hasRail
         ? math.max(
@@ -156,110 +165,94 @@ class RootSurface extends ConsumerWidget {
                   child: Consumer(
                     builder: (context, ref, child) {
                       final hidden = watchHidden(ref);
-                      return IgnorePointer(
-                        ignoring: hidden,
+                      return AbsorbPointer(
+                        absorbing: hidden,
                         child: ExcludeSemantics(
                           excluding: hidden,
                           child: child,
                         ),
                       );
                     },
-                    child: GfScrollEdgeBlur(
-                      edge: GfScrollEdgePosition.top,
-                      style: GfScrollEdgeStyle.soft,
+                    // Multi-row controls need coverage all the way to their
+                    // bottom edge, including gaps between chips and buttons.
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: colors.base100,
+                        border: Border(
+                          bottom: BorderSide(
+                            color: colors.separator,
+                            width: gfPhysicalHairline(context),
+                          ),
+                        ),
+                      ),
                       child: SafeArea(
                         top: false,
                         bottom: false,
-                        child: Builder(
-                          builder: (context) {
-                            final splitPane = GfAdaptiveSplitPaneScope.maybeOf(
-                              context,
-                            );
-                            final bool isMasterPane =
-                                splitPane != null &&
-                                splitPane.isSplit &&
-                                splitPane.role == GfSplitPaneRole.master;
-                            final metrics = FoldableLayoutMetrics.of(context);
-                            final double alreadyPaddedRight =
-                                MediaQuery.paddingOf(context).right +
-                                (splitPane?.railPadding.right ?? 0.0);
-                            final double hudClearance = isMasterPane
-                                ? 0.0
-                                : math.max(
-                                    0.0,
-                                    metrics.radialHudTopRightInset -
-                                        alreadyPaddedRight,
-                                  );
-                            return Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                _StretchingTitleRow(
-                                  stretch: headerStretch,
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const SizedBox(width: 8),
-                                      _TopSlot(
-                                        child: IconButton(
-                                          tooltip: AppLocalizations.of(
-                                            context,
-                                          ).navProfile,
-                                          onPressed: () => accountDrawerLayerKey
-                                              .currentState
-                                              ?.open(),
-                                          icon: const AccountAvatar(),
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: Center(
-                                          child:
-                                              titleWidget ??
-                                              (showLogo || title.isEmpty
-                                                  ? const GfLogo(size: 32)
-                                                  : GfText(
-                                                      title,
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style:
-                                                          GfTheme.typographyOf(
-                                                            context,
-                                                          ).title2,
-                                                    )),
-                                        ),
-                                      ),
-                                      if (actions.isEmpty)
-                                        const SizedBox(width: 48)
-                                      else
-                                        for (final action in actions)
-                                          _TopSlot(child: action),
-                                      if (hudClearance > 0)
-                                        SizedBox(width: hudClearance),
-                                      const SizedBox(width: 8),
-                                    ],
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _StretchingTitleRow(
+                              stretch: headerStretch,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                ),
+                                child: NavigationToolbar(
+                                  middleSpacing: 4,
+                                  leading: _TopSlot(
+                                    child: IconButton(
+                                      tooltip: l10n.navProfile,
+                                      onPressed: () => accountDrawerLayerKey
+                                          .currentState
+                                          ?.open(),
+                                      icon: const AccountAvatar(),
+                                    ),
+                                  ),
+                                  middle:
+                                      titleWidget ??
+                                      (showLogo || title.isEmpty
+                                          ? const GfLogo(size: 32)
+                                          : GfText(
+                                              title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: GfTheme.typographyOf(
+                                                context,
+                                              ).title2,
+                                            )),
+                                  trailing: _TopSlot(
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        ...actions,
+                                        if (hudClearance > 0)
+                                          SizedBox(width: hudClearance),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                                if (toolbar != null)
-                                  SizedBox(
-                                    height: toolbarHeight,
-                                    child: toolbar,
-                                  ),
-                              ],
-                            );
-                          },
+                              ),
+                            ),
+                            if (toolbar != null)
+                              SizedBox(height: toolbarHeight, child: toolbar),
+                          ],
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-              if (showComposeAction)
+              if (showComposeAction || actionAccessory != null)
                 ValueListenableBuilder<ChromeReveal>(
                   valueListenable: ref.read(readingChromeProvider).reveal,
                   builder: (context, reveal, child) => AnimatedPositioned(
                     duration: readingChromeDuration(context, reveal),
                     curve: GfMotion.enterCurve,
+                    left:
+                        16 +
+                        (edgeNavigation
+                            ? MediaQuery.paddingOf(context).left
+                            : 0),
                     right:
                         16 +
                         (edgeNavigation
@@ -276,25 +269,37 @@ class RootSurface extends ConsumerWidget {
                         bottom,
                     child: child!,
                   ),
-                  child: GfGlassButton(
-                    key: const ValueKey('root-compose-action'),
-                    tone: GfGlassTone.prominent,
-                    tooltip:
-                        actionLabel ?? AppLocalizations.of(context).navPublish,
-                    onPressed:
-                        onAction ??
-                        () => showComposeMenu(
-                          context,
-                          bottom:
-                              ref.read(readingChromeProvider).hidden || hasRail
-                              ? 16
-                              : navMetrics.actionBottomInset,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (actionAccessory != null) ...[
+                        Flexible(child: actionAccessory!),
+                        if (showComposeAction) const SizedBox(width: 12),
+                      ],
+                      if (showComposeAction)
+                        GfGlassButton(
+                          key: const ValueKey('root-compose-action'),
+                          tone: GfGlassTone.prominent,
+                          tooltip:
+                              actionLabel ??
+                              AppLocalizations.of(context).navPublish,
+                          onPressed:
+                              onAction ??
+                              () => showComposeMenu(
+                                context,
+                                bottom:
+                                    ref.read(readingChromeProvider).hidden ||
+                                        hasRail
+                                    ? 16
+                                    : navMetrics.actionBottomInset,
+                              ),
+                          child: GfSymbol(
+                            actionSymbol,
+                            color: colors.primaryContent,
+                            size: 28,
+                          ),
                         ),
-                    child: GfSymbol(
-                      actionSymbol,
-                      color: colors.primaryContent,
-                      size: 28,
-                    ),
+                    ],
                   ),
                 ),
             ],
@@ -346,8 +351,11 @@ class _TopSlot extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) =>
-      SizedBox(height: 56, child: Center(child: child));
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    widthFactor: 1,
+    child: SizedBox(height: 56, child: Center(widthFactor: 1, child: child)),
+  );
 }
 
 /// Moves page content down by [shift] without relayout.

@@ -630,6 +630,14 @@ void main() {
       reason: 'the sidebar holds scope navigation only, not a second panel',
     );
     expect(find.text('Search Wiki'), findsOneWidget);
+    expect(
+      find.text(
+        AppLocalizations.of(
+          tester.element(find.byType(SearchPage)),
+        ).searchIdleHint,
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Recent searches'), findsNothing);
     expect(repository.calls, isEmpty);
     expect(tester.takeException(), isNull);

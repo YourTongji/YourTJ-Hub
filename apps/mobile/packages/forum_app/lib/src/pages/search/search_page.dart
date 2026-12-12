@@ -22,7 +22,6 @@ import '../../format.dart';
 import '../../layout_breakpoints.dart';
 import '../../providers.dart';
 import '../../local/writing_store.dart';
-import '../../navigation/reading_window.dart';
 import '../../navigation/tab_page_transition.dart';
 import '../../navigation/tab_swipe_surface.dart';
 import '../../widgets/skeletons.dart';
@@ -510,37 +509,23 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               constraints: const BoxConstraints(maxWidth: 1280),
               child: LayoutBuilder(
                 builder: (context, constraints) {
+                  // Search is pushed above the shell. Use the actual safe
+                  // column, without reserving another navigation rail.
+                  final window = FoldableLayoutScope.maybeOf(context);
+                  final splitMetrics = FoldableLayoutMetrics.fromContext(
+                    context,
+                    sizeOverride: constraints.biggest,
+                    nativeWindow: window?.nativeWindow,
+                    opticalEnvironment:
+                        window?.opticalEnvironment ??
+                        GfOpticalEnvironment.defaults,
+                    userClarity: window?.clarity ?? GfGlassClarity.balanced,
+                  );
                   final wide =
-                      constraints.maxWidth >= widePageBreakpoint &&
-                      MediaQuery.textScalerOf(context).scale(17) <= 25.5;
-                  final FoldableLayoutMetrics baseMetrics =
-                      FoldableLayoutScope.maybeOf(context) ??
-                      FoldableLayoutMetrics.fromContext(
-                        context,
-                        sizeOverride: constraints.biggest,
-                      );
-                  final FoldableLayoutMetrics splitMetrics =
-                      FoldableLayoutMetrics(
-                        size: baseMetrics.size,
-                        safeArea: baseMetrics.safeArea,
-                        windowClass: baseMetrics.windowClass,
-                        textScale: baseMetrics.textScale,
-                        supportsSplitView: wide,
-                        usesSideThumbRail: baseMetrics.usesSideThumbRail,
-                        railEdge: baseMetrics.railEdge,
-                        railWidth: baseMetrics.railWidth,
-                        occlusionRects: baseMetrics.occlusionRects,
-                        divisionRects: baseMetrics.divisionRects,
-                        hingeRect: baseMetrics.hingeRect,
-                        radialHudTopRightInset:
-                            baseMetrics.radialHudTopRightInset,
-                        opticalTier: baseMetrics.opticalTier,
-                        usesOpticalBlur: baseMetrics.usesOpticalBlur,
-                        usesFluidMotion: baseMetrics.usesFluidMotion,
-                        clarity: baseMetrics.clarity,
-                        opticalEnvironment: baseMetrics.opticalEnvironment,
-                        nativeWindow: baseMetrics.nativeWindow,
-                      );
+                      (window?.size.width ?? constraints.maxWidth) >=
+                          widePageBreakpoint &&
+                      splitMetrics.supportsSplitView &&
+                      splitMetrics.textScale <= 1.5;
                   if (!wide) {
                     return Column(
                       children: <Widget>[
@@ -573,12 +558,6 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       ],
                     );
                   }
-                  final bool edgeNavigation =
-                      ReadingWindowScope.edgeNavigationOf(context);
-                  final bool applyRailPadding =
-                      !edgeNavigation &&
-                      MediaQuery.paddingOf(context).right <
-                          splitMetrics.railWidth * 0.5;
                   final _SearchPreviewItem? activePreview =
                       _submittedQuery.isNotEmpty ? _resolvePreview() : null;
                   final Widget masterPane = Column(
@@ -588,17 +567,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       GfDivider(color: colors.separator),
                       Expanded(
                         child: _submittedQuery.isEmpty
-                            ? Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(20),
-                                  child: GfText(
-                                    l10n.searchIdleHint,
-                                    textAlign: TextAlign.center,
-                                    style: GfTheme.typographyOf(context).small
-                                        .copyWith(color: colors.textSecondary),
-                                  ),
-                                ),
-                              )
+                            ? const SizedBox.shrink()
                             : _buildBody(
                                 context,
                                 splitActive: true,
@@ -649,8 +618,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                     metrics: splitMetrics,
                     masterBackgroundColor: colors.base100,
                     detailBackgroundColor: colors.canvasGrouped,
-                    applyRailPaddingToContent: applyRailPadding,
-                    reserveRailSpace: true,
+                    reserveRailSpace: false,
                     master: masterPane,
                     detail: detailPane,
                   );
@@ -752,23 +720,28 @@ class _SearchPageState extends ConsumerState<SearchPage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
                 child: GfText(
-                  l10n.searchHint,
+                  l10n.commonSearch,
                   style: GfTheme.typographyOf(context).title3,
                 ),
               ),
             ],
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: GfGlassSegmentedControl<String>(
+            // The tab bar reveals the active scope after a deep link or fold.
+            // Short labels fit in one row on Duo at normal text sizes.
+            GfGlassSurface.regular(
+              shape: GfGlassShape.capsule,
+              borderRadius: BorderRadius.circular(GfRadius.full),
+              child: GfTabBar(
                 key: const ValueKey<String>('search-scope-segmented'),
-                expanded: false,
+                distribute: true,
                 selected: _scope,
-                onSelected: _setScope,
-                segments: <GfGlassSegment<String>>[
-                  for (final String scope in _scopes)
-                    GfGlassSegment<String>(
+                onSelected: (scope) => _setScope(scope as String),
+                tabs: [
+                  for (final scope in _scopes)
+                    GfTab(
                       value: scope,
-                      label: _scopeLabel(scope, l10n),
+                      label: scope == 'courses'
+                          ? l10n.entryCourses
+                          : _scopeLabel(scope, l10n),
                     ),
                 ],
               ),
@@ -1548,10 +1521,8 @@ class _SearchResults extends StatelessWidget {
             final bool isSelected =
                 selectedKey != null && selectedKey == item.selectionKey;
             if (!isSelected) return child;
-            return DecoratedBox(
-              decoration: BoxDecoration(color: colors.primarySoft),
-              child: child,
-            );
+            // Keep ListTile ink on the selected background in split search.
+            return Material(color: colors.primarySoft, child: child);
           }
 
           return switch (section.scope) {

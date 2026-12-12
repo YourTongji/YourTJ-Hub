@@ -22,7 +22,7 @@ void main() {
   });
 
   for (final size in [const Size(466, 678), const Size(951, 669)]) {
-    testWidgets('latest chat message clears the side capsule at $size', (
+    testWidgets('all timeline rows stay beside the side capsule at $size', (
       tester,
     ) async {
       tester.view.devicePixelRatio = 1;
@@ -55,14 +55,18 @@ void main() {
       );
       final timeline = find.byType(ListView).last;
       final scroll = tester.widget<ListView>(timeline).controller!;
+      final rail = tester.getRect(find.byKey(const Key('capsule')));
+      expect(tester.getRect(timeline).right, lessThanOrEqualTo(rail.left));
       // Reach the real end of the lazy message list, including its trailing space.
       await tester.drag(timeline, const Offset(0, -5000));
       await tester.pumpAndSettle();
       final bubble = find.text('消息 40');
       expect(bubble, findsOneWidget);
+      expect(tester.getRect(bubble).right, lessThanOrEqualTo(rail.left));
       expect(
-        tester.getRect(bubble).bottom,
-        lessThan(tester.getRect(find.byKey(const Key('capsule'))).top),
+        tester.getRect(timeline).bottom - tester.getRect(bubble).bottom,
+        lessThan(80),
+        reason: 'the rail should not add a blank page below the last message',
       );
       final input = find.byType(GfChatInput);
       expect(tester.getRect(input).right, lessThanOrEqualTo(size.width - 84));
@@ -149,6 +153,50 @@ void main() {
     },
   );
 
+  testWidgets('empty search stays below the directory header with keyboard', (
+    tester,
+  ) async {
+    const size = Size(951, 590);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    await pumpChat(tester, surfaceSize: size, targetUserId: null);
+    final search = find.byType(GfGlassSearchPill);
+    await tester.enterText(
+      find.descendant(of: search, matching: find.byType(TextField)),
+      'no match',
+    );
+    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await tester.pumpAndSettle();
+    final empty = find.byType(GfEmpty);
+    expect(
+      tester.getRect(empty).top,
+      greaterThanOrEqualTo(tester.getRect(search).bottom),
+    );
+    final action = find.descendant(of: empty, matching: find.byType(GfButton));
+    await tester.ensureVisible(action);
+    await tester.pumpAndSettle();
+    expect(action.hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('system back closes an inline chat and keeps the directory', (
+    tester,
+  ) async {
+    final app = await pumpChat(
+      tester,
+      targetUserId: null,
+      surfaceSize: const Size(951, 669),
+      messages: [makeChatMessage(1)],
+    );
+    await tester.tap(find.text('bob'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GfChatInput), findsOneWidget);
+    await app.navigator.currentState!.maybePop();
+    await tester.pumpAndSettle();
+    expect(find.byType(GfChatInput), findsNothing);
+    expect(find.byType(GfConversationRow), findsNWidgets(2));
+  });
+
   testWidgets(
     'wide messages keep the directory and retain chat across resizing',
     (tester) async {
@@ -227,6 +275,16 @@ void main() {
           .widget<TextField>(find.byType(TextField).last)
           .controller!;
       await tester.enterText(find.byType(TextField).last, 'compact draft');
+      // The pushed chat is above the shell. No rail covers its right edge.
+      await tester.binding.setSurfaceSize(const Size(951, 669));
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(find.byType(GfChatInput)).right,
+        closeTo(
+          tester.getRect(find.byKey(GfAdaptiveSplitView.detailPaneKey)).right,
+          1,
+        ),
+      );
       await tester.binding.setSurfaceSize(const Size(1100, 800));
       await tester.pumpAndSettle();
       expect(find.byType(GfConversationRow), findsNWidgets(2));
@@ -336,6 +394,36 @@ void main() {
     await tester.pump(const Duration(seconds: 31));
     expect(app.repo.afterCalls, inactiveCalls);
   });
+
+  testWidgets(
+    'new chat search keeps results reachable above a landscape keyboard',
+    (tester) async {
+      const size = Size(874, 402);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      await pumpChat(tester, surfaceSize: size, targetUserId: null);
+      await tester.tap(find.byTooltip('New message'));
+      await tester.pumpAndSettle();
+      final field = find.byType(TextField).last;
+      await tester.enterText(field, 'missing contact');
+      final focus = FocusManager.instance.primaryFocus;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 220);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(FocusManager.instance.primaryFocus, same(focus));
+      expect(
+        tester.widget<TextField>(field).controller!.text,
+        'missing contact',
+      );
+      await tester.enterText(field, 'da');
+      await tester.pumpAndSettle();
+      final sheet = tester.getRect(find.byType(GfBottomSheet));
+      expect(sheet.bottom, lessThanOrEqualTo(size.height - 220));
+      expect(find.text('Dave').hitTestable(), findsOneWidget);
+      expect(tester.getRect(find.text('Dave')).bottom, lessThan(sheet.bottom));
+    },
+  );
 
   testWidgets(
     'wide new conversations stay in the detail pane and retain drafts',

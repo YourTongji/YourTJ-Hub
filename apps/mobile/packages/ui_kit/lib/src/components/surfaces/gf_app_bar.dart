@@ -101,20 +101,47 @@ class GfAppBar extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize =>
       Size.fromHeight(56 + (bottom?.preferredSize.height ?? 0));
 
-  double _resolveRadialHudClearance(BuildContext context) {
-    if (!respectRadialHudInset) return 0.0;
-    final GfAdaptiveSplitPaneScope? splitPane =
-        GfAdaptiveSplitPaneScope.maybeOf(context);
-    if (splitPane != null &&
-        splitPane.isSplit &&
-        splitPane.role == GfSplitPaneRole.master) {
-      return 0.0;
+  /// Horizontal room still required at the trailing end of a title row.
+  /// Native frames are window-relative. A status strip already covered by the
+  /// top safe area or a development notice does not intersect the toolbar.
+  static double headerTrailingInset(BuildContext context) {
+    final pane = GfAdaptiveSplitPaneScope.maybeOf(context);
+    if (pane?.role == GfSplitPaneRole.master) return 0;
+
+    final metrics = FoldableLayoutMetrics.of(context);
+    final media = MediaQuery.of(context);
+    final top =
+        math.max(0.0, metrics.size.height - media.size.height) +
+        media.padding.top;
+    var requiredInset = 0.0;
+    for (final rect in metrics.occlusionRects) {
+      if (rect.bottom <= top ||
+          rect.top >= top + kToolbarHeight ||
+          rect.right < metrics.size.width - 240 ||
+          rect.isEmpty) {
+        continue;
+      }
+      requiredInset = math.max(requiredInset, metrics.size.width - rect.left);
     }
-    final FoldableLayoutMetrics metrics = FoldableLayoutMetrics.of(context);
-    final double alreadyConsumed =
-        MediaQuery.paddingOf(context).right +
-        (splitPane?.railPadding.right ?? 0.0);
-    return math.max(0.0, metrics.radialHudTopRightInset - alreadyConsumed);
+    if (metrics.windowClass == GfWindowClass.duoInnerPortrait &&
+        metrics.nativeWindow?.userInterfaceIdiom ==
+            GfUserInterfaceIdiom.phone &&
+        (top == 0 || requiredInset > 0)) {
+      requiredInset = math.max(
+        requiredInset,
+        FoldableLayoutMetrics.duoPortraitRadialHudFallbackInset,
+      );
+    }
+    // The cover shell has already narrowed the MediaQuery to the safe
+    // column. Do not reserve that same strip again for toolbar actions.
+    final trimmedRight = (metrics.size.width - media.size.width).clamp(
+      0.0,
+      metrics.safeArea.right,
+    );
+    final consumed =
+        math.max(trimmedRight, media.padding.right) +
+        (pane?.railPadding.right ?? 0);
+    return (requiredInset - consumed).clamp(0.0, media.size.width * .5);
   }
 
   @override
@@ -127,7 +154,9 @@ class GfAppBar extends StatelessWidget implements PreferredSizeWidget {
     final bool effectiveSolid =
         style == GfAppBarStyle.solid ||
         (backgroundColor != null && backgroundColor!.a > 0);
-    final double hudClearance = _resolveRadialHudClearance(context);
+    final double hudClearance = respectRadialHudInset
+        ? headerTrailingInset(context)
+        : 0;
     final List<Widget> resolvedActions = hudClearance > 0 && actions.isNotEmpty
         ? <Widget>[
             ...actions,
@@ -137,8 +166,9 @@ class GfAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     Widget? resolvedLeading = leading;
     if (resolvedLeading == null && showDefaultBack) {
-      final String backTooltip =
-          MaterialLocalizations.of(context).backButtonTooltip;
+      final String backTooltip = MaterialLocalizations.of(
+        context,
+      ).backButtonTooltip;
       if (!effectiveSolid && useGlassBackButton) {
         resolvedLeading = Center(
           child: GfGlassIconButton.regular(

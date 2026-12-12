@@ -1071,6 +1071,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
           body: SafeArea(
             top: false,
+            left:
+                !hasDirectory || metrics.railEdge != GfVerticalBarEdge.leading,
+            right:
+                !hasDirectory || metrics.railEdge != GfVerticalBarEdge.trailing,
             child: Align(
               alignment: Alignment.topCenter,
               child: ConstrainedBox(

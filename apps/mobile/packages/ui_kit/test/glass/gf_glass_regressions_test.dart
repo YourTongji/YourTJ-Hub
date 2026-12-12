@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/src/components/gf_glass_button.dart';
 import 'package:ui_kit/src/components/surfaces/gf_floating_surface.dart';
 import 'package:ui_kit/src/components/surfaces/gf_navigation_surface.dart';
+import 'package:ui_kit/src/components/surfaces/gf_glass_surface.dart';
+import 'package:ui_kit/src/theme/gf_theme.dart';
 import 'package:ui_kit/src/theme/gf_theme_data.dart';
 
 /// Captures fill colors painted into a [Canvas] so tests can assert that a
@@ -56,6 +58,31 @@ Widget _wrap(Widget child, {Brightness brightness = Brightness.light}) {
 }
 
 void main() {
+  test('primary controls retain tint with a composited shader', () {
+    for (final brightness in Brightness.values) {
+      final colors = GfColors.forBrightness(brightness);
+      final glass = GfGlassThemeExtension.fromColors(colors);
+      final fill = glass.resolveFill(
+        GfGlassVariant.tinted,
+        GfGlassClarity.balanced,
+      );
+      final spy = _FillColorSpyCanvas();
+      GfGlassRimPainter(
+        glassTheme: glass,
+        colors: colors,
+        variant: GfGlassVariant.tinted,
+        shape: GfGlassShape.capsule,
+        radius: BorderRadius.circular(28),
+        fill: fill,
+        rimStroke: .5,
+        dividerStroke: 1,
+        paintFillAndRim: false,
+      ).paint(spy, const Size.square(56));
+      expect(spy.fillColors, hasLength(1));
+      expect(spy.fillColors.single.toARGB32(), fill.toARGB32());
+    }
+  });
+
   group('D-02 regression: no wasted BackdropFilter behind opaque prominent fill', () {
     testWidgets(
       'GfNavigationSurface(prominent) never covers an active BackdropFilter with an opaque fill',

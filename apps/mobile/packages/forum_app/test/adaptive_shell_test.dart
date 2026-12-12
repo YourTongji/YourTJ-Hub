@@ -28,6 +28,7 @@ class _ReadingPage extends StatefulWidget {
 
 class _ReadingPageState extends State<_ReadingPage> {
   final scroll = ScrollController();
+  int bodyPresses = 0;
   final input = TextEditingController();
   @override
   void dispose() {
@@ -39,15 +40,18 @@ class _ReadingPageState extends State<_ReadingPage> {
   @override
   Widget build(BuildContext context) => RootSurface(
     title: widget.name,
-    body: (top, bottom) => ListView(
-      key: ValueKey('body-${widget.name}'),
-      controller: scroll,
-      padding: EdgeInsets.only(top: top, bottom: bottom),
-      children: [
-        TextField(controller: input),
-        for (var i = 0; i < 50; i++)
-          SizedBox(height: 60, child: Text('row $i')),
-      ],
+    body: (top, bottom) => Listener(
+      onPointerDown: (_) => bodyPresses++,
+      child: ListView(
+        key: ValueKey('body-${widget.name}'),
+        controller: scroll,
+        padding: EdgeInsets.only(top: top, bottom: bottom),
+        children: [
+          TextField(controller: input),
+          for (var i = 0; i < 50; i++)
+            SizedBox(height: 60, child: Text('row $i')),
+        ],
+      ),
     ),
   );
 }
@@ -134,6 +138,18 @@ void main() {
         lessThanOrEqualTo(navigationRect.top - 8),
         reason: 'compose action must clear the measured bottom navigation',
       );
+      // Outside the glass capsule, the backdrop must shield painted-over
+      // rows. Hiding the bar reveals the very same scroll position and row.
+      final point = Offset(18, navigationRect.top + 20);
+      await tester.tapAt(point);
+      expect(state.bodyPresses, 0);
+      final chrome = container.read(readingChromeProvider);
+      chrome.update(240, 240);
+      await tester.pumpAndSettle();
+      await tester.tapAt(point);
+      expect(state.bodyPresses, 1);
+      chrome.show();
+      await tester.pumpAndSettle();
       state.input.text = 'Retained work';
       state.scroll.jumpTo(300);
       await tester.pumpAndSettle();

@@ -74,6 +74,7 @@ class ScheduleInspectorPane extends ConsumerWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
             child: GfGlassSegmentedControl<ScheduleInspectorSection>(
+              labelPadding: GfSpace.xs,
               selected: section,
               onSelected: (ScheduleInspectorSection next) {
                 FocusManager.instance.primaryFocus?.unfocus();

@@ -335,49 +335,33 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
           ),
         );
         final int? selectedId = _selectedTopicId;
-        if (useSplit) {
-          return GfAdaptiveSplitView(
-            preset: GfSplitPreset.forum,
-            metrics: effectiveMetrics,
-            master: MediaQuery.removePadding(
-              context: context,
-              removeRight: true,
-              child: master,
-            ),
-            detail: selectedId == null
-                ? null
-                : MediaQuery.removePadding(
-                    context: context,
-                    removeLeft: true,
-                    child: TopicPage(
-                      key: _topicKeyFor(selectedId),
-                      topicId: selectedId,
-                      embedded: true,
-                      onExpandFullScreen: () => context.push('/p/$selectedId'),
-                    ),
+        return GfAdaptiveSplitView(
+          preset: GfSplitPreset.forum,
+          metrics: useSplit
+              ? effectiveMetrics
+              : FoldableLayoutMetrics.resolve(
+                  size: Size(
+                    math.min(constraints.maxWidth, 720),
+                    constraints.maxHeight,
                   ),
-            emptyDetail: _CategorySplitEmptyDetail(l10n: l10n),
-            railSlot: showSideRailSlot
-                ? _buildDuoRailSlot(context, effectiveMetrics)
-                : null,
-          );
-        }
-        if (selectedId != null) {
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              Offstage(offstage: true, child: master),
-              TopicPage(
-                key: _topicKeyFor(selectedId),
-                topicId: selectedId,
-                embedded: true,
-                onBackOverride: () => setState(() => _selectedTopicId = null),
-                onExpandFullScreen: () => context.push('/p/$selectedId'),
-              ),
-            ],
-          );
-        }
-        return master;
+                  textScale: effectiveMetrics.textScale,
+                ),
+          showDetailOnSinglePane: selectedId != null,
+          master: master,
+          detail: selectedId == null
+              ? null
+              : TopicPage(
+                  key: _topicKeyFor(selectedId),
+                  topicId: selectedId,
+                  embedded: true,
+                  onBackOverride: () => setState(() => _selectedTopicId = null),
+                  onExpandFullScreen: () => context.push('/p/$selectedId'),
+                ),
+          emptyDetail: _CategorySplitEmptyDetail(l10n: l10n),
+          railSlot: showSideRailSlot
+              ? _buildDuoRailSlot(context, effectiveMetrics)
+              : null,
+        );
       },
     );
     return GfStatusBarScrollToTop(

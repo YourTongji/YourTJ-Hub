@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
+import 'package:forum_app/src/navigation/reading_chrome.dart';
 import 'package:forum_app/src/pages/notifications/notifications_page.dart';
 import 'package:forum_app/src/providers.dart';
 import 'package:go_router/go_router.dart';
@@ -75,7 +76,11 @@ List<NotificationPayload> _sampleNotifications() => <NotificationPayload>[
     title: 'Alice replied to your topic',
     content: 'Here is the detailed reply preview content for Duo split view.',
     actor: NotificationActorPayload(id: 77, username: 'Alice'),
-    topic: NotificationTopicPayload(id: 42, title: 'Campus Guide', url: '/p/42'),
+    topic: NotificationTopicPayload(
+      id: 42,
+      title: 'Campus Guide',
+      url: '/p/42',
+    ),
     payload: NotificationInnerPayload(
       actorId: 77,
       topicId: 42,
@@ -103,6 +108,7 @@ Future<GoRouter> _pumpNotifications(
   required _FakeNotificationsRepo repo,
   required Size surfaceSize,
   Brightness brightness = Brightness.light,
+  Locale locale = const Locale('en'),
   FoldableLayoutMetrics? metrics,
   bool highContrast = false,
 }) async {
@@ -149,7 +155,7 @@ Future<GoRouter> _pumpNotifications(
       child: MaterialApp.router(
         routerConfig: router,
         theme: gfThemeData(brightness),
-        locale: const Locale('en'),
+        locale: locale,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
       ),
@@ -160,6 +166,134 @@ Future<GoRouter> _pumpNotifications(
 }
 
 void main() {
+  testWidgets(
+    'split selection is visible even when a different row is unread',
+    (tester) async {
+      final repo = _FakeNotificationsRepo(_sampleNotifications());
+      await _pumpNotifications(
+        tester,
+        repo: repo,
+        surfaceSize: const Size(951, 669),
+      );
+      final rows = find.byType(GfNotificationRow);
+      final colors = GfTheme.colorsOf(tester.element(rows.first));
+      final selectedColor = Color.alphaBlend(colors.primarySoft, colors.canvas);
+      Color? rowColor(Finder row) => tester
+          .widget<Material>(
+            find.descendant(of: row, matching: find.byType(Material)).first,
+          )
+          .color;
+
+      expect(rowColor(rows.first), selectedColor);
+      await tester.tap(rows.last);
+      await tester.pumpAndSettle();
+      expect(rowColor(rows.last), selectedColor);
+      expect(rowColor(rows.first), isNot(selectedColor));
+      expect(tester.widget<GfNotificationRow>(rows.first).unread, isTrue);
+      expect(repo.markedRead, isEmpty);
+    },
+  );
+
+  testWidgets('previewing is passive until the reader opens the target', (
+    tester,
+  ) async {
+    final repo = _FakeNotificationsRepo(_sampleNotifications());
+    final router = await _pumpNotifications(
+      tester,
+      repo: repo,
+      surfaceSize: const Size(951, 669),
+    );
+    expect(repo.markedRead, isEmpty);
+    await tester.tap(find.byKey(const Key('notification-detail-open-target')));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/p/42');
+    expect(repo.markedRead, [10]);
+  });
+
+  testWidgets('the collapsing header leaves no fixed blur across list rows', (
+    tester,
+  ) async {
+    final repo = _FakeNotificationsRepo(_sampleNotifications());
+    await _pumpNotifications(
+      tester,
+      repo: repo,
+      surfaceSize: const Size(390, 844),
+    );
+    final context = tester.element(find.byType(NotificationsPage));
+    final fade = find.byType(GfScrollEdgeBlur);
+    expect(fade, findsOneWidget);
+    expect(tester.getRect(fade).top, greaterThan(0));
+    ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(readingChromeProvider)
+      ..update(300, 300)
+      ..settle(300);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(fade).bottom, lessThanOrEqualTo(0));
+  });
+
+  testWidgets('filtering drops an unrelated preview and resets detail scroll', (
+    tester,
+  ) async {
+    final notices = _sampleNotifications();
+    notices[1] = notices[1].copyWith(content: 'Long text. ' * 180);
+    final repo = _FakeNotificationsRepo(notices);
+    await _pumpNotifications(
+      tester,
+      repo: repo,
+      surfaceSize: const Size(951, 669),
+    );
+    final detail = find.byKey(const Key('notification-detail-pane'));
+    final rows = find.byType(GfNotificationRow);
+    final scroll = find.descendant(
+      of: detail,
+      matching: find.byType(SingleChildScrollView),
+    );
+    await tester.tap(rows.last);
+    await tester.pumpAndSettle();
+    await tester.drag(scroll, const Offset(0, -240));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('Bob').last).top, lessThan(0));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('notifications-filter-segmented')),
+        matching: find.text('Unread'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(rows, findsOneWidget);
+    expect(
+      find.descendant(of: detail, matching: find.text('Bob')),
+      findsNothing,
+    );
+    final actor = find.descendant(of: detail, matching: find.text('Alice'));
+    expect(actor.hitTestable(), findsOneWidget);
+    expect(repo.markedRead, isEmpty);
+  });
+
+  testWidgets('narrow split preview actions wrap at large text sizes', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.4;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final repo = _FakeNotificationsRepo(_sampleNotifications());
+    await _pumpNotifications(
+      tester,
+      repo: repo,
+      surfaceSize: const Size(820, 580),
+      locale: const Locale('de'),
+    );
+    final open = find.byKey(const Key('notification-detail-open-target'));
+    final mark = find.byKey(const Key('notification-detail-mark-read'));
+    expect(tester.takeException(), isNull);
+    for (final button in [open, mark]) {
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      expect(button.hitTestable(), findsOneWidget);
+    }
+  });
+
   testWidgets(
     'Duo landscape shows GfAdaptiveSplitView(chat), glass segmented filter, and live detail preview',
     (WidgetTester tester) async {

@@ -42,7 +42,9 @@ class GfFloatingTabDock extends StatefulWidget {
     this.enableHaptics = true,
   }) : assert(items.length >= 2, 'GfFloatingTabDock requires at least 2 items');
 
-  static const Key capsuleKey = ValueKey<String>('gf-floating-tab-dock-capsule');
+  static const Key capsuleKey = ValueKey<String>(
+    'gf-floating-tab-dock-capsule',
+  );
   static const Key lensKey = ValueKey<String>('gf-floating-tab-dock-lens');
   static const Key trailingOrbKey = ValueKey<String>(
     'gf-floating-tab-dock-trailing-orb',
@@ -358,29 +360,25 @@ class _GfFloatingTabDockState extends State<GfFloatingTabDock>
 
   void _openItemMenu(int index) {
     if (_openMenuHandle != null) return;
-    final List<GfDockMenuEntry>? entries = widget.items[index].menu?.call();
-    final RenderObject? source = _keyForItem(
-      index,
-    ).currentContext?.findRenderObject();
-    final RenderObject? surface =
-        _capsuleSurfaceKey.currentContext?.findRenderObject();
-    if (entries == null ||
-        entries.isEmpty ||
-        source is! RenderBox ||
-        surface is! RenderBox) {
-      return;
-    }
-    if (widget.enableHaptics) HapticFeedback.mediumImpact();
-    final double radius = surface.size.height / 2;
-    final GfDockMenuHandle handle = _openMenuHandle = showGfDockMenu(
+    final surface = _capsuleSurfaceKey.currentContext?.findRenderObject();
+    if (surface is! RenderBox) return;
+    final GfDockMenuHandle handle = _openMenuHandle = showGfTabMenu(
       context,
-      entries: entries,
-      source: source.localToGlobal(Offset.zero) & source.size,
+      items: widget.items,
+      index: index,
+      currentIndex: widget.currentIndex,
+      onSelected: widget.onSelected,
+      enableHaptics: widget.enableHaptics,
+      reduceMotion: !_usesFluidMotion(context),
+      boundsOf: (i) {
+        final slot =
+            _keyForItem(i).currentContext!.findRenderObject()! as RenderBox;
+        return slot.localToGlobal(Offset.zero) & slot.size;
+      },
       dock: RRect.fromRectAndRadius(
         surface.localToGlobal(Offset.zero) & surface.size,
-        Radius.circular(radius),
+        Radius.circular(surface.size.height / 2),
       ),
-      label: widget.items[index].label,
       placement: GfDockMenuPlacement.above,
     );
     handle.closed.whenComplete(() {
@@ -413,7 +411,8 @@ class _GfFloatingTabDockState extends State<GfFloatingTabDock>
       GfFloatingTabDock.innerInset,
     );
 
-    final Widget? builtTrailingOrb = widget.trailingOrb ??
+    final Widget? builtTrailingOrb =
+        widget.trailingOrb ??
         (widget.onTrailingAction != null
             ? GfGlassIconButton(
                 symbol: widget.trailingSymbol,
@@ -533,11 +532,7 @@ class _GfFloatingTabDockState extends State<GfFloatingTabDock>
                                   : _clampedIndex;
                               return Row(
                                 children: <Widget>[
-                                  for (
-                                    int i = 0;
-                                    i < widget.items.length;
-                                    i++
-                                  )
+                                  for (int i = 0; i < widget.items.length; i++)
                                     Expanded(
                                       child: _DockDestinationButton(
                                         key: GfFloatingTabDock.itemKey(i),
@@ -548,10 +543,7 @@ class _GfFloatingTabDockState extends State<GfFloatingTabDock>
                                         colors: colors,
                                         typography: typography,
                                         onTap: () => _handleTap(i),
-                                        onOpenMenu:
-                                            widget.items[i].menu == null
-                                            ? null
-                                            : () => _openItemMenu(i),
+                                        onOpenMenu: () => _openItemMenu(i),
                                         onMoveMenu: (Offset p) =>
                                             _openMenuHandle?.track(p),
                                         onReleaseMenu: (Offset p) =>
@@ -608,7 +600,7 @@ class _DockDestinationButton extends StatelessWidget {
   final GfColors colors;
   final GfTypography typography;
   final VoidCallback onTap;
-  final VoidCallback? onOpenMenu;
+  final VoidCallback onOpenMenu;
   final ValueChanged<Offset> onMoveMenu;
   final ValueChanged<Offset> onReleaseMenu;
   final VoidCallback onCancelMenu;
@@ -635,18 +627,19 @@ class _DockDestinationButton extends StatelessWidget {
         enabled: true,
         selected: selected,
         onTap: onTap,
-        onLongPress: onOpenMenu,
+        onLongPress: item.menu == null ? null : onOpenMenu,
         hint: item.menuHint,
         child: GfDockMenuPress(
-          enabled: onOpenMenu != null,
-          onOpen: onOpenMenu ?? () {},
+          enabled: true,
+          onOpen: onOpenMenu,
           onMove: onMoveMenu,
           onRelease: onReleaseMenu,
           onCancel: onCancelMenu,
           child: TooltipVisibility(
-            visible: !showLabel && onOpenMenu == null,
+            visible: !showLabel && item.menu == null,
             child: Tooltip(
               message: item.label,
+              triggerMode: TooltipTriggerMode.manual,
               excludeFromSemantics: true,
               child: ExcludeSemantics(
                 child: FocusableActionDetector(

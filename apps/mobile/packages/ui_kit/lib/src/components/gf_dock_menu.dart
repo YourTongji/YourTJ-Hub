@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 
 import '../theme/gf_theme.dart';
 import '../twemoji/twemoji_text.dart';
+import 'atoms/gf_badged_glyph.dart';
 import 'gf_motion.dart';
 import 'gf_symbol.dart';
 import 'surfaces/gf_navigation_surface.dart';
@@ -40,6 +41,27 @@ class GfDockMenuEntry {
   final int group;
 }
 
+/// A destination the finger can inspect without changing the selected tab.
+/// Bounds are in the same global coordinates as the opening gesture.
+@immutable
+class GfDockMenuTarget {
+  const GfDockMenuTarget({
+    required this.bounds,
+    required this.label,
+    required this.symbol,
+    required this.badge,
+    required this.badgeCount,
+    required this.onSelected,
+  });
+
+  final Rect bounds;
+  final String label;
+  final String symbol;
+  final bool badge;
+  final int? badgeCount;
+  final VoidCallback? onSelected;
+}
+
 /// Drives an open dock menu from the gesture that opened it, so a press can
 /// slide straight onto a shortcut and select it on release.
 class GfDockMenuHandle {
@@ -53,13 +75,28 @@ class GfDockMenuHandle {
 
   void track(Offset globalPosition) => _menu?.track(globalPosition);
 
-  void release(Offset globalPosition) => _menu?.release(globalPosition);
+  // A lift or cancellation can arrive between recognizing the press and
+  // mounting the overlay. In that case the preview must still disappear.
+  void _finish(void Function(_DockMenuState) finish) {
+    final menu = _menu;
+    if (menu != null) {
+      finish(menu);
+    } else if (!_closed.isCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final mounted = _menu;
+        if (mounted != null) finish(mounted);
+      });
+    }
+  }
+
+  void release(Offset globalPosition) =>
+      _finish((menu) => menu.release(globalPosition));
 
   /// The opening press was taken away, as when the app is backgrounded or
   /// another gesture wins: the menu stays open for a tap, nothing pressed.
-  void cancel() => _menu?.cancelPress();
+  void cancel() => _finish((menu) => menu.cancelPress());
 
-  void close() => _menu?.close();
+  void close() => _finish((menu) => menu.close());
 }
 
 /// The menu stays above a bottom dock, or beside a vertical navigation rail.
@@ -91,6 +128,8 @@ class GfDockMenuPress extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!enabled) return child;
     return RawGestureDetector(
+      // The owner exposes long-press semantics only for actual shortcuts.
+      excludeFromSemantics: true,
       gestures: <Type, GestureRecognizerFactory>{
         LongPressGestureRecognizer:
             GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
@@ -127,6 +166,9 @@ GfDockMenuHandle showGfDockMenu(
   required RRect dock,
   required String label,
   GfDockMenuPlacement placement = GfDockMenuPlacement.above,
+  List<GfDockMenuTarget> targets = const [],
+  bool enableHaptics = true,
+  bool reduceMotion = false,
 }) {
   final GfDockMenuHandle handle = GfDockMenuHandle._();
   late final OverlayEntry entry;
@@ -138,6 +180,9 @@ GfDockMenuHandle showGfDockMenu(
       dock: dock,
       label: label,
       placement: placement,
+      targets: targets,
+      enableHaptics: enableHaptics,
+      reduceMotion: reduceMotion,
       onClosed: () {
         if (handle._closed.isCompleted) return;
         entry.remove();
@@ -177,6 +222,9 @@ class _DockMenu extends StatefulWidget {
     required this.dock,
     required this.label,
     required this.placement,
+    required this.targets,
+    required this.enableHaptics,
+    required this.reduceMotion,
     required this.onClosed,
   });
 
@@ -186,6 +234,9 @@ class _DockMenu extends StatefulWidget {
   final RRect dock;
   final String label;
   final GfDockMenuPlacement placement;
+  final List<GfDockMenuTarget> targets;
+  final bool enableHaptics;
+  final bool reduceMotion;
   final VoidCallback onClosed;
 
   @override
@@ -214,12 +265,23 @@ class _DockMenuState extends State<_DockMenu> with TickerProviderStateMixin {
   // Keyboard focus goes back here when the menu closes.
   FocusNode? _returnFocus;
 
-  List<GfDockMenuEntry> get entries => widget.entries;
+  GfDockMenuTarget? _preview;
+  bool get _scrubbing => _preview != null && _preview!.bounds != widget.source;
+  List<GfDockMenuEntry> get entries => _scrubbing ? const [] : widget.entries;
+  bool get _reduced => widget.reduceMotion || GfMotion.reducedOf(context);
+
+  GfDockMenuTarget? _targetAt(Offset globalPosition) {
+    for (final target in widget.targets) {
+      if (target.bounds.contains(globalPosition)) return target;
+    }
+    return null;
+  }
 
   @override
   void initState() {
     super.initState();
     widget.handle._menu = this;
+    _preview = _targetAt(widget.source.center);
     // Autofocus would defer to the page that already holds focus; the menu
     // takes it so Escape reaches it, and gives it back on closing.
     _returnFocus = FocusManager.instance.primaryFocus;
@@ -247,7 +309,7 @@ class _DockMenuState extends State<_DockMenu> with TickerProviderStateMixin {
       return;
     }
     if (_animation.status == AnimationStatus.dismissed && !_closing) {
-      if (GfMotion.reducedOf(context)) {
+      if (_reduced) {
         _animation.value = 1;
       } else {
         _animation.forward();
@@ -287,10 +349,12 @@ class _DockMenuState extends State<_DockMenu> with TickerProviderStateMixin {
   /// The row under [local], a point in the panel's own coordinates.
   int _rowAtPanel(Offset local) {
     final _DockMenuLayout? layout = _layout;
-    if (layout == null || local.dy < 0 || local.dy > layout.panel.height) {
+    if (layout == null ||
+        local.dy < layout.previewHeight ||
+        local.dy > layout.panel.height) {
       return -1;
     }
-    return layout.rowAt(local.translate(0, _offset));
+    return layout.rowAt(local.translate(0, _offset - layout.previewHeight));
   }
 
   int _rowAt(Offset globalPosition) {
@@ -302,10 +366,31 @@ class _DockMenuState extends State<_DockMenu> with TickerProviderStateMixin {
   void hover(int index, {required bool haptic}) {
     if (_closing || hovered.value == index) return;
     hovered.value = index;
-    if (index >= 0 && haptic) HapticFeedback.selectionClick();
+    if (index >= 0 && haptic && widget.enableHaptics) {
+      HapticFeedback.selectionClick();
+    }
   }
 
   void track(Offset globalPosition) {
+    if (_closing) return;
+    final target = _targetAt(globalPosition);
+    // A diagonal reach for the first shortcut often grazes a neighbor at
+    // the edge of a side rail. Require a deliberate move into its center
+    // before replacing the open menu. A lift still uses the full hit box.
+    if (target != null &&
+        target != _preview &&
+        (entries.isEmpty ||
+            target.bounds.deflate(GfSpace.md).contains(globalPosition))) {
+      // Slide along the navigation to inspect another tab. Shortcuts belong
+      // to the held tab only, so never leave its rows live under a new name.
+      _stopEdge();
+      hover(-1, haptic: false);
+      _layout = null;
+      setState(() => _preview = target);
+      if (widget.enableHaptics) HapticFeedback.selectionClick();
+      return;
+    }
+    if (entries.isEmpty) return;
     _finger = globalPosition;
     _followEdge(globalPosition);
     hover(_rowAt(globalPosition), haptic: true);
@@ -318,10 +403,13 @@ class _DockMenuState extends State<_DockMenu> with TickerProviderStateMixin {
     double speed = 0;
     if (layout != null && layout.scrolls && !_closing) {
       final Offset local =
-          globalPosition - layout.toGlobal - layout.panel.topLeft;
-      final double bottom = layout.panel.height;
+          globalPosition -
+          layout.toGlobal -
+          layout.panel.topLeft -
+          Offset(0, layout.previewHeight);
+      final double bottom = layout.panel.height - layout.previewHeight;
       if (local.dx >= 0 && local.dx <= layout.panel.width) {
-        if (local.dy > -_edgeScrollZone && local.dy < _edgeScrollZone) {
+        if (local.dy >= 0 && local.dy < _edgeScrollZone) {
           speed = -((_edgeScrollZone - local.dy) / _edgeScrollZone).clamp(
             0.0,
             1.0,
@@ -367,7 +455,18 @@ class _DockMenuState extends State<_DockMenu> with TickerProviderStateMixin {
   /// Releasing over a shortcut picks it; anywhere else leaves the menu open
   /// for a tap, as a press that only opened it should.
   void release(Offset globalPosition) {
+    if (_closing) return;
     _stopEdge();
+    final target = _targetAt(globalPosition);
+    if (target != null && target.bounds != widget.source) {
+      close();
+      target.onSelected?.call();
+      return;
+    }
+    if (entries.isEmpty) {
+      close();
+      return;
+    }
     final int index = _rowAt(globalPosition);
     if (index < 0) {
       hover(-1, haptic: false);
@@ -409,6 +508,11 @@ class _DockMenuState extends State<_DockMenu> with TickerProviderStateMixin {
   }
 
   void cancelPress() {
+    if (_closing) return;
+    if (entries.isEmpty) {
+      close();
+      return;
+    }
     _finger = null;
     _stopEdge();
     hover(-1, haptic: false);
@@ -416,10 +520,12 @@ class _DockMenuState extends State<_DockMenu> with TickerProviderStateMixin {
 
   void close() {
     if (_closing) return;
-    _closing = true;
+    // Release the hit area immediately. A quick tap on the next tab may
+    // arrive while the previous viewer is still fading out.
+    setState(() => _closing = true);
     _stopEdge();
     _restoreFocus();
-    if (GfMotion.reducedOf(context)) {
+    if (_reduced) {
       widget.onClosed();
       return;
     }
@@ -439,16 +545,21 @@ class _DockMenuState extends State<_DockMenu> with TickerProviderStateMixin {
       ),
     );
     final Router<Object?>? router = Router.maybeOf(context);
-    return BlockSemantics(
-      child: router?.backButtonDispatcher == null
-          ? menu
-          : BackButtonListener(
-              onBackButtonPressed: () async {
-                close();
-                return true;
-              },
-              child: menu,
-            ),
+    return IgnorePointer(
+      ignoring: _closing,
+      child: BlockSemantics(
+        blocking: !_closing,
+        child: router?.backButtonDispatcher == null
+            ? menu
+            : BackButtonListener(
+                onBackButtonPressed: () async {
+                  if (_closing) return false;
+                  close();
+                  return true;
+                },
+                child: menu,
+              ),
+      ),
     );
   }
 }
@@ -463,9 +574,10 @@ class _DockMenuLayout {
     required this.origin,
     required this.toGlobal,
     required this.initialOffset,
+    required this.previewHeight,
   });
 
-  /// The visible panel; shorter than [content] when the rows scroll.
+  /// The visible panel including the fixed destination preview.
   final Rect panel;
   final double content;
 
@@ -476,8 +588,9 @@ class _DockMenuLayout {
 
   /// Scrolls the current section into view when the rows overflow.
   final double initialOffset;
+  final double previewHeight;
 
-  bool get scrolls => content > panel.height;
+  bool get scrolls => content + previewHeight > panel.height;
 
   /// The row under [point] in content coordinates. The panel's rim and the
   /// gaps between groups belong to the nearest row, so a finger sliding from
@@ -498,6 +611,12 @@ class _DockMenuLayout {
 
 double _menuIconSize(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(GfIconSize.md).clamp(20.0, 28.0);
+
+// A magnified glyph, a gap wide enough for a 99+ badge and its localized name.
+const double _previewIcon = 40;
+const double _previewInset = 16;
+const double _previewGap = 20;
+const double _previewChrome = _previewIcon + _previewGap + 2 * _previewInset;
 
 class _DockMenuView extends StatelessWidget {
   const _DockMenuView({required this.state, required this.animation});
@@ -526,7 +645,10 @@ class _DockMenuView extends StatelessWidget {
       heights.add(math.max(_rowMinHeight, painter.height + 20));
       painter.dispose();
     }
-    final Rect source = state.widget.source.shift(-toGlobal);
+    final target = state._preview;
+    final Rect source = (target?.bounds ?? state.widget.source).shift(
+      -toGlobal,
+    );
     final Rect dock = state.widget.dock.outerRect.shift(-toGlobal);
     final bool beside = state.widget.placement == GfDockMenuPlacement.beside;
     final bool toRight = dock.center.dx < screen.width / 2;
@@ -537,18 +659,36 @@ class _DockMenuView extends StatelessWidget {
         ? math.min(screen.width - padding.right - _edge, dock.left - _sourceGap)
         : screen.width - padding.right - _edge;
     final double availableWidth = maxRight - minLeft;
-    if (availableWidth < _minWidth) return null;
-    final double width =
-        (_panelPadding * 2 +
-                _rowInset * 2 +
-                _menuIconSize(context) +
-                _iconGap * 2 +
-                textWidth +
-                _trailing)
-            .clamp(
-              math.min(_minWidth, availableWidth),
-              math.min(_maxWidth, availableWidth),
-            );
+    final minWidth = state.entries.isEmpty ? 136.0 : _minWidth;
+    if (availableWidth < minWidth) return null;
+    final TextPainter? title = target == null
+        ? null
+        : (TextPainter(
+            text: TextSpan(
+              text: target.label,
+              style: GfTheme.typographyOf(context).title2,
+            ),
+            textDirection: Directionality.of(context),
+            textScaler: scaler,
+            maxLines: 2,
+          )..layout(
+            maxWidth: math.min(_maxWidth, availableWidth) - _previewChrome,
+          ));
+    final double previewHeight = title == null
+        ? 0
+        : math.max(_previewIcon, title.height) + GfSpace.md * 2;
+    final double width = math
+        .max(
+          (title?.width ?? 0) + _previewChrome,
+          (_panelPadding * 2 +
+              _rowInset * 2 +
+              _menuIconSize(context) +
+              _iconGap * 2 +
+              textWidth +
+              _trailing),
+        )
+        .clamp(minWidth, math.min(_maxWidth, availableWidth));
+    title?.dispose();
     final List<Rect> rows = <Rect>[];
     double y = _panelPadding;
     for (int i = 0; i < state.entries.length; i++) {
@@ -560,7 +700,7 @@ class _DockMenuView extends StatelessWidget {
       );
       y += heights[i];
     }
-    final double content = y + _panelPadding;
+    final double content = rows.isEmpty ? 0 : y + _panelPadding;
     final double maxBottom = beside
         ? screen.height -
               math.max(
@@ -570,13 +710,12 @@ class _DockMenuView extends StatelessWidget {
               _edge
         : dock.top - _sourceGap;
     // Side menus use the content's full safe height; bottom menus stop at the dock.
-    final double height = math.min(
-      content,
-      math.max(
-        maxBottom - padding.top - _edge,
-        _rowMinHeight + _panelPadding * 2,
-      ),
-    );
+    final availableHeight = maxBottom - padding.top - _edge;
+    // Keep the title outside the scrollable region: the selected shortcut
+    // may start at the very end of a large-text or short-window list.
+    final rowsHeight = math.min(content, availableHeight - previewHeight);
+    if (rowsHeight < math.min(content, _rowMinHeight)) return null;
+    final height = previewHeight + rowsHeight;
     final int current = state.entries.indexWhere(
       (GfDockMenuEntry entry) => entry.selected,
     );
@@ -593,6 +732,7 @@ class _DockMenuView extends StatelessWidget {
     return _DockMenuLayout(
       panel: Rect.fromLTWH(left, top, width, height),
       content: content,
+      previewHeight: previewHeight,
       rows: rows,
       origin: beside
           ? Offset(toRight ? dock.right : dock.left, source.center.dy)
@@ -600,7 +740,10 @@ class _DockMenuView extends StatelessWidget {
       toGlobal: toGlobal,
       initialOffset: current < 0
           ? 0
-          : (rows[current].center.dy - height / 2).clamp(0, content - height),
+          : (rows[current].center.dy - rowsHeight / 2).clamp(
+              0,
+              content - rowsHeight,
+            ),
     );
   }
 
@@ -648,15 +791,20 @@ class _DockMenuView extends StatelessWidget {
               ),
             ),
           ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: _Scrim(
-                animation: animation,
-                hole: state.widget.dock.shift(-toGlobal),
+          if (state.entries.isNotEmpty)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: _Scrim(
+                  animation: animation,
+                  hole: state.widget.dock.shift(-toGlobal),
+                ),
               ),
             ),
-          ),
-          Positioned.fromRect(
+          AnimatedPositioned.fromRect(
+            duration: state.entries.isEmpty && !state._reduced
+                ? GfMotion.press
+                : Duration.zero,
+            curve: GfMotion.enterCurve,
             rect: panel,
             child: AnimatedBuilder(
               animation: animation,
@@ -781,11 +929,12 @@ class _Panel extends StatelessWidget {
       height: layout.content,
       child: Stack(
         children: <Widget>[
-          ValueListenableBuilder<int>(
-            valueListenable: state.hovered,
-            builder: (BuildContext context, int hovered, _) =>
-                _Highlight(row: hovered, rows: layout.rows, color: highlight),
-          ),
+          if (entries.isNotEmpty)
+            ValueListenableBuilder<int>(
+              valueListenable: state.hovered,
+              builder: (BuildContext context, int hovered, _) =>
+                  _Highlight(row: hovered, rows: layout.rows, color: highlight),
+            ),
           for (int i = 0; i < entries.length; i++) ...<Widget>[
             if (i > 0 && entries[i].group != entries[i - 1].group)
               Positioned(
@@ -814,7 +963,7 @@ class _Panel extends StatelessWidget {
       scopesRoute: true,
       namesRoute: true,
       explicitChildNodes: true,
-      label: state.widget.label,
+      label: state._preview?.label ?? state.widget.label,
       child: Material(
         key: const ValueKey<String>('gf-dock-menu-panel'),
         type: MaterialType.transparency,
@@ -834,18 +983,89 @@ class _Panel extends StatelessWidget {
                   borderRadius: BorderRadius.all(Radius.circular(_panelRadius)),
                 ),
               ),
-              Positioned.fill(
-                child: layout.scrolls
-                    ? ClipRRect(
-                        borderRadius: const BorderRadius.all(
-                          Radius.circular(_panelRadius),
-                        ),
-                        child: SingleChildScrollView(
-                          controller: state._scroll,
-                          child: rows,
-                        ),
-                      )
-                    : rows,
+              if (state._preview case final target?)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: layout.previewHeight,
+                  child: _DockPreview(
+                    target: target,
+                    divider: entries.isNotEmpty,
+                  ),
+                ),
+              if (entries.isNotEmpty)
+                Positioned.fill(
+                  top: layout.previewHeight,
+                  child: layout.scrolls
+                      ? ClipRRect(
+                          borderRadius: const BorderRadius.all(
+                            Radius.circular(_panelRadius),
+                          ),
+                          child: SingleChildScrollView(
+                            controller: state._scroll,
+                            child: rows,
+                          ),
+                        )
+                      : rows,
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DockPreview extends StatelessWidget {
+  const _DockPreview({required this.target, required this.divider});
+
+  final GfDockMenuTarget target;
+  final bool divider;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = GfTheme.colorsOf(context);
+    return ExcludeSemantics(
+      key: const ValueKey('gf-dock-menu-preview'),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: _previewInset),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            border: divider
+                ? Border(
+                    bottom: BorderSide(
+                      color: colors.separator,
+                      width: gfPhysicalHairline(context),
+                    ),
+                  )
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              GfBadgedGlyph(
+                key: ValueKey(target.symbol),
+                size: _previewIcon,
+                maxTrailingExtent: _previewIcon / 2 + _previewGap - GfSpace.sm,
+                visible: target.badge,
+                count: target.badgeCount,
+                glyph: GfSymbol(
+                  target.symbol,
+                  size: _previewIcon,
+                  color: colors.primary,
+                ),
+              ),
+              const SizedBox(width: _previewGap),
+              Flexible(
+                child: GfText(
+                  target.label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GfTheme.typographyOf(
+                    context,
+                  ).title2.copyWith(color: colors.textPrimary),
+                ),
               ),
             ],
           ),

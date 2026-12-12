@@ -432,19 +432,7 @@ class _WikiPageState extends ConsumerState<WikiPage> {
                 onImageTap: _openImageViewer,
               );
 
-              final double trailingClearance =
-                  showingSidebar &&
-                      baseMetrics.usesSideThumbRail &&
-                      baseMetrics.railEdge == GfVerticalBarEdge.trailing
-                  ? baseMetrics.railWidth
-                  : 0.0;
-              final double leadingClearance =
-                  showingSidebar &&
-                      baseMetrics.usesSideThumbRail &&
-                      baseMetrics.railEdge == GfVerticalBarEdge.leading
-                  ? baseMetrics.railWidth
-                  : 0.0;
-
+              final useRail = showingSidebar && baseMetrics.usesSideThumbRail;
               return Stack(
                 children: <Widget>[
                   GfAdaptiveSplitView(
@@ -462,6 +450,14 @@ class _WikiPageState extends ConsumerState<WikiPage> {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: <Widget>[
+                            GfGlassIconButton.regular(
+                              key: WikiPage.floatingActionBarKey,
+                              symbol: 'search',
+                              tooltip: l10n.commonSearch,
+                              onPressed: () =>
+                                  context.push('/search?scope=wiki'),
+                            ),
+                            const SizedBox(height: 10),
                             GfGlassIconButton.regular(
                               symbol: 'arrow-up',
                               tooltip: l10n.commonBackToTop,
@@ -483,9 +479,10 @@ class _WikiPageState extends ConsumerState<WikiPage> {
                       ),
                     ),
                   ),
-                  Positioned(
-                    left: leadingClearance,
-                    right: trailingClearance,
+                  if (!useRail)
+                    Positioned(
+                    left: 0,
+                    right: 0,
                     bottom: 0,
                     child: SafeArea(
                       top: false,

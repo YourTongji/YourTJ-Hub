@@ -58,7 +58,10 @@ class WindowReservedRegions {
         !near(size.width, media.size.width) ||
         !near(size.height, media.size.height) ||
         !near(safeArea.left, media.viewPadding.left) ||
-        !near(safeArea.top, media.viewPadding.top) ||
+        // A preview notice can consume the entire top safe area before
+        // the route is laid out. All visible edges must still agree.
+        !(near(safeArea.top, media.viewPadding.top) ||
+            (media.viewPadding.top == 0 && topInset >= safeArea.top)) ||
         !near(safeArea.right, media.viewPadding.right) ||
         !near(safeArea.bottom, media.viewPadding.bottom)) {
       return null;

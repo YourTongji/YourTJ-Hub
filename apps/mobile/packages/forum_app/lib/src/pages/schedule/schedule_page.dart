@@ -470,6 +470,13 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
     final ScheduleState state = ref.watch(scheduleStoreProvider);
     final GfColors colors = GfTheme.colorsOf(context);
     final bool outdated = _notifier.isDataOutdated;
+    final metrics = FoldableLayoutMetrics.of(context);
+    final canSplit = metrics.supportsSplitView && metrics.textScale <= 1.5;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 20;
+    final hasWorkspaceActions =
+        _ready &&
+        _notifier.storageReady &&
+        (canSplit ? metrics.usesSideThumbRail : !keyboardOpen);
 
     return ValueListenableBuilder<bool>(
       valueListenable: _notifier.configurationSaving,
@@ -512,7 +519,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
         appBar: GfAppBar(
           style: GfAppBarStyle.hardEdge,
           title: GfText(l10n.scheduleTitle),
-          actions: <Widget>[
+          actions: hasWorkspaceActions ? const [] : <Widget>[
             GfGlassIconButton.regular(
               symbol: 'plus',
               size: 40,
@@ -542,15 +549,6 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
             ? const ScheduleStoragePanel()
             : LayoutBuilder(
                 builder: (BuildContext context, BoxConstraints constraints) {
-                  final FoldableLayoutMetrics metrics =
-                      FoldableLayoutScope.maybeOf(context) ??
-                      FoldableLayoutMetrics.fromContext(
-                        context,
-                        sizeOverride: constraints.biggest,
-                      );
-                  final bool canSplit =
-                      metrics.supportsSplitView && metrics.textScale <= 1.5;
-
                   if (canSplit) {
                     return GfAdaptiveSplitView(
                       key: SchedulePage.duoSplitKey,
@@ -598,8 +596,6 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
                   }
 
                   final Widget? handoffCard = _buildHandoffCard(l10n);
-                  final bool keyboardOpen =
-                      MediaQuery.viewInsetsOf(context).bottom > 20;
                   return Stack(
                     children: <Widget>[
                       ListView(

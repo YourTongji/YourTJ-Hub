@@ -411,6 +411,34 @@ class _GfShellState extends ConsumerState<GfShell> with WidgetsBindingObserver {
     widget.navigationShell.goBranch(index);
   }
 
+  // The backdrop travels with the dock, including during a partial drag.
+  // Its painted bounds also block taps on covered feed actions. Keep the
+  // scrolling viewport unchanged so revealing the bar never moves a row.
+  Widget _bottomChrome(Widget navigation) {
+    final base = GfTheme.colorsOf(context).base100;
+    return ReadingChromeSlide(
+      direction: 1,
+      child: Consumer(
+        builder: (context, ref, child) {
+          final hidden = ref.watch(
+            readingChromeProvider.select((chrome) => chrome.hidden),
+          );
+          return IgnorePointer(
+            ignoring: hidden,
+            child: ExcludeSemantics(excluding: hidden, child: child),
+          );
+        },
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: base,
+            boxShadow: [BoxShadow(color: base, blurRadius: 8, spreadRadius: 3)],
+          ),
+          child: navigation,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
@@ -511,6 +539,16 @@ class _GfShellState extends ConsumerState<GfShell> with WidgetsBindingObserver {
                 notification.metrics.axis != Axis.vertical) {
               return false;
             }
+            // Detail lists are independent reading surfaces. Campus also
+            // shares one fixed header across both halves of its workspace.
+            final pane = notification.context
+                ?.getInheritedWidgetOfExactType<GfAdaptiveSplitPaneScope>();
+            if (pane != null &&
+                pane.isSplit &&
+                (pane.role == GfSplitPaneRole.detail ||
+                    currentDestination == GfShellDestination.campus)) {
+              return false;
+            }
             if (notification is ScrollUpdateNotification) {
               ref
                   .read(readingChromeProvider)
@@ -569,79 +607,54 @@ class _GfShellState extends ConsumerState<GfShell> with WidgetsBindingObserver {
               onSelected: _selectDestination,
               items: destinations,
             ),
-            duoPortraitBottomNavigation: ReadingChromeSlide(
-              direction: 1,
-              child: Consumer(
-                builder: (context, ref, child) {
-                  final hidden = ref.watch(
-                    readingChromeProvider.select((chrome) => chrome.hidden),
-                  );
-                  return IgnorePointer(
-                    ignoring: hidden,
-                    child: ExcludeSemantics(excluding: hidden, child: child),
-                  );
-                },
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    bottom: GfFloatingTabDock.bottomMarginFor(
-                      MediaQuery.paddingOf(context).bottom,
-                      homeIndicator:
-                          Theme.of(context).platform == TargetPlatform.iOS,
-                    ),
+            duoPortraitBottomNavigation: _bottomChrome(
+              Padding(
+                padding: EdgeInsets.only(
+                  bottom: GfFloatingTabDock.bottomMarginFor(
+                    MediaQuery.paddingOf(context).bottom,
+                    homeIndicator:
+                        Theme.of(context).platform == TargetPlatform.iOS,
                   ),
-                  child: GfFloatingTabDock(
+                ),
+                child: GfFloatingTabDock(
+                  currentIndex: widget.navigationShell.currentIndex,
+                  onSelected: _selectDestination,
+                  showLabels: shellNavigationShowsLabels,
+                  items: destinations,
+                ),
+              ),
+            ),
+            bottomNavigation: _bottomChrome(
+              Builder(
+                builder: (context) {
+                  final metrics = FoldableLayoutMetrics.of(context);
+                  final navStyle = GfNavigationStyleScope.of(context);
+                  if (metrics.windowClass == GfWindowClass.duoCover &&
+                      navStyle == GfNavigationStyle.dock) {
+                    return Padding(
+                      padding: EdgeInsets.only(
+                        bottom: GfFloatingTabDock.bottomMarginFor(
+                          MediaQuery.paddingOf(context).bottom,
+                          homeIndicator:
+                              Theme.of(context).platform == TargetPlatform.iOS,
+                        ),
+                      ),
+                      child: GfFloatingTabDock(
+                        currentIndex: widget.navigationShell.currentIndex,
+                        onSelected: _selectDestination,
+                        showLabels: false,
+                        compact: true,
+                        items: destinations,
+                      ),
+                    );
+                  }
+                  return GfBottomNavigation(
                     currentIndex: widget.navigationShell.currentIndex,
                     onSelected: _selectDestination,
                     showLabels: shellNavigationShowsLabels,
                     items: destinations,
-                  ),
-                ),
-              ),
-            ),
-            bottomNavigation: ReadingChromeSlide(
-              direction: 1,
-              child: Consumer(
-                builder: (context, ref, child) {
-                  final hidden = ref.watch(
-                    readingChromeProvider.select((chrome) => chrome.hidden),
-                  );
-                  return IgnorePointer(
-                    ignoring: hidden,
-                    child: ExcludeSemantics(excluding: hidden, child: child),
                   );
                 },
-                child: Builder(
-                  builder: (context) {
-                    final metrics = FoldableLayoutMetrics.of(context);
-                    final navStyle = GfNavigationStyleScope.of(context);
-                    if (metrics.windowClass == GfWindowClass.duoCover &&
-                        navStyle == GfNavigationStyle.dock) {
-                      return Padding(
-                        padding: EdgeInsets.only(
-                          bottom: GfFloatingTabDock.bottomMarginFor(
-                            MediaQuery.paddingOf(context).bottom,
-                            homeIndicator:
-                                Theme.of(context).platform ==
-                                TargetPlatform.iOS,
-                          ),
-                        ),
-                        child: GfFloatingTabDock(
-                          currentIndex: widget.navigationShell.currentIndex,
-                          onSelected: _selectDestination,
-                          showLabels: false,
-                          compact: true,
-                          items: destinations,
-                        ),
-                      );
-                    }
-                    return GfBottomNavigation(
-                      currentIndex: widget.navigationShell.currentIndex,
-                      onSelected: _selectDestination,
-                      showLabels: shellNavigationShowsLabels,
-                      items: destinations,
-                    );
-                  },
-                ),
               ),
             ),
             child: widget.navigationShell,
@@ -665,11 +678,13 @@ GoRoute _readingPageRoute({
   required GoRouterWidgetBuilder builder,
   GoRouterRedirect? redirect,
   double maxContentWidth = 720,
+  bool usesActionRail = false,
 }) => GoRoute(
   path: path,
   redirect: redirect,
   builder: (context, state) => ReadingPageWindow(
     maxContentWidth: maxContentWidth,
+    usesActionRail: usesActionRail,
     child: builder(context, state),
   ),
 );
@@ -763,6 +778,7 @@ final GoRouter appRouter = GoRouter(
     _readingPageRoute(
       path: '/publish',
       maxContentWidth: 1120,
+      usesActionRail: true,
       builder: (BuildContext context, GoRouterState state) => PublishPage(
         topicId: publishTopicIdFromUri(state.uri),
         quoteTopicId: int.tryParse(
@@ -779,6 +795,8 @@ final GoRouter appRouter = GoRouter(
     ),
     _readingPageRoute(
       path: '/c/:slug/:id',
+      maxContentWidth: 1120,
+      usesActionRail: true,
       builder: (BuildContext context, GoRouterState state) => CategoryPage(
         key: ValueKey(state.pathParameters['id']),
         slug: state.pathParameters['slug']!,
@@ -812,6 +830,7 @@ final GoRouter appRouter = GoRouter(
     _readingPageRoute(
       path: '/u/:userId',
       maxContentWidth: 1120,
+      usesActionRail: true,
       builder: (BuildContext context, GoRouterState state) =>
           ProfilePage(userId: int.parse(state.pathParameters['userId']!)),
     ),
@@ -822,11 +841,13 @@ final GoRouter appRouter = GoRouter(
     _readingPageRoute(
       path: '/settings',
       maxContentWidth: 1120,
+      usesActionRail: true,
       builder: (_, _) => const SettingsPage(),
     ),
     _readingPageRoute(
       path: '/settings/widgets',
       maxContentWidth: 1120,
+      usesActionRail: true,
       builder: (_, _) => const SettingsPage(initialSection: 'widgets'),
     ),
     _readingPageRoute(
@@ -842,11 +863,13 @@ final GoRouter appRouter = GoRouter(
     _readingPageRoute(
       path: '/settings/text-size',
       maxContentWidth: 1120,
+      usesActionRail: true,
       builder: (_, _) => const SettingsPage(initialSection: 'textSize'),
     ),
     _readingPageRoute(
       path: '/settings/:section',
       maxContentWidth: 1120,
+      usesActionRail: true,
       builder: (_, state) => SettingsPage(
         // The same route matches every section; each location owns its editor state.
         key: ValueKey(state.uri.toString()),
@@ -872,6 +895,7 @@ final GoRouter appRouter = GoRouter(
     _readingPageRoute(
       path: '/profile',
       maxContentWidth: 1120,
+      usesActionRail: true,
       builder: (_, state) => switch (state.uri.queryParameters['stream']) {
         'following' || 'followers' => ProfilePage.connections(
           initialStream: state.uri.queryParameters['stream']!,
@@ -930,12 +954,14 @@ final GoRouter appRouter = GoRouter(
     _readingPageRoute(
       path: '/courses',
       maxContentWidth: 1120,
+      usesActionRail: true,
       builder: (_, state) =>
           CourseCatalogPage(initialQuery: state.uri.queryParameters['q'] ?? ''),
     ),
     _readingPageRoute(
       path: '/courses/:courseId',
       maxContentWidth: 1120,
+      usesActionRail: true,
       builder: (BuildContext context, GoRouterState state) => CourseDetailPage(
         courseId: int.parse(state.pathParameters['courseId']!),
         focusReviewId: int.tryParse(
@@ -961,6 +987,7 @@ final GoRouter appRouter = GoRouter(
     _readingPageRoute(
       path: '/wiki',
       maxContentWidth: 1120,
+      usesActionRail: true,
       builder: (_, _) => const WikiHomePage(),
     ),
     _readingPageRoute(
@@ -968,6 +995,7 @@ final GoRouter appRouter = GoRouter(
       // go_router 对 path 参数自动 percent-decode，页面内按段重新编码。
       path: '/wiki/:wikiPath(.*)',
       maxContentWidth: 1120,
+      usesActionRail: true,
       builder: (BuildContext context, GoRouterState state) => WikiPage(
         wikiPath: state.pathParameters['wikiPath']!,
         // state.uri.fragment 保留 percent-encoded 态;解码后再传给 scrollToAnchor。

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forum_app/src/navigation/reading_window.dart';
 import 'package:forum_app/src/realtime/realtime_updates.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
@@ -32,8 +33,15 @@ void main() {
         surfaceSize: duoLandscape,
         targetUserId: 2,
         messages: List.generate(12, (i) => makeChatMessage(i + 1)),
-        pageWrapper: (Widget page) =>
-            FoldableLayoutScope(metrics: metrics, child: page),
+        pageWrapper: (Widget page) => FoldableLayoutScope(
+          metrics: metrics,
+          child: ReadingWindowScope(
+            hasRail: true,
+            edgeNavigation: true,
+            navigationWidth: duoLandscape.width,
+            child: page,
+          ),
+        ),
       );
 
       expect(find.byType(GfAdaptiveSplitView), findsOneWidget);
