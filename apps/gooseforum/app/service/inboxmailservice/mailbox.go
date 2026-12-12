@@ -48,13 +48,15 @@ type MailChange struct {
 }
 
 type mailRow struct {
-	MailItem         `gorm:"embedded"`
-	MessageVersionID uint64
-	CampaignID       uint64
+	MailItem          `gorm:"embedded"`
+	MessageVersionID  uint64
+	CampaignID        uint64
+	DeliveryExpiresAt *time.Time
 }
 
 func (r mailRow) item() MailItem {
 	item := r.MailItem
+	item.ExpiresAt = earlierDeadline(item.ExpiresAt, r.DeliveryExpiresAt)
 	if item.ClaimState == inboxmail.ClaimStateUnclaimed && !item.Claimable {
 		item.ClaimState = inboxmail.ClaimStateExpired
 	}
@@ -68,7 +70,7 @@ func mailRows(db *gorm.DB, userID uint64, now time.Time) *gorm.DB {
 		Joins("JOIN inbox_campaign AS c ON c.id=inbox_delivery.campaign_id").
 		Joins("JOIN inbox_message_version AS v ON v.id=inbox_delivery.message_version_id AND v.status=?", inboxmail.StatusPublished).
 		Select(`inbox_delivery.id AS delivery_id, inbox_delivery.message_version_id, inbox_delivery.campaign_id,
-   v.title, v.summary, inbox_delivery.created_at, c.expires_at,
+   v.title, v.summary, inbox_delivery.created_at, c.expires_at, inbox_delivery.expires_at AS delivery_expires_at,
    inbox_delivery.is_read, inbox_delivery.is_archived, inbox_delivery.claim_state, `+inboxmail.ClaimableSQL+" AS claimable", now.UTC())
 }
 
@@ -127,11 +129,12 @@ func MailDetail(db *gorm.DB, userID, id uint64, now time.Time) (MailContent, err
 	if err != nil {
 		return out, err
 	}
-	attachments, err := attachmentViews(db, userID, id, r.CampaignID, r.ExpiresAt, now)
+	item := r.item()
+	attachments, err := attachmentViews(db, userID, id, r.CampaignID, item.ExpiresAt, now)
 	if err != nil {
 		return out, err
 	}
-	return MailContent{Item: r.item(), Message: message, Attachments: attachments}, nil
+	return MailContent{Item: item, Message: message, Attachments: attachments}, nil
 }
 
 func ChangeMail(db *gorm.DB, userID, id uint64, action string, now time.Time) (MailChange, error) {

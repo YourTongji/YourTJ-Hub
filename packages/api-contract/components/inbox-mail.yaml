@@ -482,3 +482,28 @@ InboxMailChangeResponse:
     code: { type: integer, const: 0 }
     result:
       $ref: '#/InboxMailChange'
+
+InboxClaimResult:
+  type: object
+  required: [deliveryId, claimState, claimable, attachments]
+  additionalProperties: false
+  properties:
+    deliveryId: { type: integer, format: int64, minimum: 1 }
+    claimState: { type: string, enum: [none, unclaimed, partial, claimed, expired] }
+    claimable:
+      type: boolean
+      description: At least one live item can still be claimed or retried. Mixed successful and expired results may be partial and no longer claimable.
+    attachments:
+      type: array
+      maxItems: 64
+      items:
+        $ref: '#/InboxAttachmentView'
+
+InboxClaimResponse:
+  type: object
+  required: [code, result]
+  additionalProperties: false
+  properties:
+    code: { type: integer, const: 0 }
+    result:
+      $ref: '#/InboxClaimResult'

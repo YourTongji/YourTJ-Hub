@@ -13,6 +13,35 @@ Map<String, dynamic> mailFixture(String name) =>
         as Map<String, dynamic>;
 
 void main() {
+  test(
+    'claim-all distinguishes terminal grants and retryable partial results',
+    () {
+      final fixture = mailFixture('inbox-claim-all');
+      final claimed = InboxClaimResult.fromJson(fixture);
+      expect(claimed.deliveryId, 7201);
+      expect(claimed.claimable, isFalse);
+      expect(claimed.attachments.single.status, 'granted');
+      final partial = InboxClaimResult.fromJson({
+        ...fixture,
+        'claimable': true,
+        'claimState': 'partial',
+        'attachments': [
+          {
+            ...(fixture['attachments'] as List).first as Map<String, dynamic>,
+            'status': 'already_owned',
+          },
+          {
+            ...(fixture['attachments'] as List).first as Map<String, dynamic>,
+            'id': 75,
+            'key': 'other',
+            'status': 'failed',
+          },
+        ],
+      });
+      expect(partial.claimable, isTrue);
+      expect(partial.attachments.last.status, 'failed');
+    },
+  );
   test('mail rewards use frozen display and a server deadline', () {
     final view = InboxMailContent.fromJson(mailFixture('inbox-mail-rewards'));
     final item = view.attachments.single;

@@ -1629,6 +1629,10 @@
   },
   {
     "method": "POST",
+    "path": "/api/inbox-mail/claim-all"
+  },
+  {
+    "method": "POST",
     "path": "/api/inbox-mail/detail"
   },
   {

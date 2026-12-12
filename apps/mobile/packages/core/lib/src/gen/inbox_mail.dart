@@ -178,3 +178,20 @@ final class InboxMailChange {
     : changed = json['changed'] as int;
   final int changed;
 }
+
+/// Already owned counts as success. A partial response can also have no
+/// remaining live attachments. Use claimable when offering another attempt.
+final class InboxClaimResult {
+  InboxClaimResult.fromJson(Map<String, dynamic> json)
+    : deliveryId = json['deliveryId'] as int,
+      claimState = json['claimState'] as String,
+      claimable = json['claimable'] as bool,
+      attachments = [
+        for (final row in json['attachments'] as List)
+          InboxAttachmentView.fromJson(row as Map<String, dynamic>),
+      ];
+  final int deliveryId;
+  final String claimState;
+  final bool claimable;
+  final List<InboxAttachmentView> attachments;
+}

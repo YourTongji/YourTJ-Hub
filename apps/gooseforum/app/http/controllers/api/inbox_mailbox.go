@@ -31,12 +31,18 @@ func ReadAllInboxMail(req component.BetterRequest[struct{}]) component.Response 
 	return mailboxResponse(inboxmailservice.ChangeMail(inboxDB(req), req.UserId, 0, "read-all", time.Now().UTC()))
 }
 
+func ClaimAllInboxMail(req component.BetterRequest[InboxDeliveryRequest]) component.Response {
+	return mailboxResponse(inboxmailservice.ClaimAll(inboxDB(req), req.UserId, req.Params.DeliveryID))
+}
+
 func mailboxResponse(result any, err error) component.Response {
 	switch {
 	case err == nil:
 		return component.SuccessResponse(result)
 	case errors.Is(err, inboxmailservice.ErrMailParams):
 		return component.BuildResponse(http.StatusBadRequest, component.FailDataCode(component.MessageRequestInvalidParams, nil))
+	case errors.Is(err, inboxmailservice.ErrMailForbidden):
+		return component.BuildResponse(http.StatusForbidden, component.FailDataCode(component.MessagePermissionDenied, nil))
 	case errors.Is(err, inboxmailservice.ErrMailNotFound):
 		return component.BuildResponse(http.StatusNotFound, component.FailDataCode(component.MessagePageNotFound, nil))
 	default:

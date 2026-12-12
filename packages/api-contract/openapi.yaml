@@ -92,6 +92,8 @@ paths:
     $ref: ./paths/inbox-mail.yaml#/archiveInboxMail
   /api/inbox-mail/unarchive:
     $ref: ./paths/inbox-mail.yaml#/unarchiveInboxMail
+  /api/inbox-mail/claim-all:
+    $ref: ./paths/inbox-mail.yaml#/claimAllInboxMail
   /api/admin/inbox-mail/message-preview:
     $ref: ./paths/inbox-mail.yaml#/previewInboxMessage
   /api/admin/decorations:

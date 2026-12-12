@@ -29,4 +29,5 @@ func registerInboxMailRoutes(login *gin.RouterGroup) {
 		mail.POST(action, middleware.CheckWritableAccountAllowPendingActivation, UpLimitedStrictJsonReq(4096, api.ChangeInboxMail(action)))
 	}
 	mail.POST("read-all", middleware.CheckWritableAccountAllowPendingActivation, UpLimitedStrictJsonReq(4096, api.ReadAllInboxMail))
+	mail.POST("claim-all", middleware.CheckWritableAccount, middleware.RateLimit(middleware.RateLimitInteract), UpLimitedStrictJsonReq(4096, api.ClaimAllInboxMail))
 }
