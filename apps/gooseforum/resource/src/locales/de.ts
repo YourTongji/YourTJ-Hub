@@ -1932,6 +1932,7 @@ export default {
     unavailable: "Die Datenschutzerklärung wurde noch nicht veröffentlicht.",
   },
   coursesPage: {
+    loadMoreFailed: 'Weitere Kurse konnten nicht geladen werden. Versuche es in Kürze erneut.',
     title: 'Kurskatalog',
     subtitle: 'Entdecke Kurse, Dozenten und Studienangebote.',
     emptyTitle: 'Noch keine Kurse',

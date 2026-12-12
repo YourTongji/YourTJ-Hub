@@ -1933,6 +1933,7 @@ export default {
     unavailable: '隐私政策暂未发布。',
   },
   coursesPage: {
+    loadMoreFailed: '暂时无法加载更多课程，请稍后重试。',
     title: '课程目录',
     subtitle: '浏览全校课程、教师与开课信息。',
     emptyTitle: '暂无课程',
