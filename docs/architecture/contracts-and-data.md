@@ -912,6 +912,24 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
 `metadata.sourceKey` 标记来源，来自其他渠道的有效持有记录按 `already_owned` 成功处理，
 同一来源的重试不会重复授予或恢复管理员后来撤销的徽章。
 
+### 一键领取与截止时间
+
+`Current`：`POST /api/inbox-mail/claim-all` 只接受 `deliveryId`。需要可写登录账号并消耗互动限流配额。
+不存在、非本人、非成功投递、已撤回、投递或活动已过期时统一返回无详情的 403。
+新投递从活动复制可空的 `inbox_delivery.expires_at`；旧记录保持 NULL 并继续受活动约束。
+活动、投递、附件三者中最早的非空时间是排他截止点。归档、阅读与领取互不写入。
+
+按附件独立提交。每次先以共享锁防止活动在发奖时被撤回，再锁定当前用户的投递，重新检查归属与时间。
+事务内按投递、附件持久化领取事实，处理器以同一来源键授予。若处理器失败或执行中越过截止点，
+回滚保存点内的授予，记录 `failed` 或 `expired`。已提交的其他附件不受影响。
+`granted` 和 `already_owned` 都是成功，重放时与 `expired` 一起跳过。内部扫描可见过期记录，
+并不赋予用户过期后重新领取的权限。
+
+返回 `claimState`、`claimable` 和权威的逐项结果。没有附件为 `none`，全成功为 `claimed`，
+有成功也有其他状态为 `partial`，全过期为 `expired`，其余为 `unclaimed`。
+成功与过期混合时 `partial` 也可能没有可重试项。客户端只在 `claimable` 为真时提供重试；
+HTTP 200 不能单独用作所有附件均已领取的判断。
+
 ## Persistent anonymous personas
 
 `Current`: `anonymous_personas` owns public UID/name, server-persisted `show_content` (default true),

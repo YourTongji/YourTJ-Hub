@@ -324,6 +324,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inbox-mail/claim-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim the current recipient's available attachments
+         * @description Each attachment is settled independently. Inspect every returned status even on HTTP 200. Replays skip successful and expired items. A 403 covers unknown, foreign, expired and retracted deliveries without item details.
+         */
+        post: operations["claimAllInboxMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/inbox-mail/message-preview": {
         parameters: {
             query?: never;
@@ -16240,6 +16260,20 @@ export interface components {
             result: components["schemas"]["InboxMailChange"];
         };
         InboxReadAllRequest: Record<string, never>;
+        InboxClaimResult: {
+            /** Format: int64 */
+            deliveryId: number;
+            /** @enum {string} */
+            claimState: "none" | "unclaimed" | "partial" | "claimed" | "expired";
+            /** @description At least one live item can still be claimed or retried. Mixed successful and expired results may be partial and no longer claimable. */
+            claimable: boolean;
+            attachments: components["schemas"]["InboxAttachmentView"][];
+        };
+        InboxClaimResponse: {
+            /** @constant */
+            code: 0;
+            result: components["schemas"]["InboxClaimResult"];
+        };
         InboxMessageResponse: {
             /** @constant */
             code: 0;
@@ -18907,6 +18941,75 @@ export interface operations {
             };
             /** @description The requested resource does not exist. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Operation failed. No internal details are returned. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    claimAllInboxMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxDeliveryRequest"];
+            };
+        };
+        responses: {
+            /** @description Claim the current recipient's available attachments. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxClaimResponse"];
+                };
+            };
+            /** @description Malformed or invalid parameters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing or invalid session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing permission, account not writable or CSRF failure. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Interaction rate limit reached. Honor the Retry-After header. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

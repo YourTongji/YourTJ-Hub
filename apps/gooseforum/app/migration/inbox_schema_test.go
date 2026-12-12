@@ -261,6 +261,9 @@ func TestSchemaInboxBehaviorOnPostgreSQL(t *testing.T) {
 
 func assertInboxTables(t *testing.T, conn *gorm.DB) {
 	t.Helper()
+	if !conn.Migrator().HasColumn(&inboxmail.DeliveryEntity{}, "expires_at") {
+		t.Error("missing nullable delivery deadline")
+	}
 	for _, table := range inboxTableNames {
 		if !conn.Migrator().HasTable(table) {
 			t.Errorf("table %q missing after migration", table)

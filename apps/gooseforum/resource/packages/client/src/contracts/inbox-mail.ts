@@ -65,3 +65,5 @@ export type InboxMailContent = components['schemas']['InboxMailContent']
 export type InboxMailChange = components['schemas']['InboxMailChange']
 
 export type InboxAttachmentView = components['schemas']['InboxAttachmentView']
+
+export type InboxClaimResult = components['schemas']['InboxClaimResult']

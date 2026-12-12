@@ -10,7 +10,7 @@ import (
 // mutations. Cancelling stops future work. Retraction/expiry hides existing mail.
 func VisibleDeliveries(db *gorm.DB, userID uint64, now time.Time) *gorm.DB {
 	campaigns := db.Model(&CampaignEntity{}).Select("id").Where("retracted_at IS NULL AND (expires_at IS NULL OR expires_at > ?)", now.UTC())
-	return db.Model(&DeliveryEntity{}).Where("inbox_delivery.user_id = ? AND inbox_delivery.user_id > 0 AND inbox_delivery.status = ? AND inbox_delivery.campaign_id IN (?)", userID, DeliveryStatusDelivered, campaigns)
+	return db.Model(&DeliveryEntity{}).Where("inbox_delivery.user_id = ? AND inbox_delivery.user_id > 0 AND inbox_delivery.status = ? AND (inbox_delivery.expires_at IS NULL OR inbox_delivery.expires_at > ?) AND inbox_delivery.campaign_id IN (?)", userID, DeliveryStatusDelivered, now.UTC(), campaigns)
 }
 
 // ClaimableSQL is shared by the list filter, row flags and badge. The single

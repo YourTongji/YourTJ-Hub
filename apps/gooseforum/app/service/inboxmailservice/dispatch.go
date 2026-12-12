@@ -188,7 +188,7 @@ func (w *dispatchWork) deliver(tx *gorm.DB, ids []uint64) (int64, error) {
 
 func deliveryRow(c inboxmail.CampaignEntity, runID, userID uint64, rewards bool) inboxmail.DeliveryEntity {
 	row := inboxmail.DeliveryEntity{CampaignId: c.Id, CampaignRunId: runID, MessageId: c.MessageId, MessageVersionId: c.MessageVersionId,
-		SourceType: inboxmail.DeliverySourceCampaign, UserId: userID, Status: inboxmail.DeliveryStatusDelivered,
+		SourceType: inboxmail.DeliverySourceCampaign, UserId: userID, Status: inboxmail.DeliveryStatusDelivered, ExpiresAt: c.ExpiresAt,
 		ClaimState: inboxmail.ClaimStateNone, PopupState: inboxmail.PopupStateMuted}
 	if c.Presentation.PopupEnabled {
 		row.PopupState = inboxmail.PopupStatePending

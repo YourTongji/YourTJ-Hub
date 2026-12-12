@@ -1117,3 +1117,76 @@ unarchiveInboxMail:
           application/json:
             schema:
               $ref: ../components/schemas.yaml#/ApiFailure
+
+claimAllInboxMail:
+  post:
+    tags: [InboxMail]
+    operationId: claimAllInboxMail
+    summary: Claim the current recipient's available attachments
+    description: >-
+      Each attachment is settled independently. Inspect every returned status even on HTTP 200. Replays skip successful and expired items. A 403 covers unknown, foreign, expired and retracted deliveries without item details.
+    security:
+      - bearerAuth: []
+      - accessTokenCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/inbox-mail.yaml#/InboxDeliveryRequest
+    responses:
+      '200':
+        description: Claim the current recipient's available attachments.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/inbox-mail.yaml#/InboxClaimResponse
+            examples:
+              success:
+                externalValue: ../fixtures/inbox-claim-all.json
+      '400':
+        description: Malformed or invalid parameters.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              invalid:
+                externalValue: ../fixtures/invalid-params.json
+              parse:
+                externalValue: ../fixtures/parse-failed.json
+      '401':
+        description: Missing or invalid session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              required:
+                externalValue: ../fixtures/auth-required.json
+      '403':
+        description: Missing permission, account not writable or CSRF failure.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              frozen:
+                externalValue: ../fixtures/account-frozen.json
+              unavailable:
+                externalValue: ../fixtures/inbox-claim-denied.json
+      '429':
+        description: Interaction rate limit reached. Honor the Retry-After header.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              limited:
+                externalValue: ../fixtures/account-close-rate-limited.json
+      '500':
+        description: Operation failed. No internal details are returned.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure

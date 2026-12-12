@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/middleware"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/badges"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userBadges"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/inboxmailservice"
 )
 
@@ -90,4 +92,19 @@ func TestInboxMailboxHTTPContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	call(token, "detail", body, 200, "inbox-mail-rewards")
+	if err := db.AutoMigrate(&badges.Entity{}, &userBadges.Entity{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&badges.Entity{Code: "internal", Name: "renamed", Type: badges.TypeCustom, GrantMode: badges.GrantModeManual, IsEnabled: true}).Error; err != nil {
+		t.Fatal(err)
+	}
+	assertInteractionUnauthenticated(t, router, prefix+"claim-all", body, "auth-required.json")
+	assertInteractionForbidden(t, db, router, prefix+"claim-all", body, "account-frozen.json")
+	call(outsider, "claim-all", body, 403, "inbox-claim-denied")
+	call(outsider, "claim-all", `{"deliveryId":990000}`, 403, "inbox-claim-denied")
+	call(token, "claim-all", `{"deliveryId":7201,"userId":1}`, 400, "parse-failed")
+	call(token, "claim-all", "{}", 400, "invalid-params")
+	call(token, "claim-all", body, 200, "inbox-claim-all")
+	call(token, "claim-all", body, 200, "inbox-claim-all")
+	checkSignals(1)
 }
