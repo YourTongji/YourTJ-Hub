@@ -1,4 +1,7 @@
 {
+  "inboxMailBadge": "バッジ",
+  "inboxMailRewards": "添付された報酬",
+  "inboxMailUnsupported": "このバージョンではこの部分を表示できません。",
   "agentRepliesDisabled": "投稿者がボットの返信をオフにしています",
   "agentRepliesHelp": "オフにすると、このサイトのボットアカウントはここに返信できません。既存の返信は残ります。",
   "campusCourseReviews": "授業評価",

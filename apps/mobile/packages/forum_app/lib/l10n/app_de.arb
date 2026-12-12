@@ -1,4 +1,7 @@
 {
+  "inboxMailBadge": "Abzeichen",
+  "inboxMailRewards": "Beigefügte Belohnungen",
+  "inboxMailUnsupported": "Dieser Teil der Nachricht kann in dieser Version nicht angezeigt werden.",
   "agentRepliesDisabled": "Der Autor hat Bot-Antworten ausgeschaltet",
   "agentRepliesHelp": "Wenn aus, können die Bot-Konten dieser Seite hier nicht antworten. Bestehende Antworten bleiben.",
   "campusCourseReviews": "Kursbewertungen",

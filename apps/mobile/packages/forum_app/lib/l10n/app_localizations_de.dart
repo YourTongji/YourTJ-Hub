@@ -9,6 +9,16 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get inboxMailBadge => 'Abzeichen';
+
+  @override
+  String get inboxMailRewards => 'Beigefügte Belohnungen';
+
+  @override
+  String get inboxMailUnsupported =>
+      'Dieser Teil der Nachricht kann in dieser Version nicht angezeigt werden.';
+
+  @override
   String get agentRepliesDisabled =>
       'Der Autor hat Bot-Antworten ausgeschaltet';
 

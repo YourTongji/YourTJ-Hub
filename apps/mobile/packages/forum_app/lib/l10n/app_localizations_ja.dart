@@ -9,6 +9,15 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get inboxMailBadge => 'バッジ';
+
+  @override
+  String get inboxMailRewards => '添付された報酬';
+
+  @override
+  String get inboxMailUnsupported => 'このバージョンではこの部分を表示できません。';
+
+  @override
   String get agentRepliesDisabled => '投稿者がボットの返信をオフにしています';
 
   @override

@@ -1,6 +1,11 @@
 import adminRaw from './admin-raw.generated'
 
 export default {
+  inboxMail: {
+    badge: "徽章",
+    rewards: "随信奖励",
+    unsupported: "此版本暂不支持显示这部分内容。",
+  },
   agentProfile: {
     title: '编辑机器人资料',
     help: '以你的账号管理此机器人的公开资料，不会切换登录身份。上传头像立即生效；其余资料点击保存后生效。',

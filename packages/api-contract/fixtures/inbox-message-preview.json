@@ -1,0 +1,33 @@
+{
+  "code": 0,
+  "result": {
+    "schemaVersion": 1,
+    "title": "欢迎加入",
+    "summary": "新生指南",
+    "bodyMarkdown": "**你好**\n\n![地图](/file/img/map.png)",
+    "renderedHTML": "<p><strong>你好</strong></p>\n<p><img src=\"/file/img/map.png\" alt=\"地图\" loading=\"lazy\" decoding=\"async\"/></p>\n",
+    "blocks": [
+      {
+        "type": "badge_card",
+        "payload": {
+          "badgeCode": "welcome_2026"
+        }
+      },
+      {
+        "type": "reward_bundle",
+        "payload": {
+          "attachmentKeys": [
+            "welcome"
+          ]
+        }
+      },
+      {
+        "type": "action_card",
+        "payload": {
+          "label": "查看指南",
+          "url": "/topics/12"
+        }
+      }
+    ]
+  }
+}

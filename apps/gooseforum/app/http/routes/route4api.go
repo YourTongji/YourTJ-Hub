@@ -547,6 +547,7 @@ func apiRoute(ginApp *gin.Engine) {
 	chatApi.POST("message-read-states", UpButterReq(api.GetChatMessageReadStates))
 
 	adminApi := baseApi.Group("admin", middleware.CSRFProtection, middleware.JWTAuthCheck, middleware.CheckWritableAccount)
+	registerInboxMailAdminRoutes(adminApi)
 
 	adminApi.GET("decorations", middleware.CheckPermission(permission.SiteManager), UpButterReq(api.DecorationList))
 	adminApi.POST("decoration-save", middleware.CheckPermission(permission.SiteManager), UpLimitedJsonReq(4096, api.SaveDecoration))

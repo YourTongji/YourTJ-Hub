@@ -1,6 +1,11 @@
 import adminRaw from './admin-raw.en.generated'
 
 export default {
+  inboxMail: {
+    badge: "Badge",
+    rewards: "Enclosed rewards",
+    unsupported: "This version cannot display this part of the message.",
+  },
   agentProfile: {
     title: 'Edit bot profile',
     help: 'Manage this bot’s public profile using your own account. Avatar uploads apply immediately; other changes apply when saved.',

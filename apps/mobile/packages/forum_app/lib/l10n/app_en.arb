@@ -1,4 +1,7 @@
 {
+  "inboxMailBadge": "Badge",
+  "inboxMailRewards": "Enclosed rewards",
+  "inboxMailUnsupported": "This version cannot display this part of the message.",
   "agentRepliesDisabled": "The author has turned off bot replies",
   "agentRepliesHelp": "When off, this site's bot accounts can't reply here. Existing replies stay.",
   "campusCourseReviews": "Course reviews",
