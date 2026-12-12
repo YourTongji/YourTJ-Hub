@@ -62,6 +62,8 @@ paths:
     $ref: ./paths/decorations.yaml#/myDecorations
   /api/user/decorations/equip:
     $ref: ./paths/decorations.yaml#/equipDecorations
+  /api/admin/inbox-mail/audience-preview:
+    $ref: ./paths/inbox-mail.yaml#/previewInboxAudience
   /api/admin/inbox-mail/message-preview:
     $ref: ./paths/inbox-mail.yaml#/previewInboxMessage
   /api/admin/decorations:
