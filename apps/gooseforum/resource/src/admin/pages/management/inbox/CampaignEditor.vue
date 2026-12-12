@@ -10,6 +10,7 @@ import { Button } from '@/admin/components/ui/button'
 import AdminConfirmDialog from '@/admin/components/AdminConfirmDialog.vue'
 import { BasicPage } from '@/admin/components/global-layout'
 import { campaigns } from './api'
+import CampaignReport from './CampaignReport.vue'
 import { command, draftFor, mailKey, ownAudience, steps, validateDraft } from './model'
 import InboxAudienceRule from './InboxAudienceRule.vue'
 import MailContents from './MailContents.vue'
@@ -175,6 +176,7 @@ function closeEditor() {
       </nav>
       <p v-if="warning" role="alert" class="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{{ warning }}</p>
       <p v-if="notice" role="status" class="flex gap-2 text-sm"><Check class="size-4" />{{ notice }}</p>
+      <CampaignReport v-if="frozen && initial" :record="initial" />
       <p v-if="frozen" class="text-sm text-muted-foreground">{{ t('mailAdmin.frozen') }}</p>
       <fieldset :disabled="busy" class="grid min-w-0 gap-5 rounded-lg border bg-card p-4 sm:p-6">
         <h2 class="text-lg font-semibold">{{ t(mailKey(frozen ? 'review' : currentStep)) }}</h2>

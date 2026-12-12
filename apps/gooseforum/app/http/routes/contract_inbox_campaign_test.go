@@ -21,7 +21,7 @@ func TestInboxCampaignAdminContract(t *testing.T) {
 	}
 	admin := createContractAdmin(t, db)
 	token := contractSessionToken(t, admin)
-	for _, op := range []string{"create", "update", "publish", "pause", "resume", "cancel", "retract", "list", "options", "detail", "test-send"} {
+	for _, op := range []string{"create", "update", "publish", "pause", "resume", "cancel", "retract", "list", "options", "detail", "test-send", "report", "recipient"} {
 		assertInteractionUnauthenticated(t, router, prefix+op, "{}", "auth-required.json")
 		assertAdminOpsPermissionDenied(t, db, router, prefix+op, "admin-agent-create-permission-denied.json")
 	}
@@ -101,6 +101,17 @@ func TestInboxCampaignAdminContract(t *testing.T) {
 	success("publish", publish, "running")
 	success("publish", publish, "running")
 	assertFixtureEnvelope(t, call("update", update, 409), contractFixture(t, "inbox-conflict.json"))
+	var report inboxmailservice.Report
+	if err := json.Unmarshal(call("report", fmt.Sprintf(`{"id":%d}`, current.ID), 200).Result, &report); err != nil || report.Receipt.ID != current.ID || len(report.Runs) != 1 || report.Metrics.Delivered != 0 || report.Metrics.Claim != nil {
+		t.Fatal(report, err)
+	}
+	var recipient inboxmailservice.RecipientReport
+	if err := json.Unmarshal(call("recipient", fmt.Sprintf(`{"id":%d,"userId":%d}`, current.ID, admin.Id), 200).Result, &recipient); err != nil || recipient.UserID != admin.Id || len(recipient.Deliveries) != 0 || recipient.Audience != "matches" {
+		t.Fatal(recipient, err)
+	}
+	assertFixtureEnvelope(t, call("recipient", fmt.Sprintf(`{"id":%d}`, current.ID), 400), contractFixture(t, "invalid-params.json"))
+	assertFixtureEnvelope(t, call("report", `{"id":9999999}`, 404), contractFixture(t, "inbox-not-found.json"))
+	assertFixtureEnvelope(t, call("recipient", `{"id":1,"export":true}`, 400), contractFixture(t, "parse-failed.json"))
 	success("pause", command(), "paused")
 	success("resume", command(), "running")
 	success("cancel", command(), "cancelled")

@@ -12,6 +12,8 @@ import (
 func registerInboxMailAdminRoutes(admin *gin.RouterGroup) {
 	mail := admin.Group("inbox-mail")
 	campaigns := mail.Group("campaigns")
+	campaigns.POST("report", middleware.CheckPermission(permission.Admin), UpLimitedStrictJsonReq(4096, api.GetInboxReport))
+	campaigns.POST("recipient", middleware.CheckPermission(permission.Admin), UpLimitedStrictJsonReq(4096, api.GetInboxRecipient))
 	campaigns.POST("list", middleware.CheckPermission(permission.Admin), UpLimitedStrictJsonReq(4096, api.ListInboxCampaigns))
 	campaigns.POST("detail", middleware.CheckPermission(permission.Admin), UpLimitedStrictJsonReq(4096, api.GetInboxCampaign))
 	campaigns.POST("options", middleware.CheckPermission(permission.Admin), UpLimitedStrictJsonReq(4096, api.GetInboxEditorOptions))
@@ -33,5 +35,6 @@ func registerInboxMailRoutes(login *gin.RouterGroup) {
 		mail.POST(action, middleware.CheckWritableAccountAllowPendingActivation, UpLimitedStrictJsonReq(4096, api.ChangeInboxMail(action)))
 	}
 	mail.POST("read-all", middleware.CheckWritableAccountAllowPendingActivation, UpLimitedStrictJsonReq(4096, api.ReadAllInboxMail))
+	mail.POST("cta", middleware.CheckWritableAccountAllowPendingActivation, middleware.RateLimit(middleware.RateLimitInteract), UpLimitedStrictJsonReq(4096, api.RecordInboxCTA))
 	mail.POST("claim-all", middleware.CheckWritableAccount, middleware.RateLimit(middleware.RateLimitInteract), UpLimitedStrictJsonReq(4096, api.ClaimAllInboxMail))
 }

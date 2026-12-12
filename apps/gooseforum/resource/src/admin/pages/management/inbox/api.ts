@@ -1,12 +1,14 @@
 import type {
   InboxAudiencePreview, InboxAudienceSpec, InboxCampaignAction, InboxCampaignPage,
   InboxCampaignReceipt, InboxCampaignRecord, InboxCampaignSpec, InboxEditorOptions,
-  InboxMessageInput, InboxMessageView, InboxTestReceipt,
+  InboxMessageInput, InboxMessageView, InboxTestReceipt, InboxReport, InboxRecipientQuery, InboxRecipientReport,
 } from '@gooseforum/client'
 import { postJson } from '@/admin/runtime/api'
 
 const base = '/api/admin/inbox-mail'
 export const campaigns = {
+  report: (id: number, cursor = 0) => postJson<InboxReport>(`${base}/campaigns/report`, { id, cursor }),
+  recipient: (query: InboxRecipientQuery) => postJson<InboxRecipientReport>(`${base}/campaigns/recipient`, query),
   list: (cursor = 0) => postJson<InboxCampaignPage>(`${base}/campaigns/list`, { cursor }),
   detail: (id: number) => postJson<InboxCampaignRecord>(`${base}/campaigns/detail`, { id }),
   options: () => postJson<InboxEditorOptions>(`${base}/campaigns/options`),

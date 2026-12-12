@@ -10,7 +10,7 @@ import { campaigns } from '../src/admin/pages/management/inbox/api'
 vi.mock('../src/admin/pages/management/inbox/api', () => ({
   campaigns: {
     detail: vi.fn(), audience: vi.fn(), message: vi.fn(), create: vi.fn(), update: vi.fn(),
-    publish: vi.fn(), test: vi.fn(),
+    publish: vi.fn(), test: vi.fn(), report: vi.fn(), recipient: vi.fn(),
   },
 }))
 const fixture = <T>(name: string): T =>
@@ -18,6 +18,7 @@ const fixture = <T>(name: string): T =>
 
 beforeEach(async () => {
   await setLocale('en')
+  vi.mocked(campaigns.report).mockResolvedValue(fixture('campaign-report'))
   sessionStorage.clear()
   vi.stubGlobal('crypto', { getRandomValues: globalThis.crypto.getRandomValues.bind(globalThis.crypto) })
 })

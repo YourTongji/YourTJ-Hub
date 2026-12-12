@@ -645,3 +645,143 @@ InboxTestReceiptResponse:
     code: { type: integer, const: 0 }
     result:
       $ref: '#/InboxTestReceipt'
+
+InboxReportQuery:
+  type: object
+  additionalProperties: false
+  required: [id]
+  properties:
+    id: { type: integer, minimum: 1 }
+    cursor: { type: integer, minimum: 0 }
+InboxRecipientQuery:
+  type: object
+  additionalProperties: false
+  required: [id]
+  oneOf:
+    - required: [userId]
+    - required: [username]
+  properties:
+    id: { type: integer, minimum: 1 }
+    userId: { type: integer, minimum: 1 }
+    username: { type: string, minLength: 1, maxLength: 64 }
+    cursor: { type: integer, minimum: 0 }
+InboxRunProgress:
+  type: object
+  additionalProperties: false
+  required: [id, number, status, scanned, created, deduped, failed, cursor]
+  properties:
+    id: { type: integer, minimum: 1 }
+    number: { type: integer, minimum: 1 }
+    status: { type: string, enum: [pending, running, paused, completed, failed, cancelled] }
+    startedAt: { type: string, format: date-time }
+    finishedAt: { type: string, format: date-time }
+    evaluationAt: { type: string, format: date-time }
+    scanned: { type: integer, minimum: 0 }
+    created: { type: integer, minimum: 0 }
+    deduped: { type: integer, minimum: 0 }
+    failed: { type: integer, minimum: 0 }
+    cursor: { type: string }
+    lastError: { type: string, enum: [invalid_configuration, dispatch_failed] }
+InboxMetric:
+  type: object
+  additionalProperties: false
+  required: [count, base]
+  properties:
+    count: { type: integer, minimum: 0 }
+    base: { type: integer, minimum: 0 }
+    rate: { type: number, minimum: 0, maximum: 1, description: 'Fraction. Omitted when the denominator is below five.' }
+InboxCampaignMetrics:
+  type: object
+  additionalProperties: false
+  required: [delivered, read]
+  description: >
+    Each delivered letter contributes at most once per metric. Dismiss and snooze
+    use distinct impressions as base. Other measures use delivered letters.
+    Inapplicable popup, CTA or reward metrics are absent.
+  properties:
+    delivered: { type: integer, minimum: 0 }
+    read: { $ref: '#/InboxMetric' }
+    popup: { $ref: '#/InboxMetric' }
+    dismiss: { $ref: '#/InboxMetric' }
+    snooze: { $ref: '#/InboxMetric' }
+    cta: { $ref: '#/InboxMetric' }
+    claim: { $ref: '#/InboxMetric' }
+    fullClaim: { $ref: '#/InboxMetric' }
+    expiredUnclaimed: { $ref: '#/InboxMetric' }
+InboxReport:
+  type: object
+  additionalProperties: false
+  required: [receipt, asOf, runs, metrics, createdBy, updatedBy]
+  properties:
+    createdBy: { type: integer, minimum: 0 }
+    updatedBy: { type: integer, minimum: 0 }
+    receipt: { $ref: '#/InboxCampaignReceipt' }
+    asOf: { type: string, format: date-time }
+    runs:
+      type: array
+      maxItems: 20
+      items: { $ref: '#/InboxRunProgress' }
+    nextCursor: { type: integer, minimum: 1 }
+    metrics: { $ref: '#/InboxCampaignMetrics' }
+InboxClaimFact:
+  type: object
+  additionalProperties: false
+  required: [key, status, sourceKey]
+  properties:
+    key: { type: string }
+    status: { type: string, enum: [unclaimed, pending, granted, already_owned, failed, expired] }
+    sourceKey: { type: string, pattern: '^inbox:[0-9]+:attachment:[0-9]+$' }
+    lastError: { type: string, enum: [grant_failed, source_mismatch] }
+    grantedAt: { type: string, format: date-time }
+InboxDeliveryFact:
+  type: object
+  additionalProperties: false
+  required: [id, runId, versionId, status, source, createdAt, isRead, archived, popupState, claimState, claims]
+  properties:
+    id: { type: integer, minimum: 1 }
+    runId: { type: integer, minimum: 0 }
+    versionId: { type: integer, minimum: 1 }
+    status: { type: string, enum: [delivered, suppressed, failed, cancelled] }
+    source: { type: string, enum: [campaign, trigger] }
+    createdAt: { type: string, format: date-time }
+    isRead: { type: boolean }
+    readAt: { type: string, format: date-time }
+    archived: { type: boolean }
+    popupState: { type: string, enum: [pending, shown, dismissed, collapsed, snoozed, muted] }
+    firstImpressionAt: { type: string, format: date-time }
+    firstCtaAt: { type: string, format: date-time }
+    snoozeUntil: { type: string, format: date-time }
+    claimState: { type: string, enum: [none, unclaimed, partial, claimed, expired] }
+    claims:
+      type: array
+      items: { $ref: '#/InboxClaimFact' }
+InboxRecipientReport:
+  type: object
+  additionalProperties: false
+  required: [userId, username, audience, evaluatedAt, deliveries]
+  properties:
+    userId: { type: integer, minimum: 1 }
+    username: { type: string }
+    audience: { type: string, enum: [matches, excluded_actor, excluded_filter] }
+    evaluatedAt: { type: string, format: date-time }
+    deliveries:
+      type: array
+      maxItems: 20
+      items: { $ref: '#/InboxDeliveryFact' }
+    nextCursor: { type: integer, minimum: 1 }
+InboxReportResponse:
+  type: object
+  required: [code, result]
+  additionalProperties: false
+  properties:
+    code: { type: integer, const: 0 }
+    result:
+      $ref: '#/InboxReport'
+InboxRecipientReportResponse:
+  type: object
+  required: [code, result]
+  additionalProperties: false
+  properties:
+    code: { type: integer, const: 0 }
+    result:
+      $ref: '#/InboxRecipientReport'

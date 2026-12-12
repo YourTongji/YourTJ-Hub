@@ -60,7 +60,7 @@ func TestInboxMailboxHTTPContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	const body = `{"deliveryId":7201}`
-	for _, action := range []string{"detail", "read", "archive", "unarchive", "read-all", "list"} {
+	for _, action := range []string{"detail", "read", "archive", "unarchive", "read-all", "list", "cta"} {
 		assertInteractionUnauthenticated(t, router, prefix+action, "{}", "auth-required.json")
 		call(token, action, `{"userId":5}`, 400, "parse-failed")
 		if action != "list" && action != "detail" {
@@ -70,6 +70,7 @@ func TestInboxMailboxHTTPContract(t *testing.T) {
 			call(outsider, action, body, 404, "inbox-not-found")
 		}
 	}
+	call(token, "cta", body, 400, "invalid-params")
 	call(outsider, "read-all", "{}", 200, "")
 	call(token, "list", "{}", 200, "inbox-mail-page")
 	call(token, "detail", body, 200, "inbox-mail-content")

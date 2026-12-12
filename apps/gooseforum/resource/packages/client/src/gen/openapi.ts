@@ -424,6 +424,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/inbox-mail/campaigns/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read campaign delivery metrics and worker progress
+         * @description Administrator access only. The descending run cursor changes only the run window. Delivery counts include all non-test delivered letters across runs. No export, segments or worker credentials.
+         */
+        post: operations["getInboxCampaignReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/inbox-mail/campaigns/recipient": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Troubleshoot one recipient by exact user ID or username
+         * @description Administrator access only. Current audience eligibility is separate from historical delivery and claim facts. No prefix matching, exports or raw handler errors.
+         */
+        post: operations["getInboxRecipientReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inbox-mail/cta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count the first action card click for an owned delivery
+         * @description An internal action must exist on the published letter. No raw URL is accepted. Repeating the operation changes zero rows. Reading and popup status are unaffected.
+         */
+        post: operations["recordInboxActionClick"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/inbox-mail/message-preview": {
         parameters: {
             query?: never;
@@ -16445,6 +16505,119 @@ export interface components {
             code: 0;
             result: components["schemas"]["InboxTestReceipt"];
         };
+        InboxReportQuery: {
+            id: number;
+            cursor?: number;
+        };
+        InboxRunProgress: {
+            id: number;
+            number: number;
+            /** @enum {string} */
+            status: "pending" | "running" | "paused" | "completed" | "failed" | "cancelled";
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: date-time */
+            evaluationAt?: string;
+            scanned: number;
+            created: number;
+            deduped: number;
+            failed: number;
+            cursor: string;
+            /** @enum {string} */
+            lastError?: "invalid_configuration" | "dispatch_failed";
+        };
+        InboxMetric: {
+            count: number;
+            base: number;
+            /** @description Fraction. Omitted when the denominator is below five. */
+            rate?: number;
+        };
+        /** @description Each delivered letter contributes at most once per metric. Dismiss and snooze use distinct impressions as base. Other measures use delivered letters. Inapplicable popup, CTA or reward metrics are absent. */
+        InboxCampaignMetrics: {
+            delivered: number;
+            read: components["schemas"]["InboxMetric"];
+            popup?: components["schemas"]["InboxMetric"];
+            dismiss?: components["schemas"]["InboxMetric"];
+            snooze?: components["schemas"]["InboxMetric"];
+            cta?: components["schemas"]["InboxMetric"];
+            claim?: components["schemas"]["InboxMetric"];
+            fullClaim?: components["schemas"]["InboxMetric"];
+            expiredUnclaimed?: components["schemas"]["InboxMetric"];
+        };
+        InboxReport: {
+            createdBy: number;
+            updatedBy: number;
+            receipt: components["schemas"]["InboxCampaignReceipt"];
+            /** Format: date-time */
+            asOf: string;
+            runs: components["schemas"]["InboxRunProgress"][];
+            nextCursor?: number;
+            metrics: components["schemas"]["InboxCampaignMetrics"];
+        };
+        InboxReportResponse: {
+            /** @constant */
+            code: 0;
+            result: components["schemas"]["InboxReport"];
+        };
+        InboxRecipientQuery: {
+            id: number;
+            userId?: number;
+            username?: string;
+            cursor?: number;
+        } & (unknown | unknown);
+        InboxClaimFact: {
+            key: string;
+            /** @enum {string} */
+            status: "unclaimed" | "pending" | "granted" | "already_owned" | "failed" | "expired";
+            sourceKey: string;
+            /** @enum {string} */
+            lastError?: "grant_failed" | "source_mismatch";
+            /** Format: date-time */
+            grantedAt?: string;
+        };
+        InboxDeliveryFact: {
+            id: number;
+            runId: number;
+            versionId: number;
+            /** @enum {string} */
+            status: "delivered" | "suppressed" | "failed" | "cancelled";
+            /** @enum {string} */
+            source: "campaign" | "trigger";
+            /** Format: date-time */
+            createdAt: string;
+            isRead: boolean;
+            /** Format: date-time */
+            readAt?: string;
+            archived: boolean;
+            /** @enum {string} */
+            popupState: "pending" | "shown" | "dismissed" | "collapsed" | "snoozed" | "muted";
+            /** Format: date-time */
+            firstImpressionAt?: string;
+            /** Format: date-time */
+            firstCtaAt?: string;
+            /** Format: date-time */
+            snoozeUntil?: string;
+            /** @enum {string} */
+            claimState: "none" | "unclaimed" | "partial" | "claimed" | "expired";
+            claims: components["schemas"]["InboxClaimFact"][];
+        };
+        InboxRecipientReport: {
+            userId: number;
+            username: string;
+            /** @enum {string} */
+            audience: "matches" | "excluded_actor" | "excluded_filter";
+            /** Format: date-time */
+            evaluatedAt: string;
+            deliveries: components["schemas"]["InboxDeliveryFact"][];
+            nextCursor?: number;
+        };
+        InboxRecipientReportResponse: {
+            /** @constant */
+            code: 0;
+            result: components["schemas"]["InboxRecipientReport"];
+        };
         InboxMessageResponse: {
             /** @constant */
             code: 0;
@@ -19448,6 +19621,222 @@ export interface operations {
             };
             /** @description The state or revision has changed. Refresh before retrying. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Interaction rate limit reached. Honor Retry-After. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Operation failed. No internal details are returned. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    getInboxCampaignReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxReportQuery"];
+            };
+        };
+        responses: {
+            /** @description Read campaign delivery metrics and worker progress. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxReportResponse"];
+                };
+            };
+            /** @description Malformed or invalid parameters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing or invalid session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing permission, account not writable or CSRF failure. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description The requested resource does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Operation failed. No internal details are returned. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    getInboxRecipientReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxRecipientQuery"];
+            };
+        };
+        responses: {
+            /** @description Troubleshoot one recipient by exact user ID or username. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxRecipientReportResponse"];
+                };
+            };
+            /** @description Malformed or invalid parameters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing or invalid session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing permission, account not writable or CSRF failure. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description The requested resource does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Operation failed. No internal details are returned. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    recordInboxActionClick: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxDeliveryRequest"];
+            };
+        };
+        responses: {
+            /** @description Count the first action card click for an owned delivery. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxMailChangeResponse"];
+                };
+            };
+            /** @description Malformed or invalid parameters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing or invalid session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing permission, account not writable or CSRF failure. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description The requested resource does not exist. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

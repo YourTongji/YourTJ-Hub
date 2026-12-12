@@ -950,6 +950,14 @@ HTTP 200 不能单独用作所有附件均已领取的判断。
 和模拟的 API。真实 HTTP 中间件和 SQL 事务由 Go 的 TestInboxCampaignAdminContract、
 TestInboxComposer 和 TestPostgreSQLInboxComposer 覆盖。
 
+### Inbox Mail：投递进度与排障（#784，Current）
+
+- 后台通过 `POST /api/admin/inbox-mail/campaigns/report` 刷新进度。每页最多 20 个 Run，按 ID 倒序，游标只影响运行记录。scanned、created、deduped、failed 与扫描游标取自已提交的批次检查点。运行中几个计数可能继续变化。失败只返回稳定原因码，不返回原始异常或租约。
+- 统计粒度是一封已投递的正式信，跨 Run 查询 Delivery，排除试发、拦截、取消、失败。重试不累加 Run 计数，多个成功的附件先按投递聚合。已读、首次弹窗曝光、有效操作卡片点击、有任一领取、全部领取和过期未领，以对应 Campaign 已投递信件数为分母。关闭和稍后提醒的分母是有过曝光的信件数。每个指标每封至多计一次。同一封可以既关闭过又稍后提醒过。
+- 领取成功包括已拥有。过期未领表示没有成功项，且整封或全部附件已到期，无需用户触发领取。没有附件、弹窗或操作卡片时省略对应指标。低于 5 封只显示总量与基数，省略比例。不提供细分、批量名单或导出。
+- `campaigns/recipient` 仅允许有权排障的管理员通过完整用户 ID 或用户名查询一人。受众说明复用当前时刻的编译器，只反映当前条件。历史结果看 Delivery；事件、时段和投递上限也会影响收件。仅管理端可查声明式来源键和脱敏失败原因，普通信箱不含这些字段。
+- `POST /api/inbox-mail/cta` 验证本人可见且含有效 action_card 的正式信件，只接受 deliveryId。只保留首次点击时间，不接受链接和任意事件载荷。首次曝光、关闭、延后和点击使用 Delivery 的可空字段，旧数据不推断历史行为。新索引按 Campaign、用户、投递 ID 服务精确定位。弹窗提交与跨端消费见 #786、#780、#782。
+
 ## Persistent anonymous personas
 
 `Current`: `anonymous_personas` owns public UID/name, server-persisted `show_content` (default true),

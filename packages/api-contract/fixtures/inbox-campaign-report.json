@@ -1,0 +1,88 @@
+{
+  "code": 0,
+  "result": {
+    "createdBy": 7,
+    "updatedBy": 7,
+    "receipt": {
+      "id": 1,
+      "messageVersionId": 42,
+      "revision": 2,
+      "status": "running",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "estimatedRecipients": 40,
+      "retracted": false
+    },
+    "asOf": "2026-01-02T03:04:05Z",
+    "runs": [
+      {
+        "id": 91,
+        "number": 2,
+        "status": "running",
+        "startedAt": "2026-01-02T03:04:05Z",
+        "evaluationAt": "2026-01-02T03:04:05Z",
+        "scanned": 32,
+        "created": 28,
+        "deduped": 4,
+        "failed": 0,
+        "cursor": "302"
+      },
+      {
+        "id": 90,
+        "number": 1,
+        "status": "failed",
+        "startedAt": "2026-01-02T03:04:05Z",
+        "finishedAt": "2026-01-02T03:04:05Z",
+        "evaluationAt": "2026-01-02T03:04:05Z",
+        "scanned": 4,
+        "created": 4,
+        "deduped": 0,
+        "failed": 2,
+        "cursor": "129",
+        "lastError": "dispatch_failed"
+      }
+    ],
+    "metrics": {
+      "delivered": 32,
+      "read": {
+        "count": 14,
+        "base": 32,
+        "rate": 0.4375
+      },
+      "popup": {
+        "count": 16,
+        "base": 32,
+        "rate": 0.5
+      },
+      "dismiss": {
+        "count": 4,
+        "base": 16,
+        "rate": 0.25
+      },
+      "snooze": {
+        "count": 2,
+        "base": 16,
+        "rate": 0.125
+      },
+      "cta": {
+        "count": 8,
+        "base": 32,
+        "rate": 0.25
+      },
+      "claim": {
+        "count": 7,
+        "base": 32,
+        "rate": 0.21875
+      },
+      "fullClaim": {
+        "count": 5,
+        "base": 32,
+        "rate": 0.15625
+      },
+      "expiredUnclaimed": {
+        "count": 1,
+        "base": 32,
+        "rate": 0.03125
+      }
+    }
+  }
+}

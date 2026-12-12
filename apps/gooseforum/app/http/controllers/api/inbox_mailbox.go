@@ -49,3 +49,7 @@ func mailboxResponse(result any, err error) component.Response {
 		return component.BuildResponse(http.StatusInternalServerError, component.FailDataCode(component.MessageOperationFailed, nil))
 	}
 }
+
+func RecordInboxCTA(req component.BetterRequest[InboxDeliveryRequest]) component.Response {
+	return mailboxResponse(inboxmailservice.RecordCTA(inboxDB(req), req.UserId, req.Params.DeliveryID, time.Now().UTC()))
+}

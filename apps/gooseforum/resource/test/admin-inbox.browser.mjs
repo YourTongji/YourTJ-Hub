@@ -38,6 +38,21 @@ for (const width of [390, 1280]) {
       if (action === 'list') return success(index)
       if (action === 'options') return success(read('editor-options'))
       if (action === 'detail') return success(record)
+      if (action === 'report') {
+        const report = read('campaign-report')
+        delete report.metrics.cta
+        report.metrics.fullClaim = report.metrics.claim
+        if (requests.filter(r => r.action === 'report').length > 1) {
+          report.runs[0].scanned = 35
+          report.runs[0].deduped = 7
+        }
+        return success(report)
+      }
+      if (action === 'recipient') {
+        const result = read('recipient-report')
+        result.deliveries[0].source = 'trigger'
+        return success(result)
+      }
       if (action === 'test-send') return success(read('test-receipt'))
       if (action === 'message-preview') return success({ ...body, renderedHTML: '<p>Message body</p>' })
       if (action === 'audience-preview') return success({ evaluationAt: '2026-01-02T03:04:05Z', count: 34, excluded: { bots: 2, deleted: 1 }, sample: [7, 42] })
@@ -66,7 +81,7 @@ for (const width of [390, 1280]) {
     }
     try {
       await page.goto(`${origin}/assets/test/fixtures/browser/inbox-admin.html?theme=${width < 600 ? 'gf-dark' : 'gf-light'}`, { waitUntil: 'domcontentloaded', timeout: 45000 })
-      await button('New campaign').click()
+      await button('New campaign').click({ timeout: 60000 })
       await label('Campaign name').fill('Welcome')
       await label('Subject').fill('Campus guide')
       await page.locator('.vditor [contenteditable="true"]').first().waitFor()
@@ -75,7 +90,7 @@ for (const width of [390, 1280]) {
       await label('Message body').fill('Hello **campus**')
       await next()
       await select('Recipients').selectOption('all')
-      await page.locator('input[type="number"]').fill('12')
+      await page.locator('input[type="number"]').fill('40')
       await button('Estimate audience').click()
       await page.getByText('34 matching accounts').waitFor()
       await capture('audience')
@@ -88,7 +103,7 @@ for (const width of [390, 1280]) {
       await page.locator('select').first().selectOption('contributor')
       await button('Attach badge').click()
       await button('Reward list').click()
-      await page.getByText('12', { exact: true }).waitFor()
+      await page.getByText('40', { exact: true }).waitFor()
       await button('Save draft').click()
       await page.getByText('Draft saved.').waitFor()
       await button('Back to list').click()
@@ -108,17 +123,33 @@ for (const width of [390, 1280]) {
       await page.getByText('Welcome', { exact: true }).click()
       await page.getByText('Configuration locked.', { exact: false }).waitFor()
       assert.equal(await button('Save draft').count(), 0)
+      await page.getByText('32', { exact: true }).waitFor()
+      await page.getByText('4 / 16', { exact: true }).waitFor()
+      await capture('metrics')
+      await button('Runs').click()
+      await page.getByText('The last batch failed.').waitFor()
+      await button('Refresh progress').click()
+      await page.getByText('35', { exact: true }).waitFor()
+      await capture('runs')
+      await button('Find a recipient').click()
+      await select('Search by').selectOption('username')
+      await label('Enter an exact ID or username').fill('demo')
+      await button('Search').click()
+      await page.getByText('inbox:7201:attachment:74').waitFor()
+      await page.getByText('Grant failed. A new claim can retry it.').waitFor()
+      assert.deepEqual(requests.find(r => r.action === 'recipient').body, { id: 1, username: 'demo', cursor: 0 })
+      await capture('recipient')
       const saved = requests.find(r => r.action === 'create').body
       assert.equal(saved.spec.message.bodyMarkdown, 'Hello **campus**')
       assert.equal(saved.spec.message.blocks[0].type, 'reward_bundle')
       assert.equal(saved.spec.presentation.maxImpressions, 2)
       assert.equal(saved.spec.trigger.event, 'user.signup')
-      assert.equal(saved.spec.maxRecipients, 12)
+      assert.equal(saved.spec.maxRecipients, 40)
       assert.deepEqual(requests.find(r => r.action === 'test-send').body, { id: 1, revision: 1, confirmHash: 'a'.repeat(64) })
       assert.equal(requests.filter(r => r.action === 'publish').length, 1)
       assert.deepEqual(errors, [])
     } catch (error) {
-      console.error(errors, (await page.locator('body').innerText()).slice(0, 450))
+      console.error(error.message, errors, requests.map(item => item.action), (await page.locator('body').innerText()).slice(0, 450))
       throw error
     } finally { await page.close() }
   })
