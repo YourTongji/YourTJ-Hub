@@ -1776,6 +1776,38 @@ type LuteRenderMethod = 'Md2VditorDOM' | 'Md2VditorIRDOM' | 'SpinVditorSVDOM' | 
  */
 const SV_NEWLINE = '<span data-type="newline"><br /><span style="display: none">\n</span></span>'
 
+// Chromium uses a second <br> after the caret to keep a new line editable.
+// Lute needs the Markdown hard-break marker when it spins or serializes the
+// first <br>; a plain LF in a text node must remain a soft break.
+function preserveArticleHardBreaks(v: Vditor) {
+  const lute = v.vditor.lute
+  for (const method of ['SpinVditorDOM', 'VditorDOM2Md'] as const) {
+    const convert = lute[method].bind(lute)
+    lute[method] = (html: string) => {
+      if (props.profile !== 'article' || !html.includes('<br')) return convert(html)
+      const template = document.createElement('template')
+      template.innerHTML = html
+      let changed = false
+      let trailingCaret = false
+      for (const br of template.content.querySelectorAll('p[data-block] > br')) {
+        if (br.parentNode?.parentNode !== template.content || !br.previousSibling || !br.nextSibling) continue
+        const next = br.nextSibling
+        if (next.nodeName === 'WBR' && next.nextSibling?.nodeName === 'BR' && !next.nextSibling.nextSibling) {
+          trailingCaret = true
+        }
+        if (!br.previousSibling.textContent?.endsWith('  ')) {
+          br.before('  ')
+          changed = true
+        }
+      }
+      const result = convert(changed ? template.innerHTML : html)
+      return method === 'SpinVditorDOM' && trailingCaret
+        ? result.replace('<br /><wbr></p>', '<br /><wbr><br /></p>')
+        : result
+    }
+  }
+}
+
 function preserveBlankParagraphs(v: Vditor) {
   const lute = v.vditor.lute as unknown as Record<LuteRenderMethod, (markdown: string) => string>
   const wrap = (method: LuteRenderMethod, max: number, marked: (marker: string) => string, empty: string) => {
@@ -2066,6 +2098,7 @@ onMounted(async () => {
         ;(nextEditor?.vditor.lute as { SetEmoji?: (enabled: boolean) => void } | undefined)?.SetEmoji?.(false)
         // 初值同样已按合并空行渲染过：含连续空行时与 getValue 不同，下面会按保留空段重渲染
         preserveBlankParagraphs(nextEditor!)
+        preserveArticleHardBreaks(nextEditor!)
         if (props.modelValue && (props.modelValue !== nextEditor?.getValue() || /:[^\s:]+:/.test(props.modelValue))) {
           nextEditor?.setValue(props.modelValue, true)
         }
