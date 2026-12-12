@@ -691,3 +691,47 @@ func TestProcessTaskCleanupRetryThenFail(t *testing.T) {
 		t.Fatal("failed task LastError empty, want error logged")
 	}
 }
+
+func TestInboxHandlerOwnsCheckpointAndTaskOutcome(t *testing.T) {
+	setupWorkerTestDB(t)
+	db := dbconnect.Connect()
+	task := &taskQueue.Entity{Type: taskQueue.InboxDispatchPrefix + "once", TaskJson: "{}"}
+	if err := taskQueue.CreateTx(db, task); err != nil {
+		t.Fatal(err)
+	}
+	// Yield rather than finish after a bounded burst. A generic success write
+	// must not turn pending into success or advance the retry counter.
+	handled := false
+	ok := processTask(t.Context(), taskQueue.InboxDispatchPrefix, task, func(ctx context.Context, lease *taskQueue.Entity) error {
+		handled = true
+		if lease.LeaseToken == "" {
+			t.Fatal("handler missing lease")
+		}
+		changed, err := taskQueue.TransitionOwnedTx(db, lease.Id, lease.LeaseToken, taskQueue.StatusPending, nil, "")
+		if err != nil || !changed {
+			t.Fatal(changed, err)
+		}
+		return nil
+	})
+	row, err := taskQueue.GetByID(task.Id)
+	if !ok || !handled || err != nil || row.Status != taskQueue.StatusPending || row.RetryCount != 0 {
+		t.Fatal(ok, handled, err, row.Status)
+	}
+	// Infrastructure loss while recording a retry leaves a running lease for
+	// ordinary stale recovery, never an independent task-only terminal write.
+	processTask(t.Context(), taskQueue.InboxDispatchPrefix, &row, func(context.Context, *taskQueue.Entity) error { return errors.New("checkpoint unavailable") })
+	row, err = taskQueue.GetByID(task.Id)
+	if err != nil || row.Status != taskQueue.StatusRunning || row.RetryCount != 0 {
+		t.Fatal(err, row.Status)
+	}
+	if err := db.Model(&row).Update("processed_at", time.Now().Add(-2*taskQueue.LeaseDuration)).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := taskQueue.RecoverStaleRunning(taskQueue.InboxDispatchPrefix, taskQueue.LeaseDuration); err != nil {
+		t.Fatal(err)
+	}
+	row, err = taskQueue.GetByID(task.Id)
+	if err != nil || row.Status != taskQueue.StatusPending {
+		t.Fatal(err, row.Status)
+	}
+}

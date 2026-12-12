@@ -734,7 +734,7 @@ OpenAPI、TypeScript 和 Dart 镜像同步维护，路由覆盖包含此操作�
 ## 站内信领域模型（inboxmail）
 
 `Partial`：已具备数据模型、迁移、消息发布与修订服务、管理员内容预览接口和 Web/App 正文组件。
-投递 Worker、管理端编辑和用户收件界面尚未接入。
+单次任务支持异步分批投递。管理端编辑和用户收件界面尚未接入。
 
 `app/service/inboxmailservice` 的 `PublishMessage` 在同一事务中创建消息、写入草稿并冻结首版。
 `PublishRevision` 要求消息已有发布版本，每次修订写入新版本。调用方负责鉴权。
@@ -798,7 +798,24 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
   `cancel` 停止后续工作，已收信件仍然可见。`retract` 以 Campaign 的 `retracted_at` 一次性屏蔽历史信件，
   不重写投递或领取记录，不追回已发奖励。
 
-`Partial`：本阶段只生成调度入口。消费任务、事件触发、用户收件与奖励处理分别在后续工作包接入。
+### 单次任务的批量投递
+
+`Current`：服务启动迁移完成后通过 `backgroundservice.RunManagedWorker` 处理
+`inboxmail.dispatch.`。同一 Run 默认每批按升序主键读取 500 个候选人，最多连续处理四批后让出队列，
+单次数据库写入最多 100 行。事务之外不占用连接。插入以 `dedupe_key` 为冲突目标，不覆盖旧信件的已读、
+弹窗或领取状态。人数上限包括重放命中的既有投递。已过 `endsAt` 或已过期的活动停止新增投递。
+
+锁顺序为 Campaign、Run、队列，使用队列领取令牌作为写入凭证。首个提交的批次固定评估时间；
+`processed_count` 为已扫描候选人数，`delivered_count` 为本次新建，`skipped_count` 为已存在。
+投递、游标、计数和终态在同一事务提交。暂停、取消和撤回在批次之间使旧令牌失效，恢复从最近一次已提交的
+游标继续。领取后进程中断由现有心跳和超时回收机制处理。
+
+数据库错误回滚整批并按 5、10、20 秒间隔重试，第四次失败后终止。无效任务或配置直接终止。
+`failed_count` 只计终止批次中已选出的失败人数，无法确定人数时保留零，`last_error` 只记录分类。
+若连失败状态都不能写入，保留当前租约供超时回收，避免队列和活动被分别判定为不同终态。
+可在独立 PostgreSQL 测试库设置 `YOURTJ_TEST_PG_URL` 和 `YOURTJ_INBOX_STRESS=1`，
+执行 `go test ./app/service/inboxmailservice -run TestPostgreSQLDispatchPoolHeadroom -count=1 -v` 验证
+十万收件人和双连接池下的并发读取。
 
 ### 持久化不变量
 

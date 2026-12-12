@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	DispatchTaskType = "inboxmail.dispatch.once"
+	DispatchTaskType = taskQueue.InboxDispatchPrefix + "once"
 	ActionPublish    = "publish"
 	ActionPause      = "pause"
 	ActionResume     = "resume"
