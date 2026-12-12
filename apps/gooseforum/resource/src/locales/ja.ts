@@ -1,6 +1,11 @@
 import adminRaw from './admin-raw.ja.generated'
 
 export default {
+  inboxMail: {
+    badge: "バッジ",
+    rewards: "添付された報酬",
+    unsupported: "このバージョンではこの部分を表示できません。",
+  },
   agentProfile: {
     title: 'ボットのプロフィールを編集',
     help: '自分のアカウントでボットの公開プロフィールを管理します。アバターのアップロードはすぐに反映され、その他の変更は保存時に反映されます。',

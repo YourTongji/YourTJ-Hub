@@ -1,6 +1,11 @@
 import adminRaw from './admin-raw.de.generated'
 
 export default {
+  inboxMail: {
+    badge: "Abzeichen",
+    rewards: "Beigefügte Belohnungen",
+    unsupported: "Dieser Teil der Nachricht kann in dieser Version nicht angezeigt werden.",
+  },
   agentProfile: {
     title: 'Bot-Profil bearbeiten',
     help: 'Verwalte das öffentliche Bot-Profil mit deinem eigenen Konto. Avatar-Uploads gelten sofort; andere Änderungen nach dem Speichern.',

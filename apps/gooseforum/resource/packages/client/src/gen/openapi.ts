@@ -44,6 +44,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/inbox-mail/message-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate and render an official letter without saving or sending it
+         * @description Requires Admin and a writable account. Cookie requests require CSRF protection. Accepts up to 2 MiB of JSON. The same checks apply at publication. Reward references do not authorize grants. No audience is evaluated.
+         */
+        post: operations["previewInboxMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/decorations": {
         parameters: {
             query?: never;
@@ -15663,6 +15683,57 @@ export interface components {
             publicUid: string;
             reason: string;
         };
+        InboxReference: string;
+        InboxBlock: {
+            /** @constant */
+            type: "badge_card";
+            payload: {
+                badgeCode: components["schemas"]["InboxReference"];
+            };
+        } | {
+            /** @constant */
+            type: "reward_bundle";
+            payload: {
+                attachmentKeys: components["schemas"]["InboxReference"][];
+            };
+        } | {
+            /** @constant */
+            type: "action_card";
+            payload: {
+                label: string;
+                /** @description Site path only. Server also checks decoded slashes and rejects backslashes and controls. */
+                url: string;
+            };
+        };
+        InboxMessageInput: {
+            /**
+             * @description Zero selects the default version.
+             * @default 1
+             * @enum {integer}
+             */
+            schemaVersion: 0 | 1;
+            title: string;
+            summary?: string;
+            bodyMarkdown?: string;
+            blocks?: components["schemas"]["InboxBlock"][];
+        };
+        InboxMessageView: {
+            schemaVersion: number;
+            title: string;
+            summary: string;
+            bodyMarkdown: string;
+            renderedHTML: string;
+            /** @description Ordered after the body. Unsupported blocks have no executable payload. */
+            blocks: (components["schemas"]["InboxBlock"] | {
+                /** @constant */
+                type: "unsupported";
+            })[];
+        };
+        InboxMessageResponse: {
+            /** @constant */
+            code: 0;
+            result: components["schemas"]["InboxMessageView"];
+        };
         AgentEventData: {
             /** Format: uint64 */
             topicId: number;
@@ -17340,6 +17411,57 @@ export interface operations {
                 };
             };
             /** @description Frozen/pending account, or missing administration permission. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    previewInboxMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxMessageInput"];
+            };
+        };
+        responses: {
+            /** @description Rendered preview for Web and App. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxMessageResponse"];
+                };
+            };
+            /** @description Invalid JSON, oversized body, invalid block or unsupported schema. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing or invalid session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing permission, account not writable or CSRF failure. */
             403: {
                 headers: {
                     [name: string]: unknown;

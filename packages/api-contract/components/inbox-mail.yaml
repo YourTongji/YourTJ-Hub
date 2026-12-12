@@ -1,0 +1,97 @@
+InboxReference:
+  type: string
+  pattern: '^[A-Za-z0-9_.:-]{1,64}$'
+
+InboxBlock:
+  oneOf:
+    - type: object
+      required: [type, payload]
+      additionalProperties: false
+      properties:
+        type: { type: string, const: badge_card }
+        payload:
+          type: object
+          required: [badgeCode]
+          additionalProperties: false
+          properties:
+            badgeCode:
+              $ref: '#/InboxReference'
+    - type: object
+      required: [type, payload]
+      additionalProperties: false
+      properties:
+        type: { type: string, const: reward_bundle }
+        payload:
+          type: object
+          required: [attachmentKeys]
+          additionalProperties: false
+          properties:
+            attachmentKeys:
+              type: array
+              minItems: 1
+              maxItems: 64
+              uniqueItems: true
+              items:
+                $ref: '#/InboxReference'
+    - type: object
+      required: [type, payload]
+      additionalProperties: false
+      properties:
+        type: { type: string, const: action_card }
+        payload:
+          type: object
+          required: [label, url]
+          additionalProperties: false
+          properties:
+            label: { type: string, minLength: 1, maxLength: 128 }
+            url:
+              type: string
+              pattern: '^/(?!/)'
+              maxLength: 2048
+              description: Site path only. Server also checks decoded slashes and rejects backslashes and controls.
+
+InboxMessageInput:
+  type: object
+  additionalProperties: false
+  required: [title]
+  properties:
+    schemaVersion: { type: integer, enum: [0, 1], default: 1, description: Zero selects the default version. }
+    title: { type: string, minLength: 1, maxLength: 255 }
+    summary: { type: string, maxLength: 500 }
+    bodyMarkdown: { type: string }
+    blocks:
+      type: array
+      maxItems: 64
+      items:
+        $ref: '#/InboxBlock'
+
+InboxMessageView:
+  type: object
+  required: [schemaVersion, title, summary, bodyMarkdown, renderedHTML, blocks]
+  additionalProperties: false
+  properties:
+    schemaVersion: { type: integer, minimum: 1 }
+    title: { type: string }
+    summary: { type: string }
+    bodyMarkdown: { type: string }
+    renderedHTML: { type: string }
+    blocks:
+      type: array
+      description: Ordered after the body. Unsupported blocks have no executable payload.
+      items:
+        anyOf:
+          - $ref: '#/InboxBlock'
+          - type: object
+            required: [type]
+            additionalProperties: false
+            properties:
+              type: { type: string, const: unsupported }
+
+InboxMessageResponse:
+  type: object
+  required: [code, result]
+  additionalProperties: false
+  properties:
+    code: { type: integer, const: 0 }
+    result:
+      $ref: '#/InboxMessageView'

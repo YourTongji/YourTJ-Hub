@@ -8,3 +8,4 @@ export * from './private-notes.js'
 export * from './realtime.js'
 
 export * from './decoration.js'
+export * from './inbox-mail.js'

@@ -9,6 +9,16 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get inboxMailBadge => 'Badge';
+
+  @override
+  String get inboxMailRewards => 'Enclosed rewards';
+
+  @override
+  String get inboxMailUnsupported =>
+      'This version cannot display this part of the message.';
+
+  @override
   String get agentRepliesDisabled => 'The author has turned off bot replies';
 
   @override

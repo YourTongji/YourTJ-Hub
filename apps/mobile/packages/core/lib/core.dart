@@ -99,3 +99,4 @@ export 'src/gen/feed.dart';
 export 'src/gen/decoration.dart';
 
 export 'src/gen/activation_status.dart';
+export 'src/gen/inbox_mail.dart';

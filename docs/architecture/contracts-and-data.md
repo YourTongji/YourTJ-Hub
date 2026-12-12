@@ -733,8 +733,26 @@ OpenAPI、TypeScript 和 Dart 镜像同步维护，路由覆盖包含此操作�
 
 ## 站内信领域模型（inboxmail）
 
-`Partial`: 数据模型与迁移已落地（issue #770），服务、Worker、Web/App 表面、管理端与 OpenAPI
-契约尚未交付，因此该域当前只被后端代码引用，对用户和管理员均不可见。
+`Partial`：已具备数据模型、迁移、消息发布与修订服务、管理员内容预览接口和 Web/App 正文组件。
+投递 Worker、管理端编辑和用户收件界面尚未接入。
+
+`app/service/inboxmailservice` 的 `PublishMessage` 在同一事务中创建消息、写入草稿并冻结首版。
+`PublishRevision` 要求消息已有发布版本，每次修订写入新版本。调用方负责鉴权。
+`ReadVersion` 只按指定版本 ID 读取已发布内容。调用方须先验证投递归属。管理员可通过
+`POST /api/admin/inbox-mail/message-preview` 预览最多 2 MiB 的请求，不写草稿、不投递、不发奖。
+预览和历史读取均保留 Markdown 源文，并通过帖子的 Goldmark 渲染链生成 `renderedHTML`。
+Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-message-preview.json)，按顺序在正文后
+渲染最多 64 个卡片。未知块或不兼容的版本降级为本地化提示，不转发未知载荷。内容 schema 1 接受以下结构化块。
+
+| 类型 | payload 字段 | 约束 |
+|---|---|---|
+| `badge_card` | `badgeCode` | 徽章代码 |
+| `reward_bundle` | `attachmentKeys` | 1 至 64 个不重复的附件键，引用本身不授予奖励 |
+| `action_card` | `label`、`url` | 纯文本标签和以单个斜杠开头的站内路径 |
+
+徽章代码和附件键限 1 至 64 个 ASCII 字母、数字、下划线、点、冒号或连字符。
+未知块、额外字段和重复字段均拒绝发布。重复字段在不同解析器中可能产生不同结果，
+参见 [RFC 8259 第 4 节](https://www.rfc-editor.org/rfc/rfc8259#section-4)。
 
 主模型固定为 `Message → Message Version → Campaign → Campaign Run → Delivery → Claim`，共七张表：
 `inbox_message`、`inbox_message_version`、`inbox_campaign`、`inbox_campaign_attachment`、

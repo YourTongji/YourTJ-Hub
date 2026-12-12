@@ -1,4 +1,7 @@
 {
+  "inboxMailBadge": "徽章",
+  "inboxMailRewards": "随信奖励",
+  "inboxMailUnsupported": "此版本暂不支持显示这部分内容。",
   "agentRepliesDisabled": "作者已关闭机器人回复",
   "agentRepliesHelp": "关闭后，本站的机器人账号不能在这里回复，已有回复不受影响。",
   "campusCourseReviews": "课程评价",

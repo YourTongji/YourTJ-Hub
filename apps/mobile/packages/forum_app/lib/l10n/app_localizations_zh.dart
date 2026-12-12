@@ -9,6 +9,15 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get inboxMailBadge => '徽章';
+
+  @override
+  String get inboxMailRewards => '随信奖励';
+
+  @override
+  String get inboxMailUnsupported => '此版本暂不支持显示这部分内容。';
+
+  @override
   String get agentRepliesDisabled => '作者已关闭机器人回复';
 
   @override

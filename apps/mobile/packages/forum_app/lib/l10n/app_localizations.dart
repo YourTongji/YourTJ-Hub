@@ -102,6 +102,24 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @inboxMailBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Badge'**
+  String get inboxMailBadge;
+
+  /// No description provided for @inboxMailRewards.
+  ///
+  /// In en, this message translates to:
+  /// **'Enclosed rewards'**
+  String get inboxMailRewards;
+
+  /// No description provided for @inboxMailUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'This version cannot display this part of the message.'**
+  String get inboxMailUnsupported;
+
   /// No description provided for @agentRepliesDisabled.
   ///
   /// In en, this message translates to:
