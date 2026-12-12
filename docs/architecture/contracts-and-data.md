@@ -859,7 +859,7 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
   排查收件人与领取率统计。Worker 重试与事件重放不会重复发信；漏传 key 的零值 `''`
   在第一次写入就被 CHECK 拒绝，而不是到第二次才表现为「重复」并被幂等语义吞掉。
 - **领取双重幂等**：`inbox_claim` 同时受 `UNIQUE (delivery_id, attachment_id)` 与
-  `UNIQUE source_key`（`inbox:<delivery_id>:<attachment_id>`，`ClaimSourceKey`）保护，
+  `UNIQUE source_key`（`inbox:<delivery_id>:attachment:<attachment_id>`，`ClaimSourceKey`）保护，
   `source_key` 同样 NOT NULL + 非空 CHECK（`chk_inbox_claim_source_key`）。key 含
   `attachment_id`，因此同一投递的两个附件即使解析出同一个 handler key（附件唯一性只在
   `(campaign_id, attachment_key)` 粒度上成立）也能各自领取一行。用户已拥有该奖励时记为
@@ -897,6 +897,20 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
 三者均不含归档信件，使用同一时刻的最新数据库事实，跳过通知与私信的 TTL 缓存；
 查询失败时一起省略。`claimable` 按附件截止时间及领取终态过滤，客户端无需推测是否能领取。
 列表和详情均返回 `claimState`、`claimable`，有限期时另含 `expiresAt`。
+
+### 奖励附件与展示快照
+
+`Current`：`RewardHandler` 负责校验配置、冻结展示、估计发放上限、事务内授予与查询结果。
+只注册 `badge`；`points` 与 `inventory` 是预留名称。未知种类返回 400 与
+`params.reason=unsupportedReward`，不合法的奖励返回 `invalidReward`。
+发布事务重新读取手动授予名单对应的实时定义（含系统默认及数据库覆盖），拒绝无效、停用或自动授予的徽章，
+将真实名称、描述及图标写入附件快照。草稿配置哈希用于发布确认，展示快照不再随徽章定义变化。
+
+信件详情的 `attachments` 只包含冻结后的用户展示字段、数量、有效截止时间和领取状态，
+不返回 handler 配置、内部错误或领取凭据。徽章数量固定为 1。
+授予在同一数据库事务内复用 `user_badges` 唯一约束及手动授予语义。
+`metadata.sourceKey` 标记来源，来自其他渠道的有效持有记录按 `already_owned` 成功处理，
+同一来源的重试不会重复授予或恢复管理员后来撤销的徽章。
 
 ## Persistent anonymous personas
 

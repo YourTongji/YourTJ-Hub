@@ -160,6 +160,10 @@ createInboxCampaign:
             examples:
               invalid:
                 externalValue: ../fixtures/invalid-params.json
+              unsupportedReward:
+                externalValue: ../fixtures/inbox-unsupported-reward.json
+              invalidReward:
+                externalValue: ../fixtures/inbox-invalid-reward.json
               parse:
                 externalValue: ../fixtures/parse-failed.json
       '401':
@@ -234,6 +238,10 @@ updateInboxCampaign:
             examples:
               invalid:
                 externalValue: ../fixtures/invalid-params.json
+              unsupportedReward:
+                externalValue: ../fixtures/inbox-unsupported-reward.json
+              invalidReward:
+                externalValue: ../fixtures/inbox-invalid-reward.json
               parse:
                 externalValue: ../fixtures/parse-failed.json
       '401':
@@ -317,6 +325,10 @@ publishInboxCampaign:
             examples:
               invalid:
                 externalValue: ../fixtures/invalid-params.json
+              unsupportedReward:
+                externalValue: ../fixtures/inbox-unsupported-reward.json
+              invalidReward:
+                externalValue: ../fixtures/inbox-invalid-reward.json
               parse:
                 externalValue: ../fixtures/parse-failed.json
       '401':
@@ -784,6 +796,8 @@ getInboxMail:
             examples:
               success:
                 externalValue: ../fixtures/inbox-mail-content.json
+              withRewards:
+                externalValue: ../fixtures/inbox-mail-rewards.json
       '400':
         description: Malformed or invalid parameters.
         content:

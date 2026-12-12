@@ -35,6 +35,13 @@ func TestInboxCampaignAdminContract(t *testing.T) {
 	assertFixtureEnvelope(t, call("create", `{"sender":"other"}`, 400), contractFixture(t, "parse-failed.json"))
 	assertFixtureEnvelope(t, call("create", `{"spec":{"name":"test"}}`, 400), contractFixture(t, "invalid-params.json"))
 	assertFixtureEnvelope(t, call("pause", `{"id":999999999999,"revision":1,"confirmHash":"`+strings.Repeat("a", 64)+`"}`, 404), contractFixture(t, "inbox-not-found.json"))
+	for _, tc := range []struct{ handler, payload, fixture string }{
+		{"points", `{}`, "unsupported-reward"},
+		{"badge", `{"badgeCode":"#"}`, "invalid-reward"},
+	} {
+		att := fmt.Sprintf(`,"attachments":[{"key":"gift","name":"draft","handler":%q,"payload":%s}]}`, tc.handler, tc.payload)
+		assertFixtureEnvelope(t, call("create", `{"requestId":"reward","spec":`+strings.TrimSuffix(spec, "}")+att+`}`, 400), contractFixture(t, "inbox-"+tc.fixture+".json"))
+	}
 	var current inboxmailservice.CampaignReceipt
 	success := func(action, body, expected string) {
 		t.Helper()

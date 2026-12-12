@@ -34,12 +34,12 @@ func TriggerDedupeKey(campaignID uint64, event, eventID string, userID uint64) s
 	return fmt.Sprintf("trigger:%d:%s:%s:user:%d", campaignID, event, eventID, userID)
 }
 
-// ClaimSourceKey 返回附件领取的幂等键：inbox:<delivery_id>:<attachment_id>。
+// ClaimSourceKey 返回附件领取的幂等键：inbox:<delivery_id>:attachment:<attachment_id>。
 //
 // 领取事实的粒度就是 (delivery, attachment)（#777 统一规则），因此 key 必须含
 // attachment_id：附件唯一性只在 (campaign_id, attachment_key) 粒度上成立，同一
 // delivery 的两个附件即使解析出同一个 handler key（同 badge code 两行）也必须能
 // 各自领取，不能因为 key 更粗而互相顶掉。
 func ClaimSourceKey(deliveryID, attachmentID uint64) string {
-	return fmt.Sprintf("inbox:%d:%d", deliveryID, attachmentID)
+	return fmt.Sprintf("inbox:%d:attachment:%d", deliveryID, attachmentID)
 }

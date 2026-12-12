@@ -44,7 +44,7 @@ func IsRetryableClaimStatus(status string) bool {
 
 // ClaimEntity 是一次附件领取事实，受双重幂等保护：
 //   - UNIQUE (delivery_id, attachment_id)：同一次投递的同一附件只能有一行；
-//   - UNIQUE source_key：与前者同粒度（key = inbox:<delivery>:<attachment>，见
+//   - UNIQUE source_key：与前者同粒度（key = inbox:<delivery>:attachment:<attachment>，见
 //     ClaimSourceKey），跨重试/跨端并发可直接 upsert；source_key 非空由
 //     chk_inbox_claim_source_key 兜底（空串不是合法的领取事实）。
 //

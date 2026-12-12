@@ -13,6 +13,18 @@ Map<String, dynamic> mailFixture(String name) =>
         as Map<String, dynamic>;
 
 void main() {
+  test('mail rewards use frozen display and a server deadline', () {
+    final view = InboxMailContent.fromJson(mailFixture('inbox-mail-rewards'));
+    final item = view.attachments.single;
+    expect(item.key, 'welcome');
+    expect(item.name, '欢迎徽章');
+    expect(item.quantity, 1);
+    expect(item.kind, 'badge');
+    expect(item.deadline, DateTime.utc(2099, 1, 2, 3, 4, 5));
+    expect(item.status, 'unclaimed');
+    final legacy = mailFixture('inbox-mail-content')..remove('attachments');
+    expect(InboxMailContent.fromJson(legacy).attachments, isEmpty);
+  });
   test('mail detail and page share the same delivery identity', () {
     final page = InboxMailPage.fromJson(mailFixture('inbox-mail-page'));
     final detail = InboxMailContent.fromJson(mailFixture('inbox-mail-content'));

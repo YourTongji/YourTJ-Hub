@@ -133,13 +133,42 @@ final class InboxMailPage {
   final int nextCursor;
 }
 
+final class InboxAttachmentView {
+  InboxAttachmentView.fromJson(Map<String, dynamic> json)
+    : id = json['id'] as int,
+      key = json['key'] as String,
+      kind = json['kind'] as String,
+      iconUrl = json['iconUrl'] as String,
+      name = json['name'] as String,
+      description = json['description'] as String,
+      quantity = json['quantity'] as int,
+      status = json['status'] as String,
+      deadline = json['deadline'] == null
+          ? null
+          : DateTime.parse(json['deadline'] as String);
+  final int id;
+  final String key;
+  final String kind;
+  final String iconUrl;
+  final String name;
+  final String description;
+  final int quantity;
+  final String status;
+  final DateTime? deadline;
+}
+
 final class InboxMailContent {
   InboxMailContent.fromJson(Map<String, dynamic> json)
-    : item = InboxMailItem.fromJson(json['item'] as Map<String, dynamic>),
+    : attachments = [
+        for (final row in json['attachments'] as List? ?? const [])
+          InboxAttachmentView.fromJson(row as Map<String, dynamic>),
+      ],
+      item = InboxMailItem.fromJson(json['item'] as Map<String, dynamic>),
       message = InboxMessageView.fromJson(
         json['message'] as Map<String, dynamic>,
       );
 
+  final List<InboxAttachmentView> attachments;
   final InboxMailItem item;
   final InboxMessageView message;
 }

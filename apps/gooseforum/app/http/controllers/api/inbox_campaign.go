@@ -50,6 +50,10 @@ func campaignResponse(result any, err error) component.Response {
 	switch {
 	case err == nil:
 		return component.SuccessResponse(result)
+	case errors.Is(err, inboxmailservice.ErrUnsupportedReward):
+		return component.BuildResponse(http.StatusBadRequest, component.FailDataCode(component.MessageRequestInvalidParams, component.MessageParams{"reason": "unsupportedReward"}))
+	case errors.Is(err, inboxmailservice.ErrInvalidReward):
+		return component.BuildResponse(http.StatusBadRequest, component.FailDataCode(component.MessageRequestInvalidParams, component.MessageParams{"reason": "invalidReward"}))
 	case errors.Is(err, inboxmailservice.ErrInvalidCampaign), errors.Is(err, inboxmailservice.ErrInvalidAudience), errors.Is(err, inboxmailservice.ErrInvalidContent):
 		return component.BuildResponse(http.StatusBadRequest, component.FailDataCode(component.MessageRequestInvalidParams, nil))
 	case errors.Is(err, inboxmailservice.ErrCampaignNotFound):

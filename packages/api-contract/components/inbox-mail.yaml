@@ -220,7 +220,10 @@ InboxAttachmentInput:
   properties:
     key:
       $ref: '#/InboxReference'
-    handler: { type: string, const: badge }
+    handler:
+        type: string
+        const: badge
+        description: Only enabled manual badges can be published. The server freezes the display at publication. Unsupported kinds return 400 with params.reason unsupportedReward.
     name: { type: string, minLength: 1, maxLength: 128 }
     description: { type: string, maxLength: 500 }
     payload:
@@ -412,11 +415,35 @@ InboxMailPage:
       minimum: 0
       description: Exclusive upper bound for the next page. Zero means end.
 
-InboxMailContent:
+InboxAttachmentView:
   type: object
-  required: [item, message]
+  required: [id, key, kind, iconUrl, name, description, quantity, status]
   additionalProperties: false
   properties:
+    id: { type: integer, format: int64, minimum: 1 }
+    key:
+      $ref: '#/InboxReference'
+    kind: { type: string, const: badge }
+    iconUrl: { type: string }
+    name: { type: string }
+    description: { type: string }
+    quantity: { type: integer, const: 1 }
+    status: { type: string, enum: [unclaimed, pending, granted, already_owned, failed, expired] }
+    deadline:
+      type: string
+      format: date-time
+      description: Exclusive effective deadline. No deadline if omitted.
+
+InboxMailContent:
+  type: object
+  required: [item, message, attachments]
+  additionalProperties: false
+  properties:
+    attachments:
+      type: array
+      maxItems: 64
+      items:
+        $ref: '#/InboxAttachmentView'
     item:
       $ref: '#/InboxMailItem'
     message:

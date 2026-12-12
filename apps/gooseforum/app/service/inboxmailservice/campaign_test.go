@@ -10,6 +10,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/badges"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/taskQueue"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
@@ -18,7 +19,7 @@ import (
 func migrateCampaigns(t testing.TB, db *gorm.DB) {
 	t.Helper()
 	migrateAudience(t, db)
-	if err := db.AutoMigrate(append(inboxmail.AllModels(), &taskQueue.Entity{})...); err != nil {
+	if err := db.AutoMigrate(append(inboxmail.AllModels(), &taskQueue.Entity{}, &badges.Entity{})...); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -85,6 +86,7 @@ func testCampaignLifecycle(t *testing.T, db *gorm.DB) {
 	s.Presentation = inboxmail.PresentationSpec{PopupEnabled: true, PopupDelaySeconds: 60}
 	s.Message.Blocks = []inboxmail.Block{block("reward_bundle", `{"attachmentKeys":["reward"]}`)}
 	s.Attachments = []AttachmentInput{{Key: "reward", Name: "Gift", Handler: "badge", Payload: json.RawMessage(`{"badgeCode":"welcome"}`), ExpiresAt: &expiry}}
+	seedBadge(t, db, "welcome")
 	draft := createCampaign(t, db, "initial", s, now)
 	if draft != createCampaign(t, db, "initial", s, now) || draft.Status != "draft" || draft.Revision != 1 {
 		t.Fatal("unstable create", draft)
