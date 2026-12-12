@@ -778,6 +778,28 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
 批量查询按主键推进，每次最多 1000 人，统计和积分按需连接，徽章走用户和代码的复合索引。
 评估时间不冻结账号状态，后续批次会读到新的状态；预览不是收件承诺。
 
+### Campaign 发布与控制
+
+`Current`：`POST /api/admin/inbox-mail/campaigns/{create,update,publish,pause,resume,cancel,retract}`
+需要可写的管理员账号；Cookie 会话还需 CSRF 校验。创建与完整替换最多 2 MiB，状态命令最多 4 KiB。
+创建请求的 `requestId` 在同一操作者范围内幂等，相同键换配置返回 409。仅 `draft` 可编辑。替换需要
+`id` 和 `revision`，状态命令还需显式回传当前配置的 `confirmHash`，版本或摘要不符时刷新后再操作。
+
+发布事务将正文版本、受众、展示策略、定时与截止时间、优先级、分类、去重策略、限额及有序附件
+绑定到同一配置。摘要按规范化 JSON 取 SHA-256。普通投递按 Campaign、版本号和收件人去重。
+发布只估算人数，写入一个挂起的 Run 和一个 `inboxmail.dispatch.once` 出站任务，不在请求中展开投递。
+重复发布返回已有状态。草稿重复提交、并发发布、队列插入失败回滚在 SQLite 或 PostgreSQL 上有回归测试。
+
+- `immediate` 不传定时值，`scheduled` 必须传将来的 `scheduledAt`。`startsAt` 是额外的最早时间。
+  时间按 RFC 3339 输入。队列截止时间与领取查询使用同一时区，SQLite 的受众时间比较统一换算为绝对时刻。
+- `scheduled` 在到期前不领取，`running` 表示活动中，终态为 `completed`、`cancelled` 或 `failed`。
+  `endsAt` 限制新增投递，`expiresAt` 限制收件人可见性，`maxRecipients=0` 表示不限人数。
+- `pause` 在批次边界使租约失效并挂起 Run，`resume` 复用原任务、原进度并保留未来的定时。
+  `cancel` 停止后续工作，已收信件仍然可见。`retract` 以 Campaign 的 `retracted_at` 一次性屏蔽历史信件，
+  不重写投递或领取记录，不追回已发奖励。
+
+`Partial`：本阶段只生成调度入口。消费任务、事件触发、用户收件与奖励处理分别在后续工作包接入。
+
 ### 持久化不变量
 
 主模型固定为 `Message → Message Version → Campaign → Campaign Run → Delivery → Claim`，共七张表：

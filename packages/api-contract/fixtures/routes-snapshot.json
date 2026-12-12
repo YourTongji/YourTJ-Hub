@@ -933,6 +933,34 @@
   },
   {
     "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/cancel"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/create"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/pause"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/publish"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/resume"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/retract"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/update"
+  },
+  {
+    "method": "POST",
     "path": "/api/admin/inbox-mail/message-preview"
   },
   {

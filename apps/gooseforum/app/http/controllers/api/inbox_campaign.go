@@ -1,0 +1,62 @@
+package api
+
+import (
+	"errors"
+	"net/http"
+	"time"
+
+	"gorm.io/gorm"
+
+	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/component"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/inboxmailservice"
+)
+
+type InboxCampaignCreate struct {
+	RequestID string                        `json:"requestId"`
+	Spec      inboxmailservice.CampaignSpec `json:"spec"`
+}
+
+type InboxCampaignUpdate struct {
+	ID       uint64                        `json:"id"`
+	Revision uint64                        `json:"revision"`
+	Spec     inboxmailservice.CampaignSpec `json:"spec"`
+}
+
+func inboxDB[T any](req component.BetterRequest[T]) *gorm.DB {
+	return db.Connect().WithContext(req.GinContext.Request.Context())
+}
+
+func CreateInboxCampaign(req component.BetterRequest[InboxCampaignCreate]) component.Response {
+	result, err := inboxmailservice.CreateCampaign(inboxDB(req), req.UserId, req.Params.RequestID, req.Params.Spec, time.Now().UTC())
+	return campaignResponse(result, err)
+}
+
+func UpdateInboxCampaign(req component.BetterRequest[InboxCampaignUpdate]) component.Response {
+	p := req.Params
+	result, err := inboxmailservice.UpdateCampaign(inboxDB(req), req.UserId, p.ID, p.Revision, p.Spec, time.Now().UTC())
+	return campaignResponse(result, err)
+}
+
+// Bind actions in the router. JSON never chooses a method or actor.
+func InboxCampaignAction(action string) func(component.BetterRequest[inboxmailservice.CampaignAction]) component.Response {
+	return func(req component.BetterRequest[inboxmailservice.CampaignAction]) component.Response {
+		result, err := inboxmailservice.ActOnCampaign(inboxDB(req), req.UserId, action, req.Params, time.Now().UTC())
+		return campaignResponse(result, err)
+	}
+}
+
+func campaignResponse(result any, err error) component.Response {
+	switch {
+	case err == nil:
+		return component.SuccessResponse(result)
+	case errors.Is(err, inboxmailservice.ErrInvalidCampaign), errors.Is(err, inboxmailservice.ErrInvalidAudience), errors.Is(err, inboxmailservice.ErrInvalidContent):
+		return component.BuildResponse(http.StatusBadRequest, component.FailDataCode(component.MessageRequestInvalidParams, nil))
+	case errors.Is(err, inboxmailservice.ErrCampaignNotFound):
+		return component.BuildResponse(http.StatusNotFound, component.FailDataCode(component.MessagePageNotFound, nil))
+	case errors.Is(err, inboxmailservice.ErrCampaignConflict):
+		return component.BuildResponse(http.StatusConflict, component.FailDataCode(component.MessageOperationFailed, nil))
+	default:
+		return component.BuildResponse(http.StatusInternalServerError, component.FailDataCode(component.MessageOperationFailed, nil))
+	}
+}

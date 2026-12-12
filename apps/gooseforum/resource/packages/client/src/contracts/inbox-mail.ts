@@ -46,3 +46,11 @@ export function readInboxBlock(value: unknown): InboxBlock {
 export type InboxAudienceSpec = components['schemas']['InboxAudienceSpec']
 export type InboxAudienceNode = components['schemas']['InboxAudienceNode']
 export type InboxAudiencePreview = components['schemas']['InboxAudiencePreview']
+
+export type InboxAttachmentInput = components['schemas']['InboxAttachmentInput']
+export type InboxPresentation = components['schemas']['InboxPresentation']
+export type InboxCampaignSpec = components['schemas']['InboxCampaignSpec']
+export type InboxCampaignCreate = components['schemas']['InboxCampaignCreate']
+export type InboxCampaignUpdate = components['schemas']['InboxCampaignUpdate']
+export type InboxCampaignAction = components['schemas']['InboxCampaignAction']
+export type InboxCampaignReceipt = components['schemas']['InboxCampaignReceipt']
