@@ -563,9 +563,14 @@ void main() {
     router.pop();
     await tester.pumpAndSettle();
 
-    router.push('/wiki/guide/content');
+    await tester.tap(find.text('内容规范'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(GfButton, '搜索'));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(WikiPage.floatingActionBarKey),
+        matching: find.text('搜索'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(router.state.uri.toString(), '/search?scope=wiki');
   });
