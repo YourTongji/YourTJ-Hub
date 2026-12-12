@@ -42,3 +42,7 @@ export function readInboxBlock(value: unknown): InboxBlock {
   }
   return fallback
 }
+
+export type InboxAudienceSpec = components['schemas']['InboxAudienceSpec']
+export type InboxAudienceNode = components['schemas']['InboxAudienceNode']
+export type InboxAudiencePreview = components['schemas']['InboxAudiencePreview']

@@ -754,6 +754,32 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
 未知块、额外字段和重复字段均拒绝发布。重复字段在不同解析器中可能产生不同结果，
 参见 [RFC 8259 第 4 节](https://www.rfc-editor.org/rfc/rfc8259#section-4)。
 
+### 受众规则与预览
+
+`Current`：可写账号的管理员通过 `POST /api/admin/inbox-mail/audience-preview` 提交最多 32 KiB
+的受众规则。服务端以同一只读事务返回 `evaluationAt`、人数、至多 10 个升序用户 ID 和排除数。
+排除数只统计匹配条件的候选人，先去除软删除账号，再默认去除机器人。仅过滤模式允许显式
+`includeBots: true`。`kind: all` 表示全体未删除真人，不隐含激活或未冻结条件。
+
+```json
+{"kind":"filter","payload":{"where":{"all":[
+  {"field":"auth.has_password","op":"eq","value":false},
+  {"field":"last_active","op":"within_days","value":30}
+]}}}
+```
+
+字段、逻辑数据源、隐私级别和运算符见 [AudienceFields](../../apps/gooseforum/app/service/inboxmailservice/audience.go)。
+`auth.has_password` 仅判断真人账号是否设置了非空本地凭据，不校验凭据有效性，不投影凭据。
+角色采用角色 ID，徽章按授予、撤销时间判断；无统计或积分行时计数为零，未知活跃时间不命中时间条件。
+`all` / `any` 组合最多三层、24 个叶子、合计 100 个 `in` 值。时间支持 RFC 3339 或相对评估时间的
+1 至 3650 天闭区间。禁止任意字段、脚本和客户端选列。
+
+`CompileAudience` 同时提供 `Preview`、`Count`、`Batch`，共用注册时间上界和相对时间基准。
+批量查询按主键推进，每次最多 1000 人，统计和积分按需连接，徽章走用户和代码的复合索引。
+评估时间不冻结账号状态，后续批次会读到新的状态；预览不是收件承诺。
+
+### 持久化不变量
+
 主模型固定为 `Message → Message Version → Campaign → Campaign Run → Delivery → Claim`，共七张表：
 `inbox_message`、`inbox_message_version`、`inbox_campaign`、`inbox_campaign_attachment`、
 `inbox_campaign_run`、`inbox_delivery`、`inbox_claim`（`app/models/forum/inboxmail`，注册于
