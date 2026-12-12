@@ -291,6 +291,7 @@ func apiRoute(ginApp *gin.Engine) {
 		loginApi.Use(gzip.Gzip(gzip.DefaultCompression, gzip.WithExcludedExtensions(gzipExcludedExtensions)))
 	}
 	loginApi.Use(middleware.CSRFProtection, middleware.JWTAuthCheck)
+	registerInboxMailRoutes(loginApi)
 	loginApi.POST("set-user-info", middleware.CheckWritableAccount, UpButterReq(api.EditUserInfo))
 	loginApi.POST("user/passkeys/reauth", middleware.CheckWritableAccount, middleware.RateLimit(middleware.RateLimitPasswordChange), passkeyBodyLimit(8<<10), api.PasskeyReauthenticate)
 	loginApi.POST("user/passkeys/registration/begin", middleware.CheckWritableAccount, middleware.RateLimit(middleware.RateLimitPasswordChange), passkeyBodyLimit(8<<10), api.PasskeyRegistrationBegin)

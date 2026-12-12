@@ -695,3 +695,411 @@ retractInboxCampaign:
           application/json:
             schema:
               $ref: ../components/schemas.yaml#/ApiFailure
+
+listInboxMail:
+  post:
+    tags: [InboxMail]
+    operationId: listInboxMail
+    summary: List visible official letters
+    description: >-
+      Keyset by descending delivery ID. All, unread and claimable exclude archived letters. The list never marks mail as read.
+    security:
+      - bearerAuth: []
+      - accessTokenCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/inbox-mail.yaml#/InboxMailQuery
+    responses:
+      '200':
+        description: List visible official letters.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/inbox-mail.yaml#/InboxMailPageResponse
+            examples:
+              success:
+                externalValue: ../fixtures/inbox-mail-page.json
+      '400':
+        description: Malformed or invalid parameters.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              invalid:
+                externalValue: ../fixtures/invalid-params.json
+              parse:
+                externalValue: ../fixtures/parse-failed.json
+      '401':
+        description: Missing or invalid session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              required:
+                externalValue: ../fixtures/auth-required.json
+      '403':
+        description: Missing permission, account not writable or CSRF failure.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              frozen:
+                externalValue: ../fixtures/account-frozen.json
+      '500':
+        description: Operation failed. No internal details are returned.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+
+getInboxMail:
+  post:
+    tags: [InboxMail]
+    operationId: getInboxMail
+    summary: Get the pinned message and delivery state
+    description: >-
+      Side-effect free. Call read once the recipient actually views the body. Hidden and foreign IDs return the same 404.
+    security:
+      - bearerAuth: []
+      - accessTokenCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/inbox-mail.yaml#/InboxDeliveryRequest
+    responses:
+      '200':
+        description: Get the pinned message and delivery state.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/inbox-mail.yaml#/InboxMailContentResponse
+            examples:
+              success:
+                externalValue: ../fixtures/inbox-mail-content.json
+      '400':
+        description: Malformed or invalid parameters.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              invalid:
+                externalValue: ../fixtures/invalid-params.json
+              parse:
+                externalValue: ../fixtures/parse-failed.json
+      '401':
+        description: Missing or invalid session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              required:
+                externalValue: ../fixtures/auth-required.json
+      '403':
+        description: Missing permission, account not writable or CSRF failure.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              frozen:
+                externalValue: ../fixtures/account-frozen.json
+      '404':
+        description: The requested resource does not exist.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              rejected:
+                externalValue: ../fixtures/inbox-not-found.json
+      '500':
+        description: Operation failed. No internal details are returned.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+
+readInboxMail:
+  post:
+    tags: [InboxMail]
+    operationId: readInboxMail
+    summary: Mark the letter as read
+    description: >-
+      Idempotent for the current user. No implicit reward claims. The changed count excludes no-ops.
+    security:
+      - bearerAuth: []
+      - accessTokenCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/inbox-mail.yaml#/InboxDeliveryRequest
+    responses:
+      '200':
+        description: Mark the letter as read.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/inbox-mail.yaml#/InboxMailChangeResponse
+            examples:
+              success:
+                externalValue: ../fixtures/inbox-mail-change.json
+      '400':
+        description: Malformed or invalid parameters.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              invalid:
+                externalValue: ../fixtures/invalid-params.json
+              parse:
+                externalValue: ../fixtures/parse-failed.json
+      '401':
+        description: Missing or invalid session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              required:
+                externalValue: ../fixtures/auth-required.json
+      '403':
+        description: Missing permission, account not writable or CSRF failure.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              frozen:
+                externalValue: ../fixtures/account-frozen.json
+      '404':
+        description: The requested resource does not exist.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              rejected:
+                externalValue: ../fixtures/inbox-not-found.json
+      '500':
+        description: Operation failed. No internal details are returned.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+
+readAllInboxMail:
+  post:
+    tags: [InboxMail]
+    operationId: readAllInboxMail
+    summary: Mark all visible unarchived letters as read
+    description: >-
+      Idempotent for the current user. No implicit reward claims. The changed count excludes no-ops.
+    security:
+      - bearerAuth: []
+      - accessTokenCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/inbox-mail.yaml#/InboxReadAllRequest
+    responses:
+      '200':
+        description: Mark all visible unarchived letters as read.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/inbox-mail.yaml#/InboxMailChangeResponse
+            examples:
+              success:
+                externalValue: ../fixtures/inbox-mail-change.json
+      '400':
+        description: Malformed or invalid parameters.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              invalid:
+                externalValue: ../fixtures/invalid-params.json
+              parse:
+                externalValue: ../fixtures/parse-failed.json
+      '401':
+        description: Missing or invalid session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              required:
+                externalValue: ../fixtures/auth-required.json
+      '403':
+        description: Missing permission, account not writable or CSRF failure.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              frozen:
+                externalValue: ../fixtures/account-frozen.json
+      '500':
+        description: Operation failed. No internal details are returned.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+
+archiveInboxMail:
+  post:
+    tags: [InboxMail]
+    operationId: archiveInboxMail
+    summary: Archive a letter without reading it
+    description: >-
+      Idempotent for the current user. No implicit reward claims. The changed count excludes no-ops.
+    security:
+      - bearerAuth: []
+      - accessTokenCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/inbox-mail.yaml#/InboxDeliveryRequest
+    responses:
+      '200':
+        description: Archive a letter without reading it.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/inbox-mail.yaml#/InboxMailChangeResponse
+            examples:
+              success:
+                externalValue: ../fixtures/inbox-mail-change.json
+      '400':
+        description: Malformed or invalid parameters.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              invalid:
+                externalValue: ../fixtures/invalid-params.json
+              parse:
+                externalValue: ../fixtures/parse-failed.json
+      '401':
+        description: Missing or invalid session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              required:
+                externalValue: ../fixtures/auth-required.json
+      '403':
+        description: Missing permission, account not writable or CSRF failure.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              frozen:
+                externalValue: ../fixtures/account-frozen.json
+      '404':
+        description: The requested resource does not exist.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              rejected:
+                externalValue: ../fixtures/inbox-not-found.json
+      '500':
+        description: Operation failed. No internal details are returned.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+
+unarchiveInboxMail:
+  post:
+    tags: [InboxMail]
+    operationId: unarchiveInboxMail
+    summary: Restore a letter from the archive
+    description: >-
+      Idempotent for the current user. No implicit reward claims. The changed count excludes no-ops.
+    security:
+      - bearerAuth: []
+      - accessTokenCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/inbox-mail.yaml#/InboxDeliveryRequest
+    responses:
+      '200':
+        description: Restore a letter from the archive.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/inbox-mail.yaml#/InboxMailChangeResponse
+            examples:
+              success:
+                externalValue: ../fixtures/inbox-mail-change.json
+      '400':
+        description: Malformed or invalid parameters.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              invalid:
+                externalValue: ../fixtures/invalid-params.json
+              parse:
+                externalValue: ../fixtures/parse-failed.json
+      '401':
+        description: Missing or invalid session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              required:
+                externalValue: ../fixtures/auth-required.json
+      '403':
+        description: Missing permission, account not writable or CSRF failure.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              frozen:
+                externalValue: ../fixtures/account-frozen.json
+      '404':
+        description: The requested resource does not exist.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              rejected:
+                externalValue: ../fixtures/inbox-not-found.json
+      '500':
+        description: Operation failed. No internal details are returned.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure

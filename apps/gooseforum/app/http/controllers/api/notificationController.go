@@ -27,6 +27,11 @@ func GetUnreadStatus(req component.BetterRequest[GetUnreadCountReq]) component.R
 		"badgeStyle":             status.BadgeStyle,
 		"badgeCategories":        status.BadgeCategories,
 	}
+	if status.MailboxSignals != nil {
+		result["inboxMail"] = status.InboxMail
+		result["unreadCount"] = status.UnreadCount
+		result["claimable"] = status.Claimable
+	}
 	if status.NotificationCount != nil {
 		result["notificationCount"] = *status.NotificationCount
 	}

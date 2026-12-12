@@ -241,6 +241,9 @@ _$UnreadStatusPayloadImpl _$$UnreadStatusPayloadImplFromJson(
   moderationReports: json['moderationReports'] as bool?,
   latestNotificationType: json['latestNotificationType'] as String?,
   latestUnreadId: (json['latestUnreadId'] as num?)?.toInt(),
+  inboxMail: json['inboxMail'] as bool?,
+  unreadCount: (json['unreadCount'] as num?)?.toInt(),
+  claimable: json['claimable'] as bool?,
 );
 
 Map<String, dynamic> _$$UnreadStatusPayloadImplToJson(
@@ -255,6 +258,9 @@ Map<String, dynamic> _$$UnreadStatusPayloadImplToJson(
   'moderationReports': instance.moderationReports,
   'latestNotificationType': instance.latestNotificationType,
   'latestUnreadId': instance.latestUnreadId,
+  'inboxMail': instance.inboxMail,
+  'unreadCount': instance.unreadCount,
+  'claimable': instance.claimable,
 };
 
 _$ThemePreviewPropsImpl _$$ThemePreviewPropsImplFromJson(

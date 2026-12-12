@@ -4,6 +4,9 @@ import (
 	"strconv"
 	"time"
 
+	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/localcache"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/cacheconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/chat/imUserChatConfigs"
@@ -16,6 +19,7 @@ const statusTTL = 2 * time.Minute
 var statusCache = localcache.Cache[Status]{MaxEntries: cacheconfig.Current().UnreadStatus}
 
 type Status struct {
+	*inboxmail.MailboxSignals
 	Notifications          bool   `json:"notifications"`
 	Messages               bool   `json:"messages"`
 	LatestNotificationType string `json:"latestNotificationType,omitempty"`
@@ -34,9 +38,15 @@ func GetStatus(userID uint64) Status {
 	if userID == 0 {
 		return Status{BadgeStyle: users.UnreadBadgeNumber, BadgeCategories: users.DefaultUnreadBadgeCategories()}
 	}
-	return statusCache.GetOrLoad(cacheKey(userID), func() (Status, error) {
+	status := statusCache.GetOrLoad(cacheKey(userID), func() (Status, error) {
 		return loadStatus(userID), nil
 	}, statusTTL)
+	// Delivery, claim and expiry changes may happen on any replica. Combine
+	// current SQL facts with a copy of the cached notification/chat status.
+	if signals, err := inboxmail.Signals(db.Connect(), userID, time.Now()); err == nil {
+		status.MailboxSignals = &signals
+	}
+	return status
 }
 
 func Invalidate(userID uint64) {

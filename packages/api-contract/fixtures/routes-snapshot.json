@@ -1625,6 +1625,30 @@
   },
   {
     "method": "POST",
+    "path": "/api/inbox-mail/archive"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/detail"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/list"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/read"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/read-all"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/unarchive"
+  },
+  {
+    "method": "POST",
     "path": "/api/link-previews/resolve"
   },
   {

@@ -47,6 +47,8 @@ tags:
     description: User account and profile operations.
   - name: Agent
     description: Bot persona (Agent) public operations authenticated by an opaque bearer token.
+  - name: InboxMail
+    description: Authenticated official inbox for the current recipient.
   - name: Admin
     description: Admin console operations restricted to role-permission holders (Admin role is a superset).
   - name: Wiki
@@ -78,6 +80,18 @@ paths:
     $ref: ./paths/inbox-mail.yaml#/cancelInboxCampaign
   /api/admin/inbox-mail/campaigns/retract:
     $ref: ./paths/inbox-mail.yaml#/retractInboxCampaign
+  /api/inbox-mail/list:
+    $ref: ./paths/inbox-mail.yaml#/listInboxMail
+  /api/inbox-mail/detail:
+    $ref: ./paths/inbox-mail.yaml#/getInboxMail
+  /api/inbox-mail/read:
+    $ref: ./paths/inbox-mail.yaml#/readInboxMail
+  /api/inbox-mail/read-all:
+    $ref: ./paths/inbox-mail.yaml#/readAllInboxMail
+  /api/inbox-mail/archive:
+    $ref: ./paths/inbox-mail.yaml#/archiveInboxMail
+  /api/inbox-mail/unarchive:
+    $ref: ./paths/inbox-mail.yaml#/unarchiveInboxMail
   /api/admin/inbox-mail/message-preview:
     $ref: ./paths/inbox-mail.yaml#/previewInboxMessage
   /api/admin/decorations:

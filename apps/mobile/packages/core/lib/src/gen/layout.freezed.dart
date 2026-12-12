@@ -2906,6 +2906,9 @@ mixin _$UnreadStatusPayload {
   bool? get moderationReports => throw _privateConstructorUsedError;
   String? get latestNotificationType => throw _privateConstructorUsedError;
   int? get latestUnreadId => throw _privateConstructorUsedError;
+  bool? get inboxMail => throw _privateConstructorUsedError;
+  int? get unreadCount => throw _privateConstructorUsedError;
+  bool? get claimable => throw _privateConstructorUsedError;
 
   /// Serializes this UnreadStatusPayload to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -2934,6 +2937,9 @@ abstract class $UnreadStatusPayloadCopyWith<$Res> {
     bool? moderationReports,
     String? latestNotificationType,
     int? latestUnreadId,
+    bool? inboxMail,
+    int? unreadCount,
+    bool? claimable,
   });
 }
 
@@ -2961,6 +2967,9 @@ class _$UnreadStatusPayloadCopyWithImpl<$Res, $Val extends UnreadStatusPayload>
     Object? moderationReports = freezed,
     Object? latestNotificationType = freezed,
     Object? latestUnreadId = freezed,
+    Object? inboxMail = freezed,
+    Object? unreadCount = freezed,
+    Object? claimable = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -3000,6 +3009,18 @@ class _$UnreadStatusPayloadCopyWithImpl<$Res, $Val extends UnreadStatusPayload>
                 ? _value.latestUnreadId
                 : latestUnreadId // ignore: cast_nullable_to_non_nullable
                       as int?,
+            inboxMail: freezed == inboxMail
+                ? _value.inboxMail
+                : inboxMail // ignore: cast_nullable_to_non_nullable
+                      as bool?,
+            unreadCount: freezed == unreadCount
+                ? _value.unreadCount
+                : unreadCount // ignore: cast_nullable_to_non_nullable
+                      as int?,
+            claimable: freezed == claimable
+                ? _value.claimable
+                : claimable // ignore: cast_nullable_to_non_nullable
+                      as bool?,
           )
           as $Val,
     );
@@ -3025,6 +3046,9 @@ abstract class _$$UnreadStatusPayloadImplCopyWith<$Res>
     bool? moderationReports,
     String? latestNotificationType,
     int? latestUnreadId,
+    bool? inboxMail,
+    int? unreadCount,
+    bool? claimable,
   });
 }
 
@@ -3051,6 +3075,9 @@ class __$$UnreadStatusPayloadImplCopyWithImpl<$Res>
     Object? moderationReports = freezed,
     Object? latestNotificationType = freezed,
     Object? latestUnreadId = freezed,
+    Object? inboxMail = freezed,
+    Object? unreadCount = freezed,
+    Object? claimable = freezed,
   }) {
     return _then(
       _$UnreadStatusPayloadImpl(
@@ -3090,6 +3117,18 @@ class __$$UnreadStatusPayloadImplCopyWithImpl<$Res>
             ? _value.latestUnreadId
             : latestUnreadId // ignore: cast_nullable_to_non_nullable
                   as int?,
+        inboxMail: freezed == inboxMail
+            ? _value.inboxMail
+            : inboxMail // ignore: cast_nullable_to_non_nullable
+                  as bool?,
+        unreadCount: freezed == unreadCount
+            ? _value.unreadCount
+            : unreadCount // ignore: cast_nullable_to_non_nullable
+                  as int?,
+        claimable: freezed == claimable
+            ? _value.claimable
+            : claimable // ignore: cast_nullable_to_non_nullable
+                  as bool?,
       ),
     );
   }
@@ -3108,6 +3147,9 @@ class _$UnreadStatusPayloadImpl implements _UnreadStatusPayload {
     this.moderationReports,
     this.latestNotificationType,
     this.latestUnreadId,
+    this.inboxMail,
+    this.unreadCount,
+    this.claimable,
   }) : _badgeCategories = badgeCategories;
 
   factory _$UnreadStatusPayloadImpl.fromJson(Map<String, dynamic> json) =>
@@ -3139,10 +3181,16 @@ class _$UnreadStatusPayloadImpl implements _UnreadStatusPayload {
   final String? latestNotificationType;
   @override
   final int? latestUnreadId;
+  @override
+  final bool? inboxMail;
+  @override
+  final int? unreadCount;
+  @override
+  final bool? claimable;
 
   @override
   String toString() {
-    return 'UnreadStatusPayload(notifications: $notifications, messages: $messages, badgeStyle: $badgeStyle, badgeCategories: $badgeCategories, notificationCount: $notificationCount, messageCount: $messageCount, moderationReports: $moderationReports, latestNotificationType: $latestNotificationType, latestUnreadId: $latestUnreadId)';
+    return 'UnreadStatusPayload(notifications: $notifications, messages: $messages, badgeStyle: $badgeStyle, badgeCategories: $badgeCategories, notificationCount: $notificationCount, messageCount: $messageCount, moderationReports: $moderationReports, latestNotificationType: $latestNotificationType, latestUnreadId: $latestUnreadId, inboxMail: $inboxMail, unreadCount: $unreadCount, claimable: $claimable)';
   }
 
   @override
@@ -3169,7 +3217,13 @@ class _$UnreadStatusPayloadImpl implements _UnreadStatusPayload {
             (identical(other.latestNotificationType, latestNotificationType) ||
                 other.latestNotificationType == latestNotificationType) &&
             (identical(other.latestUnreadId, latestUnreadId) ||
-                other.latestUnreadId == latestUnreadId));
+                other.latestUnreadId == latestUnreadId) &&
+            (identical(other.inboxMail, inboxMail) ||
+                other.inboxMail == inboxMail) &&
+            (identical(other.unreadCount, unreadCount) ||
+                other.unreadCount == unreadCount) &&
+            (identical(other.claimable, claimable) ||
+                other.claimable == claimable));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -3185,6 +3239,9 @@ class _$UnreadStatusPayloadImpl implements _UnreadStatusPayload {
     moderationReports,
     latestNotificationType,
     latestUnreadId,
+    inboxMail,
+    unreadCount,
+    claimable,
   );
 
   /// Create a copy of UnreadStatusPayload
@@ -3215,6 +3272,9 @@ abstract class _UnreadStatusPayload implements UnreadStatusPayload {
     final bool? moderationReports,
     final String? latestNotificationType,
     final int? latestUnreadId,
+    final bool? inboxMail,
+    final int? unreadCount,
+    final bool? claimable,
   }) = _$UnreadStatusPayloadImpl;
 
   factory _UnreadStatusPayload.fromJson(Map<String, dynamic> json) =
@@ -3238,6 +3298,12 @@ abstract class _UnreadStatusPayload implements UnreadStatusPayload {
   String? get latestNotificationType;
   @override
   int? get latestUnreadId;
+  @override
+  bool? get inboxMail;
+  @override
+  int? get unreadCount;
+  @override
+  bool? get claimable;
 
   /// Create a copy of UnreadStatusPayload
   /// with the given fields replaced by the non-null parameter values.

@@ -1,6 +1,9 @@
 {
   "result": {
     "notifications": true,
+    "inboxMail": false,
+    "unreadCount": 0,
+    "claimable": false,
     "messages": false,
     "moderationReports": false,
     "badgeStyle": "number",

@@ -4,7 +4,46 @@ import 'dart:io';
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+Map<String, dynamic> mailFixture(String name) =>
+    jsonDecode(
+          File(
+            '../../../../packages/api-contract/fixtures/$name.json',
+          ).readAsStringSync(),
+        )['result']
+        as Map<String, dynamic>;
+
 void main() {
+  test('mail detail and page share the same delivery identity', () {
+    final page = InboxMailPage.fromJson(mailFixture('inbox-mail-page'));
+    final detail = InboxMailContent.fromJson(mailFixture('inbox-mail-content'));
+    expect(page.items.single.deliveryId, detail.item.deliveryId);
+    expect(page.nextCursor, 0);
+    expect(detail.item.isRead, isFalse);
+    expect(detail.item.expiresAt, isNull);
+    expect(detail.item.claimable, isFalse);
+    expect(detail.message.title, page.items.single.title);
+    expect(
+      InboxMailChange.fromJson(mailFixture('inbox-mail-change')).changed,
+      1,
+    );
+  });
+
+  test('mail signals are independent, and absent on legacy servers', () {
+    final legacy = UnreadStatusPayload.fromJson({
+      'notifications': true,
+      'messages': false,
+    });
+    expect(legacy.inboxMail, isNull);
+    expect(legacy.unreadCount, isNull);
+    expect(legacy.claimable, isNull);
+    final current = UnreadStatusPayload.fromJson(
+      mailFixture('unread-status-success'),
+    );
+    expect(current.notifications, isTrue);
+    expect(current.inboxMail, isFalse);
+    expect(current.unreadCount, 0);
+    expect(current.claimable, isFalse);
+  });
   final result =
       jsonDecode(
             File(

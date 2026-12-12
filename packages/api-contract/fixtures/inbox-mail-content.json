@@ -1,0 +1,23 @@
+{
+  "code": 0,
+  "result": {
+    "item": {
+      "deliveryId": 7201,
+      "title": "公告",
+      "summary": "新信",
+      "createdAt": "2026-01-02T03:04:05Z",
+      "isRead": false,
+      "isArchived": false,
+      "claimState": "none",
+      "claimable": false
+    },
+    "message": {
+      "schemaVersion": 1,
+      "title": "公告",
+      "summary": "新信",
+      "bodyMarkdown": "",
+      "renderedHTML": "",
+      "blocks": []
+    }
+  }
+}

@@ -167,6 +167,9 @@ abstract class UnreadStatusPayload with _$UnreadStatusPayload {
     bool? moderationReports,
     String? latestNotificationType,
     int? latestUnreadId,
+    bool? inboxMail,
+    int? unreadCount,
+    bool? claimable,
   }) = _UnreadStatusPayload;
 
   factory UnreadStatusPayload.fromJson(Map<String, dynamic> json) =>
