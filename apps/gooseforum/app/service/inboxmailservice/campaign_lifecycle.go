@@ -101,6 +101,9 @@ func publishCampaign(tx *gorm.DB, c *inboxmail.CampaignEntity, actor uint64, now
 	if err != nil {
 		return err
 	}
+	if err := freezeRewards(tx, c.Id, spec); err != nil {
+		return err
+	}
 	c.EstimatedRecipients = uint64(count)
 	if _, err := inboxmail.PublishVersionTx(tx, c.MessageVersionId, actor, now); err != nil {
 		return err

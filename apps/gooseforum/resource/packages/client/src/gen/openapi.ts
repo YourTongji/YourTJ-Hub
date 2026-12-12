@@ -16052,7 +16052,10 @@ export interface components {
         };
         InboxAttachmentInput: {
             key: components["schemas"]["InboxReference"];
-            /** @constant */
+            /**
+             * @description Only enabled manual badges can be published. The server freezes the display at publication. Unsupported kinds return 400 with params.reason unsupportedReward.
+             * @constant
+             */
             handler: "badge";
             name: string;
             description?: string;
@@ -16187,6 +16190,25 @@ export interface components {
             /** Format: int64 */
             deliveryId: number;
         };
+        InboxAttachmentView: {
+            /** Format: int64 */
+            id: number;
+            key: components["schemas"]["InboxReference"];
+            /** @constant */
+            kind: "badge";
+            iconUrl: string;
+            name: string;
+            description: string;
+            /** @constant */
+            quantity: 1;
+            /** @enum {string} */
+            status: "unclaimed" | "pending" | "granted" | "already_owned" | "failed" | "expired";
+            /**
+             * Format: date-time
+             * @description Exclusive effective deadline. No deadline if omitted.
+             */
+            deadline?: string;
+        };
         InboxMessageView: {
             schemaVersion: number;
             title: string;
@@ -16200,6 +16222,7 @@ export interface components {
             })[];
         };
         InboxMailContent: {
+            attachments: components["schemas"]["InboxAttachmentView"][];
             item: components["schemas"]["InboxMailItem"];
             message: components["schemas"]["InboxMessageView"];
         };

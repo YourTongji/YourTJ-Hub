@@ -171,7 +171,14 @@ func (s CampaignSpec) validateAttachments(due time.Time) error {
 		if keys[a.Key] || !referenceKey.MatchString(a.Key) || strings.TrimSpace(a.Name) == "" || utf8.RuneCountInString(a.Name) > 128 || utf8.RuneCountInString(a.Description) > 500 {
 			return ErrInvalidCampaign
 		}
-		if a.Handler != "badge" || !validBadge(payloadFields(a.Payload)) || a.ExpiresAt != nil && !a.ExpiresAt.After(due) {
+		handler, err := rewardHandler(a.Handler)
+		if err != nil {
+			return err
+		}
+		if err := handler.Validate(a.Payload); err != nil {
+			return err
+		}
+		if a.ExpiresAt != nil && !a.ExpiresAt.After(due) {
 			return ErrInvalidCampaign
 		}
 		keys[a.Key] = true

@@ -81,4 +81,13 @@ func TestInboxMailboxHTTPContract(t *testing.T) {
 	call(token, "read", body, 200, "")
 	call(token, "list", `{"filter":"other"}`, 400, "invalid-params")
 	call(token, "detail", "{}", 400, "invalid-params")
+	deadline := time.Date(2099, 1, 2, 3, 4, 5, 0, time.UTC)
+	attachment := inboxmail.CampaignAttachmentEntity{Id: 74, CampaignId: c.Id, AttachmentKey: "welcome", Handler: "badge", Name: "欢迎徽章", Description: "欢迎加入", IconUrl: "/file/gift.png", ExpiresAt: &deadline, Payload: json.RawMessage(`{"badgeCode":"internal"}`)}
+	if err := db.Create(&attachment).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&d).Updates(map[string]any{"is_read": false, "claim_state": "unclaimed"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	call(token, "detail", body, 200, "inbox-mail-rewards")
 }

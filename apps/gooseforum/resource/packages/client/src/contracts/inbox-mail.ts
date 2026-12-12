@@ -63,3 +63,5 @@ export type InboxMailItem = components['schemas']['InboxMailItem']
 export type InboxMailPage = components['schemas']['InboxMailPage']
 export type InboxMailContent = components['schemas']['InboxMailContent']
 export type InboxMailChange = components['schemas']['InboxMailChange']
+
+export type InboxAttachmentView = components['schemas']['InboxAttachmentView']

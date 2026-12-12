@@ -38,8 +38,9 @@ type MailPage struct {
 }
 
 type MailContent struct {
-	Item    MailItem    `json:"item"`
-	Message MessageView `json:"message"`
+	Attachments []AttachmentView `json:"attachments"`
+	Item        MailItem         `json:"item"`
+	Message     MessageView      `json:"message"`
 }
 
 type MailChange struct {
@@ -49,6 +50,7 @@ type MailChange struct {
 type mailRow struct {
 	MailItem         `gorm:"embedded"`
 	MessageVersionID uint64
+	CampaignID       uint64
 }
 
 func (r mailRow) item() MailItem {
@@ -65,7 +67,7 @@ func mailRows(db *gorm.DB, userID uint64, now time.Time) *gorm.DB {
 	return VisibleDeliveries(db, userID, now).
 		Joins("JOIN inbox_campaign AS c ON c.id=inbox_delivery.campaign_id").
 		Joins("JOIN inbox_message_version AS v ON v.id=inbox_delivery.message_version_id AND v.status=?", inboxmail.StatusPublished).
-		Select(`inbox_delivery.id AS delivery_id, inbox_delivery.message_version_id,
+		Select(`inbox_delivery.id AS delivery_id, inbox_delivery.message_version_id, inbox_delivery.campaign_id,
    v.title, v.summary, inbox_delivery.created_at, c.expires_at,
    inbox_delivery.is_read, inbox_delivery.is_archived, inbox_delivery.claim_state, `+inboxmail.ClaimableSQL+" AS claimable", now.UTC())
 }
@@ -125,7 +127,11 @@ func MailDetail(db *gorm.DB, userID, id uint64, now time.Time) (MailContent, err
 	if err != nil {
 		return out, err
 	}
-	return MailContent{Item: r.item(), Message: message}, nil
+	attachments, err := attachmentViews(db, userID, id, r.CampaignID, r.ExpiresAt, now)
+	if err != nil {
+		return out, err
+	}
+	return MailContent{Item: r.item(), Message: message, Attachments: attachments}, nil
 }
 
 func ChangeMail(db *gorm.DB, userID, id uint64, action string, now time.Time) (MailChange, error) {
