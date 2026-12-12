@@ -961,6 +961,14 @@
   },
   {
     "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/recipient"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/report"
+  },
+  {
+    "method": "POST",
     "path": "/api/admin/inbox-mail/campaigns/resume"
   },
   {
@@ -1646,6 +1654,10 @@
   {
     "method": "POST",
     "path": "/api/inbox-mail/claim-all"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/cta"
   },
   {
     "method": "POST",

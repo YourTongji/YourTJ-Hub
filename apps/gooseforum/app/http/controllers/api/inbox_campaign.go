@@ -89,3 +89,11 @@ func GetInboxEditorOptions(req component.BetterRequest[struct{}]) component.Resp
 func SendInboxTest(req component.BetterRequest[inboxmailservice.CampaignAction]) component.Response {
 	return campaignResponse(inboxmailservice.SendTestMail(inboxDB(req), req.UserId, req.Params, time.Now().UTC()))
 }
+
+func GetInboxReport(req component.BetterRequest[inboxmailservice.ReportQuery]) component.Response {
+	return campaignResponse(inboxmailservice.CampaignReport(inboxDB(req), req.Params, time.Now().UTC()))
+}
+
+func GetInboxRecipient(req component.BetterRequest[inboxmailservice.RecipientQuery]) component.Response {
+	return campaignResponse(inboxmailservice.FindRecipient(inboxDB(req), req.Params, time.Now().UTC()))
+}

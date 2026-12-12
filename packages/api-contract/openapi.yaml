@@ -102,6 +102,12 @@ paths:
     $ref: ./paths/inbox-mail.yaml#/getInboxEditorOptions
   /api/admin/inbox-mail/campaigns/test-send:
     $ref: ./paths/inbox-mail.yaml#/sendInboxTest
+  /api/admin/inbox-mail/campaigns/report:
+    $ref: ./paths/inbox-mail.yaml#/getInboxCampaignReport
+  /api/admin/inbox-mail/campaigns/recipient:
+    $ref: ./paths/inbox-mail.yaml#/getInboxRecipientReport
+  /api/inbox-mail/cta:
+    $ref: ./paths/inbox-mail.yaml#/recordInboxActionClick
   /api/admin/inbox-mail/message-preview:
     $ref: ./paths/inbox-mail.yaml#/previewInboxMessage
   /api/admin/decorations:
