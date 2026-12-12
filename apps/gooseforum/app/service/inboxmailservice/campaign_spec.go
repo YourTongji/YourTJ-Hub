@@ -41,6 +41,7 @@ type AttachmentInput struct {
 }
 
 type CampaignSpec struct {
+	Trigger       *inboxmail.TriggerSpec     `json:"trigger,omitempty"`
 	Name          string                     `json:"name"`
 	Message       MessageInput               `json:"message"`
 	Audience      inboxmail.AudienceSpec     `json:"audience"`
@@ -72,7 +73,7 @@ func (s *CampaignSpec) normalize() {
 		s.Category = "general"
 	}
 	if s.DedupePolicy == "" {
-		s.DedupePolicy = DedupeOnce
+		s.DedupePolicy = defaultDedupe(s.ScheduleType)
 	}
 	if s.Message.SchemaVersion == 0 {
 		s.Message.SchemaVersion = inboxmail.DefaultContentSchemaVersion
@@ -122,10 +123,17 @@ func (s CampaignSpec) due(now time.Time) time.Time {
 }
 
 func (s CampaignSpec) validate(now time.Time) error {
-	if strings.TrimSpace(s.Name) == "" || utf8.RuneCountInString(s.Name) > 128 || !referenceKey.MatchString(s.Category) || s.Priority < 0 || s.Priority > 100 || s.MaxRecipients > 1<<53-1 || s.DedupePolicy != DedupeOnce {
+	if strings.TrimSpace(s.Name) == "" || utf8.RuneCountInString(s.Name) > 128 || !referenceKey.MatchString(s.Category) || s.Priority < 0 || s.Priority > 100 || s.MaxRecipients > 1<<53-1 || s.DedupePolicy != defaultDedupe(s.ScheduleType) {
+		return ErrInvalidCampaign
+	}
+	if s.ScheduleType != inboxmail.ScheduleTypeEvent && s.Trigger != nil {
 		return ErrInvalidCampaign
 	}
 	switch s.ScheduleType {
+	case inboxmail.ScheduleTypeEvent:
+		if s.ScheduledAt != nil || !validTriggerSpec(s.Trigger) {
+			return ErrInvalidCampaign
+		}
 	case inboxmail.ScheduleTypeImmediate:
 		if s.ScheduledAt != nil {
 			return ErrInvalidCampaign

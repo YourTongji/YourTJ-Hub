@@ -78,3 +78,24 @@ func TestInboxCampaignAdminContract(t *testing.T) {
 		t.Fatalf("HTTP wrote %d deliveries: %v", n, err)
 	}
 }
+
+func TestInboxTriggerRequestContract(t *testing.T) {
+	db, router := setupInboxMailContract(t)
+	if err := db.AutoMigrate(inboxmail.AllModels()...); err != nil {
+		t.Fatal(err)
+	}
+	token := contractSessionToken(t, createContractAdmin(t, db))
+	for _, tc := range []struct {
+		event string
+		code  int
+	}{{"user.unknown", 400}, {"user.signup", 200}} {
+		body := fmt.Sprintf(`{"requestId":"event","spec":{"name":"welcome","message":{"title":"Hello"},"audience":{"kind":"all"},"scheduleType":"event","trigger":{"event":%q,"schemaVersion":1}}}`, tc.event)
+		rec := serveJSON(router, "/api/admin/inbox-mail/campaigns/create", body, token)
+		if rec.Code != tc.code {
+			t.Fatalf("event %s: %d %s", tc.event, rec.Code, rec.Body)
+		}
+		if tc.code == 400 {
+			assertFixtureEnvelope(t, decodeContractEnvelope(t, rec), contractFixture(t, "invalid-params.json"))
+		}
+	}
+}

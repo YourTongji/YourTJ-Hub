@@ -243,6 +243,8 @@ InboxCampaignSpec:
   type: object
   description: >-
     Scheduled sends require a future scheduledAt. Immediate sends omit it.
+    Event sends require a registered trigger, omit scheduledAt and use event_occurrence_user.
+    Other schedules reject triggers and use campaign_version_user.
     Delivery cannot start before startsAt. endsAt stops future dispatch.
     expiresAt hides previously delivered messages. A zero recipient cap means unlimited.
   additionalProperties: false
@@ -260,7 +262,9 @@ InboxCampaignSpec:
       maxItems: 64
       items:
         $ref: '#/InboxAttachmentInput'
-    scheduleType: { type: string, enum: [immediate, scheduled] }
+    scheduleType: { type: string, enum: [immediate, scheduled, event] }
+    trigger:
+      $ref: '#/InboxTriggerSpec'
     scheduledAt: { type: string, format: date-time }
     startsAt: { type: string, format: date-time }
     endsAt: { type: string, format: date-time }
@@ -269,7 +273,7 @@ InboxCampaignSpec:
       $ref: '#/InboxReference'
     priority: { type: integer, minimum: 0, maximum: 100, default: 0 }
     maxRecipients: { type: integer, minimum: 0, maximum: 9007199254740991, default: 0 }
-    dedupePolicy: { type: string, const: campaign_version_user }
+    dedupePolicy: { type: string, enum: [campaign_version_user, event_occurrence_user] }
 
 InboxCampaignCreate:
   type: object
@@ -321,3 +325,33 @@ InboxCampaignResponse:
     code: { type: integer, const: 0 }
     result:
       $ref: '#/InboxCampaignReceipt'
+
+InboxTriggerSpec:
+  description: >-
+    Filters are exact matches against typed trusted events. user.signup uses the existing
+    registration event. user.level_up reserves a schema only. Clients cannot emit either event.
+  oneOf:
+    - type: object
+      additionalProperties: false
+      required: [event, schemaVersion]
+      properties:
+        event: { type: string, const: user.signup }
+        schemaVersion: { type: integer, const: 1 }
+        filter:
+          type: object
+          additionalProperties: false
+          properties:
+            userId: { type: integer, minimum: 1 }
+    - type: object
+      additionalProperties: false
+      required: [event, schemaVersion]
+      properties:
+        event: { type: string, const: user.level_up }
+        schemaVersion: { type: integer, const: 1 }
+        filter:
+          type: object
+          additionalProperties: false
+          properties:
+            userId: { type: integer, minimum: 1 }
+            fromLevel: { type: integer, minimum: 1, maximum: 5 }
+            toLevel: { type: integer, minimum: 2, maximum: 6 }

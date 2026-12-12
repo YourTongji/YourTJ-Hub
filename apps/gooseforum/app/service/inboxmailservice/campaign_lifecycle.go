@@ -106,6 +106,13 @@ func publishCampaign(tx *gorm.DB, c *inboxmail.CampaignEntity, actor uint64, now
 		return err
 	}
 	c.PublishedAt = &now
+	if c.ScheduleType == inboxmail.ScheduleTypeEvent {
+		if c.Trigger == nil || c.Trigger.Event != c.TriggerEvent {
+			return ErrCampaignConflict
+		}
+		c.Status = inboxmail.CampaignStatusRunning
+		return tx.Create(&inboxmail.CampaignRunEntity{CampaignId: c.Id, RunNo: 1, Status: inboxmail.RunStatusRunning, StartedAt: &now, EstimatedCount: count}).Error
+	}
 	// taskQueue compares against time.Now(). SQLite orders date text, so
 	// encode the deadline in the same zone used by queue claim and polling.
 	due := spec.due(now).Local()
@@ -168,6 +175,9 @@ func moveCampaign(tx *gorm.DB, c *inboxmail.CampaignEntity, action string, now t
 	var run inboxmail.CampaignRunEntity
 	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("campaign_id=? AND run_no=1", c.Id).Take(&run).Error; err != nil {
 		return err
+	}
+	if c.ScheduleType == inboxmail.ScheduleTypeEvent {
+		return moveEventCampaign(tx, c, &run, action, now)
 	}
 	if action == ActionResume {
 		due := CampaignSpec{StartsAt: c.StartsAt, ScheduledAt: c.ScheduledAt}.due(now)

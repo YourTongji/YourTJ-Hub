@@ -52,9 +52,18 @@ type PresentationSpec struct {
 	Payload           json.RawMessage `json:"payload,omitempty"`
 }
 
+// TriggerSpec is evaluated on a trusted domain event, never a public emit API.
+type TriggerSpec struct {
+	Event         string           `json:"event"`
+	SchemaVersion int              `json:"schemaVersion"`
+	Filter        map[string]int64 `json:"filter,omitempty"`
+}
+
 // CampaignEntity 是管理端一次性/定时/事件投递任务，固定引用一个已发布
 // Message Version；受众、呈现、附件解耦存放，发布内容不可变。
 type CampaignEntity struct {
+	TriggerEvent string       `gorm:"column:trigger_event;type:varchar(64);not null;default:'';index:idx_inbox_trigger_status,priority:1" json:"-"`
+	Trigger      *TriggerSpec `gorm:"column:trigger_spec;type:json;serializer:json" json:"trigger,omitempty"`
 	// Revision fences stale admin actions. ConfigHash includes the draft text and
 	// ordered attachments as well as audience, schedule and delivery policy.
 	Revision            uint64           `gorm:"column:revision;not null;default:1" json:"revision"`
@@ -70,7 +79,7 @@ type CampaignEntity struct {
 	MessageId           uint64           `gorm:"column:message_id;not null;default:0;index:idx_inbox_campaign_message" json:"messageId"`
 	MessageVersionId    uint64           `gorm:"column:message_version_id;not null;default:0;index:idx_inbox_campaign_message_version" json:"messageVersionId"`
 	Name                string           `gorm:"column:name;type:varchar(128);not null;default:''" json:"name"`
-	Status              string           `gorm:"column:status;type:varchar(16);not null;default:'draft';index:idx_inbox_campaign_status_schedule,priority:1" json:"status"`
+	Status              string           `gorm:"column:status;type:varchar(16);not null;default:'draft';index:idx_inbox_campaign_status_schedule,priority:1;index:idx_inbox_trigger_status,priority:2" json:"status"`
 	ScheduleType        string           `gorm:"column:schedule_type;type:varchar(16);not null;default:'immediate'" json:"scheduleType"`
 	ScheduledAt         *time.Time       `gorm:"column:scheduled_at;type:timestamp;index:idx_inbox_campaign_status_schedule,priority:2" json:"scheduledAt,omitempty"`
 	Audience            AudienceSpec     `gorm:"column:audience;type:json;serializer:json" json:"audience"`

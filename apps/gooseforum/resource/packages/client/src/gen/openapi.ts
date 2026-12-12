@@ -15933,7 +15933,27 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string;
         };
-        /** @description Scheduled sends require a future scheduledAt. Immediate sends omit it. Delivery cannot start before startsAt. endsAt stops future dispatch. expiresAt hides previously delivered messages. A zero recipient cap means unlimited. */
+        /** @description Filters are exact matches against typed trusted events. user.signup uses the existing registration event. user.level_up reserves a schema only. Clients cannot emit either event. */
+        InboxTriggerSpec: {
+            /** @constant */
+            event: "user.signup";
+            /** @constant */
+            schemaVersion: 1;
+            filter?: {
+                userId?: number;
+            };
+        } | {
+            /** @constant */
+            event: "user.level_up";
+            /** @constant */
+            schemaVersion: 1;
+            filter?: {
+                userId?: number;
+                fromLevel?: number;
+                toLevel?: number;
+            };
+        };
+        /** @description Scheduled sends require a future scheduledAt. Immediate sends omit it. Event sends require a registered trigger, omit scheduledAt and use event_occurrence_user. Other schedules reject triggers and use campaign_version_user. Delivery cannot start before startsAt. endsAt stops future dispatch. expiresAt hides previously delivered messages. A zero recipient cap means unlimited. */
         InboxCampaignSpec: {
             name: string;
             message: components["schemas"]["InboxMessageInput"];
@@ -15941,7 +15961,8 @@ export interface components {
             presentation?: components["schemas"]["InboxPresentation"];
             attachments?: components["schemas"]["InboxAttachmentInput"][];
             /** @enum {string} */
-            scheduleType: "immediate" | "scheduled";
+            scheduleType: "immediate" | "scheduled" | "event";
+            trigger?: components["schemas"]["InboxTriggerSpec"];
             /** Format: date-time */
             scheduledAt?: string;
             /** Format: date-time */
@@ -15955,8 +15976,8 @@ export interface components {
             priority: number;
             /** @default 0 */
             maxRecipients: number;
-            /** @constant */
-            dedupePolicy?: "campaign_version_user";
+            /** @enum {string} */
+            dedupePolicy?: "campaign_version_user" | "event_occurrence_user";
         };
         InboxCampaignCreate: {
             requestId: components["schemas"]["InboxReference"];

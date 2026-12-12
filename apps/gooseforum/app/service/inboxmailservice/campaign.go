@@ -57,6 +57,11 @@ func (s CampaignSpec) apply(c *inboxmail.CampaignEntity, hash string) {
 	c.Priority = s.Priority
 	c.ConfigHash = hash
 	c.ScheduleType = s.ScheduleType
+	c.Trigger = s.Trigger
+	c.TriggerEvent = ""
+	if s.Trigger != nil {
+		c.TriggerEvent = s.Trigger.Event
+	}
 	c.ScheduledAt = s.ScheduledAt
 	c.StartsAt = s.StartsAt
 	c.EndsAt = s.EndsAt
@@ -93,7 +98,7 @@ func campaignSpecTx(tx *gorm.DB, c inboxmail.CampaignEntity) (CampaignSpec, erro
 	}
 	spec := CampaignSpec{
 		Name: c.Name, Message: MessageInput(v.Content()), Audience: c.Audience, Presentation: c.Presentation,
-		Category: c.Category, Priority: c.Priority, ScheduleType: c.ScheduleType, ScheduledAt: c.ScheduledAt,
+		Trigger: c.Trigger, Category: c.Category, Priority: c.Priority, ScheduleType: c.ScheduleType, ScheduledAt: c.ScheduledAt,
 		StartsAt: c.StartsAt, EndsAt: c.EndsAt, ExpiresAt: c.ExpiresAt, MaxRecipients: c.MaxRecipients, DedupePolicy: c.DedupePolicy,
 	}
 	for _, a := range rows {
