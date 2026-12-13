@@ -547,6 +547,7 @@ Widget _app(
   Widget home, {
   Locale locale = const Locale('zh'),
   double textScale = 1,
+  ThemeData? theme,
 }) {
   return UncontrolledProviderScope(
     container: container,
@@ -554,6 +555,7 @@ Widget _app(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: locale,
+      theme: theme,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(
           context,
@@ -1328,6 +1330,7 @@ void main() {
       FakeCourseRepository course, {
       int? focusOfferingId,
       int? focusReviewId,
+      ThemeData? theme,
       Size size = const Size(800, 3000),
     }) async {
       // 加高画布让整页一次构建，避免 ListView 懒加载影响断言。
@@ -1348,6 +1351,7 @@ void main() {
             focusOfferingId: focusOfferingId,
             focusReviewId: focusReviewId,
           ),
+          theme: theme,
         ),
       );
       await tester.pumpAndSettle();
@@ -2215,7 +2219,12 @@ void main() {
           addTearDown(tester.view.resetPadding);
           addTearDown(tester.view.resetViewInsets);
           final repo = FakeCourseRepository(_client());
-          await pumpDetail(tester, repo, size: size);
+          await pumpDetail(
+            tester,
+            repo,
+            size: size,
+            theme: gfThemeData(Brightness.light),
+          );
           final page = tester.element(find.byType(CourseDetailPage));
           final labels = AppLocalizations.of(page);
           final reader = find.byKey(CourseDetailPage.duoSplitKey);
@@ -2258,10 +2267,13 @@ void main() {
           expect(find.text(labels.commonCancel).hitTestable(), findsOneWidget);
           final submit = find.text(labels.topicReportSubmit).last;
           expect(submit.hitTestable(), findsOneWidget);
-          expect(
-            tester.getBottomRight(submit).dy,
-            lessThanOrEqualTo(size.height - inset),
-          );
+          for (final label in [labels.commonCancel, labels.topicReportSubmit]) {
+            final action = find.widgetWithText(GfButton, label).last;
+            final button = tester.getRect(action);
+            expect(button.top, greaterThanOrEqualTo(viewport.top));
+            expect(button.bottom, lessThanOrEqualTo(viewport.bottom));
+            expect(button.bottom, lessThanOrEqualTo(size.height - inset));
+          }
           await tester.tap(submit);
           tester.view.resetViewInsets();
           await tester.pumpAndSettle();

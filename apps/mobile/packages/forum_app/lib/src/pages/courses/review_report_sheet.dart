@@ -204,7 +204,12 @@ class _CourseReviewReportSheetState
                             onChanged: (_) => setState(() {}),
                             maxLines: beside ? 2 : 3,
                             decoration: InputDecoration(
-                              isDense: beside,
+                              contentPadding: beside
+                                  ? const EdgeInsets.symmetric(
+                                      horizontal: GfSpace.lg,
+                                      vertical: GfSpace.xs,
+                                    )
+                                  : null,
                               labelText: l10n.courseReviewReportNoteLabel,
                               hintText: l10n.topicReportHint,
                               counterText: '${_note.text.runes.length}/300',
