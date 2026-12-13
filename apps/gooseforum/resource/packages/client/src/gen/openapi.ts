@@ -504,6 +504,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inbox-mail/popup-candidate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Select one eligible inbox popup without recording an impression
+         * @description Order by descending priority, delivery time and ID. Only unread, unarchived, live mail is eligible. The server applies delays, snooze, session, rolling 24-hour and lifetime caps. Wait for a safe presentation opportunity before requesting an impression.
+         */
+        post: operations["findInboxPopup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inbox-mail/popup-action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge an impression or update its popup decision
+         * @description Impression atomically rechecks the session and selected delivery. Only open on changed=true. Collapse permits manual restoration. Dismiss ends the current presentation. Snooze applies for 24 or 168 hours from server time. Never show is permanent for this delivery. No changes to claims or read status.
+         */
+        post: operations["changeInboxPopup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/inbox-mail/message-preview": {
         parameters: {
             query?: never;
@@ -16304,12 +16344,13 @@ export interface components {
             requestId: components["schemas"]["InboxReference"];
             spec: components["schemas"]["InboxCampaignSpec"];
         };
+        /** @enum {string} */
+        InboxCampaignStatus: "draft" | "scheduled" | "running" | "paused" | "completed" | "cancelled" | "failed";
         InboxCampaignReceipt: {
             id: number;
             messageVersionId: number;
             revision: number;
-            /** @enum {string} */
-            status: "draft" | "scheduled" | "running" | "paused" | "completed" | "cancelled" | "failed";
+            status: components["schemas"]["InboxCampaignStatus"];
             configHash: string;
             estimatedRecipients: number;
             retracted: boolean;
@@ -16330,26 +16371,27 @@ export interface components {
             confirmHash: string;
             token: string;
         };
+        /** @description Exclusive delivery ID. Zero means start on input and end on output. */
+        InboxMailCursor: number | string;
         InboxMailQuery: {
             /**
              * @default all
              * @enum {string}
              */
             filter: "all" | "unread" | "claimable" | "archived";
-            /**
-             * Format: int64
-             * @default 0
-             */
-            cursor: number;
+            cursor?: components["schemas"]["InboxMailCursor"];
             /**
              * @description Zero selects 20. Larger pages are capped at 50.
              * @default 20
              */
             limit: number;
         };
+        /** @description Positive signed 64-bit ID. Above 9007199254740991 use canonical decimal text to prevent rounding. Maximum 9223372036854775807. */
+        InboxMailId: number | string;
+        /** @enum {string} */
+        InboxClaimState: "none" | "unclaimed" | "partial" | "claimed" | "expired";
         InboxMailItem: {
-            /** Format: int64 */
-            deliveryId: number;
+            deliveryId: components["schemas"]["InboxMailId"];
             title: string;
             summary: string;
             /** Format: date-time */
@@ -16360,18 +16402,13 @@ export interface components {
             isArchived: boolean;
             /** @description Private test copy. No grant possible. */
             isTest?: boolean;
-            /** @enum {string} */
-            claimState: "none" | "unclaimed" | "partial" | "claimed" | "expired";
+            claimState: components["schemas"]["InboxClaimState"];
             /** @description At least one non-terminal attachment with time remaining, independent of read and archive state. */
             claimable: boolean;
         };
         InboxMailPage: {
             items: components["schemas"]["InboxMailItem"][];
-            /**
-             * Format: int64
-             * @description Exclusive upper bound for the next page. Zero means end.
-             */
-            nextCursor: number;
+            nextCursor: components["schemas"]["InboxMailCursor"];
         };
         InboxMailPageResponse: {
             /** @constant */
@@ -16379,12 +16416,10 @@ export interface components {
             result: components["schemas"]["InboxMailPage"];
         };
         InboxDeliveryRequest: {
-            /** Format: int64 */
-            deliveryId: number;
+            deliveryId: components["schemas"]["InboxMailId"];
         };
         InboxAttachmentView: {
-            /** Format: int64 */
-            id: number;
+            id: components["schemas"]["InboxMailId"];
             key: components["schemas"]["InboxReference"];
             /** @constant */
             kind: "badge";
@@ -16433,10 +16468,8 @@ export interface components {
         };
         InboxReadAllRequest: Record<string, never>;
         InboxClaimResult: {
-            /** Format: int64 */
-            deliveryId: number;
-            /** @enum {string} */
-            claimState: "none" | "unclaimed" | "partial" | "claimed" | "expired";
+            deliveryId: components["schemas"]["InboxMailId"];
+            claimState: components["schemas"]["InboxClaimState"];
             /** @description At least one live item can still be claimed or retried. Mixed successful and expired results may be partial and no longer claimable. */
             claimable: boolean;
             attachments: components["schemas"]["InboxAttachmentView"][];
@@ -16454,8 +16487,7 @@ export interface components {
         InboxCampaignSummary: {
             id: number;
             name: string;
-            /** @enum {string} */
-            status: "draft" | "scheduled" | "running" | "paused" | "completed" | "cancelled" | "failed";
+            status: components["schemas"]["InboxCampaignStatus"];
             revision: number;
             /** @enum {string} */
             scheduleType: "immediate" | "scheduled" | "event";
@@ -16608,6 +16640,8 @@ export interface components {
             username?: string;
             cursor?: number;
         } & (unknown | unknown);
+        /** @enum {string} */
+        InboxPopupState: "pending" | "shown" | "dismissed" | "collapsed" | "snoozed" | "muted";
         InboxClaimFact: {
             key: string;
             /** @enum {string} */
@@ -16632,16 +16666,14 @@ export interface components {
             /** Format: date-time */
             readAt?: string;
             archived: boolean;
-            /** @enum {string} */
-            popupState: "pending" | "shown" | "dismissed" | "collapsed" | "snoozed" | "muted";
+            popupState: components["schemas"]["InboxPopupState"];
             /** Format: date-time */
             firstImpressionAt?: string;
             /** Format: date-time */
             firstCtaAt?: string;
             /** Format: date-time */
             snoozeUntil?: string;
-            /** @enum {string} */
-            claimState: "none" | "unclaimed" | "partial" | "claimed" | "expired";
+            claimState: components["schemas"]["InboxClaimState"];
             claims: components["schemas"]["InboxClaimFact"][];
         };
         InboxRecipientReport: {
@@ -16680,6 +16712,44 @@ export interface components {
             /** @constant */
             code: 0;
             result: components["schemas"]["InboxConfirmation"];
+        };
+        /** @description Random opaque identifier shared within one UI session. Rotate on sign out or after 30 days. Never send an auth token or device ID. */
+        InboxPopupSession: string;
+        InboxPopupQuery: {
+            session: components["schemas"]["InboxPopupSession"];
+        };
+        InboxPopupCandidate: {
+            /** @constant */
+            available: false;
+        } | {
+            /** @constant */
+            available: true;
+            deliveryId: components["schemas"]["InboxMailId"];
+            /** @enum {integer} */
+            snoozeDays?: 1 | 7;
+        };
+        InboxPopupCandidateResponse: {
+            /** @constant */
+            code: 0;
+            result: components["schemas"]["InboxPopupCandidate"];
+        };
+        InboxPopupAction: {
+            session: components["schemas"]["InboxPopupSession"];
+            deliveryId: components["schemas"]["InboxMailId"];
+            /** @enum {string} */
+            action: "impression" | "collapse" | "dismiss" | "snooze_1d" | "snooze_7d" | "never_show";
+        };
+        InboxPopupDecision: {
+            /** @description False on replay or stale candidate. Only a new accepted impression should open automatically. */
+            changed: boolean;
+            state: components["schemas"]["InboxPopupState"];
+            /** Format: date-time */
+            snoozeUntil?: string;
+        };
+        InboxPopupDecisionResponse: {
+            /** @constant */
+            code: 0;
+            result: components["schemas"]["InboxPopupDecision"];
         };
         InboxMessageResponse: {
             /** @constant */
@@ -19987,6 +20057,144 @@ export interface operations {
             };
             /** @description The state or revision has changed. Refresh before retrying. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Operation failed. No internal details are returned. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    findInboxPopup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxPopupQuery"];
+            };
+        };
+        responses: {
+            /** @description Select one eligible inbox popup without recording an impression. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxPopupCandidateResponse"];
+                };
+            };
+            /** @description Malformed or invalid parameters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing or invalid session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing permission, account not writable or CSRF failure. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Operation failed. No internal details are returned. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    changeInboxPopup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxPopupAction"];
+            };
+        };
+        responses: {
+            /** @description Acknowledge an impression or update its popup decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxPopupDecisionResponse"];
+                };
+            };
+            /** @description Malformed or invalid parameters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing or invalid session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing permission, account not writable or CSRF failure. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description The requested resource does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Interaction rate limit reached. Honor Retry-After. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -82,7 +82,7 @@ func freezeRewards(tx *gorm.DB, campaignID uint64, spec CampaignSpec) error {
 }
 
 type AttachmentView struct {
-	ID          uint64     `json:"id"`
+	ID          MailID     `json:"id"`
 	Key         string     `json:"key"`
 	Kind        string     `json:"kind"`
 	IconURL     string     `json:"iconUrl"`
@@ -125,7 +125,7 @@ func attachmentViews(db *gorm.DB, userID, deliveryID, campaignID uint64, expires
 		if !inboxmail.IsSuccessfulClaimStatus(status) && deadline != nil && !now.Before(*deadline) {
 			status = inboxmail.ClaimStatusExpired
 		}
-		result = append(result, AttachmentView{ID: a.ID, Key: a.AttachmentKey, Kind: a.Handler, Name: a.Name, Description: a.Description, IconURL: a.IconURL, Quantity: 1, Status: status, Deadline: deadline})
+		result = append(result, AttachmentView{ID: MailID(a.ID), Key: a.AttachmentKey, Kind: a.Handler, Name: a.Name, Description: a.Description, IconURL: a.IconURL, Quantity: 1, Status: status, Deadline: deadline})
 	}
 	return result, nil
 }

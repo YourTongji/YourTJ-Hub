@@ -98,7 +98,7 @@ final class UnsupportedInboxBlock extends InboxBlock {
 /// an archive operation. Paging and requests use the delivery ID, never a user ID.
 final class InboxMailItem {
   InboxMailItem.fromJson(Map<String, dynamic> json)
-    : deliveryId = json['deliveryId'] as int,
+    : deliveryId = _mailId(json['deliveryId']),
       title = json['title'] as String,
       summary = json['summary'] as String,
       createdAt = DateTime.parse(json['createdAt'] as String),
@@ -108,7 +108,7 @@ final class InboxMailItem {
       isRead = json['isRead'] as bool,
       isArchived = json['isArchived'] as bool,
       isTest = json['isTest'] as bool? ?? false,
-      claimState = json['claimState'] as String,
+      claimState = _claimState(json['claimState']),
       claimable = json['claimable'] as bool;
 
   final int deliveryId;
@@ -126,10 +126,10 @@ final class InboxMailItem {
 final class InboxMailPage {
   InboxMailPage.fromJson(Map<String, dynamic> json)
     : items = [
-        for (final item in json['items'] as List)
+        for (final item in json['items'] as List? ?? const [])
           InboxMailItem.fromJson(item as Map<String, dynamic>),
       ],
-      nextCursor = json['nextCursor'] as int;
+      nextCursor = _mailId(json['nextCursor'], cursor: true);
 
   final List<InboxMailItem> items;
   final int nextCursor;
@@ -137,14 +137,22 @@ final class InboxMailPage {
 
 final class InboxAttachmentView {
   InboxAttachmentView.fromJson(Map<String, dynamic> json)
-    : id = json['id'] as int,
+    : id = _mailId(json['id']),
       key = json['key'] as String,
       kind = json['kind'] as String,
       iconUrl = json['iconUrl'] as String,
       name = json['name'] as String,
       description = json['description'] as String,
       quantity = json['quantity'] as int,
-      status = json['status'] as String,
+      status = _known(json['status'], const {
+        'unclaimed',
+        'pending',
+        'granted',
+        'already_owned',
+        'failed',
+        'expired',
+        'dry_run',
+      }),
       deadline = json['deadline'] == null
           ? null
           : DateTime.parse(json['deadline'] as String);
@@ -185,15 +193,73 @@ final class InboxMailChange {
 /// remaining live attachments. Use claimable when offering another attempt.
 final class InboxClaimResult {
   InboxClaimResult.fromJson(Map<String, dynamic> json)
-    : deliveryId = json['deliveryId'] as int,
-      claimState = json['claimState'] as String,
+    : deliveryId = _mailId(json['deliveryId']),
+      claimState = _claimState(json['claimState']),
       claimable = json['claimable'] as bool,
       attachments = [
-        for (final row in json['attachments'] as List)
+        for (final row in json['attachments'] as List? ?? const [])
           InboxAttachmentView.fromJson(row as Map<String, dynamic>),
       ];
   final int deliveryId;
   final String claimState;
   final bool claimable;
   final List<InboxAttachmentView> attachments;
+}
+
+const _maxSafeId = 9007199254740991;
+
+// Accept numeric IDs only when all clients can represent them exactly.
+// Reject overflows before constructing a follow-up request for another row.
+int _mailId(Object? raw, {bool cursor = false}) {
+  if (raw is int && raw >= (cursor ? 0 : 1) && raw <= _maxSafeId) return raw;
+  if (raw is String && RegExp(r'^(0|[1-9][0-9]{0,18})$').hasMatch(raw)) {
+    final n = int.tryParse(raw, radix: 10);
+    if (n != null && n >= (cursor ? 0 : 1) && n.toString() == raw) return n;
+  }
+  throw const FormatException('Invalid inbox ID');
+}
+
+Object inboxMailIdForJson(int id) {
+  if (id < 0) throw const FormatException('Invalid inbox ID');
+  return id > _maxSafeId ? id.toString() : id;
+}
+
+String _known(Object? raw, Set<String> allowed) =>
+    raw is String && allowed.contains(raw) ? raw : 'unknown';
+String _claimState(Object? value) =>
+    _known(value, const {'none', 'unclaimed', 'partial', 'claimed', 'expired'});
+
+final class InboxPopupCandidate {
+  InboxPopupCandidate.fromJson(Map<String, dynamic> json)
+    : deliveryId = json['available'] == true
+          ? _mailId(json['deliveryId'])
+          : null,
+      snoozeDays = switch (json['snoozeDays']) {
+        1 => 1,
+        7 => 7,
+        _ => null,
+      };
+  final int? deliveryId;
+  final int? snoozeDays;
+  bool get available => deliveryId != null;
+}
+
+final class InboxPopupDecision {
+  InboxPopupDecision.fromJson(Map<String, dynamic> json)
+    : state = _known(json['state'], const {
+        'pending',
+        'shown',
+        'dismissed',
+        'collapsed',
+        'snoozed',
+        'muted',
+      }),
+      changed = json['changed'] == true,
+      snoozeUntil = json['snoozeUntil'] == null
+          ? null
+          : DateTime.tryParse(json['snoozeUntil'] as String);
+  final String state;
+  final bool changed;
+  final DateTime? snoozeUntil;
+  bool get shouldOpen => changed && state == 'shown';
 }

@@ -37,7 +37,7 @@ func testMailbox(t *testing.T, db *gorm.DB) {
 	deliver(59, 1, "failed")
 	list := func(filter string, cursor uint64, limit int, at time.Time) MailPage {
 		t.Helper()
-		page, err := ListMail(db, 1, MailQuery{Filter: filter, Cursor: cursor, Limit: limit}, at)
+		page, err := ListMail(db, 1, MailQuery{Filter: filter, Cursor: MailID(cursor), Limit: limit}, at)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -48,11 +48,11 @@ func testMailbox(t *testing.T, db *gorm.DB) {
 		t.Fatalf("first page %d %#v", len(page.Items), page.NextCursor)
 	}
 	deliver(60, 1, "delivered")
-	next := list("unread", page.NextCursor, 50, now)
+	next := list("unread", uint64(page.NextCursor), 50, now)
 	if len(next.Items) != 5 || next.NextCursor != 0 || next.Items[0].DeliveryID != 5 {
 		t.Fatalf("next %+v", next)
 	}
-	for _, q := range []MailQuery{{Filter: "invalid"}, {Limit: -1}, {Cursor: ^uint64(0)}} {
+	for _, q := range []MailQuery{{Filter: "invalid"}, {Limit: -1}, {Cursor: ^MailID(0)}} {
 		if _, err := ListMail(db, 1, q, now); !errors.Is(err, ErrMailParams) {
 			t.Fatalf("invalid query: %v", err)
 		}

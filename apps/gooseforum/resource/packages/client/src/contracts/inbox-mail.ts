@@ -88,3 +88,58 @@ export type InboxConfirmation = components['schemas']['InboxConfirmation']
 export type InboxDecision = components['schemas']['InboxDecision']
 
 export type InboxPublisherReport = components['schemas']['InboxPublisherReport']
+export type InboxMailId = components['schemas']['InboxMailId']
+export type InboxMailCursor = components['schemas']['InboxMailCursor']
+export type InboxClaimState = components['schemas']['InboxClaimState']
+export type InboxCampaignStatus = components['schemas']['InboxCampaignStatus']
+export type InboxPopupState = components['schemas']['InboxPopupState']
+export type InboxPopupAction = components['schemas']['InboxPopupAction']
+export type InboxPopupCandidate = components['schemas']['InboxPopupCandidate']
+export type InboxPopupQuery = components['schemas']['InboxPopupQuery']
+export type InboxPopupDecision = components['schemas']['InboxPopupDecision']
+
+// IDs stay opaque on the wire. Never coerce a large decimal string to Number.
+export function readInboxMailId(value: unknown, cursor = false): InboxMailId {
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value >= (cursor ? 0 : 1)) return value
+  if (cursor && value === '0') return value
+  if (typeof value === 'string' && /^[1-9][0-9]{0,18}$/.test(value) &&
+      (value.length < 19 || value <= '9223372036854775807')) return value
+  throw new TypeError('Invalid inbox ID')
+}
+
+const claimStates = {
+  none: true, unclaimed: true, partial: true, claimed: true, expired: true,
+} satisfies Record<InboxClaimState, true>
+const attachmentStates = {
+  unclaimed: true, pending: true, granted: true, already_owned: true,
+  failed: true, expired: true, dry_run: true,
+} satisfies Record<InboxAttachmentView['status'], true>
+
+function known<T extends string>(states: Record<T, true>, state: T): T | 'unknown' {
+  return Object.prototype.hasOwnProperty.call(states, state) ? state : 'unknown'
+}
+
+export function readInboxPage(page: InboxMailPage) {
+  return {
+    nextCursor: readInboxMailId(page.nextCursor, true),
+    items: (page.items ?? []).map(item => ({
+      ...item, deliveryId: readInboxMailId(item.deliveryId),
+      claimState: known(claimStates, item.claimState),
+    })),
+  }
+}
+
+export function readInboxClaim(result: InboxClaimResult) {
+  return {
+    ...result, deliveryId: readInboxMailId(result.deliveryId),
+    claimState: known(claimStates, result.claimState),
+    attachments: (result.attachments ?? []).map(item => ({
+      ...item, id: readInboxMailId(item.id),
+      status: known(attachmentStates, item.status),
+    })),
+  }
+}
+
+export function shouldOpenInboxPopup(decision: { state: string, changed: boolean }): boolean {
+  return decision.changed === true && decision.state === 'shown'
+}

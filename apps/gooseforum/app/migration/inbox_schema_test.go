@@ -24,6 +24,7 @@ var inboxTableNames = []string{
 	"inbox_campaign_run",
 	"inbox_delivery",
 	"inbox_claim",
+	"inbox_popup_impression",
 }
 
 // 生产迁移入口必须注册全部站内信模型：注册丢失时表永远不会创建，

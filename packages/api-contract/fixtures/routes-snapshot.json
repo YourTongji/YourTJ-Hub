@@ -1673,6 +1673,14 @@
   },
   {
     "method": "POST",
+    "path": "/api/inbox-mail/popup-action"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/popup-candidate"
+  },
+  {
+    "method": "POST",
     "path": "/api/inbox-mail/read"
   },
   {

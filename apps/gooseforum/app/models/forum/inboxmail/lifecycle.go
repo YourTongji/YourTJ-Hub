@@ -28,6 +28,9 @@ func DeleteUserDataTx(tx *gorm.DB, userID uint64) error {
 	if userID == 0 {
 		return nil
 	}
+	if err := tx.Where("user_id=?", userID).Delete(&PopupImpressionEntity{}).Error; err != nil {
+		return fmt.Errorf("inboxmail: delete user popup history: %w", err)
+	}
 	if err := tx.Exec("DELETE FROM "+claimTableName+" WHERE user_id = ?", userID).Error; err != nil {
 		return fmt.Errorf("inboxmail: delete user claims: %w", err)
 	}
@@ -46,6 +49,9 @@ func DeleteUserDataTx(tx *gorm.DB, userID uint64) error {
 func AnonymizeUserDataTx(tx *gorm.DB, userID uint64) error {
 	if userID == 0 {
 		return nil
+	}
+	if err := tx.Where("user_id=?", userID).Delete(&PopupImpressionEntity{}).Error; err != nil {
+		return fmt.Errorf("inboxmail: delete user popup history: %w", err)
 	}
 	if err := tx.Exec(
 		"UPDATE "+deliveryTableName+" SET user_id = ?, dedupe_key = ? || CAST(id AS TEXT), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?",

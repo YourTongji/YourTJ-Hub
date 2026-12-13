@@ -10,7 +10,7 @@ import (
 )
 
 type InboxDeliveryRequest struct {
-	DeliveryID uint64 `json:"deliveryId"`
+	DeliveryID inboxmailservice.MailID `json:"deliveryId"`
 }
 
 func ListInboxMail(req component.BetterRequest[inboxmailservice.MailQuery]) component.Response {
@@ -18,12 +18,12 @@ func ListInboxMail(req component.BetterRequest[inboxmailservice.MailQuery]) comp
 }
 
 func GetInboxMail(req component.BetterRequest[InboxDeliveryRequest]) component.Response {
-	return mailboxResponse(inboxmailservice.MailDetail(inboxDB(req), req.UserId, req.Params.DeliveryID, time.Now().UTC()))
+	return mailboxResponse(inboxmailservice.MailDetail(inboxDB(req), req.UserId, uint64(req.Params.DeliveryID), time.Now().UTC()))
 }
 
 func ChangeInboxMail(action string) func(component.BetterRequest[InboxDeliveryRequest]) component.Response {
 	return func(req component.BetterRequest[InboxDeliveryRequest]) component.Response {
-		return mailboxResponse(inboxmailservice.ChangeMail(inboxDB(req), req.UserId, req.Params.DeliveryID, action, time.Now().UTC()))
+		return mailboxResponse(inboxmailservice.ChangeMail(inboxDB(req), req.UserId, uint64(req.Params.DeliveryID), action, time.Now().UTC()))
 	}
 }
 
@@ -32,7 +32,7 @@ func ReadAllInboxMail(req component.BetterRequest[struct{}]) component.Response 
 }
 
 func ClaimAllInboxMail(req component.BetterRequest[InboxDeliveryRequest]) component.Response {
-	return mailboxResponse(inboxmailservice.ClaimAll(inboxDB(req), req.UserId, req.Params.DeliveryID))
+	return mailboxResponse(inboxmailservice.ClaimAll(inboxDB(req), req.UserId, uint64(req.Params.DeliveryID)))
 }
 
 func mailboxResponse(result any, err error) component.Response {
@@ -51,5 +51,13 @@ func mailboxResponse(result any, err error) component.Response {
 }
 
 func RecordInboxCTA(req component.BetterRequest[InboxDeliveryRequest]) component.Response {
-	return mailboxResponse(inboxmailservice.RecordCTA(inboxDB(req), req.UserId, req.Params.DeliveryID, time.Now().UTC()))
+	return mailboxResponse(inboxmailservice.RecordCTA(inboxDB(req), req.UserId, uint64(req.Params.DeliveryID), time.Now().UTC()))
+}
+
+func FindInboxPopup(req component.BetterRequest[inboxmailservice.PopupQuery]) component.Response {
+	return mailboxResponse(inboxmailservice.FindPopup(inboxDB(req), req.UserId, req.Params, time.Now().UTC()))
+}
+
+func ChangeInboxPopup(req component.BetterRequest[inboxmailservice.PopupAction]) component.Response {
+	return mailboxResponse(inboxmailservice.ChangePopup(inboxDB(req), req.UserId, req.Params))
 }

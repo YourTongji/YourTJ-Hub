@@ -318,7 +318,8 @@ InboxCampaignReceipt:
     id: { type: integer, minimum: 1 }
     messageVersionId: { type: integer, minimum: 1 }
     revision: { type: integer, minimum: 1 }
-    status: { type: string, enum: [draft, scheduled, running, paused, completed, cancelled, failed] }
+    status:
+      $ref: '#/InboxCampaignStatus'
     configHash: { type: string, pattern: '^[a-f0-9]{64}$' }
     estimatedRecipients: { type: integer, minimum: 0 }
     retracted: { type: boolean }
@@ -367,7 +368,8 @@ InboxMailQuery:
   additionalProperties: false
   properties:
     filter: { type: string, enum: [all, unread, claimable, archived], default: all }
-    cursor: { type: integer, format: int64, minimum: 0, default: 0 }
+    cursor:
+      $ref: '#/InboxMailCursor'
     limit:
       type: integer
       minimum: 0
@@ -379,7 +381,8 @@ InboxDeliveryRequest:
   required: [deliveryId]
   additionalProperties: false
   properties:
-    deliveryId: { type: integer, format: int64, minimum: 1 }
+    deliveryId:
+      $ref: '#/InboxMailId'
 
 InboxReadAllRequest:
   type: object
@@ -390,7 +393,8 @@ InboxMailItem:
   required: [deliveryId, title, summary, createdAt, isRead, isArchived, claimState, claimable]
   additionalProperties: false
   properties:
-    deliveryId: { type: integer, format: int64, minimum: 1 }
+    deliveryId:
+      $ref: '#/InboxMailId'
     title: { type: string }
     summary: { type: string }
     createdAt: { type: string, format: date-time }
@@ -398,7 +402,8 @@ InboxMailItem:
     isRead: { type: boolean }
     isArchived: { type: boolean }
     isTest: { type: boolean, description: Private test copy. No grant possible. }
-    claimState: { type: string, enum: [none, unclaimed, partial, claimed, expired] }
+    claimState:
+      $ref: '#/InboxClaimState'
     claimable:
       type: boolean
       description: At least one non-terminal attachment with time remaining, independent of read and archive state.
@@ -414,17 +419,15 @@ InboxMailPage:
       items:
         $ref: '#/InboxMailItem'
     nextCursor:
-      type: integer
-      format: int64
-      minimum: 0
-      description: Exclusive upper bound for the next page. Zero means end.
+      $ref: '#/InboxMailCursor'
 
 InboxAttachmentView:
   type: object
   required: [id, key, kind, iconUrl, name, description, quantity, status]
   additionalProperties: false
   properties:
-    id: { type: integer, format: int64, minimum: 1 }
+    id:
+      $ref: '#/InboxMailId'
     key:
       $ref: '#/InboxReference'
     kind: { type: string, const: badge }
@@ -492,8 +495,10 @@ InboxClaimResult:
   required: [deliveryId, claimState, claimable, attachments]
   additionalProperties: false
   properties:
-    deliveryId: { type: integer, format: int64, minimum: 1 }
-    claimState: { type: string, enum: [none, unclaimed, partial, claimed, expired] }
+    deliveryId:
+      $ref: '#/InboxMailId'
+    claimState:
+      $ref: '#/InboxClaimState'
     claimable:
       type: boolean
       description: At least one live item can still be claimed or retried. Mixed successful and expired results may be partial and no longer claimable.
@@ -537,7 +542,8 @@ InboxCampaignSummary:
   properties:
     id: { type: integer, minimum: 1 }
     name: { type: string }
-    status: { type: string, enum: [draft, scheduled, running, paused, completed, cancelled, failed] }
+    status:
+      $ref: '#/InboxCampaignStatus'
     revision: { type: integer, minimum: 1 }
     scheduleType: { type: string, enum: [immediate, scheduled, event] }
     updatedAt: { type: string, format: date-time }
@@ -747,11 +753,13 @@ InboxDeliveryFact:
     isRead: { type: boolean }
     readAt: { type: string, format: date-time }
     archived: { type: boolean }
-    popupState: { type: string, enum: [pending, shown, dismissed, collapsed, snoozed, muted] }
+    popupState:
+      $ref: '#/InboxPopupState'
     firstImpressionAt: { type: string, format: date-time }
     firstCtaAt: { type: string, format: date-time }
     snoozeUntil: { type: string, format: date-time }
-    claimState: { type: string, enum: [none, unclaimed, partial, claimed, expired] }
+    claimState:
+      $ref: '#/InboxClaimState'
     claims:
       type: array
       items: { $ref: '#/InboxClaimFact' }
@@ -850,3 +858,97 @@ InboxConfirmationResponse:
     code: { type: integer, const: 0 }
     result:
       $ref: '#/InboxConfirmation'
+
+InboxMailId:
+  description: Positive signed 64-bit ID. Above 9007199254740991 use canonical decimal text to prevent rounding. Maximum 9223372036854775807.
+  oneOf:
+    - { type: integer, minimum: 1, maximum: 9007199254740991 }
+    - { type: string, pattern: '^[1-9][0-9]{0,18}$' }
+
+InboxMailCursor:
+  description: Exclusive delivery ID. Zero means start on input and end on output.
+  oneOf:
+    - { type: integer, minimum: 0, maximum: 9007199254740991 }
+    - { type: string, pattern: '^(0|[1-9][0-9]{0,18})$' }
+
+InboxClaimState:
+  type: string
+  enum: [none, unclaimed, partial, claimed, expired]
+
+InboxCampaignStatus:
+  type: string
+  enum: [draft, scheduled, running, paused, completed, cancelled, failed]
+
+InboxPopupState:
+  type: string
+  enum: [pending, shown, dismissed, collapsed, snoozed, muted]
+
+InboxPopupSession:
+  type: string
+  pattern: '^[A-Za-z0-9_-]{16,96}$'
+  description: Random opaque identifier shared within one UI session. Rotate on sign out or after 30 days. Never send an auth token or device ID.
+
+InboxPopupQuery:
+  type: object
+  required: [session]
+  additionalProperties: false
+  properties:
+    session:
+      $ref: '#/InboxPopupSession'
+
+InboxPopupAction:
+  type: object
+  required: [session, deliveryId, action]
+  additionalProperties: false
+  properties:
+    session:
+      $ref: '#/InboxPopupSession'
+    deliveryId:
+      $ref: '#/InboxMailId'
+    action:
+      type: string
+      enum: [impression, collapse, dismiss, snooze_1d, snooze_7d, never_show]
+
+InboxPopupCandidate:
+  oneOf:
+    - type: object
+      required: [available]
+      additionalProperties: false
+      properties:
+        available: { type: boolean, const: false }
+    - type: object
+      required: [available, deliveryId]
+      additionalProperties: false
+      properties:
+        available: { type: boolean, const: true }
+        deliveryId:
+          $ref: '#/InboxMailId'
+        snoozeDays: { type: integer, enum: [1, 7] }
+
+InboxPopupDecision:
+  type: object
+  required: [changed, state]
+  additionalProperties: false
+  properties:
+    changed: { type: boolean, description: False on replay or stale candidate. Only a new accepted impression should open automatically. }
+    state:
+      $ref: '#/InboxPopupState'
+    snoozeUntil: { type: string, format: date-time }
+
+InboxPopupCandidateResponse:
+  type: object
+  required: [code, result]
+  additionalProperties: false
+  properties:
+    code: { type: integer, const: 0 }
+    result:
+      $ref: '#/InboxPopupCandidate'
+
+InboxPopupDecisionResponse:
+  type: object
+  required: [code, result]
+  additionalProperties: false
+  properties:
+    code: { type: integer, const: 0 }
+    result:
+      $ref: '#/InboxPopupDecision'
