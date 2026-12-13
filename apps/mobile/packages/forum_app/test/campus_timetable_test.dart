@@ -891,6 +891,73 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets(
+    'landscape timetable keyboard leaves whole name and location fields in reach',
+    (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(874, 402)
+        ..viewPadding = const FakeViewPadding(left: 62, right: 62, bottom: 20)
+        ..padding = const FakeViewPadding(left: 62, right: 62, bottom: 20);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(campusTestApp(FakeCampusRepository()));
+      await tester.pumpAndSettle();
+      await _openTimetable(tester);
+      final l = AppLocalizations.of(tester.element(find.byType(CampusPage)));
+      await tester.tap(find.byTooltip(l.timetableAddBlock));
+      await tester.pumpAndSettle();
+      final first = find.byType(TextField).first;
+      expect(
+        tester
+            .widget<EditableText>(find.byType(EditableText).first)
+            .focusNode
+            .hasFocus,
+        isTrue,
+      );
+      await tester.enterText(first, '社团例会');
+      tester.view
+        ..padding = const FakeViewPadding(left: 62, right: 62)
+        ..viewInsets = const FakeViewPadding(bottom: 224);
+      await tester.pumpAndSettle();
+      for (final field in [first, find.byType(TextField).at(1)]) {
+        final scroll = find
+            .ancestor(of: field, matching: find.byType(SingleChildScrollView))
+            .first;
+        final viewport = tester.getRect(scroll);
+        final rect = tester.getRect(field);
+        final editable = find.descendant(
+          of: field,
+          matching: find.byType(EditableText),
+        );
+        expect(
+          tester.widget<EditableText>(editable).focusNode.hasFocus,
+          isTrue,
+        );
+        expect(rect.top, greaterThanOrEqualTo(viewport.top - .1));
+        expect(rect.bottom, lessThanOrEqualTo(viewport.bottom + .1));
+        expect(field.hitTestable(), findsOneWidget);
+        expect(
+          find.text(l.timetableSaveBlock).last.hitTestable(),
+          findsOneWidget,
+        );
+        expect(find.text(l.commonCancel).hitTestable(), findsOneWidget);
+        expect(
+          tester.getBottomRight(find.text(l.timetableSaveBlock).last).dy,
+          lessThanOrEqualTo(178),
+        );
+        if (field == first) {
+          await tester.testTextInput.receiveAction(TextInputAction.next);
+          await tester.pumpAndSettle();
+        }
+      }
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text(l.commonCancel));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets('header add button opens the block editor directly', (
     tester,
   ) async {

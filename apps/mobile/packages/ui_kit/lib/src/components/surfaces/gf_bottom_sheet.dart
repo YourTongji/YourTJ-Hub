@@ -149,6 +149,14 @@ Future<T?> showGfBottomSheet<T>(
               ? media.viewInsets
               : EdgeInsets.zero;
 
+          // Give the editor the first 256dp above a landscape keyboard.
+          // Reduce the outer gap continuously, keeping the hinge and safe area.
+          final double margin = activeInsets.bottom == 0
+              ? GfSpace.xxl
+              : ((media.size.height - activeInsets.vertical - 256) / 2).clamp(
+                  GfSpace.sm,
+                  GfSpace.xxl,
+                );
           final Rect safeRect = GfOverlayAnchorGeometry.solveModalSafeRect(
             viewportSize: media.size,
             safeArea: media.viewPadding,
@@ -156,17 +164,17 @@ Future<T?> showGfBottomSheet<T>(
             hingeRect: metrics.hingeRect,
             placement: placement,
             preferredOrigin: anchorOrigin,
-            margin: 24,
+            margin: margin,
           );
 
           final double padLeft = math.max(24.0, safeRect.left);
-          final double padTop = math.max(24.0, safeRect.top);
+          final double padTop = math.max(margin, safeRect.top);
           final double padRight = math.max(
             24.0,
             media.size.width - safeRect.right,
           );
           final double padBottom = math.max(
-            24.0 + activeInsets.bottom,
+            margin + activeInsets.bottom,
             media.size.height - safeRect.bottom,
           );
 
@@ -177,8 +185,12 @@ Future<T?> showGfBottomSheet<T>(
               Alignment.center,
           };
 
+          // viewInsets already tracks the keyboard animation frame by frame.
+          // Tweening each new value would leave the actions behind the keys.
           return AnimatedPadding(
-            duration: GfMotion.duration(panelContext, GfMotion.content),
+            duration: keyboardAware
+                ? Duration.zero
+                : GfMotion.duration(panelContext, GfMotion.content),
             curve: GfMotion.enterCurve,
             padding: EdgeInsets.fromLTRB(padLeft, padTop, padRight, padBottom),
             child: LayoutBuilder(
@@ -246,9 +258,7 @@ Future<T?> showGfBottomSheet<T>(
         final double? panelHeight = height == null
             ? null
             : math.min(height, availableHeight);
-        return AnimatedPadding(
-          duration: GfMotion.duration(sheetContext, GfMotion.content),
-          curve: GfMotion.enterCurve,
+        return Padding(
           padding: EdgeInsets.only(bottom: insets),
           child: GfBottomSheet(
             floating: false,

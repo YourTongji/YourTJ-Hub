@@ -820,10 +820,12 @@ validation; simulator/debug execution does not establish production frame-rate g
   handle when dragging is enabled. Device safe areas are consumed once: the title starts at the panel's own
   padding, and the panel background extends behind the bottom home indicator. Scheduler pickers,
   course filters, account pickers, Wiki contents, language selection and publishing tools share
-  this behavior. Input sheets and confirmation dialogs avoid the software keyboard. Review and
-  reply forms allow the whole form to scroll when enlarged text and the keyboard leave too little
-  space for the editor and actions; drafts survive resizing. Reply editing still confirms discard
-  and prevents dismissal by dragging or tapping outside.
+  this behavior. Input sheets follow each keyboard inset directly. Floating sheets reduce their
+  outer gap from 24 to 8 logical pixels as the keyboard takes up space. When adding a timetable
+  block, Next takes focus from the name to the location and scrolls it into view. Cancel and
+  Save stay above the keyboard. Confirmation dialogs also avoid the keyboard. Reply forms can
+  scroll when enlarged text leaves little space. Resizing keeps drafts, and closing a changed
+  reply still requires explicit confirmation. Dragging or tapping outside cannot dismiss it.
 - `Current`: shared form inputs use 16-pixel text. Button backgrounds use minimum heights of
   32/40/44/48 pixels by size, within touch targets of at least 48 pixels. Both grow for wrapped or
   enlarged labels; disabled actions remain visibly muted. Category chips have a compact 24-pixel
@@ -2186,14 +2188,14 @@ move actions. Saved edits retain their input until the server succeeds.
 
 `Current`: course reviews keep changed input behind an explicit discard confirmation, block dismissal
 while saving and retain the form on failure. Rating stars expose selected semantics and 48-pixel touch
-targets. The write/edit sheet is editor-first: the title, a compact meta block (offering chip and
-anonymous switch, then the rating stars), a pinned formatting toolbar and a pinned action row
-(counter plus cancel and submit) surround a body that scrolls inside its own bounded region, so long
-reviews never push the toolbar or the actions out of reach. The meta block shows every control without
-a hidden horizontal scroll while the panel has room, and falls back to one scrollable row — stars and
-anonymous switch first — only when the keyboard plus a large text scale squeeze the panel below 300
-pixels. The sheet keeps the panel above the keyboard at every supported
-text scale. Applying a template inserts into the existing controller in place — focus, selection and
+targets. The review body scrolls independently of Cancel and Submit. When there is room, the sheet
+shows the title and template picker, offering, rating, posting identity, formatting tools and character
+count. In shorter sheets the rating, identity and offering share a horizontal scroller. When a
+landscape keyboard leaves too little space, the title and character count give way to a keyboard
+dismissal button. The sheet keeps the posting identity beside the actions if only one control
+row fits. Hiding the keyboard restores the controls without changing the draft, selection or
+identity. The formatting tools appear when there is space for both the toolbar and a line of text.
+Applying a template inserts into the existing controller in place — focus, selection and
 undo history survive, the caret lands after a leading heading or label (typed text does not inherit the label's bold), and a non-empty body still asks before
 being replaced. Templates convert line by line so the Quick template's bare `-` placeholders become
 empty bullet items instead of swallowing the Pros/Cons labels above them. Cached AI summaries start collapsed, with refresh available inside the expanded section.

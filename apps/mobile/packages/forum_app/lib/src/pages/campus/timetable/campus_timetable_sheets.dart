@@ -586,6 +586,7 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
   late final TimetableBlock? _block = widget.block;
   late final _title = TextEditingController(text: _block?.title ?? '');
   late final _place = TextEditingController(text: _block?.place ?? '');
+  final _placeFocus = FocusNode(debugLabel: 'timetable-block-place');
   late final _note = TextEditingController(text: _block?.note ?? '');
   late Set<int> _days = {
     ...(_block?.days ?? widget.range?.days ?? const <int>[]),
@@ -705,6 +706,7 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
   void dispose() {
     _title.dispose();
     _place.dispose();
+    _placeFocus.dispose();
     _note.dispose();
     super.dispose();
   }
@@ -760,11 +762,15 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
                     autofocus: _block == null,
                     maxLength: 40,
                     textInputAction: TextInputAction.next,
+                    // Visual traversal can pick a pinned button when the next
+                    // field is below a short viewport.
+                    onEditingComplete: _placeFocus.requestFocus,
                     onChanged: (_) => setState(() {}),
                   ),
                   const SizedBox(height: 4),
                   GfInput(
                     controller: _place,
+                    focusNode: _placeFocus,
                     labelText: l.timetableBlockPlace,
                     hintText: l.timetableBlockPlaceHint,
                     maxLength: 40,
@@ -931,10 +937,12 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
             ),
           ),
           if (_saveFailed) _memoError(context),
-          // Pinned so the keyboard or open sections never hide the choice:
-          // leave without changes, or keep them.
+          // The sheet already keeps this row above the keyboard. Give the
+          // focused field room for its floating label and caret scroll margin.
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+            padding: MediaQuery.viewInsetsOf(context).bottom > 0
+                ? const EdgeInsets.symmetric(horizontal: 20, vertical: 6)
+                : const EdgeInsets.fromLTRB(20, 8, 20, 16),
             child: Row(
               children: [
                 Expanded(
