@@ -664,11 +664,23 @@ void main() {
     await tester.tap(email);
     await tester.pumpAndSettle();
     final field = input('New email');
+    tester.view.physicalSize = const Size(874, 358);
+    await tester.pumpAndSettle();
+    final initial = tester.getRect(
+      find
+          .ancestor(of: field, matching: find.byType(SingleChildScrollView))
+          .first,
+    );
+    expect(
+      tester.getBottomRight(input('Current password')).dy,
+      lessThanOrEqualTo(initial.bottom + .1),
+    );
     await tester.enterText(field, 'next@example.com');
     final editor = tester.state<EditableTextState>(
       find.descendant(of: field, matching: find.byType(EditableText)),
     );
     tester.view
+      ..physicalSize = const Size(874, 402)
       ..padding = const FakeViewPadding(left: 62, right: 62)
       ..viewInsets = const FakeViewPadding(bottom: 224);
     await tester.pumpAndSettle();

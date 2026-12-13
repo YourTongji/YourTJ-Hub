@@ -118,7 +118,16 @@ void main() {
         );
         await tester.pumpAndSettle();
         final field = find.byType(TextField);
-        await tester.ensureVisible(field);
+        final initial = tester.getRect(
+          find
+              .ancestor(of: field, matching: find.byType(SingleChildScrollView))
+              .first,
+        );
+        expect(
+          tester.getBottomRight(field).dy,
+          lessThanOrEqualTo(initial.bottom + .1),
+        );
+        expect(field.hitTestable(), findsOneWidget);
         await tester.tap(field);
         await tester.pumpAndSettle();
         tester.view

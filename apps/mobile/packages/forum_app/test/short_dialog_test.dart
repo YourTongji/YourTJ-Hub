@@ -55,6 +55,23 @@ void main() {
         );
         await tester.pumpAndSettle();
         final field = find.byType(TextField);
+        // No field should need a programmatic scroll just to start
+        // typing with the development row on a landscape 18 Pro.
+        tester.view
+          ..physicalSize = const Size(874, 358)
+          ..viewPadding = const FakeViewPadding(left: 62, right: 62, bottom: 20)
+          ..padding = const FakeViewPadding(left: 62, right: 62, bottom: 20);
+        await tester.pumpAndSettle();
+        expect(field.hitTestable(), findsOneWidget);
+        final initial = tester.getRect(
+          find
+              .ancestor(of: field, matching: find.byType(SingleChildScrollView))
+              .first,
+        );
+        expect(
+          tester.getBottomRight(field).dy,
+          lessThanOrEqualTo(initial.bottom + .1),
+        );
         await tester.enterText(field, '测试文字');
         final editor = tester.state<EditableTextState>(
           find.byType(EditableText),

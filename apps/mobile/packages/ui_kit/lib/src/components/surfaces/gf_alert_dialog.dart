@@ -167,7 +167,7 @@ class GfAlertDialog extends StatelessWidget {
   /// Whether an alert with actions places them next to the form. Forms
   /// that need to reflow use the same constraints as the alert itself.
   static bool usesSideActions(BoxConstraints constraints) =>
-      constraints.maxHeight < 200 && constraints.maxWidth >= 464;
+      constraints.maxHeight < 360 && constraints.maxWidth >= 464;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: _buildDialog);
@@ -176,9 +176,8 @@ class GfAlertDialog extends StatelessWidget {
     final colors = GfTheme.colorsOf(context);
     final typography = GfTheme.typographyOf(context);
     final compact = constraints.maxHeight < 240;
-    // In a very short landscape window a button row below the editor
-    // would leave less than one field. Keep both scroll positions and the
-    // active text input connection as the two areas move side by side.
+    // A shallow landscape form needs room even before the keyboard opens.
+    // Keep the editor and both scroll positions as the actions move.
     final beside = actions.isNotEmpty && usesSideActions(constraints);
     final padding = compact
         ? EdgeInsets.symmetric(
@@ -225,7 +224,9 @@ class GfAlertDialog extends StatelessWidget {
       child: Flex(
         direction: beside ? Axis.horizontal : Axis.vertical,
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: beside
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.stretch,
         children: [
           Flexible(
             child: SingleChildScrollView(
