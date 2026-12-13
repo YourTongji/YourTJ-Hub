@@ -83,8 +83,30 @@ class GfProfileSkeleton extends StatelessWidget {
         final coverHeight = GfUserCard.coverHeightFor(
           constraints.maxWidth,
           topInset: MediaQuery.paddingOf(context).top,
+          viewportHeight: MediaQuery.sizeOf(context).height,
         );
         final actionHeight = GfUserCardHeader.actionHeightFor(scaler);
+        final short = GfUserCard.usesShortHeader(
+          Size(constraints.maxWidth, MediaQuery.sizeOf(context).height),
+        );
+        final identity = <Widget>[
+          GfSkeleton(width: 132, height: scaler.scale(21) * 1.24, radius: 6),
+          const SizedBox(height: 2),
+          GfSkeleton(width: 88, height: scaler.scale(14) * 1.35, radius: 5),
+        ];
+        final counts = Wrap(
+          spacing: 14,
+          children: [
+            for (final width in [64.0, 64.0, 56.0])
+              SizedBox(
+                height: 44,
+                child: Center(
+                  widthFactor: 1,
+                  child: GfSkeleton(width: width, height: 15, radius: 5),
+                ),
+              ),
+          ],
+        );
         return ListView(
           padding: EdgeInsets.zero,
           physics: const NeverScrollableScrollPhysics(),
@@ -138,17 +160,19 @@ class GfProfileSkeleton extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  GfSkeleton(
-                    width: 132,
-                    height: scaler.scale(21) * 1.24,
-                    radius: 6,
-                  ),
-                  const SizedBox(height: 2),
-                  GfSkeleton(
-                    width: 88,
-                    height: scaler.scale(14) * 1.35,
-                    radius: 5,
-                  ),
+                  if (short)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: identity,
+                        ),
+                        counts,
+                      ],
+                    )
+                  else
+                    ...identity,
                   const SizedBox(height: 8),
                   GfSkeleton(height: scaler.scale(15) * 1.4, radius: 5),
                   const SizedBox(height: 6),
@@ -159,24 +183,7 @@ class GfProfileSkeleton extends StatelessWidget {
                       radius: 5,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 14,
-                    children: [
-                      for (final width in [64.0, 64.0, 56.0])
-                        SizedBox(
-                          height: 44,
-                          child: Center(
-                            widthFactor: 1,
-                            child: GfSkeleton(
-                              width: width,
-                              height: 15,
-                              radius: 5,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+                  if (!short) ...[const SizedBox(height: 8), counts],
                 ],
               ),
             ),

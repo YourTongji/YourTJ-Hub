@@ -200,7 +200,11 @@ normal pushed route. System safe areas and keyboard insets are consumed exactly 
 blurred-cover scrim bar (displaying pure white name and topic count over the cover), a 76-pixel
 overlapping avatar with a 3-pixel canvas ring, a quiet feather-led signature without a decorative wave,
 and inline social statistics (`Following` / `Followers` / `Likes`) whose follow counts open the matching
-lists. Public profile tabs form a continuous pinned row defaulting to `topics`, with exact streams
+lists. In short landscape windows at least 520 points wide and under 500 points tall, the
+single-column member and anonymous profile headers reserve space for navigation and the full
+avatar. A shallower cover leaves room for the tabs above the home indicator. Counts sit next
+to the name when they fit, wrapping to their own line for large text or long names. The loading
+placeholder uses the same cover height. Public profile tabs form a continuous pinned row defaulting to `topics`, with exact streams
 `topics / replies / reposts / likes / [bookmarks] / badges` (no mixed Activity tab). The Replies stream renders
 X-style vertical-connector thread cards (`GfReplyThreadCard`, backed by `/u/:id/activity/replies` and
 `UserReplyPayload` with old-server fallback). The active tab expands its icon and localized

@@ -857,6 +857,85 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Widths exclude side insets. The DEV notice sits above these windows.
+  for (final (size, bottom) in const [
+    (Size(594, 422), 34.0),
+    (Size(750, 358), 20.0),
+  ]) {
+    testWidgets(
+      'landscape profile shows the selected tab above $bottom at $size',
+      (tester) async {
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = size;
+        addTearDown(tester.view.reset);
+        final repo = _Profiles();
+        final pending = Completer<PagePayload>();
+        repo.pending['/u/1/bookmarks'] = pending;
+        await _pump(
+          tester,
+          repo,
+          settle: false,
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: size,
+              padding: EdgeInsets.only(bottom: bottom),
+            ),
+            child: Theme(
+              data: gfThemeData(Brightness.light),
+              child: const ProfilePage(userId: 1, initialStream: 'bookmarks'),
+            ),
+          ),
+        );
+        final cover = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(GfProfileSkeleton),
+                matching: find.byType(GfSkeleton),
+              )
+              .first,
+        );
+        pending.complete(repo.response('/u/1/bookmarks'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getRect(find.byKey(const Key('profile-cover-image'))),
+          cover,
+        );
+        final tabs = find.byType(ProfileTabs);
+        expect(
+          tester.getBottomRight(tabs).dy,
+          lessThanOrEqualTo(size.height - bottom),
+        );
+        expect(_tab('收藏').hitTestable(), findsOneWidget);
+        expect(tester.getSize(_tab('收藏')).height, greaterThanOrEqualTo(44));
+        for (final label in ['10', '20']) {
+          expect(find.text(label).first.hitTestable(), findsOneWidget);
+        }
+        final avatar = tester.getRect(
+          find.byWidgetPredicate(
+            (w) => w is GfAvatar && w.size == GfUserCardHeader.avatarSize,
+          ),
+        );
+        expect(avatar.top, greaterThanOrEqualTo(56));
+        expect(avatar.size, const Size.square(76));
+        await tester.tap(_tab('内容'));
+        await tester.pumpAndSettle();
+        await tester.dragFrom(
+          Offset(168, size.height - bottom - 60),
+          const Offset(0, -420),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(tabs).dy, closeTo(56, 1));
+        await tester.tap(_tab('回复'));
+        await tester.pumpAndSettle();
+        expect(tester.widget<ProfileTabs>(tabs).index, 1);
+        expect(tester.getTopLeft(tabs).dy, greaterThanOrEqualTo(56));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('collapsed profile reveals title with tabs below the toolbar', (
     tester,
   ) async {

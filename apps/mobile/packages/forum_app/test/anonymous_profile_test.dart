@@ -356,12 +356,18 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(
-      find.descendant(
-        of: find.byType(ProfileTabs),
-        matching: find.textContaining('回复'),
-      ),
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(750, 358)
+      ..viewPadding = const FakeViewPadding(bottom: 20)
+      ..padding = const FakeViewPadding(bottom: 20);
+    addTearDown(tester.view.reset);
+    await tester.pumpAndSettle();
+    expect(
+      tester.getBottomRight(find.byType(ProfileTabs)).dy,
+      lessThanOrEqualTo(338),
     );
+    await tester.tap(find.byTooltip('回复'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('这是匿名回复'));
     await tester.pumpAndSettle();

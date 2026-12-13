@@ -204,10 +204,18 @@ class GfUserCard extends StatelessWidget {
     this.compact = false,
   });
 
-  /// The same image crop is used by the public header and its live editor.
-  /// Leave room for system insets, 56px navigation and the avatar overlap.
-  static double coverHeightFor(double width, {double topInset = 0}) =>
-      math.max((width / 3).clamp(112.0, 168.0), topInset + 92);
+  static bool usesShortHeader(Size window) =>
+      window.width >= 520 && window.height > 0 && window.height < 500;
+
+  /// In short windows leave room for the 56-point navigation bar and
+  /// avatar overlap, then give the remaining space to the profile tabs.
+  static double coverHeightFor(
+    double width, {
+    double topInset = 0,
+    double viewportHeight = double.infinity,
+  }) => usesShortHeader(Size(width, viewportHeight))
+      ? topInset + 56 + GfUserCardHeader.avatarOverlap + GfSpace.xs
+      : math.max((width / 3).clamp(112.0, 168.0), topInset + 92);
 
   final String avatarUrl;
   final List<Color> avatarFrameColors;
@@ -348,6 +356,16 @@ class GfUserCard extends StatelessWidget {
         ),
     ];
 
+    final inlineStats =
+        !compact &&
+        !showHeader &&
+        stats.isNotEmpty &&
+        usesShortHeader(MediaQuery.sizeOf(context));
+    final identity = [
+      nameRow,
+      const SizedBox(height: 2),
+      if (showUsername) usernameRow,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -367,9 +385,28 @@ class GfUserCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              nameRow,
-              const SizedBox(height: 2),
-              if (showUsername) usernameRow,
+              if (inlineStats)
+                SizedBox(
+                  width: double.infinity,
+                  // Keep full-size controls. Long names, translations and
+                  // enlarged text can put the counts back on their own line.
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: GfSpace.lg,
+                    runSpacing: GfSpace.xs,
+                    children: [
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: identity,
+                      ),
+                      _statistics(colors),
+                    ],
+                  ),
+                )
+              else
+                ...identity,
               if (bio != null && bio!.trim().isNotEmpty) ...<Widget>[
                 SizedBox(height: sectionGap),
                 GfText(
@@ -448,71 +485,9 @@ class GfUserCard extends StatelessWidget {
                         ),
                 ),
               ],
-              if (stats.isNotEmpty) ...<Widget>[
+              if (!inlineStats && stats.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 3),
-                GfHorizontalScrollView(
-                  scrollViewKey: const ValueKey('profile-stats-row'),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (int i = 0; i < stats.length; i++) ...[
-                        if (i > 0) SizedBox(width: compact ? 10 : 14),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minWidth: statActions[i] == null ? 0 : 48,
-                          ),
-                          child: MergeSemantics(
-                            child: Semantics(
-                              button: statActions[i] != null,
-                              child: InkWell(
-                                onTap: statActions[i],
-                                borderRadius: BorderRadius.circular(
-                                  GfRadius.sm,
-                                ),
-                                child: SizedBox(
-                                  height: statActions[i] == null ? 44 : 48,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 2,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        GfText(
-                                          stats[i].$2,
-                                          maxLines: 1,
-                                          softWrap: false,
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w700,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                            color: colors.textPrimary,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 3),
-                                        GfText(
-                                          stats[i].$1,
-                                          maxLines: 1,
-                                          softWrap: false,
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            color: colors.textSecondary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+                _statistics(colors),
               ],
             ],
           ),
@@ -520,4 +495,64 @@ class GfUserCard extends StatelessWidget {
       ],
     );
   }
+
+  Widget _statistics(GfColors colors) => GfHorizontalScrollView(
+    scrollViewKey: const ValueKey('profile-stats-row'),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (int i = 0; i < stats.length; i++) ...[
+          if (i > 0) SizedBox(width: compact ? 10 : 14),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: statActions[i] == null ? 0 : 48,
+            ),
+            child: MergeSemantics(
+              child: Semantics(
+                button: statActions[i] != null,
+                child: InkWell(
+                  onTap: statActions[i],
+                  borderRadius: BorderRadius.circular(GfRadius.sm),
+                  child: SizedBox(
+                    height: statActions[i] == null ? 44 : 48,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          GfText(
+                            stats[i].$2,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          GfText(
+                            stats[i].$1,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
 }
