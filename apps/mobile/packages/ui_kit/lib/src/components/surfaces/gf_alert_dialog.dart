@@ -49,26 +49,39 @@ Future<T?> showGfAlertDialog<T>(
               ? GfGlassClarity.off
               : GfGlassClarity.frosted);
 
+      // Dialog adds the keyboard insets itself. Pick the pane using the
+      // visible area, then pass only the clearance outside those insets.
+      final keyboard = media.viewInsets;
+      final margin = media.size.height - keyboard.vertical < 320
+          ? GfSpace.sm
+          : GfSpace.xxl;
       final Rect safeRect = GfOverlayAnchorGeometry.solveModalSafeRect(
         viewportSize: media.size,
         safeArea: media.viewPadding,
+        viewInsets: keyboard,
         hingeRect: metrics.hingeRect,
         placement: placement,
         preferredOrigin: anchorOrigin,
-        margin: GfSpace.xxl,
+        margin: margin,
       );
 
       final EdgeInsets insetPadding = EdgeInsets.fromLTRB(
-        math.max(GfSpace.xxl, safeRect.left),
-        math.max(GfSpace.xxl, safeRect.top),
-        math.max(GfSpace.xxl, media.size.width - safeRect.right),
-        math.max(GfSpace.xxl, media.size.height - safeRect.bottom),
+        math.max(GfSpace.xxl, safeRect.left - keyboard.left),
+        math.max(margin, safeRect.top - keyboard.top),
+        math.max(
+          GfSpace.xxl,
+          media.size.width - safeRect.right - keyboard.right,
+        ),
+        math.max(margin, media.size.height - safeRect.bottom - keyboard.bottom),
       );
 
       return Dialog(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
+        // Follow the IME's own frame-by-frame geometry. A second padding
+        // animation can move the caret out of view after Flutter reveals it.
+        insetAnimationDuration: Duration.zero,
         insetPadding: insetPadding,
         child: ConstrainedBox(
           constraints: BoxConstraints(
@@ -80,7 +93,9 @@ Future<T?> showGfAlertDialog<T>(
             tier: tier,
             child: GfGlassSurface.regular(
               shape: GfGlassShape.superellipse,
-              borderRadius: const BorderRadius.all(Radius.circular(GfRadius.xl)),
+              borderRadius: const BorderRadius.all(
+                Radius.circular(GfRadius.xl),
+              ),
               useSheetBlur: true,
               elevation: true,
               clarity: effectiveClarity,
@@ -114,16 +129,30 @@ class GfAlertDialog extends StatelessWidget {
   final List<Widget> actions;
 
   @override
-  Widget build(BuildContext context) {
-    final GfColors colors = GfTheme.colorsOf(context);
-    final GfTypography typography = GfTheme.typographyOf(context);
+  Widget build(BuildContext context) => LayoutBuilder(builder: _buildDialog);
+
+  Widget _buildDialog(BuildContext context, BoxConstraints constraints) {
+    final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
+    final compact = constraints.maxHeight < 240;
+    final padding = EdgeInsets.fromLTRB(
+      GfSpace.xxl,
+      compact ? GfSpace.md : GfSpace.xxl,
+      GfSpace.xxl,
+      compact ? GfSpace.md : GfSpace.xl,
+    );
+    final gap = compact ? GfSpace.sm : GfSpace.xxl;
+    final available = math.max(
+      0.0,
+      constraints.maxHeight - padding.vertical - gap,
+    );
+    // Keep room for a focused field. Tall action stacks scroll independently
+    // instead of pushing the content and cancel button out of reach.
+    final reserve = title == null && content == null
+        ? 0.0
+        : math.min(64.0, available / 2);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        GfSpace.xxl,
-        GfSpace.xxl,
-        GfSpace.xxl,
-        GfSpace.xl,
-      ),
+      padding: padding,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -158,32 +187,38 @@ class GfAlertDialog extends StatelessWidget {
             ),
           ),
           if (actions.isNotEmpty) ...[
-            const SizedBox(height: GfSpace.xxl),
-            // One or two actions share the width; more stack vertically with
-            // the confirming action first.
-            if (actions.length <= 2)
-              Row(
-                children: [
-                  for (int i = 0; i < actions.length; i++) ...[
-                    if (i > 0) const SizedBox(width: GfSpace.md),
-                    Expanded(child: actions[i]),
-                  ],
-                ],
-              )
-            else
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (int i = actions.length - 1; i >= 0; i--) ...[
-                    if (i < actions.length - 1)
-                      const SizedBox(height: GfSpace.sm),
-                    actions[i],
-                  ],
-                ],
-              ),
+            SizedBox(height: gap),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: available - reserve),
+              child: SingleChildScrollView(primary: false, child: _actions()),
+            ),
           ],
         ],
       ),
+    );
+  }
+
+  Widget _actions() {
+    // One or two actions share the width; more stack vertically with
+    // the confirming action first.
+    if (actions.length <= 2) {
+      return Row(
+        children: [
+          for (int i = 0; i < actions.length; i++) ...[
+            if (i > 0) const SizedBox(width: GfSpace.md),
+            Expanded(child: actions[i]),
+          ],
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (int i = actions.length - 1; i >= 0; i--) ...[
+          if (i < actions.length - 1) const SizedBox(height: GfSpace.sm),
+          actions[i],
+        ],
+      ],
     );
   }
 }

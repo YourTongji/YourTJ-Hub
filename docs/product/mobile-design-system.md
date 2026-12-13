@@ -254,6 +254,9 @@ overlays across every platform use the unified Liquid Glass overlay family (`GfB
 `GfGlassSurface.regular`, lightweight non-blurring barrier scrims (`12%` light / `38%` dark) and
 `GfOverlayAnchorGeometry` 4-quadrant and hinge-safe positioning (keeping menus and modals clear of
 active `.division` / `FoldingFeature` creases, top-right radial HUDs and `466×678` cover keyboards).
+Alerts account for overlapping keyboard and system insets once. The dialog follows the keyboard
+without a second padding animation. In short windows it reduces vertical margins, keeps the
+focused field in view and lets oversized groups of actions scroll separately.
 All overlays automatically follow the user's 4-mode `Glass Clarity` setting and system accessibility
 fallbacks, while Material form primitives (dropdowns, radio rows, switches, sliders) remain intact;
 see [0136](../decisions/0136-unified-liquid-glass-overlay-surfaces.md).

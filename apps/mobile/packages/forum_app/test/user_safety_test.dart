@@ -65,6 +65,66 @@ Widget app(Widget child) => MaterialApp(
   home: Scaffold(body: child),
 );
 void main() {
+  testWidgets(
+    'landscape reporting keeps the note and submit above the keyboard',
+    (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(678, 422)
+        ..viewPadding = const FakeViewPadding(left: 84, bottom: 34)
+        ..padding = const FakeViewPadding(left: 84, bottom: 34);
+      addTearDown(tester.view.reset);
+      final repository = Reports();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [postRepositoryProvider.overrideWithValue(repository)],
+          child: app(
+            Builder(
+              builder: (context) => Center(
+                child: TextButton(
+                  onPressed: () => showContentReport(
+                    context,
+                    targetType: 'chat_message',
+                    targetId: 12,
+                  ),
+                  child: const Text('Open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'First line\nSecond line');
+      tester.view
+        ..padding = const FakeViewPadding(left: 84)
+        ..viewInsets = const FakeViewPadding(bottom: 230);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final input = tester.state<EditableTextState>(find.byType(EditableText));
+      expect(input.widget.focusNode.hasFocus, isTrue);
+      final caret = input.renderEditable;
+      final cursor = caret.getLocalRectForCaret(
+        input.widget.controller.selection.extent,
+      );
+      final point = caret.localToGlobal(cursor.center);
+      final send = find.widgetWithText(FilledButton, 'Submit');
+      final viewport = find.ancestor(
+        of: find.byType(TextField),
+        matching: find.byType(SingleChildScrollView),
+      );
+      expect(tester.getRect(viewport).contains(point), isTrue);
+      expect(point.dx, greaterThan(84));
+      expect(point.dy, lessThan(tester.getTopLeft(send).dy));
+      expect(tester.getBottomRight(send).dy, lessThanOrEqualTo(192));
+      expect(send.hitTestable(), findsOneWidget);
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(repository.sent.single['note'], 'First line\nSecond line');
+    },
+  );
+
   for (final target in ['post', 'chat_message']) {
     testWidgets('$target sends a valid reason and preserves the explanation', (
       tester,
