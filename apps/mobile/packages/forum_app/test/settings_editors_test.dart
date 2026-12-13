@@ -130,37 +130,46 @@ void main() {
         expect(field.hitTestable(), findsOneWidget);
         await tester.tap(field);
         await tester.pumpAndSettle();
-        tester.view
-          ..padding = const FakeViewPadding(right: 84)
-          ..viewInsets = FakeViewPadding(bottom: closure ? 230 : 193);
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        final scroll = find
-            .ancestor(of: field, matching: find.byType(SingleChildScrollView))
-            .first;
-        final area = tester.getRect(scroll);
-        final edit = tester.getRect(find.byType(EditableText));
-        expect(edit.top, greaterThanOrEqualTo(area.top));
-        expect(edit.bottom, lessThanOrEqualTo(area.bottom));
-        if (closure) {
-          final warning = find.textContaining('注销不可撤销');
-          expect(
-            tester.getTopLeft(warning).dy,
-            greaterThanOrEqualTo(area.top - .1),
-          );
-          expect(
-            tester.getBottomRight(field).dy,
-            lessThanOrEqualTo(area.bottom + .1),
-          );
-          expect(
-            find.byType(GfDropdownButtonFormField<String>).hitTestable(),
-            findsOneWidget,
-          );
-        } else {
-          final title = find.text('用户名').first;
-          expect(tester.getTopLeft(title).dy, greaterThanOrEqualTo(area.top));
+        // Both orientations reserve the 44-point dev notice above the
+        // navigator. Exercise the taller keyboard with suggestions as well.
+        for (final (size, inset) in [
+          (const Size(678, 422), closure ? 230.0 : 193.0),
+          (const Size(466, 634), 265.0),
+          (const Size(466, 634), 304.0),
+        ]) {
+          tester.view
+            ..physicalSize = size
+            ..padding = const FakeViewPadding(right: 84)
+            ..viewInsets = FakeViewPadding(bottom: inset);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          final scroll = find
+              .ancestor(of: field, matching: find.byType(SingleChildScrollView))
+              .first;
+          final area = tester.getRect(scroll);
+          final edit = tester.getRect(find.byType(EditableText));
+          expect(edit.top, greaterThanOrEqualTo(area.top));
+          expect(edit.bottom, lessThanOrEqualTo(area.bottom));
+          if (closure) {
+            final warning = find.textContaining('注销不可撤销');
+            expect(
+              tester.getTopLeft(warning).dy,
+              greaterThanOrEqualTo(area.top - .1),
+            );
+            expect(
+              tester.getBottomRight(field).dy,
+              lessThanOrEqualTo(area.bottom + .1),
+            );
+            expect(
+              find.byType(GfDropdownButtonFormField<String>).hitTestable(),
+              findsOneWidget,
+            );
+          } else {
+            final title = find.text('用户名').first;
+            expect(tester.getTopLeft(title).dy, greaterThanOrEqualTo(area.top));
+          }
+          expect(find.text('取消').hitTestable(), findsOneWidget);
         }
-        expect(find.text('取消').hitTestable(), findsOneWidget);
         await tester.tap(find.text('取消'));
         await tester.pumpAndSettle();
         expect(field, findsNothing);

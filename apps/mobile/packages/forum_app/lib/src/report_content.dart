@@ -65,7 +65,7 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
   Widget build(BuildContext context) => LayoutBuilder(builder: _buildDialog);
 
   Widget _buildDialog(BuildContext context, BoxConstraints constraints) {
-    final beside = GfAlertDialog.usesSideActions(constraints);
+    final compact = GfAlertDialog.usesCompactSpacing(constraints);
     final l10n = AppLocalizations.of(context);
     final chat = widget.targetType == 'chat_message';
     final reasons = {
@@ -86,11 +86,11 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
           children: [
             if (chat) ...[
               GfText(l10n.messageReportPrivacy),
-              SizedBox(height: beside ? GfSpace.sm : GfSpace.md),
+              SizedBox(height: compact ? GfSpace.sm : GfSpace.md),
             ],
             GfAlertFieldPair(
-              horizontal: chat && beside,
-              spacing: beside ? GfSpace.sm : GfSpace.md,
+              horizontal: chat && GfAlertDialog.usesSideActions(constraints),
+              spacing: compact ? GfSpace.sm : GfSpace.md,
               first: GfDropdownButtonFormField<String>(
                 initialValue: _reason,
                 isExpanded: true,
@@ -109,7 +109,7 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
                 controller: _note,
                 enabled: !_busy && !stale,
                 maxLength: 300,
-                maxLines: beside ? 2 : 3,
+                maxLines: compact ? 2 : 3,
                 decoration: InputDecoration(
                   hintText: l10n.topicReportHint,
                   errorText: _error,

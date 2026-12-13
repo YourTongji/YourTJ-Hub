@@ -255,11 +255,14 @@ overlays across every platform use the unified Liquid Glass overlay family (`GfB
 `GfOverlayAnchorGeometry` 4-quadrant and hinge-safe positioning (keeping menus and modals clear of
 active `.division` / `FoldingFeature` creases, top-right radial HUDs and `466×678` cover keyboards).
 Alerts account for overlapping keyboard and system insets once. The dialog follows the keyboard
-without a second padding animation. In short windows it reduces vertical margins, keeps the
-focused field in view and lets oversized groups of actions scroll separately. In shallow landscape
-windows a wide alert puts its actions beside the form before the keyboard appears, so
-initial focus does not require scrolling past the buttons. When the title fits above the actions, the fields use the entire other
-column. Account dialogs and private notes use the same keyboard clearance. The account
+without a second padding animation. It reduces vertical margins while the keyboard is visible
+and lets oversized groups of actions scroll separately. When the dialog has less than 360 logical
+pixels of height, it also reduces field spacing and shows two lines of report text at a time.
+Narrow dialogs keep actions below the fields. This leaves room for the privacy notice, text
+field and character count on the portrait Duo cover with the development notice visible.
+At widths of at least 464 logical pixels, short dialogs place actions beside the form so the
+first field is reachable even before typing. When the title fits above the actions, the fields
+use the entire other column. Account dialogs and private notes use the same keyboard clearance. The account
 closure warning and the privacy notice for message reports stay above their controls,
 which share one row in short wide alerts. Longer translations, larger text and validation
 errors remain scrollable without replacing the active editor. The heading gets a wider

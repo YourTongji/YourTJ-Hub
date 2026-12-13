@@ -29,6 +29,20 @@ void main() {
               theme: gfThemeData(Brightness.light),
               localizationsDelegates: AppLocalizations.localizationsDelegates,
               supportedLocales: AppLocalizations.supportedLocales,
+              // In portrait the dev notice uses 44 points above the
+              // navigator. Its MediaQuery still describes the native window.
+              builder: (context, child) => Padding(
+                padding: EdgeInsets.only(
+                  top: MediaQuery.orientationOf(context) == Orientation.portrait
+                      ? 44 + MediaQuery.paddingOf(context).top
+                      : 0,
+                ),
+                child: MediaQuery.removePadding(
+                  context: context,
+                  removeTop: true,
+                  child: child!,
+                ),
+              ),
               home: Scaffold(
                 body: note
                     ? const PrivateNotesScope(
@@ -76,17 +90,26 @@ void main() {
         final editor = tester.state<EditableTextState>(
           find.byType(EditableText),
         );
-        // Simulate the Duo cover with the development row, then 18 Pro.
-        for (final pro in [false, true]) {
+        // The narrow cover stacks actions below the form. Landscape
+        // moves them beside it, then folding back restores the stack.
+        const duo = FakeViewPadding(right: 84, bottom: 34);
+        const pro = FakeViewPadding(left: 62, right: 62, bottom: 20);
+        for (final (size, safe, inset) in const [
+          (Size(466, 678), duo, 304.0),
+          (Size(678, 422), duo, 230.0),
+          (Size(874, 402), pro, 224.0),
+          (Size(402, 874), FakeViewPadding(top: 62, bottom: 34), 328.0),
+          (Size(466, 678), duo, 304.0),
+        ]) {
           tester.view
-            ..physicalSize = pro ? const Size(874, 402) : const Size(678, 422)
-            ..viewPadding = pro
-                ? const FakeViewPadding(left: 62, right: 62, bottom: 20)
-                : const FakeViewPadding(right: 84, bottom: 34)
-            ..padding = pro
-                ? const FakeViewPadding(left: 62, right: 62)
-                : const FakeViewPadding(right: 84)
-            ..viewInsets = FakeViewPadding(bottom: pro ? 224 : 230);
+            ..physicalSize = size
+            ..viewPadding = safe
+            ..padding = FakeViewPadding(
+              left: safe.left,
+              top: safe.top,
+              right: safe.right,
+            )
+            ..viewInsets = FakeViewPadding(bottom: inset);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           expect(
@@ -113,15 +136,17 @@ void main() {
                 .first;
             final item = tester.getRect(node);
             final area = tester.getRect(scroll);
+            expect(area.bottom, lessThanOrEqualTo(size.height - inset));
+            expect(area.right, lessThanOrEqualTo(size.width - safe.right));
             expect(
               item.top,
               greaterThanOrEqualTo(area.top - .1),
-              reason: '$node in $area',
+              reason: '$node in $area on $size',
             );
             expect(
               item.bottom,
               lessThanOrEqualTo(area.bottom + .1),
-              reason: '$node in $area',
+              reason: '$node in $area on $size',
             );
           }
         }
