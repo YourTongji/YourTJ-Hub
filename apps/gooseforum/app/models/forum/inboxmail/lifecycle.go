@@ -6,8 +6,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// 用户生命周期 / 数据保留的清理边界（issue #770 预留，#787 落地策略并接入
-// userservice.CloseAccount）：
+// 用户生命周期和数据保留边界（#787，接入 userservice.CloseAccount）：
 //
 //   - DeleteUserDataTx：硬删除该用户的投递与领取事实（隐私优先，默认清理策略）；
 //   - AnonymizeUserDataTx：保留投递/领取行（Campaign 统计分母不缩水），只剥离
@@ -15,7 +14,7 @@ import (
 //
 // 两个函数都是幂等的，必须由调用方开启事务（与账号关闭的其它域写入同事务提交）。
 // 内容侧（inbox_message / inbox_message_version / inbox_campaign*）不属于单个
-// 用户，不在此边界内；其保留期限由 #787 的平台级清理任务负责。
+// 用户，作为投递版本和操作审计的依据保留。
 
 const (
 	anonymizedDeliveryKeyPrefix = "anonymized:delivery:"
@@ -28,14 +27,16 @@ func DeleteUserDataTx(tx *gorm.DB, userID uint64) error {
 	if userID == 0 {
 		return nil
 	}
-	if err := tx.Where("user_id=?", userID).Delete(&PopupImpressionEntity{}).Error; err != nil {
-		return fmt.Errorf("inboxmail: delete user popup history: %w", err)
+	// Lock deliveries before claims, matching the grant path. A concurrent
+	// grant either commits before these deletes or cannot find its delivery.
+	if err := tx.Exec("DELETE FROM "+deliveryTableName+" WHERE user_id = ?", userID).Error; err != nil {
+		return fmt.Errorf("inboxmail: delete user deliveries: %w", err)
 	}
 	if err := tx.Exec("DELETE FROM "+claimTableName+" WHERE user_id = ?", userID).Error; err != nil {
 		return fmt.Errorf("inboxmail: delete user claims: %w", err)
 	}
-	if err := tx.Exec("DELETE FROM "+deliveryTableName+" WHERE user_id = ?", userID).Error; err != nil {
-		return fmt.Errorf("inboxmail: delete user deliveries: %w", err)
+	if err := tx.Where("user_id=?", userID).Delete(&PopupImpressionEntity{}).Error; err != nil {
+		return fmt.Errorf("inboxmail: delete user popup history: %w", err)
 	}
 	return nil
 }
@@ -50,20 +51,20 @@ func AnonymizeUserDataTx(tx *gorm.DB, userID uint64) error {
 	if userID == 0 {
 		return nil
 	}
-	if err := tx.Where("user_id=?", userID).Delete(&PopupImpressionEntity{}).Error; err != nil {
-		return fmt.Errorf("inboxmail: delete user popup history: %w", err)
-	}
 	if err := tx.Exec(
-		"UPDATE "+deliveryTableName+" SET user_id = ?, dedupe_key = ? || CAST(id AS TEXT), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?",
+		"UPDATE "+deliveryTableName+" SET user_id = ?, trigger_event_id = '', suppression_reason = '', dedupe_key = ? || CAST(id AS TEXT), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?",
 		AnonymizedUserID, anonymizedDeliveryKeyPrefix, userID,
 	).Error; err != nil {
 		return fmt.Errorf("inboxmail: anonymize user deliveries: %w", err)
 	}
 	if err := tx.Exec(
-		"UPDATE "+claimTableName+" SET user_id = ?, source_key = ? || CAST(id AS TEXT), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?",
+		"UPDATE "+claimTableName+" SET user_id = ?, last_error = '', source_key = ? || CAST(id AS TEXT), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?",
 		AnonymizedUserID, anonymizedClaimKeyPrefix, userID,
 	).Error; err != nil {
 		return fmt.Errorf("inboxmail: anonymize user claims: %w", err)
+	}
+	if err := tx.Where("user_id=?", userID).Delete(&PopupImpressionEntity{}).Error; err != nil {
+		return fmt.Errorf("inboxmail: delete user popup history: %w", err)
 	}
 	return nil
 }

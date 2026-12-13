@@ -10,6 +10,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/component"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/campus"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/contentDeleteEvent"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/moderationLog"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/optRecord"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pk"
@@ -34,6 +35,7 @@ func setupBatchDeleteTestDB(t *testing.T) *gorm.DB {
 		&posts.Entity{},
 		&optRecord.Entity{},
 		&moderationLog.Entity{},
+		&inboxmail.DeliveryEntity{}, &inboxmail.ClaimEntity{}, &inboxmail.PopupImpressionEntity{},
 		&contentDeleteEvent.Entity{},
 		&pushSubscription.Entity{},
 		&pk.ScheduleSnapshotEntity{}, &pk.PlanSyncOwner{}, &pk.PlanItem{},
@@ -202,6 +204,7 @@ func TestAccountCloseAnonymizeKeepsContent(t *testing.T) {
 		}
 	})
 
+	checkInbox := seedInboxForClose(t, conn, userID)
 	ids := seedBatchTopics(t, conn, userID, 9_900_000_500, 2)
 	if err := pk.UpsertScheduleSnapshot(&pk.ScheduleSnapshotEntity{UserId: userID, Plans: pk.PlanList{{Id: "p", Name: "private"}}, ActivePlanId: "p"}); err != nil {
 		t.Fatal(err)
@@ -219,6 +222,7 @@ func TestAccountCloseAnonymizeKeepsContent(t *testing.T) {
 	if res.Data.Code != component.SUCCESS {
 		t.Fatalf("AccountClose anonymize failed: %#v", res)
 	}
+	checkInbox(true)
 
 	// 用户应已软删（scoped Get 查不到）。
 	if _, err := users.Get(userID); err == nil {
@@ -245,6 +249,7 @@ func TestAccountCloseDeleteRemovesContent(t *testing.T) {
 		t.Fatalf("create user: %v", err)
 	}
 	userID := user.Id
+	checkInbox := seedInboxForClose(t, conn, userID)
 	ids := seedBatchTopics(t, conn, userID, 9_900_000_600, 2)
 	if err := pk.UpsertScheduleSnapshot(&pk.ScheduleSnapshotEntity{UserId: userID, Plans: pk.PlanList{{Id: "p", Name: "private"}}, ActivePlanId: "p"}); err != nil {
 		t.Fatal(err)
@@ -262,6 +267,7 @@ func TestAccountCloseDeleteRemovesContent(t *testing.T) {
 	if res.Data.Code != component.SUCCESS {
 		t.Fatalf("AccountClose delete failed: %#v", res)
 	}
+	checkInbox(false)
 	for _, id := range ids {
 		if visible := topics.Get(id); visible.Id != 0 {
 			t.Fatalf("topic %d should be deleted after delete-mode close", id)
@@ -308,7 +314,7 @@ func TestAccountCloseRejectsWrongPassword(t *testing.T) {
 // A failed account close must not irreversibly erase or fence a still-active
 // account's private library. The PK prerequisite keeps its existing ordering.
 func TestAccountCloseFailureRollsBackStickerLibrary(t *testing.T) {
-	for _, stage := range []string{"pk", "account"} {
+	for _, stage := range []string{"pk", "account", "inbox"} {
 		t.Run(stage, func(t *testing.T) {
 			conn := setupBatchDeleteTestDB(t)
 			password := "close-sticker-rollback"
@@ -333,6 +339,9 @@ func TestAccountCloseFailureRollsBackStickerLibrary(t *testing.T) {
 			failedTable := users.PrivateNoteEntity{}.TableName()
 			if stage == "pk" {
 				failedTable = (&pk.ScheduleSnapshotEntity{}).TableName()
+			}
+			if stage == "inbox" {
+				failedTable = (&inboxmail.PopupImpressionEntity{}).TableName()
 			}
 			callback := "fail_sticker_close_" + stage
 			if err := conn.Callback().Delete().Before("gorm:delete").Register(callback, func(tx *gorm.DB) {
@@ -380,5 +389,43 @@ func TestAccountCloseFailureRollsBackStickerLibrary(t *testing.T) {
 				t.Fatalf("successful close did not fence old writes: %v", err)
 			}
 		})
+	}
+}
+
+func seedInboxForClose(t *testing.T, db *gorm.DB, userID uint64) func(bool) {
+	t.Helper()
+	d := inboxmail.DeliveryEntity{UserId: userID, TriggerEventId: fmt.Sprintf("signup:%d", userID), DedupeKey: fmt.Sprintf("account:%d", userID)}
+	if err := db.Create(&d).Error; err != nil {
+		t.Fatal(err)
+	}
+	c := inboxmail.ClaimEntity{DeliveryId: d.Id, UserId: userID, AttachmentId: 5, SourceKey: fmt.Sprintf("source:%d", userID), Status: "granted"}
+	if err := db.Create(&c).Error; err != nil {
+		t.Fatal(err)
+	}
+	p := inboxmail.PopupImpressionEntity{DeliveryId: d.Id, UserId: userID, SessionHash: "private", ShownAt: time.Now()}
+	if err := db.Create(&p).Error; err != nil {
+		t.Fatal(err)
+	}
+	return func(anonymous bool) {
+		t.Helper()
+		var count int64
+		if err := db.Model(&p).Where("user_id=?", userID).Count(&count).Error; err != nil || count != 0 {
+			t.Fatalf("popup retained: %d %v", count, err)
+		}
+		var rows []inboxmail.DeliveryEntity
+		var claims []inboxmail.ClaimEntity
+		if err := db.Where("id=?", d.Id).Find(&rows).Error; err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Where("id=?", c.Id).Find(&claims).Error; err != nil {
+			t.Fatal(err)
+		}
+		if anonymous {
+			if len(rows) != 1 || len(claims) != 1 || rows[0].UserId != 0 || rows[0].TriggerEventId != "" || rows[0].DedupeKey == d.DedupeKey || claims[0].UserId != 0 || claims[0].SourceKey == c.SourceKey || claims[0].Status != "granted" {
+				t.Fatal("anonymous inbox retained identifying data or lost aggregate")
+			}
+		} else if len(rows) != 0 || len(claims) != 0 {
+			t.Fatal("deleted user still has inbox rows")
+		}
 	}
 }

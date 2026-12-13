@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
@@ -231,6 +232,10 @@ func (o Operator) SendTest(db *gorm.DB, cmd CampaignAction, now time.Time) (Test
 	var out TestReceipt
 	err := o.withCampaign(db, cmd.ID, func(tx *gorm.DB, _ inboxmail.CampaignEntity) error {
 		var err error
+		var actor users.EntityComplete
+		if err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Select("id").Where("id=?", o.id).Take(&actor).Error; err != nil {
+			return err
+		}
 		out, err = deliverTestMail(tx, o.id, cmd, now)
 		return err
 	})

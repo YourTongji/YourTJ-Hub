@@ -32,6 +32,7 @@ type claimScope struct {
 }
 
 type claimTarget struct {
+	settled  string
 	delivery inboxmail.DeliveryEntity
 	expires  *time.Time
 	actorID  uint64
@@ -70,14 +71,19 @@ func claimAll(db *gorm.DB, userID, id uint64, clock func() time.Time) (ClaimResu
 		return ClaimResult{}, err
 	}
 	for _, a := range pending {
-		// The locked operation is the unit of work for a future single-item API.
+		// Count a new outcome only after its delivery projection also commits.
+		var outcome string
 		if err := s.locked(db, func(tx *gorm.DB, t claimTarget) error {
 			if err := t.settle(tx, a, s.clock); err != nil {
 				return err
 			}
+			outcome = t.settled
 			return t.result(tx, &out)
 		}); err != nil {
 			return ClaimResult{}, err
+		}
+		if outcome != "" {
+			observeClaim(outcome)
 		}
 	}
 	return out, nil
@@ -117,7 +123,7 @@ func (s claimScope) locked(db *gorm.DB, fn func(*gorm.DB, claimTarget) error) er
 	})
 }
 
-func (t claimTarget) settle(tx *gorm.DB, a inboxmail.CampaignAttachmentEntity, clock func() time.Time) error {
+func (t *claimTarget) settle(tx *gorm.DB, a inboxmail.CampaignAttachmentEntity, clock func() time.Time) error {
 	d := t.delivery
 	if a.CampaignId != d.CampaignId {
 		return ErrMailForbidden
@@ -178,6 +184,7 @@ func (t claimTarget) settle(tx *gorm.DB, a inboxmail.CampaignAttachmentEntity, c
 	if r.RowsAffected != 1 {
 		return gorm.ErrRecordNotFound
 	}
+	t.settled = status
 	return nil
 }
 

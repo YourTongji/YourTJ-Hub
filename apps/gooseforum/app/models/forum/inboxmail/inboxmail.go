@@ -35,9 +35,8 @@
 //     mailbox unread, popup annoyance and claim conversion each have their own
 //     accurate denominator.
 //
-// User lifecycle: DeleteUserDataTx / AnonymizeUserDataTx are the reserved
-// boundary for account close and retention cleanup; wiring them into
-// userservice.CloseAccount and the bounded-retention policy belongs to #787.
+// DeleteUserDataTx and AnonymizeUserDataTx run inside the account-close
+// transaction. Expired terminal facts share the same tombstone convention.
 //
 // Cross-domain note: this package does no SQL against other domains' tables.
 // Campaign audience compilation (#772), campaign lifecycle (#773), delivery

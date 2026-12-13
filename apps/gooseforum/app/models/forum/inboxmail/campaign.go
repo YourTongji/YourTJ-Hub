@@ -147,7 +147,7 @@ type CampaignRunEntity struct {
 	LeaseExpiresAt *time.Time `gorm:"column:lease_expires_at;type:timestamp" json:"-"`
 	LastError      string     `gorm:"column:last_error;type:varchar(512);not null;default:''" json:"lastError"`
 	StartedAt      *time.Time `gorm:"column:started_at;type:timestamp" json:"startedAt,omitempty"`
-	FinishedAt     *time.Time `gorm:"column:finished_at;type:timestamp" json:"finishedAt,omitempty"`
+	FinishedAt     *time.Time `gorm:"column:finished_at;type:timestamp;index:idx_inbox_run_retention,where:cursor <> '' AND finished_at IS NOT NULL" json:"finishedAt,omitempty"`
 	CreatedAt      time.Time  `gorm:"column:created_at;autoCreateTime;<-:create" json:"createdAt"`
 	UpdatedAt      time.Time  `gorm:"column:updated_at;autoUpdateTime" json:"updatedAt"`
 }

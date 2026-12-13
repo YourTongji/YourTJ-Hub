@@ -117,15 +117,6 @@ func changePopup(db *gorm.DB, userID uint64, q PopupAction, clock func() time.Ti
 	}
 	id := uint64(q.DeliveryID)
 	err := db.Transaction(func(tx *gorm.DB) error {
-		// Different sessions and letters share a rolling 24h budget. Lock
-		// the account before rechecking the authoritative candidate, including
-		// across multiple servers. Only impressions can consume this budget.
-		if q.Action == "impression" {
-			var owner users.EntityComplete
-			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id=?", userID).Take(&owner).Error; err != nil {
-				return err
-			}
-		}
 		scope := claimScope{userID: userID, id: id, clock: clock}
 		var c inboxmail.CampaignEntity
 		err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Select("id", "presentation", "expires_at").
@@ -135,6 +126,15 @@ func changePopup(db *gorm.DB, userID uint64, q PopupAction, clock func() time.Ti
 		}
 		if !c.Presentation.PopupEnabled {
 			return ErrMailNotFound
+		}
+		// Different sessions and letters share a rolling 24h budget. Lock
+		// the account before rechecking the authoritative candidate, including
+		// across multiple servers. Only impressions can consume this budget.
+		if q.Action == "impression" {
+			var owner users.EntityComplete
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id=?", userID).Take(&owner).Error; err != nil {
+				return err
+			}
 		}
 		var d inboxmail.DeliveryEntity
 		if err := scope.owned(tx).Clauses(clause.Locking{Strength: "UPDATE"}).Where("campaign_id=?", c.Id).Take(&d).Error; err != nil {
