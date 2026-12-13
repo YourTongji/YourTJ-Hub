@@ -41,7 +41,7 @@ class _FixedClarityNotifier extends GlassClarityNotifier {
   GfGlassClarity build() => _clarity;
 }
 
-Map<String, dynamic> _topicWithReplyJson() {
+Map<String, dynamic> _topicWithReplyJson({required bool guest}) {
   final json = topicDetailPayloadJson();
   final props = json['props'] as Map<String, dynamic>;
   final stream = props['postStream'] as Map<String, dynamic>;
@@ -66,7 +66,9 @@ Map<String, dynamic> _topicWithReplyJson() {
   stream['maxPostNo'] = 2;
   stream['total'] = 2;
   (props['topic'] as Map<String, dynamic>)['replyCount'] = 1;
-  (props['permissions'] as Map<String, dynamic>)['canPost'] = true;
+  (props['permissions'] as Map<String, dynamic>)['canPost'] = !guest;
+  final layout = json['layout'] as Map<String, dynamic>;
+  (layout['viewer'] as Map<String, dynamic>)['isAuthenticated'] = !guest;
   return json;
 }
 
@@ -74,6 +76,7 @@ Future<void> _pumpTopic(
   WidgetTester tester, {
   required Size size,
   WindowReservedRegions? reserved,
+  bool guest = false,
   EdgeInsets padding = EdgeInsets.zero,
   EdgeInsets viewInsets = EdgeInsets.zero,
   GfGlassClarity clarity = GfGlassClarity.balanced,
@@ -103,7 +106,11 @@ Future<void> _pumpTopic(
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (_, _) => const TopicPage(topicId: 100)),
-      GoRoute(path: '/login', builder: (_, _) => const Scaffold()),
+      GoRoute(
+        path: '/login',
+        builder: (_, _) =>
+            Scaffold(appBar: AppBar(title: const Text('Sign in'))),
+      ),
     ],
   );
   addTearDown(router.dispose);
@@ -113,10 +120,10 @@ Future<void> _pumpTopic(
       overrides: [
         apiClientProvider.overrideWithValue(client),
         pageRepositoryProvider.overrideWithValue(
-          _TopicTestPages(client, _topicWithReplyJson()),
+          _TopicTestPages(client, _topicWithReplyJson(guest: guest)),
         ),
         currentUserProvider.overrideWith(
-          (_) async => const CurrentUser(id: 99, username: 'me'),
+          (_) async => guest ? null : const CurrentUser(id: 99, username: 'me'),
         ),
         tokenStorageProvider.overrideWithValue(MemoryTokenStorage()),
         offlineTopicCacheProvider.overrideWithValue(NoopOfflineCache()),
@@ -158,6 +165,135 @@ void main() {
     final reader = tester.getRect(find.byKey(const Key('topic-replies-pane')));
     expect(reader.bottom, lessThanOrEqualTo(dock.top));
     expect(dock.top - reader.bottom, lessThanOrEqualTo(16));
+    expect(tester.takeException(), isNull);
+  });
+
+  const coverPocket = WindowReservedRegions(
+    size: Size(466, 678),
+    safeArea: EdgeInsets.only(right: 84, bottom: 34),
+    occlusions: [Rect.fromLTWH(382, 0, 84, 208)],
+  );
+  const innerPocket = WindowReservedRegions(
+    size: Size(951, 669),
+    safeArea: EdgeInsets.only(right: 84, bottom: 20),
+    occlusions: [Rect.fromLTWH(867, 0, 84, 140)],
+  );
+
+  testWidgets('guest taps the center of the Duo reply bar to sign in', (
+    tester,
+  ) async {
+    await _pumpTopic(
+      tester,
+      size: coverPocket.size,
+      padding: coverPocket.safeArea,
+      reserved: coverPocket,
+      guest: true,
+    );
+    final bar = find.byKey(const Key('topic-composer-pane'));
+    await tester.tapAt(tester.getCenter(bar));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isFalse);
+    tester.element(find.text('Sign in')).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(EditableText), findsNothing);
+    expect(bar, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (pocket, ime, keepRail) in [
+    (coverPocket, 265.0, false),
+    (innerPocket, 227.0, true),
+  ]) {
+    testWidgets('quick reply stays focused above the IME on ${pocket.size}', (
+      tester,
+    ) async {
+      await _pumpTopic(
+        tester,
+        size: pocket.size,
+        padding: pocket.safeArea,
+        reserved: pocket,
+      );
+      final field = find.descendant(
+        of: find.byType(GfFloatingComposer),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(field, '保留这条回复');
+      final editor = tester.widget<EditableText>(field);
+      editor.controller.selection = const TextSelection.collapsed(offset: 2);
+      await tester.pumpAndSettle();
+      final value = editor.controller.value;
+      final reader = find.byKey(const Key('topic-replies-pane'));
+      tester.view.padding = const FakeViewPadding(right: 84);
+      tester.view.viewInsets = FakeViewPadding(bottom: ime);
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(TopicSideActions),
+        keepRail ? findsOneWidget : findsNothing,
+      );
+      expect(field, findsOneWidget);
+      expect(editor.focusNode.hasPrimaryFocus, isTrue);
+      expect(tester.widget<EditableText>(field).controller.value, value);
+      expect(
+        tester.getRect(field).bottom,
+        lessThanOrEqualTo(pocket.size.height - ime),
+      );
+      expect(
+        tester.getRect(reader).bottom,
+        lessThanOrEqualTo(tester.getRect(field).top),
+      );
+
+      // Fold/rotate before the native geometry for the new window arrives.
+      tester.view.physicalSize = const Size(678, 422);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 245);
+      await tester.pumpAndSettle();
+      expect(editor.focusNode.hasPrimaryFocus, isTrue);
+      expect(tester.widget<EditableText>(field).controller.value, value);
+      expect(tester.getRect(field).bottom, lessThanOrEqualTo(177));
+      await tester.enterText(field, '往返通勤\n第一行\n第二行\n第三行\n第四行\n草稿末尾');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(field).bottom, lessThanOrEqualTo(177));
+      final l10n = AppLocalizations.of(tester.element(field));
+      await tester.tap(find.byTooltip(l10n.commonHideKeyboard));
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(find.byType(GfFloatingControls), findsOneWidget);
+      await tester.tap(find.byTooltip(l10n.topicJoinDiscussion));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        endsWith('草稿末尾'),
+      );
+
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('expanding a quick reply keeps the draft and insertion point', (
+    tester,
+  ) async {
+    await _pumpTopic(
+      tester,
+      size: coverPocket.size,
+      padding: coverPocket.safeArea,
+      reserved: coverPocket,
+    );
+    final field = find.byType(EditableText);
+    await tester.enterText(field, '这条回复保留插入位置');
+    final editor = tester.widget<EditableText>(field);
+    editor.controller.selection = const TextSelection.collapsed(offset: 4);
+    final value = editor.controller.value;
+    tester.view.padding = const FakeViewPadding(right: 84);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 265);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(GfFloatingComposer.leadingOrbKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(GfPostComposer), findsOneWidget);
+    final full = tester.widget<EditableText>(field);
+    expect(full.controller.value, value);
+    expect(full.focusNode.hasPrimaryFocus, isTrue);
+    expect(tester.getRect(field).bottom, lessThanOrEqualTo(413));
     expect(tester.takeException(), isNull);
   });
 

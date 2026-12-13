@@ -161,6 +161,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
   // 轻量 Markdown 回复输入。
   final StickerTextEditingController _replyController =
       StickerTextEditingController();
+  final _quickReplyFocus = FocusNode(debugLabel: 'topic-quick-reply');
   late final FocusNode _replyFocus = FocusNode(
     onKeyEvent: _replyMentionKeyEvent,
   );
@@ -251,6 +252,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
       searchUsers: ref.read(mentionUserSearchProvider),
     );
     _replyController.addListener(_onReplyValueChanged);
+    _quickReplyFocus.addListener(_onQuickReplyFocusChanged);
     _replyFocus.addListener(_onReplyFocusChanged);
     _replyPanelFocus.addListener(_syncReplyEditorCompact);
     _load(postNo: widget.initialPostNo);
@@ -440,6 +442,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
     WidgetsBinding.instance.removeObserver(this);
     _replyController.dispose();
     _replyCaptchaCode.dispose();
+    _quickReplyFocus.dispose();
     _replyFocus.dispose();
     _replyPanelFocus.dispose();
     _mentionSession.dispose();
@@ -1151,9 +1154,21 @@ class _TopicPageState extends ConsumerState<TopicPage>
     return topic != null && !topic.authorDeleted && !topic.moderatorRemoved;
   }
 
-  bool get _canReply =>
-      _topicAvailable &&
-      (_page.valueOrNull?.permissions.canPost == true || !_viewerAuthenticated);
+  // Guests can enter the sign-in flow, but only a postable topic may
+  // create a text input connection or submit a reply.
+  bool get _canPost =>
+      _topicAvailable && _page.valueOrNull?.permissions.canPost == true;
+
+  bool get _canReply => _canPost || (_topicAvailable && !_viewerAuthenticated);
+
+  void _onQuickReplyFocusChanged() {
+    setState(() {
+      if (_quickReplyFocus.hasFocus) {
+        _railOpen = false;
+        _lastScrollWasReplies = true;
+      }
+    });
+  }
 
   /// 编辑值变化:基于 caret 前文本驱动 @mention 会话(选区/无 caret 时关闭)。
   void _onReplyValueChanged() {
@@ -1287,7 +1302,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
 
   void _openComposer({PostPayload? replyTo}) {
     if (!_canReply) return;
-    if (_page.valueOrNull?.permissions.canPost != true) {
+    if (!_canPost) {
       context.push('/login');
       return;
     }
@@ -1479,11 +1494,12 @@ class _TopicPageState extends ConsumerState<TopicPage>
   }
 
   Future<void> _submitReply() async {
-    if (_replying || _uploadingReplyImage || !_canReply) return;
+    if (_replying || _uploadingReplyImage || !_canPost) return;
     final content = _replyController.text.trim();
     if (content.isEmpty) return;
     final topicId = widget.topicId;
     final target = _replyToPostId;
+    final quickReply = !_composerOpen;
     final submittedRevision = _replyRevision;
     final epoch = ref.read(offlineCacheEpochProvider);
     setState(() {
@@ -1494,6 +1510,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
       if (!await _saveReplyDraft() ||
           !mounted ||
           !_writingCurrent ||
+          !_canPost ||
           topicId != widget.topicId) {
         return;
       }
@@ -1513,6 +1530,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
         return;
       }
       if (_replyRevision == submittedRevision) {
+        if (quickReply) _quickReplyFocus.unfocus();
         _clearReplyTarget();
         _replyController.clear();
         setState(() {
@@ -1548,6 +1566,17 @@ class _TopicPageState extends ConsumerState<TopicPage>
       }
       if (error is ApiException) {
         setState(() => _replyWriteFailure = error);
+        // Verification controls only exist in the full composer. Reveal
+        // them for this submission without replacing a newer draft.
+        if (quickReply &&
+            !_composerOpen &&
+            _canPost &&
+            _replyRevision == submittedRevision &&
+            (error.messageCode == 'common.captchaRequired' ||
+                error.messageCode == 'auth.captcha.invalid' ||
+                error.messageCode == 'permission.emailRequired')) {
+          _openComposer();
+        }
         if (error.messageCode == 'common.captchaRequired') {
           setState(
             () => _showReplyCaptchaExplanation =
@@ -2451,6 +2480,63 @@ class _TopicPageState extends ConsumerState<TopicPage>
     }
   }
 
+  Widget _collapsedReplyBar(
+    BuildContext context,
+    TopicDetailProps props, {
+    required bool sideActions,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    // A keyboard or a fold can reclaim the side pocket. Keep the active
+    // field mounted until editing ends, even while the rail is unavailable.
+    if (_canPost && (sideActions || _quickReplyFocus.hasFocus)) {
+      final showDismiss =
+          _quickReplyFocus.hasFocus &&
+          MediaQuery.viewInsetsOf(context).bottom > 0;
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: GfFloatingComposer(
+          key: const Key('topic-side-floating-composer'),
+          controller: _replyController,
+          focusNode: _quickReplyFocus,
+          hintText: l10n.topicReplyHint,
+          clearOnSend: false,
+          canSend: !_replying && !_uploadingReplyImage,
+          horizontalPadding: 0,
+          leadingTooltip: l10n.topicReply,
+          onLeadingAction: _openComposer,
+          sendTooltip: l10n.commonSend,
+          onSend: (_) => _submitReply(),
+          onSecondaryTrailingAction: _openComposer,
+          secondaryTrailingSymbol: 'comment-plus',
+          secondaryTrailingTooltip: l10n.topicReply,
+          innerTrailing: showDismiss
+              ? IconButton(
+                  tooltip: l10n.commonHideKeyboard,
+                  icon: const GfSymbol('keyboard-hide', size: 22),
+                  onPressed: _quickReplyFocus.unfocus,
+                )
+              : null,
+        ),
+      );
+    }
+    if (sideActions) {
+      if (!_canReply) return const SizedBox.shrink();
+      return GfGlassPillButton(
+        label: l10n.topicJoinDiscussion,
+        symbol: 'comment-plus',
+        onPressed: _openComposer,
+      );
+    }
+    return GfFloatingControls(
+      joinLabel: l10n.topicJoinDiscussion,
+      actions: _topicActions(context, includeRepost: false),
+      onOpenReply: _canReply ? _openComposer : null,
+      currentNo: _currentFloor,
+      maxNo: props.postStream.maxPostNo,
+      onFloorTap: _toggleFloorRail,
+    );
+  }
+
   Widget _buildPage(
     BuildContext context,
     bool split,
@@ -2475,7 +2561,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
     // row below the navigation bar. The editor can still dismiss the keyboard.
     final media = MediaQuery.of(context);
     final needsToolbarSpace =
-        _composerOpen &&
+        (_composerOpen || _quickReplyFocus.hasFocus) &&
         media.viewInsets.bottom > 0 &&
         media.size.height - media.viewInsets.bottom - media.padding.top <
             kToolbarHeight + 112;
@@ -3062,45 +3148,12 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                 ),
                               ),
                             )
-                          : sideActions
-                          ? (_canReply
-                                ? ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 560,
-                                    ),
-                                    child: GfFloatingComposer(
-                                      key: const Key(
-                                        'topic-side-floating-composer',
-                                      ),
-                                      controller: _replyController,
-                                      hintText: l10n.topicReplyHint,
-                                      clearOnSend: false,
-                                      horizontalPadding: 0,
-                                      leadingSymbol: 'plus',
-                                      leadingTooltip: l10n.topicReply,
-                                      onLeadingAction: () => _openComposer(),
-                                      sendTooltip: l10n.commonSend,
-                                      onSend: (_) => _submitReply(),
-                                      onSecondaryTrailingAction: () =>
-                                          _openComposer(),
-                                      secondaryTrailingSymbol: 'comment-plus',
-                                      secondaryTrailingTooltip: l10n.topicReply,
-                                      onChanged: (_) => _replyChanged(),
-                                    ),
-                                  )
-                                : const SizedBox.shrink())
-                          : GfFloatingControls(
-                              joinLabel: l10n.topicJoinDiscussion,
-                              actions: _topicActions(
+                          : Flexible(
+                              child: _collapsedReplyBar(
                                 context,
-                                includeRepost: false,
+                                props,
+                                sideActions: sideActions,
                               ),
-                              onOpenReply: _canReply
-                                  ? () => _openComposer()
-                                  : null,
-                              currentNo: _currentFloor,
-                              maxNo: props.postStream.maxPostNo,
-                              onFloorTap: _toggleFloorRail,
                             ),
                       if (_composerOpen)
                         GfInputAccessorySlot(
@@ -4268,8 +4321,7 @@ class _ReplyWorkspace extends StatelessWidget {
             // Keep the mounted scroll position even when the keyboard
             // leaves too little space for a single readable row.
             builder: (context, available) => Offstage(
-              offstage:
-                  editing && available.maxHeight < kMinInteractiveDimension,
+              offstage: available.maxHeight < kMinInteractiveDimension,
               child: reader,
             ),
           ),
@@ -4280,7 +4332,12 @@ class _ReplyWorkspace extends StatelessWidget {
           child: Padding(
             padding: editing
                 ? EdgeInsets.zero
-                : const EdgeInsets.fromLTRB(12, 8, 12, 12),
+                : EdgeInsets.fromLTRB(
+                    12,
+                    8,
+                    12,
+                    12 + MediaQuery.viewInsetsOf(context).bottom,
+                  ),
             child: composer,
           ),
         ),

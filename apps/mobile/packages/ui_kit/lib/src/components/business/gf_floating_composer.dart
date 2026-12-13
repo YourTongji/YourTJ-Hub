@@ -191,7 +191,8 @@ class _GfFloatingComposerState extends State<GfFloatingComposer> {
     final double verticalPad = compact ? 4.0 : 8.0;
     final double fieldVerticalPad = compact ? 9.0 : 11.0;
 
-    final Widget? resolvedLeadingOrb = widget.leadingOrb ??
+    final Widget? resolvedLeadingOrb =
+        widget.leadingOrb ??
         (widget.onLeadingAction != null
             ? GfGlassIconButton.regular(
                 symbol: widget.leadingSymbol,
@@ -249,79 +250,84 @@ class _GfFloatingComposerState extends State<GfFloatingComposer> {
               widget.header!,
               SizedBox(height: compact ? 4.0 : 6.0),
             ],
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: <Widget>[
-                if (resolvedLeadingOrb != null) ...<Widget>[
-                  KeyedSubtree(
-                    key: GfFloatingComposer.leadingOrbKey,
-                    child: resolvedLeadingOrb,
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Expanded(
-                  child: GfGlassSurface.regular(
-                    key: GfFloatingComposer.pillKey,
-                    shape: GfGlassShape.superellipse,
-                    borderRadius: BorderRadius.circular(GfRadius.xl),
-                    clarity: widget.clarity,
-                    tier: widget.tier,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: <Widget>[
-                        Expanded(
-                          child: TextField(
-                            controller: _controller,
-                            focusNode: _focusNode,
-                            enabled: widget.enabled,
-                            minLines: 1,
-                            maxLines: compact
-                                ? widget.compactMaxLines
-                                : widget.maxLines,
-                            textInputAction: TextInputAction.newline,
-                            onChanged: widget.onChanged,
-                            style: typography.body.copyWith(
-                              color: widget.enabled
-                                  ? colors.textPrimary
-                                  : colors.textDisabled,
-                            ),
-                            cursorColor: colors.primary,
-                            decoration: InputDecoration(
-                              hintText: widget.hintText,
-                              hintStyle: typography.body.copyWith(
-                                color: colors.textPlaceholder,
+            // Cap the field at the remaining height in short windows. The
+            // TextField scrolls the caret into view within that height.
+            Flexible(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  if (resolvedLeadingOrb != null) ...<Widget>[
+                    KeyedSubtree(
+                      key: GfFloatingComposer.leadingOrbKey,
+                      child: resolvedLeadingOrb,
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Expanded(
+                    child: GfGlassSurface.regular(
+                      key: GfFloatingComposer.pillKey,
+                      shape: GfGlassShape.superellipse,
+                      borderRadius: BorderRadius.circular(GfRadius.xl),
+                      clarity: widget.clarity,
+                      tier: widget.tier,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: <Widget>[
+                          Expanded(
+                            child: TextField(
+                              controller: _controller,
+                              focusNode: _focusNode,
+                              enabled: widget.enabled,
+                              minLines: 1,
+                              maxLines: compact
+                                  ? widget.compactMaxLines
+                                  : widget.maxLines,
+                              textInputAction: TextInputAction.newline,
+                              onChanged: widget.onChanged,
+                              style: typography.body.copyWith(
+                                color: widget.enabled
+                                    ? colors.textPrimary
+                                    : colors.textDisabled,
                               ),
-                              filled: false,
-                              isDense: true,
-                              constraints: const BoxConstraints(
-                                minHeight: GfControl.touch,
+                              cursorColor: colors.primary,
+                              decoration: InputDecoration(
+                                hintText: widget.hintText,
+                                hintStyle: typography.body.copyWith(
+                                  color: colors.textPlaceholder,
+                                ),
+                                filled: false,
+                                isDense: true,
+                                constraints: const BoxConstraints(
+                                  minHeight: GfControl.touch,
+                                ),
+                                contentPadding: EdgeInsets.fromLTRB(
+                                  16,
+                                  fieldVerticalPad,
+                                  widget.innerTrailing != null ? 4 : 16,
+                                  fieldVerticalPad,
+                                ),
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
                               ),
-                              contentPadding: EdgeInsets.fromLTRB(
-                                16,
-                                fieldVerticalPad,
-                                widget.innerTrailing != null ? 4 : 16,
-                                fieldVerticalPad,
-                              ),
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              disabledBorder: InputBorder.none,
                             ),
                           ),
-                        ),
-                        if (widget.innerTrailing != null) widget.innerTrailing!,
-                      ],
+                          if (widget.innerTrailing != null)
+                            widget.innerTrailing!,
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                if (resolvedTrailingOrb != null) ...<Widget>[
-                  const SizedBox(width: 8),
-                  KeyedSubtree(
-                    key: GfFloatingComposer.trailingOrbKey,
-                    child: resolvedTrailingOrb,
-                  ),
+                  if (resolvedTrailingOrb != null) ...<Widget>[
+                    const SizedBox(width: 8),
+                    KeyedSubtree(
+                      key: GfFloatingComposer.trailingOrbKey,
+                      child: resolvedTrailingOrb,
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
             if (widget.footer != null) widget.footer!,
           ],

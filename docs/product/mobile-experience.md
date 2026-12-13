@@ -139,9 +139,12 @@ left pane and comments occupy the right pane (`42%`, capped at `420` pixels). Ea
 independently; reply composition and the floor picker stay in the comments pane. In Duo side-pocket
 mode, `TopicSideActions` groups a detached circular `GfGlassIconButton.regular` back orb, a unified
 `GfGlassSurface.regular` floor/like/bookmark/watch capsule and a detached `GfGlassIconButton.tinted`
-quick-reply orb, paired with a baseline-aligned `GfFloatingComposer` and long-press
-`showGfContextMenu` actions. The reader and floor picker end above the measured action row or
-multiline quick reply. The expanded editor can occupy the full comments pane. Folding combines both panes into one reading column up to
+quick-reply orb and long-press `showGfContextMenu` actions. Guests can tap Join discussion to
+sign in. A reader with posting permission gets a baseline-aligned `GfFloatingComposer`.
+The focused field stays above the keyboard and keeps its draft and selection if folding or the
+keyboard hides the side controls. A verification request opens the full editor with that draft.
+The reader and floor picker end above the measured action row or multiline quick reply. The
+expanded editor can occupy the full comments pane. Folding combines both panes into one reading column up to
 `720` pixels while mapping relative scroll offsets and preserving the unsent reply draft; see
 [0111](../decisions/0111-topic-content-and-comments-panes.md).
 
