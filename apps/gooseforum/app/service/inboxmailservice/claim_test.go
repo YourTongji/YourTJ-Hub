@@ -244,11 +244,17 @@ func testDeliveryDeadlineUpgrade(t *testing.T, db *gorm.DB) {
 		t.Fatal(err)
 	}
 	// Reconstruct the previous table in this test's isolated schema.
+	if err := db.Migrator().DropIndex(&inboxmail.DeliveryEntity{}, "idx_inbox_expired_delivery"); err != nil {
+		t.Fatal(err)
+	}
 	if err := db.Exec("ALTER TABLE inbox_delivery DROP COLUMN expires_at").Error; err != nil {
 		t.Fatal(err)
 	}
 	if err := db.AutoMigrate(&inboxmail.DeliveryEntity{}); err != nil {
 		t.Fatal(err)
+	}
+	if !db.Migrator().HasIndex(&inboxmail.DeliveryEntity{}, "idx_inbox_expired_delivery") {
+		t.Fatal("missing expiration index on upgrade")
 	}
 	var migrated inboxmail.DeliveryEntity
 	if err := db.First(&migrated, d.Id).Error; err != nil || migrated.ExpiresAt != nil || migrated.ClaimState != "unclaimed" || migrated.UserId != d.UserId {

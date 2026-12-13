@@ -86,7 +86,7 @@ type DeliveryEntity struct {
 	PopupState        string     `gorm:"column:popup_state;type:varchar(16);not null;default:'pending';index:idx_inbox_delivery_user_popup_id,priority:2" json:"popupState"`
 	PopupSnoozeUntil  *time.Time `gorm:"column:popup_snooze_until;type:timestamp" json:"popupSnoozeUntil,omitempty"`
 	PopupDecidedAt    *time.Time `gorm:"column:popup_decided_at;type:timestamp" json:"popupDecidedAt,omitempty"`
-	ExpiresAt         *time.Time `gorm:"column:expires_at" json:"expiresAt,omitempty"` // nil uses the campaign deadline
+	ExpiresAt         *time.Time `gorm:"column:expires_at;index:idx_inbox_expired_delivery,where:user_id > 0 AND expires_at IS NOT NULL" json:"expiresAt,omitempty"` // nil uses the campaign deadline
 	ClaimState        string     `gorm:"column:claim_state;type:varchar(16);not null;default:'none';index:idx_inbox_delivery_user_claim_id,priority:2" json:"claimState"`
 	CreatedAt         time.Time  `gorm:"column:created_at;autoCreateTime;<-:create" json:"createdAt"`
 	UpdatedAt         time.Time  `gorm:"column:updated_at;autoUpdateTime" json:"updatedAt"`

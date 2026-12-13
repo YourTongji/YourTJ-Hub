@@ -1,6 +1,8 @@
 package routes
 
 import (
+	"time"
+
 	"github.com/gin-gonic/gin"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/api"
@@ -30,16 +32,24 @@ func registerInboxMailAdminRoutes(admin *gin.RouterGroup) {
 	mail.POST("message-preview", edit, UpLimitedStrictJsonReq(maxContentWriteBodyBytes, api.PreviewInboxMessage))
 }
 
+func measureMailbox(op string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		start := time.Now()
+		c.Next()
+		inboxmailservice.ObserveMailbox(op, c.Writer.Status(), time.Since(start))
+	}
+}
+
 func registerInboxMailRoutes(login *gin.RouterGroup) {
 	mail := login.Group("inbox-mail")
 	mail.POST("list", UpLimitedStrictJsonReq(4096, api.ListInboxMail))
-	mail.POST("detail", UpLimitedStrictJsonReq(4096, api.GetInboxMail))
-	mail.POST("popup-candidate", UpLimitedStrictJsonReq(4096, api.FindInboxPopup))
+	mail.POST("detail", measureMailbox("detail"), UpLimitedStrictJsonReq(4096, api.GetInboxMail))
+	mail.POST("popup-candidate", measureMailbox("popup-candidate"), UpLimitedStrictJsonReq(4096, api.FindInboxPopup))
 	mail.POST("popup-action", middleware.CheckWritableAccountAllowPendingActivation, middleware.RateLimit(middleware.RateLimitInteract), UpLimitedStrictJsonReq(4096, api.ChangeInboxPopup))
 	for _, action := range []string{"read", "archive", "unarchive"} {
-		mail.POST(action, middleware.CheckWritableAccountAllowPendingActivation, UpLimitedStrictJsonReq(4096, api.ChangeInboxMail(action)))
+		mail.POST(action, measureMailbox(action), middleware.CheckWritableAccountAllowPendingActivation, UpLimitedStrictJsonReq(4096, api.ChangeInboxMail(action)))
 	}
-	mail.POST("read-all", middleware.CheckWritableAccountAllowPendingActivation, UpLimitedStrictJsonReq(4096, api.ReadAllInboxMail))
+	mail.POST("read-all", measureMailbox("read-all"), middleware.CheckWritableAccountAllowPendingActivation, UpLimitedStrictJsonReq(4096, api.ReadAllInboxMail))
 	mail.POST("cta", middleware.CheckWritableAccountAllowPendingActivation, middleware.RateLimit(middleware.RateLimitInteract), UpLimitedStrictJsonReq(4096, api.RecordInboxCTA))
 	mail.POST("claim-all", middleware.CheckWritableAccount, middleware.RateLimit(middleware.RateLimitInteract), UpLimitedStrictJsonReq(4096, api.ClaimAllInboxMail))
 }

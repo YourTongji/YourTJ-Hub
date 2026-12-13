@@ -880,8 +880,7 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
 `(user_id, is_archived, id)` 归档、`(user_id, claim_state, id)` 待领取、
 `(user_id, popup_state, id)` 弹窗候选、`(campaign_id, status)` Campaign 维度统计。
 
-用户生命周期：`DeleteUserDataTx`（硬删该用户的投递与领取）与 `AnonymizeUserDataTx`
-（保留事实行、剥离身份并轮换唯一键）是预留的清理边界；接入账号关闭与保留期限策略由 #787 负责。
+用户注销与 `DeleteUserDataTx`（删除投递与领取）或 `AnonymizeUserDataTx`（保留事实、剥离身份、轮换唯一键）在同一事务执行。两个模式都会删除会话频控记录。
 该域不扩展 `event_notification` 或私信表，存量通知/私信的行与表结构不因升级改变。
 
 ### 用户信箱与未读聚合
@@ -988,6 +987,29 @@ TestInboxComposer 和 TestPostgreSQLInboxComposer 覆盖。
 4. `collapse` 收纳后可在当前会话手动展开，`dismiss` 结束本次呈现，`snooze_1d` / `snooze_7d` 表示自服务端接受起 24 / 168 小时后重新参与排序，`never_show` 永久屏蔽本封。只接受最近一次成功展示的会话操作。重试不延长休眠，旧操作不能解除屏蔽。以上操作均不修改已读、归档和奖励状态。
 
 `Partial`  浏览器和 App 的交互与安全展示时机分别由 #780、#782 落地。OpenAPI、路由快照与 `packages/api-contract/fixtures/inbox-*.json` 经契约检查校验。Go 路由测试、Web 的 `inbox-contract.test.ts` 和 Flutter 的 `inbox_mail_test.dart` 共用大整数、空集合、弹窗与错误样例。
+
+### 站内信运行监测和保留（#787）
+
+`Current`  服务沿用结构化日志和现有 `cron.enabled`。调度器开启时每个进程每分钟采样一次，每五分钟清理一次。采样和清理分别设 3 秒、4 秒超时，不占用 HTTP 请求执行流程。监控故障记录 `inbox.queue.unavailable`。清理失败整批回滚并记录 `inbox.cleanup.failed`，下一轮重试。关闭 cron 会停掉这两项工作，值班时应检查最近一次成功日志。
+
+| 日志事件 | 口径 | 排查方法 |
+|---|---|---|
+| `inbox.queue` | pending、retrying、running、failed 来自同一个数据库队列。worker_lag_seconds 从最早应运行时刻计，未来调度与退避不算积压，让出队列后从上次检查点重新计时 | 按 oldest_task / oldest_campaign / oldest_run 定位最早到期项，按 failed_task / failed_campaign / failed_run 定位最近失败项。多副本看同一库的单次快照，不累加副本 |
+| `inbox.dispatch.batch` | 每批记录 campaign_id、run_id、batch_us 和结果。committed 只统计本批创建与去重，rolled_back 的 failed 是本次尝试人数，无法确定时为零 | 查同批次后续提交与后台 Run 终态。不要把重试失败次数当作最终失败人数 |
+| `inbox.activity` | 每进程窗口内，按附件事务提交计数 granted、already_owned、failed、expired，重复返回的成功不再计数。popup 为候选，read 包括详情、已读和全部已读。记录调用数、HTTP 4xx/5xx、总微秒和最大微秒 | 总微秒除以调用数得到平均延迟。只统计进入路由的请求。进程重启会丢弃尚未输出的窗口，账务与分析以数据库为准 |
+| `inbox.cleanup` | 输出耗时、清理任务数、会话频控行数、移除的运行游标数和匿名投递数 | 每类每轮最多选择 500 行。持续触顶时核对保留期外积压和下轮日志 |
+
+日志采用固定字段，不收集正文、筛选条件、用户 ID、会话值、扫描游标、令牌或原始异常。普通发布者查看进度，单人排障限 Admin。无需新增对外监控 API。
+
+| 对象 | 保留与回收 |
+|---|---|
+| `inboxmail.dispatch.once` 队列 | 以 processed_at 为准，成功超过 7 天、失败超过 30 天可清理。只要仍有关联的非终态运行就保留，特别是暂停后用于恢复的成功任务。其他任务类型不受影响 |
+| 运行和活动 | 已完成、失败或取消的 Run 结束超过 30 天清空可能含收件人 ID 的游标。聚合计数、配置、消息版本和审计记录保留作追溯依据 |
+| 弹窗 | 会话频控摘要超过 30 天删除。单封累计次数和首次互动仍保留，不另存点击流 |
+| 投递和领取 | 无截止时间的信件按长期信箱保留。仅对活动已终止、单封过期超过 180 天、领取状态为 none / claimed / expired 且无待处理或可重试附件的记录移除身份和触发事件标识，保留统计与审计事实。未领取、部分领取、活跃或暂停中的记录不清理 |
+| 账号注销 | delete 移除该账号的投递、领取和弹窗摘要。anonymize 清空收件人、触发事件标识和错误信息，轮换唯一键并删除弹窗摘要。投递写入前对收件账号加共享锁，注销拿到账号写锁后执行清理，避免重新写入已注销账号。此处不撤回已授予的徽章，不修改其他域的内容治理规则 |
+
+定期清理的天数均为当前实现选用的默认值。新任务类型、奖励状态或活动状态必须显式评估终态语义后再纳入清理。
 
 ## Persistent anonymous personas
 

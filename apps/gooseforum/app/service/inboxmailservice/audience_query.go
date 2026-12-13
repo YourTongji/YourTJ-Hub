@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 )
@@ -59,6 +60,13 @@ func (p *AudiencePlan) eligible(db *gorm.DB) *gorm.DB {
 		q = q.Where("u.actor_type = ?", users.ActorTypeHuman)
 	}
 	return q
+}
+
+// Account closure takes an exclusive user lock before erasing mailbox rows.
+// Share only the user side of any outer joins, never the optional stats table.
+// This is used for materialization only. Preview remains a non-locking read.
+func lockRecipients(tx *gorm.DB) *gorm.DB {
+	return tx.Clauses(clause.Locking{Strength: "SHARE", Table: clause.Table{Name: "u"}})
 }
 
 // Batch advances by primary key so retries can resume at the last committed ID.

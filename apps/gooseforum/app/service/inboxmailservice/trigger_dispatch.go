@@ -101,11 +101,11 @@ func (e triggerEvent) dispatch(db *gorm.DB, id uint64, occurred, now time.Time) 
 		if err != nil {
 			return err
 		}
-		var count int64
-		if err = plan.eligible(tx).Where("u.id=?", e.userID).Count(&count).Error; err != nil {
+		var matched []uint64
+		if err = plan.eligible(lockRecipients(tx)).Where("u.id=?", e.userID).Limit(1).Pluck("u.id", &matched).Error; err != nil {
 			return err
 		}
-		if count == 0 {
+		if len(matched) == 0 {
 			return nil
 		}
 		var attachments int64

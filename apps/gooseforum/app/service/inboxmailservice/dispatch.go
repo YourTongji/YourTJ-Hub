@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"time"
 
@@ -28,7 +29,11 @@ var (
 )
 
 func HandleDispatch(ctx context.Context, task *taskQueue.Entity) error {
-	return Dispatch(ctx, dbconnect.Connect(), task, DefaultDispatchBatch)
+	if err := Dispatch(ctx, dbconnect.Connect(), task, DefaultDispatchBatch); err != nil {
+		// The managed worker logs handler errors. Never propagate SQL or payload.
+		return errors.New("inbox: dispatch persistence failed")
+	}
+	return nil
 }
 
 type dispatchWork struct {
@@ -78,13 +83,18 @@ func Dispatch(ctx context.Context, db *gorm.DB, claimed *taskQueue.Entity, batch
 		}
 		var stop bool
 		var attempted int
+		var created, deduped int64
+		start := time.Now()
 		err = conn.Transaction(func(tx *gorm.DB) error {
 			var work dispatchWork
 			if err := work.lock(tx, ref, claimed); err != nil {
 				return err
 			}
+			beforeCreated, beforeSkipped := work.run.DeliveredCount, work.run.SkippedCount
 			var err error
 			stop, attempted, err = work.batch(tx, batchSize, i+1 == batchesPerClaim, time.Now().UTC().Truncate(time.Microsecond))
+			created = work.run.DeliveredCount - beforeCreated
+			deduped = work.run.SkippedCount - beforeSkipped
 			return err
 		})
 		if errors.Is(err, errDispatchFence) {
@@ -94,8 +104,10 @@ func Dispatch(ctx context.Context, db *gorm.DB, claimed *taskQueue.Entity, batch
 			if ctx.Err() != nil {
 				return ctx.Err()
 			} // lease recovery resumes at the committed cursor
+			logBatch(slog.Default(), ref.CampaignId, ref.Id, 0, 0, int64(attempted), time.Since(start), "rolled_back")
 			return failDispatch(conn, ref, claimed, attempted, err)
 		}
+		logBatch(slog.Default(), ref.CampaignId, ref.Id, created, deduped, 0, time.Since(start), "committed")
 		if stop {
 			return nil
 		}
@@ -146,7 +158,7 @@ func (w *dispatchWork) batch(tx *gorm.DB, size int, yield bool, now time.Time) (
 	if err != nil {
 		return true, 0, errDispatchInvalid
 	}
-	ids, err := plan.Batch(tx, after, size)
+	ids, err := plan.Batch(lockRecipients(tx), after, size)
 	if err != nil {
 		return true, 0, err
 	}
