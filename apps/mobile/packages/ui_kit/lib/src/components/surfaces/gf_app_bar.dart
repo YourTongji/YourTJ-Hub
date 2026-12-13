@@ -110,9 +110,13 @@ class GfAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     final metrics = FoldableLayoutMetrics.of(context);
     final media = MediaQuery.of(context);
-    final top =
-        math.max(0.0, metrics.size.height - media.size.height) +
-        media.padding.top;
+    // The preview host consumes the top padding but deliberately preserves
+    // the native window size. Don't charge this strip to the toolbar again.
+    final top = math.max(
+      metrics.safeArea.top,
+      math.max(0.0, metrics.size.height - media.size.height) +
+          media.padding.top,
+    );
     var requiredInset = 0.0;
     for (final rect in metrics.occlusionRects) {
       if (rect.bottom <= top ||

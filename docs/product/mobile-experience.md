@@ -132,6 +132,10 @@ management and image viewer use the full viewport. Login keeps one scrollable fo
 the keyboard animates or the window folds. On wide windows the brand pane reduces to its wordmark
 when the keyboard needs space. Compact windows and text scales above 1.5 use one column. Resizing
 preserves focus, selection and entered text, even when rotation shortens the keyboard.
+With the Duo partially open in tabletop posture, the fields stay on the upper display.
+The lower region holds the sign-in alternatives while the keyboard is closed. Once the keyboard
+occupies it, the alternatives remain available by scrolling the form. A short upper pane can put
+password recovery beside the mode switch to keep the captcha and submit button together.
 The last field stays with the submit button when both fit above the keyboard.
 The captcha field retains its text and selection whether it sits below or beside the image.
 Changing between login, registration and password reset returns to the new form's heading.

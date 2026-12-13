@@ -195,6 +195,7 @@ Future<_Harness> _pumpLogin(
   bool policies = true,
   Locale locale = const Locale('en'),
   double textScale = 1,
+  GfNativeWindowSnapshot? nativeWindow,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -236,7 +237,15 @@ Future<_Harness> _pumpLogin(
           data: MediaQuery.of(
             context,
           ).copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
+          child: nativeWindow == null
+              ? child!
+              : FoldableLayoutScope(
+                  metrics: FoldableLayoutMetrics.fromContext(
+                    context,
+                    nativeWindow: nativeWindow,
+                  ),
+                  child: child!,
+                ),
         ),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -319,6 +328,70 @@ void main() {
         expect(h.control.hitTestable(), findsOneWidget);
       }
     }
+  });
+
+  testWidgets('tabletop login clears the fold before and during typing', (
+    tester,
+  ) async {
+    const fold = Rect.fromLTRB(0, 455.5, 669, 495.5);
+    const window = GfNativeWindowSnapshot(
+      size: Size(669, 951),
+      safeArea: EdgeInsets.only(top: 82, bottom: 34),
+      divisionRects: [fold],
+    );
+    final h = await _pumpLogin(
+      tester,
+      size: window.size,
+      // The preview notice also occupies 44 points above the route.
+      topInset: window.safeArea.top + 44,
+      bottomInset: window.safeArea.bottom,
+      nativeWindow: window,
+      locale: const Locale('zh'),
+    );
+    final username = find.byType(EditableText).first;
+    final password = h.input(h.l10n.authPassword);
+    expect(tester.getRect(password).bottom, lessThanOrEqualTo(fold.top));
+    final submit = find.widgetWithText(GfButton, h.l10n.authLoginTitle);
+    expect(tester.getRect(submit).bottom, lessThanOrEqualTo(fold.top));
+    expect(h.controlRect.top, greaterThanOrEqualTo(fold.bottom));
+    await tester.tap(h.control);
+    await tester.pumpAndSettle();
+    expect(find.byType(SignInMethodsSheet), findsOneWidget);
+    Navigator.of(tester.element(find.byType(SignInMethodsSheet))).pop();
+    await tester.pumpAndSettle();
+    await tester.enterText(username, 'reader');
+    final editor = tester.state<EditableTextState>(username);
+    const selection = TextSelection.collapsed(offset: 3);
+    editor.widget.controller.selection = selection;
+
+    for (final inset in [100.0, 360.0, 495.5, 0.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: inset);
+      tester.view.padding = FakeViewPadding(
+        top: 126,
+        bottom: inset > 0 ? 0 : 34,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.state<EditableTextState>(username), same(editor));
+      expect(editor.widget.focusNode.hasPrimaryFocus, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(editor.widget.controller.selection, selection);
+      expect(tester.getRect(username).bottom, lessThanOrEqualTo(fold.top));
+      expect(tester.getRect(password).bottom, lessThanOrEqualTo(fold.top));
+      expect(h.control, findsOneWidget);
+    }
+    expect(h.controlRect.top, greaterThanOrEqualTo(fold.bottom));
+
+    await h.revealCaptcha();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 495.5);
+    tester.view.padding = const FakeViewPadding(top: 126);
+    await tester.pumpAndSettle();
+    await tester.enterText(h.input(h.l10n.authCaptcha), '1234');
+    await tester.pumpAndSettle();
+    expect(tester.getRect(h.captcha).bottom, lessThanOrEqualTo(fold.top));
+    expect(tester.getRect(submit).bottom, lessThanOrEqualTo(fold.top));
+    final forgot = find.widgetWithText(GfButton, h.l10n.authForgotPassword);
+    expect(tester.getRect(forgot).top, greaterThanOrEqualTo(126));
   });
 
   testWidgets('a short form area drops the decorative header', (tester) async {

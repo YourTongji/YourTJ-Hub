@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -996,10 +997,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
           complete: controller.completeManualAuthorization,
           reportError: controller.setExternalError,
           callbackSource: callbackSource,
-          launchExternal: (uri) =>
-              defaultTargetPlatform.name == 'ohos'
-                  ? callbackSource.openAuthorization(uri)
-                  : launchUrl(uri, mode: LaunchMode.externalApplication),
+          launchExternal: (uri) => defaultTargetPlatform.name == 'ohos'
+              ? callbackSource.openAuthorization(uri)
+              : launchUrl(uri, mode: LaunchMode.externalApplication),
         );
         _androidOidcCoordinator = coordinator;
         ok = await coordinator.login(provider: provider);
@@ -1218,6 +1218,14 @@ class _LoginPageState extends ConsumerState<LoginPage>
     final trailingRightOffset = 8 + GfAppBar.headerTrailingInset(context);
     final window = FoldableLayoutMetrics.of(context);
     final double keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomInset = math.max(
+      keyboardInset,
+      MediaQuery.viewPaddingOf(context).bottom,
+    );
+    final native = window.nativeWindow;
+    final fold = window.hasHorizontalHinge && native?.size == window.size
+        ? window.hingeRect
+        : null;
 
     // 缓存清理失败后禁止任何返回(含系统返回手势),只能重试登录。
     return PopScope(
@@ -1242,17 +1250,30 @@ class _LoginPageState extends ConsumerState<LoginPage>
               const cardWidth = 520.0;
               final controlsWidth =
                   2 * GfControl.touch + GfSpace.sm + trailingRightOffset;
+              // In tabletop posture the keyboard occupies the lower display.
+              // Measure up from the bottom so a notice above this route and
+              // each keyboard animation frame are accounted for only once.
+              final reservedHeight = fold == null
+                  ? 0.0
+                  : math.max(0.0, window.size.height - bottomInset - fold.top);
+              final bottomPane =
+                  rootConstraints.maxHeight - reservedHeight >= 160
+                  ? reservedHeight
+                  : 0.0;
+              final methodsBelow = bottomPane > 0 && keyboardInset == 0;
+              final formHeight = rootConstraints.maxHeight - bottomPane;
               final fixedCorners =
                   !isWidePosture &&
-                  rootConstraints.maxHeight < 360 &&
+                  (fold != null || formHeight < 360) &&
                   rootConstraints.maxWidth >=
-                      cardWidth + 2 * (controlsWidth + GfSpace.sm);
-              // Also reclaim the top row under a tall keyboard, even when
-              // the card must get narrower to make room for the controls.
+                      (fold != null ? 320 : cardWidth) +
+                          2 * (controlsWidth + GfSpace.sm);
+              // Reclaim the top row under a tall keyboard even when the
+              // card needs to get narrower to make room for the controls.
               final beside =
                   fixedCorners ||
                   (keyboardInset > 0 &&
-                      rootConstraints.maxHeight < (allowSplit ? 160 : 220) &&
+                      formHeight < (allowSplit ? 160 : 220) &&
                       rootConstraints.maxWidth >= 480);
               final leadingWidth = fixedCorners
                   ? controlsWidth
@@ -1290,7 +1311,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                 ],
               );
 
-              return Flex(
+              final upper = Flex(
                 direction: beside ? Axis.horizontal : Axis.vertical,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
@@ -1378,53 +1399,16 @@ class _LoginPageState extends ConsumerState<LoginPage>
                                             l10n,
                                             colors,
                                             compactHeader: compactHeader,
+                                            methodsBelow: methodsBelow,
+                                            inlineModes:
+                                                fold != null &&
+                                                fixedCorners &&
+                                                formHeight < 380 &&
+                                                metrics.textScale <= 1.2,
                                           );
                                         },
                                   ),
                                 ),
-                              ),
-                            ),
-                          ),
-                        );
-
-                        final brandShowcase = Center(
-                          key: const ValueKey('login-duo-brand-pane'),
-                          child: SingleChildScrollView(
-                            primary: false,
-                            padding: const EdgeInsets.all(24),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 320),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Image.asset(
-                                    brightness == Brightness.dark
-                                        ? 'assets/images/brand-default-dark.webp'
-                                        : 'assets/images/brand-default.webp',
-                                    width: 192,
-                                    height: 44,
-                                    fit: BoxFit.contain,
-                                    semanticLabel: 'YourTJ',
-                                  ),
-                                  if (!compactBrand) ...[
-                                    const SizedBox(height: 16),
-                                    GfText(
-                                      _mode == _AuthMode.login &&
-                                              _returnTo != null &&
-                                              _returnTo != '/'
-                                          ? l10n.authContinueAfterLogin
-                                          : _subtitle(l10n),
-                                      key: const ValueKey(
-                                        'login-duo-brand-caption',
-                                      ),
-                                      textAlign: TextAlign.center,
-                                      style: GfTheme.typographyOf(context).body
-                                          .copyWith(
-                                            color: colors.textSecondary,
-                                          ),
-                                    ),
-                                  ],
-                                ],
                               ),
                             ),
                           ),
@@ -1441,7 +1425,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                           allowSplit: allowSplit,
                           showDetailOnSinglePane: true,
                           master: isWidePosture
-                              ? brandShowcase
+                              ? _brandPane(l10n, colors, compact: compactBrand)
                               : const SizedBox.shrink(),
                           detail: form,
                         );
@@ -1455,6 +1439,27 @@ class _LoginPageState extends ConsumerState<LoginPage>
                         top: fixedCorners ? 2 : 0,
                       ),
                       child: actions,
+                    ),
+                ],
+              );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: upper),
+                  if (bottomPane > 0)
+                    SizedBox(
+                      height: bottomPane,
+                      child: methodsBelow
+                          ? Padding(
+                              padding: EdgeInsets.only(top: fold!.height),
+                              child: _brandPane(
+                                l10n,
+                                colors,
+                                compact: false,
+                                showMethods: true,
+                              ),
+                            )
+                          : null,
                     ),
                 ],
               );
@@ -1484,11 +1489,118 @@ class _LoginPageState extends ConsumerState<LoginPage>
           );
   }
 
+  Widget _brandPane(
+    AppLocalizations l10n,
+    GfColors colors, {
+    required bool compact,
+    bool showMethods = false,
+  }) => Center(
+    key: const ValueKey('login-duo-brand-pane'),
+    child: SingleChildScrollView(
+      primary: false,
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 320),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(
+              Theme.of(context).brightness == Brightness.dark
+                  ? 'assets/images/brand-default-dark.webp'
+                  : 'assets/images/brand-default.webp',
+              width: 192,
+              height: 44,
+              fit: BoxFit.contain,
+              semanticLabel: 'YourTJ',
+            ),
+            if (!compact) ...[
+              const SizedBox(height: 16),
+              GfText(
+                _mode == _AuthMode.login &&
+                        _returnTo != null &&
+                        _returnTo != '/'
+                    ? l10n.authContinueAfterLogin
+                    : _subtitle(l10n),
+                key: const ValueKey('login-duo-brand-caption'),
+                textAlign: TextAlign.center,
+                style: GfTheme.typographyOf(
+                  context,
+                ).body.copyWith(color: colors.textSecondary),
+              ),
+            ],
+            if (showMethods)
+              ListenableBuilder(
+                listenable: _authController,
+                builder: (context, _) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _alternativeActions(l10n, colors, gap: 12),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  List<Widget> _alternativeActions(
+    AppLocalizations l10n,
+    GfColors colors, {
+    required double gap,
+  }) => [
+    if (_mode == _AuthMode.login && _passkeyEnabled) ...<Widget>[
+      const SizedBox(height: 10),
+      OutlinedButton.icon(
+        key: const Key('login-passkey'),
+        style: OutlinedButton.styleFrom(
+          backgroundColor: colors.surfaceTonal,
+          foregroundColor: colors.textPrimary,
+          side: BorderSide.none,
+          shape: const StadiumBorder(),
+          minimumSize: const Size.fromHeight(GfControl.large),
+        ),
+        icon: _passkeyBusy
+            ? const SizedBox.square(
+                dimension: 18,
+                child: GfProgressIndicator(strokeWidth: 2),
+              )
+            : const GfSymbol('key-round', size: 20),
+        label: GfText(l10n.authPasskey),
+        onPressed:
+            _passkeyBusy || _authController.busy || _finishingAuthentication
+            ? null
+            : _loginWithPasskey,
+      ),
+    ],
+    if (_mode == _AuthMode.login && _passkeyStatusFailed) ...<Widget>[
+      const SizedBox(height: 10),
+      GfStatusMessage(message: l10n.authPasskeyAvailabilityFailed),
+      TextButton(
+        key: const Key('login-passkey-status-retry'),
+        onPressed:
+            _passkeyStatusLoading ||
+                _authController.busy ||
+                _oidcBusy ||
+                _finishingAuthentication
+            ? null
+            : _loadPasskeyStatus,
+        child: _passkeyStatusLoading
+            ? const SizedBox.square(
+                dimension: 18,
+                child: GfProgressIndicator(strokeWidth: 2),
+              )
+            : GfText(l10n.commonRetry),
+      ),
+    ],
+    if (_mode != _AuthMode.forgotPassword) _buildSignInMethods(l10n, gap: gap),
+  ];
+
   Widget _buildCardContent(
     BuildContext context,
     AppLocalizations l10n,
     GfColors colors, {
     required bool compactHeader,
+    required bool methodsBelow,
+    required bool inlineModes,
   }) {
     final bool registrationHeader = _mode == _AuthMode.register;
     final emailOccupancy = _occupancyMessage('auth.email.exists');
@@ -1506,6 +1618,18 @@ class _LoginPageState extends ConsumerState<LoginPage>
       style: compactHeader
           ? GfTheme.typographyOf(context).title1
           : GfTheme.typographyOf(context).display,
+    );
+    // Keep the mode selector and password recovery reachable together
+    // with the three credential rows on the upper half of the display.
+    final shareModeRow = inlineModes && _mode == _AuthMode.login;
+    final modes = GfSegmented<_AuthMode>(
+      key: _modeSelectorKey,
+      segments: <(String, _AuthMode)>[
+        (l10n.loginModeLogin, _AuthMode.login),
+        (l10n.loginModeRegister, _AuthMode.register),
+      ],
+      selected: _mode,
+      onSelected: _switchMode,
     );
     final bool showCaptcha =
         _authController.phase == LoginPhase.needsCaptcha ||
@@ -1550,37 +1674,45 @@ class _LoginPageState extends ConsumerState<LoginPage>
             ),
             const SizedBox(height: 18),
           ],
-          if (compactHeader && _mode == _AuthMode.login)
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              children: [heading, forgotPassword],
-            )
-          else
-            heading,
-          if (!compactHeader) ...[
-            SizedBox(height: registrationHeader ? 8 : 6),
-            GfText(
-              _mode == _AuthMode.login && _returnTo != null && _returnTo != '/'
-                  ? l10n.authContinueAfterLogin
-                  : _subtitle(l10n),
-              style: GfTheme.typographyOf(
-                context,
-              ).small.copyWith(color: colors.textSecondary),
-            ),
+          if (!shareModeRow) ...[
+            if (compactHeader && _mode == _AuthMode.login)
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [heading, forgotPassword],
+              )
+            else
+              heading,
+            if (!compactHeader) ...[
+              SizedBox(height: registrationHeader ? 8 : 6),
+              GfText(
+                _mode == _AuthMode.login &&
+                        _returnTo != null &&
+                        _returnTo != '/'
+                    ? l10n.authContinueAfterLogin
+                    : _subtitle(l10n),
+                style: GfTheme.typographyOf(
+                  context,
+                ).small.copyWith(color: colors.textSecondary),
+              ),
+            ],
+            SizedBox(height: registrationHeader && showBrand ? 16 : sectionGap),
           ],
-          SizedBox(height: registrationHeader && showBrand ? 16 : sectionGap),
           if (_mode != _AuthMode.forgotPassword) ...<Widget>[
-            GfSegmented<_AuthMode>(
-              key: _modeSelectorKey,
-              segments: <(String, _AuthMode)>[
-                (l10n.loginModeLogin, _AuthMode.login),
-                (l10n.loginModeRegister, _AuthMode.register),
-              ],
-              selected: _mode,
-              onSelected: _switchMode,
-            ),
+            if (shareModeRow)
+              Row(
+                children: [
+                  Expanded(child: modes),
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 174),
+                    child: forgotPassword,
+                  ),
+                ],
+              )
+            else
+              modes,
             SizedBox(height: sectionGap),
           ],
           if (_mode == _AuthMode.register &&
@@ -1606,7 +1738,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                 message: _cacheError.isNotEmpty ? _cacheError : _oidcError,
               ),
             ],
-            _buildSignInMethods(l10n),
+            if (!methodsBelow) _buildSignInMethods(l10n),
           ] else ...<Widget>[
             if (_mode != _AuthMode.forgotPassword) ...<Widget>[
               _withAuthFocusIntent(
@@ -1955,54 +2087,8 @@ class _LoginPageState extends ConsumerState<LoginPage>
                   ? null
                   : _submit,
             ),
-            if (_mode == _AuthMode.login && _passkeyEnabled) ...<Widget>[
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                key: const Key('login-passkey'),
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: colors.surfaceTonal,
-                  foregroundColor: colors.textPrimary,
-                  side: BorderSide.none,
-                  shape: const StadiumBorder(),
-                  minimumSize: const Size.fromHeight(GfControl.large),
-                ),
-                icon: _passkeyBusy
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: GfProgressIndicator(strokeWidth: 2),
-                      )
-                    : const GfSymbol('key-round', size: 20),
-                label: GfText(l10n.authPasskey),
-                onPressed:
-                    _passkeyBusy ||
-                        _authController.busy ||
-                        _finishingAuthentication
-                    ? null
-                    : _loginWithPasskey,
-              ),
-            ],
-            if (_mode == _AuthMode.login && _passkeyStatusFailed) ...<Widget>[
-              const SizedBox(height: 10),
-              GfStatusMessage(message: l10n.authPasskeyAvailabilityFailed),
-              TextButton(
-                key: const Key('login-passkey-status-retry'),
-                onPressed:
-                    _passkeyStatusLoading ||
-                        _authController.busy ||
-                        _oidcBusy ||
-                        _finishingAuthentication
-                    ? null
-                    : _loadPasskeyStatus,
-                child: _passkeyStatusLoading
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: GfProgressIndicator(strokeWidth: 2),
-                      )
-                    : GfText(l10n.commonRetry),
-              ),
-            ],
-            if (_mode != _AuthMode.forgotPassword)
-              _buildSignInMethods(l10n, gap: fieldGap),
+            if (!methodsBelow)
+              ..._alternativeActions(l10n, colors, gap: fieldGap),
             if (_mode == _AuthMode.login && _registrationError != null)
               TextButton(
                 onPressed: _loadRegistration,

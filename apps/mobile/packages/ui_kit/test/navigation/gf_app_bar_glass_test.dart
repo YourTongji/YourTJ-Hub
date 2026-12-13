@@ -10,6 +10,44 @@ import 'package:ui_kit/src/theme/gf_theme_data.dart';
 import '../helpers.dart';
 
 void main() {
+  testWidgets('a preview notice has already paid the full portrait HUD inset', (
+    tester,
+  ) async {
+    const size = Size(669, 951);
+    const safe = EdgeInsets.only(top: 82, bottom: 34);
+    const media = MediaQueryData(size: size, padding: safe, viewPadding: safe);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gfThemeData(Brightness.light),
+        home: FoldableLayoutScope(
+          metrics: FoldableLayoutMetrics.resolve(
+            size: size,
+            safeArea: safe,
+            nativeWindow: const GfNativeWindowSnapshot(
+              size: size,
+              safeArea: safe,
+              userInterfaceIdiom: GfUserInterfaceIdiom.phone,
+              occlusionRects: [Rect.fromLTWH(525, 0, 144, 82)],
+            ),
+          ),
+          child: MediaQuery(
+            data: media.removePadding(removeTop: true),
+            child: const Scaffold(
+              appBar: GfAppBar(
+                title: Text('Login'),
+                actions: [Icon(Icons.language)],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(GfAppBar.radialHudClearanceKey), findsNothing);
+  });
+
   testWidgets('the horizontal status strip never consumes toolbar width', (
     tester,
   ) async {
