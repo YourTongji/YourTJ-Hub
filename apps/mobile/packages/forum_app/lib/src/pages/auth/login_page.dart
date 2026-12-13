@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -22,7 +21,6 @@ import '../../providers.dart';
 import '../../server_messages.dart';
 import '../../current_user.dart';
 import '../../theme_mode.dart';
-import '../../theme/glass_preferences_provider.dart';
 import '../../widgets/language_picker.dart';
 import 'auth_ime_stabilizer.dart';
 import 'android_oidc_callback_source.dart';
@@ -94,6 +92,7 @@ class LoginPage extends ConsumerStatefulWidget {
 
 class _LoginPageState extends ConsumerState<LoginPage>
     with WidgetsBindingObserver {
+  final _formScroll = ScrollController();
   final TextEditingController _username = TextEditingController();
   final TextEditingController _password = TextEditingController();
   final Object _authInputGroup = Object();
@@ -311,6 +310,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
     _captchaFocusNode.dispose();
     _moreMethodsFocusNode.dispose();
     _confirmPassword.dispose();
+    _formScroll.dispose();
     _username.dispose();
     _password.dispose();
     _email.dispose();
@@ -841,6 +841,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
     }
     if (mounted && _authController.error.isEmpty) {
       showGfToast(context, AppLocalizations.of(context).authResetEmailSent);
+      _resetFormScroll();
       setState(() => _mode = _AuthMode.login);
     }
   }
@@ -1068,6 +1069,12 @@ class _LoginPageState extends ConsumerState<LoginPage>
     }
   }
 
+  // A new authentication task starts at its heading. IME and
+  // window changes must keep the existing field and scroll offset.
+  void _resetFormScroll() {
+    if (_formScroll.hasClients) _formScroll.jumpTo(0);
+  }
+
   Future<void> _switchMode(_AuthMode mode) async {
     if (mode == _mode ||
         _authController.busy ||
@@ -1094,6 +1101,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
     }
     _captcha.clear();
     _totp.clear();
+    _resetFormScroll();
     setState(() {
       _mode = mode;
       _loginCaptchaRevealed = false;
@@ -1110,14 +1118,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
     final GfColors colors = GfTheme.colorsOf(context);
     final AppLocalizations l10n = AppLocalizations.of(context);
     final Brightness brightness = Theme.of(context).brightness;
-    final scopeMetrics = FoldableLayoutScope.maybeOf(context);
-    final nativeWindow =
-        scopeMetrics?.nativeWindow ?? ref.watch(nativeWindowSnapshotProvider);
-    final GfOpticalEnvironment opticalEnv =
-        scopeMetrics?.opticalEnvironment ??
-        ref.watch(opticalEnvironmentProvider);
-    final railEdgeOverride = ref.watch(railEdgeOverrideProvider);
-    final userClarity = ref.watch(glassClarityProvider);
+    // Measure the HUD before SafeArea consumes it. The auth page has no rail.
+    final trailingRightOffset = 8 + GfAppBar.headerTrailingInset(context);
+    final window = FoldableLayoutMetrics.of(context);
     final double keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
 
     // 缓存清理失败后禁止任何返回(含系统返回手势),只能重试登录。
@@ -1128,22 +1131,14 @@ class _LoginPageState extends ConsumerState<LoginPage>
         body: SafeArea(
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints rootConstraints) {
-              final FoldableLayoutMetrics metrics =
-                  FoldableLayoutMetrics.fromContext(
-                    context,
-                    sizeOverride: rootConstraints.biggest,
-                    nativeWindow: nativeWindow,
-                    opticalEnvironment: opticalEnv,
-                    userRailEdgeOverride: railEdgeOverride,
-                    userClarity: userClarity,
-                  );
-              final bool isWidePosture = metrics.supportsSplitView;
-              final double extraTopRightClearance = math.max(
-                0.0,
-                metrics.radialHudTopRightInset -
-                    MediaQuery.paddingOf(context).right,
+              final metrics = FoldableLayoutMetrics.fromContext(
+                context,
+                sizeOverride: rootConstraints.biggest,
+                nativeWindow: window.nativeWindow,
+                opticalEnvironment: window.opticalEnvironment,
               );
-              final double trailingRightOffset = 8.0 + extraTopRightClearance;
+              final allowSplit = metrics.textScale <= 1.5;
+              final isWidePosture = metrics.supportsSplitView && allowSplit;
 
               return Column(
                 children: <Widget>[
@@ -1200,17 +1195,21 @@ class _LoginPageState extends ConsumerState<LoginPage>
                         // A short form area - a small phone, DuoCover, or the
                         // keyboard covering it - drops the decorative header so
                         // the form and its sign-in methods stay reachable (#888).
-                        final bool compactHeader =
+                        final compactHeader =
+                            isWidePosture ||
                             constraints.maxHeight < _compactHeaderHeight;
-                        final bool showSplitShowcase =
-                            isWidePosture &&
-                            keyboardInset <=
+                        final compactBrand =
+                            keyboardInset >
                                 FoldableLayoutMetrics
-                                    .landscapeKeyboardCrunchThreshold &&
-                            metrics.textScale <= 1.5;
+                                    .landscapeKeyboardCrunchThreshold ||
+                            constraints.maxHeight < 320;
 
-                        Widget buildFormCard({required bool compact}) => Center(
+                        // Keep the scroll position, autofill group and active
+                        // text input client in one element tree through every
+                        // IME frame and across the split/single breakpoint.
+                        final form = Center(
                           child: SingleChildScrollView(
+                            controller: _formScroll,
                             padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
                             child: ConstrainedBox(
                               key: const ValueKey('login-auth-card'),
@@ -1219,12 +1218,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                               ),
                               child: GfCard(
                                 showDivider: false,
-                                padding: const EdgeInsets.fromLTRB(
-                                  4,
-                                  8,
-                                  4,
-                                  12,
-                                ),
+                                padding: const EdgeInsets.fromLTRB(4, 8, 4, 12),
                                 child: ListenableBuilder(
                                   listenable: _authController,
                                   builder:
@@ -1233,7 +1227,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                                           context,
                                           l10n,
                                           colors,
-                                          compactHeader: compact,
+                                          compactHeader: compactHeader,
                                         );
                                       },
                                 ),
@@ -1242,23 +1236,16 @@ class _LoginPageState extends ConsumerState<LoginPage>
                           ),
                         );
 
-                        if (!showSplitShowcase) {
-                          return buildFormCard(compact: compactHeader);
-                        }
-
-                        final Widget brandShowcase = Center(
+                        final brandShowcase = Center(
                           key: const ValueKey('login-duo-brand-pane'),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 32,
-                              vertical: 24,
-                            ),
+                          child: SingleChildScrollView(
+                            primary: false,
+                            padding: const EdgeInsets.all(24),
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 320),
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
+                                children: [
                                   Image.asset(
                                     brightness == Brightness.dark
                                         ? 'assets/images/brand-default-dark.webp'
@@ -1268,23 +1255,24 @@ class _LoginPageState extends ConsumerState<LoginPage>
                                     fit: BoxFit.contain,
                                     semanticLabel: 'YourTJ',
                                   ),
-                                  const SizedBox(height: 16),
-                                  GfText(
-                                    _title(l10n),
-                                    style: GfTheme.typographyOf(
-                                      context,
-                                    ).display,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  GfText(
-                                    _mode == _AuthMode.login &&
-                                            _returnTo != null &&
-                                            _returnTo != '/'
-                                        ? l10n.authContinueAfterLogin
-                                        : _subtitle(l10n),
-                                    style: GfTheme.typographyOf(context).body
-                                        .copyWith(color: colors.textSecondary),
-                                  ),
+                                  if (!compactBrand) ...[
+                                    const SizedBox(height: 16),
+                                    GfText(
+                                      _mode == _AuthMode.login &&
+                                              _returnTo != null &&
+                                              _returnTo != '/'
+                                          ? l10n.authContinueAfterLogin
+                                          : _subtitle(l10n),
+                                      key: const ValueKey(
+                                        'login-duo-brand-caption',
+                                      ),
+                                      textAlign: TextAlign.center,
+                                      style: GfTheme.typographyOf(context).body
+                                          .copyWith(
+                                            color: colors.textSecondary,
+                                          ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ),
@@ -1299,8 +1287,12 @@ class _LoginPageState extends ConsumerState<LoginPage>
                           reserveRailSpace: false,
                           masterBackgroundColor: colors.canvasGrouped,
                           detailBackgroundColor: colors.base100,
-                          master: brandShowcase,
-                          detail: buildFormCard(compact: true),
+                          allowSplit: allowSplit,
+                          showDetailOnSinglePane: true,
+                          master: isWidePosture
+                              ? brandShowcase
+                              : const SizedBox.shrink(),
+                          detail: form,
                         );
                       },
                     ),
@@ -1641,39 +1633,39 @@ class _LoginPageState extends ConsumerState<LoginPage>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                Material(
-                  color: Colors.transparent,
-                  child: CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
+                      Material(
+                        color: Colors.transparent,
+                        child: CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
                           dense: true,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    value: _agreed,
-                    onChanged: (value) =>
-                        setState(() => _agreed = value == true),
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: _agreed,
+                          onChanged: (value) =>
+                              setState(() => _agreed = value == true),
                           title: GfText(
                             l10n.authAgreePolicies,
                             style: GfTheme.typographyOf(
                               context,
                             ).subhead.copyWith(color: colors.textPrimary),
-                  ),
-                ),
+                          ),
+                        ),
                       ),
                       Padding(
                         padding: const EdgeInsets.only(left: GfSpace.sm),
                         child: Wrap(
-                  children: [
-                    if (_registration!.termsOfServiceEnabled)
-                      TextButton(
-                        onPressed: () => context.push('/terms'),
-                        child: GfText(l10n.siteInfoTerms),
-                      ),
-                    if (_registration!.privacyPolicyEnabled)
-                      TextButton(
-                        onPressed: () => context.push('/privacy'),
-                        child: GfText(l10n.siteInfoPrivacy),
-                      ),
-                  ],
-                ),
+                          children: [
+                            if (_registration!.termsOfServiceEnabled)
+                              TextButton(
+                                onPressed: () => context.push('/terms'),
+                                child: GfText(l10n.siteInfoTerms),
+                              ),
+                            if (_registration!.privacyPolicyEnabled)
+                              TextButton(
+                                onPressed: () => context.push('/privacy'),
+                                child: GfText(l10n.siteInfoPrivacy),
+                              ),
+                          ],
+                        ),
                       ),
                     ],
                   ),

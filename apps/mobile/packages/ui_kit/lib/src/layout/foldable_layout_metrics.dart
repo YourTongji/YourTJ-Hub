@@ -978,6 +978,13 @@ class FoldableLayoutMetrics {
     return primary;
   }
 
+  /// A horizontal status bar can coexist with a right-hand HUD. Its height
+  /// belongs to the top inset and must never turn into a horizontal offset.
+  static bool isTrailingOcclusion(Rect rect, double width) =>
+      !rect.isEmpty &&
+      rect.right >= width - 240 &&
+      !(rect.left <= .5 && rect.right >= width - .5);
+
   static double _resolveRadialHudTopRightInset({
     required Size size,
     required EdgeInsets safeArea,
@@ -988,11 +995,8 @@ class FoldableLayoutMetrics {
     required GfNativeWindowSnapshot? nativeWindow,
   }) {
     double inset = safeArea.right;
-    final double rightZoneThreshold = math.max(0.0, size.width - 240.0);
     for (final Rect rect in occlusionRects) {
-      final bool isTopRight =
-          rect.top < 120.0 && rect.right >= rightZoneThreshold && rect.width > 0;
-      if (isTopRight) {
+      if (rect.top < 120 && isTrailingOcclusion(rect, size.width)) {
         final double clearance = (size.width - rect.left).clamp(
           0.0,
           size.width * 0.5,

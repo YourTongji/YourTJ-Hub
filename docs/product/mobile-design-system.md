@@ -156,8 +156,11 @@ names or `userInterfaceIdiom == .pad`. See
 `Current`: pushed reading pages use `ReadingPageWindow` (omitting vertical borders when no gutter
 exists and deferring to `GfAdaptiveSplitPaneScope` inside split panes) or full-bleed multi-pane
 workspaces; the page receives its actual pane width and retains scroll and draft state across window
-changes. Image viewer, management and login retain full-viewport canvases, with login centering its
-`<= 460dp` auth card beside a collapsible Duo brand pane. `GfAppBar` defaults to
+changes. Image viewer, management and login retain full-viewport canvases. The login form occupies
+the same detail slot in both layouts, capped at 460 logical pixels beside the brand pane or
+520 in a single column. The back, language and theme controls stay outside its scroll view.
+A full-width status strip contributes no horizontal toolbar inset, even alongside a radial HUD.
+`GfAppBar` defaults to
 `GfAppBarStyle.floatingGlass` (transparent chrome over progressive `GfScrollEdgeBlur.soft`, circular
 glass back/action orbs and clearance for a status display intersecting the toolbar) with
 `GfAppBarStyle.hardEdge` for structured grids such as the 7-day timetable. The build notice owns

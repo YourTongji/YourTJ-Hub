@@ -302,6 +302,30 @@ void main() {
     );
   }
 
+  testWidgets('changing auth modes starts the new form below the controls', (
+    tester,
+  ) async {
+    await pump(tester, register: false, passwordSignupState: 'open');
+    await tester.binding.setSurfaceSize(const Size(382, 412));
+    await tester.pumpAndSettle();
+    final l10n = AppLocalizations.of(tester.element(find.byType(LoginPage)));
+    for (final (action, title) in [
+      (l10n.loginModeRegister, l10n.authRegisterTitle),
+      (l10n.loginModeLogin, l10n.authLoginTitle),
+      (l10n.authForgotPassword, l10n.authForgotTitle),
+    ]) {
+      final target = find.text(action).first;
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(find.text(title).first).dy,
+        greaterThanOrEqualTo(48),
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets(
     'unavailable password signup still exposes a failed Tongji sign-in and retry',
     (tester) async {

@@ -156,6 +156,19 @@ YOURTJ_TEST_ARTIFACTS="$output" flutter drive --debug \
 检查菜单名称和角标、列表与详情的选择对应关系、滚动后的输入区和侧栏位置。
 系统状态区、真实键盘、折叠连续性和辅助功能需要在目标平台另外检查。
 
+## 登录键盘验收
+
+`Current`：`integration_test/login_keyboard_test.dart` 使用本地登录选项，不提交凭据。
+在模拟器中启用屏幕键盘并关闭硬件键盘连接，分别在折叠、展开和普通手机窗口运行。
+测试等待键盘动画结束，检查两个输入框的焦点、可点击范围和账号内容，再收起键盘。
+
+```bash
+flutter test integration_test/login_keyboard_test.dart -d "$YOURTJ_TEST_DEVICE"
+```
+
+用上面的 `flutter drive` 命令更换目标，并追加 `--dart-define=YOURTJ_TEST_SCREENSHOTS=true`
+可以保存应用画面。系统键盘和状态区需另用模拟器截图核对。
+
 ## 收藏分页原生验收
 
 `integration_test/profile_bookmarks_native_test.dart` 在真实 iOS 模拟器窗口和安全区中渲染

@@ -117,8 +117,10 @@ class GfAppBar extends StatelessWidget implements PreferredSizeWidget {
     for (final rect in metrics.occlusionRects) {
       if (rect.bottom <= top ||
           rect.top >= top + kToolbarHeight ||
-          rect.right < metrics.size.width - 240 ||
-          rect.isEmpty) {
+          !FoldableLayoutMetrics.isTrailingOcclusion(
+            rect,
+            metrics.size.width,
+          )) {
         continue;
       }
       requiredInset = math.max(requiredInset, metrics.size.width - rect.left);

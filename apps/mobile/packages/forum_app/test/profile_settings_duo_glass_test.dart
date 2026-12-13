@@ -1,6 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -27,6 +24,7 @@ import 'package:forum_app/src/theme/glass_preferences_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'fixtures/login_stub.dart';
 import 'fixtures/page_fixtures.dart';
 import 'pages_behavior_test.dart' show NoopCache;
 import 'pages_smoke_test.dart' show MemoryTokenStorage;
@@ -161,57 +159,6 @@ class _StaticOpticalEnv extends OpticalEnvironmentNotifier {
 
   @override
   GfOpticalEnvironment build() => _env;
-}
-
-class _LoginStubAdapter implements HttpClientAdapter {
-  @override
-  void close({bool force = false}) {}
-
-  @override
-  Future<ResponseBody> fetch(
-    RequestOptions request,
-    Stream<Uint8List>? requestStream,
-    Future<void>? cancelFuture,
-  ) async {
-    if (request.path == '/api/auth/passkey/status') {
-      return ResponseBody.fromString(
-        jsonEncode(<String, Object?>{
-          'code': 0,
-          'result': <String, Object?>{'enabled': true},
-        }),
-        200,
-        headers: <String, List<String>>{
-          Headers.contentTypeHeader: <String>['application/json'],
-        },
-      );
-    }
-    return ResponseBody.fromString(
-      jsonEncode(<String, Object?>{
-        'component': 'auth.login',
-        'props': <String, Object?>{
-          'initialMode': 'login',
-          'redirectUrl': '/',
-          'githubUrl': '',
-          'githubReady': false,
-          'googleReady': false,
-          'appleReady': false,
-          'tongjiReady': true,
-          'tongjiUrl': '/api/auth/tongji',
-          'allowedDomains': <String>[],
-          'termsOfServiceEnabled': false,
-          'privacyPolicyEnabled': false,
-        },
-        'layout': minimalLayoutJson(),
-        'url': '/login',
-        'version': '1',
-        'meta': <String, Object?>{'title': 'Login'},
-      }),
-      200,
-      headers: <String, List<String>>{
-        Headers.contentTypeHeader: <String>['application/json'],
-      },
-    );
-  }
 }
 
 void main() {
@@ -625,9 +572,9 @@ void main() {
   );
 
   testWidgets(
-    'LoginPage constrains auth card to <=460pt on DuoInnerLandscape and scrolls safely on DuoCover under keyboard',
+    'LoginPage keeps the active editor, selection and keyboard through resizing',
     (WidgetTester tester) async {
-      final _LoginStubAdapter adapter = _LoginStubAdapter();
+      final LoginStubAdapter adapter = LoginStubAdapter();
       final MemoryTokenStorage storage = MemoryTokenStorage();
       final ProviderContainer container = ProviderContainer(
         overrides: <Override>[
@@ -667,19 +614,55 @@ void main() {
       );
       expect(tester.takeException(), isNull);
 
-      // Opening keyboard on DuoInnerLandscape collapses left showcase and keeps card <=460pt.
-      tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+      final center = tester.getCenter(card).dx;
+      final username = find.byType(EditableText).first;
+      await tester.enterText(username, 'campus-reader');
+      final editor = tester.state<EditableTextState>(username);
+      const selection = TextSelection.collapsed(offset: 6);
+      editor.widget.controller.selection = selection;
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('login-duo-brand-pane')), findsNothing);
-      expect(tester.getSize(card).width, lessThanOrEqualTo(460.0));
-      expect(tester.takeException(), isNull);
 
-      // 2) DuoCover (466x678) with keyboard open: compact & scrollable, zero overflow.
-      tester.view.physicalSize = const Size(466, 678);
-      tester.view.viewInsets = const FakeViewPadding(bottom: 240);
-      await tester.pumpAndSettle();
-      expect(card, findsOneWidget);
-      expect(tester.takeException(), isNull);
+      // Simulate intermediate IME frames, a live fold with a software keyboard,
+      // and the tall phone layout crossing its compact header threshold.
+      for (final (size, inset) in <(Size, double)>[
+        (const Size(951, 669), 80),
+        (const Size(951, 669), 180),
+        (const Size(951, 669), 312),
+        (const Size(466, 678), 320),
+        (const Size(466, 678), 0),
+        (const Size(402, 874), 0),
+        (const Size(402, 874), 346),
+        (const Size(669, 951), 384),
+        (const Size(951, 669), 0),
+      ]) {
+        tester.view.physicalSize = size;
+        tester.view.viewInsets = FakeViewPadding(bottom: inset);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.state<EditableTextState>(username),
+          same(editor),
+          reason: 'Replaced editor at $size with inset $inset',
+        );
+        expect(editor.widget.focusNode.hasPrimaryFocus, isTrue);
+        expect(tester.testTextInput.isVisible, isTrue);
+        expect(editor.widget.controller.text, 'campus-reader');
+        expect(editor.widget.controller.selection, selection);
+        expect(
+          tester.getBottomLeft(username).dy,
+          lessThan(size.height - inset),
+        );
+        if (size.width == 951) {
+          expect(tester.getSize(card).width, lessThanOrEqualTo(460.0));
+          expect(tester.getCenter(card).dx, closeTo(center, .5));
+        }
+        if (inset > 120) {
+          expect(
+            find.byKey(const ValueKey('login-duo-brand-caption')),
+            findsNothing,
+          );
+        }
+      }
     },
   );
 

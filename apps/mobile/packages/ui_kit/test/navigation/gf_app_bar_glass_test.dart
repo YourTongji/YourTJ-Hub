@@ -10,6 +10,47 @@ import 'package:ui_kit/src/theme/gf_theme_data.dart';
 import '../helpers.dart';
 
 void main() {
+  testWidgets('the horizontal status strip never consumes toolbar width', (
+    tester,
+  ) async {
+    // Both rectangles are present together on the unfolded iOS simulator.
+    const size = Size(951, 669);
+    const padding = EdgeInsets.only(right: 84, bottom: 34);
+    final metrics = FoldableLayoutMetrics.resolve(
+      size: size,
+      safeArea: padding,
+      nativeWindow: const GfNativeWindowSnapshot(
+        size: size,
+        safeArea: padding,
+        occlusionRects: [
+          Rect.fromLTWH(867, 0, 84, 124),
+          Rect.fromLTWH(0, 0, 951, 2),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FoldableLayoutScope(
+          metrics: metrics,
+          child: const MediaQuery(
+            data: MediaQueryData(size: size, padding: padding),
+            child: Scaffold(
+              appBar: GfAppBar(
+                title: Text('Login'),
+                actions: [Icon(Icons.sunny)],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(GfAppBar.radialHudClearanceKey), findsNothing);
+    expect(
+      metrics.radialHudTopRightInset,
+      FoldableLayoutMetrics.sideThumbRailCorridorWidth,
+    );
+  });
+
   testWidgets('cover toolbar does not reserve a previously removed HUD', (
     tester,
   ) async {

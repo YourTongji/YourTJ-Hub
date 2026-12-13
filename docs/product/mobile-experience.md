@@ -128,10 +128,12 @@ omits vertical borders when no gutter exists and defers to `GfAdaptiveSplitPaneS
 panes). Home, Category, Course, Wiki, Search, Settings, Publishing, Notifications, Messages, Profile
 (`/profile` and `/u/:userId`), Drafts and Content Management can use up to `1120` logical pixels (or
 full-bleed split canvases on `DuoInnerLandscape` / `LargeTablet`); the scheduler, authenticated
-management and image viewer use the full viewport. Login fills the viewport with a centered `<= 460dp`
-auth card (`login-auth-card`) beside a collapsible Duo brand pane that hides when the keyboard rises,
-and Passkey settings use inclusive Side Touch ID, Face ID and passcode guidance. Resizing leaves the
-route, input and scroll state mounted; compact pushed routes keep the iOS edge-swipe transition.
+management and image viewer use the full viewport. Login keeps one scrollable form mounted while
+the keyboard animates or the window folds. On wide windows the brand pane reduces to its wordmark
+when the keyboard needs space. Compact windows and text scales above 1.5 use one column. Resizing
+preserves focus, selection and entered text. Changing between login, registration and password
+reset returns to the new form's heading. Passkey settings use inclusive
+Side Touch ID, Face ID and passcode guidance. Compact pushed routes keep the iOS edge-swipe transition.
 
 `Current`: standalone topic details (`/p/:postId`) retain a workspace up to `1120` logical pixels
 wide. With at least `840` pixels available at the default text size, the original post occupies the
