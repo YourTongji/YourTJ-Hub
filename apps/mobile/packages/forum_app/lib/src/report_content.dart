@@ -62,8 +62,12 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: _buildDialog);
+
+  Widget _buildDialog(BuildContext context, BoxConstraints constraints) {
+    final beside = GfAlertDialog.usesSideActions(constraints);
     final l10n = AppLocalizations.of(context);
+    final chat = widget.targetType == 'chat_message';
     final reasons = {
       'spam': l10n.reportSpam,
       'abuse': l10n.reportAbuse,
@@ -75,43 +79,42 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
     return PopScope(
       canPop: !_busy,
       child: GfAlertDialog(
-        title: GfText(
-          widget.targetType == 'chat_message'
-              ? l10n.messageReport
-              : l10n.contentReport,
-        ),
+        title: GfText(chat ? l10n.messageReport : l10n.contentReport),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (widget.targetType == 'chat_message') ...[
+            if (chat) ...[
               GfText(l10n.messageReportPrivacy),
-              const SizedBox(height: 12),
+              SizedBox(height: beside ? GfSpace.sm : GfSpace.md),
             ],
-            GfDropdownButtonFormField<String>(
-              initialValue: _reason,
-              isExpanded: true,
-              items: [
-                for (final entry in reasons.entries)
-                  DropdownMenuItem(
-                    value: entry.key,
-                    child: GfText(entry.value),
-                  ),
-              ],
-              onChanged: _busy || stale
-                  ? null
-                  : (value) => setState(() => _reason = value!),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _note,
-              enabled: !_busy && !stale,
-              maxLength: 300,
-              maxLines: 3,
-              decoration: InputDecoration(
-                hintText: l10n.topicReportHint,
-                errorText: _error,
-                errorMaxLines: 4,
+            GfAlertFieldPair(
+              horizontal: chat && beside,
+              spacing: beside ? GfSpace.sm : GfSpace.md,
+              first: GfDropdownButtonFormField<String>(
+                initialValue: _reason,
+                isExpanded: true,
+                items: [
+                  for (final entry in reasons.entries)
+                    DropdownMenuItem(
+                      value: entry.key,
+                      child: GfText(entry.value),
+                    ),
+                ],
+                onChanged: _busy || stale
+                    ? null
+                    : (value) => setState(() => _reason = value!),
+              ),
+              second: TextField(
+                controller: _note,
+                enabled: !_busy && !stale,
+                maxLength: 300,
+                maxLines: beside ? 2 : 3,
+                decoration: InputDecoration(
+                  hintText: l10n.topicReportHint,
+                  errorText: _error,
+                  errorMaxLines: 4,
+                ),
               ),
             ),
           ],

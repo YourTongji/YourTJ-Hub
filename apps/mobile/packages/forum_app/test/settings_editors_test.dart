@@ -133,7 +133,21 @@ void main() {
         final edit = tester.getRect(find.byType(EditableText));
         expect(edit.top, greaterThanOrEqualTo(area.top));
         expect(edit.bottom, lessThanOrEqualTo(area.bottom));
-        if (!closure) {
+        if (closure) {
+          final warning = find.textContaining('注销不可撤销');
+          expect(
+            tester.getTopLeft(warning).dy,
+            greaterThanOrEqualTo(area.top - .1),
+          );
+          expect(
+            tester.getBottomRight(field).dy,
+            lessThanOrEqualTo(area.bottom + .1),
+          );
+          expect(
+            find.byType(GfDropdownButtonFormField<String>).hitTestable(),
+            findsOneWidget,
+          );
+        } else {
           final title = find.text('用户名').first;
           expect(tester.getTopLeft(title).dy, greaterThanOrEqualTo(area.top));
         }

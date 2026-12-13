@@ -1,0 +1,117 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:forum_app/l10n/app_localizations.dart';
+import 'package:forum_app/src/private_notes.dart';
+import 'package:forum_app/src/report_content.dart';
+import 'package:ui_kit/ui_kit.dart';
+
+void main() {
+  for (final (kind, title) in const [
+    ('note', '私有备注'),
+    ('post', '举报内容'),
+    ('chat_message', '举报私信'),
+  ]) {
+    testWidgets(
+      'short keyboards show the $kind context, field and counter together',
+      (tester) async {
+        final note = kind == 'note';
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = const Size(678, 422)
+          ..viewPadding = const FakeViewPadding(right: 84, bottom: 34)
+          ..padding = const FakeViewPadding(right: 84, bottom: 34);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              locale: const Locale('zh'),
+              theme: gfThemeData(Brightness.light),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: Scaffold(
+                body: note
+                    ? const PrivateNotesScope(
+                        ownerId: 1,
+                        notes: {},
+                        child: PrivateNoteButton(userId: 2, username: 'alice'),
+                      )
+                    : Builder(
+                        builder: (context) => TextButton(
+                          onPressed: () => showContentReport(
+                            context,
+                            targetType: kind,
+                            targetId: 12,
+                          ),
+                          child: const Text('Open'),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(
+          note ? find.byType(PrivateNoteButton) : find.text('Open'),
+        );
+        await tester.pumpAndSettle();
+        final field = find.byType(TextField);
+        await tester.enterText(field, '测试文字');
+        final editor = tester.state<EditableTextState>(
+          find.byType(EditableText),
+        );
+        // Simulate the Duo cover with the development row, then 18 Pro.
+        for (final pro in [false, true]) {
+          tester.view
+            ..physicalSize = pro ? const Size(874, 402) : const Size(678, 422)
+            ..viewPadding = pro
+                ? const FakeViewPadding(left: 62, right: 62, bottom: 20)
+                : const FakeViewPadding(right: 84, bottom: 34)
+            ..padding = pro
+                ? const FakeViewPadding(left: 62, right: 62)
+                : const FakeViewPadding(right: 84)
+            ..viewInsets = FakeViewPadding(bottom: pro ? 224 : 230);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(
+            tester.state<EditableTextState>(find.byType(EditableText)),
+            same(editor),
+          );
+          expect(editor.widget.focusNode.hasFocus, isTrue);
+          for (final node in [
+            find.text(title).first,
+            if (note)
+              find.textContaining('仅自己可见')
+            else
+              find.byType(GfDropdownButtonFormField<String>),
+            if (kind == 'chat_message') find.textContaining('提交后，站点管理员'),
+            find.text(note ? '4/64' : '4/300'),
+            field,
+            find.text('取消'),
+          ]) {
+            final scroll = find
+                .ancestor(
+                  of: node,
+                  matching: find.byType(SingleChildScrollView),
+                )
+                .first;
+            final item = tester.getRect(node);
+            final area = tester.getRect(scroll);
+            expect(
+              item.top,
+              greaterThanOrEqualTo(area.top - .1),
+              reason: '$node in $area',
+            );
+            expect(
+              item.bottom,
+              lessThanOrEqualTo(area.bottom + .1),
+              reason: '$node in $area',
+            );
+          }
+        }
+        await tester.tap(find.text('取消'));
+        await tester.pumpAndSettle();
+        expect(field, findsNothing);
+      },
+    );
+  }
+}

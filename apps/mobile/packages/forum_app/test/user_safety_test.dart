@@ -116,7 +116,11 @@ void main() {
       );
       expect(tester.getRect(viewport).contains(point), isTrue);
       expect(point.dx, greaterThan(84));
-      expect(point.dy, lessThan(tester.getTopLeft(send).dy));
+      final action = tester.getRect(send);
+      // The action strip may move beside the form. It must never cover the
+      // input viewport or trap the caret behind the keyboard.
+      expect(tester.getRect(viewport).overlaps(action), isFalse);
+      expect(point.dy, lessThan(192));
       expect(tester.getBottomRight(send).dy, lessThanOrEqualTo(192));
       expect(send.hitTestable(), findsOneWidget);
       await tester.tap(send);

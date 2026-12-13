@@ -111,6 +111,36 @@ Future<T?> showGfAlertDialog<T>(
   );
 }
 
+/// Two related controls below a notice. A single Flex preserves focus and
+/// field state when a short keyboard viewport requires a horizontal layout.
+class GfAlertFieldPair extends StatelessWidget {
+  const GfAlertFieldPair({
+    super.key,
+    required this.first,
+    required this.second,
+    required this.horizontal,
+    this.spacing = GfSpace.lg,
+  });
+  final Widget first;
+  final Widget second;
+  final bool horizontal;
+  final double spacing;
+
+  @override
+  Widget build(BuildContext context) => Flex(
+    direction: horizontal ? Axis.horizontal : Axis.vertical,
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: horizontal
+        ? CrossAxisAlignment.center
+        : CrossAxisAlignment.stretch,
+    children: [
+      Flexible(child: first),
+      SizedBox.square(dimension: horizontal ? GfSpace.sm : spacing),
+      Flexible(child: second),
+    ],
+  );
+}
+
 /// Alert content inside one Liquid Glass dialog surface. Content scrolls
 /// independently of the action row; long or enlarged actions stack instead of
 /// being squeezed.
@@ -134,6 +164,11 @@ class GfAlertDialog extends StatelessWidget {
         : GfSpace.xxl,
   );
 
+  /// Whether an alert with actions places them next to the form. Forms
+  /// that need to reflow use the same constraints as the alert itself.
+  static bool usesSideActions(BoxConstraints constraints) =>
+      constraints.maxHeight < 200 && constraints.maxWidth >= 464;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: _buildDialog);
 
@@ -144,10 +179,7 @@ class GfAlertDialog extends StatelessWidget {
     // In a very short landscape window a button row below the editor
     // would leave less than one field. Keep both scroll positions and the
     // active text input connection as the two areas move side by side.
-    final beside =
-        actions.isNotEmpty &&
-        constraints.maxHeight < 168 &&
-        constraints.maxWidth >= 464;
+    final beside = actions.isNotEmpty && usesSideActions(constraints);
     final padding = compact
         ? EdgeInsets.symmetric(
             horizontal: GfSpace.xxl,
@@ -169,6 +201,25 @@ class GfAlertDialog extends StatelessWidget {
     final reserve = title == null && content == null
         ? 0.0
         : math.min(64.0, available / 2);
+    // In the usual landscape keyboard height the title fits above the
+    // actions. This leaves the full other column for the form and its hints.
+    // At smaller heights the actions take priority over the title.
+    final titleBeside =
+        beside &&
+        content != null &&
+        actions.length <= 2 &&
+        constraints.maxHeight - padding.vertical >= 136;
+    final heading = title == null
+        ? null
+        : Semantics(
+            namesRoute: true,
+            child: DefaultTextStyle.merge(
+              style: typography.title2.copyWith(color: colors.textPrimary),
+              textAlign: titleBeside ? TextAlign.center : null,
+              child: title!,
+            ),
+          );
+    final fields = InputDecorationTheme.of(context);
     return Padding(
       padding: padding,
       child: Flex(
@@ -182,24 +233,26 @@ class GfAlertDialog extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (title != null) ...[
-                    Semantics(
-                      namesRoute: true,
-                      child: DefaultTextStyle.merge(
-                        style: typography.title2.copyWith(
-                          color: colors.textPrimary,
-                        ),
-                        child: title!,
-                      ),
-                    ),
+                  if (heading != null && !titleBeside) ...[
+                    heading,
                     if (content != null) const SizedBox(height: GfSpace.sm),
                   ],
                   if (content != null)
-                    DefaultTextStyle.merge(
-                      style: typography.small.copyWith(
-                        color: colors.textSecondary,
+                    InputDecorationTheme(
+                      data: beside
+                          ? fields.copyWith(
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: GfSpace.lg,
+                                vertical: GfSpace.sm,
+                              ),
+                            )
+                          : fields,
+                      child: DefaultTextStyle.merge(
+                        style: typography.small.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                        child: content!,
                       ),
-                      child: content!,
                     ),
                 ],
               ),
@@ -213,7 +266,17 @@ class GfAlertDialog extends StatelessWidget {
                   : BoxConstraints(maxHeight: available - reserve),
               child: SingleChildScrollView(
                 primary: false,
-                child: _actions(stack: beside),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (titleBeside && heading != null) ...[
+                      heading,
+                      const SizedBox(height: GfSpace.sm),
+                    ],
+                    _actions(stack: beside),
+                  ],
+                ),
               ),
             ),
           ],
