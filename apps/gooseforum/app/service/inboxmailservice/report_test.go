@@ -14,12 +14,12 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 )
 
-func TestInboxCampaignReport(t *testing.T) { testInboxCampaignReport(t, openDB(t)) }
-func TestPostgreSQLInboxCampaignReport(t *testing.T) {
-	testInboxCampaignReport(t, openInboxPostgres(t))
+func TestInboxadminReport(t *testing.T) { testInboxadminReport(t, openDB(t)) }
+func TestPostgreSQLInboxadminReport(t *testing.T) {
+	testInboxadminReport(t, openInboxPostgres(t))
 }
 
-func testInboxCampaignReport(t *testing.T, db *gorm.DB) {
+func testInboxadminReport(t *testing.T, db *gorm.DB) {
 	migrateCampaigns(t, db)
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	for i := 1; i <= 7; i++ {
@@ -28,14 +28,14 @@ func testInboxCampaignReport(t *testing.T, db *gorm.DB) {
 		}
 	}
 	noRewards := createCampaign(t, db, "plain-report", basicCampaign(), now)
-	empty, err := CampaignReport(db, ReportQuery{ID: noRewards.ID}, now)
+	empty, err := adminReport(db, ReportQuery{ID: noRewards.ID}, now)
 	if err != nil || empty.Runs == nil || empty.Metrics.Claim != nil || empty.Metrics.Popup != nil || empty.Metrics.CTA != nil || empty.Metrics.Delivered != 0 {
 		t.Fatal(empty, err)
 	}
-	if _, err := CampaignReport(db, ReportQuery{ID: 1234567}, now); !errors.Is(err, ErrCampaignNotFound) {
+	if _, err := adminReport(db, ReportQuery{ID: 1234567}, now); !errors.Is(err, ErrCampaignNotFound) {
 		t.Fatal(err)
 	}
-	if _, err := CampaignReport(db, ReportQuery{ID: 0}, now); !errors.Is(err, ErrInvalidCampaign) {
+	if _, err := adminReport(db, ReportQuery{ID: 0}, now); !errors.Is(err, ErrInvalidCampaign) {
 		t.Fatal(err)
 	}
 	seedBadge(t, db, "guide")
@@ -111,13 +111,13 @@ func testInboxCampaignReport(t *testing.T, db *gorm.DB) {
 			}
 		}
 		if i == 2 {
-			small, err := CampaignReport(db, ReportQuery{ID: c.ID}, now)
+			small, err := adminReport(db, ReportQuery{ID: c.ID}, now)
 			if err != nil || small.Metrics.Read.Rate != nil || small.Metrics.Delivered != 2 {
 				t.Fatal(small, err)
 			}
 		}
 	}
-	report, err := CampaignReport(db, ReportQuery{ID: c.ID}, now)
+	report, err := adminReport(db, ReportQuery{ID: c.ID}, now)
 	if err != nil || len(report.Runs) != 2 || report.Runs[0].Failed != 3 || report.Runs[1].Scanned != 8 || report.Runs[1].Deduped != 2 || report.Runs[1].Cursor != "7" || report.Runs[1].EvaluationAt == nil {
 		t.Fatal(report, err)
 	}
@@ -146,7 +146,7 @@ func testInboxCampaignReport(t *testing.T, db *gorm.DB) {
 	if err := db.Model(&run).Update("processed_count", 9).Error; err != nil {
 		t.Fatal(err)
 	}
-	after, err := CampaignReport(db, ReportQuery{ID: c.ID, Cursor: report.Runs[0].ID}, end)
+	after, err := adminReport(db, ReportQuery{ID: c.ID, Cursor: report.Runs[0].ID}, end)
 	if err != nil || len(after.Runs) != 1 || after.Runs[0].Scanned != 9 {
 		t.Fatal(after, err)
 	}
@@ -204,11 +204,11 @@ func TestInboxReportPrivateWindow(t *testing.T) {
 	if err := db.Create(&deliveries).Error; err != nil {
 		t.Fatal(err)
 	}
-	first, err := CampaignReport(db, ReportQuery{ID: campaign.ID}, now)
+	first, err := adminReport(db, ReportQuery{ID: campaign.ID}, now)
 	if err != nil || first.CreatedBy != 7 || first.UpdatedBy != 7 || len(first.Runs) != reportPageSize || first.NextCursor != runs[1].Id || first.Metrics.Claim != nil || first.Metrics.Read.Rate == nil || *first.Metrics.Read.Rate != 0 {
 		t.Fatal(first, err)
 	}
-	next, err := CampaignReport(db, ReportQuery{ID: campaign.ID, Cursor: first.NextCursor}, now)
+	next, err := adminReport(db, ReportQuery{ID: campaign.ID, Cursor: first.NextCursor}, now)
 	if err != nil || len(next.Runs) != 1 || next.NextCursor != 0 || next.Runs[0].ID != runs[0].Id || next.Metrics.Delivered != int64(len(runs)) {
 		t.Fatal(next, err)
 	}

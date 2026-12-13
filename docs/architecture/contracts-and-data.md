@@ -952,7 +952,7 @@ TestInboxComposer 和 TestPostgreSQLInboxComposer 覆盖。
 
 ### Inbox Mail：投递进度与排障（#784，Current）
 
-- 后台通过 `POST /api/admin/inbox-mail/campaigns/report` 刷新进度。每页最多 20 个 Run，按 ID 倒序，游标只影响运行记录。scanned、created、deduped、failed 与扫描游标取自已提交的批次检查点。运行中几个计数可能继续变化。失败只返回稳定原因码，不返回原始异常或租约。
+- 后台通过 `POST /api/admin/inbox-mail/campaigns/report` 刷新进度。仅 Admin 可读取完整报告（含互动指标、内部游标和故障原因）。SiteManager 仅获取最近 20 次执行的进度，不查询互动统计，拒绝非零游标，避免从小样本反推单人行为。Admin 每页最多 20 个 Run，按 ID 倒序，游标只影响运行记录。scanned、created、deduped、failed 与扫描游标取自已提交的批次检查点。运行中几个计数可能继续变化。失败只返回稳定原因码，不返回原始异常或租约。
 - 统计粒度是一封已投递的正式信，跨 Run 查询 Delivery，排除试发、拦截、取消、失败。重试不累加 Run 计数，多个成功的附件先按投递聚合。已读、首次弹窗曝光、有效操作卡片点击、有任一领取、全部领取和过期未领，以对应 Campaign 已投递信件数为分母。关闭和稍后提醒的分母是有过曝光的信件数。每个指标每封至多计一次。同一封可以既关闭过又稍后提醒过。
 - 领取成功包括已拥有。过期未领表示没有成功项，且整封或全部附件已到期，无需用户触发领取。没有附件、弹窗或操作卡片时省略对应指标。低于 5 封只显示总量与基数，省略比例。不提供细分、批量名单或导出。
 - `campaigns/recipient` 仅允许有权排障的管理员通过完整用户 ID 或用户名查询一人。受众说明复用当前时刻的编译器，只反映当前条件。历史结果看 Delivery；事件、时段和投递上限也会影响收件。仅管理端可查声明式来源键和脱敏失败原因，普通信箱不含这些字段。
@@ -965,7 +965,7 @@ TestInboxComposer 和 TestPostgreSQLInboxComposer 覆盖。
 | 能力 | P0 站点权限 | 范围 |
 | --- | --- | --- |
 | InboxMailEditor | PageManager | 编写、预览与试发自己的草稿。可以拟定奖励，但不能发布。 |
-| InboxMailPublisher | SiteManager | 包含编辑能力，可接手普通草稿，查看统计，发布、暂停、继续或终止无奖励活动。 |
+| InboxMailPublisher | SiteManager | 包含编辑能力，可接手普通草稿，查看最近 20 次运行各自的序号、状态和扫描、创建、去重、失败计数，发布、暂停、继续或终止无奖励活动。 |
 | InboxMailRewardPublisher | Admin | 包含发布能力，可管理奖励活动、撤回、排查单个收件人并使用受限字段。 |
 
 只有 Admin 可取得受众样本和使用凭据状态、积分、声望条件。其他角色的样本返回空数组。新增字段必须在 `audiencePrivacy` 明确审核键、来源及隐私级别，否则既不能列出也不能编译。官方身份固定为 `official`。自定义头像和发件人、手动重跑和放宽弹窗上限均未开放。

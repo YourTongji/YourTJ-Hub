@@ -769,6 +769,28 @@ InboxRecipientReport:
       maxItems: 20
       items: { $ref: '#/InboxDeliveryFact' }
     nextCursor: { type: integer, minimum: 1 }
+InboxPublisherReport:
+  type: object
+  additionalProperties: false
+  required: [receipt, asOf, runs]
+  description: SiteManager sees only progress for the latest 20 runs. No recipient cursor, internal run ID, actor IDs, timing details or interaction statistics.
+  properties:
+    receipt: { $ref: '#/InboxCampaignReceipt' }
+    asOf: { type: string, format: date-time }
+    runs:
+      type: array
+      maxItems: 20
+      items:
+        type: object
+        required: [number, status, scanned, created, deduped, failed]
+        additionalProperties: false
+        properties:
+          number: { type: integer, minimum: 1 }
+          status: { type: string, enum: [pending, running, paused, completed, failed, cancelled] }
+          scanned: { type: integer, minimum: 0 }
+          created: { type: integer, minimum: 0 }
+          deduped: { type: integer, minimum: 0 }
+          failed: { type: integer, minimum: 0 }
 InboxReportResponse:
   type: object
   required: [code, result]
@@ -776,7 +798,9 @@ InboxReportResponse:
   properties:
     code: { type: integer, const: 0 }
     result:
-      $ref: '#/InboxReport'
+      oneOf:
+        - $ref: '#/InboxReport'
+        - $ref: '#/InboxPublisherReport'
 InboxRecipientReportResponse:
   type: object
   required: [code, result]

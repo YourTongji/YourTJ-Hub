@@ -86,3 +86,5 @@ export type InboxMetric = components['schemas']['InboxMetric']
 export type InboxPrepare = components['schemas']['InboxPrepare']
 export type InboxConfirmation = components['schemas']['InboxConfirmation']
 export type InboxDecision = components['schemas']['InboxDecision']
+
+export type InboxPublisherReport = components['schemas']['InboxPublisherReport']

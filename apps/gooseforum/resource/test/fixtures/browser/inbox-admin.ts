@@ -9,7 +9,7 @@ import '../../../src/admin/styles/admin.css'
 const query = new URLSearchParams(location.search)
 document.documentElement.dataset.theme = query.get('theme') || 'gf-light'
 await setLocale((query.get('lang') || 'en') as 'zh' | 'en' | 'ja' | 'de')
-configureAdminAccess([AdminPermission.Admin])
+configureAdminAccess([query.get('role') === 'publisher' ? AdminPermission.SiteManager : AdminPermission.Admin])
 const payload = { layout: { viewer: { id: 7 } } }
 const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: InboxMailPage, props: { payload } }] })
 await router.push('/')

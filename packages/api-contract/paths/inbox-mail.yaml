@@ -1496,7 +1496,7 @@ getInboxCampaignReport:
     operationId: getInboxCampaignReport
     summary: Read campaign delivery metrics and worker progress
     description: >-
-      Requires SiteManager or Admin. The descending run cursor changes only the run window. Delivery counts include all non-test delivered letters across runs. No export, segments or worker credentials.
+      SiteManager receives only the latest 20 runs with their public sequence, state and progress totals. A non-zero cursor requires Admin. Only Admin can see interaction metrics, internal run identifiers, checkpoints and run times. Delivery counts include non-test delivered letters across runs. No export, segments or worker credentials.
     security:
       - bearerAuth: []
       - accessTokenCookie: []
@@ -1516,6 +1516,8 @@ getInboxCampaignReport:
             examples:
               success:
                 externalValue: ../fixtures/inbox-campaign-report.json
+              publisher:
+                externalValue: ../fixtures/inbox-publisher-progress.json
       '400':
         description: Malformed or invalid parameters.
         content:

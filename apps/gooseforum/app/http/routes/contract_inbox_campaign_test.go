@@ -202,6 +202,37 @@ func TestInboxCampaignRoleBoundaries(t *testing.T) {
 		call(editor, "campaigns/"+route, cmd+"}", 403)
 	}
 	call(manager, "campaigns/recipient", id, 403)
+	// One reader is enough to identify an individual's action if even a
+	// numerator or denominator escapes the publisher projection.
+	run := inboxmail.CampaignRunEntity{CampaignId: c.ID, RunNo: 1, Status: "completed", ProcessedCount: 1, DeliveredCount: 1, Cursor: "private-recipient-918", LastError: "private-error"}
+	if err := db.Create(&run).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&inboxmail.DeliveryEntity{CampaignId: c.ID, MessageVersionId: c.MessageVersionID, UserId: 918, IsRead: true, DedupeKey: "report-private"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	limited := call(manager, "campaigns/report", id, 200).Result
+	var summary map[string]json.RawMessage
+	if err := json.Unmarshal(limited, &summary); err != nil || len(summary) != 3 || summary["asOf"] == nil || summary["receipt"] == nil || summary["runs"] == nil {
+		t.Fatalf("publisher fields leaked: %s (%v)", limited, err)
+	}
+	var progress []map[string]json.RawMessage
+	if err := json.Unmarshal(summary["runs"], &progress); err != nil || len(progress) != 1 || len(progress[0]) != 6 {
+		t.Fatalf("run projection: %s", limited)
+	}
+	for _, field := range []string{"number", "status", "scanned", "created", "deduped", "failed"} {
+		if progress[0][field] == nil {
+			t.Fatalf("missing %s in %s", field, limited)
+		}
+	}
+	if string(progress[0]["created"]) != "1" {
+		t.Fatalf("wrong progress: %s", limited)
+	}
+	call(manager, "campaigns/report", fmt.Sprintf(`{"id":%d,"cursor":10}`, c.ID), 403)
+	var full inboxmailservice.Report
+	if err := json.Unmarshal(call(admin, "campaigns/report", id, 200).Result, &full); err != nil || full.Metrics.Read.Count != 1 || full.Metrics.Read.Rate != nil || len(full.Runs) != 1 || full.Runs[0].Cursor != run.Cursor {
+		t.Fatalf("admin lost report: %+v (%v)", full, err)
+	}
 	call(manager, "campaigns/prepare", cmd+`,"action":"retract"}`, 403)
 	call(manager, "campaigns/prepare", cmd+`,"action":"publish"}`, 200)
 	call(manager, "campaigns/publish", cmd+`,"token":"fake"}`, 409)

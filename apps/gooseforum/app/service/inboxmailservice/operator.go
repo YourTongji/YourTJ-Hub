@@ -152,18 +152,24 @@ func (o Operator) Detail(db *gorm.DB, id uint64) (CampaignRecord, error) {
 	return r, nil
 }
 
-func (o Operator) Report(db *gorm.DB, q ReportQuery, now time.Time) (Report, error) {
+func (o Operator) Report(db *gorm.DB, q ReportQuery, now time.Time) (ReportView, error) {
 	if !o.Allows(InboxMailPublisher) {
-		return Report{}, ErrInboxPermission
+		return nil, ErrInboxPermission
 	}
 	c, err := reportScope(db, q.ID, q.Cursor)
 	if err != nil {
-		return Report{}, err
+		return nil, err
 	}
 	if err := o.canRead(c); err != nil {
-		return Report{}, err
+		return nil, err
 	}
-	return CampaignReport(db, q, now)
+	if o.Allows(InboxMailRewardPublisher) {
+		return adminReport(db, q, now)
+	}
+	if q.Cursor != 0 {
+		return nil, ErrInboxPermission
+	}
+	return publisherReport(db, c, now)
 }
 
 func (o Operator) Recipient(db *gorm.DB, q RecipientQuery, now time.Time) (RecipientReport, error) {

@@ -1,0 +1,25 @@
+{
+  "code": 0,
+  "result": {
+    "asOf": "2026-01-02T03:04:05Z",
+    "receipt": {
+      "id": 1,
+      "messageVersionId": 42,
+      "revision": 2,
+      "status": "running",
+      "configHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "estimatedRecipients": 40,
+      "retracted": false
+    },
+    "runs": [
+      {
+        "number": 2,
+        "status": "running",
+        "scanned": 32,
+        "created": 28,
+        "deduped": 4,
+        "failed": 0
+      }
+    ]
+  }
+}

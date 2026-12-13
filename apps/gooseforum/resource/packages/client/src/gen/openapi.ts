@@ -435,7 +435,7 @@ export interface paths {
         put?: never;
         /**
          * Read campaign delivery metrics and worker progress
-         * @description Requires SiteManager or Admin. The descending run cursor changes only the run window. Delivery counts include all non-test delivered letters across runs. No export, segments or worker credentials.
+         * @description SiteManager receives only the latest 20 runs with their public sequence, state and progress totals. A non-zero cursor requires Admin. Only Admin can see interaction metrics, internal run identifiers, checkpoints and run times. Delivery counts include non-test delivered letters across runs. No export, segments or worker credentials.
          */
         post: operations["getInboxCampaignReport"];
         delete?: never;
@@ -16582,10 +16582,25 @@ export interface components {
             nextCursor?: number;
             metrics: components["schemas"]["InboxCampaignMetrics"];
         };
+        /** @description SiteManager sees only progress for the latest 20 runs. No recipient cursor, internal run ID, actor IDs, timing details or interaction statistics. */
+        InboxPublisherReport: {
+            receipt: components["schemas"]["InboxCampaignReceipt"];
+            /** Format: date-time */
+            asOf: string;
+            runs: {
+                number: number;
+                /** @enum {string} */
+                status: "pending" | "running" | "paused" | "completed" | "failed" | "cancelled";
+                scanned: number;
+                created: number;
+                deduped: number;
+                failed: number;
+            }[];
+        };
         InboxReportResponse: {
             /** @constant */
             code: 0;
-            result: components["schemas"]["InboxReport"];
+            result: components["schemas"]["InboxReport"] | components["schemas"]["InboxPublisherReport"];
         };
         InboxRecipientQuery: {
             id: number;
