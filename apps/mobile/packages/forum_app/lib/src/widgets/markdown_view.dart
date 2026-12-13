@@ -64,7 +64,6 @@ class GfMarkdownView extends ConsumerStatefulWidget {
     this.screenshot = false,
     this.colors,
     this.compact = false,
-    this.bodyFontSize,
     this.leadingSpan,
   });
 
@@ -90,12 +89,6 @@ class GfMarkdownView extends ConsumerStatefulWidget {
   /// Palette override for share cards; ordinary reading uses the app theme.
   final GfColors? colors;
   final bool compact;
-
-  /// Optional baseline body font size for compact comment surfaces (e.g.
-  /// Xiaohongshu Tree View comments) while still honoring reader scale and
-  /// system [TextScaler]. Null uses the standard [GfRichContentTypography]
-  /// reading/compact baseline.
-  final double? bodyFontSize;
 
   /// Optional inline span prepended before the first paragraph (e.g.
   /// Xiaohongshu-style `Reply Target: `) without mutating [data] or shifting
@@ -139,7 +132,6 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
         oldWidget.screenshot != widget.screenshot ||
         oldWidget.colors != widget.colors ||
         oldWidget.compact != widget.compact ||
-        oldWidget.bodyFontSize != widget.bodyFontSize ||
         oldWidget.leadingSpan != widget.leadingSpan ||
         !listEquals(oldWidget.images, widget.images) ||
         !listEquals(oldWidget.mentions, widget.mentions)) {
@@ -239,46 +231,14 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
         : null;
     final GfBorders borders = GfTheme.bordersOf(context);
     // One profile drives every rich-content branch, including link previews.
-    final bool hasCustomBodySize =
-        widget.bodyFontSize != null && !widget.screenshot;
-    final GfRichContentTypography profile;
-    if (hasCustomBodySize) {
-      final double bodySize = widget.bodyFontSize!;
-      final TextScaler scaler = MediaQuery.textScalerOf(context);
-      final double renderedScale =
-          scaler.scale(
-            bodySize * GfRichContentTypography.clampUserScale(userScale),
-          ) /
-          bodySize;
-      profile = GfRichContentTypography.standard(
-        typography: GfTheme.typographyOf(context),
-        colors: colors,
-        bodySize: bodySize,
-        userScale: userScale,
-        headingEmphasis: GfRichContentTypography.headingEmphasisFor(
-          renderedScale: renderedScale,
-          width: MediaQuery.sizeOf(context).width,
-        ),
-        listIndent: GfRichContentTypography.listIndentFor(
-          scaler.scale(GfRichContentTypography.readingBodySize) /
-              GfRichContentTypography.readingBodySize,
-        ),
-      );
-    } else {
-      profile = GfRichContentTypography.of(
-        context,
-        userScale: userScale,
-        // Compact callers (table embeds) and screenshot exports share the
-        // course-review baseline so exports stay within capture bounds.
-        compact: widget.compact || widget.screenshot,
-      );
-    }
-    final TextStyle paragraphStyle = hasCustomBodySize
-        ? profile.body.copyWith(height: 1.48)
-        : profile.body;
-    final double paragraphMargin = hasCustomBodySize
-        ? 2.0
-        : profile.paragraphSpacing;
+    final profile = GfRichContentTypography.of(
+      context,
+      userScale: userScale,
+      // Table embeds and screenshot exports keep the compact profile.
+      compact: widget.compact || widget.screenshot,
+    );
+    final paragraphStyle = profile.body;
+    final paragraphMargin = profile.paragraphSpacing;
     // Only token expansion receives these private image sources. Image alt,
     // titles and even a matching public asset URL remain ordinary user input.
     final stickerImages = <String, ({String name, String url})>{};

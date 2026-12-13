@@ -234,10 +234,10 @@ nudged clear of active vertical hinges):
   is shared across the latest, popular and trending tabs. Assistive navigation and reduced motion
   disable automatic rotation. Refresh replaces the active announcement safely. Links in announcement
   text, terms and privacy content use the theme link colour without an underline.
-- `Current`: feed body text uses 17 logical pixels. Post Markdown, server-rendered Wiki HTML and
-  course-review HTML all derive their reading typography from one shared rich-content profile rather
-  than from per-surface hard-coded sizes: body text keeps the 17-pixel design baseline, headings are
-  relative ratios (H1–H4 ≈ 1.45/1.30/1.18/1.08 × body at the design size; as the painted body grows
+- `Current`: Post Markdown, server-rendered Wiki HTML and course-review HTML use one shared
+  rich-content profile. Reading text uses a 17-pixel design baseline, 27-pixel line height and
+  4-pixel paragraph margins. Tree, nested and flat replies follow the same reading preference
+  and type size as the opening post. Headings use relative ratios (H1–H4 ≈ 1.45/1.30/1.18/1.08 × body at the design size; as the painted body grows
   with the system font scale and reading size the levels move closer, down to 40% of the extra size
   at 2×, and windows under 360 logical pixels tighten them one more step), inline code and code blocks are one step
   smaller, tables inherit the body size, and course reviews use the same profile at a compact
@@ -268,19 +268,17 @@ nudged clear of active vertical hinges):
   their own region, so the page itself never scrolls sideways and an outer card cannot swallow the
   gesture. Wiki bodies keep consuming the server `rendered_html` (heading ids, table of contents
   anchors and relative URLs unchanged), and course reviews render the API's `contentHtml`, so the
-  server stays the only place that normalizes legacy review headings. Feed cards use a high-density
-  X-aligned layout (12dp leading and 14dp trailing padding) with 40-pixel avatars centered inside
+  server stays the only place that normalizes legacy review headings. Feed cards use 16dp side
+  gutters with 40-pixel avatars centered inside
   44-pixel targets so the avatar top aligns flush with the author line across the author and first
   title line, and one timestamp. Author, time and compact category pills (20px visual height inside 44-pixel targets)
   share one metadata row aligned along the avatar axis without overlapping the title below. Long author
   names ellipsize, and the category group scrolls horizontally when space is tight, retaining separate
-  non-overlapping touch targets. Titles use 15.5px semibold (`1.32` line height) above a lighter 14px
-  excerpt (`1.40` line height), followed by an aligned action row (≥44 × 44 targets) and a full-bleed
-  whisper `separator` hairline divider.
-  Embedded Markdown uses smaller paragraph margins
-  so short replies do not acquire a large empty footer. Notification rows, conversation rows and
-  chat bubbles use 16 px body text; conversation and notification rows use 16 px titles, 15 px secondary text and 13 px timestamps,
-  so the messaging surfaces read at the same size as the home feed.
+  non-overlapping touch targets. The 17px semibold title and 16px excerpt both use 24px line height
+  with a 6px gap. The aligned action row retains ≥44 × 44 targets and a full-bleed `separator` hairline.
+  Compact lists use 16/24 titles and 15/22 excerpts with a 4px gap. Notification rows, conversation
+  rows and chat bubbles use 16px body text. Conversation and notification rows use 16px titles,
+  15px secondary text and 13px timestamps.
   Conversation dates move below the preview when they would crowd the sender name, including at
   enlarged text sizes. Empty notification content respects the overlaid header and navigation insets.
 

@@ -725,18 +725,18 @@ void main() {
     );
     await pumpList(tester, topic);
 
-    // 摘要作为行标题（15px）出现一次，而不是作为 13.5px 的摘要行重复出现。
+    // 无标题的瞬间只显示一行 16px 标题，省略单独的 15px 摘要。
     expect(
       find.byWidgetPredicate(
         (Widget w) =>
-            w is Text && w.data == '只有正文的瞬间摘要' && w.style?.fontSize == 15,
+            w is Text && w.data == '只有正文的瞬间摘要' && w.style?.fontSize == 16,
       ),
       findsOneWidget,
     );
     expect(
       find.byWidgetPredicate(
         (Widget w) =>
-            w is Text && w.data == '只有正文的瞬间摘要' && w.style?.fontSize == 13.5,
+            w is Text && w.data == '只有正文的瞬间摘要' && w.style?.fontSize == 15,
       ),
       findsNothing,
     );
@@ -1353,7 +1353,7 @@ void main() {
         find.descendant(
           of: find.byType(GfTopicRow),
           matching: find.byWidgetPredicate(
-            (Widget w) => w is Text && w.style?.fontSize == 13.5,
+            (Widget w) => w is Text && w.style?.fontSize == 15,
           ),
         ),
         findsNothing,
@@ -1368,7 +1368,7 @@ void main() {
       final Text description = tester.widget<Text>(
         find.byWidgetPredicate((Widget w) => w is Text && w.data == '普通摘要'),
       );
-      expect(description.style?.fontSize, 13.5);
+      expect(description.style?.fontSize, 15);
       expect(description.maxLines, 1);
       expect(description.overflow, TextOverflow.ellipsis);
     });
@@ -1381,13 +1381,13 @@ void main() {
       // 列表行小字视图：标题位里的贴纸同样是 [名字] 文本，不发图片。
       expect(find.byType(StickerImage), findsNothing);
       expect(find.textContaining('[smile]'), findsOneWidget);
-      // 只出现在 15px 的标题位，不再重复一行 13px 摘要。
+      // 只出现在 16px 的标题位，省略单独的 15px 摘要。
       final Finder row = find.byType(GfTopicRow);
       expect(
         find.descendant(
           of: row,
           matching: find.byWidgetPredicate(
-            (Widget w) => w is Text && w.style?.fontSize == 15,
+            (Widget w) => w is Text && w.style?.fontSize == 16,
           ),
         ),
         findsOneWidget,
@@ -1400,7 +1400,7 @@ void main() {
         find.descendant(
           of: row,
           matching: find.byWidgetPredicate(
-            (Widget w) => w is Text && w.style?.fontSize == 13,
+            (Widget w) => w is Text && w.style?.fontSize == 15,
           ),
         ),
         findsNothing,

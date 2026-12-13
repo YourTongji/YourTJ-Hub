@@ -82,7 +82,7 @@ class TreeRootCommentTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  _TreeAuthorHeader(post: post, isOp: isOp, nameFontSize: 13),
+                  _TreeAuthorHeader(post: post, isOp: isOp, nameFontSize: 15),
                   if (thread.orphanReplyTarget != null) ...<Widget>[
                     const SizedBox(height: 6),
                     _OrphanReplyHint(target: thread.orphanReplyTarget!),
@@ -101,7 +101,6 @@ class TreeRootCommentTile extends StatelessWidget {
                       data: post.content,
                       mentions: post.mentions,
                       selectable: true,
-                      bodyFontSize: 14.5,
                       onTap: onReply,
                     ),
                   if (post.processStatus == 2) ...<Widget>[
@@ -186,7 +185,7 @@ class TreeChildCommentTile extends StatelessWidget {
       behavior: HitTestBehavior.translucent,
       onLongPress: onLongPress,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(kCommentTreeContentInset, 4, 16, 2),
+        padding: const EdgeInsets.fromLTRB(kCommentTreeContentInset, 8, 16, 4),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -202,7 +201,7 @@ class TreeChildCommentTile extends StatelessWidget {
                   _TreeAuthorHeader(
                     post: post,
                     isOp: isOp,
-                    nameFontSize: 12.5,
+                    nameFontSize: 14,
                   ),
                   const SizedBox(height: 3),
                   if (post.isAuthorDeleted || post.isModeratorRemoved)
@@ -218,7 +217,6 @@ class TreeChildCommentTile extends StatelessWidget {
                       data: post.content,
                       mentions: post.mentions,
                       selectable: true,
-                      bodyFontSize: 14,
                       onTap: onReply,
                       leadingSpan: leadingSpan,
                     ),
@@ -315,7 +313,7 @@ class ThreadExpandToggle extends StatelessWidget {
                       child: GfText(
                         label,
                         style: GfTheme.typographyOf(context).caption.copyWith(
-                          fontSize: 12.5,
+                          fontSize: 14,
                           fontWeight: FontWeight.w500,
                           height: 1.3,
                           color: colors.textSecondary,
@@ -483,7 +481,7 @@ class _TreeAuthorHeader extends StatelessWidget {
           GfText(
             '#${post.postNo}',
             style: GfTheme.typographyOf(context).caption.copyWith(
-              fontSize: 11.5,
+              fontSize: 13,
               height: 1.2,
               color: colors.textPlaceholder,
               fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
@@ -546,7 +544,7 @@ class _TreeTimestamp extends StatelessWidget {
       overflow: TextOverflow.ellipsis,
       style: GfTheme.typographyOf(
         context,
-      ).caption.copyWith(fontSize: 12, height: 1.2, color: colors.textPlaceholder),
+      ).caption.copyWith(color: colors.textPrimary.withValues(alpha: .68)),
     );
   }
 }

@@ -312,10 +312,10 @@ void main() {
       expect(avatarTarget.overlaps(title), isFalse);
       expect(authorTarget.overlaps(categoryTarget), isFalse);
       expect(title.top - author.bottom, inInclusiveRange(3, 6));
-      expect(body.top - title.bottom, inInclusiveRange(2.5, 3.5));
+      expect(body.top - title.bottom, closeTo(6, .5));
       expect(action.top - body.bottom, closeTo(0, .5));
       expect(card.bottom - action.bottom, inInclusiveRange(0, 1.5));
-      expect(card.height, lessThanOrEqualTo(140));
+      expect(card.height, lessThanOrEqualTo(144));
       expect(action.height, greaterThanOrEqualTo(44));
       expect(title.top, greaterThanOrEqualTo(authorTarget.bottom));
       expect(title.top, greaterThanOrEqualTo(categoryTarget.bottom));
@@ -357,7 +357,12 @@ void main() {
     final bodySize =
         tester.widget<Text>(find.text('A short preview')).style!.fontSize!;
     expect(titleSize, greaterThan(bodySize));
-    expect(bodySize, greaterThanOrEqualTo(14));
+    expect(titleSize, 17);
+    expect(bodySize, 16);
+    for (final label in ['Campus', 'A short preview']) {
+      final style = tester.widget<Text>(find.text(label)).style!;
+      expect(style.fontSize! * style.height!, closeTo(24, .01));
+    }
     expect(tester.getSize(find.byType(GfTopicCard)).height, lessThan(200));
   });
 
@@ -751,13 +756,13 @@ void main() {
 
       expect(find.text('只有正文的瞬间'), findsOneWidget);
       expect(find.text('Student'), findsOneWidget);
-      // 空标题不占位：不渲染空标题 Text（标题字号 15.5 / w600）。
+      // 空标题不占位：不渲染空标题 Text（标题字号 17 / w600）。
       expect(
         find.byWidgetPredicate(
           (Widget w) =>
               w is Text &&
               w.data == '' &&
-              w.style?.fontSize == 15.5 &&
+              w.style?.fontSize == 17 &&
               w.style?.fontWeight == FontWeight.w600,
         ),
         findsNothing,

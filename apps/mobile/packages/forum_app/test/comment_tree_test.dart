@@ -15,6 +15,7 @@ import 'package:forum_app/src/providers.dart';
 import 'package:forum_app/src/reading_preferences.dart';
 import 'package:forum_app/src/widgets/markdown_view.dart';
 import 'package:forum_app/src/widgets/user_badge.dart';
+import 'package:markdown_widget/markdown_widget.dart' show MarkdownWidget;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
@@ -522,6 +523,19 @@ void main() {
 
         await pumpTopicPage(tester, payload: payload, size: const Size(390, 1400));
 
+        // Nesting conveys reply structure without shrinking the reading text.
+        for (final id in [1002, 1003, 1004]) {
+          final markdown = tester.widget<MarkdownWidget>(
+            find.descendant(
+              of: find.byKey(ValueKey('post-reply-tap-$id')),
+              matching: find.byType(MarkdownWidget),
+            ),
+          );
+          final body = markdown.config!.p.textStyle;
+          expect(body.fontSize, GfRichContentTypography.readingBodySize);
+          expect(body.height, greaterThanOrEqualTo(1.55));
+        }
+
         // Default is Tree View: root #2 + first 2 children visible, 2 hidden.
         expect(find.byType(TreeRootCommentTile), findsNWidgets(2));
         expect(find.byType(TreeChildCommentTile), findsNWidgets(2));
@@ -1005,13 +1019,11 @@ void main() {
                     GfMarkdownView(
                       key: Key('md-quote'),
                       data: '> 引用第一行',
-                      bodyFontSize: 14,
                       leadingSpan: TextSpan(text: '回复 小猫咪: '),
                     ),
                     GfMarkdownView(
                       key: Key('md-mention'),
                       data: '你好 @alice 测试',
-                      bodyFontSize: 14,
                       mentions: <PostMention>[
                         PostMention(
                           username: 'alice',

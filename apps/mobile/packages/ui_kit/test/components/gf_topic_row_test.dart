@@ -74,6 +74,10 @@ void main() {
       await forEachBrightness(tester, (tester, brightness) async {
         await tester.pumpWidget(buildRow(brightness: brightness));
         expect(find.text('同济大学樱花大道拍照攻略'), findsOneWidget);
+        final title = tester.widget<Text>(find.text('同济大学樱花大道拍照攻略'));
+        final description = tester.widget<Text>(find.text('三月末的樱花大道,适合清晨人少时去…'));
+        expect(title.style!.fontSize, 16);
+        expect(description.style!.fontSize, 15);
         expect(find.text('三月末的樱花大道,适合清晨人少时去…'), findsOneWidget);
         expect(find.text('校园生活'), findsOneWidget);
         expect(find.text('3 小时前'), findsOneWidget);
@@ -95,7 +99,7 @@ void main() {
       // 空标题不占位：不渲染空 Text（标题字号 15）。
       expect(
         find.byWidgetPredicate(
-          (Widget w) => w is Text && w.data == '' && w.style?.fontSize == 15,
+          (Widget w) => w is Text && w.data == '' && w.style?.fontSize == 16,
         ),
         findsNothing,
       );
