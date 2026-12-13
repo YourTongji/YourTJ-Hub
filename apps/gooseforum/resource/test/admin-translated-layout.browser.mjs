@@ -49,3 +49,106 @@ for (const engine of ['chromium', 'webkit']) for (const kind of ['feed', 'wiki',
     } finally { await page.close() }
   })
 }
+
+for (const engine of ['chromium', 'webkit']) {
+  test(`${engine}: layout editor fits the embedded console and preserves its controls`, async () => {
+    const page = await browsers[engine].newPage({ viewport: { width: 382, height: 590 }, hasTouch: true })
+    try {
+      await page.route('**/api/admin/site-chrome', route => route.fulfill({ json: { code: 0, result: {} } }))
+      await page.goto(`${origin}/assets/test/fixtures/browser/admin-translated-layout.html?kind=chrome&lang=en`)
+      const preview = page.locator('section:has(> header nav[aria-label="Header navigation preview"])')
+      await preview.locator('main button').first().waitFor()
+      for (const width of [382, 402, 320, 590, 669, 750, 867, 1280]) {
+        await page.setViewportSize({ width, height: 590 })
+        const clipped = await preview.evaluate(section => {
+          const box = section.getBoundingClientRect()
+          return [...section.querySelectorAll('header > div > div, header .chrome-drag-item, button')].filter(element => {
+            const rect = element.getBoundingClientRect()
+            return rect.width && (rect.left < box.left - 1 || rect.right > box.right + 1)
+          }).map(element => element.textContent.trim())
+        })
+        assert.deepEqual(clipped, [], `controls clipped at ${width}px: ${clipped.join(', ')}`)
+      }
+      await preview.locator('header button').first().tap()
+      const dialog = page.getByRole('dialog')
+      await dialog.waitFor()
+      assert.doesNotMatch(await dialog.innerText(), /footer/i)
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+      const links = preview.locator('header nav .chrome-drag-item')
+      const firstToggle = links.first().getByRole('button')
+      assert.equal(await firstToggle.getAttribute('aria-pressed'), 'true')
+      await firstToggle.tap()
+      assert.equal(await firstToggle.getAttribute('aria-pressed'), 'false')
+      const first = links.first().locator('.chrome-drag-label')
+      const second = links.nth(1).locator('.chrome-drag-label')
+      await first.dragTo(second, { targetPosition: { x: 5, y: 10 } })
+      await page.route('**/api/admin/save-site-chrome', route => route.fulfill({ json: { code: 0, result: true } }))
+      const posted = page.waitForRequest('**/api/admin/save-site-chrome')
+      await page.getByRole('button', { name: 'Save', exact: true }).tap()
+      const { settings } = (await posted).postDataJSON()
+      assert.deepEqual(settings.header.map(item => [item.id, item.enabled]), [['links', true], ['sponsors', false]])
+    } finally { await page.close() }
+  })
+
+  test(`${engine}: layout editor keeps long entries and their actions usable by touch`, async () => {
+    const page = await browsers[engine].newPage({ viewport: { width: 320, height: 630 }, hasTouch: true })
+    const item = { id: 'custom', type: 'link', label: 'Studierendenverwaltung'.repeat(5), url: '/test', enabled: true }
+    const config = {
+      brandType: 'text', brandText: 'YourTJHub'.repeat(8),
+      header: [item], mainMenu: [item], resources: [item], sidebarGroups: [{ id: 'group', title: 'Links', items: [item] }],
+      footerInfo: { list: [{ name: item.label, url: item.url }], primary: [{ content: item.label }] },
+    }
+    try {
+      await page.route('**/api/admin/site-chrome', route => route.fulfill({ json: { code: 0, result: config } }))
+      await page.goto(`${origin}/assets/test/fixtures/browser/admin-translated-layout.html?kind=chrome&lang=de&theme=gf-dark`)
+      const links = page.locator('header nav .chrome-drag-item')
+      await links.nth(2).waitFor()
+      const actions = page.locator('.chrome-drag-item button')
+      assert.equal(await actions.count(), 10)
+      const inaccessible = await actions.evaluateAll(buttons => buttons.filter(button => {
+        const box = button.getBoundingClientRect()
+        return !button.getAttribute('aria-label') || box.left < 0 || box.right > innerWidth ||
+          box.width < 44 || box.height < 44 || getComputedStyle(button.parentElement).opacity === '0'
+      }).map(button => button.outerHTML.slice(0, 70)))
+      assert.deepEqual(inaccessible, [])
+      await links.nth(2).locator('button').first().tap()
+      const dialog = page.getByRole('dialog').last()
+      await dialog.waitFor()
+      const label = dialog.locator('input').first()
+      assert.equal(await label.inputValue(), item.label)
+      await label.fill('Campus')
+      await page.setViewportSize({ width: 590, height: 190 })
+      const submit = dialog.locator('button[type=submit]')
+      await submit.scrollIntoViewIfNeeded()
+      const box = await dialog.boundingBox()
+      assert.ok(box.y >= -1 && box.y + box.height <= 191, JSON.stringify(box))
+      await submit.tap()
+      await dialog.waitFor({ state: 'hidden' })
+      assert.equal(await links.nth(2).textContent(), 'Campus')
+      await page.setViewportSize({ width: 320, height: 630 })
+      await page.locator('aside footer button').tap()
+      await dialog.waitFor()
+      assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+      await dialog.locator('footer button[data-slot=button]').first().tap()
+      const field = dialog.locator('input').first()
+      await field.focus()
+      // The iOS keyboard, accessory bar and native workspace header can leave only 58 CSS pixels.
+      await page.setViewportSize({ width: 750, height: 58 })
+      await dialog.evaluate(async el => {
+        await Promise.all(el.getAnimations().map(animation => animation.finished))
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      })
+      const fullyVisible = target => target.evaluate(el => {
+        const frame = el.closest('[role=dialog]').getBoundingClientRect()
+        const rect = el.getBoundingClientRect()
+        return rect.width > 0 && rect.height >= 35 &&
+          rect.top >= Math.max(0, frame.top) - 1 && rect.bottom <= Math.min(innerHeight, frame.bottom) + 1
+      })
+      assert.equal(await field.evaluate(el => el === document.activeElement), true)
+      assert.ok(await fullyVisible(field), 'the focused input stays inside the resized dialog')
+      await dialog.evaluate(el => { el.scrollTop = el.scrollHeight })
+      assert.ok(await fullyVisible(submit), 'the full save action is reachable at the end of the dialog')
+    } finally { await page.close() }
+  })
+}

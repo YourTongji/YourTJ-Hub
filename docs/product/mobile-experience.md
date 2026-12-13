@@ -1864,6 +1864,10 @@ The approved permission/privacy/failure boundaries for optional analytics are re
   share sheet, but dismissal/file selection has not completed under the available simulator UI
   automation. Remaining administrative forms and that iOS file round-trip still need device
   validation before claiming complete mobile parity.
+- `Current`: the embedded [layout editor](forum.md) uses the available panel width after
+  the admin sidebar and device insets. Header items wrap, and the feed preview moves below
+  the sidebar when both cannot fit together. Touch users can edit links without hovering.
+  Dragging a label after a short hold reorders it. Dialogs scroll within the available viewport.
 - `Current`: at 320 CSS pixels, translated controls in recommendation statistics, Wiki, sponsors,
   account security, campus synchronization and storage remain inside the page. Toolbars and Wiki
   tabs wrap; the campus semester selector can shrink without pushing its card wider, and long
