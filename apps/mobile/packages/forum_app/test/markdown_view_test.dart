@@ -136,6 +136,16 @@ TapGestureRecognizer? _linkRecognizer(InlineSpan span) {
   return null;
 }
 
+// The photo is painted inside a framed tap target. The image itself
+// may be a loading placeholder that never receives pointer events.
+Finder _photoAction(Finder photo) => find
+    .ancestor(
+      of: find.ancestor(of: photo, matching: find.byType(GfNetworkImage)),
+      matching: find.byType(GestureDetector),
+    )
+    .first
+    .hitTestable();
+
 void main() {
   testWidgets('stickers sit on the text line at a multiple of its size', (
     tester,
@@ -1359,7 +1369,7 @@ void main() {
         (widget) => widget is Image && widget.image is ResizeImage,
       );
       expect(photos, findsNWidgets(2));
-      await tester.tap(photos.last);
+      await tester.tap(_photoAction(photos.last));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       final viewer = tester.widget<GfImageViewer>(find.byType(GfImageViewer));
@@ -1400,7 +1410,7 @@ void main() {
         (widget) => widget is Image && widget.image is ResizeImage,
       );
       expect(photo, findsOneWidget);
-      await tester.tap(photo);
+      await tester.tap(_photoAction(photo));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       final viewer = tester.widget<GfImageViewer>(find.byType(GfImageViewer));
