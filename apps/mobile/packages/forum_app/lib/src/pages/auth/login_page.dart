@@ -1207,6 +1207,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                         // Keep the scroll position, autofill group and active
                         // text input client in one element tree through every
                         // IME frame and across the split/single breakpoint.
+                        final fieldTheme = InputDecorationTheme.of(context);
                         final form = Center(
                           child: SingleChildScrollView(
                             controller: _formScroll,
@@ -1216,20 +1217,38 @@ class _LoginPageState extends ConsumerState<LoginPage>
                               constraints: BoxConstraints(
                                 maxWidth: isWidePosture ? 460 : 520,
                               ),
-                              child: GfCard(
-                                showDivider: false,
-                                padding: const EdgeInsets.fromLTRB(4, 8, 4, 12),
-                                child: ListenableBuilder(
-                                  listenable: _authController,
-                                  builder:
-                                      (BuildContext context, Widget? child) {
-                                        return _buildCardContent(
-                                          context,
-                                          l10n,
-                                          colors,
-                                          compactHeader: compactHeader,
-                                        );
-                                      },
+                              child: InputDecorationTheme(
+                                // Keep the minimum field height, floating labels and
+                                // error text while reclaiming excess vertical padding.
+                                data: compactHeader
+                                    ? fieldTheme.copyWith(
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal: GfSpace.lg,
+                                              vertical: 6,
+                                            ),
+                                      )
+                                    : fieldTheme,
+                                child: GfCard(
+                                  showDivider: false,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    4,
+                                    8,
+                                    4,
+                                    12,
+                                  ),
+                                  child: ListenableBuilder(
+                                    listenable: _authController,
+                                    builder:
+                                        (BuildContext context, Widget? child) {
+                                          return _buildCardContent(
+                                            context,
+                                            l10n,
+                                            colors,
+                                            compactHeader: compactHeader,
+                                          );
+                                        },
+                                  ),
                                 ),
                               ),
                             ),
@@ -1335,7 +1354,19 @@ class _LoginPageState extends ConsumerState<LoginPage>
     final emailOccupancy = _occupancyMessage('auth.email.exists');
     final bool showBrand = !compactHeader;
     final double fieldGap = compactHeader ? 8 : 12;
-    final double sectionGap = compactHeader ? 12 : 14;
+    final double sectionGap = compactHeader ? 8 : 14;
+    final forgotPassword = GfButton(
+      label: l10n.authForgotPassword,
+      variant: GfButtonVariant.link,
+      size: GfButtonSize.small,
+      onPressed: () => _switchMode(_AuthMode.forgotPassword),
+    );
+    final heading = GfText(
+      _title(l10n),
+      style: compactHeader
+          ? GfTheme.typographyOf(context).title1
+          : GfTheme.typographyOf(context).display,
+    );
     final bool showCaptcha =
         _authController.phase == LoginPhase.needsCaptcha ||
         (_mode == _AuthMode.login && _loginCaptchaRevealed);
@@ -1378,7 +1409,15 @@ class _LoginPageState extends ConsumerState<LoginPage>
             ),
             const SizedBox(height: 18),
           ],
-          GfText(_title(l10n), style: GfTheme.typographyOf(context).display),
+          if (compactHeader && _mode == _AuthMode.login)
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [heading, forgotPassword],
+            )
+          else
+            heading,
           if (!compactHeader) ...[
             SizedBox(height: registrationHeader ? 8 : 6),
             GfText(
@@ -1390,7 +1429,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
               ).small.copyWith(color: colors.textSecondary),
             ),
           ],
-          SizedBox(height: registrationHeader ? 16 : sectionGap),
+          SizedBox(height: registrationHeader && showBrand ? 16 : sectionGap),
           if (_mode != _AuthMode.forgotPassword) ...<Widget>[
             GfSegmented<_AuthMode>(
               segments: <(String, _AuthMode)>[
@@ -1572,15 +1611,12 @@ class _LoginPageState extends ConsumerState<LoginPage>
                 ),
               ),
               if (_mode == _AuthMode.login) ...<Widget>[
-                const SizedBox(height: 4),
+                // Keep this slot in the column as the keyboard moves so Flutter
+                // can reconcile the same editor elements from the end.
+                SizedBox(height: compactHeader ? 0 : 4),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: GfButton(
-                    label: l10n.authForgotPassword,
-                    variant: GfButtonVariant.link,
-                    size: GfButtonSize.small,
-                    onPressed: () => _switchMode(_AuthMode.forgotPassword),
-                  ),
+                  child: compactHeader ? null : forgotPassword,
                 ),
               ] else
                 const SizedBox(height: 12),

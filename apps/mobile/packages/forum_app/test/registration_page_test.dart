@@ -302,6 +302,42 @@ void main() {
     );
   }
 
+  for (final register in [false, true]) {
+    testWidgets(
+      'short screen keeps the primary action visible with register=$register',
+      (tester) async {
+        await pump(
+          tester,
+          register: register,
+          passwordSignupState: 'open',
+          locale: const Locale('zh'),
+          width: 382,
+        );
+        // 678pt cover less the dev strip and either the bottom inset or IME.
+        final available = register ? 600.0 : 369.0;
+        await tester.binding.setSurfaceSize(Size(382, available));
+        await tester.pumpAndSettle();
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(LoginPage)),
+        );
+        final label = register ? l10n.authRegisterTitle : l10n.authLoginTitle;
+        final submit = find.byWidgetPredicate(
+          (widget) => widget is GfButton && widget.label == label,
+        );
+        expect(tester.getBottomLeft(submit).dy, lessThanOrEqualTo(available));
+        expect(submit.hitTestable(), findsOneWidget);
+        expect(tester.getSize(submit).height, greaterThanOrEqualTo(44));
+        if (!register) {
+          expect(
+            find.text(l10n.authForgotPassword).hitTestable(),
+            findsOneWidget,
+          );
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('changing auth modes starts the new form below the controls', (
     tester,
   ) async {
