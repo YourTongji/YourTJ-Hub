@@ -482,9 +482,11 @@ void main() {
       tester.getSemantics(unselectedRow).flagsCollection.isEnabled,
       Tristate.isTrue,
     );
-    semantics.dispose();
-    await tester.tap(find.text('消息 2'));
+    // In selection mode the whole row handles the tap. The original
+    // bubble is deliberately behind an IgnorePointer.
+    await tester.tap(unselectedRow.hitTestable());
     await tester.pump();
+    semantics.dispose();
     expect(
       tester.widgetList<Checkbox>(find.byType(Checkbox)).every((c) => c.value!),
       isTrue,
