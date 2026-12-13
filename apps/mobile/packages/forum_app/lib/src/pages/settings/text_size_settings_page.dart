@@ -106,10 +106,16 @@ class _TextSizeSettingsPageState extends ConsumerState<TextSizeSettingsPage> {
                     top: false,
                     bottom: beside,
                     minimum: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                    child: _TextSizePreview(
-                      active: _active,
-                      bodyKey: _bodyKey,
-                      controller: _previewScroll,
+                    // The miniature navigation fades on its own opacity
+                    // layer. Sharing its backdrop with the real app bar
+                    // leaves a stripe across the back button on iOS.
+                    child: GfGlassGroup(
+                      isolated: true,
+                      child: _TextSizePreview(
+                        active: _active,
+                        bodyKey: _bodyKey,
+                        controller: _previewScroll,
+                      ),
                     ),
                   ),
                 ),

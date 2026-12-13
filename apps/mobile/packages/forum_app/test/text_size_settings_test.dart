@@ -41,7 +41,7 @@ Future<ProviderContainer> _mount(
           ).copyWith(textScaler: TextScaler.linear(systemScale)),
           child: AppTextScaleScope(child: child!),
         ),
-        home: const TextSizeSettingsPage(),
+        home: const GfGlassGroup(child: TextSizeSettingsPage()),
       ),
     ),
   );
@@ -114,6 +114,28 @@ void main() {
     expect(row, findsOneWidget);
     expect(navigation, findsOneWidget);
     expect(find.text('Reply'), findsOneWidget);
+    await _dispose(tester);
+  });
+
+  testWidgets('dimming the preview does not share the page backdrop', (
+    tester,
+  ) async {
+    await _mount(tester);
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const ValueKey('text-size-reading'))),
+    );
+    await tester.pumpAndSettle();
+    expect(_opacityOf(tester, navigation), lessThan(1));
+
+    BackdropKey backdrop(Finder finder) => tester
+        .element(finder)
+        .getInheritedWidgetOfExactType<BackdropGroup>()!
+        .backdropKey;
+    expect(
+      backdrop(navigation),
+      isNot(same(backdrop(find.byType(TextSizeSettingsPage)))),
+    );
+    await gesture.up();
     await _dispose(tester);
   });
 

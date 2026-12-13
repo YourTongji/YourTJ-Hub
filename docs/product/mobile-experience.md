@@ -259,6 +259,7 @@ nudged clear of active vertical hinges):
   at the default size so the slider stays under the finger. Short, wide windows place the
   controls beside the preview. Each side scrolls independently, and both avoid screen cutouts.
   Scrolling the preview keeps the settings directory at its own position.
+  The preview has its own glass backdrop so dimming its navigation leaves the back button unchanged.
   Reset to default restores both values and is disabled at the default.
 - `Current`: 100% is a device-adapted default rather than the raw design size. Design sizes are iOS
   points; Android starts at 16/17 of them, matching its 16sp reading body, and windows whose
