@@ -927,7 +927,8 @@ are not displayed. Chat bubbles use 20-pixel corners and are bounded by the conv
 resize their window a second time. The compact dock and its chat-content clearance disappear while
 the keyboard is open, leaving the input and send action reachable; in Duo landscape split mode,
 `GfSideThumbRail` dims (`opacity: 0.36`, `IgnorePointer`) without changing split column widths while
-the detail composer compacts above the keyboard. Empty-conversation guidance can
+the detail composer compacts above the keyboard. Changes in keyboard height preserve the focused
+text field, selection and active input connection. Empty-conversation guidance can
 scroll when keyboard, preview notice or window height leave little space. Folding and unfolding
 keep the same conversation input controller and unsent text.
 
