@@ -270,6 +270,54 @@ Future<void> _pumpSchedule(
 }
 
 void main() {
+  for (final (size, insets) in [
+    (const Size(678, 422), const FakeViewPadding(right: 84, bottom: 34)),
+    (const Size(466, 634), const FakeViewPadding(right: 84, bottom: 34)),
+    (const Size(678, 422), const FakeViewPadding(left: 84, bottom: 34)),
+  ]) {
+    testWidgets(
+      'compact planner clears actions and system insets on $size left=${insets.left}',
+      (tester) async {
+        tester.view.padding = insets;
+        tester.view.viewPadding = insets;
+        addTearDown(tester.view.reset);
+        await _pumpSchedule(tester, size: size, withConflict: true);
+        final page = find.byType(SchedulePage);
+        final list = find
+            .descendant(of: page, matching: find.byType(ListView))
+            .first;
+        final actions = find.byKey(ScheduleFloatingStatusBar.barKey);
+        final body = tester.getRect(list);
+        final bar = tester.getRect(actions);
+        expect(body.bottom, lessThanOrEqualTo(bar.top));
+        for (final frame in [body, bar]) {
+          expect(frame.left, greaterThanOrEqualTo(insets.left));
+          expect(frame.right, lessThanOrEqualTo(size.width - insets.right));
+        }
+        final labels = AppLocalizations.of(tester.element(page));
+        expect(
+          find.byTooltip(labels.scheduleAddCustomEvent).hitTestable(),
+          findsOneWidget,
+        );
+        expect(
+          find.byTooltip(labels.scheduleExportCsv).hitTestable(),
+          findsOneWidget,
+        );
+        tester.view.viewInsets = const FakeViewPadding(bottom: 193);
+        await tester.pumpAndSettle();
+        expect(actions, findsNothing);
+        expect(
+          find.byTooltip(labels.scheduleExportPng).hitTestable(),
+          findsOneWidget,
+        );
+        tester.view.resetViewInsets();
+        await tester.pumpAndSettle();
+        expect(tester.getRect(list), body);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
     'DuoInnerLandscape (951x669) renders 56/34.5/9.5 split with hard sticky weekday header and live inspector',
     (WidgetTester tester) async {

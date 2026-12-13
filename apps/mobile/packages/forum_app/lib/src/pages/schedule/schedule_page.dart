@@ -543,6 +543,27 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
             const SizedBox(width: 8),
           ],
         ),
+        // Give the floating controls their measured height. Trailing list
+        // padding alone lets in-flight rows and filter controls pass beneath
+        // the buttons, especially on a short landscape cover.
+        bottomNavigationBar: hasWorkspaceActions && !canSplit
+            ? SafeArea(
+                top: false,
+                bottom: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ScheduleFloatingStatusBar(
+                      conflictCount: state.stats.conflictCount,
+                      onTapConflicts: () =>
+                          setState(() => _task = ScheduleTask.selected),
+                      onAddCustomEvent: _openCustomEventSheet,
+                      onExportAction: _handleExportAction,
+                    ),
+                  ],
+                ),
+              )
+            : null,
         body: !_ready
             ? const GfScheduleSkeleton()
             : !_notifier.storageReady
@@ -596,107 +617,90 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
                   }
 
                   final Widget? handoffCard = _buildHandoffCard(l10n);
-                  return Stack(
-                    children: <Widget>[
-                      ListView(
-                        controller: _pageScrollController,
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 92),
-                        children: <Widget>[
-                          const ScheduleStatusSummary(),
-                          ?handoffCard,
-                          SchedulePlanBar(notifier: _notifier, state: state),
-                          const SizedBox(height: 8),
-                          ScheduleTaskTabs(
-                            task: _task,
-                            onSelected: (ScheduleTask task) {
-                              FocusManager.instance.primaryFocus?.unfocus();
-                              setState(() => _task = task);
-                            },
+                  return SafeArea(
+                    top: false,
+                    bottom: false,
+                    child: ListView(
+                      controller: _pageScrollController,
+                      padding: const EdgeInsets.all(16),
+                      children: <Widget>[
+                        const ScheduleStatusSummary(),
+                        ?handoffCard,
+                        SchedulePlanBar(notifier: _notifier, state: state),
+                        const SizedBox(height: 8),
+                        ScheduleTaskTabs(
+                          task: _task,
+                          onSelected: (ScheduleTask task) {
+                            FocusManager.instance.primaryFocus?.unfocus();
+                            setState(() => _task = task);
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        if (_task == ScheduleTask.filters) ...<Widget>[
+                          KeyedSubtree(
+                            key: _configurationKey,
+                            child: ScheduleConfigRow(
+                              calendars: _calendars,
+                              state: state,
+                              notifier: _notifier,
+                            ),
                           ),
                           const SizedBox(height: 8),
-                          if (_task == ScheduleTask.filters) ...<Widget>[
-                            KeyedSubtree(
-                              key: _configurationKey,
-                              child: ScheduleConfigRow(
-                                calendars: _calendars,
-                                state: state,
-                                notifier: _notifier,
-                              ),
+                          GfButton(
+                            label: l10n.scheduleCandidates,
+                            onPressed: _notifier.isMajorSelected
+                                ? () => setState(
+                                    () => _task = ScheduleTask.candidates,
+                                  )
+                                : null,
+                          ),
+                        ] else
+                          ScheduleCollapsedConfigRow(
+                            calendarName: _calendarName(
+                              state.majorSelected.calendarId,
                             ),
-                            const SizedBox(height: 8),
-                            GfButton(
-                              label: l10n.scheduleCandidates,
-                              onPressed: _notifier.isMajorSelected
-                                  ? () => setState(
-                                      () => _task = ScheduleTask.candidates,
-                                    )
-                                  : null,
-                            ),
-                          ] else
-                            ScheduleCollapsedConfigRow(
-                              calendarName: _calendarName(
-                                state.majorSelected.calendarId,
-                              ),
-                              state: state,
-                              onTap: () =>
-                                  setState(() => _task = ScheduleTask.filters),
-                            ),
-                          const SizedBox(height: 8),
-                          if (outdated)
-                            ScheduleDataOutdatedBanner(
-                              loading: _syncing,
-                              onTap: _syncLatest,
-                            ),
-                          if (outdated) const SizedBox(height: 8),
-                          ScheduleStatsFooter(state: state),
-                          const SizedBox(height: 8),
-                          if (_task == ScheduleTask.timetable) ...<Widget>[
-                            GfText(
-                              l10n.schedulerPlanDisclaimer,
-                              style: GfTheme.typographyOf(context).caption,
-                            ),
-                            const SizedBox(height: 12),
-                            ScheduleGridPane(
-                              boundaryKey: _gridBoundaryKey,
-                              sectionOverrides: _sectionOverrides,
-                              selectedCourseCode: _inspectedCourse?.code,
-                              onInspectCourse: _openCompactCourseSheet,
-                            ),
-                          ],
-                          if (_task == ScheduleTask.selected)
-                            const ScheduleSelectedListPane(),
-                          // Keep the query and result state across task switches.
-                          Visibility(
-                            key: const ValueKey<String>('schedule-candidates'),
-                            visible: _task == ScheduleTask.candidates,
-                            maintainState: true,
-                            child: SchedulePickCandidatesPane(
-                              calendarLabel: _calendarName(
-                                state.majorSelected.calendarId,
-                              ),
-                              onConfigure: () =>
-                                  _configureScope(inSplit: false),
-                            ),
+                            state: state,
+                            onTap: () =>
+                                setState(() => _task = ScheduleTask.filters),
+                          ),
+                        const SizedBox(height: 8),
+                        if (outdated)
+                          ScheduleDataOutdatedBanner(
+                            loading: _syncing,
+                            onTap: _syncLatest,
+                          ),
+                        if (outdated) const SizedBox(height: 8),
+                        ScheduleStatsFooter(state: state),
+                        const SizedBox(height: 8),
+                        if (_task == ScheduleTask.timetable) ...<Widget>[
+                          GfText(
+                            l10n.schedulerPlanDisclaimer,
+                            style: GfTheme.typographyOf(context).caption,
+                          ),
+                          const SizedBox(height: 12),
+                          ScheduleGridPane(
+                            boundaryKey: _gridBoundaryKey,
+                            sectionOverrides: _sectionOverrides,
+                            selectedCourseCode: _inspectedCourse?.code,
+                            onInspectCourse: _openCompactCourseSheet,
                           ),
                         ],
-                      ),
-                      if (!keyboardOpen)
-                        Positioned(
-                          left: 0,
-                          right: 0,
-                          bottom: 0,
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            child: ScheduleFloatingStatusBar(
-                              conflictCount: state.stats.conflictCount,
-                              onTapConflicts: () =>
-                                  setState(() => _task = ScheduleTask.selected),
-                              onAddCustomEvent: _openCustomEventSheet,
-                              onExportAction: _handleExportAction,
+                        if (_task == ScheduleTask.selected)
+                          const ScheduleSelectedListPane(),
+                        // Keep the query and result state across task switches.
+                        Visibility(
+                          key: const ValueKey<String>('schedule-candidates'),
+                          visible: _task == ScheduleTask.candidates,
+                          maintainState: true,
+                          child: SchedulePickCandidatesPane(
+                            calendarLabel: _calendarName(
+                              state.majorSelected.calendarId,
                             ),
+                            onConfigure: () => _configureScope(inSplit: false),
                           ),
                         ),
-                    ],
+                      ],
+                    ),
                   );
                 },
               ),
