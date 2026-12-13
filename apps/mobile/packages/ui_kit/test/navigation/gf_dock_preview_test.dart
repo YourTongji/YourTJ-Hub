@@ -131,6 +131,9 @@ Future<TestGesture> _hold(WidgetTester tester, Finder finder) async {
   return gesture;
 }
 
+Finder get _magnifier => find.byKey(const ValueKey('gf-dock-magnifier'));
+Finder get _panel => find.byKey(const ValueKey('gf-dock-menu-panel'));
+
 void main() {
   for (final style in _Style.values) {
     testWidgets('$style magnifies unread glyph and follows a held slide', (
@@ -160,8 +163,8 @@ void main() {
       );
       final name = find.descendant(of: _viewer, matching: find.text('通知'));
       expect(
-        countBounds(_viewer).right + 4,
-        lessThanOrEqualTo(tester.getRect(name).left),
+        countBounds(_viewer).bottom + 4,
+        lessThanOrEqualTo(tester.getRect(name).top),
       );
       if (style.rail) {
         expect(countBounds(style.tab(2)).right, lessThan(source.right));
@@ -172,14 +175,27 @@ void main() {
       );
       expect(tester.getSize(glyph).shortestSide, greaterThanOrEqualTo(36));
       final bounds = tester.getRect(_viewer);
-      expect(bounds.overlaps(source), isFalse);
+      expect(bounds.overlaps(source), isTrue);
+      expect(bounds.contains(source.center), isTrue);
+      expect(_panel, findsNothing);
+      final expanded = tester.getRect(_magnifier);
+      for (final label in ['首页', '校园', '通知', '私信']) {
+        final name = find.descendant(
+          of: _magnifier,
+          matching: find.text(label),
+        );
+        expect(name, findsOneWidget);
+        expect(expanded.contains(tester.getCenter(name)), isTrue);
+      }
       if (style.rail) {
+        expect(expanded.width, greaterThan(GfSideThumbRail.capsuleWidth));
+        expect(expanded.center.dx, closeTo(source.center.dx, 10));
         expect(
-          (bounds.center.dx - style.size.width / 2).abs(),
-          lessThan((source.center.dx - style.size.width / 2).abs()),
+          expanded.bottom,
+          closeTo(tester.getRect(style.tab(3)).bottom, 16),
         );
       } else {
-        expect(bounds.bottom, lessThan(source.top));
+        expect(expanded.height, greaterThan(source.height));
       }
       await gesture.moveTo(tester.getCenter(style.tab(3)));
       await tester.pumpAndSettle();
@@ -194,34 +210,42 @@ void main() {
       expect(selected, [3]);
     });
 
-    testWidgets('$style keeps shortcuts beside the enlarged destination', (
-      tester,
-    ) async {
-      final selected = <int>[];
-      await _mount(
-        tester,
-        style,
-        selected,
-        brightness: Brightness.dark,
-        textScale: 1.8,
-      );
-      final gesture = await _hold(tester, style.tab(1));
-      expect(
-        find.descendant(of: _viewer, matching: find.text('校园')),
-        findsOneWidget,
-      );
-      final shortcut = find.text('课表');
-      expect(
-        tester.getRect(shortcut).overlaps(tester.getRect(_viewer)),
-        isFalse,
-      );
-      await gesture.moveTo(tester.getCenter(shortcut));
-      await gesture.up();
-      await tester.pumpAndSettle();
-      expect(selected, [10]);
-      expect(_viewer, findsNothing);
-      expect(tester.takeException(), isNull);
-    });
+    testWidgets(
+      '$style reveals shortcuts on an inward drag from the enlarged destination',
+      (tester) async {
+        final selected = <int>[];
+        await _mount(
+          tester,
+          style,
+          selected,
+          brightness: Brightness.dark,
+          textScale: 1.8,
+        );
+        final gesture = await _hold(tester, style.tab(1));
+        expect(
+          find.descendant(of: _viewer, matching: find.text('校园')),
+          findsOneWidget,
+        );
+        expect(_panel, findsNothing);
+        await gesture.moveBy(
+          style.rail
+              ? Offset(style == _Style.leadingRail ? 80 : -80, 0)
+              : const Offset(0, -80),
+        );
+        await tester.pumpAndSettle();
+        final shortcut = find.text('课表');
+        expect(
+          tester.getRect(shortcut).overlaps(tester.getRect(_viewer)),
+          isFalse,
+        );
+        await gesture.moveTo(tester.getCenter(shortcut));
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(selected, [10]);
+        expect(_viewer, findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets(
@@ -232,14 +256,101 @@ void main() {
       await _mount(tester, style, selected, longMenu: true);
       final start = tester.getCenter(style.tab(1));
       final gesture = await _hold(tester, style.tab(1));
-      final end = tester.getCenter(find.text('课表'));
+      final end = start - const Offset(176, 168);
       for (int step = 1; step <= 32; step++) {
         await gesture.moveTo(Offset.lerp(start, end, step / 32)!);
         await tester.pump(const Duration(milliseconds: 12));
       }
+      expect(find.text('课表'), findsOneWidget);
+      await gesture.moveTo(tester.getCenter(find.text('课表')));
       await gesture.up();
       await tester.pumpAndSettle();
       expect(selected, [10]);
+    },
+  );
+
+  testWidgets(
+    'a stationary hold near the bottom of a rail slot stays on its source',
+    (tester) async {
+      const style = _Style.trailingRail;
+      final selected = <int>[];
+      await _mount(tester, style, selected);
+      final source = tester.getRect(style.tab(0));
+      final gesture = await tester.startGesture(
+        source.bottomCenter - const Offset(0, 3),
+      );
+      await tester.pump(const Duration(milliseconds: 360));
+      await tester.pumpAndSettle();
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(selected, isEmpty);
+      expect(_panel, findsNothing);
+    },
+  );
+
+  testWidgets(
+    'expanded labels use the app text decoration in the root overlay',
+    (tester) async {
+      const style = _Style.trailingRail;
+      await _mount(tester, style, []);
+      final gesture = await _hold(tester, style.tab(1));
+      final text = tester.widget<RichText>(
+        find.descendant(of: _viewer, matching: find.byType(RichText)),
+      );
+      expect(text.text.style?.decoration, isNot(TextDecoration.underline));
+      await gesture.up();
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets('cancelling an unopened shortcut never leaves a modal behind', (
+    tester,
+  ) async {
+    const style = _Style.trailingRail;
+    final selected = <int>[];
+    await _mount(tester, style, selected);
+    final gesture = await _hold(tester, style.tab(1));
+    expect(_magnifier, findsOneWidget);
+    expect(_panel, findsNothing);
+    await gesture.cancel();
+    await tester.pumpAndSettle();
+    expect(_magnifier, findsNothing);
+    expect(_panel, findsNothing);
+    expect(selected, isEmpty);
+  });
+
+  testWidgets('large labels grow without crossing an adjacent unread badge', (
+    tester,
+  ) async {
+    const style = _Style.trailingRail;
+    await _mount(tester, style, [], textScale: 2);
+    final gesture = await _hold(tester, style.tab(1));
+    final label = find.descendant(of: _viewer, matching: find.text('校园'));
+    final badge = find.descendant(of: _magnifier, matching: find.text('99+'));
+    expect(tester.getRect(label).height, greaterThan(22));
+    expect(tester.getRect(label).bottom, lessThan(tester.getRect(badge).top));
+    await gesture.cancel();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'retreating from shortcuts onto a different tab resumes scrubbing',
+    (tester) async {
+      const style = _Style.trailingRail;
+      final selected = <int>[];
+      await _mount(tester, style, selected);
+      final gesture = await _hold(tester, style.tab(1));
+      await gesture.moveBy(const Offset(-80, 0));
+      await tester.pumpAndSettle();
+      expect(_panel, findsOneWidget);
+      await gesture.moveTo(tester.getCenter(style.tab(2)));
+      await tester.pumpAndSettle();
+      expect(_magnifier, findsOneWidget);
+      expect(_panel, findsNothing);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(selected, [2]);
     },
   );
 

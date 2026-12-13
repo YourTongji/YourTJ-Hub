@@ -60,6 +60,7 @@ GfDockMenuHandle showGfTabMenu(
   bool enableHaptics = true,
   bool reduceMotion = false,
   bool magnify = true,
+  double? expansionTop,
 }) {
   final targets = [
     for (int i = 0; i < items.length; i++)
@@ -67,6 +68,7 @@ GfDockMenuHandle showGfTabMenu(
         bounds: boundsOf(i),
         label: items[i].label,
         symbol: items[i].selectedSymbol,
+        restingSymbol: items[i].symbol,
         badge: items[i].badge,
         badgeCount: items[i].badgeCount,
         onSelected: i == currentIndex ? null : () => onSelected(i),
@@ -84,7 +86,10 @@ GfDockMenuHandle showGfTabMenu(
     context,
     entries: entries,
     label: items[index].label,
-    targets: magnify ? targets : const [],
+    targets: magnify
+        ? targets.where((t) => !t.bounds.isEmpty).toList()
+        : const [],
+    expansionTop: expansionTop,
     source: targets[index].bounds,
     dock: dock,
     placement: placement,
@@ -889,7 +894,7 @@ class _DockState extends State<_Dock> with TickerProviderStateMixin {
 
   GfDockMenuHandle? _menu;
 
-  void _openMenu(int index) {
+  void _openMenu(int index, {bool fromSemantics = false}) {
     if (_menu != null) return;
     final RenderObject? box = context.findRenderObject();
     if (box is! RenderBox) return;
@@ -899,6 +904,7 @@ class _DockState extends State<_Dock> with TickerProviderStateMixin {
     final GfDockMenuHandle menu = _menu = showGfTabMenu(
       context,
       items: widget.items,
+      magnify: !fromSemantics,
       index: index,
       currentIndex: widget.currentIndex,
       onSelected: widget.onSelected,
@@ -1077,7 +1083,7 @@ class _DockState extends State<_Dock> with TickerProviderStateMixin {
               onTap: () => _select(i),
               onLongPress: widget.items[i].menu == null
                   ? null
-                  : () => _openMenu(i),
+                  : () => _openMenu(i, fromSemantics: true),
               hint: widget.items[i].menuHint,
               child: ExcludeSemantics(
                 child: GfDockMenuPress(
@@ -1307,7 +1313,7 @@ class _BarState extends State<_Bar> {
     if (_pressed != index) setState(() => _pressed = index);
   }
 
-  void _openMenu(int index) {
+  void _openMenu(int index, {bool fromSemantics = false}) {
     if (_menu != null) return;
     final RenderObject? bar = context.findRenderObject();
     if (bar is! RenderBox) return;
@@ -1319,6 +1325,7 @@ class _BarState extends State<_Bar> {
     final GfDockMenuHandle menu = _menu = showGfTabMenu(
       context,
       items: widget.items,
+      magnify: !fromSemantics,
       index: index,
       currentIndex: widget.currentIndex,
       onSelected: widget.onSelected,
@@ -1378,7 +1385,9 @@ class _BarState extends State<_Bar> {
         selected: widget.currentIndex == i,
         label: item.semanticsLabel,
         onTap: () => widget.onSelected(i),
-        onLongPress: item.menu == null ? null : () => _openMenu(i),
+        onLongPress: item.menu == null
+            ? null
+            : () => _openMenu(i, fromSemantics: true),
         hint: item.menuHint,
         child: ExcludeSemantics(
           child: GfDockMenuPress(

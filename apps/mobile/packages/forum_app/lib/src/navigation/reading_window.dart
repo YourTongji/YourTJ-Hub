@@ -122,7 +122,10 @@ class _ReadingNavigationRailState extends State<ReadingNavigationRail> {
             items: widget.items,
             currentIndex: widget.currentIndex,
             onSelected: widget.onSelected,
-            outerEdgeMargin: 4,
+            // The native frame already excludes the HUD and bottom inset.
+            topClearance: 0,
+            outerEdgeMargin:
+                (constraints.maxWidth - GfSideThumbRail.capsuleWidth) / 2,
             bottomMargin: 8,
           );
         }

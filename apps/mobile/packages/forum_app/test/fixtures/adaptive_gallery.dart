@@ -372,9 +372,16 @@ Future<void> captureAdaptiveGallery(
     await tester.pump(const Duration(milliseconds: 650));
     await shot('menu');
     final panel = find.byKey(const ValueKey('gf-dock-menu-panel'));
-    expect(panel, findsOneWidget);
+    expect(panel, findsNothing);
+    expect(find.byKey(const ValueKey('gf-dock-magnifier')), findsOneWidget);
+    await gesture.moveTo(tester.getCenter(_destination(2)));
+    await shot('menu-unread');
+    await gesture.moveTo(anchor);
+    await settle();
     await gesture.up();
     await settle();
+    expect(panel, findsOneWidget);
+    await shot('shortcuts');
     // Tap the scrim inside the menu's edge margin, below any dev banner.
     await tester.tapAt(Offset(8, tester.getCenter(panel).dy));
     await settle();

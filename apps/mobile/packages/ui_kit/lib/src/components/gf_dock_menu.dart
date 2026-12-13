@@ -13,7 +13,10 @@ import '../twemoji/twemoji_text.dart';
 import 'atoms/gf_badged_glyph.dart';
 import 'gf_motion.dart';
 import 'gf_symbol.dart';
+import 'surfaces/gf_glass_lens.dart';
 import 'surfaces/gf_navigation_surface.dart';
+
+part 'gf_dock_magnifier.dart';
 
 /// One shortcut in a dock destination's long-press menu.
 @immutable
@@ -49,6 +52,7 @@ class GfDockMenuTarget {
     required this.bounds,
     required this.label,
     required this.symbol,
+    this.restingSymbol,
     required this.badge,
     required this.badgeCount,
     required this.onSelected,
@@ -57,6 +61,7 @@ class GfDockMenuTarget {
   final Rect bounds;
   final String label;
   final String symbol;
+  final String? restingSymbol;
   final bool badge;
   final int? badgeCount;
   final VoidCallback? onSelected;
@@ -93,7 +98,7 @@ class GfDockMenuHandle {
       _finish((menu) => menu.release(globalPosition));
 
   /// The opening press was taken away, as when the app is backgrounded or
-  /// another gesture wins: the menu stays open for a tap, nothing pressed.
+  /// another gesture wins. Only an explicitly opened list stays open.
   void cancel() => _finish((menu) => menu.cancelPress());
 
   void close() => _finish((menu) => menu.close());
@@ -167,6 +172,7 @@ GfDockMenuHandle showGfDockMenu(
   required String label,
   GfDockMenuPlacement placement = GfDockMenuPlacement.above,
   List<GfDockMenuTarget> targets = const [],
+  double? expansionTop,
   bool enableHaptics = true,
   bool reduceMotion = false,
 }) {
@@ -181,6 +187,7 @@ GfDockMenuHandle showGfDockMenu(
       label: label,
       placement: placement,
       targets: targets,
+      expansionTop: expansionTop,
       enableHaptics: enableHaptics,
       reduceMotion: reduceMotion,
       onClosed: () {
@@ -223,6 +230,7 @@ class _DockMenu extends StatefulWidget {
     required this.label,
     required this.placement,
     required this.targets,
+    required this.expansionTop,
     required this.enableHaptics,
     required this.reduceMotion,
     required this.onClosed,
@@ -235,6 +243,7 @@ class _DockMenu extends StatefulWidget {
   final String label;
   final GfDockMenuPlacement placement;
   final List<GfDockMenuTarget> targets;
+  final double? expansionTop;
   final bool enableHaptics;
   final bool reduceMotion;
   final VoidCallback onClosed;
@@ -266,11 +275,32 @@ class _DockMenuState extends State<_DockMenu> with TickerProviderStateMixin {
   FocusNode? _returnFocus;
 
   GfDockMenuTarget? _preview;
-  bool get _scrubbing => _preview != null && _preview!.bounds != widget.source;
-  List<GfDockMenuEntry> get entries => _scrubbing ? const [] : widget.entries;
+  _MagnifierLayout? _magnifier;
+  bool _shortcutsOpen = false;
+  bool get _magnifying => !_shortcutsOpen && _preview != null;
+  List<GfDockMenuEntry> get entries => widget.entries;
+
+  void _showShortcuts() {
+    setState(() {
+      _shortcutsOpen = true;
+      _magnifier = null;
+    });
+    if (!_reduced) _animation.forward(from: 0);
+  }
+
   bool get _reduced => widget.reduceMotion || GfMotion.reducedOf(context);
 
   GfDockMenuTarget? _targetAt(Offset globalPosition) {
+    final expanded = _magnifier;
+    if (expanded != null) {
+      // Growing upward must not switch tabs under a stationary finger near
+      // the lower edge of its original slot.
+      if (_preview?.bounds == widget.source &&
+          widget.source.contains(globalPosition)) {
+        return _preview;
+      }
+      return expanded.targetAt(globalPosition);
+    }
     for (final target in widget.targets) {
       if (target.bounds.contains(globalPosition)) return target;
     }
@@ -373,20 +403,34 @@ class _DockMenuState extends State<_DockMenu> with TickerProviderStateMixin {
 
   void track(Offset globalPosition) {
     if (_closing) return;
+    if (_magnifying) {
+      final target = _targetAt(globalPosition);
+      final layout = _magnifier;
+      if (layout == null) return;
+      if (target != null &&
+          target != _preview &&
+          layout.isDeliberate(target, globalPosition)) {
+        setState(() => _preview = target);
+        if (widget.enableHaptics) HapticFeedback.selectionClick();
+      } else if (entries.isNotEmpty &&
+          _preview!.bounds == widget.source &&
+          layout.reachesContent(globalPosition)) {
+        _showShortcuts();
+      }
+      return;
+    }
+    // A reader can change their mind while sliding toward a shortcut.
     final target = _targetAt(globalPosition);
-    // A diagonal reach for the first shortcut often grazes a neighbor at
-    // the edge of a side rail. Require a deliberate move into its center
-    // before replacing the open menu. A lift still uses the full hit box.
     if (target != null &&
-        target != _preview &&
-        (entries.isEmpty ||
-            target.bounds.deflate(GfSpace.md).contains(globalPosition))) {
-      // Slide along the navigation to inspect another tab. Shortcuts belong
-      // to the held tab only, so never leave its rows live under a new name.
+        target.bounds != widget.source &&
+        target.bounds.deflate(GfSpace.md).contains(globalPosition)) {
       _stopEdge();
       hover(-1, haptic: false);
-      _layout = null;
-      setState(() => _preview = target);
+      setState(() {
+        _layout = null;
+        _shortcutsOpen = false;
+        _preview = target;
+      });
       if (widget.enableHaptics) HapticFeedback.selectionClick();
       return;
     }
@@ -457,14 +501,14 @@ class _DockMenuState extends State<_DockMenu> with TickerProviderStateMixin {
   void release(Offset globalPosition) {
     if (_closing) return;
     _stopEdge();
-    final target = _targetAt(globalPosition);
-    if (target != null && target.bounds != widget.source) {
-      close();
-      target.onSelected?.call();
-      return;
-    }
-    if (entries.isEmpty) {
-      close();
+    if (_magnifying) {
+      final target = _targetAt(globalPosition);
+      if (target?.bounds == widget.source && entries.isNotEmpty) {
+        _showShortcuts();
+      } else {
+        close();
+        if (target?.bounds != widget.source) target?.onSelected?.call();
+      }
       return;
     }
     final int index = _rowAt(globalPosition);
@@ -509,7 +553,7 @@ class _DockMenuState extends State<_DockMenu> with TickerProviderStateMixin {
 
   void cancelPress() {
     if (_closing) return;
-    if (entries.isEmpty) {
+    if (_magnifying || entries.isEmpty) {
       close();
       return;
     }
@@ -759,6 +803,22 @@ class _DockMenuView extends StatelessWidget {
       final Offset toGlobal = overlay is RenderBox && overlay.hasSize
           ? overlay.localToGlobal(Offset.zero)
           : Offset.zero;
+      if (state._magnifying) {
+        final layout = state._magnifier = _MagnifierLayout(
+          state.widget,
+          toGlobal & constraints.biggest,
+          MediaQuery.of(context),
+        );
+        return Material(
+          type: MaterialType.transparency,
+          child: _DockMagnifier(
+            layout: layout,
+            focused: state._preview!,
+            animation: animation,
+            reduced: state._reduced,
+          ),
+        );
+      }
       final _DockMenuLayout? layout = state._layout = _measure(
         context,
         constraints.biggest,

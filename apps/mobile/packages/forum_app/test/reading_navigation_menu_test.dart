@@ -10,6 +10,75 @@ Finder _destination(int index) =>
 Finder _row(int index) => find.byKey(ValueKey('gf-dock-menu-row-$index'));
 
 void main() {
+  testWidgets(
+    'a 224pt pocket clears the HUD exactly once, including while held',
+    (tester) async {
+      const size = Size(466, 678);
+      const safe = EdgeInsets.only(right: 84, bottom: 34);
+      const hud = [Rect.fromLTWH(382, 0, 84, 420)];
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      tester.view.padding = tester.view.viewPadding = const FakeViewPadding(
+        right: 84,
+        bottom: 34,
+      );
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: gfThemeData(
+            Brightness.light,
+          ).copyWith(platform: TargetPlatform.iOS),
+          home: FoldableLayoutScope(
+            metrics: FoldableLayoutMetrics.resolve(
+              size: size,
+              safeArea: safe,
+              nativeWindow: const GfNativeWindowSnapshot(
+                size: size,
+                safeArea: safe,
+                occlusionRects: hud,
+              ),
+            ),
+            child: ReadingWindow(
+              reservedRegions: const WindowReservedRegions(
+                size: size,
+                safeArea: safe,
+                occlusions: hud,
+              ),
+              enableDuoAdaptiveShell: true,
+              rail: ReadingNavigationRail(
+                items: _items([]),
+                currentIndex: 0,
+                onSelected: (_) {},
+                useGlassThumbRail: true,
+              ),
+              bottomNavigation: const SizedBox.shrink(),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final capsule = tester.getRect(find.byKey(GfSideThumbRail.capsuleKey));
+      expect(capsule.center.dx, closeTo(424, 4));
+      expect(capsule.bottom, 636);
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(GfSideThumbRail.itemKey(0))),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      for (final name in ['gf-dock-magnifier', 'gf-dock-menu-preview']) {
+        final rect = tester.getRect(find.byKey(ValueKey(name)));
+        expect(rect.top, greaterThanOrEqualTo(420));
+        expect(rect.right, lessThanOrEqualTo(size.width));
+        expect(rect.bottom, lessThanOrEqualTo(644));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   for (final brightness in Brightness.values) {
     for (final side in ['wide', 'left pocket', 'right pocket']) {
       testWidgets('$side shortcuts slide into content ($brightness)', (
@@ -66,6 +135,9 @@ void main() {
         final source = tester.getRect(_destination(1));
         final gesture = await tester.startGesture(source.center);
         await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        expect(_row(0), findsNothing);
+        await gesture.moveBy(Offset(side == 'right pocket' ? -80 : 120, 0));
         await tester.pumpAndSettle();
         expect(_row(0), findsOneWidget);
         expect(
@@ -135,7 +207,10 @@ void main() {
         find.descendant(of: viewer, matching: find.text('Home')),
         findsOneWidget,
       );
-      expect(tester.getRect(viewer).left, greaterThanOrEqualTo(width));
+      expect(
+        tester.getRect(viewer).overlaps(tester.getRect(_destination(0))),
+        isTrue,
+      );
       await gesture.moveTo(tester.getCenter(_destination(2)));
       await tester.pumpAndSettle();
       expect(
@@ -225,6 +300,8 @@ void main() {
       tester.getCenter(_destination(1)),
     );
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await gesture.moveBy(const Offset(80, 0));
     await tester.pumpAndSettle();
     await gesture.moveTo(tester.getCenter(_row(0)));
     update(() => visible = false);

@@ -130,6 +130,8 @@ void main() {
       final gesture = await tester.startGesture(tester.getCenter(_target(1)));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
+      await gesture.moveBy(const Offset(0, -84));
+      await tester.pumpAndSettle();
       final row = find.byKey(const ValueKey<String>('gf-dock-menu-row-0'));
       await gesture.moveTo(tester.getCenter(row));
       await tester.pump();
@@ -150,7 +152,7 @@ void main() {
     });
   }
 
-  testWidgets('holding a destination opens its shortcuts; a slide picks one', (
+  testWidgets('sliding inward from a held destination reveals its shortcuts', (
     tester,
   ) async {
     final picked = <String>[];
@@ -159,6 +161,8 @@ void main() {
 
     final gesture = await tester.startGesture(tester.getCenter(_target(1)));
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await gesture.moveBy(const Offset(0, -84));
     await tester.pumpAndSettle();
     expect(find.text('课表'), findsOneWidget);
     // The menu blooms above the dock, not over it.
@@ -250,6 +254,8 @@ void main() {
     final gesture = await tester.startGesture(tester.getCenter(_target(1)));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
+    await gesture.moveBy(const Offset(0, -84));
+    await tester.pumpAndSettle();
     double rowY(String label) => tester.getCenter(find.text(label)).dy;
     double highlightY() => tester.getCenter(_highlight).dy;
     double opacity() => tester.widget<AnimatedOpacity>(_highlight).opacity;
@@ -308,6 +314,8 @@ void main() {
     final gesture = await tester.startGesture(tester.getCenter(_target(1)));
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
+    await gesture.moveBy(const Offset(0, -84));
+    await tester.pumpAndSettle();
     final Rect rows = tester.getRect(find.byType(SingleChildScrollView));
     expect(rows.top, greaterThanOrEqualTo(0));
     expect(rows.bottom, lessThan(tester.getRect(_target(1)).top));
@@ -351,6 +359,8 @@ void main() {
     );
     final gesture = await tester.startGesture(tester.getCenter(_target(1)));
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await gesture.moveBy(const Offset(0, -84));
     await tester.pumpAndSettle();
     final title = tester.getRect(
       find.byKey(const ValueKey('gf-dock-menu-preview')),
@@ -509,6 +519,8 @@ void main() {
     await tester.pumpWidget(gfApp(_dock(picked: picked)));
     final gesture = await tester.startGesture(tester.getCenter(_target(1)));
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await gesture.moveBy(const Offset(0, -84));
     await tester.pumpAndSettle();
     await gesture.moveTo(tester.getCenter(find.text('课表')));
     await tester.pumpAndSettle();
