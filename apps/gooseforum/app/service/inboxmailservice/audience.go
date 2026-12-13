@@ -63,10 +63,14 @@ var audienceFields = []fieldRule{
 }
 
 func AudienceFields() []AudienceField {
-	out := make([]AudienceField, len(audienceFields))
-	for i, f := range audienceFields {
-		out[i] = f.AudienceField
-		out[i].Operators = slices.Clone(f.Operators)
+	out := make([]AudienceField, 0, len(audienceFields))
+	for _, f := range audienceFields {
+		if _, ok := audiencePrivacy(f); !ok {
+			continue
+		}
+		item := f.AudienceField
+		item.Operators = slices.Clone(f.Operators)
+		out = append(out, item)
 	}
 	return out
 }
@@ -74,6 +78,7 @@ func AudienceFields() []AudienceField {
 // AudiencePlan pins the time used for relative predicates and the registration
 // cutoff. Mutable account state is read from the database on each batch.
 type AudiencePlan struct {
+	restricted             bool
 	at                     time.Time
 	includeBots            bool
 	needStats, needPoints  bool
@@ -154,6 +159,11 @@ func (p *AudiencePlan) node(raw json.RawMessage, depth int) string {
 	}
 	for _, r := range audienceFields {
 		if r.Key == key && slices.Contains(r.Operators, op) {
+			restricted, reviewed := audiencePrivacy(r)
+			if !reviewed {
+				return ""
+			}
+			p.restricted = p.restricted || restricted
 			p.needStats = p.needStats || r.Source == "statistics"
 			p.needPoints = p.needPoints || r.Source == "points"
 			return p.condition(r, op, f["value"])

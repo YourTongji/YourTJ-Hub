@@ -57,7 +57,7 @@ type ClaimFact struct {
 
 // No listing, prefixes or free-form predicates. Never return account fields
 // used in a predicate. Current membership cannot reconstruct historical state.
-func FindRecipient(db *gorm.DB, q RecipientQuery, now time.Time) (RecipientReport, error) {
+func findRecipient(db *gorm.DB, q RecipientQuery, now time.Time) (RecipientReport, error) {
 	out := RecipientReport{Deliveries: []DeliveryFact{}, EvaluatedAt: now.UTC()}
 	q.Username = strings.TrimSpace(q.Username)
 	if (q.UserID == 0) == (q.Username == "") || q.UserID > math.MaxInt64 || utf8.RuneCountInString(q.Username) > 64 {

@@ -40,6 +40,7 @@ for (const width of [390, 1280]) {
       if (action === 'detail') return success(record)
       if (action === 'report') {
         const report = read('campaign-report')
+        report.receipt = record.receipt
         delete report.metrics.cta
         report.metrics.fullClaim = report.metrics.claim
         if (requests.filter(r => r.action === 'report').length > 1) {
@@ -62,6 +63,14 @@ for (const width of [390, 1280]) {
         index.items = [{ ...read('campaign-page').items[0], name: body.spec.name, revision: record.receipt.revision }]
         return success(record.receipt)
       }
+      if (action === 'prepare') return success(read('campaign-confirmation'))
+      if (['pause', 'resume', 'cancel', 'retract'].includes(action)) {
+        if (body.revision !== record.receipt.revision || body.token !== 'b'.repeat(64)) return route.abort()
+        if (action === 'retract') record.receipt.retracted = true
+        record.receipt.status = action === 'pause' ? 'paused' : action === 'resume' ? 'running' : 'cancelled'
+        record.receipt.revision++
+        return success(record.receipt)
+      }
       if (action === 'publish') {
         record.receipt.status = index.items[0].status = 'running'
         record.receipt.revision++
@@ -76,7 +85,7 @@ for (const width of [390, 1280]) {
     async function capture(stage) {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, stage)
       if (process.env.YOURTJ_SCREENSHOT_DIR) await page.screenshot({
-        fullPage: true, path: join(process.env.YOURTJ_SCREENSHOT_DIR, `inbox-${stage}-${width}.png`),
+        fullPage: stage !== 'confirm', animations: 'disabled', path: join(process.env.YOURTJ_SCREENSHOT_DIR, `inbox-${stage}-${width}.png`),
       })
     }
     try {
@@ -118,6 +127,9 @@ for (const width of [390, 1280]) {
       await page.getByText('34 matching accounts').waitFor()
       await capture('review')
       await button('Publish campaign').click()
+      await page.getByRole('dialog').getByText(/34 badges/).waitFor()
+      await capture('confirm')
+      assert.equal(requests.some(r => r.action === 'publish'), false)
       await page.getByTestId('admin-confirm').click()
       await page.getByText('Running', { exact: true }).waitFor()
       await page.getByText('Welcome', { exact: true }).click()
@@ -147,6 +159,17 @@ for (const width of [390, 1280]) {
       assert.equal(saved.spec.maxRecipients, 40)
       assert.deepEqual(requests.find(r => r.action === 'test-send').body, { id: 1, revision: 1, confirmHash: 'a'.repeat(64) })
       assert.equal(requests.filter(r => r.action === 'publish').length, 1)
+      assert.equal(requests.find(r => r.action === 'prepare').body.action, 'publish')
+      assert.equal(requests.find(r => r.action === 'publish').body.token, 'b'.repeat(64))
+      for (const name of ['Pause deliveries', 'Resume deliveries', 'Stop deliveries', 'Retract mail']) {
+        await button(name).click()
+        if (name === 'Retract mail') await page.getByRole('dialog').getByText(/keep rewards/).waitFor()
+        await page.getByTestId('admin-confirm').click()
+      }
+      await page.getByText('Retracted', { exact: true }).waitFor()
+      assert.equal(await button('Retract mail').count(), 0)
+      assert.deepEqual(requests.filter(r => r.action === 'prepare').map(r => r.body.action),
+        ['publish', 'pause', 'resume', 'cancel', 'retract'])
       assert.deepEqual(errors, [])
     } catch (error) {
       console.error(error.message, errors, requests.map(item => item.action), (await page.locator('body').innerText()).slice(0, 450))

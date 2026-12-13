@@ -66,6 +66,10 @@ type TriggerSpec struct {
 // CampaignEntity 是管理端一次性/定时/事件投递任务，固定引用一个已发布
 // Message Version；受众、呈现、附件解耦存放，发布内容不可变。
 type CampaignEntity struct {
+	// One outstanding browser confirmation per campaign. Never serialize the
+	// digest, store the raw nonce or advance the authored revision on prepare.
+	ReviewDigest string       `gorm:"column:review_digest;type:varchar(64);not null;default:''" json:"-"`
+	ReviewUntil  *time.Time   `gorm:"column:review_until" json:"-"`
 	TriggerEvent string       `gorm:"column:trigger_event;type:varchar(64);not null;default:'';index:idx_inbox_trigger_status,priority:1" json:"-"`
 	Trigger      *TriggerSpec `gorm:"column:trigger_spec;type:json;serializer:json" json:"trigger,omitempty"`
 	// Revision fences stale admin actions. ConfigHash includes the draft text and

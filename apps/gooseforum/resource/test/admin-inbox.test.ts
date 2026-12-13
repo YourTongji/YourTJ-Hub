@@ -21,8 +21,10 @@ describe('inbox composer', () => {
   it('denies the direct URL without the campaign permission', () => {
     configureAdminAccess([AdminPermission.UserManager])
     expect(canVisitAdminPath('/admin/inbox-mail')).toBe(false)
-    configureAdminAccess([AdminPermission.Admin])
-    expect(canVisitAdminPath('/admin/inbox-mail')).toBe(true)
+    for (const role of [AdminPermission.Admin, AdminPermission.PageManager, AdminPermission.SiteManager]) {
+      configureAdminAccess([role])
+      expect(canVisitAdminPath('/admin/inbox-mail')).toBe(true)
+    }
     configureAdminAccess([])
   })
   it('starts with only the editor and restores pinned settings without mutating the original', () => {

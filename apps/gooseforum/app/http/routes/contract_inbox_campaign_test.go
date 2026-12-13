@@ -11,6 +11,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/badgeservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/inboxmailservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/permission"
 )
 
 func TestInboxCampaignAdminContract(t *testing.T) {
@@ -21,9 +22,9 @@ func TestInboxCampaignAdminContract(t *testing.T) {
 	}
 	admin := createContractAdmin(t, db)
 	token := contractSessionToken(t, admin)
-	for _, op := range []string{"create", "update", "publish", "pause", "resume", "cancel", "retract", "list", "options", "detail", "test-send", "report", "recipient"} {
+	for _, op := range []string{"create", "update", "publish", "pause", "resume", "cancel", "retract", "list", "options", "detail", "test-send", "prepare", "report", "recipient"} {
 		assertInteractionUnauthenticated(t, router, prefix+op, "{}", "auth-required.json")
-		assertAdminOpsPermissionDenied(t, db, router, prefix+op, "admin-agent-create-permission-denied.json")
+		assertAdminOpsPermissionDenied(t, db, router, prefix+op, "permission-denied.json")
 	}
 	call := func(action, body string, status int) contractEnvelope {
 		t.Helper()
@@ -98,6 +99,17 @@ func TestInboxCampaignAdminContract(t *testing.T) {
 	}
 	assertFixtureEnvelope(t, call("test-send", `{"userId":1}`, 400), contractFixture(t, "parse-failed.json"))
 	assertFixtureEnvelope(t, call("detail", `{"id":9999999}`, 404), contractFixture(t, "inbox-not-found.json"))
+	assertFixtureEnvelope(t, call("publish", publish, 409), contractFixture(t, "inbox-conflict.json"))
+	accepted := func(action string) string {
+		t.Helper()
+		var review inboxmailservice.Confirmation
+		body := strings.TrimSuffix(command(), "}") + fmt.Sprintf(`,"action":%q}`, action)
+		if err := json.Unmarshal(call("prepare", body, 200).Result, &review); err != nil || len(review.Token) != 64 || review.ExpiresAt.IsZero() {
+			t.Fatal("confirmation missing", err)
+		}
+		return strings.TrimSuffix(command(), "}") + fmt.Sprintf(`,"token":%q}`, review.Token)
+	}
+	publish = accepted("publish")
 	success("publish", publish, "running")
 	success("publish", publish, "running")
 	assertFixtureEnvelope(t, call("update", update, 409), contractFixture(t, "inbox-conflict.json"))
@@ -112,10 +124,10 @@ func TestInboxCampaignAdminContract(t *testing.T) {
 	assertFixtureEnvelope(t, call("recipient", fmt.Sprintf(`{"id":%d}`, current.ID), 400), contractFixture(t, "invalid-params.json"))
 	assertFixtureEnvelope(t, call("report", `{"id":9999999}`, 404), contractFixture(t, "inbox-not-found.json"))
 	assertFixtureEnvelope(t, call("recipient", `{"id":1,"export":true}`, 400), contractFixture(t, "parse-failed.json"))
-	success("pause", command(), "paused")
-	success("resume", command(), "running")
-	success("cancel", command(), "cancelled")
-	success("retract", command(), "cancelled")
+	success("pause", accepted("pause"), "paused")
+	success("resume", accepted("resume"), "running")
+	success("cancel", accepted("cancel"), "cancelled")
+	success("retract", accepted("retract"), "cancelled")
 	var n int64
 	if err := db.Model(&inboxmail.DeliveryEntity{}).Where("campaign_id=?", current.ID).Count(&n).Error; err != nil || n != 0 {
 		t.Fatalf("HTTP wrote %d deliveries: %v", n, err)
@@ -141,4 +153,70 @@ func TestInboxTriggerRequestContract(t *testing.T) {
 			assertFixtureEnvelope(t, decodeContractEnvelope(t, rec), contractFixture(t, "invalid-params.json"))
 		}
 	}
+}
+
+func TestInboxCampaignRoleBoundaries(t *testing.T) {
+	const prefix = "/api/admin/inbox-mail/"
+	db, router := setupInboxMailContract(t)
+	if err := db.AutoMigrate(append(inboxmail.AllModels(), &badges.Entity{})...); err != nil {
+		t.Fatal(err)
+	}
+	session := func(p permission.Enum) string {
+		user := createHTTPContractUser(t, db, contractTestID())
+		grantContractPermission(t, db, user.Id, p)
+		return contractSessionToken(t, user)
+	}
+	editor, other, manager, admin := session(permission.PageManager), session(permission.PageManager), session(permission.SiteManager), session(permission.Admin)
+	call := func(who, path, body string, code int) contractEnvelope {
+		t.Helper()
+		res := serveJSON(router, prefix+path, body, who)
+		if res.Code != code {
+			t.Fatalf("%s: got %d want %d", path, res.Code, code)
+		}
+		return decodeContractEnvelope(t, res)
+	}
+	var options inboxmailservice.ComposerOptions
+	if err := json.Unmarshal(call(editor, "campaigns/options", "{}", 200).Result, &options); err != nil || options.Sender != "official" {
+		t.Fatal("invalid sender", err)
+	}
+	for _, f := range options.Fields {
+		if f.Privacy == "restricted" || f.Privacy == "balance" {
+			t.Fatal("field exposed", f.Key)
+		}
+	}
+	spec := `{"name":"ordinary","message":{"title":"New letter"},"scheduleType":"immediate","audience":{"kind":"all"}}`
+	create := func(spec string) string { return `{"requestId":"letter","spec":` + spec + `}` }
+	for _, name := range []string{"sender", "senderId", "avatar", "frequencyOverride"} {
+		call(admin, "campaigns/create", create(strings.TrimSuffix(spec, "}")+`,"`+name+`":"fake"}`), 400)
+	}
+	var c inboxmailservice.CampaignReceipt
+	if err := json.Unmarshal(call(editor, "campaigns/create", create(spec), 200).Result, &c); err != nil || c.ID == 0 {
+		t.Fatal(err)
+	}
+	id := fmt.Sprintf(`{"id":%d}`, c.ID)
+	call(editor, "campaigns/detail", id, 200)
+	call(other, "campaigns/detail", id, 403)
+	call(manager, "campaigns/detail", id, 200)
+	cmd := fmt.Sprintf(`{"id":%d,"revision":1,"confirmHash":"%s"`, c.ID, c.ConfigHash)
+	for _, route := range []string{"prepare", "publish", "pause", "resume", "retract", "cancel", "report", "recipient"} {
+		call(editor, "campaigns/"+route, cmd+"}", 403)
+	}
+	call(manager, "campaigns/recipient", id, 403)
+	call(manager, "campaigns/prepare", cmd+`,"action":"retract"}`, 403)
+	call(manager, "campaigns/prepare", cmd+`,"action":"publish"}`, 200)
+	call(manager, "campaigns/publish", cmd+`,"token":"fake"}`, 409)
+	call(admin, "campaigns/prepare", cmd+`,"action":"rerun"}`, 400)
+	private := `{"kind":"filter","payload":{"where":{"field":"auth.has_password","op":"eq","value":false}}}`
+	call(editor, "audience-preview", private, 403)
+	call(manager, "audience-preview", private, 403)
+	call(admin, "audience-preview", private, 200)
+	var preview inboxmailservice.AudiencePreview
+	if err := json.Unmarshal(call(editor, "audience-preview", `{"kind":"all"}`, 200).Result, &preview); err != nil || preview.Sample == nil || len(preview.Sample) != 0 {
+		t.Fatal("sample leaked", err)
+	}
+	if err := db.Create(&inboxmail.CampaignAttachmentEntity{CampaignId: c.ID, AttachmentKey: "gift", Handler: "badge"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	call(manager, "campaigns/prepare", cmd+`,"action":"publish"}`, 403)
+	call(manager, "campaigns/publish", cmd+`,"token":"fake"}`, 403)
 }

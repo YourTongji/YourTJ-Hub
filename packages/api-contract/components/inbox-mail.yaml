@@ -785,3 +785,44 @@ InboxRecipientReportResponse:
     code: { type: integer, const: 0 }
     result:
       $ref: '#/InboxRecipientReport'
+
+InboxPrepare:
+  type: object
+  additionalProperties: false
+  required: [id, revision, confirmHash, action]
+  properties:
+    id: { type: integer, minimum: 1 }
+    revision: { type: integer, minimum: 1 }
+    confirmHash: { type: string, pattern: '^[a-f0-9]{64}$' }
+    action: { type: string, enum: [publish, pause, resume, cancel, retract] }
+
+InboxDecision:
+  type: object
+  additionalProperties: false
+  required: [id, revision, confirmHash, token]
+  properties:
+    id: { type: integer, minimum: 1 }
+    revision: { type: integer, minimum: 1 }
+    confirmHash: { type: string, pattern: '^[a-f0-9]{64}$' }
+    token: { type: string, pattern: '^[a-f0-9]{64}$', writeOnly: true }
+
+InboxConfirmation:
+  type: object
+  additionalProperties: false
+  required: [token, expiresAt, estimatedRecipients, maxRecipients, attachments, estimatedGrants]
+  properties:
+    token: { type: string, pattern: '^[a-f0-9]{64}$', description: 'Opaque confirmation. Never persist this value on the client.' }
+    expiresAt: { type: string, format: date-time }
+    estimatedRecipients: { type: integer, minimum: 0 }
+    maxRecipients: { type: integer, minimum: 0 }
+    attachments: { type: integer, minimum: 0 }
+    estimatedGrants: { type: integer, minimum: 0 }
+
+InboxConfirmationResponse:
+  type: object
+  required: [code, result]
+  additionalProperties: false
+  properties:
+    code: { type: integer, const: 0 }
+    result:
+      $ref: '#/InboxConfirmation'

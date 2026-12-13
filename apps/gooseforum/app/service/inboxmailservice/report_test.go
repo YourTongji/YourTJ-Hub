@@ -151,7 +151,7 @@ func testInboxCampaignReport(t *testing.T, db *gorm.DB) {
 		t.Fatal(after, err)
 	}
 	check("expired (no visit)", after.Metrics.ExpiredUnclaimed, 4, 6)
-	rec, err := FindRecipient(db, RecipientQuery{ID: c.ID, Username: "reader2"}, now)
+	rec, err := findRecipient(db, RecipientQuery{ID: c.ID, Username: "reader2"}, now)
 	if err != nil || rec.UserID != 2 || rec.Audience != "matches" || len(rec.Deliveries) != 1 {
 		t.Fatal(rec, err)
 	}
@@ -159,20 +159,20 @@ func testInboxCampaignReport(t *testing.T, db *gorm.DB) {
 	if !d.IsRead || len(d.Claims) != 2 || d.Claims[1].LastError != "grant_failed" || d.Claims[1].SourceKey != inboxmail.ClaimSourceKey(d.ID, as[1].Id) || d.ClaimState != "partial" {
 		t.Fatal(d)
 	}
-	rec, err = FindRecipient(db, RecipientQuery{ID: c.ID, UserID: 1}, now)
+	rec, err = findRecipient(db, RecipientQuery{ID: c.ID, UserID: 1}, now)
 	if err != nil || len(rec.Deliveries) != 1 || rec.Deliveries[0].PopupState != "muted" || rec.Deliveries[0].ClaimState != "claimed" {
 		t.Fatal(rec, err)
 	}
-	rec, err = FindRecipient(db, RecipientQuery{ID: noRewards.ID, UserID: 1}, now)
+	rec, err = findRecipient(db, RecipientQuery{ID: noRewards.ID, UserID: 1}, now)
 	if err != nil || rec.Deliveries == nil || len(rec.Deliveries) != 0 {
 		t.Fatal(rec, err)
 	}
 	for _, q := range []RecipientQuery{{ID: c.ID}, {ID: c.ID, UserID: 1, Username: "reader1"}, {ID: c.ID, Username: "   "}} {
-		if _, err := FindRecipient(db, q, now); !errors.Is(err, ErrInvalidCampaign) {
+		if _, err := findRecipient(db, q, now); !errors.Is(err, ErrInvalidCampaign) {
 			t.Fatal(q, err)
 		}
 	}
-	if _, err := FindRecipient(db, RecipientQuery{ID: c.ID, Username: "reader%"}, now); !errors.Is(err, ErrCampaignNotFound) {
+	if _, err := findRecipient(db, RecipientQuery{ID: c.ID, Username: "reader%"}, now); !errors.Is(err, ErrCampaignNotFound) {
 		t.Fatal(err)
 	}
 }
@@ -213,16 +213,16 @@ func TestInboxReportPrivateWindow(t *testing.T) {
 		t.Fatal(next, err)
 	}
 	q := RecipientQuery{ID: campaign.ID, UserID: 11}
-	account, err := FindRecipient(db, q, now)
+	account, err := findRecipient(db, q, now)
 	if err != nil || account.Audience != "excluded_filter" || len(account.Deliveries) != reportPageSize || account.NextCursor != deliveries[1].Id || account.Deliveries[0].Claims == nil {
 		t.Fatal(account, err)
 	}
 	q.Cursor = account.NextCursor
-	account, err = FindRecipient(db, q, now)
+	account, err = findRecipient(db, q, now)
 	if err != nil || len(account.Deliveries) != 1 || account.NextCursor != 0 || account.Deliveries[0].ID != deliveries[0].Id {
 		t.Fatal(account, err)
 	}
-	bot, err := FindRecipient(db, RecipientQuery{ID: campaign.ID, Username: "bot"}, now)
+	bot, err := findRecipient(db, RecipientQuery{ID: campaign.ID, Username: "bot"}, now)
 	if err != nil || bot.Audience != "excluded_actor" || len(bot.Deliveries) != 0 {
 		t.Fatal(bot, err)
 	}

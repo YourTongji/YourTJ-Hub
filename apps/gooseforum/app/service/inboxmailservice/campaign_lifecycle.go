@@ -34,7 +34,7 @@ type dispatchPayload struct {
 
 // Campaign -> run -> queue is also the worker lock order. Revoking a lease
 // while holding the campaign lock fences any batch that has not committed.
-func ActOnCampaign(db *gorm.DB, actor uint64, action string, input CampaignAction, now time.Time) (CampaignReceipt, error) {
+func applyCampaignTransition(db *gorm.DB, actor uint64, action string, input CampaignAction, now time.Time) (CampaignReceipt, error) {
 	if actor == 0 || input.ID == 0 || input.Revision == 0 || now.IsZero() {
 		return CampaignReceipt{}, ErrInvalidCampaign
 	}
@@ -56,6 +56,7 @@ func ActOnCampaign(db *gorm.DB, actor uint64, action string, input CampaignActio
 		if c.Revision != input.Revision {
 			return ErrCampaignConflict
 		}
+		before := c
 		if action == ActionPublish {
 			if err := publishCampaign(tx, &c, actor, now); err != nil {
 				return err
@@ -67,7 +68,7 @@ func ActOnCampaign(db *gorm.DB, actor uint64, action string, input CampaignActio
 			return err
 		}
 		out = receipt(c)
-		return nil
+		return auditCampaign(tx, actor, action, before, c, now)
 	})
 	if err != nil {
 		return CampaignReceipt{}, err

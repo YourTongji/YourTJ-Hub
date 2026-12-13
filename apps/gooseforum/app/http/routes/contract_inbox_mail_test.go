@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/middleware"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/optRecord"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/rolePermissionRs"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -15,7 +16,7 @@ import (
 func setupInboxMailContract(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	db, router := setupHTTPContractTest(t)
-	if err := db.AutoMigrate(&rolePermissionRs.Entity{}); err != nil {
+	if err := db.AutoMigrate(&rolePermissionRs.Entity{}, &optRecord.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	registerInboxMailAdminRoutes(router.Group("/api/admin", middleware.CSRFProtection, middleware.JWTAuthCheck, middleware.CheckWritableAccount))
@@ -27,7 +28,7 @@ func TestInboxMessagePreviewHTTPContract(t *testing.T) {
 	db, router := setupInboxMailContract(t)
 	assertInteractionUnauthenticated(t, router, path, "{}", "auth-required.json")
 	assertInteractionForbidden(t, db, router, path, "{}", "account-frozen.json")
-	assertAdminOpsPermissionDenied(t, db, router, path, "admin-agent-create-permission-denied.json")
+	assertAdminOpsPermissionDenied(t, db, router, path, "permission-denied.json")
 	admin := createContractAdmin(t, db)
 	token := contractSessionToken(t, admin)
 	fixture := contractFixture(t, "inbox-message-preview.json")

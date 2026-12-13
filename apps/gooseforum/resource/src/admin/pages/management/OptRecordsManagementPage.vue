@@ -39,6 +39,7 @@ const optTypeCodeMap: Record<number, string> = {
   12: 'materializePk',
   13: 'reviewSticker',
   14: 'manageStickerMarket',
+  15: 'manageInboxCampaign',
 }
 
 const targetTypeCodeMap: Record<number, string> = {
@@ -56,6 +57,7 @@ const targetTypeCodeMap: Record<number, string> = {
 }
 
 const optInfoMessageKeyMap: Record<string, string> = {
+  'admin.opt.inbox.campaign': 'mailControl.log',
   'admin.opt.user.updated': 'adminOptLog.messages.userUpdated',
   'admin.opt.topic.statusChanged': 'adminOptLog.messages.topicStatusChanged',
   'admin.opt.topic.pinWeightChanged': 'adminOptLog.messages.topicPinWeightChanged',
@@ -203,10 +205,21 @@ function optInfoText(item: AdminOptRecord) {
   const payload = item.optInfoPayload || tryParseOptInfo(item.optInfo)
   if (!payload?.messageCode) return item.optInfo || '-'
 
+  if (payload.messageCode === 'admin.opt.inbox.campaign') {
+    const params = localizeOptParams(payload.params || {})
+    const action = `mailControl.${params.action}`
+    if (i18n.global.te(action)) params.action = i18n.global.t(action)
+    return i18n.global.t('mailControl.log', params)
+  }
   const decision = reviewDecisionKeys[payload.messageCode]
   const key = decision ? decision[payload.params?.approve === true ? 0 : 1] : optInfoMessageKeyMap[payload.messageCode]
   if (!key || !i18n.global.te(key)) return item.optInfo || payload.messageCode
   return i18n.global.t(key, localizeOptParams(payload.params || {}))
+}
+
+function hashes(item: AdminOptRecord) {
+  const info = item.optInfoPayload || tryParseOptInfo(item.optInfo)
+  return [info?.params?.beforeHash, info?.params?.afterHash].map(v => v || '—').join(' → ')
 }
 
 function formatTime(value: string) {
@@ -252,7 +265,12 @@ onMounted(loadRecords)
           <td class="px-4 py-3 text-muted-foreground">{{ targetTypeName(item.targetType) }}</td>
           <td class="px-4 py-3 font-mono text-xs text-muted-foreground">{{ item.targetId || '-' }}</td>
           <td class="max-w-xl px-4 py-3">
-            <div class="line-clamp-2 text-foreground">{{ optInfoText(item) }}</div>
+            <details v-if="item.optType === 15" class="break-words">
+              <summary class="cursor-pointer">{{ optInfoText(item) }}</summary>
+              <p class="mt-2 text-xs text-muted-foreground">{{ i18n.global.t('mailControl.hashes') }}</p>
+              <code class="break-all text-xs">{{ hashes(item) }}</code>
+            </details>
+            <div v-else class="line-clamp-2 text-foreground">{{ optInfoText(item) }}</div>
           </td>
           <td class="whitespace-nowrap px-4 py-3 text-muted-foreground">{{ formatTime(item.createdAt) }}</td>
         </tr>

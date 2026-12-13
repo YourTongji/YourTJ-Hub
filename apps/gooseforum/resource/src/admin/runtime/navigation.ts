@@ -61,7 +61,7 @@ export function adminNavGroups(): NavGroup[] {
     title: 'YourTJHub',
     items: [
       { title: adminText('k004c'), url: '/admin', icon: Monitor, permission: AdminPermission.Admin },
-      { title: t('mailAdmin.title'), url: '/admin/inbox-mail', icon: Mail, permission: AdminPermission.Admin },
+      { title: t('mailAdmin.title'), url: '/admin/inbox-mail', icon: Mail, permission: AdminPermission.PageManager },
       { title: t('feedAdmin.title'), url: '/admin/feed-statistics', icon: Activity, permission: AdminPermission.Admin },
       { title: adminText('k006i'), url: '/admin/users', icon: UserCog, permission: AdminPermission.UserManager },
       { title: t('anonymousAdmin.title'), url: '/admin/anonymous-identities', icon: Shield, permission: AdminPermission.RevealAnonymousIdentity },

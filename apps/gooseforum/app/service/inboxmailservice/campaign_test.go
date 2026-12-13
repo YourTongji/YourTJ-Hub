@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/optRecord"
 	"gorm.io/gorm"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/badges"
@@ -19,7 +20,7 @@ import (
 func migrateCampaigns(t testing.TB, db *gorm.DB) {
 	t.Helper()
 	migrateAudience(t, db)
-	if err := db.AutoMigrate(append(inboxmail.AllModels(), &taskQueue.Entity{}, &badges.Entity{})...); err != nil {
+	if err := db.AutoMigrate(append(inboxmail.AllModels(), &taskQueue.Entity{}, &badges.Entity{}, &optRecord.Entity{})...); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -37,7 +38,7 @@ func campaignCommand(c CampaignReceipt) CampaignAction {
 
 func createCampaign(t testing.TB, db *gorm.DB, request string, s CampaignSpec, now time.Time) CampaignReceipt {
 	t.Helper()
-	c, err := CreateCampaign(db, 7, request, s, now)
+	c, err := createDraftCampaign(db, 7, request, s, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +47,7 @@ func createCampaign(t testing.TB, db *gorm.DB, request string, s CampaignSpec, n
 
 func act(t testing.TB, db *gorm.DB, action string, c CampaignReceipt, at time.Time) CampaignReceipt {
 	t.Helper()
-	next, err := ActOnCampaign(db, 7, action, campaignCommand(c), at)
+	next, err := applyCampaignTransition(db, 7, action, campaignCommand(c), at)
 	if err != nil {
 		t.Fatalf("action %s: %v", action, err)
 	}
@@ -93,21 +94,21 @@ func testCampaignLifecycle(t *testing.T, db *gorm.DB) {
 	}
 	s.Message.Title = "Revised"
 	s.Presentation = inboxmail.PresentationSpec{}
-	if _, err := CreateCampaign(db, 7, "initial", s, now); !errors.Is(err, ErrCampaignConflict) {
+	if _, err := createDraftCampaign(db, 7, "initial", s, now); !errors.Is(err, ErrCampaignConflict) {
 		t.Fatal("reused request key", err)
 	}
-	revised, err := UpdateCampaign(db, 8, draft.ID, draft.Revision, s, now)
+	revised, err := updateDraftCampaign(db, 8, draft.ID, draft.Revision, s, now)
 	if err != nil || revised.ConfigHash == draft.ConfigHash || revised.Revision != 2 {
 		t.Fatal(revised, err)
 	}
-	if _, err := ActOnCampaign(db, 8, ActionPublish, campaignCommand(draft), now); !errors.Is(err, ErrCampaignConflict) {
+	if _, err := applyCampaignTransition(db, 8, ActionPublish, campaignCommand(draft), now); !errors.Is(err, ErrCampaignConflict) {
 		t.Fatal("stale publish", err)
 	}
 	scheduled := act(t, db, ActionPublish, revised, now)
 	if scheduled != act(t, db, ActionPublish, revised, now) || scheduled.Status != "scheduled" || scheduled.EstimatedRecipients != 1 {
 		t.Fatal("unstable publish", scheduled)
 	}
-	if _, err := UpdateCampaign(db, 7, scheduled.ID, scheduled.Revision, basicCampaign(), now); !errors.Is(err, ErrCampaignConflict) {
+	if _, err := updateDraftCampaign(db, 7, scheduled.ID, scheduled.Revision, basicCampaign(), now); !errors.Is(err, ErrCampaignConflict) {
 		t.Fatal("mutable published campaign", err)
 	}
 	view, err := ReadVersion(db, scheduled.MessageVersionID)
@@ -176,7 +177,7 @@ func TestCampaignPublishAtomicOnOutboxError(t *testing.T) {
 	if err := db.Create(&taskQueue.Entity{DedupKey: &key, Type: "occupied"}).Error; err != nil {
 		t.Fatal(err)
 	}
-	if _, err := ActOnCampaign(db, 7, ActionPublish, campaignCommand(draft), now); err == nil {
+	if _, err := applyCampaignTransition(db, 7, ActionPublish, campaignCommand(draft), now); err == nil {
 		t.Fatal("expected outbox error")
 	}
 	v, err := inboxmail.GetVersionByIDTx(db, draft.MessageVersionID)
@@ -199,7 +200,7 @@ func TestPostgreSQLCampaignConcurrentPublish(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			published, err := ActOnCampaign(db, 7, ActionPublish, campaignCommand(draft), now)
+			published, err := applyCampaignTransition(db, 7, ActionPublish, campaignCommand(draft), now)
 			if err != nil || published.Revision != 2 || published.Status != "running" {
 				t.Errorf("%v %v", published, err)
 			}
@@ -235,7 +236,7 @@ func TestCampaignInvalidSpecs(t *testing.T) {
 	} {
 		s := basicCampaign()
 		mutate(&s)
-		if _, err := CreateCampaign(nil, 7, fmt.Sprint(i), s, now); !errors.Is(err, ErrInvalidCampaign) {
+		if _, err := createDraftCampaign(nil, 7, fmt.Sprint(i), s, now); !errors.Is(err, ErrInvalidCampaign) {
 			t.Errorf("case %d: %v", i, err)
 		}
 	}
@@ -263,7 +264,7 @@ func TestCampaignPauseRevokesRunningLease(t *testing.T) {
 	if err != nil || !ok || again.LeaseToken == owned.LeaseToken {
 		t.Fatalf("wrong resume %v: %v", ok, err)
 	}
-	if _, err := ActOnCampaign(db, 7, ActionCancel, campaignCommand(c), now); !errors.Is(err, ErrCampaignConflict) {
+	if _, err := applyCampaignTransition(db, 7, ActionCancel, campaignCommand(c), now); !errors.Is(err, ErrCampaignConflict) {
 		t.Fatal("stale command", err)
 	}
 }
