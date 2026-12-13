@@ -160,7 +160,8 @@ YOURTJ_TEST_ARTIFACTS="$output" flutter drive --debug \
 
 `Current`：`integration_test/login_keyboard_test.dart` 使用本地登录选项，不提交凭据。
 在模拟器中启用屏幕键盘并关闭硬件键盘连接，分别在折叠、展开和普通手机窗口运行。
-测试等待键盘动画结束，检查两个输入框的焦点、可点击范围和账号内容，再收起键盘。
+测试等待键盘动画结束，核对账号内容、密码到验证码的焦点转移、注册确认密码和重置邮箱。
+默认字号且键盘上方空间足够时，最后一个输入框和主按钮都应能点到。
 
 ```bash
 flutter test integration_test/login_keyboard_test.dart -d "$YOURTJ_TEST_DEVICE"

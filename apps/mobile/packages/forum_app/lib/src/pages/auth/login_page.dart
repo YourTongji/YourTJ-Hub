@@ -505,9 +505,19 @@ class _LoginPageState extends ConsumerState<LoginPage>
     );
   }
 
+  // Reveal the submit action together with the last field, keeping Flutter's
+  // normal caret scrolling and focus handling through keyboard animation.
+  static const _lastFieldPadding = EdgeInsets.fromLTRB(
+    GfSpace.xl,
+    GfSpace.xl,
+    GfSpace.xl,
+    GfControl.field + GfSpace.md + GfSpace.xxl,
+  );
+
   Widget _buildCaptchaInput(AppLocalizations l10n) {
     final Widget input = GfInput(
       controller: _captcha,
+      scrollPadding: _lastFieldPadding,
       focusNode: _mode == _AuthMode.login ? _captchaFocusNode : null,
       labelText: l10n.authCaptcha,
       autofillHints: const [],
@@ -1508,6 +1518,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
               _withAuthInputRegion(
                 GfInput(
                   controller: _email,
+                  scrollPadding: _mode == _AuthMode.forgotPassword
+                      ? _lastFieldPadding
+                      : GfInput.defaultScrollPadding,
                   keyboardType: TextInputType.emailAddress,
                   autofillHints:
                       _mode == _AuthMode.register &&
@@ -1575,6 +1588,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
                   // (issue #1111)。其余字段必须保持默认 true。
                   GfInput(
                     controller: _password,
+                    scrollPadding: _mode == _AuthMode.login && !showCaptcha
+                        ? _lastFieldPadding
+                        : GfInput.defaultScrollPadding,
                     focusNode: _passwordFocusNode,
                     obscureText: !_passwordVisible,
                     autofillHints: [
@@ -1625,6 +1641,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
               _withAuthInputRegion(
                 GfInput(
                   controller: _confirmPassword,
+                  scrollPadding: _lastFieldPadding,
                   focusNode: _confirmPasswordFocusNode,
                   labelText: l10n.authConfirmPassword,
                   obscureText: !_confirmPasswordVisible,
@@ -1751,6 +1768,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
               _withAuthInputRegion(
                 GfInput(
                   controller: _totp,
+                  scrollPadding: _lastFieldPadding,
                   keyboardType: TextInputType.number,
                   autofillHints: const [AutofillHints.oneTimeCode],
                   autocorrect: false,

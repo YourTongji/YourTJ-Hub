@@ -338,6 +338,54 @@ void main() {
     );
   }
 
+  for (final register in [false, true]) {
+    testWidgets(
+      'the last field keeps its button above the cover keyboard with register=$register',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await pump(
+          tester,
+          register: register,
+          passwordSignupState: 'open',
+          locale: const Locale('zh'),
+          width: 382,
+        );
+        await tester.binding.setSurfaceSize(const Size(382, 634));
+        await tester.pumpAndSettle();
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(LoginPage)),
+        );
+        final fields = find.byType(EditableText);
+        final editor = register ? fields.at(3) : fields.at(1);
+        await tester.tap(editor);
+        await tester.enterText(editor, 'example');
+        tester.view.viewInsets = const FakeViewPadding(bottom: 265);
+        await tester.pumpAndSettle();
+        if (!register) {
+          expect(
+            tester.widget<EditableText>(editor).focusNode.hasFocus,
+            isTrue,
+          );
+          await tester.testTextInput.receiveAction(TextInputAction.next);
+          await tester.pump();
+          await tester.pumpAndSettle();
+          expect(find.byKey(const Key('login-captcha')), findsOneWidget);
+        }
+        final last = fields.at(register ? 3 : 2);
+        final label = register ? l10n.authRegisterTitle : l10n.authLoginTitle;
+        final submit = find.byWidgetPredicate(
+          (widget) => widget is GfButton && widget.label == label,
+        );
+        expect(tester.widget<EditableText>(last).focusNode.hasFocus, isTrue);
+        expect(last.hitTestable(), findsOneWidget);
+        expect(tester.getBottomLeft(submit).dy, lessThanOrEqualTo(369));
+        expect(submit.hitTestable(), findsOneWidget);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+  }
+
   testWidgets('changing auth modes starts the new form below the controls', (
     tester,
   ) async {

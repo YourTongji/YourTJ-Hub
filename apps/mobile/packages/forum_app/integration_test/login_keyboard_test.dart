@@ -81,6 +81,25 @@ void main() {
         debugPrint(
           'LOGIN_IME $label size=${window.size} inset=${window.viewInsets.bottom}',
         );
+        final available = window.size.height - window.viewInsets.bottom;
+        if ((name == 'captcha' || name == 'confirm') &&
+            available >= 400 &&
+            MediaQuery.textScalerOf(
+                  tester.element(find.byType(LoginPage)),
+                ).scale(16) <=
+                16) {
+          final l10n = AppLocalizations.of(
+            tester.element(find.byType(LoginPage)),
+          );
+          final label = name == 'confirm'
+              ? l10n.authRegisterTitle
+              : l10n.authLoginTitle;
+          final submit = find.byWidgetPredicate(
+            (w) => w is GfButton && w.label == label,
+          );
+          expect(submit.hitTestable(), findsOneWidget);
+          expect(tester.getBottomLeft(submit).dy, lessThanOrEqualTo(available));
+        }
         if (!const bool.fromEnvironment('YOURTJ_TEST_SCREENSHOTS')) return;
         if (!prepared && Platform.isAndroid) {
           await binding.convertFlutterSurfaceToImage();
@@ -136,6 +155,20 @@ void main() {
         tester.widget<EditableText>(fields.first).controller.text,
         'campus-reader',
       );
+      // Dispatch the keyboard's Next action through the live input client.
+      // No credentials are sent, and Done is not invoked on the final field.
+      tester
+          .state<EditableTextState>(fields.at(1))
+          .performAction(TextInputAction.next);
+      await tester.pump(const Duration(milliseconds: 850));
+      await keyboard(true);
+      expect(find.byKey(const Key('login-captcha')), findsOneWidget);
+      expect(
+        tester.widget<EditableText>(fields.at(2)).focusNode.hasPrimaryFocus,
+        isTrue,
+      );
+      expect(fields.at(2).hitTestable(), findsOneWidget);
+      await capture('captcha');
       FocusManager.instance.primaryFocus?.unfocus();
       await keyboard(false);
       await capture('dismissed');
@@ -155,10 +188,24 @@ void main() {
       await tapVisible(find.text(l10n.loginModeRegister).first);
       expect(fields, findsAtLeastNWidgets(4));
       await capture('register');
+      final confirm = fields.at(3);
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await keyboard(true);
+      await capture('confirm');
+      expect(confirm.hitTestable(), findsOneWidget);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await keyboard(false);
       await tapVisible(find.text(l10n.loginModeLogin).first);
       await tapVisible(find.text(l10n.authForgotPassword));
       expect(find.text(l10n.authForgotTitle), findsWidgets);
       await capture('reset');
+      await tester.tap(fields.first);
+      await keyboard(true);
+      await capture('reset-input');
+      expect(fields.first.hitTestable(), findsOneWidget);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await keyboard(false);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();
     });

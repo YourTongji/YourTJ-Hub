@@ -1418,7 +1418,8 @@ retain separate identities and detail links. Identity text wraps with enlarged t
   revealed. A short form area, such as a small phone or the space left by the keyboard, drops the
   brand lockup and subtitle. It puts password recovery beside the sign-in heading and reduces
   internal field padding while preserving the 52dp minimum. The default cover form keeps the
-  primary action in view during password entry. Registration, verification prompts and enlarged
+  primary action in view during password entry. The last field reserves space for the submit
+  button when scrolling above the keyboard. Registration, verification prompts and enlarged
   text can scroll independently of the top controls. The Tongji notice and its
   policy links live with the Tongji entry, and unconfigured providers stay hidden. Opening moves
   focus into the sheet; dismissing it by barrier, drag, back or Escape returns focus to the control,
