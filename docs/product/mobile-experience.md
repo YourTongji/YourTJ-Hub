@@ -135,8 +135,10 @@ route, input and scroll state mounted; compact pushed routes keep the iOS edge-s
 
 `Current`: standalone topic details (`/p/:postId`) retain a workspace up to `1120` logical pixels
 wide. With at least `840` pixels available at the default text size, the original post occupies the
-left pane and comments occupy the right pane (`42%`, capped at `420` pixels). Each pane scrolls
-independently; reply composition and the floor picker stay in the comments pane. In Duo side-pocket
+left pane and comments occupy the right pane (`42%`, capped at `420` pixels). When a partial fold
+divides this workspace into two usable regions, the post ends at the leading edge of the fold and
+the replies begin at its trailing edge. Each pane scrolls independently. Reply composition and the
+floor picker stay in the comments pane. In Duo side-pocket
 mode, `TopicSideActions` groups a detached circular `GfGlassIconButton.regular` back orb, a unified
 `GfGlassSurface.regular` floor/like/bookmark/watch capsule and a detached `GfGlassIconButton.tinted`
 quick-reply orb and long-press `showGfContextMenu` actions. Guests can tap Join discussion to

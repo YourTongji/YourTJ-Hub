@@ -2270,6 +2270,13 @@ class _TopicPageState extends ConsumerState<TopicPage>
             ? constraints.maxWidth
             : math.min(720.0, constraints.maxWidth);
         final commentsWidth = math.min(420.0, width * .42);
+        final division = split
+            ? FoldableLayoutMetrics.of(context).verticalDivisionForWidth(
+                width,
+                minLeading: 340,
+                minTrailing: 320,
+              )
+            : null;
         return ColoredBox(
           color: GfTheme.colorsOf(context).canvasGrouped,
           child: Align(
@@ -2284,7 +2291,8 @@ class _TopicPageState extends ConsumerState<TopicPage>
                   builder: (context) => _buildPage(
                     context,
                     split,
-                    split ? width - commentsWidth : 0,
+                    split ? division?.right ?? width - commentsWidth : 0,
+                    bodyRight: division?.left,
                     sideActions: sideActions,
                   ),
                 ),
@@ -2541,6 +2549,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
     BuildContext context,
     bool split,
     double commentsLeft, {
+    required double? bodyRight,
     required bool sideActions,
   }) {
     final GfColors colors = GfTheme.colorsOf(context);
@@ -3228,7 +3237,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
                     left: 0,
                     top: 0,
                     bottom: media.viewInsets.bottom,
-                    width: commentsLeft - 1,
+                    width: bodyRight ?? commentsLeft - 1,
                     child: NotificationListener<ScrollNotification>(
                       onNotification: (notification) =>
                           _trackReadingPane(notification, replies: false),
@@ -3247,7 +3256,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
                       ),
                     ),
                   ),
-                if (split)
+                if (split && bodyRight == null)
                   Positioned(
                     left: commentsLeft - 1,
                     top: 0,

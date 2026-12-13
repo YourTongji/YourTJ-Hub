@@ -72,6 +72,14 @@ Map<String, dynamic> _topicWithReplyJson({required bool guest}) {
   return json;
 }
 
+class _FoldSnapshot extends NativeWindowSnapshotNotifier {
+  _FoldSnapshot(this.window);
+  final GfNativeWindowSnapshot window;
+
+  @override
+  GfNativeWindowSnapshot build() => window;
+}
+
 Future<void> _pumpTopic(
   WidgetTester tester, {
   required Size size,
@@ -80,6 +88,7 @@ Future<void> _pumpTopic(
   EdgeInsets padding = EdgeInsets.zero,
   EdgeInsets viewInsets = EdgeInsets.zero,
   GfGlassClarity clarity = GfGlassClarity.balanced,
+  GfNativeWindowSnapshot? nativeWindow,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -129,6 +138,10 @@ Future<void> _pumpTopic(
         offlineTopicCacheProvider.overrideWithValue(NoopOfflineCache()),
         writingStoreProvider.overrideWithValue(WritingStore()),
         glassClarityProvider.overrideWith(() => _FixedClarityNotifier(clarity)),
+        if (nativeWindow != null)
+          nativeWindowSnapshotProvider.overrideWith(
+            () => _FoldSnapshot(nativeWindow),
+          ),
         if (reserved != null)
           windowReservedRegionsProvider.overrideWith(
             (_) => Stream<WindowReservedRegions>.value(reserved),
@@ -152,6 +165,36 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
   });
+
+  testWidgets(
+    'expanded topic and replies respect both edges of the active fold',
+    (tester) async {
+      const native = GfNativeWindowSnapshot(
+        size: Size(951, 669),
+        safeArea: EdgeInsets.only(left: 84, bottom: 34),
+        userInterfaceIdiom: GfUserInterfaceIdiom.phone,
+        divisionRects: [Rect.fromLTRB(455.5, 0, 495.5, 669)],
+      );
+      await _pumpTopic(
+        tester,
+        size: native.size,
+        padding: native.safeArea,
+        nativeWindow: native,
+      );
+      final body = tester.getRect(find.byKey(const Key('topic-content-pane')));
+      final replies = tester.getRect(
+        find.byKey(const Key('topic-replies-pane')),
+      );
+      final composer = tester.getRect(
+        find.byKey(const Key('topic-composer-pane')),
+      );
+      expect(body.left, native.safeArea.left);
+      expect(body.right, native.divisionRects.single.left);
+      expect(replies.left, native.divisionRects.single.right);
+      expect(composer.left, replies.left);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('Duo topic reading viewport ends above floating actions', (
     tester,
