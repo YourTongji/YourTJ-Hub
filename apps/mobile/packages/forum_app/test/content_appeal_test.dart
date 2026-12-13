@@ -114,6 +114,9 @@ void main() {
   });
 
   for (final (size, safe, keyboard) in [
+    (const Size(402, 830), const FakeViewPadding(top: 62), 336.0),
+    (const Size(466, 634), const FakeViewPadding(right: 84), 336.0),
+    (const Size(874, 358), const FakeViewPadding(left: 62, right: 62), 224.0),
     (const Size(874, 402), const FakeViewPadding(left: 62, right: 62), 224.0),
     (const Size(678, 422), const FakeViewPadding(right: 84), 230.0),
   ]) {
@@ -138,6 +141,16 @@ void main() {
           of: find.byKey(const Key('appeal-form')),
           matching: find.byType(EditableText),
         );
+        if (size.height == 358) {
+          tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+          await tester.pumpAndSettle();
+          final l = AppLocalizations.of(tester.element(editor));
+          final label = tester.getRect(find.text(l.appealReasonLabel));
+          final hint = find.text(l.appealReasonPlaceholder);
+          if (hint.evaluate().isNotEmpty) {
+            expect(label.overlaps(tester.getRect(hint)), isFalse);
+          }
+        }
         await tester.enterText(editor, 'Context');
         final state = tester.state<EditableTextState>(editor);
         const caret = TextSelection.collapsed(offset: 3);

@@ -43,9 +43,6 @@ class ContentReviewSheet extends ConsumerStatefulWidget {
 
 class _ContentReviewSheetState extends ConsumerState<ContentReviewSheet> {
   final TextEditingController _reason = TextEditingController();
-  // Reparent the same editable when the keyboard moves the explanation
-  // into a separate column. Preserve the iOS input connection and selection.
-  final _fieldKey = GlobalKey();
   late bool _appealing = widget.startAppeal && _canAppeal;
   bool _busy = false;
   String? _error;
@@ -198,81 +195,24 @@ class _ContentReviewSheetState extends ConsumerState<ContentReviewSheet> {
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.85,
         ),
-        child: LayoutBuilder(
-          builder: (context, bounds) {
-            final beside =
-                _appealing && bounds.maxWidth >= 480 && bounds.maxHeight < 340;
-            final form = _appealing
-                ? _AppealForm(
-                    fieldKey: _fieldKey,
-                    compact: beside,
-                    controller: _reason,
-                    enabled: !_busy && !stale,
-                    busy: _busy,
-                    error: _error,
-                    onChanged: () => setState(() => _error = null),
-                    onCancel: () => setState(() {
-                      _appealing = false;
-                      _error = null;
-                    }),
-                    onSubmit: _submit,
-                  )
-                : const SizedBox(width: double.infinity);
-            if (beside) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 2,
-                    child: SingleChildScrollView(
-                      primary: false,
-                      padding: const EdgeInsets.fromLTRB(20, 10, 0, 12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          GfText(l10n.appealFormTitle, style: type.bodyStrong),
-                          const SizedBox(height: 4),
-                          GfText(l10n.appealOncePerVersion, style: type.small),
-                          const SizedBox(height: 4),
-                          GfText(
-                            l10n.appealFormIntro,
-                            style: type.small.copyWith(color: muted),
-                          ),
-                          const SizedBox(height: 16),
-                          summary,
-                        ],
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    flex: 3,
-                    child: SingleChildScrollView(
-                      primary: false,
-                      padding: const EdgeInsets.fromLTRB(16, 8, 20, 8),
-                      child: form,
-                    ),
-                  ),
-                ],
-              );
-            }
-            return SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  summary,
-                  AnimatedSize(
-                    duration: GfMotion.duration(context, GfMotion.layout),
-                    curve: GfMotion.enterCurve,
-                    alignment: Alignment.topCenter,
-                    child: form,
-                  ),
-                ],
+        child: _appealing
+            ? _AppealForm(
+                summary: summary,
+                controller: _reason,
+                enabled: !_busy && !stale,
+                busy: _busy,
+                error: _error,
+                onChanged: () => setState(() => _error = null),
+                onCancel: () => setState(() {
+                  _appealing = false;
+                  _error = null;
+                }),
+                onSubmit: _submit,
+              )
+            : SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                child: summary,
               ),
-            );
-          },
-        ),
       ),
     );
   }
@@ -403,8 +343,7 @@ class AppealStateCard extends StatelessWidget {
 
 class _AppealForm extends StatelessWidget {
   const _AppealForm({
-    required this.fieldKey,
-    required this.compact,
+    required this.summary,
     required this.controller,
     required this.enabled,
     required this.busy,
@@ -414,8 +353,7 @@ class _AppealForm extends StatelessWidget {
     required this.onSubmit,
   });
 
-  final GlobalKey fieldKey;
-  final bool compact;
+  final Widget summary;
   final TextEditingController controller;
   final bool enabled;
   final bool busy;
@@ -430,76 +368,139 @@ class _AppealForm extends StatelessWidget {
     final colors = GfTheme.colorsOf(context);
     final type = GfTheme.typographyOf(context);
     final length = controller.text.runes.length;
-    return Padding(
-      padding: EdgeInsets.only(top: compact ? 0 : 16),
-      child: Column(
-        key: const Key('appeal-form'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (!compact) ...[
-            GfText(l10n.appealFormTitle, style: type.bodyStrong),
-            const SizedBox(height: 4),
-            GfText(
-              l10n.appealFormIntro,
-              style: type.small.copyWith(color: colors.textSecondary),
-            ),
-            const SizedBox(height: 12),
-          ],
-          TextField(
-            key: fieldKey,
-            controller: controller,
-            enabled: enabled,
-            autofocus: true,
-            minLines: compact ? 2 : 3,
-            maxLines: compact ? 2 : 6,
-            textInputAction: TextInputAction.newline,
-            inputFormatters: const [
-              _RuneLengthLimitingFormatter(appealReasonMaxLength),
-            ],
-            onChanged: (_) => onChanged(),
-            decoration: InputDecoration(
-              labelText: l10n.appealReasonLabel,
-              hintText: l10n.appealReasonPlaceholder,
-              alignLabelWithHint: true,
-              helperText: compact ? null : l10n.appealOncePerVersion,
-              contentPadding: compact
-                  ? const EdgeInsets.symmetric(
-                      horizontal: GfSpace.lg,
-                      vertical: GfSpace.xs,
-                    )
-                  : null,
-              errorText: error,
-              errorMaxLines: 4,
-              counterText: '$length/$appealReasonMaxLength',
-            ),
+    final count = '$length/$appealReasonMaxLength';
+    final actions = Row(
+      children: [
+        Expanded(
+          child: GfButton(
+            label: l10n.commonCancel,
+            variant: GfButtonVariant.secondary,
+            onPressed: busy ? null : onCancel,
+            expanded: true,
           ),
-          SizedBox(height: compact ? 4 : 12),
-          Row(
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: GfButton(
+            key: const Key('appeal-submit'),
+            label: l10n.appealSubmit,
+            loading: busy,
+            expanded: true,
+            onPressed: !enabled || controller.text.trim().isEmpty
+                ? null
+                : onSubmit,
+          ),
+        ),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        // Keep a single field and input connection. When the keyboard leaves
+        // little room, scroll the review separately from the form.
+        final beside = bounds.maxWidth >= 480 && bounds.maxHeight < 340;
+        final compact = bounds.maxHeight < 520;
+        final tiny = bounds.maxHeight < 150;
+        final info = SingleChildScrollView(
+          primary: false,
+          padding: EdgeInsets.fromLTRB(20, 10, beside ? 0 : 20, 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: GfButton(
-                  label: l10n.commonCancel,
-                  variant: GfButtonVariant.secondary,
-                  onPressed: busy ? null : onCancel,
-                  expanded: true,
-                ),
+              if (!compact) ...[summary, const SizedBox(height: 16)],
+              GfText(l10n.appealFormTitle, style: type.bodyStrong),
+              const SizedBox(height: 4),
+              GfText(l10n.appealOncePerVersion, style: type.small),
+              const SizedBox(height: 4),
+              GfText(
+                l10n.appealFormIntro,
+                style: type.small.copyWith(color: colors.textSecondary),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: GfButton(
-                  key: const Key('appeal-submit'),
-                  label: l10n.appealSubmit,
-                  loading: busy,
-                  expanded: true,
-                  onPressed: !enabled || controller.text.trim().isEmpty
-                      ? null
-                      : onSubmit,
-                ),
-              ),
+              if (compact) ...[const SizedBox(height: 16), summary],
             ],
           ),
-        ],
-      ),
+        );
+        final input = SingleChildScrollView(
+          primary: false,
+          padding: EdgeInsets.fromLTRB(16, tiny ? 4 : 8, 20, tiny ? 4 : 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                label: tiny ? l10n.appealReasonLabel : null,
+                child: SizedBox(
+                  height: tiny ? 46 : null,
+                  child: TextField(
+                    controller: controller,
+                    enabled: enabled,
+                    autofocus: true,
+                    minLines: tiny ? null : (compact ? 2 : 3),
+                    maxLines: tiny ? null : (compact ? 2 : 6),
+                    expands: tiny,
+                    textInputAction: TextInputAction.newline,
+                    inputFormatters: const [
+                      _RuneLengthLimitingFormatter(appealReasonMaxLength),
+                    ],
+                    onChanged: (_) => onChanged(),
+                    decoration: InputDecoration(
+                      isDense: tiny,
+                      labelText: tiny ? null : l10n.appealReasonLabel,
+                      hintText: tiny
+                          ? l10n.appealReasonLabel
+                          : l10n.appealReasonPlaceholder,
+                      alignLabelWithHint: true,
+                      contentPadding: compact
+                          ? const EdgeInsets.symmetric(
+                              horizontal: GfSpace.lg,
+                              vertical: GfSpace.xs,
+                            )
+                          : null,
+                      errorText: tiny ? null : error,
+                      errorMaxLines: 4,
+                      counterText: tiny ? null : count,
+                      suffixText: tiny ? count : null,
+                    ),
+                  ),
+                ),
+              ),
+              if (tiny && error != null)
+                Semantics(
+                  liveRegion: true,
+                  child: GfText(
+                    error!,
+                    style: type.small.copyWith(color: colors.error),
+                  ),
+                ),
+              SizedBox(height: compact ? 4 : 12),
+              actions,
+            ],
+          ),
+        );
+        return Flex(
+          key: const Key('appeal-form'),
+          direction: beside ? Axis.horizontal : Axis.vertical,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              flex: beside && !tiny ? 2 : 1,
+              fit: beside ? FlexFit.tight : FlexFit.loose,
+              child: info,
+            ),
+            Flexible(
+              flex: beside ? (tiny ? 1 : 3) : 0,
+              fit: FlexFit.tight,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: beside ? bounds.maxHeight : bounds.maxHeight * .7,
+                ),
+                child: input,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
