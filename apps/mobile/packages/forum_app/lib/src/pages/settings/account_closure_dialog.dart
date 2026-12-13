@@ -32,7 +32,7 @@ class _AccountClosureDialogState extends State<AccountClosureDialog> {
       ),
       clipBehavior: Clip.antiAlias,
       insetAnimationDuration: Duration.zero,
-      insetPadding: GfAlertDialog.windowInsets(MediaQuery.of(context)),
+      insetPadding: GfAlertDialog.dialogInsets(context),
       child: LayoutBuilder(builder: _buildDialog),
     );
   }

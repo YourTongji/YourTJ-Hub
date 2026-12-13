@@ -32,11 +32,6 @@ Future<T?> showGfAlertDialog<T>(
     useRootNavigator: true,
     barrierColor: GfOverlayAnchorGeometry.barrierScrim(callerColors),
     builder: (BuildContext dialogContext) {
-      final MediaQueryData media = MediaQuery.of(dialogContext);
-      final FoldableLayoutMetrics metrics = FoldableLayoutMetrics.of(
-        dialogContext,
-      );
-
       // Apply MADR 0136 frosted clarity bias unless caller explicitly passed a
       // clarity override or ambient clarity is `off`.
       final GfGlassClarity ambientClarity = GfGlassSurface.resolveClarity(
@@ -49,33 +44,6 @@ Future<T?> showGfAlertDialog<T>(
               ? GfGlassClarity.off
               : GfGlassClarity.frosted);
 
-      // Dialog adds the keyboard insets itself. Pick the pane using the
-      // visible area, then pass only the clearance outside those insets.
-      final keyboard = media.viewInsets;
-      final margins = GfAlertDialog.windowInsets(media);
-      final Rect safeRect = GfOverlayAnchorGeometry.solveModalSafeRect(
-        viewportSize: media.size,
-        safeArea: media.viewPadding,
-        viewInsets: keyboard,
-        hingeRect: metrics.hingeRect,
-        placement: placement,
-        preferredOrigin: anchorOrigin,
-        margin: math.min(margins.left, margins.top),
-      );
-
-      final EdgeInsets insetPadding = EdgeInsets.fromLTRB(
-        math.max(margins.left, safeRect.left - keyboard.left),
-        math.max(margins.top, safeRect.top - keyboard.top),
-        math.max(
-          margins.right,
-          media.size.width - safeRect.right - keyboard.right,
-        ),
-        math.max(
-          margins.bottom,
-          media.size.height - safeRect.bottom - keyboard.bottom,
-        ),
-      );
-
       return Dialog(
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
@@ -83,11 +51,13 @@ Future<T?> showGfAlertDialog<T>(
         // Follow the IME's own frame-by-frame geometry. A second padding
         // animation can move the caret out of view after Flutter reveals it.
         insetAnimationDuration: Duration.zero,
-        insetPadding: insetPadding,
+        insetPadding: GfAlertDialog.dialogInsets(
+          dialogContext,
+          placement: placement,
+          anchorOrigin: anchorOrigin,
+        ),
         child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: math.min(560.0, safeRect.width),
-          ),
+          constraints: const BoxConstraints(maxWidth: 560),
           child: GfGlassGroup(
             isolated: true,
             clarity: effectiveClarity,
@@ -172,6 +142,51 @@ class GfAlertDialog extends StatelessWidget {
         ? GfSpace.sm
         : GfSpace.xxl,
   );
+
+  /// Shared by glass and solid dialog hosts. Dialog adds the keyboard
+  /// itself, so its insetPadding only supplies the remaining clearance.
+  static EdgeInsets dialogInsets(
+    BuildContext context, {
+    GfOverlayPlacement placement = GfOverlayPlacement.auto,
+    Offset? anchorOrigin,
+  }) {
+    final media = MediaQuery.of(context);
+    final metrics = FoldableLayoutMetrics.of(context);
+    final keyboard = media.viewInsets;
+    final margins = windowInsets(media);
+    // DialogRoute can already consume the side status strip. Choose the
+    // wider pane in window coordinates, paying that inset just once.
+    final native = metrics.nativeWindow;
+    final sideInsets = metrics.hasVerticalHinge && native?.size == media.size
+        ? native!.safeArea
+        : media.viewPadding;
+    final safe = media.viewPadding.copyWith(
+      left: math.max(media.viewPadding.left, sideInsets.left),
+      right: math.max(media.viewPadding.right, sideInsets.right),
+    );
+    final rect = GfOverlayAnchorGeometry.solveModalSafeRect(
+      viewportSize: media.size,
+      safeArea: safe,
+      viewInsets: keyboard,
+      hingeRect: metrics.hingeRect,
+      placement: placement,
+      preferredOrigin: anchorOrigin,
+      margin: math.min(margins.left, margins.top),
+    );
+    final used = safe - media.viewPadding;
+    return EdgeInsets.fromLTRB(
+      math.max(margins.left, rect.left - keyboard.left - used.left),
+      math.max(margins.top, rect.top - keyboard.top),
+      math.max(
+        margins.right,
+        media.size.width - rect.right - keyboard.right - used.right,
+      ),
+      math.max(
+        margins.bottom,
+        media.size.height - rect.bottom - keyboard.bottom,
+      ),
+    );
+  }
 
   /// Whether an alert with actions places them next to the form. Forms
   /// that need to reflow use the same constraints as the alert itself.

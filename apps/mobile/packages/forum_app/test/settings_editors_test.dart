@@ -87,6 +87,8 @@ void main() {
     testWidgets(
       'short account dialog keeps the full field visible closure=$closure',
       (tester) async {
+        const vertical = Rect.fromLTRB(455.5, 0, 495.5, 669);
+        const horizontal = Rect.fromLTRB(0, 455.5, 669, 495.5);
         tester.view
           ..devicePixelRatio = 1
           ..physicalSize = const Size(678, 422)
@@ -100,6 +102,25 @@ void main() {
             locale: const Locale('zh'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) {
+              final media = MediaQuery.of(context);
+              final folds = [
+                if (media.size == const Size(951, 669)) vertical,
+                if (media.size == const Size(669, 951)) horizontal,
+              ];
+              return FoldableLayoutScope(
+                metrics: FoldableLayoutMetrics.resolve(
+                  size: media.size,
+                  safeArea: media.viewPadding,
+                  nativeWindow: GfNativeWindowSnapshot(
+                    size: media.size,
+                    safeArea: media.viewPadding,
+                    divisionRects: folds,
+                  ),
+                ),
+                child: child!,
+              );
+            },
             home: Builder(
               builder: (context) {
                 host = context;
@@ -139,6 +160,11 @@ void main() {
           if (closure) (const Size(874, 402), pro, 224.0),
           (const Size(466, 634), cover, 265.0),
           (const Size(466, 634), cover, 304.0),
+          (const Size(951, 669), cover, 0.0),
+          (const Size(951, 669), cover, 227.0),
+          (const Size(951, 669), const FakeViewPadding(left: 84), 227.0),
+          (const Size(669, 951), const FakeViewPadding(top: 82), 0.0),
+          (const Size(669, 951), const FakeViewPadding(top: 82), 495.5),
         ]) {
           tester.view
             ..physicalSize = size
@@ -152,6 +178,23 @@ void main() {
               .first;
           final area = tester.getRect(scroll);
           final edit = tester.getRect(find.byType(EditableText));
+          final dialog = tester.getRect(find.byType(GfAlertDialog));
+          if (size.width == 951 || size.width == 669) {
+            final fold = size.width == 951 ? vertical : horizontal;
+            expect(
+              dialog.overlaps(fold),
+              isFalse,
+              reason: '$dialog crosses $fold',
+            );
+            expect(dialog.bottom, lessThanOrEqualTo(size.height - keyboard));
+            expect(
+              tester
+                  .widget<EditableText>(find.byType(EditableText))
+                  .focusNode
+                  .hasFocus,
+              isTrue,
+            );
+          }
           expect(edit.top, greaterThanOrEqualTo(area.top));
           expect(edit.bottom, lessThanOrEqualTo(area.bottom));
           if (closure) {

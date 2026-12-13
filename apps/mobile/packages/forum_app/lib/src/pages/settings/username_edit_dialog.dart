@@ -72,7 +72,7 @@ class _UsernameEditDialogState extends State<UsernameEditDialog> {
         ),
         clipBehavior: Clip.antiAlias,
         insetAnimationDuration: Duration.zero,
-        insetPadding: GfAlertDialog.windowInsets(MediaQuery.of(context)),
+        insetPadding: GfAlertDialog.dialogInsets(context),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: GfAlertDialog(
