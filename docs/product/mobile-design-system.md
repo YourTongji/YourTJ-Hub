@@ -255,8 +255,9 @@ overlays across every platform use the unified Liquid Glass overlay family (`GfB
 `GfOverlayAnchorGeometry` 4-quadrant and hinge-safe positioning (keeping menus and modals clear of
 active `.division` / `FoldingFeature` creases, top-right radial HUDs and `466×678` cover keyboards).
 Alerts account for overlapping keyboard and system insets once. The dialog follows the keyboard
-without a second padding animation. It reduces vertical margins while the keyboard is visible
-and lets oversized groups of actions scroll separately. When the dialog has less than 360 logical
+without a second padding animation. It keeps at least 16 logical pixels at the sides, reduces
+vertical margins while the keyboard is visible and lets oversized groups of actions scroll
+separately. When the dialog has less than 360 logical
 pixels of height, it also reduces field spacing and shows two lines of report text at a time.
 Narrow dialogs keep actions below the fields. This leaves room for the privacy notice, text
 field and character count on the portrait Duo cover with the development notice visible.

@@ -52,7 +52,7 @@ Future<T?> showGfAlertDialog<T>(
       // Dialog adds the keyboard insets itself. Pick the pane using the
       // visible area, then pass only the clearance outside those insets.
       final keyboard = media.viewInsets;
-      final margin = GfAlertDialog.windowInsets(media).top;
+      final margins = GfAlertDialog.windowInsets(media);
       final Rect safeRect = GfOverlayAnchorGeometry.solveModalSafeRect(
         viewportSize: media.size,
         safeArea: media.viewPadding,
@@ -60,17 +60,20 @@ Future<T?> showGfAlertDialog<T>(
         hingeRect: metrics.hingeRect,
         placement: placement,
         preferredOrigin: anchorOrigin,
-        margin: margin,
+        margin: math.min(margins.left, margins.top),
       );
 
       final EdgeInsets insetPadding = EdgeInsets.fromLTRB(
-        math.max(GfSpace.xxl, safeRect.left - keyboard.left),
-        math.max(margin, safeRect.top - keyboard.top),
+        math.max(margins.left, safeRect.left - keyboard.left),
+        math.max(margins.top, safeRect.top - keyboard.top),
         math.max(
-          GfSpace.xxl,
+          margins.right,
           media.size.width - safeRect.right - keyboard.right,
         ),
-        math.max(margin, media.size.height - safeRect.bottom - keyboard.bottom),
+        math.max(
+          margins.bottom,
+          media.size.height - safeRect.bottom - keyboard.bottom,
+        ),
       );
 
       return Dialog(
@@ -164,7 +167,7 @@ class GfAlertDialog extends StatelessWidget {
   /// A host can reserve space above the navigator (e.g. the dev notice).
   /// Window height alone overestimates the space left above a keyboard.
   static EdgeInsets windowInsets(MediaQueryData media) => EdgeInsets.symmetric(
-    horizontal: GfSpace.xxl,
+    horizontal: GfSpace.lg,
     vertical: media.viewInsets.vertical > 0 || media.size.height < 320
         ? GfSpace.sm
         : GfSpace.xxl,

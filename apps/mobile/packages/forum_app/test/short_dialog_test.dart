@@ -96,6 +96,9 @@ void main() {
         const pro = FakeViewPadding(left: 62, right: 62, bottom: 20);
         for (final (size, safe, inset) in const [
           (Size(466, 678), duo, 304.0),
+          // A few points less content width also covers the extra line
+          // produced by the iOS system font on the Duo cover.
+          (Size(375, 678), FakeViewPadding(bottom: 34), 304.0),
           (Size(678, 422), duo, 230.0),
           (Size(874, 402), pro, 224.0),
           (Size(402, 874), FakeViewPadding(top: 62, bottom: 34), 328.0),
