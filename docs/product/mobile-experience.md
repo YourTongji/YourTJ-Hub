@@ -2199,8 +2199,9 @@ landscape keyboard leaves too little space, the title and character count give w
 dismissal button. The sheet keeps the posting identity beside the actions if only one control
 row fits. Hiding the keyboard restores the controls without changing the draft, selection or
 identity. The formatting tools appear when there is space for both the toolbar and a line of text.
-The course reader keeps its height behind the sheet. In shallow landscape windows the review
-report sheet places the reason beside the note and actions, with the character count visible.
+The course reader keeps its height behind the sheet. Below 360 points of available height,
+the report sheet keeps two lines for the note, its character count and the action row. The
+reason sits beside the note at widths of 500 points or more, or above it in a narrow pane.
 Applying a template inserts into the existing controller in place — focus, selection and
 undo history survive, the caret lands after a leading heading or label (typed text does not inherit the label's bold), and a non-empty body still asks before
 being replaced. Templates convert line by line so the Quick template's bare `-` placeholders become

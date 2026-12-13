@@ -152,11 +152,13 @@ class _CourseReviewReportSheetState
         ),
         child: LayoutBuilder(
           builder: (context, bounds) {
-            // Share vertical space in a short landscape sheet, keeping the
-            // same field mounted as the keyboard opens and closes.
-            final beside = bounds.maxWidth >= 500 && bounds.maxHeight < 320;
+            // The stacked form needs ~354 points including the action row
+            // and bottom padding. A tabletop keyboard can leave only 330
+            // points even in portrait. Retain the same field across layouts.
+            final compact = bounds.maxHeight < 360;
+            final beside = compact && bounds.maxWidth >= 500;
             return SingleChildScrollView(
-              padding: beside
+              padding: compact
                   ? const EdgeInsets.symmetric(vertical: 6)
                   : const EdgeInsets.fromLTRB(0, 12, 0, 20),
               child: Flex(
@@ -202,9 +204,9 @@ class _CourseReviewReportSheetState
                               _RuneLengthLimitingFormatter(300),
                             ],
                             onChanged: (_) => setState(() {}),
-                            maxLines: beside ? 2 : 3,
+                            maxLines: compact ? 2 : 3,
                             decoration: InputDecoration(
-                              contentPadding: beside
+                              contentPadding: compact
                                   ? const EdgeInsets.symmetric(
                                       horizontal: GfSpace.lg,
                                       vertical: GfSpace.xs,
@@ -225,7 +227,7 @@ class _CourseReviewReportSheetState
                                   ),
                             ),
                           ],
-                          SizedBox(height: beside ? 4 : 16),
+                          SizedBox(height: compact ? 4 : 16),
                           actions,
                         ],
                       ),

@@ -1331,6 +1331,7 @@ void main() {
       int? focusOfferingId,
       int? focusReviewId,
       ThemeData? theme,
+      Rect? division,
       Size size = const Size(800, 3000),
     }) async {
       // 加高画布让整页一次构建，避免 ListView 懒加载影响断言。
@@ -1343,16 +1344,31 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
       });
       final ProviderContainer container = _container(courseRepo: course);
-      await tester.pumpWidget(
-        _app(
-          container,
-          CourseDetailPage(
-            courseId: 42,
-            focusOfferingId: focusOfferingId,
-            focusReviewId: focusReviewId,
-          ),
-          theme: theme,
+      final safeArea = EdgeInsets.fromViewPadding(tester.view.viewPadding, 1);
+      final app = _app(
+        container,
+        CourseDetailPage(
+          courseId: 42,
+          focusOfferingId: focusOfferingId,
+          focusReviewId: focusReviewId,
         ),
+        theme: theme,
+      );
+      await tester.pumpWidget(
+        division == null
+            ? app
+            : FoldableLayoutScope(
+                metrics: FoldableLayoutMetrics.resolve(
+                  size: size,
+                  safeArea: safeArea,
+                  nativeWindow: GfNativeWindowSnapshot(
+                    size: size,
+                    safeArea: safeArea,
+                    divisionRects: [division],
+                  ),
+                ),
+                child: app,
+              ),
       );
       await tester.pumpAndSettle();
     }
@@ -2207,15 +2223,23 @@ void main() {
       },
     );
 
-    for (final pro in [false, true]) {
+    for (final (posture, size, inset, padding) in const [
+      ('cover', Size(678, 422), 230.0, FakeViewPadding(right: 84)),
+      ('pro', Size(874, 402), 224.0, FakeViewPadding(left: 62, right: 62)),
+      ('book', Size(951, 625), 264.0, FakeViewPadding(right: 84)),
+      // The preview notice and top safe area consume 126 points. The
+      // tabletop keyboard extends to the top of the fold at y=455.5.
+      ('tabletop', Size(669, 825), 495.5, FakeViewPadding()),
+    ]) {
       testWidgets(
-        'landscape report retains reason, note and visible actions pro=$pro',
+        '$posture report retains reason, note, focus and visible actions',
         (tester) async {
-          final size = pro ? const Size(874, 402) : const Size(678, 422);
-          final inset = pro ? 224.0 : 230.0;
-          tester.view.padding = pro
-              ? const FakeViewPadding(left: 62, right: 62)
-              : const FakeViewPadding(right: 84);
+          tester.view.padding = padding;
+          tester.view.viewPadding = padding;
+          addTearDown(tester.view.resetViewPadding);
+          final division = posture == 'book'
+              ? const Rect.fromLTRB(455.5, 0, 495.5, 625)
+              : null;
           addTearDown(tester.view.resetPadding);
           addTearDown(tester.view.resetViewInsets);
           final repo = FakeCourseRepository(_client());
@@ -2223,6 +2247,7 @@ void main() {
             tester,
             repo,
             size: size,
+            division: division,
             theme: gfThemeData(Brightness.light),
           );
           final page = tester.element(find.byType(CourseDetailPage));
@@ -2253,6 +2278,7 @@ void main() {
                 )
                 .first,
           );
+          if (division != null) expect(viewport.overlaps(division), isFalse);
           final rect = tester.getRect(field);
           expect(rect.top, greaterThanOrEqualTo(viewport.top - .1));
           expect(rect.bottom, lessThanOrEqualTo(viewport.bottom + .1));
