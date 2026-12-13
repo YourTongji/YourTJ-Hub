@@ -131,7 +131,9 @@ full-bleed split canvases on `DuoInnerLandscape` / `LargeTablet`); the scheduler
 management and image viewer use the full viewport. Login keeps one scrollable form mounted while
 the keyboard animates or the window folds. On wide windows the brand pane reduces to its wordmark
 when the keyboard needs space. Compact windows and text scales above 1.5 use one column. Resizing
-preserves focus, selection and entered text. Changing between login, registration and password
+preserves focus, selection and entered text, even when rotation shortens the keyboard.
+The last field stays with the submit button when both fit above the keyboard.
+Changing between login, registration and password
 reset returns to the new form's heading. Passkey settings use inclusive
 Side Touch ID, Face ID and passcode guidance. Compact pushed routes keep the iOS edge-swipe transition.
 

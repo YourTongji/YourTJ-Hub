@@ -338,6 +338,100 @@ void main() {
     );
   }
 
+  for (final language in ['de', 'zh']) {
+    testWidgets(
+      'rotating with a smaller keyboard keeps the large password field visible ($language)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await pump(
+          tester,
+          register: false,
+          locale: Locale(language),
+          width: 402,
+          textScale: 1.8,
+        );
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(LoginPage)),
+        );
+        final submit = find.byWidgetPredicate(
+          (widget) => widget is GfButton && widget.label == l10n.authLoginTitle,
+        );
+        // Portrait has a top inset and a dev strip. Both move out of the
+        // form's way on rotation but the keyboard also gets shorter.
+        await tester.binding.setSurfaceSize(const Size(402, 768));
+        await tester.pumpAndSettle();
+        final fields = find.byType(EditableText);
+        final password = fields.at(1);
+        await tester.ensureVisible(fields.first);
+        await tester.pumpAndSettle();
+        await tester.tap(fields.first);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 328);
+        await tester.pumpAndSettle();
+        await tester.testTextInput.receiveAction(TextInputAction.next);
+        await tester.pumpAndSettle();
+        final input = tester.state<EditableTextState>(password);
+        expect(input.widget.focusNode.hasFocus, isTrue);
+        final field = find.ancestor(
+          of: password,
+          matching: find.byType(GfInput),
+        );
+        final controller = input.widget.controller;
+        const value = TextEditingValue(
+          text: 'test-password',
+          selection: TextSelection.collapsed(offset: 5),
+        );
+        controller.value = value;
+        await tester.pumpAndSettle();
+        expect(tester.getBottomLeft(submit).dy, lessThanOrEqualTo(440));
+        for (final wide in [true, false]) {
+          await tester.binding.setSurfaceSize(
+            wide ? const Size(874, 402) : const Size(402, 768),
+          );
+          final padding = wide
+              ? const FakeViewPadding(left: 62, right: 62)
+              : const FakeViewPadding();
+          tester.view
+            ..padding = padding
+            ..viewPadding = padding
+            ..viewInsets = FakeViewPadding(bottom: wide ? 224 : 328);
+          await tester.pumpAndSettle();
+          expect(tester.state<EditableTextState>(password), same(input));
+          expect(input.widget.focusNode.hasFocus, isTrue);
+          expect(
+            tester.getBottomLeft(field).dy,
+            lessThanOrEqualTo(wide ? 178 : 440),
+            reason: 'password over keyboard, wide=$wide',
+          );
+          expect(tester.getTopLeft(field).dy, greaterThanOrEqualTo(0));
+          expect(password.hitTestable(), findsOneWidget);
+          expect(input.widget.controller.value, value);
+          if (wide) {
+            expect(
+              tester.getBottomLeft(submit).dy,
+              lessThanOrEqualTo(178),
+              reason:
+                  'Keep the action and field visible: ${tester.getRect(field)}, ${tester.getRect(submit)}',
+            );
+          }
+          expect(tester.takeException(), isNull);
+        }
+        expect(tester.getBottomLeft(submit).dy, lessThanOrEqualTo(440));
+        // Deliberately scroll to earlier fields. A focus keeper must not
+        // fight a drag when the keyboard geometry is unchanged.
+        final scroll = Scrollable.of(
+          tester.element(password),
+          axis: Axis.vertical,
+        ).position;
+        final offset = scroll.pixels;
+        await tester.dragFrom(tester.getCenter(field), const Offset(0, 180));
+        await tester.pumpAndSettle();
+        expect(scroll.pixels, lessThan(offset));
+        expect(input.widget.focusNode.hasFocus, isTrue);
+      },
+    );
+  }
+
   testWidgets('landscape strong-password sheet keeps confirmation in view', (
     tester,
   ) async {

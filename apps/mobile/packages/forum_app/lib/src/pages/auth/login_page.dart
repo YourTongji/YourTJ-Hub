@@ -93,6 +93,8 @@ class LoginPage extends ConsumerStatefulWidget {
 class _LoginPageState extends ConsumerState<LoginPage>
     with WidgetsBindingObserver {
   final _formScroll = ScrollController();
+  final _submitKey = GlobalKey();
+  bool _revealPending = false;
   final TextEditingController _username = TextEditingController();
   final TextEditingController _password = TextEditingController();
   final Object _authInputGroup = Object();
@@ -216,6 +218,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
       schedule: _scheduleCaptchaForward,
     );
     WidgetsBinding.instance.addObserver(this);
+    FocusManager.instance.addListener(_scheduleFieldReveal);
     _usernameFocusNode.addListener(_onUsernameFocusChanged);
     _passwordFocusNode.addListener(_onPasswordFocusChanged);
     _captchaFocusNode.addListener(_onCaptchaFocusChanged);
@@ -297,6 +300,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    FocusManager.instance.removeListener(_scheduleFieldReveal);
     _androidOidcCoordinator?.dispose();
     _androidOidcCoordinator = null;
     _captchaHandoff.dispose();
@@ -323,6 +327,54 @@ class _LoginPageState extends ConsumerState<LoginPage>
   @override
   void didChangeMetrics() {
     _authIme.metricsChanged();
+    _scheduleFieldReveal();
+  }
+
+  // EditableText follows a growing keyboard. Rotation can instead reduce
+  // both the keyboard inset and the available height. Check the actual
+  // viewport after layout, without moving focus or scrolling on user drags.
+  void _scheduleFieldReveal() {
+    if (_revealPending) return;
+    _revealPending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _revealPending = false;
+      if (!mounted || !_formScroll.hasClients || !_isImeVisible()) return;
+      final focus = FocusManager.instance.primaryFocus?.context;
+      if (focus == null ||
+          !focus.mounted ||
+          Scrollable.maybeOf(focus, axis: Axis.vertical)?.position !=
+              _formScroll.position) {
+        return;
+      }
+      focus.visitAncestorElements((element) {
+        final input = element.widget;
+        if (input is! GfInput) return true;
+        final field = element.renderObject;
+        if (field is RenderBox && field.attached && field.hasSize) {
+          _revealField(
+            field,
+            includeSubmit: input.scrollPadding == _lastFieldPadding,
+          );
+        }
+        return false;
+      });
+    });
+  }
+
+  void _revealField(RenderBox field, {required bool includeSubmit}) {
+    final available = _formScroll.position.viewportDimension;
+    if (field.size.height > available) return;
+    var height = field.size.height;
+    final submit = _submitKey.currentContext?.findRenderObject();
+    if (includeSubmit && submit is RenderBox && submit.hasSize) {
+      final bottom = submit.localToGlobal(submit.size.bottomLeft(Offset.zero));
+      final combined = bottom.dy - field.localToGlobal(Offset.zero).dy;
+      if (combined > height && combined <= available) height = combined;
+    }
+    final margin = ((available - height) / 2).clamp(0.0, GfSpace.sm);
+    field.showOnScreen(
+      rect: Rect.fromLTWH(0, -margin, field.size.width, height + margin * 2),
+    );
   }
 
   bool _isImeVisible() => View.of(context).viewInsets.bottom > 0;
@@ -505,8 +557,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
     );
   }
 
-  // Reveal the submit action together with the last field, keeping Flutter's
-  // normal caret scrolling and focus handling through keyboard animation.
+  // Mark fields followed by a submit action with enough initial padding
+  // for normal caret scrolling. After layout the measured button height
+  // takes precedence over this estimate, including wrapped labels.
   static const _lastFieldPadding = EdgeInsets.fromLTRB(
     GfSpace.xl,
     GfSpace.xl,
@@ -1150,11 +1203,11 @@ class _LoginPageState extends ConsumerState<LoginPage>
               final allowSplit = metrics.textScale <= 1.5;
               final isWidePosture = metrics.supportsSplitView && allowSplit;
 
-              // The iOS strong-password sheet can leave only one field's
-              // height in landscape. Spend the spare width on navigation.
+              // Leave the full height for the focused field and submit
+              // action under a tall keyboard or with accessibility text.
               final beside =
                   keyboardInset > 0 &&
-                  rootConstraints.maxHeight < 160 &&
+                  rootConstraints.maxHeight < (allowSplit ? 160 : 220) &&
                   rootConstraints.maxWidth >= 480;
               final back = GfGlassIconButton.regular(
                 symbol: 'chevron-left',
@@ -1808,6 +1861,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
             ],
             const SizedBox(height: 12),
             GfButton(
+              key: _submitKey,
               label: _submitLabel(l10n),
               variant: GfButtonVariant.primary,
               size: GfButtonSize.extraLarge,
