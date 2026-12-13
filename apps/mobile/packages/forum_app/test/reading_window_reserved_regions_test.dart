@@ -534,6 +534,50 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('campus title stays clear of the vertical division', (
+    tester,
+  ) async {
+    const size = Size(951, 669);
+    const fold = Rect.fromLTRB(455.5, 0, 495.5, 669);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+    tester.view.viewPadding = tester.view.padding;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          accountLayoutProvider.overrideWith(
+            (_) async => LayoutPayload.fromJson(minimalLayoutJson()),
+          ),
+        ],
+        child: MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: FoldableLayoutScope(
+            metrics: FoldableLayoutMetrics.resolve(
+              size: size,
+              nativeWindow: const GfNativeWindowSnapshot(
+                size: size,
+                safeArea: EdgeInsets.only(right: 84, bottom: 34),
+                divisionRects: [fold],
+              ),
+            ),
+            child: RootSurface(
+              title: 'Campus and schedule',
+              body: (top, bottom) => const SizedBox.expand(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final title = tester.getRect(find.text('Campus and schedule'));
+    expect(title.right, lessThanOrEqualTo(fold.left));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'edge content fills the view while header and compose stay safe',
     (tester) async {

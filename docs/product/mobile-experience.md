@@ -151,9 +151,16 @@ reply window keeps its target floor and pagination cursors. If the first-post re
 reply window stays available and the header shows a localized load error instead of presenting the
 topic excerpt as the full post.
 
-`Current`: on `DuoInnerLandscape` and `LargeTablet`, workspaces use `GfAdaptiveSplitView` asymmetric
-master-detail splits (`base100` vs `canvasGrouped` separation + `gfPhysicalHairline`, automatically
-nudged clear of active vertical hinges):
+`Current`: on `DuoInnerLandscape` and `LargeTablet`, workspaces use `GfAdaptiveSplitView` with
+asymmetric master-detail splits and a one-physical-pixel divider. When the system reports an
+active vertical division with enough room for both panes and the rail, the two panes end and
+begin at the edges of that band. A pushed page accounts for the safe area it has already consumed.
+Window-wide headings center over the leading pane, while each pane keeps its own toolbar. The
+split returns to its usual proportions when the division clears, retaining the active editor.
+Flutter fold features continue to move a colliding divider clear of the hinge.
+See [Apple’s Duo layout guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo).
+
+The split presets apply when the display is flat.
 - Home and Category (`GfSplitPreset.forum`, `35.5% / 55.0% / 9.5%`) pair the single active feed (with
   collapsible `GfFloatingStatusPill` pinned strip and selected-row highlight) beside an embedded live
   `TopicPage` reader (with an expand-to-full-screen control and zero duplicate Hot feed fetch). On

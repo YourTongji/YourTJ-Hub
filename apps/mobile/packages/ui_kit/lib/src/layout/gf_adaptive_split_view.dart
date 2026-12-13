@@ -171,6 +171,11 @@ class GfSplitGeometry {
     double hingeGapWidth = 0.0;
     bool alignedToHinge = false;
 
+    final division = metrics.verticalDivisionForWidth(
+      totalWidth,
+      minLeading: leadingRailPadding + preset.minMasterWidth,
+      minTrailing: trailingRailPadding + preset.minDetailWidth,
+    );
     final Rect? hinge = metrics.hingeRect;
     final bool hasVerticalHinge =
         hinge != null &&
@@ -178,7 +183,13 @@ class GfSplitGeometry {
         hinge.left > 0 &&
         hinge.right < totalWidth;
 
-    if (hasVerticalHinge) {
+    if (division != null) {
+      // An active reserved band can cut through a pane even when the usual
+      // asymmetric seam clears it. Keep both panes out of the whole band.
+      masterWidth = division.left;
+      hingeGapWidth = division.width;
+      alignedToHinge = true;
+    } else if (hasVerticalHinge) {
       final double safeClearance = math.max(0.0, hingeClearance);
       final double dangerLeft = (hinge.left - safeClearance).clamp(
         0.0,

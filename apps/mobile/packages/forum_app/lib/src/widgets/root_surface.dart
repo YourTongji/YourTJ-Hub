@@ -102,6 +102,11 @@ class RootSurface extends ConsumerWidget {
     final edgeNavigation = ReadingWindowScope.edgeNavigationOf(context);
     final l10n = AppLocalizations.of(context);
     final hudClearance = GfAppBar.headerTrailingInset(context);
+    final foldedWidth = GfAppBar.foldedTitleWidth(
+      context,
+      // Outer padding, avatar button and NavigationToolbar spacing.
+      leadingInset: 8 + kMinInteractiveDimension + 4,
+    );
     final navMetrics = navigationMetricsOf(context);
     // Insets stay fixed while chrome slides, so content never jumps.
     final top = 56 + toolbarHeight;
@@ -199,6 +204,7 @@ class RootSurface extends ConsumerWidget {
                                 ),
                                 child: NavigationToolbar(
                                   middleSpacing: 4,
+                                  centerMiddle: foldedWidth == null,
                                   leading: _TopSlot(
                                     child: IconButton(
                                       tooltip: l10n.navProfile,
@@ -208,18 +214,26 @@ class RootSurface extends ConsumerWidget {
                                       icon: const AccountAvatar(),
                                     ),
                                   ),
-                                  middle:
-                                      titleWidget ??
-                                      (showLogo || title.isEmpty
-                                          ? const GfLogo(size: 32)
-                                          : GfText(
-                                              title,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: GfTheme.typographyOf(
-                                                context,
-                                              ).title2,
-                                            )),
+                                  middle: SizedBox(
+                                    width: foldedWidth,
+                                    child: Center(
+                                      widthFactor: 1,
+                                      heightFactor: 1,
+                                      child:
+                                          titleWidget ??
+                                          (showLogo || title.isEmpty
+                                              ? const GfLogo(size: 32)
+                                              : GfText(
+                                                  title,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: GfTheme.typographyOf(
+                                                    context,
+                                                  ).title2,
+                                                )),
+                                    ),
+                                  ),
                                   trailing: _TopSlot(
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
