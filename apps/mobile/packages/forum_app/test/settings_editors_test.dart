@@ -130,17 +130,21 @@ void main() {
         expect(field.hitTestable(), findsOneWidget);
         await tester.tap(field);
         await tester.pumpAndSettle();
-        // Both orientations reserve the 44-point dev notice above the
-        // navigator. Exercise the taller keyboard with suggestions as well.
-        for (final (size, inset) in [
-          (const Size(678, 422), closure ? 230.0 : 193.0),
-          (const Size(466, 634), 265.0),
-          (const Size(466, 634), 304.0),
+        // Simulate the Duo cover with its dev notice, and the shorter
+        // landscape password keyboard viewport on iPhone 18 Pro.
+        const cover = FakeViewPadding(right: 84);
+        const pro = FakeViewPadding(left: 62, right: 62);
+        for (final (size, insets, keyboard) in [
+          (const Size(678, 422), cover, closure ? 230.0 : 193.0),
+          if (closure) (const Size(874, 402), pro, 224.0),
+          (const Size(466, 634), cover, 265.0),
+          (const Size(466, 634), cover, 304.0),
         ]) {
           tester.view
             ..physicalSize = size
-            ..padding = const FakeViewPadding(right: 84)
-            ..viewInsets = FakeViewPadding(bottom: inset);
+            ..viewPadding = insets
+            ..padding = insets
+            ..viewInsets = FakeViewPadding(bottom: keyboard);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           final scroll = find
