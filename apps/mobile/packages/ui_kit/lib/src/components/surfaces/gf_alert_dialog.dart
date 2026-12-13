@@ -52,9 +52,7 @@ Future<T?> showGfAlertDialog<T>(
       // Dialog adds the keyboard insets itself. Pick the pane using the
       // visible area, then pass only the clearance outside those insets.
       final keyboard = media.viewInsets;
-      final margin = media.size.height - keyboard.vertical < 320
-          ? GfSpace.sm
-          : GfSpace.xxl;
+      final margin = GfAlertDialog.windowInsets(media).top;
       final Rect safeRect = GfOverlayAnchorGeometry.solveModalSafeRect(
         viewportSize: media.size,
         safeArea: media.viewPadding,
@@ -128,6 +126,14 @@ class GfAlertDialog extends StatelessWidget {
   final Widget? content;
   final List<Widget> actions;
 
+  /// Additional clearance for hosts that own their own Material [Dialog].
+  static EdgeInsets windowInsets(MediaQueryData media) => EdgeInsets.symmetric(
+    horizontal: GfSpace.xxl,
+    vertical: media.size.height - media.viewInsets.vertical < 320
+        ? GfSpace.sm
+        : GfSpace.xxl,
+  );
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: _buildDialog);
 
@@ -135,12 +141,24 @@ class GfAlertDialog extends StatelessWidget {
     final colors = GfTheme.colorsOf(context);
     final typography = GfTheme.typographyOf(context);
     final compact = constraints.maxHeight < 240;
-    final padding = EdgeInsets.fromLTRB(
-      GfSpace.xxl,
-      compact ? GfSpace.md : GfSpace.xxl,
-      GfSpace.xxl,
-      compact ? GfSpace.md : GfSpace.xl,
-    );
+    // In a very short landscape window a button row below the editor
+    // would leave less than one field. Keep both scroll positions and the
+    // active text input connection as the two areas move side by side.
+    final beside =
+        actions.isNotEmpty &&
+        constraints.maxHeight < 168 &&
+        constraints.maxWidth >= 464;
+    final padding = compact
+        ? EdgeInsets.symmetric(
+            horizontal: GfSpace.xxl,
+            vertical: beside ? GfSpace.sm : GfSpace.md,
+          )
+        : const EdgeInsets.fromLTRB(
+            GfSpace.xxl,
+            GfSpace.xxl,
+            GfSpace.xxl,
+            GfSpace.xl,
+          );
     final gap = compact ? GfSpace.sm : GfSpace.xxl;
     final available = math.max(
       0.0,
@@ -153,7 +171,8 @@ class GfAlertDialog extends StatelessWidget {
         : math.min(64.0, available / 2);
     return Padding(
       padding: padding,
-      child: Column(
+      child: Flex(
+        direction: beside ? Axis.horizontal : Axis.vertical,
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -187,10 +206,15 @@ class GfAlertDialog extends StatelessWidget {
             ),
           ),
           if (actions.isNotEmpty) ...[
-            SizedBox(height: gap),
+            SizedBox.square(dimension: gap),
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: available - reserve),
-              child: SingleChildScrollView(primary: false, child: _actions()),
+              constraints: beside
+                  ? BoxConstraints.tightFor(width: constraints.maxWidth * .26)
+                  : BoxConstraints(maxHeight: available - reserve),
+              child: SingleChildScrollView(
+                primary: false,
+                child: _actions(stack: beside),
+              ),
             ),
           ],
         ],
@@ -198,10 +222,10 @@ class GfAlertDialog extends StatelessWidget {
     );
   }
 
-  Widget _actions() {
-    // One or two actions share the width; more stack vertically with
-    // the confirming action first.
-    if (actions.length <= 2) {
+  Widget _actions({required bool stack}) {
+    // One or two actions share the width in a bottom row. A side column
+    // or a longer action list puts the confirming action first.
+    if (!stack && actions.length <= 2) {
       return Row(
         children: [
           for (int i = 0; i < actions.length; i++) ...[

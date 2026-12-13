@@ -32,10 +32,8 @@ class _AccountClosureDialogState extends State<AccountClosureDialog> {
             : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: GfSpace.xxl,
-        vertical: GfSpace.xxl,
-      ),
+      insetAnimationDuration: Duration.zero,
+      insetPadding: GfAlertDialog.windowInsets(MediaQuery.of(context)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
         child: GfAlertDialog(

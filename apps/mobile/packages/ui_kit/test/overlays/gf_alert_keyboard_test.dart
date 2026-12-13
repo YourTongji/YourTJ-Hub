@@ -81,6 +81,92 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a shallow phone dialog fits the whole field beside both actions',
+    (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(874, 358)
+        ..viewPadding = const FakeViewPadding(left: 62, right: 62, bottom: 20)
+        ..padding = const FakeViewPadding(left: 62, right: 62, bottom: 20);
+      addTearDown(tester.view.reset);
+      late BuildContext host;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          home: Builder(
+            builder: (context) {
+              host = context;
+              return const Scaffold();
+            },
+          ),
+        ),
+      );
+      final result = showGfAlertDialog<bool>(
+        host,
+        builder: (context) => GfAlertDialog(
+          title: const Text('Email'),
+          content: const TextField(
+            decoration: InputDecoration(labelText: 'New email'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      final field = find.byType(TextField);
+      await tester.enterText(field, 'example');
+      final input = tester.state<EditableTextState>(find.byType(EditableText));
+      for (final inset in [158.0, 224.0, 0.0]) {
+        tester.view
+          ..padding = FakeViewPadding(
+            left: 62,
+            right: 62,
+            bottom: inset == 0 ? 20 : 0,
+          )
+          ..viewInsets = FakeViewPadding(bottom: inset);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.state<EditableTextState>(find.byType(EditableText)),
+          same(input),
+        );
+        expect(input.widget.focusNode.hasFocus, isTrue);
+        final viewport = tester.getRect(
+          find.ancestor(
+            of: field,
+            matching: find.byType(SingleChildScrollView),
+          ),
+        );
+        expect(
+          tester.getTopLeft(field).dy,
+          greaterThanOrEqualTo(viewport.top - .1),
+        );
+        expect(
+          tester.getBottomRight(field).dy,
+          lessThanOrEqualTo(viewport.bottom + .1),
+        );
+        expect(find.text('Cancel').hitTestable(), findsOneWidget);
+        expect(find.text('Save').hitTestable(), findsOneWidget);
+        expect(
+          tester.getBottomRight(find.byType(FilledButton)).dy,
+          lessThanOrEqualTo(358 - inset),
+        );
+      }
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(await result, isFalse);
+    },
+  );
+
   testWidgets('short stacked alerts let every action scroll into reach', (
     tester,
   ) async {
