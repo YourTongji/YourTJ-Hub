@@ -180,6 +180,24 @@ abstract class AppLocalizations {
   /// **'Home'**
   String get navHome;
 
+  /// No description provided for @navHomeCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get navHomeCompact;
+
+  /// No description provided for @navNotificationsCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get navNotificationsCompact;
+
+  /// No description provided for @navMessagesCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats'**
+  String get navMessagesCompact;
+
   /// No description provided for @navSearch.
   ///
   /// In en, this message translates to:

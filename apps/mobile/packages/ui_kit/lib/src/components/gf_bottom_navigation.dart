@@ -18,6 +18,7 @@ class GfBottomNavigationItem {
     required this.label,
     required this.symbol,
     required this.selectedSymbol,
+    this.compactLabel,
     this.badge = false,
     this.badgeSemanticLabel,
     this.badgeCount,
@@ -26,6 +27,10 @@ class GfBottomNavigationItem {
   });
 
   final String label;
+
+  /// Short localized name for a narrow long-press preview. Tooltips, menus
+  /// and accessibility always use [label].
+  final String? compactLabel;
   final String symbol;
   final String selectedSymbol;
   final bool badge;
@@ -67,6 +72,7 @@ GfDockMenuHandle showGfTabMenu(
       GfDockMenuTarget(
         bounds: boundsOf(i),
         label: items[i].label,
+        compactLabel: items[i].compactLabel,
         symbol: items[i].selectedSymbol,
         restingSymbol: items[i].symbol,
         badge: items[i].badge,

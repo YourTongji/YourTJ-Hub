@@ -341,7 +341,9 @@ nudged clear of active vertical hinges):
   down as the count changes, and eases its width between digit counts. The wide rail uses the same
   mark. Reduced motion shows changes at once.
   Holding any destination for 320 ms expands the dock or rail in place. All visible destinations
-  show their names. One enlarged lens follows the finger, keeping unread marks with their glyphs
+  show their names. Narrow previews use short localized names when the full names do not fit.
+  Tooltips, shortcut panels and screen readers retain the full names.
+  One enlarged lens follows the finger, keeping unread marks with their glyphs
   and the page readable behind the navigation. Slide along the dock or rail and lift over another
   destination to switch. Lifting on the original destination closes the lens. For Campus and
   signed-in Notifications, lifting in place or sliding inward also reveals shortcuts above the

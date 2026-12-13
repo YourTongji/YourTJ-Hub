@@ -63,6 +63,9 @@ class _MagnifierLayout {
     );
   }
 
+  double slotWidth(GfDockMenuTarget target) =>
+      vertical ? frame.width : target.bounds.width;
+
   double get slotHeight {
     if (!vertical || targets.length < 2) return 76;
     if (dock.height >= frame.height) return dock.height / targets.length;
@@ -124,6 +127,25 @@ class _DockMagnifier extends StatelessWidget {
   final Animation<double> animation;
   final bool reduced;
 
+  // Choose at the largest focus size, once per layout. Crossing a slot
+  // boundary should not change its name midway through the animation.
+  String _name(BuildContext context, GfDockMenuTarget target) {
+    final compact = target.compactLabel;
+    if (compact == null || compact == target.label) return target.label;
+    final fullWidth = TextPainter.computeWidth(
+      text: TextSpan(
+        text: target.label,
+        style: GfTheme.typographyOf(context).label.copyWith(fontSize: 14),
+      ),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+      maxLines: 1,
+    );
+    return fullWidth + _labelPadding.horizontal <= layout.slotWidth(target)
+        ? target.label
+        : compact;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = GfTheme.colorsOf(context);
@@ -133,6 +155,9 @@ class _DockMagnifier extends StatelessWidget {
     final frame = layout.frame;
     final border = BorderRadius.circular(math.min(36, frame.shortestSide / 2));
     const lensSize = 76.0;
+    final names = {
+      for (final target in layout.targets) target: _name(context, target),
+    };
     return ExcludeSemantics(
       child: AbsorbPointer(
         child: AnimatedBuilder(
@@ -213,11 +238,12 @@ class _DockMagnifier extends StatelessWidget {
                         Positioned.fromRect(
                           rect: Rect.fromCenter(
                             center: position(target),
-                            width: vertical ? frame.width : target.bounds.width,
+                            width: layout.slotWidth(target),
                             height: lensSize,
                           ),
                           child: _MagnifiedDestination(
                             target: target,
+                            label: names[target]!,
                             focused: target == focused,
                             duration: duration,
                             progress: t,
@@ -236,9 +262,12 @@ class _DockMagnifier extends StatelessWidget {
   }
 }
 
+const _labelPadding = EdgeInsets.symmetric(horizontal: 3);
+
 class _MagnifiedDestination extends StatelessWidget {
   const _MagnifiedDestination({
     required this.target,
+    required this.label,
     required this.focused,
     required this.duration,
     required this.progress,
@@ -246,6 +275,7 @@ class _MagnifiedDestination extends StatelessWidget {
   });
 
   final GfDockMenuTarget target;
+  final String label;
   final bool focused;
   final Duration duration;
   final double progress;
@@ -285,15 +315,18 @@ class _MagnifiedDestination extends StatelessWidget {
                 child: Opacity(
                   opacity: progress,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: Text(
-                      target.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GfTheme.typographyOf(context).label.copyWith(
-                        color: color,
-                        fontSize: 13 + focus,
-                        height: 1.2,
+                    padding: _labelPadding,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        softWrap: false,
+                        style: GfTheme.typographyOf(context).label.copyWith(
+                          color: color,
+                          fontSize: 13 + focus,
+                          height: 1.2,
+                        ),
                       ),
                     ),
                   ),

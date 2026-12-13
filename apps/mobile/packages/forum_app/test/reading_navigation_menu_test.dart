@@ -220,7 +220,10 @@ void main() {
       await gesture.moveTo(tester.getCenter(_destination(2)));
       await tester.pumpAndSettle();
       expect(
-        find.descendant(of: viewer, matching: find.text('Notifications')),
+        find.descendant(
+          of: viewer,
+          matching: find.text(width == 96 ? 'Alerts' : 'Notifications'),
+        ),
         findsOneWidget,
       );
       expect(selected, isEmpty);
@@ -328,6 +331,7 @@ List<GfBottomNavigationItem> _items(List<int> picked) => [
   ])
     GfBottomNavigationItem(
       label: label,
+      compactLabel: index == 2 ? 'Alerts' : null,
       symbol: symbol,
       selectedSymbol: '$symbol-filled',
       menuHint: index == 1 ? 'Long press for shortcuts' : null,

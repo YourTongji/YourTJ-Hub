@@ -488,6 +488,7 @@ class _GfShellState extends ConsumerState<GfShell> with WidgetsBindingObserver {
           symbol: destination.symbol,
           selectedSymbol: '${destination.symbol}-filled',
           label: destination.label(l10n),
+          compactLabel: destination.compactLabel(l10n),
           badge: destination == GfShellDestination.notifications
               ? _unreadNotifications
               : destination == GfShellDestination.messages && _unreadMessages,

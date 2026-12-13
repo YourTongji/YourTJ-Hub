@@ -8,7 +8,7 @@ enum GfShellDestination { home, campus, notifications, messages }
 
 /// The compact bottom bar is icon-only: labels added height without helping
 /// recognition of four familiar glyphs. Names stay available to screen
-/// readers and as long-press tooltips. Shared by the bar and the inset math.
+/// readers and in the held preview. Shared by the bar and the inset math.
 const bool shellNavigationShowsLabels = false;
 
 extension GfShellDestinationPresentation on GfShellDestination {
@@ -24,6 +24,13 @@ extension GfShellDestinationPresentation on GfShellDestination {
     GfShellDestination.campus => l10n.navCampus,
     GfShellDestination.messages => l10n.navMessages,
     GfShellDestination.notifications => l10n.notificationsTitle,
+  };
+
+  String compactLabel(AppLocalizations l10n) => switch (this) {
+    GfShellDestination.home => l10n.navHomeCompact,
+    GfShellDestination.campus => l10n.navCampus,
+    GfShellDestination.messages => l10n.navMessagesCompact,
+    GfShellDestination.notifications => l10n.navNotificationsCompact,
   };
 }
 

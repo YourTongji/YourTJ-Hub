@@ -48,6 +48,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navHome => '首页';
 
   @override
+  String get navHomeCompact => '首页';
+
+  @override
+  String get navNotificationsCompact => '通知';
+
+  @override
+  String get navMessagesCompact => '私信';
+
+  @override
   String get navSearch => '搜索';
 
   @override
