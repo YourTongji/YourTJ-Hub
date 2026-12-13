@@ -1203,12 +1203,28 @@ class _LoginPageState extends ConsumerState<LoginPage>
               final allowSplit = metrics.textScale <= 1.5;
               final isWidePosture = metrics.supportsSplitView && allowSplit;
 
-              // Leave the full height for the focused field and submit
-              // action under a tall keyboard or with accessibility text.
+              // When the full card and both sets of controls fit across,
+              // keep the corners fixed as the keyboard rises. The extra
+              // row would clip the sign-in button even before focusing.
+              const cardWidth = 520.0;
+              final controlsWidth =
+                  2 * GfControl.touch + GfSpace.sm + trailingRightOffset;
+              final fixedCorners =
+                  !isWidePosture &&
+                  rootConstraints.maxHeight < 360 &&
+                  rootConstraints.maxWidth >=
+                      cardWidth + 2 * (controlsWidth + GfSpace.sm);
+              // Also reclaim the top row under a tall keyboard, even when
+              // the card must get narrower to make room for the controls.
               final beside =
-                  keyboardInset > 0 &&
-                  rootConstraints.maxHeight < (allowSplit ? 160 : 220) &&
-                  rootConstraints.maxWidth >= 480;
+                  fixedCorners ||
+                  (keyboardInset > 0 &&
+                      rootConstraints.maxHeight < (allowSplit ? 160 : 220) &&
+                      rootConstraints.maxWidth >= 480);
+              final leadingWidth = fixedCorners
+                  ? controlsWidth
+                  : GfControl.touch + 2 * GfSpace.sm;
+              final formInset = fixedCorners ? GfSpace.sm : 20.0;
               final back = GfGlassIconButton.regular(
                 symbol: 'chevron-left',
                 tooltip: l10n.commonBack,
@@ -1217,6 +1233,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
               );
               final actions = Row(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: fixedCorners
+                    ? CrossAxisAlignment.start
+                    : CrossAxisAlignment.center,
                 children: [
                   GfGlassIconButton.regular(
                     symbol: 'languages',
@@ -1244,18 +1263,21 @@ class _LoginPageState extends ConsumerState<LoginPage>
                 children: <Widget>[
                   // Keep all controls outside the form's scrolling and hit area.
                   SizedBox(
-                    height: beside ? null : rootConstraints.maxHeight.clamp(0, 48),
-                    width: beside ? GfControl.touch + 2 * GfSpace.sm : null,
-                    child: beside
+                    height: beside
+                        ? null
+                        : rootConstraints.maxHeight.clamp(0, 48),
+                    width: beside ? leadingWidth : null,
+                    child: beside && !fixedCorners
                         ? Center(child: back)
                         : Stack(
                             children: [
-                              Positioned(top: 2, left: 8, child: back),
-                              Positioned(
-                                top: 2,
-                                right: trailingRightOffset,
-                                child: actions,
-                              ),
+                              Positioned(top: 2, left: GfSpace.sm, child: back),
+                              if (!beside)
+                                Positioned(
+                                  top: 2,
+                                  right: trailingRightOffset,
+                                  child: actions,
+                                ),
                             ],
                           ),
                   ),
@@ -1281,11 +1303,16 @@ class _LoginPageState extends ConsumerState<LoginPage>
                         final form = Center(
                           child: SingleChildScrollView(
                             controller: _formScroll,
-                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                            padding: EdgeInsets.fromLTRB(
+                              formInset,
+                              4,
+                              formInset,
+                              12,
+                            ),
                             child: ConstrainedBox(
                               key: const ValueKey('login-auth-card'),
                               constraints: BoxConstraints(
-                                maxWidth: isWidePosture ? 460 : 520,
+                                maxWidth: isWidePosture ? 460 : cardWidth,
                               ),
                               child: InputDecorationTheme(
                                 data: fieldTheme.copyWith(
@@ -1390,7 +1417,10 @@ class _LoginPageState extends ConsumerState<LoginPage>
                   ),
                   if (beside)
                     Padding(
-                      padding: EdgeInsets.only(right: trailingRightOffset),
+                      padding: EdgeInsets.only(
+                        right: trailingRightOffset,
+                        top: fixedCorners ? 2 : 0,
+                      ),
                       child: actions,
                     ),
                 ],

@@ -339,6 +339,72 @@ void main() {
     );
   }
 
+  testWidgets(
+    'short landscape keeps the complete sign-in button above the home indicator',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pump(
+        tester,
+        register: false,
+        locale: const Locale('zh'),
+        width: 874,
+      );
+      // 402 points with the 44-point preview status row already reserved.
+      await tester.binding.setSurfaceSize(const Size(874, 358));
+      const safe = FakeViewPadding(left: 62, right: 62, bottom: 20);
+      tester.view
+        ..viewPadding = safe
+        ..padding = safe;
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(tester.element(find.byType(LoginPage)));
+      final submit = find.widgetWithText(GfButton, l10n.authLoginTitle);
+      expect(submit.hitTestable(), findsOneWidget);
+      expect(tester.getBottomLeft(submit).dy, lessThanOrEqualTo(338));
+      final card = find.byKey(const ValueKey('login-auth-card'));
+      expect(tester.getSize(card).width, 520);
+      expect(tester.getCenter(card).dx, 437);
+      final controls = [
+        l10n.commonBack,
+        l10n.settingsAppLanguage,
+        l10n.commonUseDarkTheme,
+      ];
+      final original = [
+        for (final name in controls) tester.getRect(find.byTooltip(name)),
+      ];
+      for (final name in controls) {
+        final control = find.byTooltip(name);
+        expect(control.hitTestable(), findsOneWidget);
+        expect(tester.getRect(control).overlaps(tester.getRect(card)), isFalse);
+      }
+      final password = find.byType(EditableText).at(1);
+      await tester.tap(password);
+      await tester.enterText(password, 'test');
+      final editor = tester.state<EditableTextState>(password);
+      for (final inset in [224.0, 0.0]) {
+        if (inset == 0) FocusManager.instance.primaryFocus?.unfocus();
+        tester.view
+          ..padding = inset == 0
+              ? safe
+              : const FakeViewPadding(left: 62, right: 62)
+          ..viewInsets = FakeViewPadding(bottom: inset);
+        await tester.pumpAndSettle();
+        expect(tester.state<EditableTextState>(password), same(editor));
+        expect(editor.widget.controller.text, 'test');
+        expect(password.hitTestable(), findsOneWidget);
+        expect(
+          tester.getBottomLeft(submit).dy,
+          lessThanOrEqualTo(inset == 0 ? 338 : 358 - inset),
+        );
+        expect([
+          for (final name in controls) tester.getRect(find.byTooltip(name)),
+        ], original);
+        expect(tester.takeException(), isNull);
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
   for (final language in ['de', 'en', 'ja', 'zh']) {
     testWidgets(
       'rotating with a smaller keyboard keeps the large password field visible ($language)',

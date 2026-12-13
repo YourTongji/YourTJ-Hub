@@ -82,7 +82,7 @@ void main() {
           'LOGIN_IME $label size=${window.size} inset=${window.viewInsets.bottom}',
         );
         final available = window.size.height - window.viewInsets.bottom;
-        if ((name == 'captcha' || name == 'confirm') &&
+        if ((name == 'initial' || name == 'captcha' || name == 'confirm') &&
             available >= 400 &&
             MediaQuery.textScalerOf(
                   tester.element(find.byType(LoginPage)),
@@ -98,7 +98,10 @@ void main() {
             (w) => w is GfButton && w.label == label,
           );
           expect(submit.hitTestable(), findsOneWidget);
-          expect(tester.getBottomLeft(submit).dy, lessThanOrEqualTo(available));
+          expect(
+            tester.getBottomLeft(submit).dy,
+            lessThanOrEqualTo(available - window.padding.bottom),
+          );
         }
         if (!const bool.fromEnvironment('YOURTJ_TEST_SCREENSHOTS')) return;
         if (!prepared && Platform.isAndroid) {
@@ -141,12 +144,22 @@ void main() {
           tester.getBottomLeft(input).dy,
           lessThanOrEqualTo(window.size.height - window.viewInsets.bottom),
         );
+        // Wide controls may sit alongside the editor. Check the actual
+        // scrolling viewport and each control's hit area in either layout.
+        final viewport = find
+            .ancestor(of: input, matching: find.byType(SingleChildScrollView))
+            .first;
+        final bounds = tester.getRect(input);
         expect(
-          tester.getTopLeft(input).dy,
-          greaterThanOrEqualTo(
-            tester.getBottomRight(find.byType(GfGlassIconButton).first).dy,
-          ),
+          bounds.top,
+          greaterThanOrEqualTo(tester.getTopLeft(viewport).dy),
         );
+        for (final control in find.byType(GfGlassIconButton).evaluate()) {
+          expect(
+            tester.getRect(find.byWidget(control.widget)).overlaps(bounds),
+            isFalse,
+          );
+        }
         expect(field.hitTestable(), findsOneWidget);
         if (i == 0) await tester.enterText(field, 'campus-reader');
         await capture(i == 0 ? 'username' : 'password');
