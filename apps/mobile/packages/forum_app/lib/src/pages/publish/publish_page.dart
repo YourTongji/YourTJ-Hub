@@ -1488,7 +1488,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
                                         MediaQuery.viewInsetsOf(
                                           context,
                                         ).bottom -
-                                        MediaQuery.viewPaddingOf(
+                                        MediaQuery.paddingOf(
                                           context,
                                         ).vertical -
                                         kToolbarHeight -
@@ -2653,104 +2653,128 @@ class _PublishPageState extends ConsumerState<PublishPage>
   Widget _buildWritingToolbar(AppLocalizations l10n) {
     final colors = GfTheme.colorsOf(context);
     return LayoutBuilder(
-      builder: (context, constraints) => GfGlassSurface.regular(
-        key: const Key('publish-writing-tools'),
-        shape: GfGlassShape.superellipse,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        elevation: true,
-        padding: EdgeInsets.zero,
-        child: Material(
-          type: MaterialType.transparency,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-            // Stickers already show inline in both editors; a typed
-            // `[:sticker:` fragment offers candidates here, above the tools.
-            if (_contentType == 3)
-              StickerSuggestionBar.quill(
-                controller: _quill,
-                margin: const EdgeInsets.fromLTRB(8, 6, 8, 0),
-              )
-            else
-              StickerSuggestionBar.text(
-                controller: _simple,
-                margin: const EdgeInsets.fromLTRB(8, 6, 8, 0),
-              ),
-            if (_contentType == 3 && _uploads.hasPending)
-              _buildUploadTray(l10n),
-            // One row above the keyboard: media and stickers stay pinned at
-            // the start, article formatting scrolls after them.
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Row(
-                children: [
-                  // Publish owns media insertion; the shared toolbar handles
-                  // Markdown formatting only.
-                  if (_contentType == 3 ||
-                      MediaQuery.viewInsetsOf(context).bottom > 0)
-                    _toolButton(
-                      symbol: _activelyUploading ? 'clock' : 'gallery',
-                      tooltip: l10n.publishToolImage,
-                      onPressed: _pickingImage ? null : _pickAndInsertImage,
+      builder: (context, constraints) {
+        // The keyboard can still be visible while the sticker picker opens
+        // or searches. Keep its return action beside the picker in short
+        // windows so the input above both remains visible.
+        final sideAction =
+            _stickerOpen &&
+            constraints.maxHeight <
+                StickerPicker.oneRowHeight + GfControl.large &&
+            constraints.maxWidth >= 400;
+        return GfGlassSurface.regular(
+          key: const Key('publish-writing-tools'),
+          shape: GfGlassShape.superellipse,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          elevation: true,
+          padding: EdgeInsets.zero,
+          child: Material(
+            type: MaterialType.transparency,
+            child: Flex(
+              direction: sideAction ? Axis.horizontal : Axis.vertical,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Stickers already show inline in both editors; a typed
+                // `[:sticker:` fragment offers candidates here, above the tools.
+                if (!sideAction) ...[
+                  if (_contentType == 3)
+                    StickerSuggestionBar.quill(
+                      controller: _quill,
+                      margin: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+                    )
+                  else
+                    StickerSuggestionBar.text(
+                      controller: _simple,
+                      margin: const EdgeInsets.fromLTRB(8, 6, 8, 0),
                     ),
-                  _toolButton(
-                    symbol: _stickerOpen ? 'keyboard' : 'emoji-circle',
-                    tooltip: _stickerOpen
-                        ? StickerStrings(context).keyboard
-                        : StickerStrings(context).title,
-                    selected: _stickerOpen,
-                    onPressed: _pickingImage ? null : _pickSticker,
-                  ),
-                  if (_contentType == 3) ...[
-                    Container(
-                      width: gfHairline(context),
-                      height: 24,
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      color: colors.separator,
-                    ),
-                    Expanded(child: _buildToolbar(l10n)),
-                  ],
+                  if (_contentType == 3 && _uploads.hasPending)
+                    _buildUploadTray(l10n),
                 ],
-              ),
-            ),
-            if (_stickerOpen)
-              Flexible(
-                flex: 3,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: constraints.maxHeight * .6,
+                // One row above the keyboard: media and stickers stay pinned at
+                // the start, article formatting scrolls after them.
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
                   ),
-                  child: GfComposerPanel(
-                    minHeight: StickerPicker.comfortableHeight,
-                    child: StickerPicker(onInsert: _insertSticker),
+                  child: Row(
+                    mainAxisSize: sideAction
+                        ? MainAxisSize.min
+                        : MainAxisSize.max,
+                    children: [
+                      // Publish owns media insertion; the shared toolbar handles
+                      // Markdown formatting only.
+                      if (!sideAction &&
+                          (_contentType == 3 ||
+                              MediaQuery.viewInsetsOf(context).bottom > 0))
+                        _toolButton(
+                          symbol: _activelyUploading ? 'clock' : 'gallery',
+                          tooltip: l10n.publishToolImage,
+                          onPressed: _pickingImage ? null : _pickAndInsertImage,
+                        ),
+                      _toolButton(
+                        symbol: _stickerOpen ? 'keyboard' : 'emoji-circle',
+                        tooltip: _stickerOpen
+                            ? StickerStrings(context).keyboard
+                            : StickerStrings(context).title,
+                        selected: _stickerOpen,
+                        onPressed: _pickingImage ? null : _pickSticker,
+                      ),
+                      if (!sideAction && _contentType == 3) ...[
+                        Container(
+                          width: gfHairline(context),
+                          height: 24,
+                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                          color: colors.separator,
+                        ),
+                        Expanded(child: _buildToolbar(l10n)),
+                      ],
+                    ],
                   ),
                 ),
-              ),
-            // The move hint only matters once the body holds an image.
-            if (!_stickerOpen &&
-                _contentType == 3 &&
-                MediaQuery.viewInsetsOf(context).bottom == 0)
-              ListenableBuilder(
-                listenable: _quill,
-                builder: (context, _) =>
-                    _quill.document.toDelta().toList().any(
-                      (op) => op.data is Map,
-                    )
-                    ? Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                        child: GfText(
-                          l10n.publishBodyDragHint,
-                          style: GfTheme.typographyOf(context).caption.copyWith(
-                            color: GfTheme.colorsOf(context).iconMuted,
-                          ),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-            ],
+                if (_stickerOpen)
+                  Flexible(
+                    key: const ValueKey('publish-sticker-panel'),
+                    flex: 3,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: sideAction
+                            ? constraints.maxHeight
+                            : constraints.maxHeight * .6,
+                      ),
+                      child: GfComposerPanel(
+                        minHeight: StickerPicker.comfortableHeight,
+                        child: StickerPicker(onInsert: _insertSticker),
+                      ),
+                    ),
+                  ),
+                // The move hint only matters once the body holds an image.
+                if (!_stickerOpen &&
+                    _contentType == 3 &&
+                    MediaQuery.viewInsetsOf(context).bottom == 0)
+                  ListenableBuilder(
+                    listenable: _quill,
+                    builder: (context, _) =>
+                        _quill.document.toDelta().toList().any(
+                          (op) => op.data is Map,
+                        )
+                        ? Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                            child: GfText(
+                              l10n.publishBodyDragHint,
+                              style: GfTheme.typographyOf(context).caption
+                                  .copyWith(
+                                    color: GfTheme.colorsOf(context).iconMuted,
+                                  ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 

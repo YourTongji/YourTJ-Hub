@@ -376,6 +376,49 @@ void main() {
     expect(state.recent, [_item]);
   });
 
+  testWidgets('short sticker search keeps focus, packs and results in reach', (
+    tester,
+  ) async {
+    final inserted = <String>[];
+    final height = ValueNotifier(210.0);
+    addTearDown(height.dispose);
+    await _pump(
+      tester,
+      _Repository()..packs = [_pack],
+      child: Scaffold(
+        body: ValueListenableBuilder<double>(
+          valueListenable: height,
+          builder: (context, h, child) =>
+              SizedBox(width: 544, height: h, child: child),
+          child: StickerPicker(onInsert: inserted.add),
+        ),
+      ),
+    );
+    await tester.tap(find.widgetWithText(TextButton, 'Packs'));
+    await tester.pumpAndSettle();
+    height.value = 64;
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(_pickerSticker('Pack One 1').hitTestable(), findsOneWidget);
+    await tester.tap(find.byTooltip('Search all stickers'));
+    await tester.pumpAndSettle();
+    final field = find.byType(TextField);
+    await tester.enterText(field, 'dance');
+    final node = tester.widget<TextField>(field).focusNode!;
+    for (final h in [120.0, 220.0, 64.0]) {
+      height.value = h;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.widget<TextField>(field).focusNode, same(node));
+      expect(node.hasFocus, isTrue);
+      expect(field.hitTestable(), findsOneWidget);
+      expect(_pickerSticker('Dance').hitTestable(), findsOneWidget);
+    }
+    await tester.tap(_pickerSticker('Dance'));
+    await tester.pumpAndSettle();
+    expect(inserted, [_item.token]);
+  });
+
   testWidgets('search opens from an icon and covers every tab and pack', (
     tester,
   ) async {

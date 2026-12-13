@@ -1666,8 +1666,10 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
   Mixed bookmark identity and pagination follow the [forum collection rules](forum.md#feed-and-reading).
 
 - `Current`: avatar and cover uploads open a native drag/pinch crop preview with an accessible
-  zoom slider and reset action. Avatars export at 300×300; covers at 1600×320 with the central
-  mobile area marked. Camera orientation is normalized before cropping. Failed uploads retain
+  zoom slider and reset action. Short, wide windows place those controls beside the square
+  preview when that makes more room for the image. Folding and resizing keep the same source
+  region selected after panning or zooming. Avatars export at 300×300. Covers export at 1600×320
+  with the central mobile area marked. Camera orientation is normalized before cropping. Failed uploads retain
   the selection for retry; cover removal stays a draft until Save.
 - `Current`: OAuth connections show native account identity and provider availability. Binding
   opens the existing site settings in the system browser, where the user signs into the matching
@@ -2066,8 +2068,11 @@ servers that omit interaction fields retain read-only content previews.
   Repeated picks keep the panel open and advance the caret. Image uploads and reply-target/image
   removal keep the next insertion aligned with the updated caret. Ordinary typing does not retry
   unavailable sticker resolution; token changes and explicit retry can resolve again.
-  Back closes the panel before leaving the
-  page; short windows keep the picker scrollable and reply input controls accessible.
+  Back closes the panel before leaving the page. In short, wide windows the picker places
+  tabs or search beside the results when they cannot fit above a full row. The search field
+  keeps focus while the keyboard changes height. Publishing keeps the return-to-keyboard
+  action beside the picker during tight transitions. The normal writing tools return when
+  more space is available or the picker closes.
   In private conversations, picker, preview and keyboard height changes keep the bottom of the
   current reading position above the input area. Reading history does not jump to the latest message;
   a conversation already at the bottom stays there. Closing restores the position within list bounds,

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
@@ -31,9 +33,9 @@ class ProfileImageEditor extends StatefulWidget {
 
 class _ProfileImageEditorState extends State<ProfileImageEditor> {
   double _zoom = 1, _startZoom = 1;
-  Offset _offset = Offset.zero,
-      _startOffset = Offset.zero,
-      _startFocal = Offset.zero;
+  // Both crop aspect ratios are fixed. Store pan in viewport widths so
+  // a resize preserves the same source pixels, including after a zoom.
+  Offset _pan = Offset.zero, _startPan = Offset.zero, _startFocal = Offset.zero;
   Size _viewport = Size.zero;
   bool _saving = false;
   Object? _error;
@@ -44,7 +46,7 @@ class _ProfileImageEditorState extends State<ProfileImageEditor> {
     ),
     viewport: _viewport,
     zoom: _zoom,
-    offset: _offset,
+    offset: _pan * _viewport.width,
   );
 
   Future<void> _save() async {
@@ -108,168 +110,82 @@ class _ProfileImageEditorState extends State<ProfileImageEditor> {
           top: false,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              return SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 560),
-                    child: Column(
+              const minSide = 160.0;
+              const maxSide = 560.0;
+              const minToolWidth = 216.0;
+              final compact = constraints.maxHeight < 480;
+              final gap = compact ? GfSpace.md : GfSpace.xxl;
+              final width = math.max(
+                0.0,
+                constraints.maxWidth - 2 * GfSpace.xxl,
+              );
+              final maxWidth = math.min(width, maxSide);
+              // Reserve the hint, zoom slider and reset row before sizing
+              // the square. Wrapping text and errors can still scroll.
+              final verticalTools = 4 * gap + 3 * kMinInteractiveDimension;
+              final stackedSide = math.min(
+                maxWidth,
+                math.max(minSide, constraints.maxHeight - verticalTools),
+              );
+              final besideTools = math.min(
+                (constraints.maxHeight - 2 * gap).clamp(minSide, maxSide),
+                width - GfSpace.xxl - minToolWidth,
+              );
+              final hint = GfText(
+                l10n.settingsCropHint,
+                textAlign: TextAlign.center,
+              );
+              // Let wide, short windows use their width for the controls.
+              // A landscape cover already leaves space beneath the preview.
+              final sideBySide = !widget.cover && besideTools > stackedSide;
+              final content = sideBySide
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        const SizedBox(height: 24),
-                        GfText(
-                          l10n.settingsCropHint,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 24),
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final width = constraints.maxWidth;
-                            _viewport = Size(
-                              width,
-                              width / (widget.cover ? 5 : 1),
-                            );
-                            final geometry = _geometry;
-                            final rect = geometry.destination;
-                            return Semantics(
-                              label: l10n.settingsCropPreview,
-                              image: true,
-                              child: GestureDetector(
-                                key: const Key('profile-image-crop'),
-                                onScaleStart: _saving
-                                    ? null
-                                    : (details) {
-                                        _startZoom = _zoom;
-                                        _startOffset = geometry.offset;
-                                        _startFocal =
-                                            details.localFocalPoint -
-                                            _viewport.center(Offset.zero);
-                                      },
-                                onScaleUpdate: _saving
-                                    ? null
-                                    : (details) => setState(() {
-                                        _zoom = (_startZoom * details.scale)
-                                            .clamp(1, 4);
-                                        final focal =
-                                            details.localFocalPoint -
-                                            _viewport.center(Offset.zero);
-                                        _offset =
-                                            (_startOffset - _startFocal) *
-                                                (_zoom / _startZoom) +
-                                            focal;
-                                        _offset = _geometry.offset;
-                                      }),
-                                child: ClipRect(
-                                  child: SizedBox.fromSize(
-                                    size: _viewport,
-                                    child: Stack(
-                                      children: [
-                                        Positioned.fromRect(
-                                          rect: rect,
-                                          child: Image.memory(
-                                            widget.source.bytes,
-                                            fit: BoxFit.fill,
-                                            gaplessPlayback: true,
-                                            excludeFromSemantics: true,
-                                          ),
-                                        ),
-                                        if (widget.cover)
-                                          Positioned.fill(
-                                            child: IgnorePointer(
-                                              child: Row(
-                                                children: [
-                                                  Expanded(
-                                                    child: ColoredBox(
-                                                      color: Colors.black26,
-                                                      child: SizedBox.expand(),
-                                                    ),
-                                                  ),
-                                                  SizedBox(
-                                                    key: const Key(
-                                                      'profile-cover-visible-region',
-                                                    ),
-                                                    width:
-                                                        width *
-                                                        (widget.coverPreviewAspectRatio /
-                                                                5)
-                                                            .clamp(0.0, 1.0),
-                                                  ),
-                                                  Expanded(
-                                                    child: ColoredBox(
-                                                      color: Colors.black26,
-                                                      child: SizedBox.expand(),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                        if (widget.cover)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: GfText(
-                              l10n.settingsCoverSafeArea,
-                              textAlign: TextAlign.center,
+                        _preview(l10n, besideTools),
+                        const SizedBox(width: GfSpace.xxl),
+                        Flexible(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 336),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                hint,
+                                SizedBox(height: gap),
+                                ..._controls(l10n),
+                              ],
                             ),
                           ),
-                        const SizedBox(height: 24),
-                        Row(
-                          children: [
-                            const GfSymbol('minus'),
-                            Expanded(
-                              child: Slider(
-                                value: _zoom,
-                                min: 1,
-                                max: 4,
-                                label: '${_zoom.toStringAsFixed(1)}×',
-                                semanticFormatterCallback: (value) =>
-                                    '${l10n.settingsCropZoom} ${value.toStringAsFixed(1)}×',
-                                onChanged: _saving
-                                    ? null
-                                    : (value) => setState(() {
-                                        _offset =
-                                            _geometry.offset * (value / _zoom);
-                                        _zoom = value;
-                                        _offset = _geometry.offset;
-                                      }),
-                              ),
-                            ),
-                            const GfSymbol('plus'),
-                          ],
                         ),
-                        TextButton.icon(
-                          onPressed: _saving
-                              ? null
-                              : () => setState(() {
-                                  _zoom = 1;
-                                  _offset = Offset.zero;
-                                }),
-                          icon: const GfSymbol('undo-2'),
-                          label: GfText(l10n.settingsCropReset),
-                        ),
-                        if (_saving) const LinearProgressIndicator(),
-                        if (_error != null)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 16),
-                            child: GfText(
-                              resolveErrorMessage(l10n, _error!),
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
                       ],
-                    ),
-                  ),
+                    )
+                  : SizedBox(
+                      width: maxWidth,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          hint,
+                          SizedBox(height: gap),
+                          _preview(l10n, widget.cover ? maxWidth : stackedSide),
+                          if (widget.cover)
+                            Padding(
+                              padding: const EdgeInsets.only(top: GfSpace.md),
+                              child: GfText(
+                                l10n.settingsCoverSafeArea,
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          SizedBox(height: gap),
+                          ..._controls(l10n),
+                        ],
+                      ),
+                    );
+              return SingleChildScrollView(
+                padding: EdgeInsets.symmetric(
+                  horizontal: GfSpace.xxl,
+                  vertical: gap,
                 ),
+                child: Center(child: content),
               );
             },
           ),
@@ -277,4 +193,129 @@ class _ProfileImageEditorState extends State<ProfileImageEditor> {
       ),
     );
   }
+
+  Widget _preview(AppLocalizations l10n, double width) {
+    if (width <= 0) return const SizedBox.shrink();
+    _viewport = Size(width, width / (widget.cover ? 5 : 1));
+    Offset relative(Offset focal) =>
+        (focal - _viewport.center(Offset.zero)) / width;
+    final geometry = _geometry;
+    final rect = geometry.destination;
+    return Semantics(
+      label: l10n.settingsCropPreview,
+      image: true,
+      child: GestureDetector(
+        key: const Key('profile-image-crop'),
+        onScaleStart: _saving
+            ? null
+            : (details) {
+                _startZoom = _zoom;
+                _startPan = _pan;
+                _startFocal = relative(details.localFocalPoint);
+              },
+        onScaleUpdate: _saving
+            ? null
+            : (details) => setState(() {
+                _zoom = (_startZoom * details.scale).clamp(1, 4);
+                final focal = relative(details.localFocalPoint);
+                _pan = (_startPan - _startFocal) * (_zoom / _startZoom) + focal;
+                _pan = _geometry.offset / _viewport.width;
+              }),
+        child: ClipRect(
+          child: SizedBox.fromSize(
+            size: _viewport,
+            child: Stack(
+              children: [
+                Positioned.fromRect(
+                  rect: rect,
+                  child: Image.memory(
+                    widget.source.bytes,
+                    fit: BoxFit.fill,
+                    gaplessPlayback: true,
+                    excludeFromSemantics: true,
+                  ),
+                ),
+                if (widget.cover)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: ColoredBox(
+                              color: Colors.black26,
+                              child: SizedBox.expand(),
+                            ),
+                          ),
+                          SizedBox(
+                            key: const Key('profile-cover-visible-region'),
+                            width:
+                                width *
+                                (widget.coverPreviewAspectRatio / 5).clamp(
+                                  0.0,
+                                  1.0,
+                                ),
+                          ),
+                          Expanded(
+                            child: ColoredBox(
+                              color: Colors.black26,
+                              child: SizedBox.expand(),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _controls(AppLocalizations l10n) => [
+    Row(
+      children: [
+        const GfSymbol('minus'),
+        Expanded(
+          child: Slider(
+            value: _zoom,
+            min: 1,
+            max: 4,
+            label: '${_zoom.toStringAsFixed(1)}×',
+            semanticFormatterCallback: (value) =>
+                '${l10n.settingsCropZoom} ${value.toStringAsFixed(1)}×',
+            onChanged: _saving
+                ? null
+                : (value) => setState(() {
+                    _pan *= value / _zoom;
+                    _zoom = value;
+                    _pan = _geometry.offset / _viewport.width;
+                  }),
+          ),
+        ),
+        const GfSymbol('plus'),
+      ],
+    ),
+    TextButton.icon(
+      onPressed: _saving
+          ? null
+          : () => setState(() {
+              _zoom = 1;
+              _pan = Offset.zero;
+            }),
+      icon: const GfSymbol('undo-2'),
+      label: GfText(l10n.settingsCropReset),
+    ),
+    if (_saving) const LinearProgressIndicator(),
+    if (_error != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: GfText(
+          resolveErrorMessage(l10n, _error!),
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+          textAlign: TextAlign.center,
+        ),
+      ),
+  ];
 }

@@ -660,6 +660,80 @@ void main() {
     },
   );
 
+  for (final type in [2, 3]) {
+    testWidgets(
+      'short landscape keeps the picker reachable through keyboard transitions type=$type',
+      (tester) async {
+        // 678×466 cover with a 44 pt preview strip above the app.
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(678, 422);
+        tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
+        addTearDown(tester.view.reset);
+        Future<void> keyboard(double height) async {
+          tester.view.padding = FakeViewPadding(
+            right: 84,
+            bottom: height == 0 ? 34 : 0,
+          );
+          tester.view.viewInsets = FakeViewPadding(bottom: height);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+
+        await pumpPublishPage(
+          tester,
+          editing: false,
+          contentType: type,
+          withStickers: true,
+        );
+        await keyboard(230);
+        await tester.tap(find.byTooltip('表情库'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        for (final height in [170.0, 65.0, 0.0]) {
+          await keyboard(height);
+        }
+        final picker = find.byType(StickerPicker);
+        expect(picker, findsOneWidget);
+        expect(_pickerSticker('Smile').hitTestable(), findsWidgets);
+        await tester.tap(find.byTooltip('搜索全部表情'));
+        await tester.pumpAndSettle();
+        final search = find.descendant(
+          of: picker,
+          matching: find.byType(TextField),
+        );
+        await tester.enterText(search, 'Smile');
+        final focus = tester.widget<TextField>(search).focusNode!;
+        await keyboard(230);
+        for (final size in [const Size(678, 422), const Size(790, 358)]) {
+          tester.view.physicalSize = size;
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(tester.widget<TextField>(search).focusNode, same(focus));
+          expect(focus.hasFocus, isTrue);
+          expect(
+            tester.getBottomRight(search).dy,
+            lessThanOrEqualTo(size.height - 230),
+          );
+          expect(find.byTooltip('键盘').hitTestable(), findsOneWidget);
+          expect(_pickerSticker('Smile').hitTestable(), findsWidgets);
+        }
+        await tester.ensureVisible(_pickerSticker('Smile').last);
+        await tester.pumpAndSettle();
+        await tester.tap(_pickerSticker('Smile').last);
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('publish-editor')),
+            matching: find.byType(StickerImage),
+          ),
+          findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 1));
+      },
+    );
+  }
+
   for (final compact in [false, true]) {
     for (final type in [2, 3]) {
       testWidgets(
