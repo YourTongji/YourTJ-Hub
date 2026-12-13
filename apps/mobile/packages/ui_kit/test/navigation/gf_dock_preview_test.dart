@@ -269,6 +269,61 @@ void main() {
     },
   );
 
+  testWidgets('a steady upward slide never jumps back to the previous tab', (
+    tester,
+  ) async {
+    const style = _Style.trailingRail;
+    final selected = <int>[];
+    tester.view
+      ..padding = const FakeViewPadding(bottom: 34)
+      ..viewPadding = const FakeViewPadding(bottom: 34);
+    await _mount(tester, style, selected);
+    final start = tester.getCenter(style.tab(3));
+    final gesture = await _hold(tester, style.tab(3));
+    final top = tester.getRect(_magnifier).top;
+    const labels = ['首页', '校园', '通知', '私信'];
+    final seen = <int>[];
+    for (var y = start.dy; y >= top + 8; y -= 3) {
+      await gesture.moveTo(Offset(start.dx, y));
+      await tester.pump(const Duration(milliseconds: 12));
+      final index = labels.indexWhere(
+        (label) => find
+            .descendant(of: _viewer, matching: find.text(label))
+            .evaluate()
+            .isNotEmpty,
+      );
+      if (seen.isEmpty || seen.last != index) seen.add(index);
+    }
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(seen, [3, 2, 1, 0]);
+    expect(selected, isEmpty);
+  });
+
+  testWidgets('lifting at the outer edge cannot select an unpreviewed tab', (
+    tester,
+  ) async {
+    const style = _Style.trailingRail;
+    final selected = <int>[];
+    await _mount(tester, style, selected);
+    final gesture = await _hold(tester, style.tab(0));
+    await gesture.moveTo(
+      Offset(
+        tester.getTopRight(_magnifier).dx - 3,
+        tester.getCenter(style.tab(3)).dy,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: _viewer, matching: find.text('首页')),
+      findsOneWidget,
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(selected, isEmpty);
+    expect(_magnifier, findsNothing);
+  });
+
   testWidgets(
     'a stationary hold near the bottom of a rail slot stays on its source',
     (tester) async {

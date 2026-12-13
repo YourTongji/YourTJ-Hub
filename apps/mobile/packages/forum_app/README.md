@@ -153,7 +153,9 @@ YOURTJ_TEST_ARTIFACTS="$output" flutter drive --debug \
   --dart-define=YOURTJ_OIDC_ISSUER=https://dev.yourtj.de/api/oauth
 ```
 
-检查菜单名称和角标、列表与详情的选择对应关系、滚动后的输入区和侧栏位置。
+核对 `menu` 长按原位放大、`menu-unread` 滑过未读角标和 `shortcuts` 松手后的快捷入口。
+手指沿侧栏单向滑动时高亮应依次移动，边缘松手不能跳到未高亮的页面。
+检查列表与详情的选择对应关系、滚动后的输入区和侧栏位置。
 系统状态区、真实键盘、折叠连续性和辅助功能需要在目标平台另外检查。
 
 ## 收藏分页原生验收

@@ -67,8 +67,17 @@ class _MagnifierLayout {
   }
 
   double _distance(GfDockMenuTarget target, Offset point) {
-    final delta = point - center(target);
-    return (vertical ? delta.dy : delta.dx).abs();
+    final expanded = center(target);
+    if (!vertical) return (point.dx - expanded.dx).abs();
+    // Treat the path between the resting and expanded centers as one
+    // continuous target. A separate hit circle around the old center would
+    // briefly reselect the previous tab during a steady one-way slide.
+    final resting = target.bounds.center.dy;
+    final nearest = point.dy.clamp(
+      math.min(resting, expanded.dy),
+      math.max(resting, expanded.dy),
+    );
+    return (point.dy - nearest).abs();
   }
 
   GfDockMenuTarget? targetAt(Offset point) {
@@ -78,10 +87,6 @@ class _MagnifierLayout {
         (point.dy < targets.first.bounds.top ||
             point.dy > targets.last.bounds.bottom)) {
       return null;
-    }
-    // Keep every original hit center valid even at the very top of a rail.
-    for (final target in targets) {
-      if ((point - target.bounds.center).distance <= 6) return target;
     }
     return targets.reduce(
       (a, b) => _distance(a, point) <= _distance(b, point) ? a : b,

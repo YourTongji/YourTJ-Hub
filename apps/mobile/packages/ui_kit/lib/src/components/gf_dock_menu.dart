@@ -503,11 +503,15 @@ class _DockMenuState extends State<_DockMenu> with TickerProviderStateMixin {
     _stopEdge();
     if (_magnifying) {
       final target = _targetAt(globalPosition);
-      if (target?.bounds == widget.source && entries.isNotEmpty) {
+      // A diagonal release can graze a different slot without ever
+      // highlighting it. Only commit the destination the finger previewed.
+      if (target == null || target != _preview) {
+        close();
+      } else if (target.bounds == widget.source && entries.isNotEmpty) {
         _showShortcuts();
       } else {
         close();
-        if (target?.bounds != widget.source) target?.onSelected?.call();
+        if (target.bounds != widget.source) target.onSelected?.call();
       }
       return;
     }
