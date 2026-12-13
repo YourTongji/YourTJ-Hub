@@ -47,6 +47,18 @@ class _Options implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
+    if (request.path == '/api/auth/passkey/status') {
+      return ResponseBody.fromString(
+        jsonEncode({
+          'code': 0,
+          'result': {'enabled': false},
+        }),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['application/json'],
+        },
+      );
+    }
     if (request.path == '/api/register') {
       registrationBodies.add(Map<String, dynamic>.from(request.data as Map));
       return ResponseBody.fromString(
@@ -873,6 +885,15 @@ void main() {
           tester.getBottomLeft(submit).dy,
           lessThanOrEqualTo(viewport.bottom),
         );
+        if (!short) {
+          final methods = find.byKey(const Key('login-more-methods'));
+          expect(
+            tester.getBottomLeft(methods).dy,
+            lessThanOrEqualTo(viewport.bottom),
+            reason:
+                'Header ${tester.getRect(first)}, methods ${tester.getRect(methods)}, viewport $viewport',
+          );
+        }
         expect(tester.state<EditableTextState>(password), same(editor));
         expect(editor.widget.focusNode.hasFocus, isTrue);
         expect(editor.widget.controller.text, 'example');

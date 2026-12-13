@@ -93,7 +93,7 @@ class LoginPage extends ConsumerStatefulWidget {
 class _LoginPageState extends ConsumerState<LoginPage>
     with WidgetsBindingObserver {
   final _formScroll = ScrollController();
-  final _signInHeadingKey = GlobalKey();
+  final _contentKey = GlobalKey();
   final _modeSelectorKey = GlobalKey();
   final _usernameKey = GlobalKey();
   final _submitKey = GlobalKey();
@@ -367,28 +367,35 @@ class _LoginPageState extends ConsumerState<LoginPage>
   void _revealField(RenderBox field, {required bool includeSubmit}) {
     final available = _formScroll.position.viewportDimension;
     if (field.size.height > available) return;
+    final origin = field.localToGlobal(Offset.zero);
+    Rect? bounds(GlobalKey key) {
+      final box = key.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+      return (box.localToGlobal(Offset.zero) - origin) & box.size;
+    }
+
     var top = 0.0;
     var bottom = field.size.height;
-    final submit = _submitKey.currentContext?.findRenderObject();
-    if (submit is RenderBox && submit.hasSize) {
-      final origin = field.localToGlobal(Offset.zero).dy;
-      final action =
-          submit.localToGlobal(submit.size.bottomLeft(Offset.zero)).dy - origin;
-      if (action >= bottom && action <= available) {
-        if (includeSubmit) bottom = action;
-        // The old scroll offset may put the heading under the toolbar
-        // even after unfolding. Reveal the largest complete sign-in group
-        // that fits, keeping the focused field as the fallback.
-        for (final key in [_signInHeadingKey, _modeSelectorKey, _usernameKey]) {
-          final start = key.currentContext?.findRenderObject();
-          if (start is! RenderBox || !start.hasSize) continue;
-          final y = start.localToGlobal(Offset.zero).dy - origin;
-          if (y <= 0 && action - y <= available) {
-            top = y;
-            bottom = action;
-            break;
-          }
+    final submit = bounds(_submitKey)?.bottom;
+    final content = bounds(_contentKey);
+    if (submit != null && submit >= bottom && submit <= available) {
+      if (includeSubmit) bottom = submit;
+      // A previous window's scroll offset can leave half a control under
+      // the toolbar. Keep the largest group that fits above the keyboard.
+      for (final start in [
+        content?.top,
+        bounds(_modeSelectorKey)?.top,
+        bounds(_usernameKey)?.top,
+      ]) {
+        if (start != null && start <= 0 && submit - start <= available) {
+          top = start;
+          bottom = submit;
+          break;
         }
+      }
+      // Include secondary sign-in methods only when they fit as well.
+      if (content != null && content.bottom - top <= available) {
+        bottom = content.bottom;
       }
     }
     final height = bottom - top;
@@ -1518,6 +1525,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
     return AutofillGroup(
       onDisposeAction: AutofillContextAction.cancel,
       child: Column(
+        key: _contentKey,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           // Keep the fields reachable in compact form areas by hiding the
@@ -1544,7 +1552,6 @@ class _LoginPageState extends ConsumerState<LoginPage>
           ],
           if (compactHeader && _mode == _AuthMode.login)
             Wrap(
-              key: _signInHeadingKey,
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
@@ -1926,7 +1933,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                     : _authController.error,
               ),
             ],
-            const SizedBox(height: 12),
+            SizedBox(height: fieldGap),
             GfButton(
               key: _submitKey,
               label: _submitLabel(l10n),
@@ -1994,7 +2001,8 @@ class _LoginPageState extends ConsumerState<LoginPage>
                     : GfText(l10n.commonRetry),
               ),
             ],
-            if (_mode != _AuthMode.forgotPassword) _buildSignInMethods(l10n),
+            if (_mode != _AuthMode.forgotPassword)
+              _buildSignInMethods(l10n, gap: fieldGap),
             if (_mode == _AuthMode.login && _registrationError != null)
               TextButton(
                 onPressed: _loadRegistration,
@@ -2017,7 +2025,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
 
   /// The secondary providers stay folded so the common phone viewport shows
   /// the whole form without scrolling (issue #888).
-  Widget _buildSignInMethods(AppLocalizations l10n) {
+  Widget _buildSignInMethods(AppLocalizations l10n, {double gap = 12}) {
     final LoginPageProps? options = _registration;
     if (options == null) return const SizedBox.shrink();
     final List<SignInMethod> methods = availableSignInMethods(
@@ -2029,7 +2037,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const SizedBox(height: 12),
+        SizedBox(height: gap),
         OutlinedButton.icon(
           key: const Key('login-more-methods'),
           focusNode: _moreMethodsFocusNode,

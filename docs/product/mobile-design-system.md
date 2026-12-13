@@ -165,8 +165,10 @@ margins and a keyboard, the controls move beside the form if the available width
 480 points and the height is below 160 points (220 points for text scales above 1.5).
 After focus or window changes the form keeps the active field visible, including the
 submit button after the final field when both fit. With enough room, the visible group
-extends upward to the username, mode selector or compact sign-in heading. Manual
-scrolling preserves focus and the user's scroll position. Above 2× text size,
+extends upward to the username, mode selector or compact sign-in heading. Compact
+forms keep 8 points between fields and actions. When the secondary sign-in button also
+fits, its full height is included in the visible group. Manual scrolling preserves
+focus and the user's scroll position. Above 2× text size,
 field labels float even when the field is empty. When the captcha no longer fits inline,
 the challenge stacks above the same input and preserves the current text selection.
 A full-width status strip contributes no horizontal toolbar inset, even alongside a radial HUD.
