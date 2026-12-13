@@ -501,6 +501,138 @@ void main() {
     await dispose(tester);
   });
 
+  for (final (size, bottom, inset) in const [
+    (Size(382, 634), 34.0, 265.0),
+    (Size(594, 422), 34.0, 194.0),
+    (Size(750, 358), 20.0, 224.0),
+  ]) {
+    testWidgets(
+      'forward search leaves a selectable recipient with and without the keyboard at $size',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await pumpActions(tester);
+        await openActions(tester, find.text('消息 1'));
+        await tester.tap(find.text('Forward'));
+        await tester.pumpAndSettle();
+        await tester.binding.setSurfaceSize(size);
+        final safe = FakeViewPadding(bottom: bottom);
+        tester.view
+          ..viewPadding = safe
+          ..padding = safe;
+        await tester.pumpAndSettle();
+        final search = find.byType(GfGlassSearchPill);
+        final field = find.descendant(
+          of: search,
+          matching: find.byType(EditableText),
+        );
+        final tile = find.byType(CheckboxListTile).first;
+        final action = find.byKey(const Key('forward-bottom-glass-bar'));
+        expect(
+          tile.hitTestable(),
+          findsOneWidget,
+          reason: 'No recipient visible on opening',
+        );
+        await tester.enterText(field, 'bob');
+        final editor = tester.state<EditableTextState>(field);
+        // The preview strip yields space on 18 Pro when the IME rises.
+        final height = size.height + (size.height - inset < 220 ? 44.0 : 0.0);
+        await tester.binding.setSurfaceSize(Size(size.width, height));
+        tester.view
+          ..padding = const FakeViewPadding()
+          ..viewInsets = FakeViewPadding(bottom: inset);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(tester.state<EditableTextState>(field), same(editor));
+        expect(editor.widget.focusNode.hasFocus, isTrue);
+        expect(field.hitTestable(), findsOneWidget);
+        expect(tile.hitTestable(), findsOneWidget);
+        expect(
+          tester.getBottomRight(tile).dy,
+          lessThanOrEqualTo(height - inset),
+        );
+        expect(tester.getRect(tile).overlaps(tester.getRect(action)), isFalse);
+        if (size.width >= 560) {
+          final mode = find.byType(GfGlassSegmentedControl<bool>);
+          expect(
+            mode.hitTestable(),
+            findsOneWidget,
+            reason: 'Show the forwarding mode above confirmation',
+          );
+          expect(
+            tester.getBottomRight(mode).dy,
+            lessThanOrEqualTo(tester.getTopLeft(action).dy),
+          );
+          await tester.tap(find.text('As chat history'));
+          await tester.pumpAndSettle();
+          expect(
+            tester.widget<GfGlassSegmentedControl<bool>>(mode).selected,
+            isTrue,
+          );
+        }
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(tester.widget<CheckboxListTile>(tile).value, isTrue);
+        final send = find.descendant(
+          of: action,
+          matching: find.byType(FilledButton),
+        );
+        expect(send.hitTestable(), findsOneWidget);
+        expect(tester.widget<FilledButton>(send).onPressed, isNotNull);
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(tester.widget<FilledButton>(send).onPressed, isNull);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(action, findsNothing);
+        expect(find.text('消息 1'), findsOneWidget);
+        await dispose(tester);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+  }
+
+  testWidgets(
+    'forward search retains focus, selection and results when folding with the same keyboard height',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pumpActions(tester);
+      await openActions(tester, find.text('消息 1'));
+      await tester.tap(find.text('Forward'));
+      await tester.pumpAndSettle();
+      await tester.binding.setSurfaceSize(const Size(750, 402));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 224);
+      await tester.pumpAndSettle();
+      final field = find.descendant(
+        of: find.byType(GfGlassSearchPill),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(field, 'bob');
+      final editor = tester.state<EditableTextState>(field);
+      editor.widget.controller.selection = const TextSelection.collapsed(
+        offset: 2,
+      );
+      for (final window in const [Size(382, 634), Size(750, 402)]) {
+        await tester.binding.setSurfaceSize(window);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(tester.state<EditableTextState>(field), same(editor));
+        expect(editor.widget.focusNode.hasPrimaryFocus, isTrue);
+        expect(editor.widget.controller.selection.baseOffset, 2);
+        expect(editor.widget.controller.text, 'bob');
+        expect(field.hitTestable(), findsOneWidget);
+        expect(
+          find.byType(CheckboxListTile).hitTestable(),
+          findsOneWidget,
+          reason: 'Match must remain visible in $window',
+        );
+      }
+      await dispose(tester);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
   testWidgets(
     'recipient selection fits narrow screens with a search keyboard and large text',
     (tester) async {
