@@ -16,12 +16,12 @@ var (
 
 type MailQuery struct {
 	Filter string `json:"filter"`
-	Cursor uint64 `json:"cursor"`
+	Cursor MailID `json:"cursor"`
 	Limit  int    `json:"limit"`
 }
 
 type MailItem struct {
-	DeliveryID uint64     `json:"deliveryId"`
+	DeliveryID MailID     `json:"deliveryId"`
 	Title      string     `json:"title"`
 	Summary    string     `json:"summary"`
 	CreatedAt  time.Time  `json:"createdAt"`
@@ -35,7 +35,7 @@ type MailItem struct {
 
 type MailPage struct {
 	Items      []MailItem `json:"items"`
-	NextCursor uint64     `json:"nextCursor"`
+	NextCursor MailID     `json:"nextCursor"`
 }
 
 type MailContent struct {

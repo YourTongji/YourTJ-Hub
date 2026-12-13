@@ -739,6 +739,10 @@ listInboxMail:
             examples:
               success:
                 externalValue: ../fixtures/inbox-mail-page.json
+              mail_large:
+                externalValue: ../fixtures/inbox-mail-large.json
+              mail_empty:
+                externalValue: ../fixtures/inbox-mail-empty.json
       '400':
         description: Malformed or invalid parameters.
         content:
@@ -801,6 +805,8 @@ getInboxMail:
             examples:
               success:
                 externalValue: ../fixtures/inbox-mail-content.json
+              mail_large_detail:
+                externalValue: ../fixtures/inbox-mail-large-detail.json
               withRewards:
                 externalValue: ../fixtures/inbox-mail-rewards.json
               dryRun:
@@ -1793,6 +1799,154 @@ prepareInboxCampaign:
             examples:
               rejected:
                 externalValue: ../fixtures/inbox-conflict.json
+      '500':
+        description: Operation failed. No internal details are returned.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+
+findInboxPopup:
+  post:
+    tags: [InboxMail]
+    operationId: findInboxPopup
+    summary: Select one eligible inbox popup without recording an impression
+    description: >-
+      Order by descending priority, delivery time and ID. Only unread, unarchived, live mail is eligible. The server applies delays, snooze, session, rolling 24-hour and lifetime caps. Wait for a safe presentation opportunity before requesting an impression.
+    security:
+      - bearerAuth: []
+      - accessTokenCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/inbox-mail.yaml#/InboxPopupQuery
+    responses:
+      '200':
+        description: Select one eligible inbox popup without recording an impression.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/inbox-mail.yaml#/InboxPopupCandidateResponse
+            examples:
+              success:
+                externalValue: ../fixtures/inbox-popup-candidate.json
+              popup_empty:
+                externalValue: ../fixtures/inbox-popup-empty.json
+      '400':
+        description: Malformed or invalid parameters.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              invalid:
+                externalValue: ../fixtures/invalid-params.json
+              parse:
+                externalValue: ../fixtures/parse-failed.json
+      '401':
+        description: Missing or invalid session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              required:
+                externalValue: ../fixtures/auth-required.json
+      '403':
+        description: Missing permission, account not writable or CSRF failure.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              frozen:
+                externalValue: ../fixtures/account-frozen.json
+      '500':
+        description: Operation failed. No internal details are returned.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+
+changeInboxPopup:
+  post:
+    tags: [InboxMail]
+    operationId: changeInboxPopup
+    summary: Acknowledge an impression or update its popup decision
+    description: >-
+      Impression atomically rechecks the session and selected delivery. Only open on changed=true. Collapse permits manual restoration. Dismiss ends the current presentation. Snooze applies for 24 or 168 hours from server time. Never show is permanent for this delivery. No changes to claims or read status.
+    security:
+      - bearerAuth: []
+      - accessTokenCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/inbox-mail.yaml#/InboxPopupAction
+    responses:
+      '200':
+        description: Acknowledge an impression or update its popup decision.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/inbox-mail.yaml#/InboxPopupDecisionResponse
+            examples:
+              success:
+                externalValue: ../fixtures/inbox-popup-shown.json
+              popup_muted:
+                externalValue: ../fixtures/inbox-popup-muted.json
+              popup_replay:
+                externalValue: ../fixtures/inbox-popup-replay.json
+      '400':
+        description: Malformed or invalid parameters.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              invalid:
+                externalValue: ../fixtures/invalid-params.json
+              parse:
+                externalValue: ../fixtures/parse-failed.json
+      '401':
+        description: Missing or invalid session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              required:
+                externalValue: ../fixtures/auth-required.json
+      '403':
+        description: Missing permission, account not writable or CSRF failure.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              frozen:
+                externalValue: ../fixtures/account-frozen.json
+      '404':
+        description: The requested resource does not exist.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              rejected:
+                externalValue: ../fixtures/inbox-not-found.json
+      '429':
+        description: Interaction rate limit reached. Honor Retry-After.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              limited:
+                externalValue: ../fixtures/account-close-rate-limited.json
       '500':
         description: Operation failed. No internal details are returned.
         content:

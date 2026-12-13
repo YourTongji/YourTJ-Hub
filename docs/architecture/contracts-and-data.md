@@ -840,9 +840,9 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
 
 ### 持久化不变量
 
-主模型固定为 `Message → Message Version → Campaign → Campaign Run → Delivery → Claim`，共七张表：
+主模型固定为 `Message → Message Version → Campaign → Campaign Run → Delivery → Claim`，包含七张业务表和一张短期频控表。
 `inbox_message`、`inbox_message_version`、`inbox_campaign`、`inbox_campaign_attachment`、
-`inbox_campaign_run`、`inbox_delivery`、`inbox_claim`（`app/models/forum/inboxmail`，注册于
+`inbox_campaign_run`、`inbox_delivery`、`inbox_claim`、`inbox_popup_impression`（`app/models/forum/inboxmail`，注册于
 `app/migration` 的 `SchemaModels`，PostgreSQL 与 SQLite 双方言建表）。
 
 硬性不变量：
@@ -975,6 +975,19 @@ TestInboxComposer 和 TestPostgreSQLInboxComposer 覆盖。
 创建、修改和状态变更在同一事务写入 `opt_record`（系统目标，操作编号 15），记录操作者、时间、活动、版本、动作、修订、前后配置哈希与状态、撤回标记、受众估算和附件估算。草稿未发布时人数尚未计算。日志不包含正文、筛选条件、抽样名单和确认令牌。审计落库失败时连同版本、任务和配置一起回滚。撤回只取消可见性和后续领取，不改写已发奖励。
 
 `Planned`：独立授权上线时，在权限枚举末尾追加三项并按上表回填授权，核对有效角色和审计记录后切换 `ResolveOperator` 与后台路由映射。保留原有权限编号，撤掉过渡映射前先验证降权、失效与撤回场景。
+
+### 站内信跨端契约和弹窗频控（#786）
+
+`Current`  用户端投递 ID、附件 ID 和信箱游标取数据库有符号 64 位正整数，游标还允许 0。响应在 2⁵³−1 以内保持 JSON 数字，超过时使用十进制字符串。请求可使用规范的十进制字符串，大于安全整数上限的裸数字、前导零、小数、科学计数法和溢出均按解析错误处理。Web 原样回传 ID，Flutter 原生端通过 `inboxMailIdForJson` 编码。管理端仍按原有数值 ID 契约操作，录入超出安全整数范围时应拒绝提交。
+
+服务端空集合始终用 `[]`。旧数据返回缺省或 null 集合时，客户端按空集合读取。未知 block 不渲染原始 payload，未知领取状态展示为 unknown，是否可重试单独看 `claimable`。无候选返回 `{"available":false}`。客户端分支以 HTTP 状态、`messageCode` 和业务状态为准。典型错误包括 400 的 `common.request.parseFailed` 或 `common.request.invalidParams`、404 的 `page.notFound`、403 的 `permission.denied`。用户端不能提交 userId、计数或展示时间。
+
+1. Web/App 为每个界面会话生成 16 到 96 位随机标识（字母、数字、下划线或连字符），登出时轮换，最长 30 天。禁止使用设备号或登录令牌。调用 `POST /api/inbox-mail/popup-candidate` 只查询。候选限未读、未归档、未撤回、未过期且达到展示延时的正式投递，按优先级、投递时间、投递 ID 降序取一封。
+2. 客户端在编辑、登录、键盘打开或有其他模态时抑制展示。准备好展示时向 `POST /api/inbox-mail/popup-action` 提交 session、deliveryId 和 `impression`。服务端锁定收件人后复核排序、有效期和限额，接受一次才返回 `changed=true` 和 `state=shown`。请求重放或过期候选不能再次自动打开。展示与走完正文的 read 互相独立。
+3. 每会话最多一次，任意滚动 24 小时最多两次，单封最多三次。活动可进一步下调。满 24 小时时旧记录退出窗口。频控表只存用户、投递、会话摘要和接受时间，按用户和摘要唯一，生命周期清理时删除。单封累计数和首次互动时间另存在投递上，不随频控清理重置。
+4. `collapse` 收纳后可在当前会话手动展开，`dismiss` 结束本次呈现，`snooze_1d` / `snooze_7d` 表示自服务端接受起 24 / 168 小时后重新参与排序，`never_show` 永久屏蔽本封。只接受最近一次成功展示的会话操作。重试不延长休眠，旧操作不能解除屏蔽。以上操作均不修改已读、归档和奖励状态。
+
+`Partial`  浏览器和 App 的交互与安全展示时机分别由 #780、#782 落地。OpenAPI、路由快照与 `packages/api-contract/fixtures/inbox-*.json` 经契约检查校验。Go 路由测试、Web 的 `inbox-contract.test.ts` 和 Flutter 的 `inbox_mail_test.dart` 共用大整数、空集合、弹窗与错误样例。
 
 ## Persistent anonymous personas
 

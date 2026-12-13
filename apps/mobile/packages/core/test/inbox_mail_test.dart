@@ -13,6 +13,97 @@ Map<String, dynamic> mailFixture(String name) =>
         as Map<String, dynamic>;
 
 void main() {
+  test('shared popup decisions and large IDs round-trip without rounding', () {
+    final item = InboxMailPage.fromJson(
+      mailFixture('inbox-mail-large'),
+    ).items.single;
+    final detail = InboxMailContent.fromJson(
+      mailFixture('inbox-mail-large-detail'),
+    );
+    final popup = InboxPopupCandidate.fromJson(
+      mailFixture('inbox-popup-candidate'),
+    );
+    expect(item.deliveryId, 9223372036854775806);
+    expect(detail.item.deliveryId, item.deliveryId);
+    expect(popup.deliveryId, item.deliveryId);
+    expect(popup.snoozeDays, 1);
+    expect(inboxMailIdForJson(item.deliveryId), '9223372036854775806');
+    expect(inboxMailIdForJson(7201), 7201);
+    expect(
+      InboxPopupCandidate.fromJson(mailFixture('inbox-popup-empty')).available,
+      isFalse,
+    );
+    expect(
+      InboxPopupDecision.fromJson(mailFixture('inbox-popup-shown')).shouldOpen,
+      isTrue,
+    );
+    expect(
+      InboxPopupDecision.fromJson(mailFixture('inbox-popup-replay')).shouldOpen,
+      isFalse,
+    );
+    expect(
+      InboxPopupDecision.fromJson(mailFixture('inbox-popup-muted')).state,
+      'muted',
+    );
+    expect(
+      InboxPopupDecision.fromJson({
+        'changed': true,
+        'state': 'future',
+      }).shouldOpen,
+      isFalse,
+    );
+    for (final bad in [
+      null,
+      1.25,
+      9007199254740992,
+      '01',
+      '9223372036854775808',
+      '1e5',
+      '0',
+    ]) {
+      expect(
+        () => InboxPopupCandidate.fromJson({
+          'available': true,
+          'deliveryId': bad,
+        }),
+        throwsFormatException,
+      );
+    }
+  });
+  test(
+    'empty collections and future values are inert and keep claims independent',
+    () {
+      expect(
+        InboxMailPage.fromJson(mailFixture('inbox-mail-empty')).items,
+        isEmpty,
+      );
+      expect(
+        InboxMailPage.fromJson({'items': null, 'nextCursor': 0}).items,
+        isEmpty,
+      );
+      final data = mailFixture('inbox-claim-all')
+        ..['claimState'] = 'new'
+        ..['claimable'] = true;
+      ((data['attachments'] as List).first as Map)['status'] = 'new';
+      final claim = InboxClaimResult.fromJson(data);
+      expect(claim.claimState, 'unknown');
+      expect(claim.claimable, isTrue);
+      expect(claim.attachments.single.status, 'unknown');
+      expect(
+        InboxClaimResult.fromJson({...data, 'attachments': null}).attachments,
+        isEmpty,
+      );
+      final error =
+          jsonDecode(
+                File(
+                  '../../../../packages/api-contract/fixtures/inbox-not-found.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, dynamic>;
+      expect(error['messageCode'], 'page.notFound');
+      expect(error['result'], isNull);
+    },
+  );
   test('editor test copies have inert rewards and never offer claims', () {
     final result = InboxMailContent.fromJson(mailFixture('inbox-mail-test'));
     expect(result.item.isTest, isTrue);

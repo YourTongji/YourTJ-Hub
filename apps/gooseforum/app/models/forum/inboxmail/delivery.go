@@ -82,6 +82,7 @@ type DeliveryEntity struct {
 	FirstDismissedAt  *time.Time `gorm:"column:first_dismissed_at" json:"-"`
 	FirstSnoozedAt    *time.Time `gorm:"column:first_snoozed_at" json:"-"`
 	FirstCTAAt        *time.Time `gorm:"column:first_cta_at" json:"-"`
+	PopupCount        int        `gorm:"column:popup_count;not null;default:0" json:"-"`
 	PopupState        string     `gorm:"column:popup_state;type:varchar(16);not null;default:'pending';index:idx_inbox_delivery_user_popup_id,priority:2" json:"popupState"`
 	PopupSnoozeUntil  *time.Time `gorm:"column:popup_snooze_until;type:timestamp" json:"popupSnoozeUntil,omitempty"`
 	PopupDecidedAt    *time.Time `gorm:"column:popup_decided_at;type:timestamp" json:"popupDecidedAt,omitempty"`

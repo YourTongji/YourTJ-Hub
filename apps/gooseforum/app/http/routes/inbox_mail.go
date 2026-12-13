@@ -34,6 +34,8 @@ func registerInboxMailRoutes(login *gin.RouterGroup) {
 	mail := login.Group("inbox-mail")
 	mail.POST("list", UpLimitedStrictJsonReq(4096, api.ListInboxMail))
 	mail.POST("detail", UpLimitedStrictJsonReq(4096, api.GetInboxMail))
+	mail.POST("popup-candidate", UpLimitedStrictJsonReq(4096, api.FindInboxPopup))
+	mail.POST("popup-action", middleware.CheckWritableAccountAllowPendingActivation, middleware.RateLimit(middleware.RateLimitInteract), UpLimitedStrictJsonReq(4096, api.ChangeInboxPopup))
 	for _, action := range []string{"read", "archive", "unarchive"} {
 		mail.POST(action, middleware.CheckWritableAccountAllowPendingActivation, UpLimitedStrictJsonReq(4096, api.ChangeInboxMail(action)))
 	}

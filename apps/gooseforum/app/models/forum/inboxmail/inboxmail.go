@@ -61,7 +61,7 @@ const AnonymizedUserID uint64 = 0
 
 // AllModels returns every inboxmail model for AutoMigrate in tests and future
 // tooling. The production entry point is migration.SchemaModels(), which lists
-// the same seven models explicitly (a slice literal cannot spread a call);
+// the same models explicitly (a slice literal cannot spread a call);
 // TestSchemaModelsRegistersInboxModels guards the two lists against drift.
 func AllModels() []any {
 	return []any{
@@ -72,5 +72,6 @@ func AllModels() []any {
 		&CampaignRunEntity{},
 		&DeliveryEntity{},
 		&ClaimEntity{},
+		&PopupImpressionEntity{},
 	}
 }

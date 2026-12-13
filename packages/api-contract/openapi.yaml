@@ -110,6 +110,10 @@ paths:
     $ref: ./paths/inbox-mail.yaml#/recordInboxActionClick
   /api/admin/inbox-mail/campaigns/prepare:
     $ref: ./paths/inbox-mail.yaml#/prepareInboxCampaign
+  /api/inbox-mail/popup-candidate:
+    $ref: ./paths/inbox-mail.yaml#/findInboxPopup
+  /api/inbox-mail/popup-action:
+    $ref: ./paths/inbox-mail.yaml#/changeInboxPopup
   /api/admin/inbox-mail/message-preview:
     $ref: ./paths/inbox-mail.yaml#/previewInboxMessage
   /api/admin/decorations:

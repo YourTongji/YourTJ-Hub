@@ -14,7 +14,7 @@ import (
 var ErrMailForbidden = errors.New("delivery unavailable")
 
 type ClaimResult struct {
-	DeliveryID  uint64           `json:"deliveryId"`
+	DeliveryID  MailID           `json:"deliveryId"`
 	ClaimState  string           `json:"claimState"`
 	Claimable   bool             `json:"claimable"`
 	Attachments []AttachmentView `json:"attachments"`
@@ -199,7 +199,7 @@ func (t claimTarget) result(tx *gorm.DB, out *ClaimResult) error {
 			return ErrMailForbidden
 		}
 	}
-	*out = ClaimResult{DeliveryID: d.Id, Attachments: items, ClaimState: state, Claimable: available}
+	*out = ClaimResult{DeliveryID: MailID(d.Id), Attachments: items, ClaimState: state, Claimable: available}
 	return nil
 }
 
