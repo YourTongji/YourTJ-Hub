@@ -175,7 +175,7 @@ func NewTopicFactsTx(tx *gorm.DB, ids []uint64) ([]Entity, error) {
 	if len(ids) == 0 {
 		return rows, nil
 	}
-	err := tx.Model(&Entity{}).Select("id,user_id,first_public_at,first_public_estimated").Where("id IN ? AND "+PublicScopePredicate(tableName), ids[:min(len(ids), 20)]).Where(FirstPostVisiblePredicate(tableName)).Where("user_id IN (?)", users.EligibleIDsQuery(tx.Statement.Context)).Find(&rows).Error
+	err := tx.Model(&Entity{}).Select("id,user_id,first_public_at,first_public_estimated").Where("id IN ? AND "+PublicScopePredicate(tableName), ids[:min(len(ids), 20)]).Where(FirstPostVisiblePredicate(tableName)).Where("user_id IN (?)", users.EligibleIDsQueryTx(tx)).Find(&rows).Error
 	return rows, err
 }
 
