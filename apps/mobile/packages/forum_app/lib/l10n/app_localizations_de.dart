@@ -4290,6 +4290,18 @@ class AppLocalizationsDe extends AppLocalizations {
       'Der Dev-Verteilungsstatus ist nicht erreichbar. Du kannst diesen Build weiter verwenden.';
 
   @override
+  String get previewCurrentLabel => 'Aktuell';
+
+  @override
+  String get previewBuildingLabel => 'Im Aufbau';
+
+  @override
+  String get previewStaleLabel => 'Update bereit';
+
+  @override
+  String get previewUnknownLabel => 'Status unbekannt';
+
+  @override
   String get previewStatusLink => 'Dev-Builds';
 
   @override

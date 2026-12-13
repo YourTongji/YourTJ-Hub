@@ -4039,6 +4039,18 @@ class AppLocalizationsZh extends AppLocalizations {
   String get previewStatusUnknown => '暂时无法读取开发分发状态，你仍可以继续使用当前开发版本。';
 
   @override
+  String get previewCurrentLabel => '已是最新';
+
+  @override
+  String get previewBuildingLabel => '构建中';
+
+  @override
+  String get previewStaleLabel => '有新版本';
+
+  @override
+  String get previewUnknownLabel => '状态未知';
+
+  @override
   String get previewStatusLink => '开发构建';
 
   @override

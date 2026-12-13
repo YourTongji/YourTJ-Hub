@@ -10,9 +10,16 @@ import 'package:ui_kit/ui_kit.dart';
 /// [animate] marks settling changes; finger-tracked changes apply directly.
 @immutable
 class ChromeReveal {
-  const ChromeReveal(this.value, {this.animate = false});
+  const ChromeReveal(
+    this.value, {
+    required this.navigation,
+    this.animate = false,
+  });
 
   final double value;
+  // The bottom dock and its adjacent action stay together while the title
+  // scrolls out above a multi-row toolbar.
+  final double navigation;
   final bool animate;
 }
 
@@ -28,21 +35,30 @@ class ReadingChrome extends ChangeNotifier {
   double _travel = 64;
   set travel(double value) => _travel = math.max(48, value);
 
+  /// A complete title can leave before the filters. Single-row headers have
+  /// no intermediate resting position.
+  double get _filterFraction =>
+      travel >= kToolbarHeight + kMinInteractiveDimension
+      ? (travel - kToolbarHeight) / travel
+      : 1;
+
   /// Reveal at the start of the current drag; settling follows the net
   /// movement of the gesture, not a last-frame jitter.
   double? _gestureStart;
 
   final ValueNotifier<ChromeReveal> _reveal = ValueNotifier(
-    const ChromeReveal(1),
+    const ChromeReveal(1, navigation: 1),
   );
-  bool _hidden = false;
+  double _collapsedHeader = 0;
   int _direction = 0;
 
   /// Continuous position for widgets that move with the scroll.
   ValueListenable<ChromeReveal> get reveal => _reveal;
 
-  /// Whether chrome is mostly off screen; listeners hear only its flips.
-  bool get hidden => _hidden;
+  /// Only whole rows drive alignment of inactive tabs.
+  double get collapsedHeader => _collapsedHeader;
+
+  bool get hidden => _reveal.value.navigation < .5;
 
   void show() {
     _direction = 0;
@@ -63,12 +79,16 @@ class ReadingChrome extends ChangeNotifier {
       show();
       return;
     }
-    if (delta == 0 || pixels > maxScrollExtent) return;
-    _direction = delta > 0 ? 1 : -1;
+    // Count only movement inside the scroll range. A spring returning from
+    // bottom overscroll otherwise looks like an intentional reverse drag.
+    final previous = (pixels - delta).clamp(0.0, maxScrollExtent);
+    final movement = pixels.clamp(0.0, maxScrollExtent) - previous;
+    if (movement == 0) return;
+    _direction = movement > 0 ? 1 : -1;
     // Near the top the header stays tied to the content it covers.
     final double floor = (1 - pixels / travel).clamp(0.0, 1.0);
     _set(
-      (_reveal.value.value - delta / travel).clamp(floor, 1.0),
+      (_reveal.value.value - movement / travel).clamp(floor, 1.0),
       animate: false,
     );
   }
@@ -82,25 +102,43 @@ class ReadingChrome extends ChangeNotifier {
     _gestureStart = null;
     if (value == 0 || value == 1) return;
     final bool show;
-    if (pixels < travel) {
-      show = true;
-    } else if (velocity.abs() > 600) {
+    if (velocity.abs() > 600) {
       show = velocity < 0;
     } else if (start != null && (value - start).abs() > .02) {
       show = value > start;
     } else {
       show = _direction < 0;
     }
-    _set(show ? 1 : 0, animate: true);
+    // Don't uncover empty top padding or snap a tall header back over the
+    // first post when there is enough room to leave just the filters pinned.
+    final target = show || pixels < kToolbarHeight
+        ? 1.0
+        : pixels < travel
+        ? _filterFraction
+        : 0.0;
+    _set(target, animate: true);
   }
 
   void _set(double value, {required bool animate}) {
     final ChromeReveal current = _reveal.value;
-    if (current.value == value && current.animate == animate) return;
-    _reveal.value = ChromeReveal(value, animate: animate);
-    final bool hidden = value < .5;
-    if (hidden == _hidden) return;
-    _hidden = hidden;
+    final navigation = (value / _filterFraction).clamp(0.0, 1.0);
+    if (current.value == value &&
+        current.navigation == navigation &&
+        current.animate == animate) {
+      return;
+    }
+    _reveal.value = ChromeReveal(
+      value,
+      navigation: navigation,
+      animate: animate,
+    );
+    final collapsed = hidden
+        ? travel
+        : value < 1 && value <= _filterFraction && _filterFraction < 1
+        ? kToolbarHeight
+        : 0.0;
+    if (_collapsedHeader == collapsed) return;
+    _collapsedHeader = collapsed;
     notifyListeners();
   }
 
@@ -139,7 +177,11 @@ class ReadingChromeSlide extends ConsumerWidget {
         valueListenable: ref.watch(readingChromeProvider).reveal,
         child: child,
         builder: (context, reveal, child) => AnimatedSlide(
-          offset: Offset(0, direction * (1 - reveal.value)),
+          offset: Offset(
+            0,
+            direction *
+                (1 - (direction > 0 ? reveal.navigation : reveal.value)),
+          ),
           duration: readingChromeDuration(context, reveal),
           curve: GfMotion.enterCurve,
           child: child,
@@ -157,14 +199,12 @@ class ReadingChromeSlide extends ConsumerWidget {
 class ChromeAlignedPage extends StatefulWidget {
   const ChromeAlignedPage({
     super.key,
-    required this.topInset,
-    required this.chromeHidden,
+    required this.collapsedHeader,
     required this.current,
     required this.child,
   });
 
-  final double topInset;
-  final bool chromeHidden;
+  final double collapsedHeader;
   final bool current;
   final Widget child;
 
@@ -176,6 +216,7 @@ class _ChromeAlignedPageState extends State<ChromeAlignedPage> {
   ScrollableState? _scrollable;
   ScrollPosition? _position;
   double? _restoreTo;
+  double? _alignedTo;
 
   // TabPageTransition and the shell disable tickers for off-screen pages.
   bool get _offstage => !TickerMode.valuesOf(context).enabled;
@@ -194,11 +235,8 @@ class _ChromeAlignedPageState extends State<ChromeAlignedPage> {
 
   void _sync() {
     if (!_offstage) return;
-    widget.chromeHidden ? _align() : _restore();
+    widget.collapsedHeader > 0 ? _align() : _restore();
   }
-
-  double _alignedOffset(ScrollPosition position) =>
-      math.min(widget.topInset, position.maxScrollExtent);
 
   /// The tracked position while its Scrollable still owns it. A feed that
   /// swaps its list for a loader or error disposes the position without
@@ -221,10 +259,17 @@ class _ChromeAlignedPageState extends State<ChromeAlignedPage> {
   void _align() {
     final ScrollPosition? position = _livePosition;
     if (position == null || !position.hasContentDimensions) return;
-    if (_restoreTo != null) return;
-    final double target = _alignedOffset(position);
-    if (position.pixels >= target) return;
-    _restoreTo = position.pixels;
+    // An untouched tab can transition from the full header to just the
+    // title row. Remember the reader's offset across both adjustments.
+    if (position.pixels != _alignedTo) _restoreTo = null;
+    final original = _restoreTo ?? position.pixels;
+    final target = math.min(
+      math.max(original, widget.collapsedHeader),
+      position.maxScrollExtent,
+    );
+    if (position.pixels == target) return;
+    _restoreTo = original;
+    _alignedTo = target;
     position.jumpTo(target);
   }
 
@@ -236,7 +281,11 @@ class _ChromeAlignedPageState extends State<ChromeAlignedPage> {
       return;
     }
     // Only undo this widget's own move; a page the reader scrolled stays.
-    if (position.pixels == _alignedOffset(position)) position.jumpTo(from);
+    if (position.pixels == _alignedTo) {
+      position.jumpTo(
+        from.clamp(position.minScrollExtent, position.maxScrollExtent),
+      );
+    }
   }
 
   void _track(BuildContext? context, int depth, Axis axis) {
@@ -249,7 +298,7 @@ class _ChromeAlignedPageState extends State<ChromeAlignedPage> {
     _restoreTo = null;
     // A freshly laid out page has not been seen yet, so it starts aligned
     // whether it enters mid-swipe or becomes current first.
-    if (widget.chromeHidden) _align();
+    if (widget.collapsedHeader > 0) _align();
   }
 
   @override

@@ -486,7 +486,7 @@ void main() {
     final viewport = tester.getRect(find.byKey(const Key('window')));
     expect(tester.getRect(find.byKey(const Key('article'))).top, viewport.top);
     expect(
-      tester.getRect(find.text('Dev builds')).right,
+      tester.getRect(find.byKey(const Key('preview-status-toggle'))).right,
       lessThanOrEqualTo(867),
     );
     expect(tester.getRect(find.byKey(const Key('pocket'))).top, 180);
@@ -518,10 +518,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('Cannot read dev distribution status'),
-      findsOneWidget,
-    );
+    expect(find.text('Status unknown'), findsOneWidget);
     expect(find.byKey(const Key('bottom')), findsNothing);
     final rail = tester.getRect(find.byKey(const Key('rail')));
     final content = tester.getRect(find.byKey(const Key('content')));

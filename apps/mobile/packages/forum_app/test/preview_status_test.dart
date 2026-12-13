@@ -1,7 +1,11 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
+import 'package:forum_app/src/app_config.dart';
 import 'package:forum_app/src/updates/preview_status.dart';
 
 void main() {
@@ -121,26 +125,113 @@ void main() {
     }
   });
 
-  testWidgets(
-    'offline previews show an actionable notice without blocking the app',
-    (tester) async {
+  testWidgets('a moving overlay cannot paint across the dev label', (
+    tester,
+  ) async {
+    final boundary = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: RepaintBoundary(
+          key: boundary,
+          child: PreviewStatusHost(
+            fetchStatus: () async => null,
+            child: Transform.translate(
+              offset: const Offset(0, -24),
+              child: const ColoredBox(
+                color: Color(0xffff0000),
+                child: SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final top = tester
+        .getBottomLeft(find.byKey(const Key('preview-status-toggle')))
+        .dy;
+    await tester.runAsync(() async {
+      final render =
+          boundary.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await render.toImage();
+      final rgba = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      final pixel = (top.round() - 2) * image.width + 2;
+      expect(rgba!.getUint8(pixel * 4 + 1), isNonZero);
+      image.dispose();
+    });
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('preview status leaves one row and expands for the full notice', (
+    tester,
+  ) async {
+    const viewport = Key('forum');
+    var pageTaps = 0;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final (size, right, scale) in [
+      (const Size(466, 678), 84.0, 1.0),
+      (const Size(320, 568), 0.0, 2.0),
+      (const Size(951, 669), 84.0, 1.0),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.padding = tester.view.viewPadding = FakeViewPadding(
+        right: right,
+      );
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery.withClampedTextScaling(
+            minScaleFactor: scale,
+            maxScaleFactor: scale,
+            child: child!,
+          ),
           home: PreviewStatusHost(
             fetchStatus: () async => throw Exception('offline'),
-            child: const Text('Forum remains available'),
+            child: GestureDetector(
+              key: viewport,
+              behavior: HitTestBehavior.opaque,
+              onTap: () => pageTaps++,
+              child: const SizedBox.expand(),
+            ),
           ),
         ),
       );
-      await tester.pump();
-      expect(find.text('Forum remains available'), findsOneWidget);
+      await tester.pumpAndSettle();
+      final top = tester.getTopLeft(find.byKey(viewport)).dy;
+      expect(top, inInclusiveRange(44, 56));
+      final label = find.text(
+        scale > 1
+            ? (AppConfig.isDev ? 'DEV' : 'PROD TEST')
+            : AppConfig.previewLabel,
+      );
+      final toggle = find.byKey(const Key('preview-status-toggle'));
+      expect(label, findsOneWidget);
+      expect(find.text('Status unknown'), findsOneWidget);
+      expect(find.textContaining('Cannot read'), findsNothing);
+      expect(
+        tester.getTopRight(label).dx,
+        lessThanOrEqualTo(size.width - right),
+      );
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(find.text(AppConfig.previewLabel), findsOneWidget);
       expect(find.text('Dev builds'), findsOneWidget);
       expect(find.textContaining('Cannot read'), findsOneWidget);
+      final before = pageTaps;
+      await tester.tap(find.byKey(viewport));
+      expect(pageTaps, before + 1);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(find.byKey(viewport)).dy, top);
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
-    },
-  );
+    }
+  });
+
   test(
     'a newer source building is different from an available newer package',
     () {

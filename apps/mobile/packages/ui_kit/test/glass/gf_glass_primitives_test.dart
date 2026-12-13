@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/src/components/surfaces/gf_glass_group.dart';
 import 'package:ui_kit/src/components/surfaces/gf_glass_lens.dart';
@@ -328,6 +329,33 @@ void main() {
   });
 
   group('GfScrollEdgeBlur', () {
+    testWidgets('overlapping controls and edges sample separate backdrops', (
+      tester,
+    ) async {
+      final controls = BackdropKey();
+      for (final style in GfScrollEdgeStyle.values) {
+        await tester.pumpWidget(
+          _app(
+            GfGlassGroup(
+              backdropKey: controls,
+              child: GfScrollEdgeBlur(
+                style: style,
+                child: const GfGlassSurface.regular(
+                  child: SizedBox(width: 44, height: 44),
+                ),
+              ),
+            ),
+          ),
+        );
+        final filters = tester.renderObjectList<RenderBackdropFilter>(
+          find.byType(BackdropFilter),
+        );
+        expect(filters, hasLength(2));
+        expect(filters.last.backdropKey, same(controls));
+        expect(filters.first.backdropKey, isNot(same(controls)));
+      }
+    });
+
     for (final Brightness brightness in Brightness.values) {
       for (final GfScrollEdgePosition edge in GfScrollEdgePosition.values) {
         for (final GfScrollEdgeStyle style in GfScrollEdgeStyle.values) {

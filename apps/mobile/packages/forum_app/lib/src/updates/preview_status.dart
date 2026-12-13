@@ -105,6 +105,7 @@ class _PreviewStatusHostState extends State<PreviewStatusHost>
   );
   Timer? _timer;
   bool _busy = false;
+  bool _expanded = false;
 
   @override
   void initState() {
@@ -165,90 +166,147 @@ class _PreviewStatusHostState extends State<PreviewStatusHost>
     super.dispose();
   }
 
+  Future<void> _openBuilds() async {
+    try {
+      await launchUrl(
+        Uri.parse(previewStatusUrl),
+        mode: LaunchMode.externalApplication,
+      );
+    } catch (_) {
+      // The notice and forum stay available even without an external browser.
+    }
+  }
+
+  Widget _toggle(
+    BuildContext context,
+    String summary, {
+    required bool compact,
+  }) {
+    final theme = Theme.of(context);
+    final summaryColor = _validity == PreviewValidity.stale
+        ? theme.colorScheme.primary
+        : theme.colorScheme.onSurfaceVariant;
+    final environment = AppConfig.isDev ? 'DEV' : 'PROD TEST';
+    return Semantics(
+      button: true,
+      expanded: _expanded,
+      child: InkWell(
+        key: const Key('preview-status-toggle'),
+        onTap: () => setState(() => _expanded = !_expanded),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Expanded(
+                flex: compact ? (AppConfig.isDev ? 1 : 2) : 5,
+                child: GfText(
+                  compact ? environment : AppConfig.previewLabel,
+                  semanticsLabel: AppConfig.previewLabel,
+                  style: theme.textTheme.labelMedium,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: compact && AppConfig.isDev ? 2 : 3,
+                child: GfText(
+                  summary,
+                  textAlign: TextAlign.end,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: summaryColor,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Icon(_expanded ? Icons.expand_less : Icons.expand_more, size: 18),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final (summary, message) = switch (_validity) {
+      PreviewValidity.current => (l10n.previewCurrentLabel, null),
+      PreviewValidity.building => (
+        l10n.previewBuildingLabel,
+        l10n.previewBuildPending,
+      ),
+      PreviewValidity.stale => (l10n.previewStaleLabel, l10n.previewStale),
+      PreviewValidity.unknown => (
+        l10n.previewUnknownLabel,
+        l10n.previewStatusUnknown,
+      ),
+    };
+    final media = MediaQuery.of(context);
+    final available =
+        media.size.height - media.padding.vertical - media.viewInsets.bottom;
+    // Background status refreshes leave a collapsed notice at the same height.
+    // Expanded diagnostics scroll independently even in a short window.
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Material(
           color: Theme.of(context).colorScheme.surfaceContainer,
           child: SafeArea(
             bottom: false,
-            child: SizedBox(
-              width: double.infinity,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                child: GfText(
-                  AppConfig.previewLabel,
-                  style: Theme.of(context).textTheme.labelSmall,
-                ),
-              ),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compact =
+                    constraints.maxWidth < media.textScaler.scale(12) * 28;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _toggle(context, summary, compact: compact),
+                    if (_expanded)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: (available / 3).clamp(48, 200),
+                        ),
+                        child: SingleChildScrollView(
+                          primary: false,
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (compact)
+                                GfText(
+                                  AppConfig.previewLabel,
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.labelMedium,
+                                ),
+                              if (message != null) GfText(message),
+                              TextButton(
+                                onPressed: _openBuilds,
+                                child: GfText(l10n.previewStatusLink),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ),
-        if (_validity != PreviewValidity.current)
-          Material(
-            color: Theme.of(context).colorScheme.secondaryContainer,
-            child: SafeArea(
-              top: false,
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final stacked =
-                        constraints.maxWidth < 600 ||
-                        MediaQuery.textScalerOf(context).scale(14) > 21;
-                    final message = GfText(
-                      _validity == PreviewValidity.building
-                          ? l10n.previewBuildPending
-                          : _validity == PreviewValidity.stale
-                          ? l10n.previewStale
-                          : l10n.previewStatusUnknown,
-                    );
-                    return Flex(
-                      direction: stacked ? Axis.vertical : Axis.horizontal,
-                      crossAxisAlignment: stacked
-                          ? CrossAxisAlignment.stretch
-                          : CrossAxisAlignment.center,
-                      children: [
-                        if (stacked) message else Expanded(child: message),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: () async {
-                              try {
-                                await launchUrl(
-                                  Uri.parse(previewStatusUrl),
-                                  mode: LaunchMode.externalApplication,
-                                );
-                              } catch (_) {
-                                // Keep the notice and app available when no browser can open.
-                              }
-                            },
-                            child: GfText(l10n.previewStatusLink),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-        // The development label already spans the status bar. Keep the
-        // original viewport size so native side-pocket coordinates still match.
+        // Keep the native window coordinates. Only the top safe area belongs
+        // to the notice. Route transitions and glass shadows stop at its edge.
         Expanded(
-          child: MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            child: widget.child,
+          child: ClipRect(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: widget.child,
+            ),
           ),
         ),
       ],
