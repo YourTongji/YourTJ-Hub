@@ -190,6 +190,16 @@ class _FixedRailEdgeNotifier extends RailEdgeOverrideNotifier {
   GfVerticalBarEdge? build() => _edge;
 }
 
+void _expectTopicPrompt(WidgetTester tester, String key) {
+  final empty = find.byKey(ValueKey(key));
+  expect(empty, findsOneWidget);
+  final label = tester.widget<RichText>(
+    find.descendant(of: empty, matching: find.byType(RichText)),
+  );
+  expect(label.text.style?.decoration, isNot(TextDecoration.underline));
+  expect(label.text.toPlainText(), '选择一个话题，查看正文和回复');
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -347,7 +357,7 @@ void main() {
       );
       expect(masterRect.width, closeTo(951 * 0.355, 8));
       expect(detailRect.left, closeTo(masterRect.right, 2));
-      expect(find.byKey(const ValueKey('home-split-empty-detail')), findsOneWidget);
+      _expectTopicPrompt(tester, 'home-split-empty-detail');
 
       // Pinned topics floating status pill present and toggles pinned strip.
       final pinnedPill = find.byKey(const ValueKey('home-pinned-status-pill'));
@@ -487,10 +497,7 @@ void main() {
         find.byKey(const ValueKey('category-rail-feed-mode')),
         findsOneWidget,
       );
-      expect(
-        find.byKey(const ValueKey('category-split-empty-detail')),
-        findsOneWidget,
-      );
+      _expectTopicPrompt(tester, 'category-split-empty-detail');
 
       await tester.tap(find.text('分类话题 0'));
       await tester.pumpAndSettle();

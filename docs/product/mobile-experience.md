@@ -156,8 +156,9 @@ master-detail splits (`base100` vs `canvasGrouped` separation + `gfPhysicalHairl
 nudged clear of active vertical hinges):
 - Home and Category (`GfSplitPreset.forum`, `35.5% / 55.0% / 9.5%`) pair the single active feed (with
   collapsible `GfFloatingStatusPill` pinned strip and selected-row highlight) beside an embedded live
-  `TopicPage` reader (with an expand-to-full-screen control and zero duplicate Hot feed fetch). On
-  compact, portrait and enlarged-text (`> 1.4×`) windows, the selected topic stays visible
+  `TopicPage` reader (with an expand-to-full-screen control and zero duplicate Hot feed fetch).
+  An empty reader prompts the user to choose a topic to read the post and replies. On compact,
+  portrait and enlarged-text (`> 1.4×`) windows, the selected topic stays visible
   after a fold. Back restores the retained feed. Home bounds single-column reading to `720dp`.
 - Messages (`GfSplitPreset.chat`, `35.5% / 55.0% / 9.5%`) pairs the conversation directory beside the
   active chat with `GlobalKey` element reparenting across resize, long-press `GfContextMenu` grid

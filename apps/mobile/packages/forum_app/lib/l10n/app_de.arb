@@ -137,6 +137,7 @@
   "publishRemoveImage": "Bild entfernen",
   "topicReplyTarget": "Antwort an {name}",
   "topicTitle": "Thema",
+  "topicSelectionPrompt": "Wähle ein Thema, um den Beitrag und die Antworten zu lesen.",
   "topicReply": "Antworten",
   "topicReplySuccess": "Antwort veröffentlicht",
   "topicReplyFailed": "Antwort fehlgeschlagen: {error}",

@@ -22,6 +22,7 @@ import '../../navigation/tab_scroll_registry.dart';
 import '../../theme/glass_preferences_provider.dart';
 import '../../widgets/compose_menu.dart';
 import '../topic/topic_page.dart';
+import '../topic/topic_selection_prompt.dart';
 import '../../server_messages.dart';
 import '../../widgets/status_views.dart';
 import '../../widgets/topic_list.dart';
@@ -1323,7 +1324,9 @@ class _HomePageState extends ConsumerState<HomePage>
                     onExpandFullScreen: () => context.push('/p/$selectedId'),
                   ),
                 ),
-          emptyDetail: _HomeSplitEmptyDetail(l10n: l10n),
+          emptyDetail: const TopicSelectionPrompt(
+            key: ValueKey('home-split-empty-detail'),
+          ),
         );
       },
     );
@@ -1426,49 +1429,6 @@ class _HomePageState extends ConsumerState<HomePage>
           ),
         );
       },
-    );
-  }
-}
-
-class _HomeSplitEmptyDetail extends StatelessWidget {
-  const _HomeSplitEmptyDetail({required this.l10n});
-
-  final AppLocalizations l10n;
-
-  @override
-  Widget build(BuildContext context) {
-    final GfColors colors = GfTheme.colorsOf(context);
-    final GfTypography typography = GfTheme.typographyOf(context);
-    return ColoredBox(
-      key: const ValueKey<String>('home-split-empty-detail'),
-      color: colors.canvasGrouped,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GfGlassSurface.regular(
-                shape: GfGlassShape.circle,
-                elevation: false,
-                padding: const EdgeInsets.all(16),
-                child: GfSymbol(
-                  'message-circle',
-                  size: 28,
-                  color: colors.iconMuted,
-                ),
-              ),
-              const SizedBox(height: 12),
-              GfText(
-                l10n.topicTitle,
-                style: typography.bodyStrong.copyWith(
-                  color: colors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

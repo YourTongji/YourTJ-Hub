@@ -882,6 +882,12 @@ abstract class AppLocalizations {
   /// **'Topic'**
   String get topicTitle;
 
+  /// No description provided for @topicSelectionPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a topic to read the post and replies.'**
+  String get topicSelectionPrompt;
+
   /// No description provided for @topicReply.
   ///
   /// In en, this message translates to:
