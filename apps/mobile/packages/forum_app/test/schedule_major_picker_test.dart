@@ -147,6 +147,72 @@ void main() {
     },
   );
 
+  testWidgets(
+    'landscape major search keeps a full matching row above the keyboard',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(874, 358);
+      tester.view.padding = tester.view.viewPadding = const FakeViewPadding(
+        left: 62,
+        right: 62,
+      );
+      addTearDown(tester.view.reset);
+      PkMajor? selected;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async {
+                  selected = await showGfBottomSheet<PkMajor>(
+                    context,
+                    keyboardAware: true,
+                    builder: (_) => const ScheduleMajorPicker(
+                      contextLabel: '2025-2026 · 2025',
+                      selectedCode: 'm1',
+                      items: [
+                        PkMajor(code: 'm1', name: '软件工程'),
+                        PkMajor(code: 'm2', name: '土木工程'),
+                      ],
+                    ),
+                  );
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final search = find.byType(EditableText);
+      await tester.enterText(search, 'm2');
+      final state = tester.state<EditableTextState>(search);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+      await tester.pumpAndSettle();
+      expect(tester.state(search), same(state));
+      expect(state.widget.focusNode.hasFocus, isTrue);
+      final row = find.byKey(const ValueKey('schedule-major-option-m2'));
+      final sheet = tester.getRect(find.byType(ScheduleMajorPicker));
+      expect(tester.getRect(row).bottom, lessThanOrEqualTo(sheet.bottom));
+      expect(search.hitTestable(), findsOneWidget);
+      await tester.enterText(search, 'xyz');
+      await tester.pumpAndSettle();
+      final l = AppLocalizations.of(tester.element(search));
+      expect(find.text(l.scheduleMajorNoMatch).hitTestable(), findsOneWidget);
+      await tester.enterText(search, 'm2');
+      await tester.pumpAndSettle();
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(selected?.code, 'm2');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   for (final lang in ['zh', 'en', 'ja', 'de']) {
     for (final brightness in Brightness.values) {
       testWidgets(
