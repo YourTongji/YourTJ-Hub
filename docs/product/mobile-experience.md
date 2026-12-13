@@ -1239,6 +1239,10 @@ retain separate identities and detail links. Identity text wraps with enlarged t
   the list fits between the system side insets and ends above the bottom action row. In short, wide
   windows the header hosts add, export and the conflict shortcut so the filters have room. Opening
   the keyboard also moves add and export to the header and releases the bottom space.
+  The custom-event sheet keeps Cancel and Save outside its scrolling choices. Day, period and
+  week controls have at least 44 logical pixels on each side. The summary preserves gaps between
+  selected weeks. Saving requires both periods and weeks and waits for a stable configuration.
+  The sheet closes on Save only after the planner accepts the event.
 - `Current`: choosing the already selected term, grade or major leaves every plan unchanged.
   Changing one of these values asks for confirmation when any plan contains courses or custom
   blocks, listing all plan names and affected counts. Cancel preserves the selection and content;

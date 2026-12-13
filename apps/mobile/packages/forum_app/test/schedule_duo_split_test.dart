@@ -270,6 +270,98 @@ Future<void> _pumpSchedule(
 }
 
 void main() {
+  Future<AppLocalizations> openCustomEvent(WidgetTester tester) async {
+    const safe = FakeViewPadding(right: 84, bottom: 34);
+    tester.view
+      ..viewPadding = safe
+      ..padding = safe;
+    addTearDown(tester.view.reset);
+    await _pumpSchedule(tester, size: const Size(678, 422));
+    final labels = AppLocalizations.of(
+      tester.element(find.byType(SchedulePage)),
+    );
+    await tester.tap(find.byTooltip(labels.scheduleAddCustomEvent));
+    await tester.pumpAndSettle();
+    return labels;
+  }
+
+  final sheet = find.byType(ScheduleCustomEventSheet);
+  Finder inSheet(String text) =>
+      find.descendant(of: sheet, matching: find.text(text));
+  Future<void> pick(WidgetTester tester, Finder item) async {
+    await tester.ensureVisible(item);
+    await tester.pumpAndSettle();
+    await tester.tap(item);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'custom event labels weekdays and keeps actions and touch targets in reach',
+    (tester) async {
+      final l = await openCustomEvent(tester);
+      for (final item in [
+        inSheet(l.scheduleDayMon),
+        inSheet('1').first,
+        inSheet('16'),
+      ]) {
+        final chip = find
+            .ancestor(of: item, matching: find.byType(InkWell))
+            .first;
+        expect(tester.getSize(chip).shortestSide, greaterThanOrEqualTo(44));
+      }
+      expect(inSheet(l.timetableBlockDays), findsOneWidget);
+      expect(inSheet(l.commonCancel).hitTestable(), findsOneWidget);
+      expect(inSheet(l.commonSave).hitTestable(), findsOneWidget);
+      await pick(tester, inSheet('16'));
+      expect(inSheet(l.commonSave).hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('custom event cannot dismiss as saved with no weeks', (
+    tester,
+  ) async {
+    final l = await openCustomEvent(tester);
+    await pick(tester, inSheet('2').first);
+    await pick(tester, inSheet('1').last);
+    final button = find.ancestor(
+      of: inSheet(l.commonSave),
+      matching: find.byType(GfButton),
+    );
+    expect(tester.widget<GfButton>(button).onPressed, isNull);
+    expect(sheet, findsOneWidget);
+  });
+
+  testWidgets('custom event previews and saves only selected weeks', (
+    tester,
+  ) async {
+    final l = await openCustomEvent(tester);
+    final store = ProviderScope.containerOf(
+      tester.element(sheet),
+      listen: false,
+    ).read(scheduleStoreProvider.notifier);
+    await pick(tester, inSheet(l.scheduleDayTue));
+    await pick(tester, inSheet('2').first);
+    await pick(tester, inSheet('3').last);
+    expect(inSheet(l.timetableWeeksRange('1,3')), findsOneWidget);
+    final button = find.ancestor(
+      of: inSheet(l.commonSave),
+      matching: find.byType(GfButton),
+    );
+    store.configurationSaving.value = true;
+    await tester.pump();
+    expect(tester.widget<GfButton>(button).onPressed, isNull);
+    store.configurationSaving.value = false;
+    await tester.pumpAndSettle();
+    await pick(tester, inSheet(l.commonSave));
+    expect(sheet, findsNothing);
+    final event = store.activePlan.customEvents.single;
+    expect(event.day, 2);
+    expect(event.sections, [2]);
+    expect(event.weeks, [1, 3]);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final (size, insets) in [
     (const Size(678, 422), const FakeViewPadding(right: 84, bottom: 34)),
     (const Size(466, 634), const FakeViewPadding(right: 84, bottom: 34)),
