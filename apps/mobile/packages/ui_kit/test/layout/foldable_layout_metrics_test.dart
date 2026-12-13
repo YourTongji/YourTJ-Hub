@@ -115,6 +115,28 @@ void main() {
   });
 
   group('FoldableLayoutMetrics capabilities & geometry', () {
+    test('projects a live window division only into matching split bounds', () {
+      const vertical = Rect.fromLTRB(455.5, 0, 495.5, 669);
+      const horizontal = Rect.fromLTRB(0, 315, 951, 355);
+      Rect? division(double width, {Rect fold = vertical}) =>
+          FoldableLayoutMetrics.resolve(
+            size: Size(width, 420),
+            nativeWindow: GfNativeWindowSnapshot(
+              size: const Size(951, 669),
+              safeArea: const EdgeInsets.only(left: 84),
+              divisionRects: [fold],
+            ),
+          ).verticalDivisionForWidth(width, minLeading: 300, minTrailing: 300);
+
+      expect(division(951), vertical);
+      expect(division(867), vertical.translate(-84, 0));
+      expect(division(669), isNull); // Stale landscape frame after rotation.
+      expect(division(380), isNull); // Nested reader.
+      expect(division(951, fold: horizontal), isNull);
+      expect(division(951, fold: vertical.translate(200, 0)), isNull);
+      expect(division(867, fold: vertical.translate(-100, 0)), isNull);
+    });
+
     test('exposes split view, side thumb rail, and sidebar flags accurately', () {
       final compact = FoldableLayoutMetrics.resolve(size: const Size(390, 844));
       expect(compact.supportsSplitView, isFalse);
