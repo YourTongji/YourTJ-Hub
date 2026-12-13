@@ -1825,7 +1825,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
             master: editorPane,
             detail: previewPane,
             railSlot: workspaceMetrics.usesSideThumbRail
-                ? _buildDuoPublishRail(context, workspaceMetrics, l10n)
+                ? _buildDuoPublishRail(l10n)
                 : null,
           );
         }
@@ -1930,30 +1930,31 @@ class _PublishPageState extends ConsumerState<PublishPage>
     );
   }
 
-  Widget _buildDuoPublishRail(
-    BuildContext context,
-    FoldableLayoutMetrics metrics,
-    AppLocalizations l10n,
-  ) {
-    final double topClearance =
-        math.max(MediaQuery.paddingOf(context).top, 12.0) + 72.0;
-    final double bottomClearance =
-        math.max(MediaQuery.paddingOf(context).bottom, 12.0) + 12.0;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(12, topClearance, 12, bottomClearance),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          GfGlassIconButton.regular(
-            key: const Key('publish-toggle-focus-mode'),
-            symbol: _focusSingleColumn ? 'layout-grid' : 'maximize',
-            tooltip: l10n.composePreview,
-            size: 48,
-            onPressed: () =>
-                setState(() => _focusSingleColumn = !_focusSingleColumn),
+  Widget _buildDuoPublishRail(AppLocalizations l10n) {
+    // The split view already starts below the app bar. While the keyboard
+    // and the picker overlap, shrink only the space below the focus button.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const size = GfControl.large;
+        final room = math.max(0.0, constraints.maxHeight - size);
+        final bottom =
+            math.max(MediaQuery.paddingOf(context).bottom, GfSpace.md) +
+            GfSpace.md;
+        return Padding(
+          padding: EdgeInsets.only(bottom: math.min(room, bottom)),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: GfGlassIconButton.regular(
+              key: const Key('publish-toggle-focus-mode'),
+              symbol: _focusSingleColumn ? 'layout-grid' : 'maximize',
+              tooltip: l10n.composePreview,
+              size: size,
+              onPressed: () =>
+                  setState(() => _focusSingleColumn = !_focusSingleColumn),
+            ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 

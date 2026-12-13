@@ -2071,7 +2071,8 @@ servers that omit interaction fields retain read-only content previews.
   Back closes the panel before leaving the page. In short, wide windows the picker places
   tabs or search beside the results when they cannot fit above a full row. The search field
   keeps focus while the keyboard changes height. Publishing keeps the return-to-keyboard
-  action beside the picker during tight transitions. The normal writing tools return when
+  action beside the picker during tight transitions. In the split editor, the focus button
+  stays above the tools as the keyboard closes. The normal writing tools return when
   more space is available or the picker closes.
   In private conversations, picker, preview and keyboard height changes keep the bottom of the
   current reading position above the input area. Reading history does not jump to the latest message;

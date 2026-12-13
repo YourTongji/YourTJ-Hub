@@ -660,6 +660,71 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Duo split editor keeps the focus action above the sticker panel',
+    (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(951, 625)
+        ..viewPadding = const FakeViewPadding(right: 84, bottom: 34)
+        ..padding = const FakeViewPadding(right: 84);
+      addTearDown(tester.view.reset);
+      await pumpPublishPage(
+        tester,
+        editing: false,
+        contentType: 2,
+        withStickers: true,
+      );
+      final button = find.byKey(const Key('publish-toggle-focus-mode'));
+      final tools = find.byKey(const Key('publish-writing-tools'));
+      expect(button, findsOneWidget);
+      await tester.enterText(find.byKey(const Key('publish-editor')), '草稿');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 264);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('表情库'));
+      for (final height in [
+        264.0,
+        260.0,
+        250.0,
+        241.5,
+        227.0,
+        214.0,
+        190.0,
+        120.0,
+        84.0,
+        34.0,
+        0.0,
+      ]) {
+        tester.view
+          ..padding = FakeViewPadding(right: 84, bottom: height == 0 ? 34 : 0)
+          ..viewInsets = FakeViewPadding(bottom: height);
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(tester.takeException(), isNull, reason: 'keyboard $height');
+        expect(
+          button.hitTestable(),
+          findsOneWidget,
+          reason: 'keyboard $height',
+        );
+        expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(44));
+        expect(
+          tester.getBottomRight(button).dy,
+          lessThanOrEqualTo(tester.getTopLeft(tools).dy),
+        );
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('搜索全部表情'));
+      await tester.pumpAndSettle();
+      tester.view
+        ..padding = const FakeViewPadding(right: 84)
+        ..viewInsets = const FakeViewPadding(bottom: 227);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(button.hitTestable(), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
+
   for (final type in [2, 3]) {
     testWidgets(
       'short landscape keeps the picker reachable through keyboard transitions type=$type',
