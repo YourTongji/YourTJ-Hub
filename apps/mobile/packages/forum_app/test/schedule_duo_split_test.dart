@@ -288,19 +288,43 @@ void main() {
             .first;
         final actions = find.byKey(ScheduleFloatingStatusBar.barKey);
         final body = tester.getRect(list);
-        final bar = tester.getRect(actions);
-        expect(body.bottom, lessThanOrEqualTo(bar.top));
-        for (final frame in [body, bar]) {
+        final labels = AppLocalizations.of(tester.element(page));
+        final short = size.height < 500;
+        if (short) {
+          await tester.tap(find.text(labels.scheduleFilters));
+          await tester.pumpAndSettle();
+          final candidates = find.byWidgetPredicate(
+            (w) => w is GfButton && w.label == labels.scheduleCandidates,
+          );
+          expect(
+            tester.getRect(candidates).bottom,
+            lessThanOrEqualTo(body.bottom),
+          );
+          expect(actions, findsNothing);
+          final conflict = find.byTooltip(
+            RegExp(RegExp.escape(labels.scheduleConflictBadge)),
+          );
+          expect(conflict.hitTestable(), findsOneWidget);
+          await tester.tap(conflict);
+          await tester.pumpAndSettle();
+          expect(candidates, findsNothing);
+        } else {
+          expect(body.bottom, lessThanOrEqualTo(tester.getRect(actions).top));
+        }
+        for (final frame in [body, if (!short) tester.getRect(actions)]) {
           expect(frame.left, greaterThanOrEqualTo(insets.left));
           expect(frame.right, lessThanOrEqualTo(size.width - insets.right));
         }
-        final labels = AppLocalizations.of(tester.element(page));
         expect(
           find.byTooltip(labels.scheduleAddCustomEvent).hitTestable(),
           findsOneWidget,
         );
         expect(
-          find.byTooltip(labels.scheduleExportCsv).hitTestable(),
+          find
+              .byTooltip(
+                short ? labels.scheduleExportPng : labels.scheduleExportCsv,
+              )
+              .hitTestable(),
           findsOneWidget,
         );
         tester.view.viewInsets = const FakeViewPadding(bottom: 193);

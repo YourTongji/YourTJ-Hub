@@ -473,10 +473,18 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
     final metrics = FoldableLayoutMetrics.of(context);
     final canSplit = metrics.supportsSplitView && metrics.textScale <= 1.5;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 20;
+    // On a shallow, wide viewport the header has space for the actions.
+    // A bottom bar there would cut through the first filter's candidate button.
+    final size = MediaQuery.sizeOf(context);
+    final shortWindow =
+        !canSplit &&
+        size.height < 500 &&
+        size.width - MediaQuery.paddingOf(context).horizontal >= 480;
+    final ready = _ready && _notifier.storageReady;
     final hasWorkspaceActions =
-        _ready &&
-        _notifier.storageReady &&
-        (canSplit ? metrics.usesSideThumbRail : !keyboardOpen);
+        ready &&
+        (canSplit ? metrics.usesSideThumbRail : !keyboardOpen && !shortWindow);
+    void showConflicts() => setState(() => _task = ScheduleTask.selected);
 
     return ValueListenableBuilder<bool>(
       valueListenable: _notifier.configurationSaving,
@@ -520,6 +528,16 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
           style: GfAppBarStyle.hardEdge,
           title: GfText(l10n.scheduleTitle),
           actions: hasWorkspaceActions ? const [] : <Widget>[
+            if (ready && shortWindow && state.stats.conflictCount > 0) ...[
+              GfGlassIconButton.regular(
+                symbol: 'circle-alert',
+                size: 40,
+                tooltip:
+                    '${l10n.scheduleConflictBadge} · ${state.stats.conflictCount}',
+                onPressed: showConflicts,
+              ),
+              const SizedBox(width: 6),
+            ],
             GfGlassIconButton.regular(
               symbol: 'plus',
               size: 40,
@@ -553,10 +571,10 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    const SizedBox(height: 8),
                     ScheduleFloatingStatusBar(
                       conflictCount: state.stats.conflictCount,
-                      onTapConflicts: () =>
-                          setState(() => _task = ScheduleTask.selected),
+                      onTapConflicts: showConflicts,
                       onAddCustomEvent: _openCustomEventSheet,
                       onExportAction: _handleExportAction,
                     ),
@@ -619,7 +637,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
                   final Widget? handoffCard = _buildHandoffCard(l10n);
                   return SafeArea(
                     top: false,
-                    bottom: false,
+                    bottom: !hasWorkspaceActions,
                     child: ListView(
                       controller: _pageScrollController,
                       padding: const EdgeInsets.all(16),

@@ -1236,8 +1236,9 @@ retain separate identities and detail links. Identity text wraps with enlarged t
   the native credential. Plans are not official enrollment results. Help, storage recovery and sync
   controls share one expandable status section; sync conflicts and blocked/adoption states remain
   visible in its summary. The custom-event action uses a plus symbol. On a single-column planner,
-  the list fits between the system side insets and ends above the bottom action row. Opening the
-  keyboard moves the add and export actions to the header and releases the bottom space.
+  the list fits between the system side insets and ends above the bottom action row. In short, wide
+  windows the header hosts add, export and the conflict shortcut so the filters have room. Opening
+  the keyboard also moves add and export to the header and releases the bottom space.
 - `Current`: choosing the already selected term, grade or major leaves every plan unchanged.
   Changing one of these values asks for confirmation when any plan contains courses or custom
   blocks, listing all plan names and affected counts. Cancel preserves the selection and content;
