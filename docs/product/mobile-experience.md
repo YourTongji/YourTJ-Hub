@@ -168,7 +168,9 @@ nudged clear of active vertical hinges):
 - Schedule PK (`GfSplitPreset.schedule`, `56.0% / 34.5% / 9.5%`) pairs the 7-day `ScheduleTimeGrid`
   (with sticky weekday header under `GfScrollEdgeBlur.hard`) beside the candidate/conflict inspector,
   using a compact sheet and status bar on narrow postures. Add and export appear once, in the
-  side rail, bottom status bar or header according to the available space.
+  side rail, bottom status bar or header according to the available space. Below 500 logical
+  pixels of height, even a wide phone uses a scrollable single pane so the pinned grid controls
+  leave room for lessons. The custom event sheet balances period and week choices across rows.
 - Courses (`GfSplitPreset.forum`), Wiki (`GfSplitPreset.wiki`, `28.0% / 62.5% / 9.5%` with collapsible
   TOC sidebar, `680pt` reader measure, search in the action rail when the sidebar is visible,
   a compact floating bar with `GfPopoverMenu` TOC and

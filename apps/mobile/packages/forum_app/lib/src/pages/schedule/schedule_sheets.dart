@@ -886,21 +886,12 @@ class _ScheduleCustomEventSheetState
                     const SizedBox(height: 12),
                     GfText(l10n.schedulePeriods, style: labelStyle),
                     const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: <Widget>[
-                        for (int section = 1; section <= 12; section++)
-                          _ChoiceChip(
-                            label: '$section',
-                            selected: _sections.contains(section),
-                            onTap: () => setState(() {
-                              if (!_sections.remove(section)) {
-                                _sections.add(section);
-                              }
-                            }),
-                          ),
-                      ],
+                    _NumberChoices(
+                      count: 12,
+                      selected: _sections,
+                      onTap: (value) => setState(() {
+                        if (!_sections.remove(value)) _sections.add(value);
+                      }),
                     ),
                     const SizedBox(height: 12),
                     Wrap(
@@ -922,21 +913,12 @@ class _ScheduleCustomEventSheetState
                       ],
                     ),
                     const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: <Widget>[
-                        for (int week = 1; week <= kMaxWeek; week++)
-                          _ChoiceChip(
-                            label: '$week',
-                            selected: _weeks.contains(week),
-                            onTap: () => setState(() {
-                              if (!_weeks.remove(week)) {
-                                _weeks.add(week);
-                              }
-                            }),
-                          ),
-                      ],
+                    _NumberChoices(
+                      count: kMaxWeek,
+                      selected: _weeks,
+                      onTap: (value) => setState(() {
+                        if (!_weeks.remove(value)) _weeks.add(value);
+                      }),
                     ),
                   ],
                 ),
@@ -979,6 +961,49 @@ class _ScheduleCustomEventSheetState
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Balance period and week rows without shrinking the touch targets. Wrap
+/// still lets larger type take more space than a nominal cell.
+class _NumberChoices extends StatelessWidget {
+  const _NumberChoices({
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final int count;
+  final Set<int> selected;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 6.0;
+        final available = constraints.maxWidth + gap;
+        final capacity = (available ~/ (44 + gap)).clamp(1, count);
+        final rows = (count / capacity).ceil();
+        final columns = (count / rows).ceil();
+        final width = (available / columns).floorToDouble() - gap;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (var value = 1; value <= count; value++)
+              ConstrainedBox(
+                constraints: BoxConstraints(minWidth: width),
+                child: _ChoiceChip(
+                  label: '$value',
+                  selected: selected.contains(value),
+                  onTap: () => onTap(value),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

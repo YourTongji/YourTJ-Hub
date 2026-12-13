@@ -471,15 +471,17 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
     final GfColors colors = GfTheme.colorsOf(context);
     final bool outdated = _notifier.isDataOutdated;
     final metrics = FoldableLayoutMetrics.of(context);
-    final canSplit = metrics.supportsSplitView && metrics.textScale <= 1.5;
+    // A phone on its side can reach the split width, but the pinned grid
+    // header and status panels would leave less than one usable lesson row.
+    final size = MediaQuery.sizeOf(context);
+    final shallow = size.height < 500;
+    final canSplit =
+        metrics.supportsSplitView && !shallow && metrics.textScale <= 1.5;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 20;
     // On a shallow, wide viewport the header has space for the actions.
     // A bottom bar there would cut through the first filter's candidate button.
-    final size = MediaQuery.sizeOf(context);
     final shortWindow =
-        !canSplit &&
-        size.height < 500 &&
-        size.width - MediaQuery.paddingOf(context).horizontal >= 480;
+        shallow && size.width - MediaQuery.paddingOf(context).horizontal >= 480;
     final ready = _ready && _notifier.storageReady;
     final hasWorkspaceActions =
         ready &&
@@ -640,7 +642,13 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
                     bottom: !hasWorkspaceActions,
                     child: ListView(
                       controller: _pageScrollController,
-                      padding: const EdgeInsets.all(16),
+                      // The first expansion tile already pads its title.
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        shortWindow ? 0 : 16,
+                        16,
+                        16,
+                      ),
                       children: <Widget>[
                         const ScheduleStatusSummary(),
                         ?handoffCard,

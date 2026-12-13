@@ -309,6 +309,11 @@ void main() {
             .first;
         expect(tester.getSize(chip).shortestSide, greaterThanOrEqualTo(44));
       }
+      // Keep a lone final period from wrapping to a line by itself.
+      expect(
+        tester.getCenter(inSheet('12').first).dy,
+        tester.getCenter(inSheet('11').first).dy,
+      );
       expect(inSheet(l.timetableBlockDays), findsOneWidget);
       expect(inSheet(l.commonCancel).hitTestable(), findsOneWidget);
       expect(inSheet(l.commonSave).hitTestable(), findsOneWidget);
@@ -363,6 +368,10 @@ void main() {
   });
 
   for (final (size, insets) in [
+    (
+      const Size(874, 358),
+      const FakeViewPadding(left: 62, right: 62, bottom: 20),
+    ),
     (const Size(678, 422), const FakeViewPadding(right: 84, bottom: 34)),
     (const Size(466, 634), const FakeViewPadding(right: 84, bottom: 34)),
     (const Size(678, 422), const FakeViewPadding(left: 84, bottom: 34)),
