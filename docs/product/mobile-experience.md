@@ -1906,6 +1906,8 @@ The approved permission/privacy/failure boundaries for optional analytics are re
   progress and unknown status. At narrow widths or enlarged text sizes the row keeps the
   environment label and moves the build identifier into the details. Tap the row for the full
   status and developer builds link. The notice owns the top safe area and has no expiry.
+  In landscape, if a software keyboard leaves less than 220 points of usable height, the row
+  yields its space to the active editor. The row returns when space is available again.
   It never blocks app use or installs a stable version.
 - `Current`: production RCs use final production configuration, app identity, version and build numbers.
   Confirm promotes the original APKs or exact Apple build; dev packages are separate artifacts.

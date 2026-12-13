@@ -164,6 +164,55 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets(
+    'a tall landscape keyboard can use the status row without remounting the app',
+    (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(874, 402)
+        ..padding = const FakeViewPadding(left: 62, right: 62, bottom: 20)
+        ..viewPadding = const FakeViewPadding(left: 62, right: 62, bottom: 20);
+      addTearDown(tester.view.reset);
+      const key = ValueKey('workspace');
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (_, child) =>
+              PreviewStatusHost(fetchStatus: () async => null, child: child!),
+          home: const Scaffold(
+            key: key,
+            body: SafeArea(child: TextField()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final field = find.byType(EditableText);
+      final before = tester.state<EditableTextState>(field);
+      await tester.enterText(field, 'work in progress');
+      final label = find.byKey(const Key('preview-status-toggle'));
+      for (final inset in [180.0, 224.0, 343.0, 0.0]) {
+        tester.view
+          ..padding = FakeViewPadding(
+            left: 62,
+            right: 62,
+            bottom: inset == 0 ? 20 : 0,
+          )
+          ..viewInsets = FakeViewPadding(bottom: inset);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final hide = inset == 224 || inset == 343;
+        expect(label, hide ? findsNothing : findsOneWidget);
+        expect(tester.getTopLeft(find.byKey(key)).dy, hide ? 0 : 44);
+        expect(tester.state<EditableTextState>(field), same(before));
+        expect(before.widget.controller.text, 'work in progress');
+        expect(before.widget.focusNode.hasFocus, isTrue);
+        expect(field.hitTestable(), findsOneWidget);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('preview status leaves one row and expands for the full notice', (
     tester,
   ) async {

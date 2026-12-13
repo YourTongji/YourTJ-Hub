@@ -259,6 +259,14 @@ class _PreviewStatusHostState extends State<PreviewStatusHost>
             bottom: false,
             child: LayoutBuilder(
               builder: (context, constraints) {
+                // Leave at least four touch rows for a landscape editor.
+                // A password suggestion sheet can leave just one field of
+                // space. Keep SafeArea and the navigator mounted throughout.
+                if (media.viewInsets.bottom > 0 &&
+                    media.orientation == Orientation.landscape &&
+                    available < 5 * GfControl.touch) {
+                  return const SizedBox.shrink();
+                }
                 final compact =
                     constraints.maxWidth < media.textScaler.scale(12) * 28;
                 return Column(
