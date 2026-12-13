@@ -1071,9 +1071,6 @@ class _HomePageState extends ConsumerState<HomePage>
         _feeds[_swipeLoadingFeedKey]?.page.isLoading != true) {
       _swipeLoadingFeedKey = null;
     }
-    final pinnedCount = _activeFeed.collapsePinned && _activeFeed.page.hasValue
-        ? _activeFeed.topics.where((topic) => topic.pinWeight > 0).length
-        : 0;
     final FoldableLayoutMetrics ambientMetrics = FoldableLayoutMetrics.of(
       context,
     );
@@ -1109,9 +1106,7 @@ class _HomePageState extends ConsumerState<HomePage>
           final trailing =
               8 + 44 + 4 + 44 + GfAppBar.headerTrailingInset(context);
           final headerCompose = available >= 48 + 2 * trailing;
-          final actionClearance = headerCompose && pinnedCount <= 1
-              ? 0.0
-              : 72.0;
+          final actionClearance = headerCompose ? 0.0 : 72.0;
           return RootSurface(
             swipeTabIndex: selectedSortIndex,
             swipeTabCount: sortKeys.length,
@@ -1128,23 +1123,6 @@ class _HomePageState extends ConsumerState<HomePage>
             headerStretch: _pullRefresh.stretch,
             contentShift: _pullRefresh.contentShift,
             showComposeAction: !headerCompose,
-            actionAccessory: pinnedCount <= 1
-                ? null
-                : GfFloatingStatusPill(
-                    key: const ValueKey<String>('home-pinned-status-pill'),
-                    collapsible: true,
-                    collapsed: !_pinnedExpanded,
-                    symbol: 'pin-filled',
-                    label: _pinnedExpanded
-                        ? l10n.announcementCollapseAction
-                        : l10n.homePinnedTopics(pinnedCount),
-                    onPressed: () {
-                      setState(() => _pinnedExpanded = !_pinnedExpanded);
-                      if (_pinnedExpanded) {
-                        unawaited(_scrollToTopController.scrollToTop());
-                      }
-                    },
-                  ),
             actions: [
               if (headerCompose) ...[
                 Builder(

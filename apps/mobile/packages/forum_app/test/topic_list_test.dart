@@ -333,7 +333,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final line = find.byKey(const ValueKey('pinned-strip-line'));
-    expect(tester.getSize(line).height, lessThanOrEqualTo(40));
+    expect(tester.getSize(line).height, inInclusiveRange(44, 48));
     expect(find.text('Pinned one'), findsOneWidget);
     expect(find.text('Pinned two'), findsNothing);
     expect(find.text('Regular topic'), findsOneWidget);
@@ -519,7 +519,15 @@ void main() {
 
     // Collapsed: pin, badge, first title and the count on a single line.
     final line = find.byKey(const ValueKey('pinned-strip-line'));
-    expect(tester.getSize(line).height, lessThanOrEqualTo(40));
+    expect(tester.getSize(line).height, inInclusiveRange(44, 48));
+    expect(
+      tester
+          .widget<Material>(
+            find.ancestor(of: line, matching: find.byType(Material)).first,
+          )
+          .color,
+      GfTheme.colorsOf(tester.element(line)).surfaceTonal,
+    );
     expect(find.text('置顶'), findsOneWidget);
     expect(find.text('Pinned 1'), findsOneWidget);
     expect(find.text('Pinned 2'), findsNothing);
@@ -538,12 +546,34 @@ void main() {
       find.descendant(of: row, matching: find.byType(GfAvatar)),
       findsOneWidget,
     );
-    expect(tester.getSize(row).height, lessThanOrEqualTo(40));
+    expect(tester.getSize(row).height, inInclusiveRange(44, 48));
     expect(find.byType(GfTopicCard), findsOneWidget);
 
     await tester.tap(find.text('Pinned 2'));
     await tester.pumpAndSettle();
     expect(opened(), '2');
+  });
+
+  testWidgets('reduced motion reveals pinned titles in one frame', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final home = parsePageProps<HomeProps>(parsePayload(homePayloadJson()))!;
+    await pumpCardFeed(tester, [
+      home.topics.first.copyWith(id: 1, title: 'First', pinWeight: 1),
+      home.topics.first.copyWith(id: 2, title: 'Second', pinWeight: 2),
+    ]);
+    final line = find.byKey(const ValueKey('pinned-strip-line'));
+    await tester.tap(line);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Second').hitTestable(), findsOneWidget);
+    await tester.tap(line);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Second'), findsNothing);
   });
 
   testWidgets('a single pin opens straight from its line', (tester) async {

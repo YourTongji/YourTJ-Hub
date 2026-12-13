@@ -155,7 +155,7 @@ topic excerpt as the full post.
 master-detail splits (`base100` vs `canvasGrouped` separation + `gfPhysicalHairline`, automatically
 nudged clear of active vertical hinges):
 - Home and Category (`GfSplitPreset.forum`, `35.5% / 55.0% / 9.5%`) pair the single active feed (with
-  collapsible `GfFloatingStatusPill` pinned strip and selected-row highlight) beside an embedded live
+  collapsible inline pinned strip and selected-row highlight) beside an embedded live
   `TopicPage` reader (with an expand-to-full-screen control and zero duplicate Hot feed fetch).
   An empty reader prompts the user to choose a topic to read the post and replies. On compact,
   portrait and enlarged-text (`> 1.4×`) windows, the selected topic stays visible
@@ -231,7 +231,9 @@ nudged clear of active vertical hinges):
   single-HTML payload. A small bell sits in a separate leading column, with title and body aligned
   to the same inset as Web. They grow with their contents and text size; empty announcements take no
   space. Multiple announcements rotate automatically and expose capsule indicators plus previous/
-  next controls when expanded. The banner starts as an expandable single-line ticker; its state
+  next controls when expanded. Indicators stay centred on the active item when only a subset fits.
+  The ticker and paging controls have a minimum touch height of 44 logical pixels.
+  The banner starts as an expandable single-line ticker. Its state
   is shared across the latest, popular and trending tabs. Assistive navigation and reduced motion
   disable automatic rotation. Refresh replaces the active announcement safely. Links in announcement
   text, terms and privacy content use the theme link colour without an underline.
@@ -487,7 +489,9 @@ nudged clear of active vertical hinges):
   topic. At large text the badge and time yield to the title. Other category sorts and Following
   retain the server's ordering without a pinned strip. Only topics returned for the selected
   category are collected; pin weights remain global.
-  Expanding pins neither reloads the stream nor changes its pagination cursor.
+  The strip and its rows each have at least 44 logical pixels of touch height. The strip scrolls
+  with the feed, leaving excerpts and reply actions clear. Tapping the Home logo or Category title
+  returns to the top of that feed. Expanding pins preserves the current stream and pagination cursor.
 - `Current`: Home sort, Campus section and notification filter rails share a scrollable tab bar.
   The page-swipe recognizer feeds the shared tab controller's live drag offset, so the selected
   underline follows a held slow swipe: its edge facing the adjacent tab stretches first and the

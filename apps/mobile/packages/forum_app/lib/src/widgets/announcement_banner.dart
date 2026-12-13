@@ -9,6 +9,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../../l10n/app_localizations.dart';
 import '../link_navigation.dart';
 import '../providers.dart';
+import 'feed_disclosure.dart';
 import 'rich_content/gf_html_content.dart';
 
 /// 首页公告栏：轻量信息条，保留展开、折叠与多公告导航。
@@ -174,10 +175,8 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
               _restart();
             }
           },
-          child: AnimatedSize(
-            duration: GfMotion.duration(context, GfMotion.layout),
-            curve: GfMotion.layoutCurve,
-            alignment: Alignment.topCenter,
+          child: feedDisclosure(
+            context,
             child: _collapsed
                 ? _buildCollapsed(context, item, colors, l10n)
                 : _buildExpanded(context, item, items, colors, type, l10n),
@@ -194,32 +193,38 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
     AppLocalizations l10n,
   ) {
     final snippet = _snippetFor(item);
+    final showLabel = MediaQuery.textScalerOf(context).scale(13) <= 18;
     return InkWell(
       key: const Key('announcement-collapsed-tap'),
       onTap: () => _setCollapsed(false),
       borderRadius: BorderRadius.circular(10),
-      child: Padding(
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 44),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         child: Row(
           children: [
-            ExcludeSemantics(
-              child: GfSymbol('bell', size: 15, color: colors.primary),
+            Semantics(
+              label: showLabel ? null : l10n.announcementLabel,
+              excludeSemantics: true,
+              child: GfSymbol('bell', size: 16, color: colors.primary),
             ),
-            const SizedBox(width: 6),
-            GfText(
-              l10n.announcementLabel,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: colors.primary,
+            if (showLabel) ...[
+              const SizedBox(width: 6),
+              GfText(
+                l10n.announcementLabel,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: colors.primary,
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              width: gfHairline(context),
-              height: 11,
-              color: colors.separator,
-            ),
+              const SizedBox(width: 8),
+              Container(
+                width: gfHairline(context),
+                height: 11,
+                color: colors.separator,
+              ),
+            ],
             const SizedBox(width: 8),
             Expanded(
               child: GfText(
@@ -227,7 +232,7 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 15,
                   fontWeight: FontWeight.w500,
                   color: colors.textPrimary,
                 ),
@@ -265,10 +270,12 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: ExcludeSemantics(
-              child: GfSymbol('bell', size: 16, color: colors.primary),
+          SizedBox(
+            height: 44,
+            child: Center(
+              child: ExcludeSemantics(
+                child: GfSymbol('bell', size: 16, color: colors.primary),
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -279,31 +286,28 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
               children: [
                 Row(
                   children: [
-                    GfText(
-                      l10n.announcementLabel,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: colors.primary,
+                    Expanded(
+                      child: Wrap(
+                        spacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          GfText(
+                            l10n.announcementLabel,
+                            style: type.caption.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: colors.primary,
+                            ),
+                          ),
+                          if (item.title.trim().isNotEmpty)
+                            GfText(
+                              item.title.trim(),
+                              style: type.bodyStrong.copyWith(
+                                color: colors.textPrimary,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    if (item.title.trim().isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: GfText(
-                          item.title.trim(),
-                          style: type.bodyStrong.copyWith(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: -0.1,
-                            color: colors.textPrimary,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ] else
-                      const Spacer(),
                     Semantics(
                       button: true,
                       label: l10n.announcementCollapse,
@@ -311,28 +315,31 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
                         key: const Key('announcement-collapse-btn'),
                         onTap: () => _setCollapsed(true),
                         borderRadius: BorderRadius.circular(GfRadius.xs),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 3,
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 44,
+                            minHeight: 44,
                           ),
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              GfText(
-                                l10n.announcementCollapseAction,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: colors.textSecondary,
+                              if (MediaQuery.textScalerOf(context).scale(13) <=
+                                  18) ...[
+                                GfText(
+                                  l10n.announcementCollapseAction,
+                                  style: type.caption.copyWith(
+                                    color: colors.textSecondary,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 2),
+                                const SizedBox(width: 2),
+                              ],
                               RotatedBox(
                                 quarterTurns: 2,
                                 child: GfSymbol(
                                   'chevron-down',
-                                  size: 12,
+                                  size: 16,
                                   color: colors.textSecondary,
                                 ),
                               ),
@@ -343,14 +350,14 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 if (item.html.trim().isNotEmpty)
                   HtmlWidget(
                     item.html,
                     baseUrl: Uri.parse(ref.read(apiClientProvider).baseUrl),
                     textStyle: type.body.copyWith(
-                      fontSize: 13,
-                      height: 1.45,
+                      fontSize: 15,
+                      height: 1.5,
                       color: colors.textPrimary,
                     ),
                     customStylesBuilder: (element) =>
@@ -362,93 +369,95 @@ class _AnnouncementBannerState extends ConsumerState<AnnouncementBanner>
                     onTapUrl: _open,
                   ),
                 if (items.length > 1) ...[
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      for (var i = 0; i < items.length; i++)
-                        Semantics(
-                          selected: i == _current,
-                          label: l10n.announcementItem(i + 1),
-                          child: GestureDetector(
-                            key: Key('announcement-dot-$i'),
-                            onTap: () {
-                              setState(() => _current = i);
-                              _restart();
-                            },
-                            behavior: HitTestBehavior.opaque,
-                            child: Padding(
-                              padding: const EdgeInsets.only(
-                                right: 6,
-                                top: 3,
-                                bottom: 3,
-                              ),
-                              child: AnimatedContainer(
-                                duration: GfMotion.duration(
-                                  context,
-                                  GfMotion.selection,
-                                ),
-                                curve: GfMotion.layoutCurve,
-                                width: i == _current ? 16.0 : 5.0,
-                                height: 4.5,
-                                decoration: BoxDecoration(
-                                  color: i == _current
-                                      ? colors.primary
-                                      : colors.baseContent.withValues(
-                                          alpha: 0.22,
-                                        ),
-                                  borderRadius: BorderRadius.circular(2.5),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      const Spacer(),
-                      InkWell(
-                        key: const Key('announcement-prev-btn'),
-                        onTap: () {
-                          setState(
-                            () => _current =
-                                (_current - 1 + items.length) % items.length,
-                          );
-                          _restart();
-                        },
-                        borderRadius: BorderRadius.circular(GfRadius.xs),
-                        child: Padding(
-                          padding: const EdgeInsets.all(3),
-                          child: GfSymbol(
-                            'chevron-left',
-                            size: 13,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      InkWell(
-                        key: const Key('announcement-next-btn'),
-                        onTap: () {
-                          setState(
-                            () => _current = (_current + 1) % items.length,
-                          );
-                          _restart();
-                        },
-                        borderRadius: BorderRadius.circular(GfRadius.xs),
-                        child: Padding(
-                          padding: const EdgeInsets.all(3),
-                          child: GfSymbol(
-                            'chevron-right',
-                            size: 13,
-                            color: colors.textSecondary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  const SizedBox(height: 8),
+                  _pageControls(context, items.length, colors, l10n),
                 ],
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _pageControls(
+    BuildContext context,
+    int count,
+    GfColors colors,
+    AppLocalizations l10n,
+  ) {
+    void select(int index) {
+      setState(() => _current = index % count);
+      _restart();
+    }
+
+    final material = MaterialLocalizations.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // Slide the visible range with the selection. Smaller
+              // edge dots indicate more pages without shrinking hit targets.
+              final visible = (box.maxWidth ~/ 44).clamp(0, count);
+              final first = (_current - visible ~/ 2).clamp(0, count - visible);
+              final last = first + visible;
+              return Row(
+                children: [
+                  for (var i = first; i < last; i++)
+                    Semantics(
+                      selected: i == _current,
+                      button: true,
+                      label: l10n.announcementItem(i + 1),
+                      child: InkWell(
+                        key: Key('announcement-dot-$i'),
+                        onTap: () => select(i),
+                        customBorder: const CircleBorder(),
+                        child: SizedBox.square(
+                          dimension: 44,
+                          child: Center(
+                            child: AnimatedContainer(
+                              duration: GfMotion.duration(
+                                context,
+                                GfMotion.selection,
+                              ),
+                              curve: GfMotion.layoutCurve,
+                              width: i == _current
+                                  ? 18
+                                  : (i == first && first > 0 ||
+                                        i == last - 1 && last < count)
+                                  ? 4
+                                  : 7,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                color: i == _current
+                                    ? colors.primary
+                                    : colors.baseContent.withValues(alpha: .26),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ),
+        GfIconButton(
+          key: const Key('announcement-prev-btn'),
+          symbol: 'chevron-left',
+          tooltip: material.previousPageTooltip,
+          onPressed: () => select(_current - 1),
+        ),
+        GfIconButton(
+          key: const Key('announcement-next-btn'),
+          symbol: 'chevron-right',
+          tooltip: material.nextPageTooltip,
+          onPressed: () => select(_current + 1),
+        ),
+      ],
     );
   }
 }

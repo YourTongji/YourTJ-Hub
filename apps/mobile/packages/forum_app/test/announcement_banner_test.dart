@@ -95,16 +95,13 @@ void main() {
         ),
       );
       expect(
-        tester
-            .widget<AnimatedSize>(
-              find.descendant(
-                of: find.byType(AnnouncementBanner),
-                matching: find.byType(AnimatedSize),
-              ),
-            )
-            .duration,
-        Duration.zero,
+        find.descendant(
+          of: find.byType(AnnouncementBanner),
+          matching: find.byType(AnimatedSize),
+        ),
+        findsNothing,
       );
+      expect(tester.takeException(), isNull);
       final indicators = tester.widgetList<AnimatedContainer>(
         find.descendant(
           of: find.byType(AnnouncementBanner),
@@ -118,6 +115,14 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 6));
       expect(find.text('First'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('announcement-collapse-btn')));
+      await tester.pump();
+      final collapsed = find.byKey(const Key('announcement-collapsed-tap'));
+      expect(collapsed.hitTestable(), findsOneWidget);
+      await tester.tap(collapsed);
+      await tester.pump();
+      expect(find.text('First'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
@@ -136,6 +141,10 @@ void main() {
       (widget) => widget is GfSymbol && widget.name == 'bell',
     );
     expect(bell, findsOneWidget);
+    expect(
+      tester.getCenter(bell).dy,
+      closeTo(tester.getCenter(find.text('公告')).dy, 1),
+    );
     final text = find.text('Announcement body', findRichText: true).last;
     expect(
       tester.getTopLeft(text).dx,
@@ -542,6 +551,68 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
   });
+
+  testWidgets(
+    'narrow announcements keep large text and page controls in the pane',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 720);
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pump(
+        tester,
+        AnnouncementPayload(
+          enabled: true,
+          html: '',
+          items: [
+            for (var i = 1; i <= 16; i++)
+              AnnouncementItemPayload(
+                id: '$i',
+                title: 'A campus notice $i',
+                html: '<p>Notice $i</p>',
+              ),
+          ],
+        ),
+        locale: const Locale('en'),
+      );
+      expect(tester.takeException(), isNull);
+      final prev = find.byKey(const Key('announcement-prev-btn'));
+      final next = find.byKey(const Key('announcement-next-btn'));
+      final collapse = find.byKey(const Key('announcement-collapse-btn'));
+      for (final control in [
+        prev,
+        next,
+        collapse,
+        find.byKey(const Key('announcement-dot-0')),
+      ]) {
+        expect(tester.getSize(control).shortestSide, greaterThanOrEqualTo(44));
+        expect(control.hitTestable(), findsOneWidget);
+      }
+      await tester.tap(prev);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('announcement-dot-15')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Notice 16', findRichText: true),
+        findsWidgets,
+      );
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Notice 1', findRichText: true), findsWidgets);
+      await tester.tap(collapse);
+      await tester.pumpAndSettle();
+      final ticker = find.byKey(const Key('announcement-collapsed-tap'));
+      expect(tester.getSize(ticker).height, greaterThanOrEqualTo(44));
+      await tester.tap(ticker);
+      await tester.pumpAndSettle();
+      expect(collapse.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('fluid pill dots and prev/next chevrons switch announcements', (
     tester,

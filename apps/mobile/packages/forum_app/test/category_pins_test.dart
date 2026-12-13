@@ -139,11 +139,58 @@ void main() {
     WidgetTester tester,
     CategoryPinsRepository pages, {
     bool home = false,
+    bool tickersEnabled = false,
   }) async {
-    final router = categoryPinsRouter(home: home);
+    final router = categoryPinsRouter(
+      home: home,
+      tickersEnabled: tickersEnabled,
+    );
     addTearDown(router.dispose);
     await tester.pumpWidget(categoryPinsApp(pages, router, Brightness.light));
     await tester.pumpAndSettle();
+  }
+
+  for (final home in [true, false]) {
+    testWidgets(
+      'inline pins leave a landscape feed unobstructed (home=$home)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(678, 422);
+        tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+        addTearDown(tester.view.reset);
+        final pages = CategoryPinsRepository();
+        await mount(tester, pages, home: home, tickersEnabled: true);
+        final line = find.byKey(const ValueKey('pinned-strip-line'));
+        expect(line.hitTestable(), findsOneWidget);
+        expect(find.byType(GfFloatingStatusPill), findsNothing);
+        expect(tester.getSize(line).height, greaterThanOrEqualTo(44));
+        final calls = pages.calls.length;
+        await tester.tap(line);
+        await tester.pumpAndSettle();
+        expect(find.text('置顶公告 2（演示）'), findsOneWidget);
+        expect(pages.calls, hasLength(calls));
+        final list = find
+            .descendant(
+              of: find.byType(GfTopicList),
+              matching: find.byType(ListView),
+            )
+            .first;
+        final controller = tester.widget<ListView>(list).controller!;
+        controller.jumpTo(controller.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+        final top = find.byKey(
+          ValueKey(
+            home ? 'home-logo-scroll-to-top' : 'category-title-scroll-to-top',
+          ),
+        );
+        expect(top.hitTestable(), findsOneWidget);
+        await tester.tap(top);
+        await tester.pumpAndSettle();
+        expect(controller.offset, 0);
+        expect(line.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets(
