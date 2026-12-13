@@ -217,8 +217,14 @@ func GetByID(id any) (entity Entity, err error) {
 // 都会调用一次，崩溃遗留任务在租约过期后即可被重新领取，
 // 避免任务在 Running 与终态之间永久不可见导致投影更新丢失。
 func RecoverStaleRunning(typePrefix string, staleAfter time.Duration) error {
+	return RecoverStaleRunningWithDB(db.Connect(), typePrefix, staleAfter)
+}
+
+// RecoverStaleRunningWithDB exercises the same stale-lease transition on an
+// isolated connection, matching ClaimTaskWithDB.
+func RecoverStaleRunningWithDB(conn *gorm.DB, typePrefix string, staleAfter time.Duration) error {
 	cutoff := time.Now().Add(-staleAfter)
-	return builder().
+	return conn.Table(tableName).
 		Where(typeFamilyQuery(typePrefix)).
 		Where("status = ?", StatusRunning).
 		Where("processed_at < ?", cutoff).

@@ -109,6 +109,11 @@ func openInboxPostgres(t testing.TB) *gorm.DB {
 			t.Error(err)
 		}
 	})
+	return connectInboxSchema(t, dsn, schema)
+}
+
+func connectInboxSchema(t testing.TB, dsn, schema string) *gorm.DB {
+	t.Helper()
 	if parsed, err := url.Parse(dsn); err == nil && (parsed.Scheme == "postgres" || parsed.Scheme == "postgresql") {
 		q := parsed.Query()
 		q.Set("search_path", schema)

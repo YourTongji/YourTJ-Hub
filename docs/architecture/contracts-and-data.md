@@ -1011,6 +1011,10 @@ TestInboxComposer 和 TestPostgreSQLInboxComposer 覆盖。
 
 定期清理的天数均为当前实现选用的默认值。新任务类型、奖励状态或活动状态必须显式评估终态语义后再纳入清理。
 
+### 站内信跨端与故障回归（#788）
+
+`Current`  [验证范围、运行条件与压测结果](../operations/inbox-regression.md)覆盖两端状态同步、权限、并发领奖、进程退出恢复与投递期间的前台查询。
+
 ## Persistent anonymous personas
 
 `Current`: `anonymous_personas` owns public UID/name, server-persisted `show_content` (default true),

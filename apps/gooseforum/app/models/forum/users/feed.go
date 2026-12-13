@@ -34,7 +34,13 @@ func FilterEligibleFeedAuthors(ctx context.Context, viewer uint64, ids []uint64)
 // EligibleIDsQuery is the identity owner's scalar query for internal content
 // projections. It contains no profile, credentials or relationship details.
 func EligibleIDsQuery(ctx context.Context) *gorm.DB {
-	return db.ConnectContext(ctx).Model(&EntityComplete{}).Select("id").Where("is_frozen = ?", StatusNormal)
+	return EligibleIDsQueryTx(db.ConnectContext(ctx))
+}
+
+// EligibleIDsQueryTx keeps the owner filter on the calling connection and
+// dialect. Do not import the outer query's table, joins or conditions.
+func EligibleIDsQueryTx(tx *gorm.DB) *gorm.DB {
+	return tx.Session(&gorm.Session{NewDB: true}).Model(&EntityComplete{}).Select("id").Where("is_frozen = ?", StatusNormal)
 }
 
 // FeedActorEligibleTx checks the persistent identity state even after temporary
