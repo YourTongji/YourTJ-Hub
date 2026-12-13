@@ -594,6 +594,67 @@ void main() {
   });
 
   group('GfPostComposer', () {
+    testWidgets('short wide reply keeps target, text and actions reachable', (
+      tester,
+    ) async {
+      final draft = TextEditingController(text: '@bob\n> 独立回复\n\n文字');
+      addTearDown(draft.dispose);
+      var cleared = false;
+      Future<void> layout(double height) async {
+        await tester.pumpWidget(
+          gfApp(
+            SizedBox(
+              width: 560,
+              height: height,
+              child: GfPostComposer(
+                controller: draft,
+                targetName: 'bob',
+                targetLabel: '回复 bob',
+                onCloseTarget: () => cleared = true,
+                onPickImage: () {},
+                imageTooltip: '图片',
+                onPickSticker: () {},
+                stickerTooltip: '表情',
+                hideKeyboardLabel: '收起键盘',
+                status: const Text('已保存到本机'),
+                onPublish: () {},
+                publishLabel: '发送',
+                hintText: '写下回复',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await layout(350);
+      final input = find.byType(EditableText);
+      await tester.tap(input);
+      await tester.pumpAndSettle();
+      final state = tester.state<EditableTextState>(input);
+      final target = find.text('回复 bob');
+      await layout(136);
+      expect(target.hitTestable(), findsOneWidget);
+      expect(
+        tester.getRect(input).top,
+        greaterThanOrEqualTo(tester.getRect(find.byType(GfPostComposer)).top),
+      );
+      expect(find.text('已保存到本机').hitTestable(), findsOneWidget);
+      expect(find.text('发送').hitTestable(), findsOneWidget);
+      expect(tester.state(input), same(state));
+      expect(state.widget.focusNode.hasFocus, isTrue);
+      final strings = MaterialLocalizations.of(tester.element(input));
+      await tester.tap(find.byTooltip(strings.closeButtonTooltip));
+      expect(cleared, isTrue);
+      await layout(350);
+      expect(
+        tester.getRect(target).bottom,
+        lessThanOrEqualTo(tester.getRect(input).top),
+      );
+      expect(tester.state(input), same(state));
+      expect(draft.text, endsWith('文字'));
+    });
+
     testWidgets(
       'compact composer fits enlarged text and preserves collapse action',
       (tester) async {

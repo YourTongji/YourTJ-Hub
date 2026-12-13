@@ -76,8 +76,8 @@ class GfPostComposer extends StatefulWidget {
   final String? collapseLabel;
   final VoidCallback onPublish;
 
-  /// When replying to a user, the target name and localized label shown in the
-  /// reference bar.
+  /// The reply recipient, shown above the input or beside the tools in a
+  /// short, wide viewport.
   final String? targetName;
   final String? targetLabel;
   final VoidCallback? onCloseTarget;
@@ -182,9 +182,39 @@ class _GfPostComposerState extends State<GfPostComposer> {
       capped ? child : Expanded(child: child);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: _buildComposer);
+
+  Widget _buildComposer(BuildContext context, BoxConstraints box) {
     final colors = GfTheme.colorsOf(context);
     final bool expand = widget.expandEditor;
+    // A landscape keyboard can leave just 136 points for the entire composer.
+    // Keep two lines and move the recipient beside the tools instead of
+    // scrolling the recipient and its close button out of view.
+    final shortWide = !expand && box.maxWidth >= 480 && box.maxHeight < 220;
+    final target = widget.targetName == null
+        ? null
+        : Row(
+            children: [
+              GfSymbol('comment-plus', size: 17, color: colors.iconMuted),
+              const SizedBox(width: 6),
+              Expanded(
+                child: GfText(
+                  widget.targetLabel ?? widget.targetName!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GfTheme.typographyOf(
+                    context,
+                  ).caption.copyWith(color: colors.iconMuted),
+                ),
+              ),
+              if (widget.onCloseTarget != null)
+                _tool(
+                  icon: const GfSymbol('x', size: 23),
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  onPressed: widget.publishing ? null : widget.onCloseTarget,
+                ),
+            ],
+          );
     return Material(
       key: const Key('reply-composer-surface'),
       color: colors.canvas,
@@ -212,37 +242,7 @@ class _GfPostComposerState extends State<GfPostComposer> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (widget.preview != null) widget.preview!,
-                      if (widget.targetName != null)
-                        Row(
-                          children: [
-                            GfSymbol(
-                              'comment-plus',
-                              size: 17,
-                              color: colors.iconMuted,
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: GfText(
-                                widget.targetLabel ?? widget.targetName!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GfTheme.typographyOf(
-                                  context,
-                                ).caption.copyWith(color: colors.iconMuted),
-                              ),
-                            ),
-                            if (widget.onCloseTarget != null)
-                              _tool(
-                                icon: const GfSymbol('x', size: 23),
-                                tooltip: MaterialLocalizations.of(
-                                  context,
-                                ).closeButtonTooltip,
-                                onPressed: widget.publishing
-                                    ? null
-                                    : widget.onCloseTarget,
-                              ),
-                          ],
-                        ),
+                      if (!shortWide && target != null) target,
                       if (widget.imageUrl != null &&
                           widget.imageUrl!.isNotEmpty) ...[
                         Align(
@@ -378,7 +378,11 @@ class _GfPostComposerState extends State<GfPostComposer> {
                                               GfInlineContentController.strutFor(
                                                 widget.controller,
                                               ),
-                                          maxLines: expand ? null : 4,
+                                          maxLines: expand
+                                              ? null
+                                              : shortWide
+                                              ? 2
+                                              : 4,
                                           minLines: expand ? null : 1,
                                           textAlignVertical: expand
                                               ? TextAlignVertical.top
@@ -554,6 +558,7 @@ class _GfPostComposerState extends State<GfPostComposer> {
                         : null,
                   ),
                   const SizedBox(width: 8),
+                  if (shortWide && target != null) Expanded(child: target),
                   Expanded(
                     // Send keeps its width; the status takes what is left.
                     child: LayoutBuilder(

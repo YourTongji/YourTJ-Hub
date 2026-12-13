@@ -1024,6 +1024,8 @@ change. The header keeps a small outer margin for its primary action.
   (hide keyboard or hide stickers), so neighbouring actions never share a symbol. The reply target is a
   lightweight text row. On a topic, only an open mention picker shares the space above the keyboard
   with the reply editor. Closing the picker restores the available height without replacing the field.
+  In a short, wide composer the recipient and its clear action share the tools row and the input
+  grows to two lines before scrolling.
   Attachment previews and server-required captcha controls appear only when needed.
   The publishing identity docks into the input's leading edge: a ring in the surface color carves a
   socket around the avatar, centred over the image action, so it adds no height and never covers the
