@@ -74,7 +74,39 @@ func reportScope(db *gorm.DB, id, cursor uint64) (inboxmail.CampaignEntity, erro
 	return c, err
 }
 
-func CampaignReport(db *gorm.DB, q ReportQuery, now time.Time) (Report, error) {
+// ReportView has two disjoint wire shapes. Publishers cannot query per-person
+// interaction metrics or run cursors (which can contain recipient IDs).
+type ReportView interface{ reportView() }
+
+type PublisherReport struct {
+	Receipt CampaignReceipt `json:"receipt"`
+	AsOf    time.Time       `json:"asOf"`
+	Runs    []PublisherRun  `json:"runs"`
+}
+
+type PublisherRun struct {
+	Number  int    `json:"number"`
+	Status  string `json:"status"`
+	Scanned int64  `json:"scanned"`
+	Created int64  `json:"created"`
+	Deduped int64  `json:"deduped"`
+	Failed  int64  `json:"failed"`
+}
+
+func (PublisherReport) reportView() {}
+func (Report) reportView()          {}
+
+// Use an allow-list query. Adding new fields to the admin report cannot
+// silently widen the publisher response. Never query interaction totals here.
+func publisherReport(db *gorm.DB, c inboxmail.CampaignEntity, now time.Time) (PublisherReport, error) {
+	out := PublisherReport{Receipt: receipt(c), AsOf: now.UTC(), Runs: []PublisherRun{}}
+	err := db.Model(&inboxmail.CampaignRunEntity{}).
+		Select("run_no AS number,status,processed_count AS scanned,delivered_count AS created,skipped_count AS deduped,failed_count AS failed").
+		Where("campaign_id=?", c.Id).Order("run_no DESC").Limit(reportPageSize).Scan(&out.Runs).Error
+	return out, err
+}
+
+func adminReport(db *gorm.DB, q ReportQuery, now time.Time) (Report, error) {
 	out := Report{Runs: []RunProgress{}, AsOf: now.UTC()}
 	c, err := reportScope(db, q.ID, q.Cursor)
 	if err != nil {

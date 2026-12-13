@@ -177,3 +177,48 @@ for (const width of [390, 1280]) {
     } finally { await page.close() }
   })
 }
+
+test('SiteManager sees delivery progress without recipient or engagement details', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+  page.setDefaultTimeout(15000)
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  const record = read('campaign-record')
+  const list = read('campaign-page')
+  const report = read('publisher-progress')
+  record.receipt = report.receipt
+  list.items[0].status = 'running'
+  await page.route('**/api/admin/inbox-mail/**', async route => {
+    const action = route.request().url().split('/').at(-1)
+    const result = {
+      list, detail: record, report, options: read('editor-options'),
+      'message-preview': { ...record.spec.message, renderedHTML: '<p><strong>欢迎</strong></p>' },
+      'audience-preview': { ...read('audience-preview'), sample: [] },
+    }[action]
+    if (!result) {
+      errors.push('Unexpected request for ' + action)
+      return route.abort()
+    }
+    return route.fulfill({ json: { code: 0, result } })
+  })
+  try {
+    await page.goto(`${origin}/assets/test/fixtures/browser/inbox-admin.html?role=publisher`)
+    await page.getByText(list.items[0].name, { exact: true }).click()
+    await page.getByText(String(report.runs[0].scanned), { exact: true }).waitFor()
+    await page.getByRole('button', { name: 'Pause deliveries' }).waitFor()
+    for (const name of ['Find a recipient', 'Metrics', 'Retract mail']) {
+      assert.equal(await page.getByRole('button', { name, exact: true }).count(), 0)
+    }
+    await page.getByText('Configuration locked.', { exact: false }).waitFor()
+    assert.equal(await page.getByRole('alert').count(), 0)
+    assert.equal(await page.locator('article dt').count(), 4)
+    assert.equal(await page.locator('table').count(), 0)
+    assert.deepEqual(errors, [])
+    if (process.env.YOURTJ_SCREENSHOT_DIR) await page.screenshot({
+      fullPage: true, animations: 'disabled', path: join(process.env.YOURTJ_SCREENSHOT_DIR, 'inbox-publisher-390.png'),
+    })
+  } catch (error) {
+    console.error(errors, (await page.locator('body').innerText()).slice(0, 540))
+    throw error
+  } finally { await page.close() }
+})

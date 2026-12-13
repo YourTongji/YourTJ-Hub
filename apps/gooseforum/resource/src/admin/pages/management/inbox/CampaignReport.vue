@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { InboxCampaignReceipt, InboxCampaignRecord, InboxReport } from '@gooseforum/client'
+import type { InboxCampaignReceipt, InboxCampaignRecord, InboxPublisherReport, InboxReport } from '@gooseforum/client'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RefreshCw } from '@lucide/vue'
@@ -15,13 +15,14 @@ const props = defineProps<{ record: InboxCampaignRecord }>()
 const emit = defineEmits<{ changed: [r: InboxCampaignReceipt] }>()
 const { t, locale } = useI18n()
 const panel = ref<'metrics' | 'runs' | 'recipient'>('metrics')
-const report = ref<InboxReport>()
+const report = ref<InboxReport | InboxPublisherReport>()
 const busy = ref(false)
 const warning = ref('')
 const inspect = hasAdminPermission(AdminPermission.Admin)
-const panels = inspect ? ['metrics', 'runs', 'recipient'] as const : ['metrics', 'runs'] as const
+const full = computed(() => inspect && report.value && 'metrics' in report.value ? report.value : undefined)
+const panels = computed(() => full.value ? ['metrics', 'runs', 'recipient'] as const : ['runs'] as const)
 const counters = ['scanned', 'created', 'deduped', 'failed'] as const
-const rows = computed(() => report.value ? metricRows(report.value.metrics) : [])
+const rows = computed(() => full.value ? metricRows(full.value.metrics) : [])
 const percent = computed(() => new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 1 }))
 function date(value?: string) {
   return value ? new Date(value).toLocaleString(locale.value) : '—'
@@ -33,7 +34,8 @@ async function load(cursor = 0) {
   warning.value = ''
   try {
     const next = await campaigns.report(props.record.receipt.id, cursor)
-    if (cursor && report.value) next.runs = [...report.value.runs, ...next.runs]
+    if (cursor && full.value && 'metrics' in next) next.runs = [...full.value.runs, ...next.runs]
+    if (!inspect || !('metrics' in next)) panel.value = 'runs'
     report.value = next
     emit('changed', next.receipt)
   } catch (error) {
@@ -60,7 +62,7 @@ onMounted(() => load())
           <span v-if="report.receipt.retracted" class="text-destructive">{{ t('mailStats.retracted') }}</span>
           <span>· v{{ record.versionNo }} · #{{ report.receipt.messageVersionId }}</span>
         </p>
-        <p class="text-muted-foreground">{{ t('mailStats.actors', { creator: report?.createdBy ?? record.createdBy, editor: report?.updatedBy ?? record.updatedBy }) }}</p>
+        <p v-if="full" class="text-muted-foreground">{{ t('mailStats.actors', { creator: full.createdBy, editor: full.updatedBy }) }}</p>
       </div>
       <Button variant="outline" :disabled="busy" @click="load()"><RefreshCw :class="{ 'animate-spin': busy }" />{{ t('mailStats.refresh') }}</Button>
     </header>
@@ -73,10 +75,10 @@ onMounted(() => load())
         {{ t(reportKey(key)) }}
       </Button>
     </div>
-    <RecipientLookup v-if="inspect && panel === 'recipient'" :id="record.receipt.id" />
-    <template v-else-if="report && panel === 'metrics'">
+    <RecipientLookup v-if="full && panel === 'recipient'" :id="record.receipt.id" />
+    <template v-else-if="full && panel === 'metrics'">
       <div class="flex flex-wrap items-baseline gap-2">
-        <strong class="text-3xl tabular-nums">{{ report.metrics.delivered.toLocaleString(locale) }}</strong>
+        <strong class="text-3xl tabular-nums">{{ full.metrics.delivered.toLocaleString(locale) }}</strong>
         <span>{{ t('mailStats.delivered') }}</span>
       </div>
       <table class="w-full table-fixed text-left tabular-nums">
@@ -100,21 +102,23 @@ onMounted(() => load())
     </template>
     <template v-else-if="report">
       <p v-if="!report.runs.length" class="text-muted-foreground">{{ t('mailStats.noRuns') }}</p>
-      <article v-for="run in report.runs" :key="run.id" class="grid gap-3 border-b pb-4">
+      <article v-for="run in report.runs" :key="run.number" class="grid gap-3 border-b pb-4">
         <h3 class="font-semibold">{{ t('mailStats.runNumber', { n: run.number }) }} · {{ t(reportKey('run_' + run.status)) }}</h3>
         <dl class="grid grid-cols-2 gap-3 tabular-nums lg:grid-cols-4">
           <div v-for="key in counters" :key="key">
             <dt>{{ t(reportKey(key)) }}</dt>
             <dd class="text-lg font-medium">{{ run[key].toLocaleString(locale) }}</dd>
           </div>
+          <template v-if="full && 'cursor' in run">
           <div><dt>{{ t('mailStats.start') }}</dt><dd>{{ date(run.startedAt) }}</dd></div>
           <div><dt>{{ t('mailStats.finish') }}</dt><dd>{{ date(run.finishedAt) }}</dd></div>
           <div><dt>{{ t('mailStats.evaluation') }}</dt><dd>{{ date(run.evaluationAt) }}</dd></div>
           <div><dt>{{ t('mailStats.cursor') }}</dt><dd>{{ run.cursor || '—' }}</dd></div>
+          </template>
         </dl>
-        <p v-if="run.lastError" class="text-destructive">{{ t(reportKey(run.lastError)) }}</p>
+        <p v-if="full && 'lastError' in run && run.lastError" class="text-destructive">{{ t(reportKey(run.lastError)) }}</p>
       </article>
-      <Button v-if="report.nextCursor" variant="outline" :disabled="busy" @click="load(report.nextCursor)">{{ t('mailAdmin.more') }}</Button>
+      <Button v-if="full?.nextCursor" variant="outline" :disabled="busy" @click="load(full.nextCursor)">{{ t('mailAdmin.more') }}</Button>
     </template>
   </section>
 </template>
