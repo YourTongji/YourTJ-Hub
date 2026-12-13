@@ -565,9 +565,30 @@ void main() {
 
     router.push('/wiki/guide/content');
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(GfButton, '搜索'));
-    await tester.pumpAndSettle();
-    expect(router.state.uri.toString(), '/search?scope=wiki');
+    // The search action moves between the floating bar and the side rail.
+    // Check the actual labeled control after resizing the same article.
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    for (final (size, usesRail) in const [
+      (Size(466, 678), false),
+      (Size(951, 669), true),
+      (Size(669, 951), false),
+      (Size(402, 874), false),
+    ]) {
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpAndSettle();
+      final action = usesRail
+          ? find.byTooltip('搜索')
+          : find.descendant(
+              of: find.byKey(WikiPage.floatingActionBarKey),
+              matching: find.text('搜索'),
+            );
+      await tester.tap(action.hitTestable());
+      await tester.pumpAndSettle();
+      expect(router.state.uri.toString(), '/search?scope=wiki');
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/wiki/guide/content');
+    }
   });
 
   testWidgets('wiki 详情渲染标题、HTML 正文与 meta 脚注', (tester) async {
