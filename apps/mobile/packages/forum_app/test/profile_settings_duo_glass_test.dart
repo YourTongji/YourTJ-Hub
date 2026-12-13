@@ -733,4 +733,66 @@ void main() {
       }
     },
   );
+
+  testWidgets(
+    'PasskeySettingsPage setup and keyboard dismissal fit a short window',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(_FakeAuthRepo()),
+            userRepositoryProvider.overrideWithValue(_FakeUserRepo()),
+          ],
+          child: MaterialApp(
+            theme: gfThemeData(Brightness.light),
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const PasskeySettingsPage(),
+          ),
+        ),
+      );
+      final hint = find.byKey(const ValueKey('passkey-biometric-hint'));
+
+      // The DEV row is above these windows. A first-time user should see
+      // the whole add button without scrolling past an empty illustration.
+      for (final (size, padding) in const [
+        (Size(678, 422), FakeViewPadding(right: 84, bottom: 34)),
+        (Size(874, 358), FakeViewPadding(left: 62, right: 62, bottom: 20)),
+      ]) {
+        tester.view
+          ..physicalSize = size
+          ..viewPadding = padding
+          ..padding = padding;
+        await tester.pumpAndSettle();
+        final add = find.widgetWithText(GfButton, '添加通行密钥');
+        expect(tester.takeException(), isNull);
+        expect(hint.hitTestable(), findsOneWidget);
+        expect(find.text('尚未添加通行密钥。').hitTestable(), findsOneWidget);
+        expect(
+          tester.getBottomRight(add).dy,
+          lessThanOrEqualTo(size.height - padding.bottom),
+          reason: 'Passkey setup action is clipped in $size',
+        );
+        expect(add.hitTestable(), findsOneWidget);
+      }
+
+      await tester.tap(find.text('添加通行密钥'));
+      await tester.pumpAndSettle();
+      final password = find.byType(TextField).last;
+      await tester.showKeyboard(password);
+      tester.view
+        ..viewInsets = const FakeViewPadding(bottom: 224)
+        ..padding = const FakeViewPadding(left: 62, right: 62);
+      await tester.pumpAndSettle();
+      expect(password.hitTestable(), findsOneWidget);
+      expect(tester.getBottomRight(password).dy, lessThanOrEqualTo(134));
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(GfAlertDialog), findsNothing);
+    },
+  );
 }

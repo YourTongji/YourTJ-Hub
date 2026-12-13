@@ -2327,6 +2327,33 @@ void main() {
       expect(noOfferingRepo.createInputs, isEmpty);
     });
 
+    testWidgets('review link keeps its input alive through dismissal', (
+      tester,
+    ) async {
+      final repo = FakeCourseRepository(_client());
+      await _pumpStandaloneReviewForm(tester, repo);
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(CourseReviewFormSheet)),
+      );
+      await tester.tap(find.byTooltip(l10n.publishToolLink));
+      await tester.pumpAndSettle();
+      final dialog = find.byType(GfAlertDialog);
+      const url = 'https://example.com/materials';
+      await tester.enterText(
+        find.descendant(of: dialog, matching: find.byType(TextField)),
+        '  $url  ',
+      );
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text(l10n.commonSave)),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(dialog, findsNothing);
+      final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+      expect(editor.controller.document.toPlainText().trimRight(), url);
+      expect(repo.createInputs, isEmpty);
+    });
+
     testWidgets('review length follows Unicode scalar count', (tester) async {
       final repo = FakeCourseRepository(_client());
       await _pumpStandaloneReviewForm(

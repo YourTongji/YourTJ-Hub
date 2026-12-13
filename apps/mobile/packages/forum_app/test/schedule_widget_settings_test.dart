@@ -37,6 +37,23 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(GfAlertDialog), findsOneWidget);
+    // Rotate with the consent alert open on the Duo cover.
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(678, 422)
+      ..viewPadding = const FakeViewPadding(right: 84, bottom: 34)
+      ..padding = const FakeViewPadding(right: 84, bottom: 34);
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 18 / 17;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    final title = find.descendant(
+      of: find.byType(GfAlertDialog),
+      matching: find.text('桌面课表小组件'),
+    );
+    // Keep the complete heading on one line at a modest text increase.
+    expect(tester.getSize(title).height, lessThanOrEqualTo(31));
+    expect(find.text('取消').hitTestable(), findsOneWidget);
     await tester.tap(find.text('确认'));
     await tester.pumpAndSettle();
     expect(

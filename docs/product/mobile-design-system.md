@@ -262,7 +262,11 @@ initial focus does not require scrolling past the buttons. When the title fits a
 column. Account dialogs and private notes use the same keyboard clearance. The account
 closure warning and the privacy notice for message reports stay above their controls,
 which share one row in short wide alerts. Longer translations, larger text and validation
-errors remain scrollable without replacing the active editor.
+errors remain scrollable without replacing the active editor. The heading gets a wider
+action column when the alert uses one. The passkey setup and course review link
+dialogs own their input state until the controls leave the tree. On short screens the
+empty passkey list uses an inline symbol beside its label to leave the add action
+visible below the account security guidance.
 All overlays automatically follow the user's 4-mode `Glass Clarity` setting and system accessibility
 fallbacks, while Material form primitives (dropdowns, radio rows, switches, sliders) remain intact;
 see [0136](../decisions/0136-unified-liquid-glass-overlay-surfaces.md).

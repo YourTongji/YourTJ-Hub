@@ -71,90 +71,19 @@ class _PasskeySettingsPageState extends ConsumerState<PasskeySettingsPage> {
     }
   }
 
-  Future<({String password, String totpCode, String name})?> _prompt({
+  Future<_PasskeyInput?> _prompt({
     required String title,
     required bool includeName,
     String initialName = '',
-  }) async {
-    final l10n = AppLocalizations.of(context);
-    final password = TextEditingController();
-    final code = TextEditingController();
-    final name = TextEditingController(text: initialName);
-    try {
-      return await showGfAlertDialog<
-        ({String password, String totpCode, String name})
-      >(
-        context,
-        builder: (context) => GfAlertDialog(
-          title: GfText(title),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (includeName) ...[
-                GfInput(
-                  controller: name,
-                  maxLength: 80,
-                  textCapitalization: TextCapitalization.words,
-                    labelText: l10n.settingsPasskeyName,
-                  textInputAction: TextInputAction.next,
-                  ),
-                const SizedBox(height: GfSpace.md),
-              ],
-              GfInput(
-                controller: password,
-                obscureText: true,
-                autocorrect: false,
-                enableSuggestions: false,
-                autofillHints: const [AutofillHints.password],
-                  labelText: l10n.settingsPasskeyPassword,
-                textInputAction: _totpEnabled
-                    ? TextInputAction.next
-                    : TextInputAction.done,
-              ),
-              if (_totpEnabled) ...[
-                const SizedBox(height: GfSpace.md),
-                GfInput(
-                  controller: code,
-                  keyboardType: TextInputType.number,
-                  autocorrect: false,
-                  autofillHints: const [AutofillHints.oneTimeCode],
-                    labelText: l10n.settingsTotpCode,
-                  textInputAction: TextInputAction.done,
-                ),
-              ],
-            ],
-          ),
-          actions: [
-            GfButton(
-              label: l10n.commonCancel,
-              variant: GfButtonVariant.ghost,
-              onPressed: () => Navigator.pop(context),
-            ),
-            GfButton(
-              label: l10n.settingsTotpNext,
-              onPressed: () {
-                if (password.text.isEmpty ||
-                    (_totpEnabled && code.text.trim().isEmpty) ||
-                    (includeName && name.text.trim().isEmpty)) {
-                  return;
-                }
-                Navigator.pop(context, (
-                  password: password.text,
-                  totpCode: code.text.trim(),
-                  name: name.text.trim(),
-                ));
-              },
-            ),
-          ],
-        ),
-      );
-    } finally {
-      password.dispose();
-      code.dispose();
-      name.dispose();
-    }
-  }
+  }) => showGfAlertDialog<_PasskeyInput>(
+    context,
+    builder: (_) => _PasskeyPrompt(
+      title: title,
+      includeName: includeName,
+      initialName: initialName,
+      totpEnabled: _totpEnabled,
+    ),
+  );
 
   Future<String> _proof(String password, String code) async {
     final auth = ref.read(authRepositoryProvider);
@@ -341,6 +270,33 @@ class _PasskeySettingsPageState extends ConsumerState<PasskeySettingsPage> {
     }
   }
 
+  Widget _emptyCredentials(BuildContext context) {
+    final message = AppLocalizations.of(context).settingsPasskeyEmpty;
+    if (MediaQuery.sizeOf(context).height >= 500) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: GfSpace.xxl),
+        child: GfEmpty(symbol: 'key-round', message: message),
+      );
+    }
+    // Keep the first setup action visible below the safety guidance.
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: GfSpace.gutter,
+        vertical: GfSpace.sm,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          GfSymbol('key-round', color: GfTheme.colorsOf(context).textSecondary),
+          const SizedBox(width: GfSpace.sm),
+          Flexible(
+            child: GfText(message, style: GfTheme.typographyOf(context).title3),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -421,15 +377,7 @@ class _PasskeySettingsPageState extends ConsumerState<PasskeySettingsPage> {
                             child: GfStatusMessage(message: _error!),
                           ),
                         if (_credentials.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: GfSpace.xxl,
-                            ),
-                            child: GfEmpty(
-                              symbol: 'key-round',
-                              message: l10n.settingsPasskeyEmpty,
-                            ),
-                          )
+                          Builder(builder: _emptyCredentials)
                         else
                           GfListSection(
                             dividerIndent: GfListSection.iconRowIndent,
@@ -495,6 +443,108 @@ class _PasskeySettingsPageState extends ConsumerState<PasskeySettingsPage> {
                 ),
               ),
       ),
+    );
+  }
+}
+
+typedef _PasskeyInput = ({String password, String totpCode, String name});
+
+class _PasskeyPrompt extends StatefulWidget {
+  const _PasskeyPrompt({
+    required this.title,
+    required this.includeName,
+    required this.initialName,
+    required this.totpEnabled,
+  });
+
+  final String title;
+  final bool includeName;
+  final String initialName;
+  final bool totpEnabled;
+
+  @override
+  State<_PasskeyPrompt> createState() => _PasskeyPromptState();
+}
+
+class _PasskeyPromptState extends State<_PasskeyPrompt> {
+  // The fields still receive focus changes while the route is animating out.
+  final password = TextEditingController();
+  final code = TextEditingController();
+  late final name = TextEditingController(text: widget.initialName);
+
+  @override
+  void dispose() {
+    password.dispose();
+    code.dispose();
+    name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return GfAlertDialog(
+      title: GfText(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (widget.includeName) ...[
+            GfInput(
+              controller: name,
+              maxLength: 80,
+              textCapitalization: TextCapitalization.words,
+              labelText: l10n.settingsPasskeyName,
+              textInputAction: TextInputAction.next,
+            ),
+            const SizedBox(height: GfSpace.md),
+          ],
+          GfInput(
+            controller: password,
+            obscureText: true,
+            autocorrect: false,
+            enableSuggestions: false,
+            autofillHints: const [AutofillHints.password],
+            labelText: l10n.settingsPasskeyPassword,
+            textInputAction: widget.totpEnabled
+                ? TextInputAction.next
+                : TextInputAction.done,
+          ),
+          if (widget.totpEnabled) ...[
+            const SizedBox(height: GfSpace.md),
+            GfInput(
+              controller: code,
+              keyboardType: TextInputType.number,
+              autocorrect: false,
+              autofillHints: const [AutofillHints.oneTimeCode],
+              labelText: l10n.settingsTotpCode,
+              textInputAction: TextInputAction.done,
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        GfButton(
+          label: l10n.commonCancel,
+          variant: GfButtonVariant.ghost,
+          onPressed: () => Navigator.pop(context),
+        ),
+        GfButton(
+          label: l10n.settingsTotpNext,
+          onPressed: () {
+            if (password.text.isEmpty ||
+                (widget.totpEnabled && code.text.trim().isEmpty) ||
+                (widget.includeName && name.text.trim().isEmpty)) {
+              return;
+            }
+            Navigator.pop(context, (
+              password: password.text,
+              totpCode: code.text.trim(),
+              name: name.text.trim(),
+            ));
+          },
+        ),
+      ],
     );
   }
 }

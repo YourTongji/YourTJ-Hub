@@ -205,6 +205,7 @@ class GfAlertDialog extends StatelessWidget {
     // At smaller heights the actions take priority over the title.
     final titleBeside =
         beside &&
+        title != null &&
         content != null &&
         actions.length <= 2 &&
         constraints.maxHeight - padding.vertical >= 136;
@@ -263,7 +264,11 @@ class GfAlertDialog extends StatelessWidget {
             SizedBox.square(dimension: gap),
             ConstrainedBox(
               constraints: beside
-                  ? BoxConstraints.tightFor(width: constraints.maxWidth * .26)
+                  ? BoxConstraints.tightFor(
+                      // Leave a little more width for the heading when it
+                      // shares this column with the buttons.
+                      width: constraints.maxWidth * (titleBeside ? .28 : .26),
+                    )
                   : BoxConstraints(maxHeight: available - reserve),
               child: SingleChildScrollView(
                 primary: false,

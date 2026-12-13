@@ -966,7 +966,7 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
   }
 
   Future<void> _insertLink() async {
-    final input = TextEditingController();
+    var input = '';
     final l10n = AppLocalizations.of(context);
     final url = await showGfAlertDialog<String>(
       context,
@@ -976,7 +976,7 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
         content: Padding(
           padding: const EdgeInsets.only(top: 8),
           child: GfInput(
-            controller: input,
+            onChanged: (text) => input = text,
             autofocus: true,
             keyboardType: TextInputType.url,
             hintText: 'https://',
@@ -989,13 +989,12 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
           ),
           GfDialogAction(
             filled: true,
-            onPressed: () => Navigator.pop(dialogContext, input.text.trim()),
+            onPressed: () => Navigator.pop(dialogContext, input.trim()),
             child: GfText(l10n.commonSave),
           ),
         ],
       ),
     );
-    input.dispose();
     if (url == null || !mounted) return;
     final uri = Uri.tryParse(url);
     if (uri == null ||
