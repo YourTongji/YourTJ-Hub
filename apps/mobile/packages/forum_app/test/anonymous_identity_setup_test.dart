@@ -468,6 +468,15 @@ void main() {
         await tap(tester, l.anonymousSetup);
         await tap(tester, l.anonymousGenerateNames);
         await tap(tester, '中华人民共和国道路交通安全法实施条例');
+        expect(find.text(l.anonymousConfirmName).hitTestable(), findsOneWidget);
+        final confirm = tester.widget<GfButton>(
+          find.ancestor(
+            of: find.text(l.anonymousConfirmName),
+            matching: find.byType(GfButton),
+          ),
+        );
+        expect(confirm.onPressed, isNotNull);
+        expect(f.confirms, 0);
         final r = tester.getRect(
           find.byKey(const ValueKey('anonymous-confirmation-footer')),
         );
@@ -478,6 +487,107 @@ void main() {
       },
     );
   }
+  for (final (size, padding) in [
+    (const Size(466, 634), const EdgeInsets.only(right: 84, bottom: 34)),
+    (const Size(678, 422), const EdgeInsets.only(right: 84, bottom: 34)),
+    (const Size(874, 358), const EdgeInsets.fromLTRB(62, 0, 62, 20)),
+    (const Size(402, 768), const EdgeInsets.only(bottom: 20)),
+  ]) {
+    testWidgets(
+      'large type keeps name choices usable after resizing to $size',
+      (tester) async {
+        final f = Fixture();
+        final draft = TextEditingController(text: '保留回复');
+        addTearDown(draft.dispose);
+        addTearDown(tester.view.reset);
+        var identity = 'member';
+        const locale = Locale('de');
+        final l = await AppLocalizations.delegate.load(locale);
+        await host(
+          tester,
+          f,
+          draft,
+          (v) => identity = v,
+          scale: 2,
+          locale: locale,
+        );
+        await tester.tap(find.byKey(const Key('identity-picker')));
+        await tester.pumpAndSettle();
+        await tap(tester, l.anonymousSetup);
+        tester.view.physicalSize = size;
+        tester.view.padding = FakeViewPadding(
+          left: padding.left,
+          right: padding.right,
+          bottom: padding.bottom,
+        );
+        tester.view.viewPadding = tester.view.padding;
+        await tester.pumpAndSettle();
+        await tap(tester, l.anonymousGenerateNames);
+        expect(tester.takeException(), isNull);
+        final choices = tester.getRect(find.byType(ListView).last);
+        expect(choices.height, greaterThanOrEqualTo(100));
+        expect(choices.left, greaterThanOrEqualTo(padding.left));
+        expect(choices.right, lessThanOrEqualTo(size.width - padding.right));
+        await tap(tester, '中华人民共和国道路交通安全法实施条例');
+        expect(f.confirms, 0);
+        expect(identity, 'member');
+        expect(draft.text, '保留回复');
+        expect(find.byTooltip(l.commonClose).hitTestable(), findsOneWidget);
+        final confirm = find.text(l.anonymousConfirmName).hitTestable();
+        expect(confirm, findsOneWidget);
+        expect(
+          tester.getRect(confirm).bottom,
+          lessThanOrEqualTo(size.height - padding.bottom),
+        );
+        await tester.tap(confirm);
+        await tester.pumpAndSettle();
+        expect(f.confirms, 1);
+        expect(identity, 'persona');
+        expect(draft.text, '保留回复');
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'very short keyboard window keeps close and confirmation reachable',
+    (tester) async {
+      final f = Fixture();
+      final draft = TextEditingController(text: '保留这条回复');
+      addTearDown(draft.dispose);
+      addTearDown(tester.view.reset);
+      await host(tester, f, draft, (_) {}, scale: 2);
+      await open(tester);
+      await tap(tester, '生成花名');
+      await tap(tester, '星辰');
+      tester.view.physicalSize = const Size(874, 358);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 224);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final close = find.byTooltip('关闭').hitTestable();
+      expect(close, findsOneWidget);
+      final list = find.byType(ListView).last;
+      expect(tester.getSize(list).height, greaterThanOrEqualTo(44));
+      final confirm = find.text('使用这个花名');
+      await tester.scrollUntilVisible(
+        confirm,
+        40,
+        scrollable: find
+            .descendant(of: list, matching: find.byType(Scrollable))
+            .first,
+        maxScrolls: 100,
+      );
+      await tester.pumpAndSettle();
+      expect(confirm.hitTestable(), findsOneWidget);
+      expect(tester.getCenter(confirm).dy, lessThan(358 - 224));
+      await tester.tap(close);
+      await tester.pumpAndSettle();
+      expect(f.confirms, 0);
+      expect(draft.text, '保留这条回复');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('setup remains scrollable above the keyboard at 2x text', (
     tester,
   ) async {

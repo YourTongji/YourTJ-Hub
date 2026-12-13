@@ -104,9 +104,11 @@ responses retain the request key, so retries recover the same batch.
 keeping the active writing route and draft mounted. Account settings reuses the same content on a
 page. Both show one batch at a time, permit returning to earlier same-day batches from the same
 height-limited batch menu and preview a candidate on the same stage before explicit confirmation.
-The one-year lock and confirmation button remain in the bottom action area while explanatory text
-scrolls; on short sheets (large text or an open keyboard) only the button stays pinned and the lock
-note moves into the scrolling content. The native composer identity control opens a bottom-sheet
+The one-year lock notice and confirmation button normally share the bottom action area.
+On short sheets or at large text sizes the notice moves above the choices. Tight sheets place
+the primary action next to close in the top row and move the title and redraw action into the
+scrolling content. In the shortest windows, only close stays pinned. Choosing a name never
+confirms it. The native composer identity control opens a bottom-sheet
 menu; the topic composer places it with the bot-reply switch in the preview step's settings panel. Successful setup
 selects the returned persona in the invoking composer; cancellation, failure and late responses after a session change do not.
 Self-disabled identities retain a reactivation action; governance restrictions remain unavailable.
