@@ -2847,10 +2847,6 @@ class _TopicPageState extends ConsumerState<TopicPage>
                             },
                           ),
                         ),
-                        if (_composerOpen)
-                          const SliverToBoxAdapter(
-                            child: _ReplyDockClearance(),
-                          ),
                       ],
                     ),
                   );
@@ -2862,6 +2858,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
                 top: needsToolbarSpace,
                 bottom: !_composerOpen,
                 child: Align(
+                  heightFactor: 1,
                   alignment: Alignment.bottomCenter,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -3120,69 +3117,51 @@ class _TopicPageState extends ConsumerState<TopicPage>
               ),
             );
 
-            // Lay out the actual dock first. A quick reply can grow to several
-            // lines, so a fixed trailing sliver cannot protect the reader or
-            // its floor picker. Only the full editor needs the whole pane.
             return Stack(
               children: <Widget>[
                 Positioned.fill(
                   left: commentsLeft,
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: Stack(
-                          children: [
-                            Positioned.fill(
-                              key: const Key('topic-replies-pane'),
-                              child: replies,
-                            ),
-                            if (_railOpen && !_composerOpen)
-                              Positioned(
-                                left: 16,
-                                right: 16,
-                                bottom: 8,
-                                child: SafeArea(
-                                  top: false,
-                                  bottom: false,
-                                  child: GfGlassSurface.regular(
-                                    shape: GfGlassShape.superellipse,
-                                    borderRadius: const BorderRadius.all(
-                                      Radius.circular(20),
-                                    ),
-                                    elevation: true,
-                                    padding: const EdgeInsets.all(8),
-                                    child: GfPostPositionRail(
-                                      current: _currentFloor,
-                                      max: props.postStream.maxPostNo,
-                                      startLabel: l10n.topicEarliest,
-                                      endLabel: l10n.topicLatest,
-                                      onSelect: _jumpToFloor,
-                                      onEarliest: () => _jumpToFloor(1),
-                                      onLatest: () => _jumpToFloor(
-                                        props.postStream.maxPostNo,
-                                      ),
-                                    ),
-                                  ),
+                  child: _ReplyWorkspace(
+                    editing: _composerOpen,
+                    composer: composer,
+                    reader: Stack(
+                      children: [
+                        Positioned.fill(
+                          key: const Key('topic-replies-pane'),
+                          child: replies,
+                        ),
+                        if (_railOpen && !_composerOpen)
+                          Positioned(
+                            left: 16,
+                            right: 16,
+                            bottom: 8,
+                            child: SafeArea(
+                              top: false,
+                              bottom: false,
+                              child: GfGlassSurface.regular(
+                                shape: GfGlassShape.superellipse,
+                                borderRadius: const BorderRadius.all(
+                                  Radius.circular(20),
+                                ),
+                                elevation: true,
+                                padding: const EdgeInsets.all(8),
+                                child: GfPostPositionRail(
+                                  current: _currentFloor,
+                                  max: props.postStream.maxPostNo,
+                                  startLabel: l10n.topicEarliest,
+                                  endLabel: l10n.topicLatest,
+                                  onSelect: _jumpToFloor,
+                                  onEarliest: () => _jumpToFloor(1),
+                                  onLatest: () =>
+                                      _jumpToFloor(props.postStream.maxPostNo),
                                 ),
                               ),
-                          ],
-                        ),
-                      ),
-                      if (!_composerOpen)
-                        Padding(
-                          key: const Key('topic-composer-pane'),
-                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                          child: composer,
-                        ),
-                    ],
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-                if (_composerOpen)
-                  Positioned.fill(
-                    key: const Key('topic-composer-pane'),
-                    left: commentsLeft,
-                    child: composer,
-                  ),
                 if (_jumping)
                   const Positioned(
                     top: 0,
@@ -3195,7 +3174,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
                     key: const Key('topic-content-pane'),
                     left: 0,
                     top: 0,
-                    bottom: 0,
+                    bottom: media.viewInsets.bottom,
                     width: commentsLeft - 1,
                     child: NotificationListener<ScrollNotification>(
                       onNotification: (notification) =>
@@ -4266,10 +4245,46 @@ class _ReplySaveStatus extends StatelessWidget {
   }
 }
 
-class _ReplyDockClearance extends StatelessWidget {
-  const _ReplyDockClearance();
+/// Reserve the entire measured dock, including mentions and the input
+/// accessory, before laying out the scroll view. Its editor can be narrower
+/// than the pane. Never let taps through either side to the thread below.
+class _ReplyWorkspace extends StatelessWidget {
+  const _ReplyWorkspace({
+    required this.editing,
+    required this.reader,
+    required this.composer,
+  });
+
+  final bool editing;
+  final Widget reader;
+  final Widget composer;
 
   @override
-  Widget build(BuildContext context) =>
-      SizedBox(height: 104 + MediaQuery.viewInsetsOf(context).bottom);
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, pane) => Column(
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            // Keep the mounted scroll position even when the keyboard
+            // leaves too little space for a single readable row.
+            builder: (context, available) => Offstage(
+              offstage:
+                  editing && available.maxHeight < kMinInteractiveDimension,
+              child: reader,
+            ),
+          ),
+        ),
+        ConstrainedBox(
+          key: const Key('topic-composer-pane'),
+          constraints: BoxConstraints(maxHeight: pane.maxHeight),
+          child: Padding(
+            padding: editing
+                ? EdgeInsets.zero
+                : const EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: composer,
+          ),
+        ),
+      ],
+    ),
+  );
 }

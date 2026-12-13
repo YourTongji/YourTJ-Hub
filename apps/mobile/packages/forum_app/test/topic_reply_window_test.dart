@@ -726,6 +726,20 @@ void main() {
         tester.getRect(find.byType(GfPostComposer)).left,
         greaterThanOrEqualTo(tester.getRect(replies).left),
       );
+      tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(body).bottom, lessThanOrEqualTo(669 - 240));
+      expect(
+        tester.getRect(replies).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(GfPostComposer)).top),
+      );
+      expect(
+        tester.widget<SingleChildScrollView>(body).controller!.offset,
+        closeTo(bodyOffset, 1),
+      );
+      expect(replyController.offset, closeTo(activeReplyOffset, 1));
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
       tester.view.physicalSize = const Size(390, 844);
       await tester.pumpAndSettle();
       expect(body, findsNothing);

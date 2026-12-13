@@ -232,6 +232,61 @@ void main() {
     },
   );
 
+  for (final (size, padding, ime) in [
+    (const Size(874, 402), const EdgeInsets.symmetric(horizontal: 62), 224.0),
+    (const Size(678, 422), const EdgeInsets.only(right: 84), 230.0),
+  ]) {
+    testWidgets('reply editor reserves the full reading width at $size', (
+      tester,
+    ) async {
+      await _pumpTopic(tester, size: size, padding: padding);
+      final pane = find.byKey(const Key('topic-replies-pane'));
+      final scroll = find.descendant(
+        of: pane,
+        matching: find.byType(CustomScrollView),
+      );
+      final reader = tester.widget<CustomScrollView>(scroll).controller!;
+      reader.jumpTo(42);
+      await tester.pumpAndSettle();
+      final offset = reader.offset;
+      expect(offset, greaterThan(0));
+      tester
+          .widget<GfFloatingControls>(find.byType(GfFloatingControls))
+          .onOpenReply!();
+      await tester.pumpAndSettle();
+      final editor = find.byType(GfPostComposer);
+      final input = find.descendant(
+        of: editor,
+        matching: find.byType(EditableText),
+      );
+      final state = tester.state<EditableTextState>(input);
+      expect(
+        tester.getRect(pane).bottom,
+        lessThanOrEqualTo(tester.getRect(editor).top),
+      );
+      tester.view.viewInsets = FakeViewPadding(bottom: ime);
+      await tester.pumpAndSettle();
+      await tester.enterText(input, '@');
+      await tester.pumpAndSettle();
+      expect(pane, findsNothing, reason: 'No space for a readable row');
+      await tester.enterText(input, '@alice ');
+      await tester.pumpAndSettle();
+      expect(pane, findsNothing);
+      expect(input.hitTestable(), findsOneWidget);
+      expect(tester.state(input), same(state));
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(pane).bottom,
+        lessThanOrEqualTo(tester.getRect(editor).top),
+      );
+      expect(tester.widget<CustomScrollView>(scroll).controller, same(reader));
+      expect(reader.offset, closeTo(offset, 1));
+      expect(tester.state(input), same(state));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'cover keyboard leaves room for the quoted reply and its target',
     (tester) async {
