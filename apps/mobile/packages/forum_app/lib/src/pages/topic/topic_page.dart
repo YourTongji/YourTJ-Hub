@@ -2471,50 +2471,60 @@ class _TopicPageState extends ConsumerState<TopicPage>
         : l10n.topicTitle;
     final bool showLeadingBack =
         !sideActions && (!widget.embedded || widget.onBackOverride != null);
+    // A short landscape window can leave less than a field and a tools
+    // row below the navigation bar. The editor can still dismiss the keyboard.
+    final media = MediaQuery.of(context);
+    final needsToolbarSpace =
+        _composerOpen &&
+        media.viewInsets.bottom > 0 &&
+        media.size.height - media.viewInsets.bottom - media.padding.top <
+            kToolbarHeight + 112;
     final scaffold = Scaffold(
       // The reply accessory slot consumes the keyboard inset itself.
       resizeToAvoidBottomInset: false,
-      appBar: GfAppBar(
-        style: GfAppBarStyle.floatingGlass,
-        automaticallyImplyLeading: false,
-        leading: showLeadingBack
-            ? GfGlassIconButton.regular(
-                symbol: 'chevron-left',
-                tooltip: l10n.commonBack,
-                size: 44,
-                onPressed: _goBack,
-              )
-            : null,
-        title: GfText(
-          appBarTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        actions: [
-          if (widget.embedded && widget.onExpandFullScreen != null)
-            GfGlassIconButton.regular(
-              key: const ValueKey<String>('topic-expand-fullscreen'),
-              symbol: 'maximize',
-              tooltip: l10n.myCourseReviewOpen,
-              size: 40,
-              onPressed: widget.onExpandFullScreen,
+      appBar: needsToolbarSpace
+          ? null
+          : GfAppBar(
+              style: GfAppBarStyle.floatingGlass,
+              automaticallyImplyLeading: false,
+              leading: showLeadingBack
+                  ? GfGlassIconButton.regular(
+                      symbol: 'chevron-left',
+                      tooltip: l10n.commonBack,
+                      size: 44,
+                      onPressed: _goBack,
+                    )
+                  : null,
+              title: GfText(
+                appBarTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              actions: [
+                if (widget.embedded && widget.onExpandFullScreen != null)
+                  GfGlassIconButton.regular(
+                    key: const ValueKey<String>('topic-expand-fullscreen'),
+                    symbol: 'maximize',
+                    tooltip: l10n.myCourseReviewOpen,
+                    size: 40,
+                    onPressed: widget.onExpandFullScreen,
+                  ),
+                if (!sideActions && _topicAvailable)
+                  GfGlassIconButton.regular(
+                    key: const Key('topic-repost-action'),
+                    symbol: 'repeat-2',
+                    tooltip: _repostActionTitle(l10n),
+                    size: 40,
+                    onPressed: _reposting ? null : _openRepostSheet,
+                  ),
+                if (!_fromCache && _page.valueOrNull != null)
+                  TopicActions(
+                    props: _page.valueOrNull!,
+                    firstPost: _mainPost(_posts),
+                    onChanged: () => _load(silent: true, postNo: _currentFloor),
+                  ),
+              ],
             ),
-          if (!sideActions && _topicAvailable)
-            GfGlassIconButton.regular(
-              key: const Key('topic-repost-action'),
-              symbol: 'repeat-2',
-              tooltip: _repostActionTitle(l10n),
-              size: 40,
-              onPressed: _reposting ? null : _openRepostSheet,
-            ),
-          if (!_fromCache && _page.valueOrNull != null)
-            TopicActions(
-              props: _page.valueOrNull!,
-              firstPost: _mainPost(_posts),
-              onChanged: () => _load(silent: true, postNo: _currentFloor),
-            ),
-        ],
-      ),
       body: NotificationListener<ScrollNotification>(
         onNotification: _updateHeaderTitle,
         child: _page.when(
@@ -2849,7 +2859,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
             );
             final composer = LayoutBuilder(
               builder: (context, box) => SafeArea(
-                top: false,
+                top: needsToolbarSpace,
                 bottom: !_composerOpen,
                 child: Align(
                   alignment: Alignment.bottomCenter,
@@ -2857,42 +2867,26 @@ class _TopicPageState extends ConsumerState<TopicPage>
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
-                      if (_composerOpen && !_replyStickerOpen)
-                        // An empty Flexible still takes a share of the column.
-                        // Keep the whole keyboard-free area for the reply until
-                        // there are actually mention suggestions to display.
-                        ListenableBuilder(
-                          listenable: _mentionSession,
-                          builder: (_, panel) => _mentionSession.open
-                              ? panel!
-                              : const SizedBox.shrink(),
-                          child: Flexible(
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 560),
-                              child: MentionCandidatesPanel(
-                                session: _mentionSession,
-                                messages: MentionPanelMessages(
-                                  listboxLabel: l10n.mentionListboxLabel,
-                                  loading: l10n.mentionLoading,
-                                  noResults: l10n.mentionNoResults,
-                                  searchFailed: l10n.mentionSearchFailed,
-                                  keepTyping: l10n.mentionKeepTyping,
-                                  tagReplyTarget: l10n.mentionTagReplyTarget,
-                                  tagTopicAuthor: l10n.mentionTagTopicAuthor,
-                                  tagParticipant: l10n.mentionTagParticipant,
-                                  agentLabel: l10n.mentionAgentLabel,
-                                ),
-                                onSelect: _selectMentionCandidate,
-                              ),
-                            ),
-                          ),
-                        ),
                       _composerOpen
                           ? Flexible(
                               key: const Key('topic-reply-composer'),
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 560,
+                              child: MentionComposerLayout(
+                                hasTarget: _replyTargetName != null,
+                                enabled: !_replyStickerOpen,
+                                panel: MentionCandidatesPanel(
+                                  session: _mentionSession,
+                                  messages: MentionPanelMessages(
+                                    listboxLabel: l10n.mentionListboxLabel,
+                                    loading: l10n.mentionLoading,
+                                    noResults: l10n.mentionNoResults,
+                                    searchFailed: l10n.mentionSearchFailed,
+                                    keepTyping: l10n.mentionKeepTyping,
+                                    tagReplyTarget: l10n.mentionTagReplyTarget,
+                                    tagTopicAuthor: l10n.mentionTagTopicAuthor,
+                                    tagParticipant: l10n.mentionTagParticipant,
+                                    agentLabel: l10n.mentionAgentLabel,
+                                  ),
+                                  onSelect: _selectMentionCandidate,
                                 ),
                                 child: ValueListenableBuilder<TextEditingValue>(
                                   valueListenable: _replyController,

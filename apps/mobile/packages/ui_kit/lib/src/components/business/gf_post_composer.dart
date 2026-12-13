@@ -190,7 +190,8 @@ class _GfPostComposerState extends State<GfPostComposer> {
     // A landscape keyboard can leave just 136 points for the entire composer.
     // Keep two lines and move the recipient beside the tools instead of
     // scrolling the recipient and its close button out of view.
-    final shortWide = !expand && box.maxWidth >= 480 && box.maxHeight < 220;
+    final shortWide = box.maxWidth >= 400 && box.maxHeight < 220;
+    final inlineTarget = !expand && shortWide;
     final target = widget.targetName == null
         ? null
         : Row(
@@ -215,6 +216,66 @@ class _GfPostComposerState extends State<GfPostComposer> {
                 ),
             ],
           );
+    // Expanded edits keep a live field even with an attachment or a
+    // multi-line error. Give that content its own scroll area when there
+    // isn't room above the field, without moving the field to a new parent.
+    final beside = expand && shortWide;
+    final extras = <Widget>[
+      if (widget.preview != null) widget.preview!,
+      if (!inlineTarget && target != null) target,
+      if (widget.imageUrl != null && widget.imageUrl!.isNotEmpty) ...[
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Stack(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(GfRadius.lg),
+                child: Image(
+                  image: ResizeImage(
+                    GfMediaScope.imageProvider(context, widget.imageUrl!),
+                    policy: ResizeImagePolicy.fit,
+                    width: (176 * MediaQuery.devicePixelRatioOf(context))
+                        .round(),
+                    height: (144 * MediaQuery.devicePixelRatioOf(context))
+                        .round(),
+                  ),
+                  width: 112,
+                  height: 88,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => Container(
+                    width: 112,
+                    height: 88,
+                    color: colors.surfaceTonal,
+                    alignment: Alignment.center,
+                    child: GfSymbol('image-off', color: colors.iconMuted),
+                  ),
+                ),
+              ),
+              if (widget.onRemoveImage != null)
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  child: IconButton(
+                    tooltip: widget.removeImageTooltip,
+                    onPressed: widget.publishing ? null : widget.onRemoveImage,
+                    icon: const GfSymbol('x', size: 18),
+                    style: IconButton.styleFrom(
+                      fixedSize: const Size.square(44),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      foregroundColor: colors.base100,
+                      backgroundColor: colors.baseContent.withValues(alpha: .7),
+                      shape: const CircleBorder(),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+      if (widget.toolbar != null)
+        Padding(padding: const EdgeInsets.only(top: 6), child: widget.toolbar!),
+    ];
     return Material(
       key: const Key('reply-composer-surface'),
       color: colors.canvas,
@@ -237,87 +298,30 @@ class _GfPostComposerState extends State<GfPostComposer> {
                 fit: expand ? FlexFit.tight : FlexFit.loose,
                 child: _scrollUnless(
                   expand,
-                  Column(
+                  Flex(
+                    direction: beside ? Axis.horizontal : Axis.vertical,
                     mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (widget.preview != null) widget.preview!,
-                      if (!shortWide && target != null) target,
-                      if (widget.imageUrl != null &&
-                          widget.imageUrl!.isNotEmpty) ...[
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Stack(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(
-                                  GfRadius.lg,
+                      if (!expand)
+                        ...extras
+                      else
+                        ConstrainedBox(
+                          constraints: beside
+                              ? BoxConstraints(maxWidth: box.maxWidth * .35)
+                              : BoxConstraints(
+                                  maxHeight: math.max(0.0, box.maxHeight - 110),
                                 ),
-                                child: Image(
-                                  image: ResizeImage(
-                                    GfMediaScope.imageProvider(
-                                      context,
-                                      widget.imageUrl!,
-                                    ),
-                                    policy: ResizeImagePolicy.fit,
-                                    width:
-                                        (176 *
-                                                MediaQuery.devicePixelRatioOf(
-                                                  context,
-                                                ))
-                                            .round(),
-                                    height:
-                                        (144 *
-                                                MediaQuery.devicePixelRatioOf(
-                                                  context,
-                                                ))
-                                            .round(),
-                                  ),
-                                  width: 112,
-                                  height: 88,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, _, _) => Container(
-                                    width: 112,
-                                    height: 88,
-                                    color: colors.surfaceTonal,
-                                    alignment: Alignment.center,
-                                    child: GfSymbol(
-                                      'image-off',
-                                      color: colors.iconMuted,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (widget.onRemoveImage != null)
-                                Positioned(
-                                  right: 0,
-                                  top: 0,
-                                  child: IconButton(
-                                    tooltip: widget.removeImageTooltip,
-                                    onPressed: widget.publishing
-                                        ? null
-                                        : widget.onRemoveImage,
-                                    icon: const GfSymbol('x', size: 18),
-                                    style: IconButton.styleFrom(
-                                      fixedSize: const Size.square(44),
-                                      tapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                      foregroundColor: colors.base100,
-                                      backgroundColor: colors.baseContent
-                                          .withValues(alpha: .7),
-                                      shape: const CircleBorder(),
-                                    ),
-                                  ),
-                                ),
-                            ],
+                          child: SingleChildScrollView(
+                            primary: false,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: beside
+                                  ? CrossAxisAlignment.start
+                                  : CrossAxisAlignment.stretch,
+                              children: extras,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                      ],
-                      if (widget.toolbar != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: widget.toolbar!,
                         ),
                       _fillUnless(
                         !expand,
@@ -558,7 +562,7 @@ class _GfPostComposerState extends State<GfPostComposer> {
                         : null,
                   ),
                   const SizedBox(width: 8),
-                  if (shortWide && target != null) Expanded(child: target),
+                  if (inlineTarget && target != null) Expanded(child: target),
                   Expanded(
                     // Send keeps its width; the status takes what is left.
                     child: LayoutBuilder(

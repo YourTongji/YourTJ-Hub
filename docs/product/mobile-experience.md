@@ -617,7 +617,9 @@ nudged clear of active vertical hinges):
   content; replies support likes, bookmarks, sharing and paginated revision history. Moderation
   actions follow server capabilities. Removed content has an explicit placeholder; posting
   restrictions suppress reply controls, while anonymous users can proceed to login.
-- `Current`: reply edits preserve unsaved text on failed saves and confirm before discarding.
+- `Current`: closing a changed reply edit offers cancel, discard, or save to this device and leave.
+  Saving locally waits for the write to finish and keeps the draft separate from a published change.
+  If storage fails, the editor stays open with the text intact.
   Server-required reply captchas can be refreshed without losing the draft. Session changes
   invalidate pending edits and destructive confirmations; share failures remain visible in-app.
 - `Current`: the topic AppBar overflow holds sharing, opening-post share images and revision history,
@@ -1025,7 +1027,11 @@ change. The header keeps a small outer margin for its primary action.
   lightweight text row. On a topic, only an open mention picker shares the space above the keyboard
   with the reply editor. Closing the picker restores the available height without replacing the field.
   In a short, wide composer the recipient and its clear action share the tools row and the input
-  grows to two lines before scrolling.
+  grows to two lines before scrolling. With at least 560 points of usable width and less than
+  220 points of height above the keyboard, replies and full-screen reply edits place mention
+  suggestions beside the field. A narrow picker puts each account below its display name. The topic
+  bar yields space if the field and tools would no longer fit. Attachment previews and errors
+  can scroll separately from a full-screen edit. The identity menu scrolls in short windows.
   Attachment previews and server-required captcha controls appear only when needed.
   The publishing identity docks into the input's leading edge: a ring in the surface color carves a
   socket around the avatar, centred over the image action, so it adds no height and never covers the

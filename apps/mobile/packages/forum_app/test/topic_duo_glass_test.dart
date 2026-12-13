@@ -277,6 +277,72 @@ void main() {
     },
   );
 
+  for (final (size, padding, keyboard) in [
+    // Landscape cover below the DEV row, and a phone with a gesture inset.
+    (const Size(678, 422), const EdgeInsets.only(right: 84), 193.0),
+    (const Size(874, 402), const EdgeInsets.symmetric(horizontal: 62), 224.0),
+    (const Size(874, 358), const EdgeInsets.symmetric(horizontal: 62), 224.0),
+  ]) {
+    testWidgets(
+      'short keyboard keeps mention choices and reply editable at $size',
+      (tester) async {
+        await _pumpTopic(tester, size: Size(size.width, 844), padding: padding);
+        await tester.ensureVisible(find.text('爱丽丝'));
+        await tester.pumpAndSettle();
+        await tester.longPress(find.text('爱丽丝'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('引用'));
+        await tester.pumpAndSettle();
+        final composer = find.byType(GfPostComposer);
+        final field = find.descendant(
+          of: composer,
+          matching: find.byType(EditableText),
+        );
+        final editor = tester.state<EditableTextState>(field);
+        final label = tester.widget<GfPostComposer>(composer).targetLabel!;
+        final target = find.descendant(
+          of: composer,
+          matching: find.text(label),
+        );
+        tester.view.physicalSize = size;
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+        await tester.pumpAndSettle();
+        await tester.enterText(field, '请问 @');
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final list = find.byKey(
+          const ValueKey<String>('mention-candidates-glass'),
+        );
+        final first = find.descendant(of: list, matching: find.text('@alice'));
+        final frame = tester.getRect(composer);
+        expect(tester.getRect(field).top, greaterThanOrEqualTo(frame.top));
+        expect(field.hitTestable(), findsOneWidget);
+        expect(target.hitTestable(), findsOneWidget);
+        expect(tester.getRect(list).overlaps(frame), isFalse);
+        expect(
+          tester.getSize(list).height,
+          greaterThanOrEqualTo(kMentionRowHeight),
+        );
+        expect(first.hitTestable(), findsOneWidget);
+        expect(find.text('发送').hitTestable(), findsOneWidget);
+        expect(frame.bottom, lessThanOrEqualTo(size.height - keyboard));
+        await tester.tap(first);
+        await tester.pumpAndSettle();
+        expect(list, findsNothing);
+        expect(tester.state(field), same(editor));
+        expect(editor.widget.focusNode.hasFocus, isTrue);
+        final draft = editor.widget.controller;
+        expect(draft.text, '请问 @alice ');
+        expect(
+          draft.selection,
+          TextSelection.collapsed(offset: draft.text.length),
+        );
+        expect(target.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
     'Long-pressing a comment opens WeChat-style GfContextMenu and Copy / Quote actions work',
     (tester) async {

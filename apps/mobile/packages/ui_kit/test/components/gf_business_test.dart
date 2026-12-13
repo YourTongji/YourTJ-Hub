@@ -594,6 +594,54 @@ void main() {
   });
 
   group('GfPostComposer', () {
+    testWidgets(
+      'short expanded edit keeps status and text scrollable above save',
+      (tester) async {
+        final draft = TextEditingController(text: '继续编辑');
+        addTearDown(draft.dispose);
+        Future<void> layout(double height) => tester.pumpWidget(
+          gfApp(
+            SizedBox(
+              height: height,
+              width: 560,
+              child: GfPostComposer(
+                controller: draft,
+                expandEditor: true,
+                preview: const SizedBox(height: 72, child: Text('图片预览')),
+                toolbar: const SizedBox(height: 56, child: Text('未能保存')),
+                publishLabel: '保存',
+                onPublish: () {},
+                hintText: '内容',
+              ),
+            ),
+          ),
+        );
+        await layout(360);
+        final field = find.byType(EditableText);
+        await tester.tap(field);
+        await tester.pumpAndSettle();
+        final editor = tester.state<EditableTextState>(field);
+        await layout(122);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(field.hitTestable(), findsOneWidget);
+        expect(
+          tester.getSize(find.byType(TextField)).height,
+          greaterThanOrEqualTo(44),
+        );
+        expect(find.text('保存').hitTestable(), findsOneWidget);
+        await tester.ensureVisible(find.text('图片预览'));
+        await tester.pumpAndSettle();
+        expect(find.text('图片预览').hitTestable(), findsOneWidget);
+        expect(find.text('保存').hitTestable(), findsOneWidget);
+        await layout(360);
+        await tester.pumpAndSettle();
+        expect(tester.state(field), same(editor));
+        expect(editor.widget.focusNode.hasFocus, isTrue);
+        expect(draft.text, '继续编辑');
+      },
+    );
+
     testWidgets('short wide reply keeps target, text and actions reachable', (
       tester,
     ) async {
