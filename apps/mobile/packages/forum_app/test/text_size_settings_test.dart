@@ -77,10 +77,13 @@ Future<void> _dispose(WidgetTester tester) async {
 }
 
 Future<void> _dragToEnd(WidgetTester tester, String axis) async {
-  await tester.drag(
-    find.byKey(ValueKey('text-size-$axis')),
-    const Offset(600, 0),
-  );
+  final slider = find.byKey(ValueKey('text-size-$axis'));
+  if (slider.hitTestable().evaluate().isEmpty) {
+    await tester.ensureVisible(slider);
+    await tester.pumpAndSettle();
+  }
+  expect(slider.hitTestable(), findsOneWidget);
+  await tester.drag(slider, const Offset(600, 0));
   await tester.pumpAndSettle();
 }
 
@@ -202,6 +205,50 @@ void main() {
     await _dispose(tester);
   });
 
+  for (final (size, safe) in [
+    (const Size(678, 422), const FakeViewPadding(right: 84, bottom: 34)),
+    (
+      const Size(874, 358),
+      const FakeViewPadding(left: 62, right: 62, bottom: 20),
+    ),
+  ]) {
+    testWidgets(
+      'landscape text size shows reading preview, sliders and reset on $size',
+      (tester) async {
+        tester.view
+          ..viewPadding = safe
+          ..padding = safe;
+        final container = await _mount(tester, size: size);
+        final preview = find.byKey(const ValueKey('text-size-preview-scroll'));
+        final viewport = tester.getRect(preview);
+        final readable = viewport.intersect(tester.getRect(body));
+        expect(readable.height, greaterThanOrEqualTo(44));
+        expect(viewport.left, greaterThanOrEqualTo(safe.left));
+        for (final control in [
+          find.byKey(const ValueKey('text-size-app')),
+          find.byKey(const ValueKey('text-size-reading')),
+          reset,
+        ]) {
+          final box = tester.getRect(control);
+          expect(box.right, lessThanOrEqualTo(size.width - safe.right));
+          expect(box.bottom, lessThanOrEqualTo(size.height - safe.bottom));
+          expect(box.overlaps(viewport), isFalse);
+        }
+        final before = bodyText(tester);
+        await _dragToEnd(tester, 'reading');
+        expect(container.read(contentFontScaleProvider), 1.4);
+        expect(bodyText(tester), greaterThan(before));
+        expect(viewport.overlaps(tester.getRect(body)), isTrue);
+        expect(reset.hitTestable(), findsOneWidget);
+        await tester.tap(reset);
+        await tester.pumpAndSettle();
+        expect(container.read(contentFontScaleProvider), 1);
+        expect(tester.takeException(), isNull);
+        await _dispose(tester);
+      },
+    );
+  }
+
   testWidgets('narrow window with large system text does not overflow', (
     tester,
   ) async {
@@ -211,6 +258,7 @@ void main() {
       systemScale: 2,
     );
     await _dragToEnd(tester, 'reading');
+    expect(container.read(contentFontScaleProvider), 1.4);
     container.read(appFontScaleProvider.notifier)
       ..setScale(1.3)
       ..persistScale();

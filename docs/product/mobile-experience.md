@@ -254,8 +254,9 @@ nudged clear of active vertical hinges):
   It updates, together with the app behind it, while either thumb is dragged. Dragging app text
   outlines the whole preview; dragging reading text outlines the post body, dims everything else and
   scrolls the body into view, and the highlight fades shortly after release. The control panel stays
-  at the default size so the slider never moves away from the finger; Reset to default restores both
-  values and is disabled at the default.
+  at the default size so the slider stays under the finger. Short, wide windows place the
+  controls beside the preview. Each side scrolls independently, and both avoid screen cutouts.
+  Reset to default restores both values and is disabled at the default.
 - `Current`: 100% is a device-adapted default rather than the raw design size. Design sizes are iOS
   points; Android starts at 16/17 of them, matching its 16sp reading body, and windows whose
   shortest side is under 360 logical pixels take one more 5% step. Rotation never changes text size.

@@ -86,34 +86,49 @@ class _TextSizeSettingsPageState extends ConsumerState<TextSizeSettingsPage> {
               backgroundColor: colors.canvasGrouped,
               showDivider: false,
             ),
-      body: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) => Column(
-          children: <Widget>[
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                child: _TextSizePreview(active: _active, bodyKey: _bodyKey),
-              ),
-            ),
-            // Large system text can make the panel tall on short screens; it
-            // scrolls inside its own cap instead of overflowing.
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: constraints.maxHeight * .6,
-              ),
-              child: MediaQuery(
-                data: MediaQuery.of(
-                  context,
-                ).copyWith(textScaler: GfAppTextScaler.defaultOf(context)),
-                child: _TextSizeControls(
-                  appScale: appScale,
-                  readingScale: readingScale,
-                  onAxisStart: _activate,
-                  onAxisEnd: _deactivate,
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Stacking spends most of a short landscape window on sliders
+            // and leaves the text being adjusted outside the preview.
+            final beside =
+                constraints.maxWidth >= 560 && constraints.maxHeight < 440;
+            return Flex(
+              direction: beside ? Axis.horizontal : Axis.vertical,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: SafeArea(
+                    top: false,
+                    bottom: beside,
+                    minimum: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                    child: _TextSizePreview(active: _active, bodyKey: _bodyKey),
+                  ),
                 ),
-              ),
-            ),
-          ],
+                ConstrainedBox(
+                  constraints: beside
+                      ? BoxConstraints.tightFor(
+                          width: (constraints.maxWidth / 2).clamp(280.0, 368.0),
+                        )
+                      : BoxConstraints(maxHeight: constraints.maxHeight * .6),
+                  child: MediaQuery(
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(textScaler: GfAppTextScaler.defaultOf(context)),
+                    child: _TextSizeControls(
+                      beside: beside,
+                      appScale: appScale,
+                      readingScale: readingScale,
+                      onAxisStart: _activate,
+                      onAxisEnd: _deactivate,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -358,12 +373,14 @@ class _TextSizePreview extends StatelessWidget {
 
 class _TextSizeControls extends ConsumerWidget {
   const _TextSizeControls({
+    required this.beside,
     required this.appScale,
     required this.readingScale,
     required this.onAxisStart,
     required this.onAxisEnd,
   });
 
+  final bool beside;
   final double appScale;
   final double readingScale;
   final ValueChanged<_TextSizeAxis> onAxisStart;
@@ -375,16 +392,21 @@ class _TextSizeControls extends ConsumerWidget {
     final GfColors colors = GfTheme.colorsOf(context);
     final bool isDefault =
         (appScale * 100).round() == 100 && (readingScale * 100).round() == 100;
+    final divider = BorderSide(
+      color: colors.separator,
+      width: gfHairline(context),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceRaised,
-        border: Border(
-          top: BorderSide(color: colors.separator, width: gfHairline(context)),
-        ),
+        border: beside
+            ? BorderDirectional(start: divider)
+            : Border(top: divider),
       ),
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
+          primary: false,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
