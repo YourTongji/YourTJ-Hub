@@ -125,10 +125,12 @@ class GfAppBar extends StatelessWidget implements PreferredSizeWidget {
       }
       requiredInset = math.max(requiredInset, metrics.size.width - rect.left);
     }
-    if (metrics.windowClass == GfWindowClass.duoInnerPortrait &&
-        metrics.nativeWindow?.userInterfaceIdiom ==
-            GfUserInterfaceIdiom.phone &&
-        (top == 0 || requiredInset > 0)) {
+    if ((top == 0 || requiredInset > 0) &&
+        FoldableLayoutMetrics.usesPortraitHudFallback(
+          metrics.size,
+          metrics.windowClass,
+          metrics.nativeWindow,
+        )) {
       requiredInset = math.max(
         requiredInset,
         FoldableLayoutMetrics.duoPortraitRadialHudFallbackInset,

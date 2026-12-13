@@ -160,6 +160,8 @@ changes. Image viewer, management and login retain full-viewport canvases. The l
 the same detail slot in both layouts, capped at 460 logical pixels beside the brand pane or
 520 in a single column. The back, language and theme controls stay outside its scroll view.
 A full-width status strip contributes no horizontal toolbar inset, even alongside a radial HUD.
+The portrait HUD fallback requires a taller-than-wide window. A rotated cover in the same width
+class uses its actual side inset and any intersecting system regions.
 `GfAppBar` defaults to
 `GfAppBarStyle.floatingGlass` (transparent chrome over progressive `GfScrollEdgeBlur.soft`, circular
 glass back/action orbs and clearance for a status display intersecting the toolbar) with

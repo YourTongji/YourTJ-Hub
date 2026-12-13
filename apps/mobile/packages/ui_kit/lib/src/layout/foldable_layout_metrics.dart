@@ -985,6 +985,17 @@ class FoldableLayoutMetrics {
       rect.right >= width - 240 &&
       !(rect.left <= .5 && rect.right >= width - .5);
 
+  /// A rotated cover can be in the same width class as the inner portrait
+  /// display. Only reserve the portrait HUD when the window is actually tall.
+  static bool usesPortraitHudFallback(
+    Size size,
+    GfWindowClass windowClass,
+    GfNativeWindowSnapshot? nativeWindow,
+  ) =>
+      windowClass == GfWindowClass.duoInnerPortrait &&
+      size.height > size.width &&
+      nativeWindow?.userInterfaceIdiom == GfUserInterfaceIdiom.phone;
+
   static double _resolveRadialHudTopRightInset({
     required Size size,
     required EdgeInsets safeArea,
@@ -1007,9 +1018,7 @@ class FoldableLayoutMetrics {
     if (windowClass == GfWindowClass.duoInnerLandscape &&
         railEdge == GfVerticalBarEdge.trailing) {
       inset = math.max(inset, railWidth);
-    } else if (windowClass == GfWindowClass.duoInnerPortrait &&
-        nativeWindow != null &&
-        nativeWindow.userInterfaceIdiom == GfUserInterfaceIdiom.phone) {
+    } else if (usesPortraitHudFallback(size, windowClass, nativeWindow)) {
       inset = math.max(inset, duoPortraitRadialHudFallbackInset);
     }
     return inset;

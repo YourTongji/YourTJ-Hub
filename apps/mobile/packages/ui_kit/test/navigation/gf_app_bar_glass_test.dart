@@ -51,6 +51,47 @@ void main() {
     );
   });
 
+  for (final left in [false, true]) {
+    final side = left ? 'left' : 'right';
+    testWidgets('landscape $side inset needs no portrait HUD margin', (
+      tester,
+    ) async {
+      const size = Size(678, 466);
+      final padding = left
+          ? const EdgeInsets.only(left: 84, bottom: 34)
+          : const EdgeInsets.only(right: 84, bottom: 34);
+      final metrics = FoldableLayoutMetrics.resolve(
+        size: size,
+        safeArea: padding,
+        nativeWindow: GfNativeWindowSnapshot(
+          size: size,
+          safeArea: padding,
+          userInterfaceIdiom: GfUserInterfaceIdiom.phone,
+          occlusionRects: [Rect.fromLTWH(left ? 0 : 594, 0, 84, 82)],
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FoldableLayoutScope(
+            metrics: metrics,
+            child: MediaQuery(
+              data: MediaQueryData(size: size, padding: padding),
+              child: const Scaffold(
+                appBar: GfAppBar(
+                  title: Text('Schedule'),
+                  actions: [Icon(Icons.share)],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byKey(GfAppBar.radialHudClearanceKey), findsNothing);
+      expect(metrics.radialHudTopRightInset, padding.right);
+    });
+  }
+
   testWidgets('cover toolbar does not reserve a previously removed HUD', (
     tester,
   ) async {
