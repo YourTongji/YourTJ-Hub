@@ -1466,7 +1466,9 @@ retain separate identities and detail links. Identity text wraps with enlarged t
 - `Current`: native routes that require a session lead guests to sign-in before constructing the
   private page. Login retains the original native location, including topic reply position, composer
   context and chat recipient, using an explicit route/query allowlist. External, recursive and
-  malformed return targets fall back to Home. Successful login replaces the old navigation stack and
+  malformed return targets fall back to Home. When a guest opens sign-in above a public page,
+  cancelling returns to the same feed or discussion without clearing it or requiring a reload.
+  Successful login replaces the old navigation stack and
   restores only that context; detail pages sit above a fresh Home so Back remains available, while
   shell destinations open their own branch. Users still explicitly submit posts, follow users or send
   messages. Keyboard submission shares the button's busy guard for login, TOTP, registration and

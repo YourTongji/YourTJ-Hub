@@ -149,7 +149,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
   late final TokenStorage _authTokenStorage;
   AndroidOidcCoordinator? _androidOidcCoordinator;
 
-  // 进入登录页时启动的缓存清理;登录放行前必须成功。
+  // 入口或认证成功时启动一次清理。新令牌提交前必须确认清理成功。
   Future<bool>? _cacheClearFuture;
 
   @override
@@ -243,25 +243,33 @@ class _LoginPageState extends ConsumerState<LoginPage>
   /// 游客入口不推进;若之后认证成功,[_finishAuthentication] 会补上这次账号
   /// 切换的边界。
   ///
-  /// 缓存清理与原语义一致:进入登录页即启动(上次登出/401 清理失败时每次
-  /// 进入都会重试),且不因 token 读取期间页面被返回而跳过;清理句柄在
-  /// await 前捕获,避免对已卸载页面的 ref 访问。
+  /// 清库还会推进分类缓存世代,使仍在栈里的首页和详情页显示“已清除”。
+  /// 确认是游客且有页面可返回时,将清理延迟到认证成功。登出或 401
+  /// 替换导航栈后没有可返回页面,仍在入口立即重试清理。
   Future<void> _beginLoginSessionBoundary() async {
+    // Capture every handle before the read. A quick Back can dispose the route.
+    final canReturn = Navigator.of(context).canPop();
     final storage = ref.read(tokenStorageProvider);
     final epochNotifier = ref.read(offlineCacheEpochProvider.notifier);
     final topicCache = ref.read(offlineTopicCacheProvider);
     final chatCache = ref.read(offlineChatCacheProvider);
     final widgetBridge = ref.read(scheduleWidgetBridgeProvider);
-    final bool hasSession = await hasSessionToken(storage);
+    var hasSession = false;
+    try {
+      final token = await storage.read();
+      hasSession = token != null && token.isNotEmpty;
+      if (canReturn && !hasSession) return;
+    } catch (_) {
+      // An unavailable credential store cannot confirm a guest. Keep cleanup.
+    }
     if (hasSession && !_sessionBoundaryAdvanced) {
       _sessionBoundaryAdvanced = true;
       epochNotifier.invalidate();
     }
-    final Future<bool> future = _runCacheClear(
+    // A fast authentication may already have started the same cleanup.
+    _cacheClearFuture ??= _runCacheClear(
       () => clearOfflineCache(topicCache, chatCache, widgetBridge),
     );
-    // 认证提交若已抢先启动清库,复用它而不是替换。
-    if (mounted) _cacheClearFuture ??= future;
   }
 
   /// 执行一次离线缓存清理;成功返回 true,失败返回 false(不抛出)。
@@ -934,8 +942,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
     setState(() => _finishingAuthentication = true);
     try {
       // 游客进入登录页没有推进会话世代,认证成功才是账号切换:先补上
-      // 边界,再确保缓存已清空,最后才提交新令牌。游客会话只写公开数据,
-      // 入口清库之后没有再落盘账号私有数据,因此这里无需重复清库。
+      // 边界,再启动或复用清理,清理成功后才提交新令牌。
       if (!_sessionBoundaryAdvanced) {
         _sessionBoundaryAdvanced = true;
         ref.read(offlineCacheEpochProvider.notifier).invalidate();
