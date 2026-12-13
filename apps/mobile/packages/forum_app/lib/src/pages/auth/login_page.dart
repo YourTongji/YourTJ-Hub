@@ -1288,17 +1288,19 @@ class _LoginPageState extends ConsumerState<LoginPage>
                                 maxWidth: isWidePosture ? 460 : 520,
                               ),
                               child: InputDecorationTheme(
-                                // Keep the minimum field height, floating labels and
-                                // error text while reclaiming excess vertical padding.
-                                data: compactHeader
-                                    ? fieldTheme.copyWith(
-                                        contentPadding:
-                                            const EdgeInsets.symmetric(
-                                              horizontal: GfSpace.lg,
-                                              vertical: 6,
-                                            ),
-                                      )
-                                    : fieldTheme,
+                                data: fieldTheme.copyWith(
+                                  contentPadding: compactHeader
+                                      ? const EdgeInsets.symmetric(
+                                          horizontal: GfSpace.lg,
+                                          vertical: 6,
+                                        )
+                                      : null,
+                                  // Keep the complete label visible before
+                                  // the field receives focus at large sizes.
+                                  floatingLabelBehavior: metrics.textScale > 2
+                                      ? FloatingLabelBehavior.always
+                                      : null,
+                                ),
                                 child: GfCard(
                                   showDivider: false,
                                   padding: const EdgeInsets.fromLTRB(
@@ -1802,21 +1804,27 @@ class _LoginPageState extends ConsumerState<LoginPage>
                           final inputWidth = MediaQuery.textScalerOf(
                             context,
                           ).scale(140);
-                          if (constraints.maxWidth < 140 + inputWidth) {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                image,
-                                const SizedBox(height: 12),
-                                _buildCaptchaInput(l10n),
-                              ],
-                            );
-                          }
-                          return Row(
+                          // A Row/Column swap disconnects the active text
+                          // input client while the user unfolds the phone.
+                          final stacked =
+                              constraints.maxWidth < 140 + inputWidth;
+                          return Flex(
+                            direction: stacked
+                                ? Axis.vertical
+                                : Axis.horizontal,
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: stacked
+                                ? CrossAxisAlignment.start
+                                : CrossAxisAlignment.center,
+                            spacing: 12,
                             children: [
                               image,
-                              const SizedBox(width: 12),
-                              Expanded(child: _buildCaptchaInput(l10n)),
+                              Flexible(
+                                // Only the horizontal axis is bounded.
+                                flex: stacked ? 0 : 1,
+                                fit: FlexFit.tight,
+                                child: _buildCaptchaInput(l10n),
+                              ),
                             ],
                           );
                         },

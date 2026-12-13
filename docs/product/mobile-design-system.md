@@ -163,7 +163,9 @@ While the keyboard is visible, these controls move beside the form if the availa
 width is at least 480 points and the available height is below 160 points (220 points for
 text scales above 1.5). After an input or window change, the form reveals the focused
 field and, for a final field, the measured submit button if both fit. Manual scrolling
-does not change the focus or force the form back to the field.
+does not change the focus or force the form back to the field. Above 2× text size,
+field labels float even when the field is empty. When the captcha no longer fits inline,
+the challenge stacks above the same input and preserves the current text selection.
 A full-width status strip contributes no horizontal toolbar inset, even alongside a radial HUD.
 The portrait HUD fallback requires a taller-than-wide window. A rotated cover in the same width
 class uses its actual side inset and any intersecting system regions.

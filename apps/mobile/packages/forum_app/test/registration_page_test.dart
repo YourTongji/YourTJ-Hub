@@ -5,6 +5,7 @@ import 'package:core/core.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -338,7 +339,7 @@ void main() {
     );
   }
 
-  for (final language in ['de', 'zh']) {
+  for (final language in ['de', 'en', 'ja', 'zh']) {
     testWidgets(
       'rotating with a smaller keyboard keeps the large password field visible ($language)',
       (tester) async {
@@ -349,13 +350,27 @@ void main() {
           register: false,
           locale: Locale(language),
           width: 402,
-          textScale: 1.8,
+          textScale: 33 / 17,
         );
         final l10n = AppLocalizations.of(
           tester.element(find.byType(LoginPage)),
         );
         final submit = find.byWidgetPredicate(
           (widget) => widget is GfButton && widget.label == l10n.authLoginTitle,
+        );
+        // The primary action should fit on one line without scaling the
+        // user's chosen type size down, including CJK translations.
+        expect(
+          tester
+              .getSize(
+                find.descendant(
+                  of: submit,
+                  matching: find.text(l10n.authLoginTitle),
+                ),
+              )
+              .height,
+          lessThanOrEqualTo(GfControl.field),
+          reason: 'Avoid wrapping at the end of a word on the primary button.',
         );
         // Portrait has a top inset and a dev strip. Both move out of the
         // form's way on rotation but the keyboard also gets shorter.
@@ -431,6 +446,26 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'the sign-in label is readable before focus at maximum iOS text size',
+    (tester) async {
+      await pump(
+        tester,
+        register: false,
+        locale: const Locale('zh'),
+        width: 402,
+        textScale: 53 / 17,
+      );
+      final l10n = AppLocalizations.of(tester.element(find.byType(LoginPage)));
+      final label = find.text(l10n.authUsernameOrEmail);
+      expect(
+        tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+        isFalse,
+      );
+      expect(tester.testTextInput.isVisible, isFalse);
+    },
+  );
 
   testWidgets('landscape strong-password sheet keeps confirmation in view', (
     tester,
@@ -717,6 +752,63 @@ void main() {
     expect(find.text('Continue with Tongji SSO'), findsNothing);
     expect(find.text('Continue with GitHub'), findsOneWidget);
   });
+
+  testWidgets(
+    'a focused captcha survives stacking and returning inline on a Duo',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final result = await pump(
+        tester,
+        register: false,
+        locale: const Locale('zh'),
+        width: 382,
+        textScale: 1.6,
+      );
+      final l10n = AppLocalizations.of(tester.element(find.byType(LoginPage)));
+      await tester.tap(input(l10n.authPassword));
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      final challenge = find.byKey(const Key('login-captcha-refresh'));
+      final code = input(l10n.authCaptcha);
+      final editable = find.descendant(
+        of: code,
+        matching: find.byType(EditableText),
+      );
+      final cursor = tester.state<EditableTextState>(editable);
+      const value = TextEditingValue(
+        text: 'AB12',
+        selection: TextSelection.collapsed(offset: 2),
+      );
+      tester.testTextInput.updateEditingValue(value);
+      await tester.pumpAndSettle();
+      for (final unfolded in [false, true, false]) {
+        await tester.binding.setSurfaceSize(
+          unfolded ? const Size(867, 625) : const Size(382, 634),
+        );
+        tester.view.viewInsets = FakeViewPadding(bottom: unfolded ? 227 : 265);
+        await tester.pumpAndSettle();
+        expect(tester.state<EditableTextState>(editable), same(cursor));
+        expect(cursor.widget.controller.value, value);
+        expect(cursor.widget.focusNode.hasFocus, isTrue);
+        expect(tester.testTextInput.isVisible, isTrue);
+        expect(editable.hitTestable(), findsOneWidget);
+        if (unfolded) {
+          expect(
+            tester.getTopRight(challenge).dx,
+            lessThan(tester.getTopLeft(code).dx),
+          );
+        } else {
+          expect(
+            tester.getBottomLeft(challenge).dy,
+            lessThan(tester.getTopLeft(code).dy),
+          );
+        }
+      }
+      expect(result.auth.captchaLoads, 1);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 
   testWidgets('login captcha starts folded before password interaction', (
     tester,

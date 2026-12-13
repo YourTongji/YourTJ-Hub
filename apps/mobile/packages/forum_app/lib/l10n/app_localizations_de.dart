@@ -216,7 +216,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get authSignInMethods => 'Weitere Anmeldeoptionen';
 
   @override
-  String get authMoreSignInMethods => 'Mehr Anmeldeoptionen';
+  String get authMoreSignInMethods => 'Weitere Optionen';
 
   @override
   String get authLoginSubtitle =>
@@ -335,7 +335,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get loginWelcome => 'Willkommen bei YourTJ';
 
   @override
-  String get loginModeLogin => 'Anmelden';
+  String get loginModeLogin => 'Login';
 
   @override
   String get loginModeRegister => 'Neues Konto';

@@ -133,9 +133,10 @@ the keyboard animates or the window folds. On wide windows the brand pane reduce
 when the keyboard needs space. Compact windows and text scales above 1.5 use one column. Resizing
 preserves focus, selection and entered text, even when rotation shortens the keyboard.
 The last field stays with the submit button when both fit above the keyboard.
-Changing between login, registration and password
-reset returns to the new form's heading. Passkey settings use inclusive
-Side Touch ID, Face ID and passcode guidance. Compact pushed routes keep the iOS edge-swipe transition.
+The captcha field retains its text and selection whether it sits below or beside the image.
+Changing between login, registration and password reset returns to the new form's heading.
+Passkey settings use inclusive Side Touch ID, Face ID and passcode guidance.
+Compact pushed routes keep the iOS edge-swipe transition.
 
 `Current`: standalone topic details (`/p/:postId`) retain a workspace up to `1120` logical pixels
 wide. With at least `840` pixels available at the default text size, the original post occupies the
