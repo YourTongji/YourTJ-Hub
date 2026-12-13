@@ -2858,12 +2858,18 @@ class _TopicPageState extends ConsumerState<TopicPage>
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
                       if (_composerOpen && !_replyStickerOpen)
-                        Flexible(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 560),
-                            child: ListenableBuilder(
-                              listenable: _mentionSession,
-                              builder: (context, _) => MentionCandidatesPanel(
+                        // An empty Flexible still takes a share of the column.
+                        // Keep the whole keyboard-free area for the reply until
+                        // there are actually mention suggestions to display.
+                        ListenableBuilder(
+                          listenable: _mentionSession,
+                          builder: (_, panel) => _mentionSession.open
+                              ? panel!
+                              : const SizedBox.shrink(),
+                          child: Flexible(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 560),
+                              child: MentionCandidatesPanel(
                                 session: _mentionSession,
                                 messages: MentionPanelMessages(
                                   listboxLabel: l10n.mentionListboxLabel,

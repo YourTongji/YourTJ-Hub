@@ -233,6 +233,51 @@ void main() {
   );
 
   testWidgets(
+    'cover keyboard leaves room for the quoted reply and its target',
+    (tester) async {
+      // Height below the DEV row on a 466 × 678 cover.
+      await _pumpTopic(
+        tester,
+        size: const Size(466, 634),
+        padding: const EdgeInsets.only(right: 84),
+      );
+      await tester.ensureVisible(find.text('爱丽丝'));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('爱丽丝'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('引用'));
+      await tester.pumpAndSettle();
+      final composer = find.byType(GfPostComposer);
+      final field = find.descendant(
+        of: composer,
+        matching: find.byType(EditableText),
+      );
+      final inputState = tester.state(field);
+      final label = tester.widget<GfPostComposer>(composer).targetLabel!;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 304);
+      await tester.pumpAndSettle();
+      final target = find.descendant(of: composer, matching: find.text(label));
+      final frame = tester.getRect(composer);
+      expect(tester.getRect(target).top, greaterThanOrEqualTo(frame.top));
+      expect(target.hitTestable(), findsOneWidget);
+      expect(tester.getRect(field).top, greaterThanOrEqualTo(frame.top));
+      expect(frame.bottom, lessThanOrEqualTo(634 - 304));
+      expect(find.text('发送').hitTestable(), findsOneWidget);
+      const suggestions = ValueKey<String>('mention-candidates-glass');
+      await tester.enterText(field, '@');
+      await tester.pumpAndSettle();
+      expect(find.byKey(suggestions), findsOneWidget);
+      expect(field.hitTestable(), findsOneWidget);
+      await tester.enterText(field, '周六的开放时间一样吗？');
+      await tester.pumpAndSettle();
+      expect(find.byKey(suggestions), findsNothing);
+      expect(target.hitTestable(), findsOneWidget);
+      expect(tester.state(field), same(inputState));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
     'Long-pressing a comment opens WeChat-style GfContextMenu and Copy / Quote actions work',
     (tester) async {
       String? copiedText;
