@@ -15,17 +15,19 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
   });
 
+  final posture = ValueVariant<String>({'flat', 'folded'});
   testWidgets(
     'iPhone Duo landscape renders 3-zone GfSplitPreset.chat split avoiding hinge',
     (WidgetTester tester) async {
       const Size duoLandscape = Size(951, 669);
-      const Rect hinge = Rect.fromLTWH(475, 0, 1, 669);
+      final folded = posture.currentValue == 'folded';
+      const hinge = Rect.fromLTRB(455.5, 0, 495.5, 669);
       final FoldableLayoutMetrics metrics = FoldableLayoutMetrics.resolve(
         size: duoLandscape,
-        nativeWindow: const GfNativeWindowSnapshot(
+        nativeWindow: GfNativeWindowSnapshot(
           size: duoLandscape,
-          safeArea: EdgeInsets.only(right: 84, bottom: 20),
-          divisionRects: <Rect>[hinge],
+          safeArea: const EdgeInsets.only(right: 84, bottom: 20),
+          divisionRects: folded ? const [hinge] : const [],
         ),
       );
       await pumpChat(
@@ -51,9 +53,17 @@ void main() {
       final Rect masterRect = tester.getRect(
         find.byKey(GfAdaptiveSplitView.masterPaneKey),
       );
-      // 35.5% of 951pt ≈ 337.6pt, cleanly left of the 50% hinge at 475pt.
-      expect(masterRect.width, closeTo(duoLandscape.width * 0.355, 12.0));
-      expect(masterRect.right, lessThan(hinge.left - 12.0));
+      final detailRect = tester.getRect(
+        find.byKey(GfAdaptiveSplitView.detailPaneKey),
+      );
+      if (folded) {
+        expect(masterRect.right, hinge.left);
+        expect(detailRect.left, hinge.right);
+      } else {
+        expect(masterRect.width, closeTo(duoLandscape.width * 0.355, 12));
+        expect(masterRect.right, lessThan(duoLandscape.width / 2 - 12));
+        expect(detailRect.left, masterRect.right);
+      }
 
       // WeChat 8.0.81 Duo master chrome: circular glass new-message orb + glass search pill.
       expect(
@@ -69,6 +79,7 @@ void main() {
       expect(find.byType(GfScrollEdgeBlur), findsWidgets);
       expect(tester.takeException(), isNull);
     },
+    variant: posture,
   );
 
   testWidgets(
