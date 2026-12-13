@@ -597,6 +597,17 @@ export default {
     restart: "再ログイン",
     verifiedEmail: "確認済みのメール"
   },
+  academicCredits: {
+    breakdown: "履修計画の科目区分別単位",
+    majorRequired: "専門必修",
+    majorElective: "専門選択",
+    generalRequired: "教養必修",
+    generalElective: "教養選択",
+    other: "その他・未分類",
+    rule: "各科目は最初の区分にのみ計上します。修得単位はキャンパスの学業記録で確認できます。",
+    official: "教務記録の修得単位",
+    noBreakdown: "教務記録では科目区分ごとの修得単位は提供されていません。",
+  },
   campus: {
     todayMakeup: "{name}：今日は {date} の時間割で授業を行います。",
     todayHoliday: "{name}：今日は休講です。",
@@ -2153,7 +2164,7 @@ export default {
     planCompareNoEntry: '—',
     statsCourses: '選択科目',
     statsCourseCount: '{count}',
-    statsCredit: '合計単位',
+    statsCredit: '履修中',
     statsHours: '合計時限',
     statsConflicts: '重複',
     statsConflictCount: '{count}',

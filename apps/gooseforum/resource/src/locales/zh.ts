@@ -597,6 +597,17 @@ export default {
     restart: "重新登录",
     verifiedEmail: "已验证的邮箱"
   },
+  academicCredits: {
+    breakdown: "当前方案 · 按课程性质",
+    majorRequired: "专业必修",
+    majorElective: "专业选修",
+    generalRequired: "通识必修",
+    generalElective: "通识选修课",
+    other: "其他 / 未分类",
+    rule: "每门课只计入首个课程性质。已修学分请查阅校园学业记录。",
+    official: "教务已修学分",
+    noBreakdown: "教务未提供按课程性质划分的已修学分。",
+  },
   campus: {
     todayMakeup: "{name}：今天按 {date} 的课表上课。",
     todayHoliday: "{name}：今天放假停课。",
@@ -2156,7 +2167,7 @@ export default {
     planCompareNoEntry: '—',
     statsCourses: '已选课程',
     statsCourseCount: '{count} 门',
-    statsCredit: '总学分',
+    statsCredit: '在修学分',
     statsHours: '总学时',
     statsConflicts: '冲突',
     statsConflictCount: '{count} 门',

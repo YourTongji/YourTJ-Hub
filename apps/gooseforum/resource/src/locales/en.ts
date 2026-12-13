@@ -597,6 +597,17 @@ export default {
     restart: "Sign in again",
     verifiedEmail: "Verified email"
   },
+  academicCredits: {
+    breakdown: "Plan credits by course type",
+    majorRequired: "Required major courses",
+    majorElective: "Major electives",
+    generalRequired: "Required general education",
+    generalElective: "General education electives",
+    other: "Other / unclassified",
+    rule: "Each course counts under its first type. For completed credits, see Academic records on Campus.",
+    official: "Official completed credits",
+    noBreakdown: "The official record does not break down completed credits by course type.",
+  },
   campus: {
     todayMakeup: "{name}: today follows the timetable for {date}.",
     todayHoliday: "{name}: no classes today.",
@@ -2154,7 +2165,7 @@ export default {
     planCompareNoEntry: '—',
     statsCourses: 'Courses',
     statsCourseCount: '{count}',
-    statsCredit: 'Credits',
+    statsCredit: 'Planned',
     statsHours: 'Hours',
     statsConflicts: 'Conflicts',
     statsConflictCount: '{count}',

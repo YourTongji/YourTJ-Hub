@@ -27,6 +27,7 @@ import {
   isSameCourse,
   type PkConflictItem,
 } from '@/site/utils/pkConflict'
+import { creditStatsByNature, type CreditsByNature } from '@/site/utils/pkCredits'
 import { MAX_WEEK, maxRowsForCalendar } from '@/site/utils/pkArrange'
 import { type SectionTime } from '@/site/utils/sectionTimes'
 import type {
@@ -594,6 +595,7 @@ export interface StageCourseResult {
 export interface ScheduleStats {
   courseCount: number
   totalCredit: number
+  creditsByNature: CreditsByNature
   totalHours: number
   conflictCount: number
 }
@@ -1043,16 +1045,14 @@ export function useScheduleStore() {
   function stats(): ScheduleStats {
     const plan = activePlan()
     const conflicts = deriveConflicts(state.occupied)
-    let courseCount = 0
-    let totalCredit = 0
+    const enrolled: PkStagedCourse[] = []
     let totalHours = 0
     for (const course of plan.stagedCourses) {
       const arranged = course.courseDetail.filter(
         (detail) => detail.status === COURSE_STATUS.STAGED || detail.status === COURSE_STATUS.SELECTED,
       )
       if (arranged.length === 0) continue
-      courseCount += 1
-      totalCredit += Number(course.credit ?? 0)
+      enrolled.push(course)
       for (const detail of arranged) {
         for (const arrangement of detail.arrangementInfo) {
           totalHours += arrangement.occupyTime.length * arrangement.occupyWeek.length
@@ -1062,36 +1062,11 @@ export function useScheduleStore() {
     const conflictCount = [...conflicts.keys()].filter(
       (key) => !key.startsWith(CUSTOM_EVENT_CODE_PREFIX),
     ).length
-    return { courseCount, totalCredit, totalHours, conflictCount }
-  }
-
-  /** 已选学分统计（已选/专业/通识；兼容旧课表头展示）。 */
-  function creditSummary(): { selectedTotal: number; selectedMajor: number; selectedGeneral: number } {
-    const plan = activePlan()
-    const selectedBases = new Set(
-      plan.selectedCourses.map((code) => getCourseBaseCode(code)),
-    )
-    let selectedTotal = 0
-    let selectedMajor = 0
-    let selectedGeneral = 0
-
-    for (const course of plan.stagedCourses) {
-      if (!selectedBases.has(course.courseCode)) continue
-      const credit = Number(course.credit ?? 0)
-      selectedTotal += credit
-      if (course.courseType === '选' || course.courseType === '跨') {
-        selectedGeneral += credit
-      } else if (isExclusiveCourse(course)) {
-        selectedMajor += credit
-      } else {
-        selectedGeneral += credit
-      }
+    const { total, byNature } = creditStatsByNature(enrolled)
+    return {
+      courseCount: enrolled.length, totalCredit: total, creditsByNature: byNature,
+      totalHours, conflictCount,
     }
-    return { selectedTotal, selectedMajor, selectedGeneral }
-  }
-
-  function isExclusiveCourse(course: PkStagedCourse): boolean {
-    return course.courseDetail.some((detail) => detail.isExclusive === true)
   }
 
   return {
@@ -1142,7 +1117,6 @@ export function useScheduleStore() {
     loadSolidifyTime,
     isMajorSelected,
     stats,
-    creditSummary,
     setConfigCollapsed,
   }
 }

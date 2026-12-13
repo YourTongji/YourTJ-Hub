@@ -514,12 +514,13 @@ describe('useScheduleStore（v2 多方案 + 容忍式冲突）', () => {
     expect(store.state.occupied[2][0]).toEqual([])
   })
 
-  test('学分统计正确区分专业/通识', () => {
+  test('学分只按入表课程的首个性质计算，切换方案时独立重算', () => {
     const store = useScheduleStore()
     store.setMajorInfo({ calendarId: 119, grade: 2024, major: '123' })
     store.setClickedCourseInfo({ courseCode: '122004', courseName: '高数' })
     store.pushStagedCourse({
       ...makeStaged('122004', [makeDetail('122004.01', 1, [3], [1, 8])], 4),
+      courseNature: ['通识必修', '专业必修'],
       courseDetail: [{ ...makeDetail('122004.01', 1, [3], [1, 8]), isExclusive: true }],
     })
     store.stageCourse({ ...makeDetail('122004.01', 1, [3], [1, 8]), isExclusive: true })
@@ -528,14 +529,21 @@ describe('useScheduleStore（v2 多方案 + 容忍式冲突）', () => {
     store.pushStagedCourse({
       ...makeStaged('G100', [makeDetail('G100.01', 2, [3], [1, 8])], 2),
       courseType: '选',
+      courseNature: ['专业必修'],
     })
     store.stageCourse(makeDetail('G100.01', 2, [3], [1, 8]))
 
+    store.pushStagedCourse(makeStaged('WAIT', [makeDetail('WAIT.01', 3, [2], [1, 8])], 8))
+    const expected = { majorRequired: 2, generalRequired: 4, majorElective: 0, generalElective: 0, other: 0 }
+    expect(store.stats().creditsByNature).toEqual(expected)
     store.saveSelectedCourses()
-    const summary = store.creditSummary()
-    expect(summary.selectedTotal).toBe(6)
-    expect(summary.selectedMajor).toBe(4)
-    expect(summary.selectedGeneral).toBe(2)
+    expect(store.stats()).toMatchObject({ totalCredit: 6, courseCount: 2, creditsByNature: expected })
+    const original = store.state.activePlanId
+    const empty = store.createPlan()!
+    store.switchPlan(empty.id)
+    expect(store.stats().totalCredit).toBe(0)
+    store.switchPlan(original)
+    expect(store.stats().creditsByNature).toEqual(expected)
   })
 
   test('solidify 持久化 plans/activePlanId/weekView（不再写派生态）', () => {
