@@ -823,9 +823,10 @@ validation; simulator/debug execution does not establish production frame-rate g
   this behavior. Input sheets follow each keyboard inset directly. Floating sheets reduce their
   outer gap from 24 to 8 logical pixels as the keyboard takes up space. When adding a timetable
   block, Next takes focus from the name to the location and scrolls it into view. Cancel and
-  Save stay above the keyboard. Confirmation dialogs also avoid the keyboard. Reply forms can
-  scroll when enlarged text leaves little space. Resizing keeps drafts, and closing a changed
-  reply still requires explicit confirmation. Dragging or tapping outside cannot dismiss it.
+  Save sit beside the form in a short landscape window. Confirmation dialogs also avoid the
+  keyboard. Reply forms can scroll when enlarged text leaves little space. Resizing preserves
+  drafts. Closing a changed reply requires explicit confirmation. Dragging or tapping outside
+  cannot dismiss it.
 - `Current`: shared form inputs use 16-pixel text. Button backgrounds use minimum heights of
   32/40/44/48 pixels by size, within touch targets of at least 48 pixels. Both grow for wrapped or
   enlarged labels; disabled actions remain visibly muted. Category chips have a compact 24-pixel
@@ -2195,6 +2196,8 @@ landscape keyboard leaves too little space, the title and character count give w
 dismissal button. The sheet keeps the posting identity beside the actions if only one control
 row fits. Hiding the keyboard restores the controls without changing the draft, selection or
 identity. The formatting tools appear when there is space for both the toolbar and a line of text.
+The course reader keeps its height behind the sheet. In shallow landscape windows the review
+report sheet places the reason beside the note and actions, with the character count visible.
 Applying a template inserts into the existing controller in place — focus, selection and
 undo history survive, the caret lands after a leading heading or label (typed text does not inherit the label's bold), and a non-empty body still asks before
 being replaced. Templates convert line by line so the Quick template's bare `-` placeholders become

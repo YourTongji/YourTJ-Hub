@@ -712,7 +712,9 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: _buildEditor);
+
+  Widget _buildEditor(BuildContext context, BoxConstraints bounds) {
     final l = AppLocalizations.of(context);
     final colors = GfTheme.colorsOf(context);
     final type = GfTheme.typographyOf(context);
@@ -727,16 +729,23 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
     };
     final whenOpen = _whenOpen || _days.isEmpty;
     final noteOpen = _noteOpen || _note.text.isNotEmpty;
+    // Move the pinned actions beside the form when a landscape keyboard
+    // would leave room for only the caret. Keep the scroll view mounted.
+    final beside =
+        !_saveFailed && bounds.maxWidth >= 500 && bounds.maxHeight < 240;
 
     return AbsorbPointer(
       absorbing: _saving,
-      child: Column(
+      child: Flex(
+        direction: beside ? Axis.horizontal : Axis.vertical,
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: beside
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.stretch,
         children: [
           Flexible(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              padding: EdgeInsets.fromLTRB(20, beside ? 8 : 0, 20, 8),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -754,7 +763,7 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
                       if (_block != null) _DeleteAction(onDelete: _delete),
                     ],
                   ),
-                  SizedBox(height: _block == null ? 16 : 8),
+                  SizedBox(height: _block == null && !beside ? 16 : 8),
                   GfInput(
                     controller: _title,
                     labelText: l.timetableBlockTitle,
@@ -937,13 +946,14 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
             ),
           ),
           if (_saveFailed) _memoError(context),
-          // The sheet already keeps this row above the keyboard. Give the
-          // focused field room for its floating label and caret scroll margin.
-          Padding(
-            padding: MediaQuery.viewInsetsOf(context).bottom > 0
-                ? const EdgeInsets.symmetric(horizontal: 20, vertical: 6)
+          Container(
+            width: beside ? 164 : null,
+            height: beside ? 128 : null,
+            padding: beside
+                ? const EdgeInsets.only(right: 20)
                 : const EdgeInsets.fromLTRB(20, 8, 20, 16),
-            child: Row(
+            child: Flex(
+              direction: beside ? Axis.vertical : Axis.horizontal,
               children: [
                 Expanded(
                   child: GfButton(
@@ -955,7 +965,7 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
                         : () => Navigator.of(context).pop(),
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox.square(dimension: 12),
                 Expanded(
                   child: GfButton(
                     label: l.timetableSaveBlock,

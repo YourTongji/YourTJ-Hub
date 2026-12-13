@@ -946,6 +946,14 @@ void main() {
           lessThanOrEqualTo(178),
         );
         if (field == first) {
+          final title = find.descendant(
+            of: scroll,
+            matching: find.text(l.timetableAddBlock),
+          );
+          expect(
+            tester.getTopLeft(title).dy,
+            greaterThanOrEqualTo(viewport.top - .1),
+          );
           await tester.testTextInput.receiveAction(TextInputAction.next);
           await tester.pumpAndSettle();
         }

@@ -20,6 +20,7 @@ import 'package:forum_app/src/link_navigation.dart';
 import 'package:forum_app/src/pages/courses/catalog_page.dart';
 import 'package:forum_app/src/pages/courses/detail_page.dart';
 import 'package:forum_app/src/pages/courses/review_form_sheet.dart';
+import 'package:forum_app/src/pages/courses/review_report_sheet.dart';
 import 'package:forum_app/src/pages/courses/course_common.dart';
 import 'package:forum_app/src/pages/courses/review_reaction.dart';
 import 'package:forum_app/l10n/app_localizations_zh.dart';
@@ -2201,6 +2202,74 @@ void main() {
         );
       },
     );
+
+    for (final pro in [false, true]) {
+      testWidgets(
+        'landscape report retains reason, note and visible actions pro=$pro',
+        (tester) async {
+          final size = pro ? const Size(874, 402) : const Size(678, 422);
+          final inset = pro ? 224.0 : 230.0;
+          tester.view.padding = pro
+              ? const FakeViewPadding(left: 62, right: 62)
+              : const FakeViewPadding(right: 84);
+          addTearDown(tester.view.resetPadding);
+          addTearDown(tester.view.resetViewInsets);
+          final repo = FakeCourseRepository(_client());
+          await pumpDetail(tester, repo, size: size);
+          final page = tester.element(find.byType(CourseDetailPage));
+          final labels = AppLocalizations.of(page);
+          final reader = find.byKey(CourseDetailPage.duoSplitKey);
+          final readerHeight = tester.getSize(reader).height;
+          showCourseReviewReportSheet(page, repository: repo, reviewId: 1);
+          await tester.pumpAndSettle();
+          final choice = find.byType(GfDropdownButtonFormField<String>);
+          await tester.tap(choice);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(labels.reportSpam).last);
+          await tester.pumpAndSettle();
+          final field = find.byType(TextField).last;
+          final editable = find.descendant(
+            of: field,
+            matching: find.byType(EditableText),
+          );
+          final state = tester.state(editable);
+          await tester.enterText(field, '同一条链接');
+          tester.view.viewInsets = FakeViewPadding(bottom: inset);
+          await tester.pumpAndSettle();
+          final viewport = tester.getRect(
+            find
+                .ancestor(
+                  of: field,
+                  matching: find.byType(SingleChildScrollView),
+                )
+                .first,
+          );
+          final rect = tester.getRect(field);
+          expect(rect.top, greaterThanOrEqualTo(viewport.top - .1));
+          expect(rect.bottom, lessThanOrEqualTo(viewport.bottom + .1));
+          expect(tester.getSize(reader).height, readerHeight);
+          expect(tester.state(editable), same(state));
+          expect(
+            tester.widget<EditableText>(editable).focusNode.hasFocus,
+            isTrue,
+          );
+          expect(find.text('5/300').hitTestable(), findsOneWidget);
+          expect(choice.hitTestable(), findsOneWidget);
+          expect(find.text(labels.commonCancel).hitTestable(), findsOneWidget);
+          final submit = find.text(labels.topicReportSubmit).last;
+          expect(submit.hitTestable(), findsOneWidget);
+          expect(
+            tester.getBottomRight(submit).dy,
+            lessThanOrEqualTo(size.height - inset),
+          );
+          await tester.tap(submit);
+          tester.view.resetViewInsets();
+          await tester.pumpAndSettle();
+          expect(repo.reportCalls, [(1, 'spam', '同一条链接')]);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
 
     testWidgets(
       'report requires an explicit reason and preserves a failed draft',
