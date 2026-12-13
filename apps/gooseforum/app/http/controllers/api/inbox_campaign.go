@@ -28,20 +28,34 @@ func inboxDB[T any](req component.BetterRequest[T]) *gorm.DB {
 }
 
 func CreateInboxCampaign(req component.BetterRequest[InboxCampaignCreate]) component.Response {
-	result, err := inboxmailservice.CreateCampaign(inboxDB(req), req.UserId, req.Params.RequestID, req.Params.Spec, time.Now().UTC())
+	result, err := inboxOperator(req).Create(inboxDB(req), req.Params.RequestID, req.Params.Spec, time.Now().UTC())
 	return campaignResponse(result, err)
 }
 
 func UpdateInboxCampaign(req component.BetterRequest[InboxCampaignUpdate]) component.Response {
 	p := req.Params
-	result, err := inboxmailservice.UpdateCampaign(inboxDB(req), req.UserId, p.ID, p.Revision, p.Spec, time.Now().UTC())
+	result, err := inboxOperator(req).Update(inboxDB(req), p.ID, p.Revision, p.Spec, time.Now().UTC())
 	return campaignResponse(result, err)
 }
 
-// Bind actions in the router. JSON never chooses a method or actor.
-func InboxCampaignAction(action string) func(component.BetterRequest[inboxmailservice.CampaignAction]) component.Response {
-	return func(req component.BetterRequest[inboxmailservice.CampaignAction]) component.Response {
-		result, err := inboxmailservice.ActOnCampaign(inboxDB(req), req.UserId, action, req.Params, time.Now().UTC())
+type InboxPrepareRequest struct {
+	inboxmailservice.CampaignAction
+	Action string `json:"action"`
+}
+type InboxDecisionRequest struct {
+	inboxmailservice.CampaignAction
+	Token string `json:"token"`
+}
+
+func PrepareInboxCampaign(req component.BetterRequest[InboxPrepareRequest]) component.Response {
+	p := req.Params
+	return campaignResponse(inboxOperator(req).Prepare(inboxDB(req), p.Action, p.CampaignAction, time.Now().UTC()))
+}
+
+// A review names an intended action. Only a route can execute it.
+func InboxCampaignAction(action string) func(component.BetterRequest[InboxDecisionRequest]) component.Response {
+	return func(req component.BetterRequest[InboxDecisionRequest]) component.Response {
+		result, err := inboxOperator(req).Act(inboxDB(req), action, req.Params.CampaignAction, req.Params.Token, time.Now().UTC())
 		return campaignResponse(result, err)
 	}
 }
@@ -50,6 +64,8 @@ func campaignResponse(result any, err error) component.Response {
 	switch {
 	case err == nil:
 		return component.SuccessResponse(result)
+	case errors.Is(err, inboxmailservice.ErrInboxPermission):
+		return component.BuildResponse(http.StatusForbidden, component.FailDataCode(component.MessagePermissionDenied, nil))
 	case errors.Is(err, inboxmailservice.ErrUnsupportedReward):
 		return component.BuildResponse(http.StatusBadRequest, component.FailDataCode(component.MessageRequestInvalidParams, component.MessageParams{"reason": "unsupportedReward"}))
 	case errors.Is(err, inboxmailservice.ErrInvalidReward):
@@ -75,25 +91,25 @@ type InboxCampaignID struct {
 }
 
 func ListInboxCampaigns(req component.BetterRequest[InboxCampaignListRequest]) component.Response {
-	return campaignResponse(inboxmailservice.ListCampaigns(inboxDB(req), req.Params.Cursor, req.Params.Limit))
+	return campaignResponse(inboxOperator(req).List(inboxDB(req), req.Params.Cursor, req.Params.Limit))
 }
 
 func GetInboxCampaign(req component.BetterRequest[InboxCampaignID]) component.Response {
-	return campaignResponse(inboxmailservice.CampaignInfo(inboxDB(req), req.Params.ID))
+	return campaignResponse(inboxOperator(req).Detail(inboxDB(req), req.Params.ID))
 }
 
 func GetInboxEditorOptions(req component.BetterRequest[struct{}]) component.Response {
-	return component.SuccessResponse(inboxmailservice.EditorOptions())
+	return component.SuccessResponse(inboxOperator(req).Options())
 }
 
 func SendInboxTest(req component.BetterRequest[inboxmailservice.CampaignAction]) component.Response {
-	return campaignResponse(inboxmailservice.SendTestMail(inboxDB(req), req.UserId, req.Params, time.Now().UTC()))
+	return campaignResponse(inboxOperator(req).SendTest(inboxDB(req), req.Params, time.Now().UTC()))
 }
 
 func GetInboxReport(req component.BetterRequest[inboxmailservice.ReportQuery]) component.Response {
-	return campaignResponse(inboxmailservice.CampaignReport(inboxDB(req), req.Params, time.Now().UTC()))
+	return campaignResponse(inboxOperator(req).Report(inboxDB(req), req.Params, time.Now().UTC()))
 }
 
 func GetInboxRecipient(req component.BetterRequest[inboxmailservice.RecipientQuery]) component.Response {
-	return campaignResponse(inboxmailservice.FindRecipient(inboxDB(req), req.Params, time.Now().UTC()))
+	return campaignResponse(inboxOperator(req).Recipient(inboxDB(req), req.Params, time.Now().UTC()))
 }

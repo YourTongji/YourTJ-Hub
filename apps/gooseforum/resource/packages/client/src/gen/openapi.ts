@@ -55,7 +55,7 @@ export interface paths {
         put?: never;
         /**
          * Count matching recipients and sample their user IDs
-         * @description Requires Admin, a writable account and CSRF for cookie sessions. At most 32 KiB of JSON. The server pins evaluationAt. Deleted accounts are excluded first, bots by default. Excluded totals cover only matches. Samples contain up to ten IDs in ascending order.
+         * @description Requires PageManager, SiteManager or Admin, a writable account and CSRF for cookie sessions. At most 32 KiB of JSON. The server pins evaluationAt. Deleted accounts are excluded first, bots by default. Excluded totals cover only matches. Only Admin receives samples (up to ten IDs) and can use restricted or balance fields.
          */
         post: operations["previewInboxAudience"];
         delete?: never;
@@ -75,7 +75,7 @@ export interface paths {
         put?: never;
         /**
          * Create an inbox campaign
-         * @description Requires Admin and a writable account. Cookie sessions require CSRF protection. Maximum 2 MiB. Bind a draft to a request ID scoped to the acting administrator. A different payload conflicts.
+         * @description Requires PageManager, SiteManager or Admin and a writable account. Cookie sessions require CSRF protection. Maximum 2 MiB. Bind a draft to a request ID scoped to the acting editor. A different payload conflicts.
          */
         post: operations["createInboxCampaign"];
         delete?: never;
@@ -95,7 +95,7 @@ export interface paths {
         put?: never;
         /**
          * Update an inbox campaign
-         * @description Requires Admin and a writable account. Cookie sessions require CSRF protection. Maximum 2 MiB. Replace a draft and its ordered attachments if the revision is current.
+         * @description Requires PageManager, SiteManager or Admin and a writable account. Cookie sessions require CSRF protection. Maximum 2 MiB. Replace an accessible draft and its ordered attachments if the revision is current.
          */
         post: operations["updateInboxCampaign"];
         delete?: never;
@@ -115,7 +115,7 @@ export interface paths {
         put?: never;
         /**
          * Publish an inbox campaign
-         * @description Requires Admin and a writable account. Cookie sessions require CSRF protection. Maximum 4 KiB. Freeze the displayed configuration and create exactly one pending run and outbox task. Publication retries return the current state.
+         * @description Requires SiteManager or Admin. Rewards and private rules require Admin. Cookie sessions require CSRF protection. Maximum 4 KiB. Obtain a fresh, action-specific confirmation token via prepare. A stale review returns 409. Freeze the displayed configuration and create exactly one pending run and outbox task. Publication retries return the current state.
          */
         post: operations["publishInboxCampaign"];
         delete?: never;
@@ -135,7 +135,7 @@ export interface paths {
         put?: never;
         /**
          * Pause an inbox campaign
-         * @description Requires Admin and a writable account. Cookie sessions require CSRF protection. Maximum 4 KiB. Fence the dispatch task at the next batch boundary. Retain existing deliveries.
+         * @description Requires SiteManager or Admin. Rewards and private rules require Admin. Cookie sessions require CSRF protection. Maximum 4 KiB. Obtain a fresh, action-specific confirmation token via prepare. A stale review returns 409. Fence the dispatch task at the next batch boundary. Retain existing deliveries.
          */
         post: operations["pauseInboxCampaign"];
         delete?: never;
@@ -155,7 +155,7 @@ export interface paths {
         put?: never;
         /**
          * Resume an inbox campaign
-         * @description Requires Admin and a writable account. Cookie sessions require CSRF protection. Maximum 4 KiB. Continue the same run from its last committed cursor and preserve future scheduling.
+         * @description Requires SiteManager or Admin. Rewards and private rules require Admin. Cookie sessions require CSRF protection. Maximum 4 KiB. Obtain a fresh, action-specific confirmation token via prepare. A stale review returns 409. Continue the same run from its last committed cursor and preserve future scheduling.
          */
         post: operations["resumeInboxCampaign"];
         delete?: never;
@@ -175,7 +175,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel an inbox campaign
-         * @description Requires Admin and a writable account. Cookie sessions require CSRF protection. Maximum 4 KiB. Stop future work without removing previously delivered mail.
+         * @description Requires SiteManager or Admin. Rewards and private rules require Admin. Cookie sessions require CSRF protection. Maximum 4 KiB. Obtain a fresh, action-specific confirmation token via prepare. A stale review returns 409. Stop future work without removing previously delivered mail.
          */
         post: operations["cancelInboxCampaign"];
         delete?: never;
@@ -195,7 +195,7 @@ export interface paths {
         put?: never;
         /**
          * Retract an inbox campaign
-         * @description Requires Admin and a writable account. Cookie sessions require CSRF protection. Maximum 4 KiB. Stop delivery and hide existing mail without reversing any claims.
+         * @description Requires Admin and a writable account. Grants are retained. Cookie sessions require CSRF protection. Maximum 4 KiB. Obtain a fresh, action-specific confirmation token via prepare. A stale review returns 409. Stop delivery and hide existing mail without reversing any claims.
          */
         post: operations["retractInboxCampaign"];
         delete?: never;
@@ -355,7 +355,7 @@ export interface paths {
         put?: never;
         /**
          * List official campaigns and drafts
-         * @description Newest first. Test copies are never listed.
+         * @description Editors see their own drafts. Site managers see campaigns with standard fields. Only Admin sees restricted fields. Newest first. Test copies are never listed.
          */
         post: operations["listInboxCampaigns"];
         delete?: never;
@@ -375,7 +375,7 @@ export interface paths {
         put?: never;
         /**
          * Load a saved campaign with its pinned version
-         * @description Use the receipt revision for optimistic writes. Published configuration is read-only.
+         * @description PageManager may open only their own drafts. Restricted fields require Admin. Use the receipt revision for optimistic writes. Published configuration is read-only.
          */
         post: operations["getInboxCampaign"];
         delete?: never;
@@ -395,7 +395,7 @@ export interface paths {
         put?: never;
         /**
          * Get allowed audience fields and manual badge choices
-         * @description The sender is fixed. Only typed fields and live manual badges are eligible for publication.
+         * @description Requires an inbox editor. The sender is fixed. Only typed fields and live manual badges are eligible for publication.
          */
         post: operations["getInboxEditorOptions"];
         delete?: never;
@@ -435,7 +435,7 @@ export interface paths {
         put?: never;
         /**
          * Read campaign delivery metrics and worker progress
-         * @description Administrator access only. The descending run cursor changes only the run window. Delivery counts include all non-test delivered letters across runs. No export, segments or worker credentials.
+         * @description Requires SiteManager or Admin. The descending run cursor changes only the run window. Delivery counts include all non-test delivered letters across runs. No export, segments or worker credentials.
          */
         post: operations["getInboxCampaignReport"];
         delete?: never;
@@ -484,6 +484,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/inbox-mail/campaigns/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare a short-lived, actor-bound campaign decision
+         * @description Requires SiteManager or Admin. Admin is required for rewards, restricted fields and retraction. Returns a fresh estimate and a five-minute token bound to this actor, campaign, action, configuration hash and revision. A new review replaces any earlier one. A review alone does not run the action. Reruns and frequency overrides are unsupported.
+         */
+        post: operations["prepareInboxCampaign"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/inbox-mail/message-preview": {
         parameters: {
             query?: never;
@@ -495,7 +515,7 @@ export interface paths {
         put?: never;
         /**
          * Validate and render an official letter without saving or sending it
-         * @description Requires Admin and a writable account. Cookie requests require CSRF protection. Accepts up to 2 MiB of JSON. The same checks apply at publication. Reward references do not authorize grants. No audience is evaluated.
+         * @description Requires PageManager, SiteManager or Admin and a writable account. Cookie requests require CSRF protection. Accepts up to 2 MiB of JSON. The same checks apply at publication. Reward references do not authorize grants. No audience is evaluated.
          */
         post: operations["previewInboxMessage"];
         delete?: never;
@@ -16304,10 +16324,11 @@ export interface components {
             revision: number;
             spec: components["schemas"]["InboxCampaignSpec"];
         };
-        InboxCampaignAction: {
+        InboxDecision: {
             id: number;
             revision: number;
             confirmHash: string;
+            token: string;
         };
         InboxMailQuery: {
             /**
@@ -16493,6 +16514,11 @@ export interface components {
             code: 0;
             result: components["schemas"]["InboxEditorOptions"];
         };
+        InboxCampaignAction: {
+            id: number;
+            revision: number;
+            confirmHash: string;
+        };
         InboxTestReceipt: {
             deliveryId: number;
             /** @constant */
@@ -16617,6 +16643,28 @@ export interface components {
             /** @constant */
             code: 0;
             result: components["schemas"]["InboxRecipientReport"];
+        };
+        InboxPrepare: {
+            id: number;
+            revision: number;
+            confirmHash: string;
+            /** @enum {string} */
+            action: "publish" | "pause" | "resume" | "cancel" | "retract";
+        };
+        InboxConfirmation: {
+            /** @description Opaque confirmation. Never persist this value on the client. */
+            token: string;
+            /** Format: date-time */
+            expiresAt: string;
+            estimatedRecipients: number;
+            maxRecipients: number;
+            attachments: number;
+            estimatedGrants: number;
+        };
+        InboxConfirmationResponse: {
+            /** @constant */
+            code: 0;
+            result: components["schemas"]["InboxConfirmation"];
         };
         InboxMessageResponse: {
             /** @constant */
@@ -18526,7 +18574,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InboxCampaignAction"];
+                "application/json": components["schemas"]["InboxDecision"];
             };
         };
         responses: {
@@ -18604,7 +18652,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InboxCampaignAction"];
+                "application/json": components["schemas"]["InboxDecision"];
             };
         };
         responses: {
@@ -18682,7 +18730,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InboxCampaignAction"];
+                "application/json": components["schemas"]["InboxDecision"];
             };
         };
         responses: {
@@ -18760,7 +18808,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InboxCampaignAction"];
+                "application/json": components["schemas"]["InboxDecision"];
             };
         };
         responses: {
@@ -18838,7 +18886,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["InboxCampaignAction"];
+                "application/json": components["schemas"]["InboxDecision"];
             };
         };
         responses: {
@@ -19846,6 +19894,84 @@ export interface operations {
             };
             /** @description Interaction rate limit reached. Honor Retry-After. */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Operation failed. No internal details are returned. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    prepareInboxCampaign: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxPrepare"];
+            };
+        };
+        responses: {
+            /** @description Prepare a short-lived, actor-bound campaign decision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxConfirmationResponse"];
+                };
+            };
+            /** @description Malformed or invalid parameters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing or invalid session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing permission, account not writable or CSRF failure. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description The requested resource does not exist. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description The state or revision has changed. Refresh before retrying. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

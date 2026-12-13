@@ -7,13 +7,16 @@ import (
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/optRecord"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/rolePermissionRs"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/inboxmailservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/permission"
 )
 
 func TestInboxMailRegisteredSignUpEvent(t *testing.T) {
 	db := dbconnect.Connect()
-	if err := db.AutoMigrate(append(inboxmail.AllModels(), &users.EntityComplete{})...); err != nil {
+	if err := db.AutoMigrate(append(inboxmail.AllModels(), &users.EntityComplete{}, &rolePermissionRs.Entity{}, &optRecord.Entity{})...); err != nil {
 		t.Fatal(err)
 	}
 	found := false
@@ -31,7 +34,24 @@ func TestInboxMailRegisteredSignUpEvent(t *testing.T) {
 		Audience: inboxmail.AudienceSpec{Kind: "all"}, ScheduleType: inboxmail.ScheduleTypeEvent,
 		Trigger: &inboxmail.TriggerSpec{Event: inboxmailservice.TriggerSignup, SchemaVersion: 1},
 	}
-	draft, err := inboxmailservice.CreateCampaign(db, 7, "signup-"+strconv.FormatInt(time.Now().UnixNano(), 10), spec, now)
+	editor := users.EntityComplete{Id: 9300776, Username: "signup-mail-editor", RoleId: 9300776, CreatedAt: now.Add(-time.Hour)}
+	if err := db.Create(&editor).Error; err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Unscoped().Delete(&editor) })
+	grant := rolePermissionRs.Entity{RoleId: editor.RoleId, PermissionId: permission.Admin.Id()}
+	if err := db.Create(&grant).Error; err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		db.Unscoped().Delete(&grant)
+		db.Where("opt_user_id=?", editor.Id).Delete(&optRecord.Entity{})
+	})
+	operator, err := inboxmailservice.ResolveOperator(db, editor.Id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	draft, err := operator.Create(db, "signup-"+strconv.FormatInt(time.Now().UnixNano(), 10), spec, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +62,11 @@ func TestInboxMailRegisteredSignUpEvent(t *testing.T) {
 		// Published message versions are immutable, including during cleanup.
 	})
 	command := inboxmailservice.CampaignAction{ID: draft.ID, Revision: draft.Revision, ConfirmHash: draft.ConfigHash}
-	if _, err = inboxmailservice.ActOnCampaign(db, 7, inboxmailservice.ActionPublish, command, now); err != nil {
+	review, err := operator.Prepare(db, inboxmailservice.ActionPublish, command, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = operator.Act(db, inboxmailservice.ActionPublish, command, review.Token, now); err != nil {
 		t.Fatal(err)
 	}
 	user := users.EntityComplete{Id: 9300775, Username: "signup-event-reader", CreatedAt: now.Add(time.Second)}

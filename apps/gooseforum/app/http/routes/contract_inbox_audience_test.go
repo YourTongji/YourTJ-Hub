@@ -14,7 +14,7 @@ func TestInboxAudiencePreviewContract(t *testing.T) {
 	db, router := setupInboxMailContract(t)
 	assertInteractionUnauthenticated(t, router, path, "{}", "auth-required.json")
 	assertInteractionForbidden(t, db, router, path, "{}", "account-frozen.json")
-	assertAdminOpsPermissionDenied(t, db, router, path, "admin-agent-create-permission-denied.json")
+	assertAdminOpsPermissionDenied(t, db, router, path, "permission-denied.json")
 	admin := createContractAdmin(t, db)
 	token := contractSessionToken(t, admin)
 	for _, tc := range []struct{ body, fixture string }{

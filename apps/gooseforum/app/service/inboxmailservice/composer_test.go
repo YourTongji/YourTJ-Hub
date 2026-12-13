@@ -25,7 +25,7 @@ func testInboxComposer(t *testing.T, db *gorm.DB) {
 	spec.Message.Blocks = []inboxmail.Block{block("reward_bundle", `{"attachmentKeys":["gift"]}`)}
 	c := createCampaign(t, db, "composer", spec, now)
 	other := createCampaign(t, db, "second", basicCampaign(), now)
-	page, err := ListCampaigns(db, 0, 1)
+	page, err := (Operator{id: 7, level: InboxMailRewardPublisher}).List(db, 0, 1)
 	if err != nil || page.NextCursor != other.ID || len(page.Items) != 1 || page.Items[0].ID != other.ID {
 		t.Fatal(page, err)
 	}
@@ -36,11 +36,11 @@ func testInboxComposer(t *testing.T, db *gorm.DB) {
 	if hash, err := draft.Spec.hash(); err != nil || hash != c.ConfigHash {
 		t.Fatal("lost draft fields", hash, err)
 	}
-	first, err := SendTestMail(db, 7, campaignCommand(c), now)
+	first, err := deliverTestMail(db, 7, campaignCommand(c), now)
 	if err != nil || first.DeliveryID == 0 || !first.DryRun {
 		t.Fatal(first, err)
 	}
-	retry, err := SendTestMail(db, 7, campaignCommand(c), now)
+	retry, err := deliverTestMail(db, 7, campaignCommand(c), now)
 	if err != nil || retry.DeliveryID != first.DeliveryID {
 		t.Fatal(retry, err)
 	}
@@ -70,26 +70,26 @@ func testInboxComposer(t *testing.T, db *gorm.DB) {
 	if _, err := CampaignInfo(db, row.CampaignId); !errors.Is(err, ErrCampaignNotFound) {
 		t.Fatal("test is a real campaign", err)
 	}
-	page, err = ListCampaigns(db, page.NextCursor, 5)
+	page, err = (Operator{id: 7, level: InboxMailRewardPublisher}).List(db, page.NextCursor, 5)
 	if err != nil || len(page.Items) != 1 || page.Items[0].ID != c.ID {
 		t.Fatal(page, err)
 	}
-	page, err = ListCampaigns(db, 0, 50)
+	page, err = (Operator{id: 7, level: InboxMailRewardPublisher}).List(db, 0, 50)
 	if err != nil || len(page.Items) != 2 {
 		t.Fatal(page, err)
 	}
 	published := act(t, db, ActionPublish, c, now)
-	if _, err := SendTestMail(db, 7, campaignCommand(published), now); !errors.Is(err, ErrCampaignConflict) {
+	if _, err := deliverTestMail(db, 7, campaignCommand(published), now); !errors.Is(err, ErrCampaignConflict) {
 		t.Fatal("test after freeze", err)
 	}
-	if _, err := UpdateCampaign(db, 7, c.ID, published.Revision, spec, now); !errors.Is(err, ErrCampaignConflict) {
+	if _, err := updateDraftCampaign(db, 7, c.ID, published.Revision, spec, now); !errors.Is(err, ErrCampaignConflict) {
 		t.Fatal("updated frozen draft", err)
 	}
 	for _, p := range []inboxmail.PresentationSpec{
 		{PopupEnabled: true, DailyLimit: 3}, {PopupEnabled: true, MaxImpressions: 4}, {PopupEnabled: true, SnoozeDays: 2}, {DailyLimit: 1},
 	} {
 		spec.Presentation = p
-		if _, err := CreateCampaign(db, 7, "unsafe", spec, now); !errors.Is(err, ErrInvalidCampaign) {
+		if _, err := createDraftCampaign(db, 7, "unsafe", spec, now); !errors.Is(err, ErrInvalidCampaign) {
 			t.Fatal("invalid policy", p, err)
 		}
 	}

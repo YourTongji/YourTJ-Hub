@@ -738,7 +738,7 @@ OpenAPI、TypeScript 和 Dart 镜像同步维护，路由覆盖包含此操作�
 
 `app/service/inboxmailservice` 的 `PublishMessage` 在同一事务中创建消息、写入草稿并冻结首版。
 `PublishRevision` 要求消息已有发布版本，每次修订写入新版本。调用方负责鉴权。
-`ReadVersion` 只按指定版本 ID 读取已发布内容。调用方须先验证投递归属。管理员可通过
+`ReadVersion` 只按指定版本 ID 读取已发布内容。调用方须先验证投递归属。站内信编辑人员可通过
 `POST /api/admin/inbox-mail/message-preview` 预览最多 2 MiB 的请求，不写草稿、不投递、不发奖。
 预览和历史读取均保留 Markdown 源文，并通过帖子的 Goldmark 渲染链生成 `renderedHTML`。
 Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-message-preview.json)，按顺序在正文后
@@ -756,8 +756,8 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
 
 ### 受众规则与预览
 
-`Current`：可写账号的管理员通过 `POST /api/admin/inbox-mail/audience-preview` 提交最多 32 KiB
-的受众规则。服务端以同一只读事务返回 `evaluationAt`、人数、至多 10 个升序用户 ID 和排除数。
+`Current`：可写账号的站内信编辑人员通过 `POST /api/admin/inbox-mail/audience-preview` 提交最多 32 KiB
+的受众规则。服务端在同一只读事务计算 `evaluationAt`、人数和排除数。仅 Admin 可见至多 10 个升序样本 ID。
 排除数只统计匹配条件的候选人，先去除软删除账号，再默认去除机器人。仅过滤模式允许显式
 `includeBots: true`。`kind: all` 表示全体未删除真人，不隐含激活或未冻结条件。
 
@@ -781,9 +781,9 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
 ### Campaign 发布与控制
 
 `Current`：`POST /api/admin/inbox-mail/campaigns/{create,update,publish,pause,resume,cancel,retract}`
-需要可写的管理员账号；Cookie 会话还需 CSRF 校验。创建与完整替换最多 2 MiB，状态命令最多 4 KiB。
+需要具备相应权限的可写账号，Cookie 会话还需 CSRF 校验。创建与完整替换最多 2 MiB，状态命令最多 4 KiB。
 创建请求的 `requestId` 在同一操作者范围内幂等，相同键换配置返回 409。仅 `draft` 可编辑。替换需要
-`id` 和 `revision`，状态命令还需显式回传当前配置的 `confirmHash`，版本或摘要不符时刷新后再操作。
+`id` 和 `revision`，状态命令还需显式回传当前配置的 `confirmHash` 与 prepare 签发的 `token`，版本或摘要不符时刷新后再操作。
 
 发布事务将正文版本、受众、展示策略、定时与截止时间、优先级、分类、去重策略、限额及有序附件
 绑定到同一配置。摘要按规范化 JSON 取 SHA-256。普通投递按 Campaign、版本号和收件人去重。
@@ -939,7 +939,7 @@ HTTP 200 不能单独用作所有附件均已领取的判断。
 预估不锁定未来受众；没有配置人数上限时明确标出未设上限，避免将估算当成发奖上界。
 
 `POST /api/admin/inbox-mail/campaigns/{list,detail,options,test-send}` 与写入接口共用登录、
-可写账号、管理员检查。列表使用 ID 倒序游标，默认 20 条、最多 50 条。
+可写账号和站内信编辑权限检查。列表使用 ID 倒序游标，默认 20 条、最多 50 条。
 `options` 只提供已审核的受众字段、可手动授予的徽章及固定官方身份。
 展示策略接受 `dailyLimit`（最多 2）、`maxImpressions`（最多 3）及 `snoozeDays`（1 或 7）；
 缺省沿用全局策略。建议提醒间隔不限制收件人选择。
@@ -957,6 +957,24 @@ TestInboxComposer 和 TestPostgreSQLInboxComposer 覆盖。
 - 领取成功包括已拥有。过期未领表示没有成功项，且整封或全部附件已到期，无需用户触发领取。没有附件、弹窗或操作卡片时省略对应指标。低于 5 封只显示总量与基数，省略比例。不提供细分、批量名单或导出。
 - `campaigns/recipient` 仅允许有权排障的管理员通过完整用户 ID 或用户名查询一人。受众说明复用当前时刻的编译器，只反映当前条件。历史结果看 Delivery；事件、时段和投递上限也会影响收件。仅管理端可查声明式来源键和脱敏失败原因，普通信箱不含这些字段。
 - `POST /api/inbox-mail/cta` 验证本人可见且含有效 action_card 的正式信件，只接受 deliveryId。只保留首次点击时间，不接受链接和任意事件载荷。首次曝光、关闭、延后和点击使用 Delivery 的可空字段，旧数据不推断历史行为。新索引按 Campaign、用户、投递 ID 服务精确定位。弹窗提交与跨端消费见 #786、#780、#782。
+
+### 站内信权限和操作审计（#785）
+
+`Current`：管理端从登录账号读取数据库角色。先做路由权限检查再解析 JSON，在锁定活动后重新核对角色、受众和奖励。未登录返回 401，角色不足返回 403。
+
+| 能力 | P0 站点权限 | 范围 |
+| --- | --- | --- |
+| InboxMailEditor | PageManager | 编写、预览与试发自己的草稿。可以拟定奖励，但不能发布。 |
+| InboxMailPublisher | SiteManager | 包含编辑能力，可接手普通草稿，查看统计，发布、暂停、继续或终止无奖励活动。 |
+| InboxMailRewardPublisher | Admin | 包含发布能力，可管理奖励活动、撤回、排查单个收件人并使用受限字段。 |
+
+只有 Admin 可取得受众样本和使用凭据状态、积分、声望条件。其他角色的样本返回空数组。新增字段必须在 `audiencePrivacy` 明确审核键、来源及隐私级别，否则既不能列出也不能编译。官方身份固定为 `official`。自定义头像和发件人、手动重跑和放宽弹窗上限均未开放。
+
+对发布、暂停、恢复、终止和撤回，先向 `POST /api/admin/inbox-mail/campaigns/prepare` 提交 action、id、revision、confirmHash，核对服务端估计人数、硬上限、附件数量和预计发放量。确认后在对应动作请求中带上 token。每个活动只有一个有效确认，五分钟后到期。服务端仅保存绑定操作者、操作和配置的摘要及到期时间。重新核对、修改配置或成功执行会使旧确认失效。过时操作返回 409，需要刷新确认。已发布的相同请求可重取结果，不再创建任务。估算不冻结以后符合条件的人数。
+
+创建、修改和状态变更在同一事务写入 `opt_record`（系统目标，操作编号 15），记录操作者、时间、活动、版本、动作、修订、前后配置哈希与状态、撤回标记、受众估算和附件估算。草稿未发布时人数尚未计算。日志不包含正文、筛选条件、抽样名单和确认令牌。审计落库失败时连同版本、任务和配置一起回滚。撤回只取消可见性和后续领取，不改写已发奖励。
+
+`Planned`：独立授权上线时，在权限枚举末尾追加三项并按上表回填授权，核对有效角色和审计记录后切换 `ResolveOperator` 与后台路由映射。保留原有权限编号，撤掉过渡映射前先验证降权、失效与撤回场景。
 
 ## Persistent anonymous personas
 

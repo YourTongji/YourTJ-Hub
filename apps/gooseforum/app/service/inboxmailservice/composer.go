@@ -60,7 +60,7 @@ func EditorOptions() ComposerOptions {
 	return options
 }
 
-func ListCampaigns(db *gorm.DB, cursor uint64, limit int) (CampaignPage, error) {
+func listVisibleCampaigns(db *gorm.DB, cursor uint64, limit int, op Operator) (CampaignPage, error) {
 	result := CampaignPage{Items: []CampaignSummary{}}
 	if cursor > math.MaxInt64 || limit < 0 {
 		return result, ErrInvalidCampaign
@@ -73,13 +73,25 @@ func ListCampaigns(db *gorm.DB, cursor uint64, limit int) (CampaignPage, error) 
 	if cursor != 0 {
 		query = query.Where("id<?", cursor)
 	}
-	err := query.Select("id,name,status,revision,schedule_type,updated_at").Order("id DESC").Limit(limit + 1).Scan(&result.Items).Error
+	if !op.Allows(InboxMailPublisher) {
+		query = query.Where("created_by=? AND status=?", op.id, inboxmail.CampaignStatusDraft)
+	}
+	var rows []inboxmail.CampaignEntity
+	err := query.Select("id,name,status,revision,schedule_type,updated_at,created_by,audience").Order("id DESC").Limit(limit + 1).Find(&rows).Error
 	if err != nil {
 		return result, err
 	}
-	if len(result.Items) > limit {
-		result.Items = result.Items[:limit]
-		result.NextCursor = result.Items[limit-1].ID
+	if len(rows) > limit {
+		rows = rows[:limit]
+		result.NextCursor = rows[limit-1].Id
+	}
+	// Bound work even when an entire window is private. The next cursor
+	// advances over those rows without disclosing their names.
+	for _, c := range rows {
+		if err := op.canRead(c); err != nil {
+			continue
+		}
+		result.Items = append(result.Items, CampaignSummary{ID: c.Id, Name: c.Name, Status: c.Status, Revision: c.Revision, ScheduleType: c.ScheduleType, UpdatedAt: c.UpdatedAt})
 	}
 	return result, nil
 }
@@ -118,9 +130,9 @@ type TestReceipt struct {
 	ExpiresAt  time.Time `json:"expiresAt"`
 }
 
-// SendTestMail snapshots a draft to a private 24h letter. One copy per editor,
+// deliverTestMail snapshots a draft to a private 24h letter. One copy per editor,
 // draft revision and UTC day. No production audience, run, task or claim exists.
-func SendTestMail(db *gorm.DB, actor uint64, cmd CampaignAction, now time.Time) (TestReceipt, error) {
+func deliverTestMail(db *gorm.DB, actor uint64, cmd CampaignAction, now time.Time) (TestReceipt, error) {
 	var out TestReceipt
 	if actor == 0 || cmd.ID == 0 || cmd.ID > math.MaxInt64 || cmd.Revision == 0 || now.IsZero() {
 		return out, ErrInvalidCampaign

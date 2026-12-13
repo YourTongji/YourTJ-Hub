@@ -1,7 +1,7 @@
 import type {
   InboxAudiencePreview, InboxAudienceSpec, InboxCampaignAction, InboxCampaignPage,
   InboxCampaignReceipt, InboxCampaignRecord, InboxCampaignSpec, InboxEditorOptions,
-  InboxMessageInput, InboxMessageView, InboxTestReceipt, InboxReport, InboxRecipientQuery, InboxRecipientReport,
+  InboxMessageInput, InboxMessageView, InboxTestReceipt, InboxPrepare, InboxConfirmation, InboxDecision, InboxReport, InboxRecipientQuery, InboxRecipientReport,
 } from '@gooseforum/client'
 import { postJson } from '@/admin/runtime/api'
 
@@ -19,5 +19,7 @@ export const campaigns = {
   audience: (audience: InboxAudienceSpec) => postJson<InboxAudiencePreview>(`${base}/audience-preview`, audience),
   message: (input: InboxMessageInput) => postJson<InboxMessageView>(`${base}/message-preview`, input),
   test: (input: InboxCampaignAction) => postJson<InboxTestReceipt>(`${base}/campaigns/test-send`, input),
-  publish: (input: InboxCampaignAction) => postJson<InboxCampaignReceipt>(`${base}/campaigns/publish`, input),
+  prepare: (input: InboxPrepare) => postJson<InboxConfirmation>(`${base}/campaigns/prepare`, input),
+  decide: (action: InboxPrepare['action'], input: InboxDecision) =>
+    postJson<InboxCampaignReceipt>(`${base}/campaigns/${action}`, input),
 }

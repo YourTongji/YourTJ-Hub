@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { InboxCampaignRecord, InboxReport } from '@gooseforum/client'
+import type { InboxCampaignReceipt, InboxCampaignRecord, InboxReport } from '@gooseforum/client'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RefreshCw } from '@lucide/vue'
@@ -7,15 +7,19 @@ import { Button } from '@/admin/components/ui/button'
 import { campaigns } from './api'
 import { mailKey } from './model'
 import { metricRows, reportKey } from './report'
+import CampaignActions from './CampaignActions.vue'
+import { AdminPermission, hasAdminPermission } from '@/admin/runtime/access'
 import RecipientLookup from './RecipientLookup.vue'
 
 const props = defineProps<{ record: InboxCampaignRecord }>()
+const emit = defineEmits<{ changed: [r: InboxCampaignReceipt] }>()
 const { t, locale } = useI18n()
 const panel = ref<'metrics' | 'runs' | 'recipient'>('metrics')
 const report = ref<InboxReport>()
 const busy = ref(false)
 const warning = ref('')
-const panels = ['metrics', 'runs', 'recipient'] as const
+const inspect = hasAdminPermission(AdminPermission.Admin)
+const panels = inspect ? ['metrics', 'runs', 'recipient'] as const : ['metrics', 'runs'] as const
 const counters = ['scanned', 'created', 'deduped', 'failed'] as const
 const rows = computed(() => report.value ? metricRows(report.value.metrics) : [])
 const percent = computed(() => new Intl.NumberFormat(locale.value, { style: 'percent', maximumFractionDigits: 1 }))
@@ -31,9 +35,16 @@ async function load(cursor = 0) {
     const next = await campaigns.report(props.record.receipt.id, cursor)
     if (cursor && report.value) next.runs = [...report.value.runs, ...next.runs]
     report.value = next
+    emit('changed', next.receipt)
   } catch (error) {
     warning.value = error instanceof Error ? error.message : t('mailAdmin.error')
   } finally { busy.value = false }
+}
+
+function changed(value: InboxCampaignReceipt) {
+  if (report.value) report.value.receipt = value
+  emit('changed', value)
+  void load()
 }
 
 onMounted(() => load())
@@ -53,6 +64,8 @@ onMounted(() => load())
       </div>
       <Button variant="outline" :disabled="busy" @click="load()"><RefreshCw :class="{ 'animate-spin': busy }" />{{ t('mailStats.refresh') }}</Button>
     </header>
+    <CampaignActions v-if="report" :receipt="report.receipt" :name="record.spec.name" :rewards="!!record.spec.attachments?.length"
+      :disabled="busy" @changed="changed" />
     <p v-if="warning" role="alert" class="text-destructive">{{ warning }}</p>
     <p v-if="report" class="text-xs text-muted-foreground" role="status">{{ t('mailStats.asOf', { time: date(report.asOf) }) }}</p>
     <div class="flex flex-wrap gap-1 border-b pb-2">
@@ -60,7 +73,7 @@ onMounted(() => load())
         {{ t(reportKey(key)) }}
       </Button>
     </div>
-    <RecipientLookup v-if="panel === 'recipient'" :id="record.receipt.id" />
+    <RecipientLookup v-if="inspect && panel === 'recipient'" :id="record.receipt.id" />
     <template v-else-if="report && panel === 'metrics'">
       <div class="flex flex-wrap items-baseline gap-2">
         <strong class="text-3xl tabular-nums">{{ report.metrics.delivered.toLocaleString(locale) }}</strong>

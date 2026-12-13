@@ -36,6 +36,7 @@ func lockCampaign(tx *gorm.DB, id uint64) (inboxmail.CampaignEntity, error) {
 
 func storeCampaign(tx *gorm.DB, c *inboxmail.CampaignEntity, actor uint64) error {
 	old := c.Revision
+	c.ReviewDigest, c.ReviewUntil = "", nil
 	c.UpdatedBy = actor
 	c.Revision++
 	// Struct updates retain GORM JSON serializers. Select all to retain explicit
@@ -109,9 +110,9 @@ func campaignSpecTx(tx *gorm.DB, c inboxmail.CampaignEntity) (CampaignSpec, erro
 	return spec, nil
 }
 
-// CreateCampaign binds retries to an actor-scoped client request ID. The
+// createDraftCampaign binds retries to an actor-scoped client request ID. The
 // unique message code serializes concurrent creates without an extra table.
-func CreateCampaign(db *gorm.DB, actor uint64, requestID string, s CampaignSpec, now time.Time) (CampaignReceipt, error) {
+func createDraftCampaign(db *gorm.DB, actor uint64, requestID string, s CampaignSpec, now time.Time) (CampaignReceipt, error) {
 	if actor == 0 || !referenceKey.MatchString(requestID) {
 		return CampaignReceipt{}, ErrInvalidCampaign
 	}
@@ -152,7 +153,10 @@ func CreateCampaign(db *gorm.DB, actor uint64, requestID string, s CampaignSpec,
 		if err := tx.Create(&c).Error; err != nil {
 			return err
 		}
-		return s.insertAttachments(tx, c.Id)
+		if err := s.insertAttachments(tx, c.Id); err != nil {
+			return err
+		}
+		return auditCampaign(tx, actor, "create", inboxmail.CampaignEntity{}, c, now)
 	})
 	if err != nil {
 		return CampaignReceipt{}, err
@@ -160,7 +164,7 @@ func CreateCampaign(db *gorm.DB, actor uint64, requestID string, s CampaignSpec,
 	return receipt(c), nil
 }
 
-func UpdateCampaign(db *gorm.DB, actor, id, revision uint64, s CampaignSpec, now time.Time) (CampaignReceipt, error) {
+func updateDraftCampaign(db *gorm.DB, actor, id, revision uint64, s CampaignSpec, now time.Time) (CampaignReceipt, error) {
 	if actor == 0 || id == 0 || revision == 0 {
 		return CampaignReceipt{}, ErrInvalidCampaign
 	}
@@ -181,6 +185,7 @@ func UpdateCampaign(db *gorm.DB, actor, id, revision uint64, s CampaignSpec, now
 		if c.Status != inboxmail.CampaignStatusDraft || c.Revision != revision {
 			return ErrCampaignConflict
 		}
+		before := c
 		s.apply(&c, hash)
 		if err := storeCampaign(tx, &c, actor); err != nil {
 			return err
@@ -195,7 +200,7 @@ func UpdateCampaign(db *gorm.DB, actor, id, revision uint64, s CampaignSpec, now
 			return err
 		}
 		out = receipt(c)
-		return nil
+		return auditCampaign(tx, actor, "update", before, c, now)
 	})
 	if err != nil {
 		return CampaignReceipt{}, err

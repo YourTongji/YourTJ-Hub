@@ -10,7 +10,7 @@ import { campaigns } from '../src/admin/pages/management/inbox/api'
 vi.mock('../src/admin/pages/management/inbox/api', () => ({
   campaigns: {
     detail: vi.fn(), audience: vi.fn(), message: vi.fn(), create: vi.fn(), update: vi.fn(),
-    publish: vi.fn(), test: vi.fn(), report: vi.fn(), recipient: vi.fn(),
+    prepare: vi.fn(), decide: vi.fn(), test: vi.fn(), report: vi.fn(), recipient: vi.fn(),
   },
 }))
 const fixture = <T>(name: string): T =>
@@ -65,7 +65,8 @@ test('editor restores a saved step, invalidates old estimates, and preserves inp
     await click('Save draft')
     expect(view.get('[role="alert"]').text()).toContain('Revision conflict')
     expect((view.findAll('input.mail-control')[1].element as HTMLInputElement).value).toBe('11')
-    expect(campaigns.publish).not.toHaveBeenCalled()
+    expect(campaigns.prepare).not.toHaveBeenCalled()
+    expect(campaigns.decide).not.toHaveBeenCalled()
   } finally { view.unmount() }
 })
 
@@ -79,7 +80,8 @@ test('review refuses a stale draft instead of publishing or overwriting it', asy
     await flushPromises()
     expect(view.get('[role="alert"]').text()).toContain('draft changed')
     expect(campaigns.update).not.toHaveBeenCalled()
-    expect(campaigns.publish).not.toHaveBeenCalled()
+    expect(campaigns.prepare).not.toHaveBeenCalled()
+    expect(campaigns.decide).not.toHaveBeenCalled()
   } finally { view.unmount() }
 })
 
@@ -97,6 +99,7 @@ test('frozen configuration can be inspected but offers no write operation', asyn
     expect(view.text()).toContain('Message version')
     expect(view.text()).not.toContain('Save draft')
     expect(view.text()).not.toContain('Publish campaign')
-    expect(campaigns.publish).not.toHaveBeenCalled()
+    expect(campaigns.prepare).not.toHaveBeenCalled()
+    expect(campaigns.decide).not.toHaveBeenCalled()
   } finally { view.unmount() }
 })

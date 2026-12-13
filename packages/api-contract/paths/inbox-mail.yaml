@@ -4,7 +4,7 @@ previewInboxMessage:
     operationId: previewInboxMessage
     summary: Validate and render an official letter without saving or sending it
     description: >-
-      Requires Admin and a writable account. Cookie requests require CSRF protection.
+      Requires PageManager, SiteManager or Admin and a writable account. Cookie requests require CSRF protection.
       Accepts up to 2 MiB of JSON. The same checks apply at publication. Reward
       references do not authorize grants. No audience is evaluated.
     security:
@@ -54,7 +54,7 @@ previewInboxMessage:
               $ref: ../components/schemas.yaml#/ApiFailure
             examples:
               denied:
-                externalValue: ../fixtures/admin-agent-create-permission-denied.json
+                externalValue: ../fixtures/permission-denied.json
               frozen:
                 externalValue: ../fixtures/account-frozen.json
 
@@ -64,9 +64,9 @@ previewInboxAudience:
     operationId: previewInboxAudience
     summary: Count matching recipients and sample their user IDs
     description: >-
-      Requires Admin, a writable account and CSRF for cookie sessions. At most 32 KiB of JSON.
+      Requires PageManager, SiteManager or Admin, a writable account and CSRF for cookie sessions. At most 32 KiB of JSON.
       The server pins evaluationAt. Deleted accounts are excluded first, bots by default.
-      Excluded totals cover only matches. Samples contain up to ten IDs in ascending order.
+      Excluded totals cover only matches. Only Admin receives samples (up to ten IDs) and can use restricted or balance fields.
     security:
       - bearerAuth: []
       - accessTokenCookie: []
@@ -114,7 +114,7 @@ previewInboxAudience:
               $ref: ../components/schemas.yaml#/ApiFailure
             examples:
               denied:
-                externalValue: ../fixtures/admin-agent-create-permission-denied.json
+                externalValue: ../fixtures/permission-denied.json
               frozen:
                 externalValue: ../fixtures/account-frozen.json
       '500':
@@ -130,8 +130,8 @@ createInboxCampaign:
     operationId: createInboxCampaign
     summary: Create an inbox campaign
     description: >-
-      Requires Admin and a writable account. Cookie sessions require CSRF protection. Maximum 2 MiB.
-      Bind a draft to a request ID scoped to the acting administrator. A different payload conflicts.
+      Requires PageManager, SiteManager or Admin and a writable account. Cookie sessions require CSRF protection. Maximum 2 MiB.
+      Bind a draft to a request ID scoped to the acting editor. A different payload conflicts.
     security:
       - bearerAuth: []
       - accessTokenCookie: []
@@ -183,7 +183,7 @@ createInboxCampaign:
               $ref: ../components/schemas.yaml#/ApiFailure
             examples:
               denied:
-                externalValue: ../fixtures/admin-agent-create-permission-denied.json
+                externalValue: ../fixtures/permission-denied.json
               frozen:
                 externalValue: ../fixtures/account-frozen.json
       '409':
@@ -208,8 +208,8 @@ updateInboxCampaign:
     operationId: updateInboxCampaign
     summary: Update an inbox campaign
     description: >-
-      Requires Admin and a writable account. Cookie sessions require CSRF protection. Maximum 2 MiB.
-      Replace a draft and its ordered attachments if the revision is current.
+      Requires PageManager, SiteManager or Admin and a writable account. Cookie sessions require CSRF protection. Maximum 2 MiB.
+      Replace an accessible draft and its ordered attachments if the revision is current.
     security:
       - bearerAuth: []
       - accessTokenCookie: []
@@ -261,7 +261,7 @@ updateInboxCampaign:
               $ref: ../components/schemas.yaml#/ApiFailure
             examples:
               denied:
-                externalValue: ../fixtures/admin-agent-create-permission-denied.json
+                externalValue: ../fixtures/permission-denied.json
               frozen:
                 externalValue: ../fixtures/account-frozen.json
       '404':
@@ -295,7 +295,8 @@ publishInboxCampaign:
     operationId: publishInboxCampaign
     summary: Publish an inbox campaign
     description: >-
-      Requires Admin and a writable account. Cookie sessions require CSRF protection. Maximum 4 KiB.
+      Requires SiteManager or Admin. Rewards and private rules require Admin. Cookie sessions require CSRF protection. Maximum 4 KiB.
+      Obtain a fresh, action-specific confirmation token via prepare. A stale review returns 409.
       Freeze the displayed configuration and create exactly one pending run and outbox task. Publication retries return the current state.
     security:
       - bearerAuth: []
@@ -305,7 +306,7 @@ publishInboxCampaign:
       content:
         application/json:
           schema:
-            $ref: ../components/inbox-mail.yaml#/InboxCampaignAction
+            $ref: ../components/inbox-mail.yaml#/InboxDecision
     responses:
       '200':
         description: Publish an inbox campaign.
@@ -348,7 +349,7 @@ publishInboxCampaign:
               $ref: ../components/schemas.yaml#/ApiFailure
             examples:
               denied:
-                externalValue: ../fixtures/admin-agent-create-permission-denied.json
+                externalValue: ../fixtures/permission-denied.json
               frozen:
                 externalValue: ../fixtures/account-frozen.json
       '404':
@@ -382,7 +383,8 @@ pauseInboxCampaign:
     operationId: pauseInboxCampaign
     summary: Pause an inbox campaign
     description: >-
-      Requires Admin and a writable account. Cookie sessions require CSRF protection. Maximum 4 KiB.
+      Requires SiteManager or Admin. Rewards and private rules require Admin. Cookie sessions require CSRF protection. Maximum 4 KiB.
+      Obtain a fresh, action-specific confirmation token via prepare. A stale review returns 409.
       Fence the dispatch task at the next batch boundary. Retain existing deliveries.
     security:
       - bearerAuth: []
@@ -392,7 +394,7 @@ pauseInboxCampaign:
       content:
         application/json:
           schema:
-            $ref: ../components/inbox-mail.yaml#/InboxCampaignAction
+            $ref: ../components/inbox-mail.yaml#/InboxDecision
     responses:
       '200':
         description: Pause an inbox campaign.
@@ -431,7 +433,7 @@ pauseInboxCampaign:
               $ref: ../components/schemas.yaml#/ApiFailure
             examples:
               denied:
-                externalValue: ../fixtures/admin-agent-create-permission-denied.json
+                externalValue: ../fixtures/permission-denied.json
               frozen:
                 externalValue: ../fixtures/account-frozen.json
       '404':
@@ -465,7 +467,8 @@ resumeInboxCampaign:
     operationId: resumeInboxCampaign
     summary: Resume an inbox campaign
     description: >-
-      Requires Admin and a writable account. Cookie sessions require CSRF protection. Maximum 4 KiB.
+      Requires SiteManager or Admin. Rewards and private rules require Admin. Cookie sessions require CSRF protection. Maximum 4 KiB.
+      Obtain a fresh, action-specific confirmation token via prepare. A stale review returns 409.
       Continue the same run from its last committed cursor and preserve future scheduling.
     security:
       - bearerAuth: []
@@ -475,7 +478,7 @@ resumeInboxCampaign:
       content:
         application/json:
           schema:
-            $ref: ../components/inbox-mail.yaml#/InboxCampaignAction
+            $ref: ../components/inbox-mail.yaml#/InboxDecision
     responses:
       '200':
         description: Resume an inbox campaign.
@@ -514,7 +517,7 @@ resumeInboxCampaign:
               $ref: ../components/schemas.yaml#/ApiFailure
             examples:
               denied:
-                externalValue: ../fixtures/admin-agent-create-permission-denied.json
+                externalValue: ../fixtures/permission-denied.json
               frozen:
                 externalValue: ../fixtures/account-frozen.json
       '404':
@@ -548,7 +551,8 @@ cancelInboxCampaign:
     operationId: cancelInboxCampaign
     summary: Cancel an inbox campaign
     description: >-
-      Requires Admin and a writable account. Cookie sessions require CSRF protection. Maximum 4 KiB.
+      Requires SiteManager or Admin. Rewards and private rules require Admin. Cookie sessions require CSRF protection. Maximum 4 KiB.
+      Obtain a fresh, action-specific confirmation token via prepare. A stale review returns 409.
       Stop future work without removing previously delivered mail.
     security:
       - bearerAuth: []
@@ -558,7 +562,7 @@ cancelInboxCampaign:
       content:
         application/json:
           schema:
-            $ref: ../components/inbox-mail.yaml#/InboxCampaignAction
+            $ref: ../components/inbox-mail.yaml#/InboxDecision
     responses:
       '200':
         description: Cancel an inbox campaign.
@@ -597,7 +601,7 @@ cancelInboxCampaign:
               $ref: ../components/schemas.yaml#/ApiFailure
             examples:
               denied:
-                externalValue: ../fixtures/admin-agent-create-permission-denied.json
+                externalValue: ../fixtures/permission-denied.json
               frozen:
                 externalValue: ../fixtures/account-frozen.json
       '404':
@@ -631,7 +635,8 @@ retractInboxCampaign:
     operationId: retractInboxCampaign
     summary: Retract an inbox campaign
     description: >-
-      Requires Admin and a writable account. Cookie sessions require CSRF protection. Maximum 4 KiB.
+      Requires Admin and a writable account. Grants are retained. Cookie sessions require CSRF protection. Maximum 4 KiB.
+      Obtain a fresh, action-specific confirmation token via prepare. A stale review returns 409.
       Stop delivery and hide existing mail without reversing any claims.
     security:
       - bearerAuth: []
@@ -641,7 +646,7 @@ retractInboxCampaign:
       content:
         application/json:
           schema:
-            $ref: ../components/inbox-mail.yaml#/InboxCampaignAction
+            $ref: ../components/inbox-mail.yaml#/InboxDecision
     responses:
       '200':
         description: Retract an inbox campaign.
@@ -680,7 +685,7 @@ retractInboxCampaign:
               $ref: ../components/schemas.yaml#/ApiFailure
             examples:
               denied:
-                externalValue: ../fixtures/admin-agent-create-permission-denied.json
+                externalValue: ../fixtures/permission-denied.json
               frozen:
                 externalValue: ../fixtures/account-frozen.json
       '404':
@@ -1199,7 +1204,7 @@ listInboxCampaigns:
     operationId: listInboxCampaigns
     summary: List official campaigns and drafts
     description: >-
-      Newest first. Test copies are never listed.
+      Editors see their own drafts. Site managers see campaigns with standard fields. Only Admin sees restricted fields. Newest first. Test copies are never listed.
     security:
       - bearerAuth: []
       - accessTokenCookie: []
@@ -1247,7 +1252,7 @@ listInboxCampaigns:
               $ref: ../components/schemas.yaml#/ApiFailure
             examples:
               denied:
-                externalValue: ../fixtures/admin-agent-create-permission-denied.json
+                externalValue: ../fixtures/permission-denied.json
               frozen:
                 externalValue: ../fixtures/account-frozen.json
       '500':
@@ -1263,7 +1268,7 @@ getInboxCampaign:
     operationId: getInboxCampaign
     summary: Load a saved campaign with its pinned version
     description: >-
-      Use the receipt revision for optimistic writes. Published configuration is read-only.
+      PageManager may open only their own drafts. Restricted fields require Admin. Use the receipt revision for optimistic writes. Published configuration is read-only.
     security:
       - bearerAuth: []
       - accessTokenCookie: []
@@ -1311,7 +1316,7 @@ getInboxCampaign:
               $ref: ../components/schemas.yaml#/ApiFailure
             examples:
               denied:
-                externalValue: ../fixtures/admin-agent-create-permission-denied.json
+                externalValue: ../fixtures/permission-denied.json
               frozen:
                 externalValue: ../fixtures/account-frozen.json
       '404':
@@ -1336,7 +1341,7 @@ getInboxEditorOptions:
     operationId: getInboxEditorOptions
     summary: Get allowed audience fields and manual badge choices
     description: >-
-      The sender is fixed. Only typed fields and live manual badges are eligible for publication.
+      Requires an inbox editor. The sender is fixed. Only typed fields and live manual badges are eligible for publication.
     security:
       - bearerAuth: []
       - accessTokenCookie: []
@@ -1384,7 +1389,7 @@ getInboxEditorOptions:
               $ref: ../components/schemas.yaml#/ApiFailure
             examples:
               denied:
-                externalValue: ../fixtures/admin-agent-create-permission-denied.json
+                externalValue: ../fixtures/permission-denied.json
               frozen:
                 externalValue: ../fixtures/account-frozen.json
       '500':
@@ -1448,7 +1453,7 @@ sendInboxTest:
               $ref: ../components/schemas.yaml#/ApiFailure
             examples:
               denied:
-                externalValue: ../fixtures/admin-agent-create-permission-denied.json
+                externalValue: ../fixtures/permission-denied.json
               frozen:
                 externalValue: ../fixtures/account-frozen.json
       '404':
@@ -1491,7 +1496,7 @@ getInboxCampaignReport:
     operationId: getInboxCampaignReport
     summary: Read campaign delivery metrics and worker progress
     description: >-
-      Administrator access only. The descending run cursor changes only the run window. Delivery counts include all non-test delivered letters across runs. No export, segments or worker credentials.
+      Requires SiteManager or Admin. The descending run cursor changes only the run window. Delivery counts include all non-test delivered letters across runs. No export, segments or worker credentials.
     security:
       - bearerAuth: []
       - accessTokenCookie: []
@@ -1539,7 +1544,7 @@ getInboxCampaignReport:
               $ref: ../components/schemas.yaml#/ApiFailure
             examples:
               denied:
-                externalValue: ../fixtures/admin-agent-create-permission-denied.json
+                externalValue: ../fixtures/permission-denied.json
               frozen:
                 externalValue: ../fixtures/account-frozen.json
       '404':
@@ -1612,7 +1617,7 @@ getInboxRecipientReport:
               $ref: ../components/schemas.yaml#/ApiFailure
             examples:
               denied:
-                externalValue: ../fixtures/admin-agent-create-permission-denied.json
+                externalValue: ../fixtures/permission-denied.json
               frozen:
                 externalValue: ../fixtures/account-frozen.json
       '404':
@@ -1704,6 +1709,88 @@ recordInboxActionClick:
             examples:
               limited:
                 externalValue: ../fixtures/account-close-rate-limited.json
+      '500':
+        description: Operation failed. No internal details are returned.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+
+prepareInboxCampaign:
+  post:
+    tags: [Admin]
+    operationId: prepareInboxCampaign
+    summary: Prepare a short-lived, actor-bound campaign decision
+    description: >-
+      Requires SiteManager or Admin. Admin is required for rewards, restricted fields and retraction. Returns a fresh estimate and a five-minute token bound to this actor, campaign, action, configuration hash and revision. A new review replaces any earlier one. A review alone does not run the action. Reruns and frequency overrides are unsupported.
+    security:
+      - bearerAuth: []
+      - accessTokenCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/inbox-mail.yaml#/InboxPrepare
+    responses:
+      '200':
+        description: Prepare a short-lived, actor-bound campaign decision.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/inbox-mail.yaml#/InboxConfirmationResponse
+            examples:
+              success:
+                externalValue: ../fixtures/inbox-campaign-confirmation.json
+      '400':
+        description: Malformed or invalid parameters.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              invalid:
+                externalValue: ../fixtures/invalid-params.json
+              parse:
+                externalValue: ../fixtures/parse-failed.json
+      '401':
+        description: Missing or invalid session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              required:
+                externalValue: ../fixtures/auth-required.json
+      '403':
+        description: Missing permission, account not writable or CSRF failure.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              denied:
+                externalValue: ../fixtures/permission-denied.json
+              frozen:
+                externalValue: ../fixtures/account-frozen.json
+      '404':
+        description: The requested resource does not exist.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              rejected:
+                externalValue: ../fixtures/inbox-not-found.json
+      '409':
+        description: The state or revision has changed. Refresh before retrying.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              rejected:
+                externalValue: ../fixtures/inbox-conflict.json
       '500':
         description: Operation failed. No internal details are returned.
         content:

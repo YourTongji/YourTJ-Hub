@@ -52,6 +52,8 @@ const (
 	ReviewSticker
 	// ManageStickerMarket 贴纸市场目录同步、导入、上下架与单张停用（issue #1429）。
 	ManageStickerMarket
+	// Persisted numeric IDs are append-only. Campaign actions use system targets.
+	ManageInboxCampaign
 )
 
 type TargetTypeEnum int

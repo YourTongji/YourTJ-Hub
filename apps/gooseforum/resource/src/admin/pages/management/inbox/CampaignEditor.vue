@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { createUuidV4 } from '@/runtime/uuid'
 import type {
-  InboxAudiencePreview, InboxCampaignRecord, InboxEditorOptions, InboxMessageView, InboxTestReceipt,
+  InboxAudiencePreview, InboxCampaignRecord, InboxCampaignReceipt, InboxEditorOptions, InboxMessageView, InboxTestReceipt,
 } from '@gooseforum/client'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -10,6 +10,7 @@ import { Button } from '@/admin/components/ui/button'
 import AdminConfirmDialog from '@/admin/components/AdminConfirmDialog.vue'
 import { BasicPage } from '@/admin/components/global-layout'
 import { campaigns } from './api'
+import CampaignActions from './CampaignActions.vue'
 import CampaignReport from './CampaignReport.vue'
 import { command, draftFor, mailKey, ownAudience, steps, validateDraft } from './model'
 import InboxAudienceRule from './InboxAudienceRule.vue'
@@ -29,7 +30,6 @@ const busy = ref(false)
 const warning = ref('')
 const notice = ref('')
 const confirmExit = ref(false)
-const confirmPublish = ref(false)
 const audience = ref<InboxAudiencePreview>()
 const message = ref<InboxMessageView>()
 const test = ref<InboxTestReceipt>()
@@ -47,7 +47,6 @@ watch(fingerprint, () => {
   notice.value = ''
   test.value = undefined
   message.value = undefined
-  confirmPublish.value = false
 }, { flush: 'sync' })
 
 function persistStep() {
@@ -117,11 +116,15 @@ async function go(target: number) {
     if (target === 6 || target === 7) {
       if (!frozen.value) checkDraft()
       if (target === 7) {
-        await save()
-        const current = await campaigns.detail(receipt.value!.id)
-        if (current.receipt.configHash !== receipt.value!.configHash || current.receipt.revision !== receipt.value!.revision)
-          throw new Error(t('mailAdmin.changed'))
-        version.value = current.versionNo
+        // The worker may advance a published campaign while we load its report.
+        // Its message is already immutable. Fence revisions on editable drafts.
+        if (!frozen.value) {
+          await save()
+          const current = await campaigns.detail(receipt.value!.id)
+          if (current.receipt.configHash !== receipt.value!.configHash || current.receipt.revision !== receipt.value!.revision)
+            throw new Error(t('mailAdmin.changed'))
+          version.value = current.versionNo
+        }
         await previewAudience()
       }
       message.value = await campaigns.message(draft.value.message)
@@ -139,16 +142,10 @@ function sendTest() {
   })
 }
 
-function publish() {
-  confirmPublish.value = false
-  return perform(async () => {
-    if (!receipt.value || frozen.value || dirty.value || !audience.value || !message.value)
-      throw new Error(t('mailAdmin.changed'))
-    checkDraft()
-    receipt.value = await campaigns.publish(command(receipt.value))
-    try { sessionStorage.removeItem(storageKey()) } catch { /* storage disabled */ }
-    emit('published', draft.value.name)
-  })
+function published(value: InboxCampaignReceipt) {
+  receipt.value = value
+  try { sessionStorage.removeItem(storageKey()) } catch { /* storage disabled */ }
+  emit('published', draft.value.name)
 }
 function closeEditor() {
   if (dirty.value) confirmExit.value = true
@@ -176,7 +173,7 @@ function closeEditor() {
       </nav>
       <p v-if="warning" role="alert" class="rounded-md border border-destructive/40 p-3 text-sm text-destructive">{{ warning }}</p>
       <p v-if="notice" role="status" class="flex gap-2 text-sm"><Check class="size-4" />{{ notice }}</p>
-      <CampaignReport v-if="frozen && initial" :record="initial" />
+      <CampaignReport v-if="frozen && initial" :record="initial" @changed="receipt = $event" />
       <p v-if="frozen" class="text-sm text-muted-foreground">{{ t('mailAdmin.frozen') }}</p>
       <fieldset :disabled="busy" class="grid min-w-0 gap-5 rounded-lg border bg-card p-4 sm:p-6">
         <h2 class="text-lg font-semibold">{{ t(mailKey(frozen ? 'review' : currentStep)) }}</h2>
@@ -215,13 +212,12 @@ function closeEditor() {
           <Button variant="outline" :disabled="step === 1 || busy" @click="go(step - 1)"><ArrowLeft />{{ t('mailAdmin.previous') }}</Button>
           <Loader2 v-if="busy" class="size-4 animate-spin" />
           <Button v-if="step < 7" :disabled="busy" @click="go(step + 1)">{{ t('mailAdmin.next') }}<ArrowRight /></Button>
-          <Button v-else :disabled="busy || dirty || !audience || !message" @click="confirmPublish = true"><Send />{{ t('mailAdmin.publish') }}</Button>
+          <CampaignActions v-else-if="receipt" :receipt="receipt" :name="draft.name" :rewards="draft.attachments.length > 0"
+            :disabled="busy || dirty || !audience || !message" @changed="published" />
         </div>
       </fieldset>
     </div>
     <AdminConfirmDialog v-model:open="confirmExit" :title="t('mailAdmin.discard')" :description="t('mailAdmin.discardHelp')" @confirm="emit('close')" />
-    <AdminConfirmDialog v-model:open="confirmPublish" :title="t('mailAdmin.publish')" :description="t('mailAdmin.confirm', { name: draft.name, count: audience?.count ?? 0 })"
-      :confirm-text="t('mailAdmin.publish')" :loading="busy" @confirm="publish" />
   </BasicPage>
 </template>
 

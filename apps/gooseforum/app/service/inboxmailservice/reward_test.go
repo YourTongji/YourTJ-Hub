@@ -38,7 +38,7 @@ func testRewards(t *testing.T, db *gorm.DB) {
 	draft := createCampaign(t, db, "gift", s, now)
 	reject := func() {
 		t.Helper()
-		if _, err := ActOnCampaign(db, 7, ActionPublish, campaignCommand(draft), now); !errors.Is(err, ErrInvalidReward) {
+		if _, err := applyCampaignTransition(db, 7, ActionPublish, campaignCommand(draft), now); !errors.Is(err, ErrInvalidReward) {
 			t.Fatalf("published invalid badge: %v", err)
 		}
 		var c inboxmail.CampaignEntity
@@ -62,7 +62,7 @@ func testRewards(t *testing.T, db *gorm.DB) {
 	for _, kind := range []string{"points", "inventory", "future"} {
 		other := basicCampaign()
 		other.Attachments = []AttachmentInput{{Key: "unsupported", Name: "No", Handler: kind, Payload: json.RawMessage(`{}`)}}
-		if _, err := CreateCampaign(db, 7, "reserved", other, now); !errors.Is(err, ErrUnsupportedReward) {
+		if _, err := createDraftCampaign(db, 7, "reserved", other, now); !errors.Is(err, ErrUnsupportedReward) {
 			t.Fatalf("kind %s: %v", kind, err)
 		}
 	}
