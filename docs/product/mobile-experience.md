@@ -256,6 +256,7 @@ nudged clear of active vertical hinges):
   scrolls the body into view, and the highlight fades shortly after release. The control panel stays
   at the default size so the slider stays under the finger. Short, wide windows place the
   controls beside the preview. Each side scrolls independently, and both avoid screen cutouts.
+  Scrolling the preview keeps the settings directory at its own position.
   Reset to default restores both values and is disabled at the default.
 - `Current`: 100% is a device-adapted default rather than the raw design size. Design sizes are iOS
   points; Android starts at 16/17 of them, matching its 16sp reading body, and windows whose

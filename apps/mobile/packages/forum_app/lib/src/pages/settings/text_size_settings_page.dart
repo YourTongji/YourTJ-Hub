@@ -39,6 +39,7 @@ class TextSizeSettingsPage extends ConsumerStatefulWidget {
 
 class _TextSizeSettingsPageState extends ConsumerState<TextSizeSettingsPage> {
   final GlobalKey _bodyKey = GlobalKey();
+  final ScrollController _previewScroll = ScrollController();
   _TextSizeAxis? _active;
   Timer? _release;
 
@@ -68,6 +69,7 @@ class _TextSizeSettingsPageState extends ConsumerState<TextSizeSettingsPage> {
   @override
   void dispose() {
     _release?.cancel();
+    _previewScroll.dispose();
     super.dispose();
   }
 
@@ -104,7 +106,11 @@ class _TextSizeSettingsPageState extends ConsumerState<TextSizeSettingsPage> {
                     top: false,
                     bottom: beside,
                     minimum: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                    child: _TextSizePreview(active: _active, bodyKey: _bodyKey),
+                    child: _TextSizePreview(
+                      active: _active,
+                      bodyKey: _bodyKey,
+                      controller: _previewScroll,
+                    ),
                   ),
                 ),
                 ConstrainedBox(
@@ -143,7 +149,13 @@ class _TextSizeSettingsPageState extends ConsumerState<TextSizeSettingsPage> {
 /// windows (large system text on small phones) scroll the whole screen
 /// instead of squeezing that middle region away.
 class _TextSizePreview extends StatelessWidget {
-  const _TextSizePreview({required this.active, required this.bodyKey});
+  const _TextSizePreview({
+    required this.active,
+    required this.bodyKey,
+    required this.controller,
+  });
+
+  final ScrollController controller;
 
   final _TextSizeAxis? active;
   final GlobalKey bodyKey;
@@ -310,26 +322,35 @@ class _TextSizePreview extends StatelessWidget {
       child: child,
     );
 
+    // The settings shell reserves its primary controller for iOS status-bar
+    // taps. The preview and its scrollbar need to share their own position.
+    Widget scrolling(
+      List<Widget> children, {
+      EdgeInsets padding = EdgeInsets.zero,
+    }) => Scrollbar(
+      controller: controller,
+      child: ListView(
+        key: const ValueKey('text-size-preview-scroll'),
+        controller: controller,
+        padding: padding,
+        children: children,
+      ),
+    );
+
     return Semantics(
       container: true,
       label: l10n.textSizePreview,
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           if (constraints.maxHeight < 360) {
-            return Scrollbar(
-              child: ListView(
-                key: const ValueKey('text-size-preview-scroll'),
-                padding: EdgeInsets.zero,
-                children: <Widget>[
-                  frame(
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[tabs, row, post, navigation],
-                    ),
-                  ),
-                ],
+            return scrolling([
+              frame(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[tabs, row, post, navigation],
+                ),
               ),
-            );
+            ]);
           }
           return frame(
             Column(
@@ -352,13 +373,10 @@ class _TextSizePreview extends StatelessWidget {
                       ],
                       stops: <double>[0, .03, .96, 1],
                     ).createShader(bounds),
-                    child: Scrollbar(
-                      child: ListView(
-                        key: const ValueKey('text-size-preview-scroll'),
-                        padding: const EdgeInsets.only(bottom: 24),
-                        children: <Widget>[row, post],
-                      ),
-                    ),
+                    child: scrolling([
+                      row,
+                      post,
+                    ], padding: const EdgeInsets.only(bottom: 24)),
                   ),
                 ),
                 navigation,
