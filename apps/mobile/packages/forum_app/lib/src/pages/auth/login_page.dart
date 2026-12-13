@@ -1150,54 +1150,61 @@ class _LoginPageState extends ConsumerState<LoginPage>
               final allowSplit = metrics.textScale <= 1.5;
               final isWidePosture = metrics.supportsSplitView && allowSplit;
 
-              return Column(
+              // The iOS strong-password sheet can leave only one field's
+              // height in landscape. Spend the spare width on navigation.
+              final beside =
+                  keyboardInset > 0 &&
+                  rootConstraints.maxHeight < 160 &&
+                  rootConstraints.maxWidth >= 480;
+              final back = GfGlassIconButton.regular(
+                symbol: 'chevron-left',
+                tooltip: l10n.commonBack,
+                size: 44,
+                onPressed: _leaveAuth,
+              );
+              final actions = Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  GfGlassIconButton.regular(
+                    symbol: 'languages',
+                    tooltip: l10n.settingsAppLanguage,
+                    size: 44,
+                    onPressed: () => showAppLanguagePicker(context),
+                  ),
+                  const SizedBox(width: GfSpace.sm),
+                  GfGlassIconButton.regular(
+                    symbol: brightness == Brightness.dark ? 'sun' : 'moon',
+                    tooltip: brightness == Brightness.dark
+                        ? l10n.commonUseLightTheme
+                        : l10n.commonUseDarkTheme,
+                    size: 44,
+                    onPressed: () => ref
+                        .read(themeModeProvider.notifier)
+                        .toggleDark(brightness != Brightness.dark),
+                  ),
+                ],
+              );
+
+              return Flex(
+                direction: beside ? Axis.horizontal : Axis.vertical,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  // Keep navigation outside the form's scroll/hit-test area, even
-                  // when an error, large text or the keyboard makes the form tall.
-                  // Top-right controls clear Duo's radial HUD and Side Touch ID
-                  // power-button zone.
+                  // Keep all controls outside the form's scrolling and hit area.
                   SizedBox(
-                    height: 48,
-                    child: Stack(
-                      children: <Widget>[
-                        Positioned(
-                          top: 2,
-                          left: 8,
-                          child: GfGlassIconButton.regular(
-                            symbol: 'chevron-left',
-                            tooltip: l10n.commonBack,
-                            size: 44,
-                            onPressed: _leaveAuth,
+                    height: beside ? null : rootConstraints.maxHeight.clamp(0, 48),
+                    width: beside ? GfControl.touch + 2 * GfSpace.sm : null,
+                    child: beside
+                        ? Center(child: back)
+                        : Stack(
+                            children: [
+                              Positioned(top: 2, left: 8, child: back),
+                              Positioned(
+                                top: 2,
+                                right: trailingRightOffset,
+                                child: actions,
+                              ),
+                            ],
                           ),
-                        ),
-                        Positioned(
-                          top: 2,
-                          right: trailingRightOffset + 52,
-                          child: GfGlassIconButton.regular(
-                            symbol: 'languages',
-                            tooltip: l10n.settingsAppLanguage,
-                            size: 44,
-                            onPressed: () => showAppLanguagePicker(context),
-                          ),
-                        ),
-                        Positioned(
-                          top: 2,
-                          right: trailingRightOffset,
-                          child: GfGlassIconButton.regular(
-                            symbol: brightness == Brightness.dark
-                                ? 'sun'
-                                : 'moon',
-                            tooltip: brightness == Brightness.dark
-                                ? l10n.commonUseLightTheme
-                                : l10n.commonUseDarkTheme,
-                            size: 44,
-                            onPressed: () => ref
-                                .read(themeModeProvider.notifier)
-                                .toggleDark(brightness != Brightness.dark),
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
                   Expanded(
                     child: LayoutBuilder(
@@ -1326,6 +1333,11 @@ class _LoginPageState extends ConsumerState<LoginPage>
                       },
                     ),
                   ),
+                  if (beside)
+                    Padding(
+                      padding: EdgeInsets.only(right: trailingRightOffset),
+                      child: actions,
+                    ),
                 ],
               );
             },

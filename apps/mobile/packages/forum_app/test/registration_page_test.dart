@@ -338,6 +338,66 @@ void main() {
     );
   }
 
+  testWidgets('landscape strong-password sheet keeps confirmation in view', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pump(
+      tester,
+      passwordSignupState: 'open',
+      locale: const Locale('zh'),
+      width: 874,
+    );
+    await tester.binding.setSurfaceSize(const Size(874, 402));
+    tester.view
+      ..viewPadding = const FakeViewPadding(left: 62, right: 62, bottom: 20)
+      ..padding = const FakeViewPadding(left: 62, right: 62, bottom: 20);
+    await tester.pumpAndSettle();
+    final confirm = find.byType(EditableText).at(3);
+    await tester.ensureVisible(confirm);
+    await tester.pumpAndSettle();
+    await tester.tap(confirm);
+    await tester.enterText(confirm, 'Secret123');
+    final input = tester.state<EditableTextState>(confirm);
+    final l10n = AppLocalizations.of(tester.element(find.byType(LoginPage)));
+    for (final inset in [224.0, 324.5, 343.0, 224.0, 0.0]) {
+      tester.view
+        ..padding = FakeViewPadding(
+          left: 62,
+          right: 62,
+          bottom: inset == 0 ? 20 : 0,
+        )
+        ..viewInsets = FakeViewPadding(bottom: inset);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.state<EditableTextState>(confirm), same(input));
+      expect(input.widget.focusNode.hasFocus, isTrue);
+      expect(input.widget.controller.text, 'Secret123');
+      expect(confirm.hitTestable(), findsOneWidget, reason: 'keyboard $inset');
+      expect(tester.getTopLeft(confirm).dy, greaterThanOrEqualTo(0));
+      expect(tester.getBottomRight(confirm).dy, lessThanOrEqualTo(402 - inset));
+      for (final label in [
+        l10n.commonBack,
+        l10n.settingsAppLanguage,
+        l10n.commonUseDarkTheme,
+      ]) {
+        final button = find.byTooltip(label);
+        expect(button.hitTestable(), findsOneWidget);
+        expect(
+          tester.getRect(button).overlaps(tester.getRect(confirm)),
+          isFalse,
+        );
+      }
+    }
+    // During interactive changes a host above the route can leave less than
+    // one control height for a frame.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 366);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.state<EditableTextState>(confirm), same(input));
+  });
+
   for (final register in [false, true]) {
     testWidgets(
       'the last field keeps its button above the cover keyboard with register=$register',

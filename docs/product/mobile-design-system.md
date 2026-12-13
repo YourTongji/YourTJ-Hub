@@ -159,6 +159,9 @@ workspaces; the page receives its actual pane width and retains scroll and draft
 changes. Image viewer, management and login retain full-viewport canvases. The login form occupies
 the same detail slot in both layouts, capped at 460 logical pixels beside the brand pane or
 520 in a single column. The back, language and theme controls stay outside its scroll view.
+When an iOS keyboard or password suggestion sheet leaves less than 160 points of height
+and at least 480 points of width, these controls move beside the form to keep the current
+field and selection visible.
 A full-width status strip contributes no horizontal toolbar inset, even alongside a radial HUD.
 The portrait HUD fallback requires a taller-than-wide window. A rotated cover in the same width
 class uses its actual side inset and any intersecting system regions.
