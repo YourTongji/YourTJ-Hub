@@ -26,7 +26,10 @@ class _MagnifierLayout {
         window.left,
         window.right - width,
       );
-      frame = Rect.fromLTWH(left, end - height, width, height);
+      // A tall rail already fits its labels. Any unused expansion below it
+      // must not shift the capsule down and expose the resting top edge.
+      final start = math.max(top, math.min(end - height, dock.top));
+      frame = Rect.fromLTWH(left, start, width, height);
     } else {
       final width = math.min(window.width, dock.width + 20);
       final height = math.max(76.0, dock.height + 12);

@@ -347,6 +347,7 @@ nudged clear of active vertical hinges):
   signed-in Notifications, lifting in place or sliding inward also reveals shortcuts above the
   dock or toward the content beside a vertical rail. Screen readers open these shortcuts directly.
   The side rail centers in the free screen strip and limits expansion below system controls.
+  When the resting rail already fits its labels, expanding it preserves its vertical bounds.
   Ordinary rails and icon-only side-pocket rails offer the same shortcuts, hints and held-slide
   selection as the bottom dock. Side menus stay within the root window's content safe area and
   above the keyboard, independently of the rail's removed safe-area padding.

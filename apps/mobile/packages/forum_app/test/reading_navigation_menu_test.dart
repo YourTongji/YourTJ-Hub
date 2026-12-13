@@ -197,11 +197,17 @@ void main() {
           ),
         ),
       );
+      final rail = tester.getRect(find.byType(GfNavigationSurface));
       final gesture = await tester.startGesture(
         tester.getCenter(_destination(0)),
       );
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
+      final expanded = tester.getRect(
+        find.byKey(const ValueKey('gf-dock-magnifier')),
+      );
+      expect(expanded.top, lessThanOrEqualTo(rail.top));
+      expect(expanded.bottom, greaterThanOrEqualTo(rail.bottom));
       final viewer = find.byKey(const ValueKey('gf-dock-menu-preview'));
       expect(
         find.descendant(of: viewer, matching: find.text('Home')),
