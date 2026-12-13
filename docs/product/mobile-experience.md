@@ -1598,6 +1598,9 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
   privacy group. `/settings/account` and `/settings/notifications` remain valid. The wide directory uses
   these same groups. The icon-only shell labels its speech-bubble destination Direct messages in
   tooltips and screen readers. Content management is consistently called My content.
+  When appealing a review in a short landscape window, the one-appeal notice and review details
+  scroll alongside the explanation field and its actions. Keyboard changes preserve the draft,
+  cursor and background content list.
 - `Current`: Settings → Notifications includes an account-wide Show unread count switch shared with
   Web. It defaults to numbers, caps visible counts at `99+`, and changes navigation/rail and conversation
   indicators to dots when off, including count-free accessibility labels. An older server without
