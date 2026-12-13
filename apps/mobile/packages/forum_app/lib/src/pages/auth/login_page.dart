@@ -93,6 +93,9 @@ class LoginPage extends ConsumerStatefulWidget {
 class _LoginPageState extends ConsumerState<LoginPage>
     with WidgetsBindingObserver {
   final _formScroll = ScrollController();
+  final _signInHeadingKey = GlobalKey();
+  final _modeSelectorKey = GlobalKey();
+  final _usernameKey = GlobalKey();
   final _submitKey = GlobalKey();
   bool _revealPending = false;
   final TextEditingController _username = TextEditingController();
@@ -364,16 +367,39 @@ class _LoginPageState extends ConsumerState<LoginPage>
   void _revealField(RenderBox field, {required bool includeSubmit}) {
     final available = _formScroll.position.viewportDimension;
     if (field.size.height > available) return;
-    var height = field.size.height;
+    var top = 0.0;
+    var bottom = field.size.height;
     final submit = _submitKey.currentContext?.findRenderObject();
-    if (includeSubmit && submit is RenderBox && submit.hasSize) {
-      final bottom = submit.localToGlobal(submit.size.bottomLeft(Offset.zero));
-      final combined = bottom.dy - field.localToGlobal(Offset.zero).dy;
-      if (combined > height && combined <= available) height = combined;
+    if (submit is RenderBox && submit.hasSize) {
+      final origin = field.localToGlobal(Offset.zero).dy;
+      final action =
+          submit.localToGlobal(submit.size.bottomLeft(Offset.zero)).dy - origin;
+      if (action >= bottom && action <= available) {
+        if (includeSubmit) bottom = action;
+        // The old scroll offset may put the heading under the toolbar
+        // even after unfolding. Reveal the largest complete sign-in group
+        // that fits, keeping the focused field as the fallback.
+        for (final key in [_signInHeadingKey, _modeSelectorKey, _usernameKey]) {
+          final start = key.currentContext?.findRenderObject();
+          if (start is! RenderBox || !start.hasSize) continue;
+          final y = start.localToGlobal(Offset.zero).dy - origin;
+          if (y <= 0 && action - y <= available) {
+            top = y;
+            bottom = action;
+            break;
+          }
+        }
+      }
     }
+    final height = bottom - top;
     final margin = ((available - height) / 2).clamp(0.0, GfSpace.sm);
     field.showOnScreen(
-      rect: Rect.fromLTWH(0, -margin, field.size.width, height + margin * 2),
+      rect: Rect.fromLTWH(
+        0,
+        top - margin,
+        field.size.width,
+        height + margin * 2,
+      ),
     );
   }
 
@@ -1518,6 +1544,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
           ],
           if (compactHeader && _mode == _AuthMode.login)
             Wrap(
+              key: _signInHeadingKey,
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 8,
@@ -1539,6 +1566,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
           SizedBox(height: registrationHeader && showBrand ? 16 : sectionGap),
           if (_mode != _AuthMode.forgotPassword) ...<Widget>[
             GfSegmented<_AuthMode>(
+              key: _modeSelectorKey,
               segments: <(String, _AuthMode)>[
                 (l10n.loginModeLogin, _AuthMode.login),
                 (l10n.loginModeRegister, _AuthMode.register),
@@ -1577,6 +1605,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
               _withAuthFocusIntent(
                 _usernameFocusNode,
                 GfInput(
+                  key: _usernameKey,
                   controller: _username,
                   focusNode: _usernameFocusNode,
                   autofillHints: [

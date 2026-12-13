@@ -162,9 +162,11 @@ the same detail slot in both layouts, capped at 460 logical pixels beside the br
 In a single column below 360 points of usable height, the controls stay in the top corners
 beside the centered card if the full 520-point card and both side margins fit. With narrower
 margins and a keyboard, the controls move beside the form if the available width is at least
-480 points and the height is below 160 points (220 points for text scales above 1.5). After an input or window change, the form reveals the focused
-field and, for a final field, the measured submit button if both fit. Manual scrolling
-does not change the focus or force the form back to the field. Above 2× text size,
+480 points and the height is below 160 points (220 points for text scales above 1.5).
+After focus or window changes the form keeps the active field visible, including the
+submit button after the final field when both fit. With enough room, the visible group
+extends upward to the username, mode selector or compact sign-in heading. Manual
+scrolling preserves focus and the user's scroll position. Above 2× text size,
 field labels float even when the field is empty. When the captcha no longer fits inline,
 the challenge stacks above the same input and preserves the current text selection.
 A full-width status strip contributes no horizontal toolbar inset, even alongside a radial HUD.

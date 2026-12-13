@@ -498,6 +498,17 @@ void main() {
           expect(tester.takeException(), isNull);
         }
         expect(tester.getBottomLeft(submit).dy, lessThanOrEqualTo(440));
+        // Restoring portrait also restores the mode selector when the
+        // complete heading is too tall but both fields and the action fit.
+        final selector = find.bySubtype<GfSegmented<dynamic>>();
+        final viewport = find.ancestor(
+          of: submit,
+          matching: find.byType(SingleChildScrollView),
+        );
+        expect(
+          tester.getTopLeft(selector).dy,
+          greaterThanOrEqualTo(tester.getTopLeft(viewport).dy),
+        );
         // Deliberately scroll to earlier fields. A focus keeper must not
         // fight a drag when the keyboard geometry is unchanged.
         final scroll = Scrollable.of(
@@ -818,6 +829,58 @@ void main() {
     expect(find.text('Continue with Tongji SSO'), findsNothing);
     expect(find.text('Continue with GitHub'), findsOneWidget);
   });
+
+  for (final short in [false, true]) {
+    testWidgets(
+      'Duo resizing keeps the whole fitting sign-in group visible (short=$short)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await pump(tester, register: false, width: 382);
+        await tester.binding.setSurfaceSize(const Size(382, 634));
+        await tester.pumpAndSettle();
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(LoginPage)),
+        );
+        final password = find.byType(EditableText).at(1);
+        await tester.tap(password);
+        await tester.enterText(password, 'example');
+        tester.view.viewInsets = const FakeViewPadding(bottom: 265);
+        await tester.pumpAndSettle();
+        final editor = tester.state<EditableTextState>(password);
+
+        // A narrow landscape keyboard first scrolls the heading offscreen.
+        await tester.binding.setSurfaceSize(const Size(594, 422));
+        tester.view.viewInsets = const FakeViewPadding(bottom: 193);
+        await tester.pumpAndSettle();
+        if (!short) {
+          await tester.binding.setSurfaceSize(const Size(867, 625));
+          tester.view.viewInsets = const FakeViewPadding(bottom: 227);
+          await tester.pumpAndSettle();
+        }
+        final first = short
+            ? find.byType(GfInput).first
+            : find.widgetWithText(GfButton, l10n.authForgotPassword);
+        final submit = find.widgetWithText(GfButton, l10n.authLoginTitle);
+        final viewport = tester.getRect(
+          find.ancestor(
+            of: submit,
+            matching: find.byType(SingleChildScrollView),
+          ),
+        );
+        expect(tester.getTopLeft(first).dy, greaterThanOrEqualTo(viewport.top));
+        expect(
+          tester.getBottomLeft(submit).dy,
+          lessThanOrEqualTo(viewport.bottom),
+        );
+        expect(tester.state<EditableTextState>(password), same(editor));
+        expect(editor.widget.focusNode.hasFocus, isTrue);
+        expect(editor.widget.controller.text, 'example');
+        expect(tester.testTextInput.isVisible, isTrue);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+  }
 
   testWidgets(
     'a focused captcha survives stacking and returning inline on a Duo',
