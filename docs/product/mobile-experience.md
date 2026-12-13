@@ -822,11 +822,11 @@ validation; simulator/debug execution does not establish production frame-rate g
   course filters, account pickers, Wiki contents, language selection and publishing tools share
   this behavior. Input sheets follow each keyboard inset directly. Floating sheets reduce their
   outer gap from 24 to 8 logical pixels as the keyboard takes up space. When adding a timetable
-  block, Next takes focus from the name to the location and scrolls it into view. Cancel and
-  Save sit beside the form in a short landscape window. Confirmation dialogs also avoid the
-  keyboard. Reply forms can scroll when enlarged text leaves little space. Resizing preserves
-  drafts. Closing a changed reply requires explicit confirmation. Dragging or tapping outside
-  cannot dismiss it.
+  block, Next takes focus from the name to the location and scrolls it into view. In a short
+  landscape window the title, Cancel and Save sit beside the form and scroll independently
+  when text is enlarged. Confirmation dialogs also avoid the keyboard. Reply forms can
+  scroll when enlarged text leaves little space. Resizing preserves drafts. Closing a changed
+  reply requires explicit confirmation. Dragging or tapping outside cannot dismiss it.
 - `Current`: shared form inputs use 16-pixel text. Button backgrounds use minimum heights of
   32/40/44/48 pixels by size, within touch targets of at least 48 pixels. Both grow for wrapped or
   enlarged labels; disabled actions remain visibly muted. Category chips have a compact 24-pixel

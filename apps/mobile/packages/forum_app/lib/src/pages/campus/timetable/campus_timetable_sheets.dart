@@ -734,6 +734,20 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
     final beside =
         !_saveFailed && bounds.maxWidth >= 500 && bounds.maxHeight < 240;
 
+    final title = _block == null ? l.timetableAddBlock : l.timetableEditBlock;
+    final cancel = GfButton(
+      label: l.commonCancel,
+      variant: GfButtonVariant.secondary,
+      expanded: true,
+      onPressed: _saving ? null : () => Navigator.of(context).pop(),
+    );
+    final save = GfButton(
+      label: l.timetableSaveBlock,
+      expanded: true,
+      loading: _saving,
+      onPressed: _valid && _changed && !_saving ? _save : null,
+    );
+
     return AbsorbPointer(
       absorbing: _saving,
       child: Flex(
@@ -750,20 +764,17 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: GfText(
-                          _block == null
-                              ? l.timetableAddBlock
-                              : l.timetableEditBlock,
-                          style: type.title3,
-                        ),
-                      ),
-                      if (_block != null) _DeleteAction(onDelete: _delete),
-                    ],
-                  ),
-                  SizedBox(height: _block == null && !beside ? 16 : 8),
+                  if (!beside || _block != null) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (!beside)
+                          Expanded(child: GfText(title, style: type.title3)),
+                        if (_block != null) _DeleteAction(onDelete: _delete),
+                      ],
+                    ),
+                    SizedBox(height: _block == null ? 16 : 8),
+                  ],
                   GfInput(
                     controller: _title,
                     labelText: l.timetableBlockTitle,
@@ -946,37 +957,40 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
             ),
           ),
           if (_saveFailed) _memoError(context),
-          Container(
-            width: beside ? 164 : null,
-            height: beside ? 128 : null,
-            padding: beside
-                ? const EdgeInsets.only(right: 20)
-                : const EdgeInsets.fromLTRB(20, 8, 20, 16),
-            child: Flex(
-              direction: beside ? Axis.vertical : Axis.horizontal,
-              children: [
-                Expanded(
-                  child: GfButton(
-                    label: l.commonCancel,
-                    variant: GfButtonVariant.secondary,
-                    expanded: true,
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.of(context).pop(),
-                  ),
+          if (beside)
+            // Next scrolls the fields. Keep the heading with the actions,
+            // letting long labels and large text scroll independently.
+            SizedBox(
+              width: 164,
+              child: SingleChildScrollView(
+                primary: false,
+                padding: const EdgeInsets.fromLTRB(0, 8, 20, 8),
+                child: Column(
+                  children: [
+                    GfText(
+                      title,
+                      style: type.title3,
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    cancel,
+                    const SizedBox(height: 8),
+                    save,
+                  ],
                 ),
-                const SizedBox.square(dimension: 12),
-                Expanded(
-                  child: GfButton(
-                    label: l.timetableSaveBlock,
-                    expanded: true,
-                    loading: _saving,
-                    onPressed: _valid && _changed && !_saving ? _save : null,
-                  ),
-                ),
-              ],
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              child: Row(
+                children: [
+                  Expanded(child: cancel),
+                  const SizedBox(width: 12),
+                  Expanded(child: save),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );

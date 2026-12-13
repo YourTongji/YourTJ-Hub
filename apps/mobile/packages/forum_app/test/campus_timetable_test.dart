@@ -945,18 +945,31 @@ void main() {
           tester.getBottomRight(find.text(l.timetableSaveBlock).last).dy,
           lessThanOrEqualTo(178),
         );
+        final title = find.text(l.timetableAddBlock);
+        expect(
+          tester.getTopLeft(title).dy,
+          greaterThanOrEqualTo(viewport.top - .1),
+          reason: 'Next must not scroll the heading halfway out of the sheet',
+        );
+        expect(title.hitTestable(), findsOneWidget);
         if (field == first) {
-          final title = find.descendant(
-            of: scroll,
-            matching: find.text(l.timetableAddBlock),
-          );
-          expect(
-            tester.getTopLeft(title).dy,
-            greaterThanOrEqualTo(viewport.top - .1),
-          );
           await tester.testTextInput.receiveAction(TextInputAction.next);
           await tester.pumpAndSettle();
         }
+      }
+      final place = find.byType(EditableText).at(1);
+      await tester.enterText(place, '图书馆三楼');
+      final editor = tester.state<EditableTextState>(place);
+      const selection = TextSelection.collapsed(offset: 2);
+      editor.widget.controller.selection = selection;
+      for (final bottom in [0.0, 224.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: bottom);
+        await tester.pumpAndSettle();
+        expect(tester.state<EditableTextState>(place), same(editor));
+        expect(editor.widget.focusNode.hasFocus, isTrue);
+        expect(editor.widget.controller.text, '图书馆三楼');
+        expect(editor.widget.controller.selection, selection);
+        expect(tester.widget<TextField>(first).controller!.text, '社团例会');
       }
       expect(tester.takeException(), isNull);
       await tester.tap(find.text(l.commonCancel));
@@ -965,6 +978,48 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets('landscape timetable actions scroll separately at large type', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(678, 466)
+      ..viewPadding = const FakeViewPadding(right: 84)
+      ..padding = const FakeViewPadding(right: 84);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      campusTestApp(
+        FakeCampusRepository(),
+        scale: 2,
+        locale: const Locale('de'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _openTimetable(tester);
+    final l = AppLocalizations.of(tester.element(find.byType(CampusPage)));
+    await tester.tap(find.byTooltip(l.timetableAddBlock));
+    await tester.pumpAndSettle();
+    final name = find.byType(TextField).first;
+    await tester.enterText(name, 'Treffen');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 274);
+    await tester.pumpAndSettle();
+    final before = tester.getRect(name);
+    expect(find.text(l.timetableSaveBlock).last.hitTestable(), findsNothing);
+    for (final label in [l.timetableSaveBlock, l.commonCancel]) {
+      final button = find.text(label).last;
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      expect(button.hitTestable(), findsOneWidget);
+      expect(tester.getRect(name), before);
+    }
+    expect(find.text('Treffen'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text(l.commonCancel));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('header add button opens the block editor directly', (
     tester,
