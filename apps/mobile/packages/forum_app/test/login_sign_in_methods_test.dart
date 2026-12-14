@@ -330,6 +330,71 @@ void main() {
     }
   });
 
+  for (final leading in [false, true]) {
+    testWidgets(
+      'a vertical fold keeps the full login workspace during typing (leading=$leading)',
+      (tester) async {
+        final safe = EdgeInsets.only(
+          left: leading ? 84 : 0,
+          right: leading ? 0 : 84,
+          bottom: 34,
+        );
+        final window = GfNativeWindowSnapshot(
+          size: const Size(951, 669),
+          safeArea: safe,
+          divisionRects: const [Rect.fromLTRB(455.5, 0, 495.5, 669)],
+        );
+        final h = await _pumpLogin(
+          tester,
+          size: window.size,
+          nativeWindow: window,
+          textScale: 33 / 17,
+          locale: const Locale('zh'),
+        );
+        // A dev notice sits above the route. The side status strip is
+        // consumed by SafeArea before the adaptive split positions the form.
+        tester.view.viewPadding = FakeViewPadding(
+          left: safe.left,
+          top: 44,
+          right: safe.right,
+          bottom: safe.bottom,
+        );
+        tester.view.padding = tester.view.viewPadding;
+        await tester.pumpAndSettle();
+        final split = find.byKey(const ValueKey('login-adaptive-split'));
+        final field = find.byType(EditableText).first;
+        final button = find.widgetWithText(GfButton, h.l10n.authLoginTitle);
+        final input = find.byType(GfInput).first;
+        final initial = tester.getRect(input);
+        await tester.enterText(field, 'reader');
+        final editor = tester.state<EditableTextState>(field);
+        for (final inset in [227.0, 420.0, 0.0]) {
+          tester.view
+            ..viewInsets = FakeViewPadding(bottom: inset)
+            ..padding = FakeViewPadding(
+              left: safe.left,
+              top: 44,
+              right: safe.right,
+              bottom: inset == 0 ? safe.bottom : 0,
+            );
+          await tester.pumpAndSettle();
+          final workspace = tester.getRect(split);
+          expect(workspace.left, safe.left);
+          expect(workspace.right, window.size.width - safe.right);
+          expect(tester.getRect(input).left, initial.left);
+          expect(tester.getRect(input).width, initial.width);
+          expect(tester.getCenter(button).dx, initial.center.dx);
+          expect(tester.state<EditableTextState>(field), same(editor));
+          expect(editor.widget.focusNode.hasPrimaryFocus, isTrue);
+          expect(editor.widget.controller.text, 'reader');
+          expect(tester.testTextInput.isVisible, isTrue);
+          expect(tester.takeException(), isNull);
+        }
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+  }
+
   testWidgets('tabletop login clears the fold before and during typing', (
     tester,
   ) async {

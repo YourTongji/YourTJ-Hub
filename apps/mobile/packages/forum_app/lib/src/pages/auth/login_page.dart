@@ -1293,11 +1293,14 @@ class _LoginPageState extends ConsumerState<LoginPage>
                   : 0.0;
               final methodsBelow = bottomPane > 0 && keyboardInset == 0;
               final formHeight = rootConstraints.maxHeight - bottomPane;
-              // Leave room for a phone-width form even on a short cover.
-              // Keeping the corners fixed lets the account and secure
-              // keyboards use different heights without moving the controls.
+              // The split needs the full safe width to map a vertical fold
+              // from window coordinates. Keep its controls above the form.
+              final canUseSides = !window.hasVerticalHinge;
+              // Allow a phone-width form on a short cover. Fixed corners
+              // keep the controls stable as the keyboard changes height.
               const minimumCardWidth = 320.0;
               final fixedCorners =
+                  canUseSides &&
                   !isWidePosture &&
                   (fold != null || formHeight < 440) &&
                   rootConstraints.maxWidth >=
@@ -1306,7 +1309,8 @@ class _LoginPageState extends ConsumerState<LoginPage>
               // card needs to get narrower to make room for the controls.
               final beside =
                   fixedCorners ||
-                  (keyboardInset > 0 &&
+                  (canUseSides &&
+                      keyboardInset > 0 &&
                       formHeight < (allowSplit ? 160 : 220) &&
                       rootConstraints.maxWidth >= 480);
               final leadingWidth = fixedCorners
