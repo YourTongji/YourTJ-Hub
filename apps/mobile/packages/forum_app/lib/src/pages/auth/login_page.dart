@@ -98,8 +98,11 @@ class _LoginPageState extends ConsumerState<LoginPage>
   final _contentKey = GlobalKey();
   final _modeSelectorKey = GlobalKey();
   final _usernameKey = GlobalKey();
+  final _emailKey = GlobalKey();
+  final _passwordKey = GlobalKey();
   final _submitKey = GlobalKey();
   bool _revealPending = false;
+  double _registrationScrollRoom = 0;
   final TextEditingController _username = TextEditingController();
   final TextEditingController _password = TextEditingController();
   final Object _authInputGroup = Object();
@@ -384,17 +387,30 @@ class _LoginPageState extends ConsumerState<LoginPage>
     final content = bounds(_contentKey);
     if (submit != null && submit >= bottom && submit <= available) {
       if (includeSubmit) bottom = submit;
+      // During registration, keep both password fields and their rules
+      // together. Prefer a complete secondary action over part of the email.
+      final registering = _mode == _AuthMode.register;
+      final password = registering ? bounds(_passwordKey)?.top : null;
+      var end = submit;
+      if (password != null &&
+          password <= 0 &&
+          content != null &&
+          content.bottom - password <= available) {
+        end = content.bottom;
+      }
       // A previous window's scroll offset can leave half a control under
       // the toolbar. Keep the largest group that fits above the keyboard.
       for (final start in [
         content?.top,
         bounds(_modeSelectorKey)?.top,
         bounds(_usernameKey)?.top,
+        if (registering) bounds(_emailKey)?.top,
+        password,
       ]) {
-        if (start != null && start <= 0 && submit - start <= available) {
+        if (start != null && start <= 0 && end - start <= available) {
           top = start;
           alignStart = content != null && top > content.top;
-          bottom = submit;
+          bottom = end;
           break;
         }
       }
@@ -405,6 +421,21 @@ class _LoginPageState extends ConsumerState<LoginPage>
     }
     final height = bottom - top;
     final margin = ((available - height) / 2).clamp(0.0, GfSpace.sm);
+    // A long username hint can wrap to several lines. Without enough
+    // scroll range its last line remains under the fixed controls. Reserve
+    // only the space needed beyond the card and scroll view bottom insets.
+    if (_mode == _AuthMode.register && content != null) {
+      final room = alignStart
+          ? math.max(
+              0.0,
+              available - (content.bottom - top) - margin - 2 * GfSpace.md,
+            )
+          : 0.0;
+      if ((_registrationScrollRoom - room).abs() > 0.5) {
+        setState(() => _registrationScrollRoom = room);
+        _scheduleFieldReveal();
+      }
+    }
     // If only a suffix of the form fits, align its first complete control
     // with the viewport. The default minimum scroll can leave the bottom
     // of the heading visible behind the fixed controls above the form.
@@ -1399,7 +1430,11 @@ class _LoginPageState extends ConsumerState<LoginPage>
                               formInset,
                               4,
                               formInset,
-                              12,
+                              GfSpace.md +
+                                  (_mode == _AuthMode.register &&
+                                          keyboardInset > 0
+                                      ? _registrationScrollRoom
+                                      : 0),
                             ),
                             child: ConstrainedBox(
                               key: const ValueKey('login-auth-card'),
@@ -1426,7 +1461,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                                     4,
                                     8,
                                     4,
-                                    12,
+                                    GfSpace.md,
                                   ),
                                   child: ListenableBuilder(
                                     listenable: _authController,
@@ -1821,6 +1856,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
             if (_mode != _AuthMode.login) ...<Widget>[
               _withAuthInputRegion(
                 GfInput(
+                  key: _emailKey,
                   controller: _email,
                   scrollPadding: _mode == _AuthMode.forgotPassword
                       ? _lastFieldPadding
@@ -1891,6 +1927,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                   // ColorOS 据此把字段当凭据输入,强制安全键盘并禁用粘贴
                   // (issue #1111)。其余字段必须保持默认 true。
                   GfInput(
+                    key: _passwordKey,
                     controller: _password,
                     scrollPadding: _mode == _AuthMode.login && !showCaptcha
                         ? _lastFieldPadding

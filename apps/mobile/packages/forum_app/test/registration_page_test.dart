@@ -737,6 +737,75 @@ void main() {
     },
   );
 
+  for (final (language, alternatives, insets) in [
+    ('zh', false, [265.0, 223.0, 290.0, 265.0]),
+    ('zh', true, [265.0, 223.0, 290.0, 265.0]),
+    ('de', false, [265.0, 95.0]),
+  ]) {
+    testWidgets(
+      'registration keeps complete rows above the cover keyboard ($language, alternatives=$alternatives)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await pump(
+          tester,
+          tongji: alternatives,
+          passwordSignupState: 'open',
+          locale: Locale(language),
+          width: 466,
+        );
+        // Duo cover below the development status row.
+        await tester.binding.setSurfaceSize(const Size(466, 634));
+        tester.view
+          ..viewPadding = const FakeViewPadding(right: 84, bottom: 34)
+          ..padding = const FakeViewPadding(right: 84, bottom: 34);
+        await tester.pumpAndSettle();
+        final fields = find.byType(GfInput);
+        final confirm = find.byType(EditableText).at(3);
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(LoginPage)),
+        );
+        final submit = find.widgetWithText(GfButton, l10n.authRegisterTitle);
+        final viewport = find
+            .ancestor(of: submit, matching: find.byType(SingleChildScrollView))
+            .first;
+        final last = alternatives
+            ? find.byKey(const Key('login-more-methods'))
+            : submit;
+        await tester.ensureVisible(confirm);
+        await tester.pumpAndSettle();
+        await tester.tap(confirm);
+        final editor = tester.state<EditableTextState>(confirm);
+        for (final inset in insets) {
+          tester.view
+            ..padding = const FakeViewPadding(right: 84)
+            ..viewInsets = FakeViewPadding(bottom: inset);
+          await tester.pumpAndSettle();
+          final view = tester.getRect(viewport);
+          final end = tester.getBottomLeft(last).dy;
+          // Only show the email row if it fits with both password fields
+          // and the complete actions. Never leave part of a label at the top.
+          final start = end - tester.getTopLeft(fields.at(1)).dy <= view.height
+              ? 1
+              : 2;
+          expect(tester.state<EditableTextState>(confirm), same(editor));
+          expect(editor.widget.focusNode.hasFocus, isTrue);
+          expect(
+            tester.getTopLeft(fields.at(start)).dy,
+            greaterThanOrEqualTo(view.top - .5),
+          );
+          expect(
+            tester.getBottomLeft(fields.at(start - 1)).dy,
+            lessThanOrEqualTo(view.top + .5),
+          );
+          expect(end, lessThanOrEqualTo(view.bottom + .5));
+          expect(submit.hitTestable(), findsOneWidget);
+          expect(last.hitTestable(), findsOneWidget);
+        }
+      },
+    );
+  }
+
   testWidgets('landscape strong-password sheet keeps confirmation in view', (
     tester,
   ) async {

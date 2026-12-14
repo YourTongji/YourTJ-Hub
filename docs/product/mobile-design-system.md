@@ -159,16 +159,19 @@ workspaces; the page receives its actual pane width and retains scroll and draft
 changes. Image viewer, management and login retain full-viewport canvases. The login form occupies
 the same detail slot in both layouts, capped at 460 logical pixels beside the brand pane or
 520 in a single column. The back, language and theme controls stay outside its scroll view.
-In a single column below 360 points of usable height, the controls stay in the top corners
-beside the centered card if the full 520-point card and both side margins fit. With narrower
-margins and a keyboard, the controls move beside the form if the available width is at least
-480 points and the height is below 160 points (220 points for text scales above 1.5).
+In a single column below 440 points of usable height or in tabletop posture, the controls
+stay in the top corners when the space between them fits a 320-point card with margins.
+With less space and a keyboard, the controls can move beside the form if the available
+width is at least 480 points and the height is below 160 points (220 points for text
+scales above 1.5). A vertical fold keeps the controls above the form.
 After focus or window changes the form keeps the active field visible, including the
 submit button after the final field when both fit. With enough room, the visible group
 extends upward to the username, mode selector or compact sign-in heading. Compact
-forms keep 8 points between fields and actions. When the secondary sign-in button also
-fits, its full height is included in the visible group. Manual scrolling preserves
-focus and the user's scroll position. Above 2× text size,
+forms keep 8 points between fields and actions. During password confirmation, the
+registration form keeps both password fields, their rules and the actions together
+when they fit. It adds the email row if space permits and scrolls any preceding
+multiline hint out of view. Manual scrolling preserves focus and the user's position.
+Above 2× text size,
 field labels float even when the field is empty. When the captcha no longer fits inline,
 the challenge stacks above the same input and preserves the current text selection.
 A full-width status strip contributes no horizontal toolbar inset, even alongside a radial HUD.
