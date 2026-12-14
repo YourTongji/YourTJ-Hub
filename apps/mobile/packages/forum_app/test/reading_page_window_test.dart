@@ -55,7 +55,9 @@ void main() {
               ),
               child: ReadingPageWindow(
                 maxContentWidth: split ? 1120 : 720,
-                usesActionRail: split,
+                // The action rail alone cannot tell a form from a workspace.
+                usesActionRail: true,
+                hasSplitView: split,
                 child: const SizedBox.expand(key: key),
               ),
             ),
@@ -72,6 +74,38 @@ void main() {
       }
     },
   );
+
+  testWidgets('edge-to-edge editors only inset their chrome for a fold', (
+    tester,
+  ) async {
+    const size = Size(874, 402);
+    const safe = EdgeInsets.symmetric(horizontal: 62);
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size
+      ..viewPadding = const FakeViewPadding(left: 62, right: 62)
+      ..padding = const FakeViewPadding(left: 62, right: 62);
+    addTearDown(tester.view.reset);
+    const key = Key('editor-frame');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gfThemeData(Brightness.light),
+        home: const ReadingPageWindow(
+          maxContentWidth: double.infinity,
+          child: Scaffold(
+            key: key,
+            body: SafeArea(child: SizedBox.expand(key: Key('safe-body'))),
+          ),
+        ),
+      ),
+    );
+    expect(tester.getRect(find.byKey(key)), Offset.zero & size);
+    expect(MediaQuery.paddingOf(tester.element(find.byKey(key))), safe);
+    expect(
+      tester.getRect(find.byKey(const Key('safe-body'))),
+      const Rect.fromLTWH(62, 0, 750, 402),
+    );
+  });
 
   testWidgets(
     'bounded editor keeps its draft and full-screen routes escape the column',

@@ -363,10 +363,24 @@ class ReadingPageWindow extends StatelessWidget {
         color: colors.base200,
         child: LayoutBuilder(
           builder: (context, bounds) {
-            final pocket = _actionPocket(context, bounds.biggest);
+            final metrics = FoldableLayoutMetrics.of(context);
+            final needsPane =
+                !hasSplitView &&
+                metrics.verticalDivisionForWidth(
+                      bounds.maxWidth,
+                      minLeading: 0,
+                      minTrailing: 0,
+                    ) !=
+                    null;
+            // Unbounded editors own their system insets. Only constrain
+            // their chrome while a real fold splits the available space.
+            final inset = maxContentWidth.isFinite || needsPane;
+            final pocket = needsPane
+                ? null
+                : _actionPocket(context, bounds.biggest);
             return SafeArea(
-              left: pocket != GfVerticalBarEdge.leading,
-              right: pocket != GfVerticalBarEdge.trailing,
+              left: inset && pocket != GfVerticalBarEdge.leading,
+              right: inset && pocket != GfVerticalBarEdge.trailing,
               top: false,
               bottom: false,
               child: LayoutBuilder(
@@ -375,15 +389,13 @@ class ReadingPageWindow extends StatelessWidget {
                   // A centered field would straddle the active book fold.
                   // Keep a single column on the wider safe side. Change only
                   // geometry so the route, caret and scroll state survive.
-                  final fold = hasSplitView || usesActionRail
-                      ? null
-                      : FoldableLayoutMetrics.of(
-                          context,
-                        ).verticalDivisionForWidth(
+                  final fold = needsPane
+                      ? metrics.verticalDivisionForWidth(
                           width,
                           minLeading: 0,
                           minTrailing: 0,
-                        );
+                        )
+                      : null;
                   var alignment = Alignment.topCenter;
                   var limit = maxContentWidth;
                   var companionWidth = 0.0;
