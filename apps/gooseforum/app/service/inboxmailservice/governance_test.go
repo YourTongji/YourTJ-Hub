@@ -76,7 +76,7 @@ func testInboxGovernance(t *testing.T, db *gorm.DB) {
 	}
 	seedBadge(t, db, "campus")
 	spec.MaxRecipients = 2
-	spec.Attachments = []AttachmentInput{badgeInput("gift", "campus")}
+	spec.Attachments = []AttachmentInput{badgeInput(t, "gift", "campus")}
 	draft, err := editor.Create(db, "public", spec, now)
 	if err != nil {
 		t.Fatal(err)
@@ -207,7 +207,7 @@ func testInboxApprovalRollback(t *testing.T, db *gorm.DB) {
 		t.Fatal(err)
 	}
 	reject := "CREATE TRIGGER reject_audit BEFORE INSERT ON opt_record BEGIN SELECT RAISE(ABORT,'audit unavailable'); END"
-	if db.Dialector.Name() == "postgres" {
+	if db.Name() == "postgres" {
 		reject = "ALTER TABLE opt_record ADD CONSTRAINT reject_audit CHECK (false) NOT VALID"
 	}
 	if err := db.Exec(reject).Error; err != nil {

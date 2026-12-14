@@ -70,7 +70,10 @@ func newInboxScenario(t *testing.T) *inboxScenario {
 	if err := db.Create(&badges.Entity{Code: code, Name: "Campus", Type: badges.TypeCustom, GrantMode: badges.GrantModeManual, IsEnabled: true}).Error; err != nil {
 		t.Fatal(err)
 	}
-	payload, _ := json.Marshal(map[string]string{"badgeCode": code})
+	payload, err := json.Marshal(map[string]string{"badgeCode": code})
+	if err != nil {
+		t.Fatal(err)
+	}
 	expired := time.Now().UTC().Add(-time.Hour)
 	for i, key := range []string{"gift", "old"} {
 		a := inboxmail.CampaignAttachmentEntity{CampaignId: campaign.Id, SortOrder: i, AttachmentKey: key, Name: key, Handler: "badge", Payload: payload}
@@ -120,7 +123,7 @@ func newInboxScenario(t *testing.T) *inboxScenario {
 			case <-r.Context().Done():
 				return
 			case <-time.After(15 * time.Second):
-				w.WriteHeader(504)
+				w.WriteHeader(http.StatusGatewayTimeout)
 				return
 			}
 		}
@@ -179,12 +182,14 @@ func TestInboxCrossSession(t *testing.T) {
 			t.Error(err)
 			return nil
 		}
-		defer response.Body.Close()
 		b, err := io.ReadAll(response.Body)
+		if closeErr := response.Body.Close(); closeErr != nil {
+			t.Error(closeErr)
+		}
 		var out struct {
 			Result map[string]any `json:"result"`
 		}
-		if err != nil || response.StatusCode != 200 || bytes.Contains(b, []byte("inert-payload")) || json.Unmarshal(b, &out) != nil || out.Result == nil {
+		if err != nil || response.StatusCode != http.StatusOK || bytes.Contains(b, []byte("inert-payload")) || json.Unmarshal(b, &out) != nil || out.Result == nil {
 			t.Errorf("%s returned %d or invalid content", op, response.StatusCode)
 			return nil
 		}

@@ -32,7 +32,7 @@ func testDispatchResumeExhausted(t *testing.T, db *gorm.DB) {
 	}
 	if err := db.Callback().Create().Before("gorm:create").Register("test:reject_dispatch", func(tx *gorm.DB) {
 		if tx.Statement.Table == "inbox_delivery" {
-			tx.AddError(errors.New("temporary failure"))
+			_ = tx.AddError(errors.New("temporary failure"))
 		}
 	}); err != nil {
 		t.Fatal(err)

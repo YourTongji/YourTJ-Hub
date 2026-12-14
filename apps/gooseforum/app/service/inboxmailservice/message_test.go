@@ -1,6 +1,7 @@
 package inboxmailservice
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -11,6 +12,15 @@ import (
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
 )
+
+func closeFixtureDB(t testing.TB, db *sql.DB) {
+	t.Helper()
+	t.Cleanup(func() {
+		if err := db.Close(); err != nil {
+			t.Error(err)
+		}
+	})
+}
 
 func openDB(t *testing.T) *gorm.DB {
 	t.Helper()
@@ -23,7 +33,7 @@ func openDB(t *testing.T) *gorm.DB {
 		t.Fatal(err)
 	}
 	sqlDB.SetMaxOpenConns(1)
-	t.Cleanup(func() { sqlDB.Close() })
+	closeFixtureDB(t, sqlDB)
 	if err := db.AutoMigrate(&inboxmail.MessageEntity{}, &inboxmail.MessageVersionEntity{}); err != nil {
 		t.Fatal(err)
 	}

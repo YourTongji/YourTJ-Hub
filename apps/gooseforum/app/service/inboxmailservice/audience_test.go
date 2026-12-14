@@ -99,7 +99,7 @@ func openInboxPostgres(t testing.TB) *gorm.DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { pool.Close() })
+	closeFixtureDB(t, pool)
 	schema := fmt.Sprintf("inbox_test_%d", time.Now().UnixNano())
 	if err = db.Exec("CREATE SCHEMA " + schema).Error; err != nil {
 		t.Fatal(err)
@@ -130,7 +130,7 @@ func connectInboxSchema(t testing.TB, dsn, schema string) *gorm.DB {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { testPool.Close() })
+	closeFixtureDB(t, testPool)
 	return conn
 }
 
@@ -220,7 +220,7 @@ func BenchmarkAudienceIndexedBatch(b *testing.B) {
 	if err != nil {
 		b.Fatal(err)
 	}
-	defer pool.Close()
+	closeFixtureDB(b, pool)
 	migrateAudience(b, db)
 	if err := db.Exec(`WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM seq WHERE n<100000)
  INSERT INTO users (id, username,created_at) SELECT n, 'member'||n, CURRENT_TIMESTAMP FROM seq`).Error; err != nil {

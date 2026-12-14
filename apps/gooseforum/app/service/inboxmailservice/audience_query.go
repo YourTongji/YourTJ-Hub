@@ -36,7 +36,7 @@ func (p *AudiencePlan) candidates(db *gorm.DB) *gorm.DB {
 	// Normalize only the registry's fixed date expressions, never user input.
 	predicate := "u.created_at <= ? AND (" + p.predicate + ")"
 	args := append([]any{p.at}, p.args...)
-	if db.Dialector.Name() == "sqlite" {
+	if db.Name() == "sqlite" {
 		predicate = sqliteAudienceTimes.Replace(predicate)
 		for i, v := range args {
 			if at, ok := v.(time.Time); ok {

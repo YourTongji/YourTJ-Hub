@@ -84,7 +84,7 @@ func testInboxClaimReplay(t *testing.T, open func(*testing.T) *gorm.DB) {
 				if tx.Statement.Table == "inbox_delivery" {
 					updates++
 					if updates == failOn {
-						tx.AddError(injected)
+						_ = tx.AddError(injected)
 					}
 				}
 			}); err != nil {

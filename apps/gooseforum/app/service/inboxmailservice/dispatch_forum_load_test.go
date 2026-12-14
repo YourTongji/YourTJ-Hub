@@ -106,7 +106,7 @@ func testForumLoad(t *testing.T, people, parallel, connections int) {
 		spec := basicCampaign()
 		if parallel > 1 && i == 0 {
 			seedBadge(t, db, "loadgift")
-			spec.Attachments = []AttachmentInput{badgeInput("first", "loadgift")}
+			spec.Attachments = []AttachmentInput{badgeInput(t, "first", "loadgift")}
 		}
 		c := act(t, db, ActionPublish, createCampaign(t, db, fmt.Sprintf("load-%d", i), spec, now), now)
 		if c.EstimatedRecipients != uint64(people) {
@@ -139,8 +139,10 @@ func testForumLoad(t *testing.T, people, parallel, connections int) {
 					return
 				}
 				_, err = io.Copy(io.Discard, res.Body)
-				res.Body.Close()
-				if res.StatusCode == 504 {
+				if closeErr := res.Body.Close(); closeErr != nil {
+					t.Error(closeErr)
+				}
+				if res.StatusCode == http.StatusGatewayTimeout {
 					timeouts++
 				}
 				if err != nil || res.StatusCode != http.StatusOK {

@@ -52,7 +52,7 @@ func testInboxAdminReport(t *testing.T, db *gorm.DB) {
 	spec := basicCampaign()
 	spec.Presentation.PopupEnabled = true
 	spec.Message.Blocks = []inboxmail.Block{block("action_card", `{"label":"Open","url":"/"}`)}
-	spec.Attachments = []AttachmentInput{badgeInput("gift", "guide"), badgeInput("second", "campus")}
+	spec.Attachments = []AttachmentInput{badgeInput(t, "gift", "guide"), badgeInput(t, "second", "campus")}
 	end := now.Add(time.Hour)
 	spec.Attachments[0].ExpiresAt = &end
 	spec.Attachments[1].ExpiresAt = &end
@@ -130,7 +130,10 @@ func testInboxAdminReport(t *testing.T, db *gorm.DB) {
 	if err != nil || len(report.Runs) != 2 || report.Runs[0].Failed != 3 || report.Runs[1].Scanned != 8 || report.Runs[1].Deduped != 2 || report.Runs[1].Cursor != "7" || report.Runs[1].EvaluationAt == nil {
 		t.Fatal(report, err)
 	}
-	encoded, _ := json.Marshal(report)
+	encoded, err := json.Marshal(report)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if strings.Contains(string(encoded), "secret-lease") || strings.Contains(string(encoded), "sensitive") {
 		t.Fatal(string(encoded))
 	}

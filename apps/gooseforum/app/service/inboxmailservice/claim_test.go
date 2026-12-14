@@ -24,7 +24,7 @@ func rewardDelivery(t testing.TB, db *gorm.DB, now time.Time, keys ...string) (i
 	spec := basicCampaign()
 	for _, code := range keys {
 		seedBadge(t, db, code)
-		spec.Attachments = append(spec.Attachments, badgeInput(code, code))
+		spec.Attachments = append(spec.Attachments, badgeInput(t, code, code))
 	}
 	c := act(t, db, ActionPublish, createCampaign(t, db, "rewards", spec, now), now)
 	var campaign inboxmail.CampaignEntity

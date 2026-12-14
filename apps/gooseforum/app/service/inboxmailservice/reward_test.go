@@ -13,8 +13,12 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userBadges"
 )
 
-func badgeInput(key, code string) AttachmentInput {
-	payload, _ := json.Marshal(map[string]string{"badgeCode": code})
+func badgeInput(t testing.TB, key, code string) AttachmentInput {
+	t.Helper()
+	payload, err := json.Marshal(map[string]string{"badgeCode": code})
+	if err != nil {
+		t.Fatal(err)
+	}
 	return AttachmentInput{Key: key, Name: "draft", Handler: "badge", Payload: payload}
 }
 
@@ -34,7 +38,7 @@ func testRewards(t *testing.T, db *gorm.DB) {
 	migrateCampaigns(t, db)
 	now := time.Now().UTC()
 	s := basicCampaign()
-	s.Attachments = []AttachmentInput{badgeInput("gift", "welcome")}
+	s.Attachments = []AttachmentInput{badgeInput(t, "gift", "welcome")}
 	draft := createCampaign(t, db, "gift", s, now)
 	reject := func() {
 		t.Helper()
@@ -149,7 +153,7 @@ func TestInboxBadgeDefinitionAndRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := badgeInput("system", "contributor")
+	input := badgeInput(t, "system", "contributor")
 	view, err := handler.Snapshot(db, input.Payload)
 	if err != nil || view.Name == "" || view.IconURL == "" {
 		t.Fatal(view, err)
