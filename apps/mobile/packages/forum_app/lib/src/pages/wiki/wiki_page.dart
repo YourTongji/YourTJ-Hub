@@ -485,6 +485,9 @@ class _WikiPageState extends ConsumerState<WikiPage> {
                     right: 0,
                     bottom: 0,
                     child: SafeArea(
+                      minimum: baseMetrics.singlePaneInsets(
+                        constraints.maxWidth,
+                      ),
                       top: false,
                       child: Padding(
                         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),

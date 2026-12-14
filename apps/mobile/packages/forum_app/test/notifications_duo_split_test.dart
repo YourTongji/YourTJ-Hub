@@ -294,17 +294,19 @@ void main() {
     }
   });
 
+  final posture = ValueVariant<String>({'flat', 'folded'});
   testWidgets(
     'Duo landscape shows GfAdaptiveSplitView(chat), glass segmented filter, and live detail preview',
     (WidgetTester tester) async {
       const Size duoLandscape = Size(951, 669);
-      const Rect hinge = Rect.fromLTWH(475, 0, 1, 669);
+      final folded = posture.currentValue == 'folded';
+      const hinge = Rect.fromLTRB(455.5, 0, 495.5, 669);
       final FoldableLayoutMetrics metrics = FoldableLayoutMetrics.resolve(
         size: duoLandscape,
-        nativeWindow: const GfNativeWindowSnapshot(
+        nativeWindow: GfNativeWindowSnapshot(
           size: duoLandscape,
-          safeArea: EdgeInsets.only(right: 84, bottom: 20),
-          divisionRects: <Rect>[hinge],
+          safeArea: const EdgeInsets.only(right: 84, bottom: 20),
+          divisionRects: folded ? const [hinge] : const [],
         ),
       );
       final _FakeNotificationsRepo repo = _FakeNotificationsRepo(
@@ -324,8 +326,17 @@ void main() {
       final Rect masterRect = tester.getRect(
         find.byKey(GfAdaptiveSplitView.masterPaneKey),
       );
-      expect(masterRect.width, closeTo(duoLandscape.width * 0.355, 12.0));
-      expect(masterRect.right, lessThan(hinge.left - 12.0));
+      final detailRect = tester.getRect(
+        find.byKey(GfAdaptiveSplitView.detailPaneKey),
+      );
+      if (folded) {
+        expect(masterRect.right, hinge.left);
+        expect(detailRect.left, hinge.right);
+      } else {
+        expect(masterRect.width, closeTo(duoLandscape.width * 0.355, 12));
+        expect(masterRect.right, lessThan(duoLandscape.width / 2 - 12));
+        expect(detailRect.left, masterRect.right);
+      }
 
       // Glass segmented filter + progressive top scroll edge blur present.
       expect(
@@ -381,6 +392,7 @@ void main() {
       expect(repo.calls.last.$1, 'unread');
       expect(tester.takeException(), isNull);
     },
+    variant: posture,
   );
 
   testWidgets('compact & portrait postures stay single-pane and push on tap', (

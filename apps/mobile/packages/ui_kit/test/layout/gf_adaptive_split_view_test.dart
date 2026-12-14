@@ -1,3 +1,5 @@
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/src/layout/foldable_layout_metrics.dart';
@@ -113,15 +115,69 @@ void main() {
       }
     });
 
-    test('never splits across an active vertical hingeRect', () {
+    test('an active Duo division separates content in every split preset', () {
+      const size = Size(951, 669);
+      const fold = Rect.fromLTRB(455.5, 0, 495.5, 669);
+      for (final leading in [false, true]) {
+        final safe = EdgeInsets.only(
+          left: leading ? 84 : 0,
+          right: leading ? 0 : 84,
+        );
+        final native = GfNativeWindowSnapshot(
+          size: size,
+          safeArea: safe,
+          verticalBarEdge: leading
+              ? GfVerticalBarEdge.leading
+              : GfVerticalBarEdge.trailing,
+          divisionRects: const [fold],
+          userInterfaceIdiom: GfUserInterfaceIdiom.phone,
+        );
+        for (final inSafeArea in [false, true]) {
+          // Home owns the rail. Login/search are pushed inside SafeArea.
+          final width = size.width - (inSafeArea ? safe.horizontal : 0);
+          final offset = inSafeArea ? safe.left : 0.0;
+          final metrics = FoldableLayoutMetrics.resolve(
+            size: Size(width, 420),
+            nativeWindow: native,
+          );
+          for (final preset in GfSplitPreset.values) {
+            final geometry = GfSplitGeometry.resolve(
+              totalWidth: width,
+              metrics: metrics,
+              preset: preset,
+              reserveRailSpace: !inSafeArea,
+            );
+            expect(
+              offset + geometry.masterWidth,
+              fold.left,
+              reason: '$preset, $safe, $width',
+            );
+            expect(offset + width - geometry.detailWidth, fold.right);
+            expect(geometry.hingeGapWidth, fold.width);
+            expect(
+              geometry.masterWidth - geometry.leadingRailPadding,
+              greaterThanOrEqualTo(preset.minMasterWidth),
+            );
+            expect(
+              geometry.detailWidth - geometry.trailingRailPadding,
+              greaterThanOrEqualTo(preset.minDetailWidth),
+            );
+          }
+        }
+      }
+    });
+
+    test('nudges only a colliding seam for a Flutter fold feature', () {
       const hinge = Rect.fromLTWH(468, 0, 15, 669);
       final metricsWithHinge = FoldableLayoutMetrics.resolve(
         size: const Size(951, 669),
-        nativeWindow: const GfNativeWindowSnapshot(
-          size: Size(951, 669),
-          safeArea: EdgeInsets.zero,
-          divisionRects: <Rect>[hinge],
-        ),
+        displayFeatures: const [
+          DisplayFeature(
+            bounds: hinge,
+            type: DisplayFeatureType.fold,
+            state: DisplayFeatureState.postureHalfOpened,
+          ),
+        ],
       );
 
       // Asymmetric forum preset (35.5% = 337.6) naturally clears the center hinge.
@@ -235,6 +291,132 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('detail')), findsOneWidget);
       expect(find.byKey(const Key('master')), findsNothing);
+    });
+
+    for (final showDetail in [false, true]) {
+      testWidgets('one pane clears the active fold (detail: $showDetail)', (
+        tester,
+      ) async {
+        const size = Size(951, 669);
+        const gap = Rect.fromLTRB(455.5, 0, 495.5, 669);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.reset);
+        // Large text can turn off the split without changing the window.
+        // A shell may already have applied the system safe area.
+        Future<void> render(EdgeInsets safe, bool consumed, bool folded) async {
+          final applied = consumed ? safe : EdgeInsets.zero;
+          final remaining = consumed ? EdgeInsets.zero : safe;
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: gfThemeData(Brightness.light),
+              home: Material(
+                child: Padding(
+                  padding: applied,
+                  child: MediaQuery(
+                    data: MediaQueryData(
+                      size: Size(size.width - applied.horizontal, size.height),
+                      padding: remaining,
+                      viewPadding: remaining,
+                    ),
+                    child: GfAdaptiveSplitView(
+                      metrics: FoldableLayoutMetrics.resolve(
+                        size: const Size(720, 669),
+                        textScale: 2,
+                        nativeWindow: GfNativeWindowSnapshot(
+                          size: size,
+                          safeArea: safe,
+                          divisionRects: folded ? const [gap] : const [],
+                        ),
+                      ),
+                      showDetailOnSinglePane: showDetail,
+                      master: const SafeArea(child: TextField()),
+                      detail: const SafeArea(child: TextField()),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        const right = EdgeInsets.only(right: 84);
+        const left = EdgeInsets.only(left: 84);
+        await render(right, false, false);
+        final field = find.byType(EditableText);
+        await tester.enterText(field, 'reader');
+        final editor = tester.state<EditableTextState>(field);
+        const selection = TextSelection.collapsed(offset: 3);
+        editor.widget.controller.selection = selection;
+        for (final safe in [right, left]) {
+          for (final consumed in [false, true]) {
+            await render(safe, consumed, true);
+            final box = tester.getRect(find.byType(TextField));
+            expect(box.left, safe == right ? 0 : gap.right);
+            expect(box.right, safe == right ? gap.left : size.width);
+            expect(tester.state<EditableTextState>(field), same(editor));
+            expect(editor.widget.focusNode.hasPrimaryFocus, isTrue);
+            expect(editor.widget.controller.selection, selection);
+            expect(tester.testTextInput.isVisible, isTrue);
+          }
+        }
+        await render(right, false, false);
+        expect(tester.getRect(find.byType(TextField)).width, 867);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('adding the hinge gap keeps a live detail input mounted', (
+      tester,
+    ) async {
+      const size = Size(951, 669);
+      const fold = Rect.fromLTRB(455.5, 0, 495.5, 669);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+
+      Future<void> render({required bool folded}) => tester.pumpWidget(
+        MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          home: Material(
+            child: GfAdaptiveSplitView(
+              metrics: FoldableLayoutMetrics.resolve(
+                size: size,
+                nativeWindow: GfNativeWindowSnapshot(
+                  size: size,
+                  safeArea: EdgeInsets.zero,
+                  divisionRects: folded ? const [fold] : const [],
+                ),
+              ),
+              master: const SizedBox.expand(),
+              detail: const TextField(),
+            ),
+          ),
+        ),
+      );
+
+      await render(folded: false);
+      final field = find.byType(EditableText);
+      await tester.enterText(field, 'reader');
+      final editor = tester.state<EditableTextState>(field);
+      const selection = TextSelection.collapsed(offset: 3);
+      editor.widget.controller.selection = selection;
+      for (final folded in [true, false]) {
+        await render(folded: folded);
+        final master = tester.getRect(
+          find.byKey(GfAdaptiveSplitView.masterPaneKey),
+        );
+        final detail = tester.getRect(
+          find.byKey(GfAdaptiveSplitView.detailPaneKey),
+        );
+        // A single frame of animated overlap is visible during a live fold.
+        expect(master.right, folded ? fold.left : closeTo(951 * .355, .01));
+        expect(detail.left, folded ? fold.right : master.right);
+        expect(tester.state<EditableTextState>(field), same(editor));
+        expect(editor.widget.focusNode.hasPrimaryFocus, isTrue);
+        expect(editor.widget.controller.selection, selection);
+        expect(tester.testTextInput.isVisible, isTrue);
+      }
     });
 
     testWidgets(
@@ -470,7 +652,7 @@ void main() {
       );
     });
 
-    testWidgets('nudges rendered divider clear of vertical hingeRect', (
+    testWidgets('nudges the rendered divider clear of a Flutter fold feature', (
       tester,
     ) async {
       tester.view.devicePixelRatio = 1;
@@ -480,11 +662,13 @@ void main() {
       const hinge = Rect.fromLTWH(468, 0, 15, 669);
       final metrics = FoldableLayoutMetrics.resolve(
         size: const Size(951, 669),
-        nativeWindow: const GfNativeWindowSnapshot(
-          size: Size(951, 669),
-          safeArea: EdgeInsets.zero,
-          divisionRects: <Rect>[hinge],
-        ),
+        displayFeatures: const [
+          DisplayFeature(
+            bounds: hinge,
+            type: DisplayFeatureType.fold,
+            state: DisplayFeatureState.postureHalfOpened,
+          ),
+        ],
       );
 
       await tester.pumpWidget(

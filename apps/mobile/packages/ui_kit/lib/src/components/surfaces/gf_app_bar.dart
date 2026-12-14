@@ -101,6 +101,28 @@ class GfAppBar extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize =>
       Size.fromHeight(56 + (bottom?.preferredSize.height ?? 0));
 
+  /// A window-wide title is centered over the leading pane during a fold.
+  /// A toolbar already inside a pane keeps its own center.
+  static double? foldedTitleWidth(
+    BuildContext context, {
+    required double leadingInset,
+  }) {
+    final window = FoldableLayoutScope.maybeOf(context);
+    if (window == null ||
+        !window.hasVerticalHinge ||
+        GfAdaptiveSplitPaneScope.maybeOf(context)?.isSplit == true) {
+      return null;
+    }
+    final media = MediaQuery.of(context);
+    final division = window.verticalDivisionForWidth(
+      media.size.width - media.padding.horizontal,
+      minLeading: 2 * leadingInset + kMinInteractiveDimension,
+      minTrailing: kMinInteractiveDimension,
+    );
+    if (division == null) return null;
+    return division.left - 2 * leadingInset;
+  }
+
   /// Horizontal room still required at the trailing end of a title row.
   /// Native frames are window-relative. A status strip already covered by the
   /// top safe area or a development notice does not intersect the toolbar.
@@ -211,11 +233,28 @@ class GfAppBar extends StatelessWidget implements PreferredSizeWidget {
             tier: tier,
           );
 
+    final foldedWidth = foldedTitleWidth(
+      context,
+      leadingInset:
+          (resolvedLeading == null ? 0 : leadingWidth ?? kToolbarHeight) +
+          (AppBarTheme.of(context).titleSpacing ??
+              NavigationToolbar.kMiddleSpacing),
+    );
     return AppBar(
-      title: title,
+      title: SizedBox(
+        width: foldedWidth,
+        child: Align(
+          alignment: centerTitle
+              ? Alignment.center
+              : AlignmentDirectional.centerStart,
+          widthFactor: 1,
+          heightFactor: 1,
+          child: title,
+        ),
+      ),
       leading: resolvedLeading,
       automaticallyImplyLeading: false,
-      centerTitle: centerTitle,
+      centerTitle: centerTitle && foldedWidth == null,
       actions: resolvedActions,
       backgroundColor: effectiveSolid
           ? (backgroundColor ?? colors.canvas)

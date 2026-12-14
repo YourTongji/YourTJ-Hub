@@ -1052,7 +1052,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
         );
 
-        return Scaffold(
+        final page = Scaffold(
           backgroundColor: colors.canvasGrouped,
           appBar: GfAppBar(
             style: GfAppBarStyle.floatingGlass,
@@ -1097,6 +1097,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               ),
             ),
           ),
+        );
+        return GfFoldSafeArea(
+          metrics: metrics,
+          enabled: !hasDirectory,
+          child: page,
         );
       },
     );

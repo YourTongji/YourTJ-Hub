@@ -1431,7 +1431,7 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
           ],
         );
 
-        return RootSurface(
+        final surface = RootSurface(
           swipeTabIndex: hasDirectory ? null : tabKeys.indexOf(_tab),
           swipeTabCount: hasDirectory ? 0 : tabKeys.length,
           onSwipeTabChanged: (index) => _select(tabKeys[index], fromSwipe: true),
@@ -1475,6 +1475,11 @@ class _CampusWorkspaceState extends ConsumerState<_CampusWorkspace>
                   detail: buildScrollWithEdgeBlur(top, bottom),
                 )
               : buildScrollWithEdgeBlur(top, bottom),
+        );
+        return GfFoldSafeArea(
+          metrics: metrics,
+          enabled: !hasDirectory,
+          child: surface,
         );
       },
     );
