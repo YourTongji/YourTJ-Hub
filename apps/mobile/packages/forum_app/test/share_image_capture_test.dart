@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
@@ -373,6 +374,157 @@ Bold **course notes** with an inline `code` sample.
       }
     },
   );
+
+  testWidgets('short landscape keeps the share card and palette usable', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(874, 356);
+    tester.view.viewPadding = const FakeViewPadding(
+      left: 62,
+      right: 62,
+      bottom: 20,
+    );
+    tester.view.padding = tester.view.viewPadding;
+    addTearDown(tester.view.reset);
+    final card = GlobalKey();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gfThemeData(Brightness.light),
+        locale: const Locale('zh'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => showShareImagePreview(
+                context,
+                fileName: 'test.png',
+                cardBuilder: (theme) => ShareImageCard(
+                  key: card,
+                  theme: theme,
+                  child: const SizedBox(height: 650, child: Text('第一段')),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final preview = find
+        .ancestor(
+          of: find.byKey(card),
+          matching: find.byType(SingleChildScrollView),
+        )
+        .first;
+    expect(tester.getSize(preview).height, greaterThanOrEqualTo(160));
+    // The preview still needs the reading width of a compact phone.
+    expect(tester.getRect(find.byKey(card)).width, greaterThanOrEqualTo(310));
+    expect(tester.getSize(find.byKey(card)).width, 375);
+    final sand = find.byKey(const ValueKey('share-theme-sand'));
+    expect(sand.hitTestable(), findsOneWidget);
+    await tester.tap(sand);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ShareImageCard>(find.byKey(card)).theme.id, 'sand');
+    final start = tester.getTopLeft(find.byKey(card)).dy;
+    await tester.drag(preview, const Offset(0, -130));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.byKey(card)).dy, lessThan(start - 40));
+    expect(find.text('保存图片').hitTestable(), findsOneWidget);
+    expect(tester.getSize(find.text('保存图片')).height, lessThan(30));
+    expect(find.text('分享').hitTestable(), findsOneWidget);
+    final boundary = find
+        .ancestor(of: find.byKey(card), matching: find.byType(RepaintBoundary))
+        .first;
+    final key = tester.widget<RepaintBoundary>(boundary).key! as GlobalKey;
+    final bytes = await tester.runAsync(() => captureShareImageForTesting(key));
+    expect(img.decodePng(bytes!)!.width, 1125);
+    tester.view.viewPadding = const FakeViewPadding(top: 62, bottom: 34);
+    tester.view.padding = tester.view.viewPadding;
+    tester.view.physicalSize = const Size(402, 874);
+    await tester.pumpAndSettle();
+    expect(tester.widget<ShareImageCard>(find.byKey(card)).theme.id, 'sand');
+    expect(tester.getSize(preview).height, greaterThan(300));
+    expect(tester.getSize(find.byKey(card)).width, 375);
+  });
+
+  for (final scale in [2.0, 3.1]) {
+    testWidgets(
+      'larger type leaves the preview and localized share actions reachable at $scale×',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(874, 356);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: gfThemeData(Brightness.light),
+            locale: const Locale('de'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => TextButton(
+                  onPressed: () => showShareImagePreview(
+                    context,
+                    fileName: 'test.png',
+                    cardBuilder: (theme) => ShareImageCard(
+                      theme: theme,
+                      child: const SizedBox(height: 800),
+                    ),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open'));
+        await tester.pumpAndSettle();
+        final sand = find.byKey(const ValueKey('share-theme-sand'));
+        final label = find.descendant(
+          of: sand,
+          matching: find.byType(RichText),
+        );
+        final paragraph = tester.renderObject<RenderParagraph>(label);
+        expect(paragraph.didExceedMaxLines, isFalse);
+        final preview = find
+            .ancestor(
+              of: find.byType(ShareImageCard),
+              matching: find.byType(SingleChildScrollView),
+            )
+            .first;
+        for (final size in const [
+          Size(874, 356),
+          Size(402, 874),
+          Size(375, 480),
+          Size(320, 514),
+        ]) {
+          tester.view.physicalSize = size;
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(tester.getSize(preview).height, greaterThanOrEqualTo(120));
+          for (final action in ['Bild speichern', 'Teilen']) {
+            await Scrollable.ensureVisible(
+              tester.element(find.text(action)),
+              alignment: .5,
+            );
+            await tester.pumpAndSettle();
+            expect(find.text(action).hitTestable(), findsOneWidget);
+          }
+          expect(find.byType(IconButton).hitTestable(), findsOneWidget);
+        }
+      },
+    );
+  }
 
   testWidgets('theme swatches show each palette accent and switch the card', (
     tester,

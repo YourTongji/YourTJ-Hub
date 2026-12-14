@@ -422,6 +422,9 @@ nudged clear of active vertical hinges):
   system sharing. The host supplies four-language labels for original-size/fit controls,
   the thumbnail rail and each image position across Markdown, Wiki, course review, chat and
   sticker entry points; thumbnail buttons retain their selected state in Semantics.
+  On a partly folded Duo, the canvas and paging gestures still span the safe window. The
+  thumbnail strip and the save menu each stay on one side of the fold. The menu offers
+  an explicit Cancel action.
   Multi-image viewers show a horizontally scrolling thumbnail rail with a centered
   focus; selecting a thumbnail changes the image and resets zoom and actual-size mode. Distant
   selections jump directly; adjacent selections use the shared media cadence. Tapping
@@ -596,7 +599,9 @@ nudged clear of active vertical hinges):
   restores every loaded floor. Sort controls wrap cleanly on narrow screens and enlarged text.
 
 - `Current`: tapping a topic-author or non-anonymous reply avatar opens a top-docked profile
-  preview; tapping the name still opens the public profile directly. The preview matches Web's
+  preview. Tapping the name opens the public profile directly. On a partly folded Duo, the
+  preview stays inside one pane and tapping the backdrop on either side dismisses it.
+  The preview matches Web's
   identity, status, bio, signature, up to five badges, four statistics, up to eight public links,
   join date and follow/profile/message actions. The message action opens that user's conversation;
   block/unblock stays synchronized with the shared block list. The compact card stays near the
@@ -723,6 +728,9 @@ nudged clear of active vertical hinges):
   [Apple device-bound Keychain behavior](https://developer.apple.com/documentation/security/ksecattraccessibleafterfirstunlockthisdeviceonly).
   OS termination before a successful save can lose the latest edits; the outbox's separate session-only
   retention and ambiguous-retry limitation remain.
+- `Current`: picking a photo opens a local preview in one usable pane. The photo scales to fit
+  above the send and cancel buttons. At accessibility text sizes the photo and stacked actions
+  scroll together. Only Send starts the upload. A failed upload keeps the preview for retry.
 - `Current`: chat text, including sending, acknowledged and failed outbox bubbles, supports native
   selection/copy and underlined HTTP(S) links using the shared
   internal-routing/external-confirmation policy. Holding a message bubble opens the action menu
@@ -1403,6 +1411,9 @@ retain separate identities and detail links. Identity text wraps with enlarged t
 - `Current`: course reviews and forum posts/replies can open a shared image preview with themes,
   fixed-width Markdown cards, save and system-share actions. Cards render at 375 logical pixels,
   3× capture scale, and a fixed text scale; compact Markdown styles keep long posts within bounds.
+  A short, wide panel places the scrolling preview beside the palette and actions. Narrow panels
+  stack them. The controls can scroll independently at larger text sizes. Rotating the device
+  preserves the selected palette and the exported image width.
   The five palettes include paper, dark and three pastel themes; pastels are mobile-only and derive
   their surfaces from GF color tokens. Long captures are tiled at 4096 physical pixels and
   capped at 48 MiB of RGBA output (about 12.6 megapixels at the fixed width); CPU stitching and PNG

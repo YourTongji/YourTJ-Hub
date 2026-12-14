@@ -90,17 +90,19 @@ Future<void> showUserProfilePreview(
           ),
         ),
         SafeArea(
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
-              child: UserProfilePreview(
-                rootContext: context,
-                userId: userId,
-                username: username,
-                nickname: nickname,
-                avatarUrl: resolveApiAssetUrl(avatarUrl),
-                wornBadge: wornBadge,
+          child: GfOverlayPane(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 14, 12, 12),
+                child: UserProfilePreview(
+                  rootContext: context,
+                  userId: userId,
+                  username: username,
+                  nickname: nickname,
+                  avatarUrl: resolveApiAssetUrl(avatarUrl),
+                  wornBadge: wornBadge,
+                ),
               ),
             ),
           ),

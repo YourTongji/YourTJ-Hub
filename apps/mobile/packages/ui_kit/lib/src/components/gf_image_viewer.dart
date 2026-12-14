@@ -11,6 +11,8 @@ import 'gf_glass_icon_button.dart';
 import 'gf_motion.dart';
 import 'gf_media_image.dart';
 import 'gf_symbol.dart';
+import 'surfaces/gf_action_sheet.dart';
+import 'surfaces/gf_overlay_pane.dart';
 
 /// Shows the shared image action surface used by inline images and the
 /// full-screen viewer. The host decides what saving means on each platform.
@@ -18,65 +20,16 @@ Future<bool> showGfImageSaveSheet(
   BuildContext context, {
   required String saveImageLabel,
 }) async {
-  final GfColors colors = GfTheme.colorsOf(context);
-  final GfTypography typography = GfTheme.typographyOf(context);
-  return await showModalBottomSheet<bool>(
-        context: context,
-        // Keep the action sheet above the persistent mobile shell and viewer route.
-        useRootNavigator: true,
-        sheetAnimationStyle: GfMotion.sheetStyle(context),
-        showDragHandle: true,
-        backgroundColor: colors.surfaceRaised,
-        shape: RoundedRectangleBorder(
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(GfRadius.xl),
+  return await showGfGlassActionSheet<bool>(
+        context,
+        cancelLabel: MaterialLocalizations.of(context).cancelButtonLabel,
+        actions: [
+          GfActionSheetAction(
+            value: true,
+            label: saveImageLabel,
+            symbol: 'download',
           ),
-          side: colors.isDark
-              ? BorderSide(color: colors.separator, width: gfHairline(context))
-              : BorderSide.none,
-        ),
-        builder: (BuildContext sheetContext) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              GfSpace.gutter,
-              0,
-              GfSpace.gutter,
-              GfSpace.md,
-            ),
-            child: Material(
-              color: colors.surfaceTonal,
-              borderRadius: BorderRadius.circular(GfRadius.lg),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => Navigator.of(sheetContext).pop(true),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: GfSpace.lg,
-                    vertical: GfSpace.md + 2,
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      GfSymbol(
-                        'download',
-                        size: GfIconSize.md,
-                        color: colors.primary,
-                      ),
-                      const SizedBox(width: GfSpace.md),
-                      Expanded(
-                        child: GfText(
-                          saveImageLabel,
-                          style: typography.bodyStrong.copyWith(
-                            color: colors.textPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+        ],
       ) ??
       false;
 }
@@ -289,17 +242,7 @@ class _GfImageViewerState extends State<GfImageViewer>
           duration: reduceMotion ? Duration.zero : GfMotion.content,
           child: SizedBox(
             height: 76,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: <Color>[
-                    Colors.transparent,
-                    Colors.black.withValues(alpha: 0.48),
-                  ],
-                ),
-              ),
+            child: _ThumbnailBackdrop(
               child: LayoutBuilder(
                 builder: (BuildContext context, BoxConstraints constraints) {
                   final double sidePadding = math.max(
@@ -984,4 +927,27 @@ class _GfImageViewerState extends State<GfImageViewer>
       ),
     );
   }
+}
+
+// Keep the gradient continuous across the image. Only the interactive strip
+// shrinks to a pane when there's a fold through the middle of the canvas.
+class _ThumbnailBackdrop extends StatelessWidget {
+  const _ThumbnailBackdrop({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      gradient: LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: <Color>[
+          Colors.transparent,
+          Colors.black.withValues(alpha: 0.48),
+        ],
+      ),
+    ),
+    child: GfOverlayPane(child: child),
+  );
 }
