@@ -50,6 +50,59 @@ class GfImageViewerLabels {
       'Image $index of $count';
 }
 
+/// Exposes full-screen viewer visibility to window chrome outside the Navigator.
+/// Flutter samples overlay styles at the top center, even on displays where the
+/// status indicators sit along one edge of the active route.
+class GfImageViewerVisibility extends StatefulWidget {
+  const GfImageViewerVisibility({super.key, required this.child});
+
+  final Widget child;
+
+  static bool of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<_ViewerVisibility>()
+          ?.visible ??
+      false;
+
+  @override
+  State<GfImageViewerVisibility> createState() =>
+      _GfImageViewerVisibilityState();
+}
+
+class _ViewerVisibility extends InheritedWidget {
+  const _ViewerVisibility({required this.visible, required super.child});
+
+  final bool visible;
+
+  @override
+  bool updateShouldNotify(_ViewerVisibility oldWidget) =>
+      oldWidget.visible != visible;
+}
+
+class _GfImageViewerVisibilityState extends State<GfImageViewerVisibility> {
+  final _viewers = <Object>{};
+  bool _visible = false;
+
+  void _changed(Object viewer, bool visible) {
+    if (visible) {
+      _viewers.add(viewer);
+    } else {
+      _viewers.remove(viewer);
+    }
+    // An outgoing route can unmount during the same build as the incoming one.
+    // Publish only the settled result, after descendants finish building.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _visible != _viewers.isNotEmpty) {
+        setState(() => _visible = _viewers.isNotEmpty);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      _ViewerVisibility(visible: _visible, child: widget.child);
+}
+
 /// Full-screen mobile image viewer with swipe, pinch, double-tap zoom,
 /// vertical drag-to-dismiss, and tap-to-toggle chrome.
 class GfImageViewer extends StatefulWidget {
@@ -151,9 +204,19 @@ class _GfImageViewerState extends State<GfImageViewer>
     });
   }
 
+  _GfImageViewerVisibilityState? _visibility;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final host = TickerMode.valuesOf(context).enabled
+        ? context.findAncestorStateOfType<_GfImageViewerVisibilityState>()
+        : null;
+    if (host != _visibility) {
+      _visibility?._changed(this, false);
+      _visibility = host;
+      host?._changed(this, true);
+    }
     final duration = GfMotion.duration(context, GfMotion.content);
     _initialSlideResetDuration ??= duration;
     // extended_image 9.1.0 recreates a SingleTicker controller when the widget
@@ -171,6 +234,7 @@ class _GfImageViewerState extends State<GfImageViewer>
 
   @override
   void dispose() {
+    _visibility?._changed(this, false);
     _doubleTapController.dispose();
     _pageController.dispose();
     _thumbnailController.dispose();
@@ -865,9 +929,9 @@ class _GfImageViewerState extends State<GfImageViewer>
                 ),
               ),
               Positioned(
-                left: 12,
-                top: 12,
-                right: 12,
+                left: 0,
+                top: 0,
+                right: 0,
                 child: IgnorePointer(
                   ignoring: !_chromeVisible,
                   child: ExcludeSemantics(
@@ -876,17 +940,25 @@ class _GfImageViewerState extends State<GfImageViewer>
                       key: const Key('gf-image-viewer-header-opacity'),
                       opacity: _chromeVisible ? 1 : 0,
                       duration: reduceMotion ? Duration.zero : GfMotion.content,
-                      child: Row(
+                      child: _ViewerHeader(
                         children: <Widget>[
-                          GfText(
-                            '${_currentIndex + 1} / ${widget.images.length}',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.82),
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                          Expanded(
+                            child: IgnorePointer(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: GfText(
+                                  '${_currentIndex + 1} / ${widget.images.length}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
-                          const Spacer(),
+                          const SizedBox(width: 8),
                           if (widget.enableActualSize)
                             GfGlassIconButton(
                               symbol: _actualSize ? 'minimize' : 'maximize',
@@ -927,6 +999,42 @@ class _GfImageViewerState extends State<GfImageViewer>
       ),
     );
   }
+}
+
+/// Protect the counter and controls over bright photos. The space between
+/// buttons still belongs to the image for taps, zoom and swipes.
+class _ViewerHeader extends StatelessWidget {
+  const _ViewerHeader({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      const Positioned.fill(
+        child: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                stops: [0, .5, 1],
+                colors: [
+                  Color(0xB3000000),
+                  Color(0x99000000),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 48),
+        child: Row(children: children),
+      ),
+    ],
+  );
 }
 
 // Keep the gradient continuous across the image. Only the interactive strip

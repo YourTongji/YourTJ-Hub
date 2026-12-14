@@ -253,8 +253,7 @@ class _PreviewStatusHostState extends State<PreviewStatusHost>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Material(
-          color: Theme.of(context).colorScheme.surfaceContainer,
+        _PreviewNoticeSurface(
           child: SafeArea(
             bottom: false,
             child: LayoutBuilder(
@@ -328,6 +327,28 @@ class _PreviewStatusHostState extends State<PreviewStatusHost>
           ),
         ),
       ],
+    );
+  }
+}
+
+/// On Duo the time and network indicators can straddle the boundary between
+/// the notice and a full-screen viewer. Keep the entire backdrop dark while
+/// viewing an image, without changing the theme or layout of the Navigator.
+class _PreviewNoticeSurface extends StatelessWidget {
+  const _PreviewNoticeSurface({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    var theme = Theme.of(context);
+    if (theme.brightness == Brightness.light &&
+        GfImageViewerVisibility.of(context)) {
+      theme = gfThemeData(Brightness.dark);
+    }
+    return Theme(
+      data: theme,
+      child: Material(color: theme.colorScheme.surfaceContainer, child: child),
     );
   }
 }

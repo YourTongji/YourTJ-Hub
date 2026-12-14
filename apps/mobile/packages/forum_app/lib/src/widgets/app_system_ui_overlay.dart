@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 /// Theme fallback for routes without an AppBar or their own status-bar region.
 ///
@@ -12,7 +14,16 @@ class AppSystemUiOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final brightness = Theme.of(context).brightness;
+    if (defaultTargetPlatform != TargetPlatform.iOS) {
+      return _buildOverlay(context);
+    }
+    return GfImageViewerVisibility(child: Builder(builder: _buildOverlay));
+  }
+
+  Widget _buildOverlay(BuildContext context) {
+    final brightness = GfImageViewerVisibility.of(context)
+        ? Brightness.dark
+        : Theme.of(context).brightness;
     final iconBrightness = brightness == Brightness.dark
         ? Brightness.light
         : Brightness.dark;

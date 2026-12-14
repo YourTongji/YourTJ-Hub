@@ -485,7 +485,11 @@ The following presets apply when the display is flat.
   sticker entry points; thumbnail buttons retain their selected state in Semantics.
   On a partly folded Duo, the canvas and paging gestures still span the safe window. The
   thumbnail strip and the save menu each stay on one side of the fold. The menu offers
-  an explicit Cancel action.
+  an explicit Cancel action. On iOS the black viewer uses light status icons. The
+  preview build notice darkens with it so the time and network indicators stay legible
+  across both surfaces. Covering or closing the viewer restores the foreground
+  page’s appearance. The image count and toolbar sit over a fading shade that hides
+  with the controls. Large counts fit the space left by the actions.
   Multi-image viewers show a horizontally scrolling thumbnail rail with a centered
   focus; selecting a thumbnail changes the image and resets zoom and actual-size mode. Distant
   selections jump directly; adjacent selections use the shared media cadence. Tapping
