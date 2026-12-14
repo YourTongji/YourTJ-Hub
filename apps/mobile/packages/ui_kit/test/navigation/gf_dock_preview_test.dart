@@ -135,6 +135,67 @@ Finder get _magnifier => find.byKey(const ValueKey('gf-dock-magnifier'));
 Finder get _panel => find.byKey(const ValueKey('gf-dock-menu-panel'));
 
 void main() {
+  testWidgets(
+    'a slide keeps the current destination and announces only the preview',
+    (tester) async {
+      const style = _Style.duoCover;
+      final selected = <int>[];
+      await _mount(tester, style, selected);
+      final gesture = await _hold(tester, style.tab(2));
+      final home = find.descendant(
+        of: _magnifier,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is GfSymbol && widget.name == 'house-filled',
+        ),
+      );
+      expect(home, findsOneWidget);
+      final livePreview = find.ancestor(
+        of: _magnifier,
+        matching: find.byWidgetPredicate(
+          (widget) =>
+              widget is Semantics && widget.properties.liveRegion == true,
+        ),
+      );
+      expect(
+        tester.getSemantics(livePreview),
+        isSemantics(label: '通知, 未读: 120', isLiveRegion: true),
+      );
+      await gesture.moveTo(tester.getCenter(style.tab(3)));
+      await tester.pumpAndSettle();
+      expect(home, findsOneWidget);
+      expect(
+        tester.getSemantics(livePreview),
+        isSemantics(label: '私信', isLiveRegion: true),
+      );
+      expect(selected, isEmpty);
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(selected, isEmpty);
+    },
+  );
+
+  testWidgets('the bar magnifier excludes the home indicator inset', (
+    tester,
+  ) async {
+    const style = _Style.bar;
+    tester.view
+      ..padding = const FakeViewPadding(bottom: 34)
+      ..viewPadding = const FakeViewPadding(bottom: 34);
+    final selected = <int>[];
+    await _mount(tester, style, selected);
+    final source = tester.getRect(style.tab(2));
+    final gesture = await _hold(tester, style.tab(2));
+    final frame = tester.getRect(_magnifier);
+    expect(frame.bottom, lessThanOrEqualTo(source.bottom));
+    expect(tester.getCenter(_viewer).dy, lessThanOrEqualTo(source.center.dy));
+    expect(frame.contains(source.center), isTrue);
+    await gesture.moveTo(tester.getCenter(style.tab(3)));
+    await tester.pumpAndSettle();
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(selected, [3]);
+  });
+
   for (final style in _Style.values) {
     testWidgets('$style magnifies unread glyph and follows a held slide', (
       tester,

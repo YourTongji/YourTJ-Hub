@@ -343,6 +343,9 @@ nudged clear of active vertical hinges):
   Holding any destination for 320 ms expands the dock or rail in place. All visible destinations
   show their names. Narrow previews use short localized names when the full names do not fit.
   Tooltips, shortcut panels and screen readers retain the full names.
+  The selected destination stays filled while the lens moves. The preview exposes the full
+  destination name and unread status as a live region. On a bottom bar the lens anchors to the
+  row of controls above the home indicator.
   One enlarged lens follows the finger, keeping unread marks with their glyphs
   and the page readable behind the navigation. Slide along the dock or rail and lift over another
   destination to switch. Lifting on the original destination closes the lens. For Campus and

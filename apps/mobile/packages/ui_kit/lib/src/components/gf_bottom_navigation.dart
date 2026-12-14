@@ -75,6 +75,8 @@ GfDockMenuHandle showGfTabMenu(
         compactLabel: items[i].compactLabel,
         symbol: items[i].selectedSymbol,
         restingSymbol: items[i].symbol,
+        selected: i == currentIndex,
+        semanticsLabel: items[i].semanticsLabel,
         badge: items[i].badge,
         badgeCount: items[i].badgeCount,
         onSelected: i == currentIndex ? null : () => onSelected(i),
@@ -1321,8 +1323,12 @@ class _BarState extends State<_Bar> {
 
   void _openMenu(int index, {bool fromSemantics = false}) {
     if (_menu != null) return;
-    final RenderObject? bar = context.findRenderObject();
-    if (bar is! RenderBox) return;
+    Rect slotBounds(int index) {
+      final slot =
+          _slots[index].currentContext!.findRenderObject()! as RenderBox;
+      return slot.localToGlobal(Offset.zero) & slot.size;
+    }
+
     // The glyph rises back from the press; its platter stays lit.
     setState(() {
       _pressed = -1;
@@ -1335,12 +1341,11 @@ class _BarState extends State<_Bar> {
       index: index,
       currentIndex: widget.currentIndex,
       onSelected: widget.onSelected,
-      boundsOf: (i) {
-        final slot = _slots[i].currentContext!.findRenderObject()! as RenderBox;
-        return slot.localToGlobal(Offset.zero) & slot.size;
-      },
+      boundsOf: slotBounds,
+      // The bar background extends into the system insets. The controls
+      // and their magnifier occupy just the actual row, including in RTL.
       dock: RRect.fromRectAndRadius(
-        bar.localToGlobal(Offset.zero) & bar.size,
+        slotBounds(0).expandToInclude(slotBounds(widget.items.length - 1)),
         Radius.zero,
       ),
     );

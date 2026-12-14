@@ -55,6 +55,8 @@ class GfDockMenuTarget {
     required this.label,
     required this.symbol,
     this.restingSymbol,
+    this.selected = false,
+    this.semanticsLabel,
     this.compactLabel,
     required this.badge,
     required this.badgeCount,
@@ -65,6 +67,8 @@ class GfDockMenuTarget {
   final String label;
   final String symbol;
   final String? restingSymbol;
+  final bool selected;
+  final String? semanticsLabel;
   final String? compactLabel;
   final bool badge;
   final int? badgeCount;

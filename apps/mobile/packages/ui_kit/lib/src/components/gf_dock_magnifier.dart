@@ -158,7 +158,11 @@ class _DockMagnifier extends StatelessWidget {
     final names = {
       for (final target in layout.targets) target: _name(context, target),
     };
-    return ExcludeSemantics(
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      excludeSemantics: true,
+      label: focused.semanticsLabel ?? focused.label,
       child: AbsorbPointer(
         child: AnimatedBuilder(
           animation: animation,
@@ -284,7 +288,9 @@ class _MagnifiedDestination extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GfTheme.colorsOf(context);
-    final color = focused ? colors.primary : colors.baseContent;
+    // Keep the committed selection visible while the lens tracks the finger.
+    final active = focused || target.selected;
+    final color = active ? colors.primary : colors.baseContent;
     return TweenAnimationBuilder<double>(
       duration: duration,
       curve: GfMotion.enterCurve,
@@ -303,7 +309,7 @@ class _MagnifiedDestination extends StatelessWidget {
               size: size,
               maxTrailingExtent: 30,
               glyph: GfSymbol(
-                focused ? target.symbol : target.restingSymbol ?? target.symbol,
+                active ? target.symbol : target.restingSymbol ?? target.symbol,
                 size: size,
                 color: color,
               ),
