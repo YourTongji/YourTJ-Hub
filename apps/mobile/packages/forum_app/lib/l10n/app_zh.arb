@@ -902,6 +902,7 @@
   "topicModerateConfirm": "确定更改这条内容的可见状态？",
   "topicShare": "分享",
   "topicEditReply": "编辑回复",
+  "topicOriginalReply": "原回复",
   "topicRemoved": "这条内容已被删除或移除",
   "topicBookmark": "收藏",
   "topicBookmarked": "取消收藏",

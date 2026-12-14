@@ -7,6 +7,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../app_locale.dart';
 import '../../asset_url.dart';
+import '../../navigation/reading_window.dart';
 import '../../profile_links.dart';
 import '../../server_messages.dart';
 import '../../widgets/confirm_discard_edit.dart';
@@ -357,15 +358,18 @@ class _ProfileEditPageState extends State<ProfileEditPage> {
 
   Future<void> _editLinks() async {
     if (_busy) return;
-    Widget builder(BuildContext _) => _ProfileLinksPage(
-      values: {
-        for (final key in [
-          'websiteName',
-          'website',
-          ...profileSocialProviders.keys,
-        ])
-          key: _fields[key]!.text,
-      },
+    Widget builder(BuildContext _) => ReadingPageWindow(
+      maxContentWidth: double.infinity,
+      child: _ProfileLinksPage(
+        values: {
+          for (final key in [
+            'websiteName',
+            'website',
+            ...profileSocialProviders.keys,
+          ])
+            key: _fields[key]!.text,
+        },
+      ),
     );
     final values =
         await (widget.onPushLinks?.call(builder) ??

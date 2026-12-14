@@ -447,6 +447,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage>
       MaterialPageRoute<void>(
         builder: (_) => ReadingPageWindow(
           maxContentWidth: 1120,
+          hasSplitView: true,
           child: MessagesPage(
             targetUserId: conv.peerId,
             targetUsername: conv.peerUsername,

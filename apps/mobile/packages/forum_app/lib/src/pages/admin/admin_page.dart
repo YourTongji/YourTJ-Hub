@@ -16,6 +16,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../navigation/reading_window.dart';
 import '../../providers.dart';
 import '../../app_locale.dart';
 import 'admin_navigation.dart';
@@ -502,6 +503,15 @@ class _AdminPageState extends ConsumerState<AdminPage> {
       _clearBrowser();
       _fail();
     });
+    // Embedded web content cannot read iOS reserved regions. Keep the
+    // browser mounted at its full safe width, or one pane in book posture.
+    return ReadingPageWindow(
+      maxContentWidth: double.infinity,
+      child: _console(context, l10n),
+    );
+  }
+
+  Widget _console(BuildContext context, AppLocalizations l10n) {
     return PopScope(
       canPop: _allowPop,
       onPopInvokedWithResult: (didPop, _) {
@@ -540,7 +550,7 @@ class _AdminPageState extends ConsumerState<AdminPage> {
               Expanded(
                 child: _failed
                     ? Center(
-                        child: Padding(
+                        child: SingleChildScrollView(
                           padding: const EdgeInsets.all(24),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,

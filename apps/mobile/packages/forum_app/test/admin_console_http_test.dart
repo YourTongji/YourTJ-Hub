@@ -15,7 +15,7 @@ import 'fixtures/admin_webview_fakes.dart';
 
 void main() {
   testWidgets(
-    'console HTTP status without a request still offers retry',
+    'console HTTP status without a request offers retry after folding with the keyboard open',
     (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
@@ -40,6 +40,16 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
+      const size = Size(951, 669);
+      const fold = Rect.fromLTRB(455.5, 0, 495.5, 669);
+      final divided = ValueNotifier(false);
+      addTearDown(divided.dispose);
+      addTearDown(tester.view.reset);
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = size
+        ..viewPadding = const FakeViewPadding(right: 84)
+        ..padding = const FakeViewPadding(right: 84);
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
@@ -48,6 +58,21 @@ void main() {
             locale: const Locale('en'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) => ValueListenableBuilder<bool>(
+              valueListenable: divided,
+              child: child,
+              builder: (context, folded, navigator) => FoldableLayoutScope(
+                metrics: FoldableLayoutMetrics.fromContext(
+                  context,
+                  nativeWindow: GfNativeWindowSnapshot(
+                    size: size,
+                    safeArea: const EdgeInsets.only(right: 84),
+                    divisionRects: folded ? const [fold] : const [],
+                  ),
+                ),
+                child: navigator!,
+              ),
+            ),
             home: const AdminPage(target: MobileWebTarget.admin),
           ),
         ),
@@ -56,6 +81,16 @@ void main() {
       expect(
         platform.controller.lastRequest!.uri.path,
         '/api/auth/mobile-web-session',
+      );
+      final browser = find.byType(WebViewWidget);
+      final element = tester.element(browser);
+      expect(tester.renderObject<RenderBox>(browser).constraints.maxWidth, 867);
+      divided.value = true;
+      await tester.pumpAndSettle();
+      expect(tester.element(browser), same(element));
+      expect(
+        tester.renderObject<RenderBox>(browser).constraints.maxWidth,
+        fold.left,
       );
       // WebKit omits the request: the tracked console main frame attributes
       // the status to the page itself (#970).
@@ -82,6 +117,20 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(WebViewWidget), findsNothing);
+      expect(
+        tester.getRect(find.byType(GfButton)).right,
+        lessThanOrEqualTo(fold.left),
+      );
+      // A stale web keyboard can still be up when an HTTP error arrives.
+      tester.view.viewInsets = const FakeViewPadding(bottom: 460);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text('Retry'));
+      await tester.pumpAndSettle();
+      expect(find.text('Retry').hitTestable(), findsOneWidget);
+      tester.view.resetViewInsets();
+      divided.value = false;
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
       expect(find.byType(WebViewWidget), findsOneWidget);

@@ -317,11 +317,21 @@ class ReadingPageWindow extends StatelessWidget {
     required this.child,
     this.maxContentWidth = 720,
     this.usesActionRail = false,
+    this.hasSplitView = false,
+    this.foldCompanion,
   });
 
   final Widget child;
   final double maxContentWidth;
   final bool usesActionRail;
+
+  /// A split view arranges both columns around the fold itself, even
+  /// when it has no action rail (for example, chat and search).
+  final bool hasSplitView;
+
+  /// Optional reference material for the other side of a book fold.
+  /// The editor never moves to a new parent when the reference appears.
+  final Widget? foldCompanion;
 
   // Pushed pages put actions at the bottom of a dedicated rail. Reuse a
   // matching native pocket only when that entire group fits below the HUD.
@@ -361,20 +371,57 @@ class ReadingPageWindow extends StatelessWidget {
         color: colors.base200,
         child: LayoutBuilder(
           builder: (context, bounds) {
-            final pocket = _actionPocket(context, bounds.biggest);
+            final metrics = FoldableLayoutMetrics.of(context);
+            final needsPane =
+                !hasSplitView &&
+                metrics.verticalDivisionForWidth(
+                      bounds.maxWidth,
+                      minLeading: 0,
+                      minTrailing: 0,
+                    ) !=
+                    null;
+            // Unbounded editors own their system insets. Only constrain
+            // their chrome while a real fold splits the available space.
+            final inset = maxContentWidth.isFinite || needsPane;
+            final pocket = needsPane
+                ? null
+                : _actionPocket(context, bounds.biggest);
             return SafeArea(
-              left: pocket != GfVerticalBarEdge.leading,
-              right: pocket != GfVerticalBarEdge.trailing,
+              left: inset && pocket != GfVerticalBarEdge.leading,
+              right: inset && pocket != GfVerticalBarEdge.trailing,
               top: false,
               bottom: false,
               child: LayoutBuilder(
                 builder: (context, outerConstraints) {
-                  final hasHorizontalGutter =
-                      outerConstraints.maxWidth > maxContentWidth + 1;
-                  return Align(
-                    alignment: Alignment.topCenter,
+                  final width = outerConstraints.maxWidth;
+                  // A centered field would straddle the active book fold.
+                  // Keep a single column on the wider safe side. Change only
+                  // geometry so the route, caret and scroll state survive.
+                  final fold = needsPane
+                      ? metrics.verticalDivisionForWidth(
+                          width,
+                          minLeading: 0,
+                          minTrailing: 0,
+                        )
+                      : null;
+                  var alignment = Alignment.topCenter;
+                  var limit = maxContentWidth;
+                  var companionWidth = 0.0;
+                  if (fold != null) {
+                    final left = fold.left;
+                    final right = width - fold.right;
+                    final useLeft = left >= right;
+                    alignment = useLeft
+                        ? Alignment.topLeft
+                        : Alignment.topRight;
+                    limit = limit.clamp(0.0, useLeft ? left : right);
+                    companionWidth = useLeft ? right : left;
+                  }
+                  final hasHorizontalGutter = width > limit + 1;
+                  final page = Align(
+                    alignment: alignment,
                     child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: maxContentWidth),
+                      constraints: BoxConstraints(maxWidth: limit),
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: colors.base100,
@@ -399,6 +446,21 @@ class ReadingPageWindow extends StatelessWidget {
                         ),
                       ),
                     ),
+                  );
+                  if (foldCompanion == null) return page;
+                  return Stack(
+                    children: [
+                      page,
+                      if (companionWidth >= 280)
+                        Positioned(
+                          left: alignment == Alignment.topRight ? 0 : null,
+                          right: alignment == Alignment.topLeft ? 0 : null,
+                          width: companionWidth,
+                          top: 0,
+                          bottom: MediaQuery.viewInsetsOf(context).bottom,
+                          child: SafeArea(child: foldCompanion!),
+                        ),
+                    ],
                   );
                 },
               ),

@@ -122,6 +122,17 @@ remains runtime device verification. Native mobile Campus Map (`/campus/map`, se
 [reserved-region guidance](https://developer.apple.com/videos/play/tech-talks/111463/)
 and [Flutter's window-based layout guidance](https://docs.flutter.dev/ui/adaptive-responsive/large-screens).
 
+`Current`: on an active vertical iPhone Duo fold, single-column pages use the wider safe pane.
+The presence of action buttons in the side rail does not indicate a split view. The editor,
+its header and its actions stay together when the keyboard opens. This also applies to forwarded
+messages, account and profile forms, image cropping, drafts, and the embedded browser. The browser
+keeps its session, and retry remains reachable if a load fails above a keyboard. On flat screens
+the browser and full-screen editors draw to the edges and handle their own safe insets.
+Split workspaces continue to manage both sides themselves. In the publishing workspace the tools, sticker picker and
+focus mode stay on the editor side. When editing a reply, the other pane shows the original source
+for comparison if it has at least 280 points of space. It scrolls independently and collapses on
+unfold without replacing the draft or requesting link previews.
+
 `Current`: pushed account, campus-settings (`CampusSettingsPage`), passkey-settings and information
 pages keep their complete header and content inside `ReadingPageWindow(maxContentWidth: 720)` (which
 omits vertical borders when no gutter exists and defers to `GfAdaptiveSplitPaneScope` inside split
@@ -1280,7 +1291,9 @@ retain separate identities and detail links. Identity text wraps with enlarged t
   not fetch personal datasets in the unconnected state.
   The five school-content sections are Today, School
   timetable, Academic records, School notices and Calendars. A header gear opens Campus settings
-  for identity management and offline-data clearing; `/campus/explore` redirects to `/campus`. See [campus semantics](campus.md) for binding, privacy and provider limits.
+  for identity management and offline-data clearing. On a Duo in tabletop posture, the linked
+  identity and privacy notice precede the actions on the lower display. All content remains
+  scrollable. `/campus/explore` redirects to `/campus`. See [campus semantics](campus.md) for binding, privacy and provider limits.
 - `Current`: while the app stays in the foreground, Campus remembers its selected section,
   independent academic/notice search text and scroll positions, and selected timetable week when
   switching sections, bottom destinations or returning from a pushed page. Scroll restoration waits

@@ -16,6 +16,98 @@ void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
   testWidgets(
+    'a single column stays on one side of an active division after SafeArea',
+    (tester) async {
+      const size = Size(951, 669);
+      const fold = Rect.fromLTRB(455.5, 0, 495.5, 669);
+      const key = Key('form-page');
+      addTearDown(tester.view.reset);
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = size;
+      for (final (safe, split, division, x, width) in const [
+        (EdgeInsets.only(right: 84), false, fold, 0.0, 455.5),
+        (EdgeInsets.only(left: 84), false, fold, 495.5, 455.5),
+        // An equal split stays at the reading start.
+        (EdgeInsets.zero, false, fold, 0.0, 455.5),
+        // A split workspace needs both panes. Ordinary flat screens
+        // and stale, off-screen divisions keep the centered column.
+        (EdgeInsets.only(left: 84), true, fold, 84.0, 867.0),
+        (EdgeInsets.only(right: 84), false, Rect.zero, 73.5, 720.0),
+        (EdgeInsets.zero, false, Rect.fromLTWH(960, 0, 40, 669), 115.5, 720.0),
+      ]) {
+        final inset = FakeViewPadding(left: safe.left, right: safe.right);
+        tester.view
+          ..viewPadding = inset
+          ..padding = inset;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: gfThemeData(Brightness.light),
+            home: FoldableLayoutScope(
+              metrics: FoldableLayoutMetrics.resolve(
+                size: size,
+                safeArea: safe,
+                nativeWindow: GfNativeWindowSnapshot(
+                  size: size,
+                  safeArea: safe,
+                  divisionRects: [division],
+                ),
+              ),
+              child: ReadingPageWindow(
+                maxContentWidth: split ? 1120 : 720,
+                // The action rail alone cannot tell a form from a workspace.
+                usesActionRail: true,
+                hasSplitView: split,
+                child: const SizedBox.expand(key: key),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(find.byKey(key)),
+          Rect.fromLTWH(x, 0, width, 669),
+        );
+        final media = MediaQuery.of(tester.element(find.byKey(key)));
+        expect(media.size.width, width);
+        expect(media.padding.horizontal, 0);
+      }
+    },
+  );
+
+  testWidgets('edge-to-edge editors only inset their chrome for a fold', (
+    tester,
+  ) async {
+    const size = Size(874, 402);
+    const safe = EdgeInsets.symmetric(horizontal: 62);
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size
+      ..viewPadding = const FakeViewPadding(left: 62, right: 62)
+      ..padding = const FakeViewPadding(left: 62, right: 62);
+    addTearDown(tester.view.reset);
+    const key = Key('editor-frame');
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gfThemeData(Brightness.light),
+        home: const ReadingPageWindow(
+          maxContentWidth: double.infinity,
+          child: Scaffold(
+            key: key,
+            body: SafeArea(child: SizedBox.expand(key: Key('safe-body'))),
+          ),
+        ),
+      ),
+    );
+    expect(tester.getRect(find.byKey(key)), Offset.zero & size);
+    expect(MediaQuery.paddingOf(tester.element(find.byKey(key))), safe);
+    expect(
+      tester.getRect(find.byKey(const Key('safe-body'))),
+      const Rect.fromLTWH(62, 0, 750, 402),
+    );
+  });
+
+  testWidgets(
     'bounded editor keeps its draft and full-screen routes escape the column',
     (tester) async {
       tester.view.devicePixelRatio = 1;

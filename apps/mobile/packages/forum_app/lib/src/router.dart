@@ -682,12 +682,14 @@ GoRoute _readingPageRoute({
   GoRouterRedirect? redirect,
   double maxContentWidth = 720,
   bool usesActionRail = false,
+  bool hasSplitView = false,
 }) => GoRoute(
   path: path,
   redirect: redirect,
   builder: (context, state) => ReadingPageWindow(
     maxContentWidth: maxContentWidth,
     usesActionRail: usesActionRail,
+    hasSplitView: hasSplitView,
     child: builder(context, state),
   ),
 );
@@ -760,6 +762,7 @@ final GoRouter appRouter = GoRouter(
     _readingPageRoute(
       path: '/chat',
       maxContentWidth: 1120,
+      hasSplitView: true,
       redirect: (_, state) =>
           (int.tryParse(state.uri.queryParameters['userId'] ?? '') ?? 0) > 0
           ? null
@@ -773,6 +776,7 @@ final GoRouter appRouter = GoRouter(
     _readingPageRoute(
       path: '/search',
       maxContentWidth: 1120,
+      hasSplitView: true,
       builder: (_, state) => SearchPage(
         initialScope: state.uri.queryParameters['scope'] ?? 'all',
         initialQuery: state.uri.queryParameters['q'] ?? '',
@@ -782,6 +786,7 @@ final GoRouter appRouter = GoRouter(
       path: '/publish',
       maxContentWidth: 1120,
       usesActionRail: true,
+      hasSplitView: true,
       builder: (BuildContext context, GoRouterState state) => PublishPage(
         topicId: publishTopicIdFromUri(state.uri),
         quoteTopicId: int.tryParse(
@@ -800,6 +805,7 @@ final GoRouter appRouter = GoRouter(
       path: '/c/:slug/:id',
       maxContentWidth: 1120,
       usesActionRail: true,
+      hasSplitView: true,
       builder: (BuildContext context, GoRouterState state) => CategoryPage(
         key: ValueKey(state.pathParameters['id']),
         slug: state.pathParameters['slug']!,
@@ -834,6 +840,7 @@ final GoRouter appRouter = GoRouter(
       path: '/u/:userId',
       maxContentWidth: 1120,
       usesActionRail: true,
+      hasSplitView: true,
       builder: (BuildContext context, GoRouterState state) =>
           ProfilePage(userId: int.parse(state.pathParameters['userId']!)),
     ),
@@ -845,12 +852,14 @@ final GoRouter appRouter = GoRouter(
       path: '/settings',
       maxContentWidth: 1120,
       usesActionRail: true,
+      hasSplitView: true,
       builder: (_, _) => const SettingsPage(),
     ),
     _readingPageRoute(
       path: '/settings/widgets',
       maxContentWidth: 1120,
       usesActionRail: true,
+      hasSplitView: true,
       builder: (_, _) => const SettingsPage(initialSection: 'widgets'),
     ),
     _readingPageRoute(
@@ -867,18 +876,26 @@ final GoRouter appRouter = GoRouter(
       path: '/settings/text-size',
       maxContentWidth: 1120,
       usesActionRail: true,
+      hasSplitView: true,
       builder: (_, _) => const SettingsPage(initialSection: 'textSize'),
     ),
-    _readingPageRoute(
+    GoRoute(
       path: '/settings/:section',
-      maxContentWidth: 1120,
-      usesActionRail: true,
-      builder: (_, state) => SettingsPage(
-        // The same route matches every section; each location owns its editor state.
-        key: ValueKey(state.uri.toString()),
-        initialSection: state.pathParameters['section'],
-        autoEditProfile: state.uri.queryParameters['edit'] == '1',
-      ),
+      builder: (_, state) {
+        final section = state.pathParameters['section'];
+        // Profile and badge deep links open a form in place of the split
+        // directory. Like a pushed editor, the form owns one pane.
+        return ReadingPageWindow(
+          maxContentWidth: 1120,
+          usesActionRail: true,
+          hasSplitView: section != 'profile' && section != 'badges',
+          child: SettingsPage(
+            key: ValueKey(state.uri.toString()),
+            initialSection: section,
+            autoEditProfile: state.uri.queryParameters['edit'] == '1',
+          ),
+        );
+      },
     ),
     _readingPageRoute(
       path: '/my-course-reviews',
@@ -895,16 +912,21 @@ final GoRouter appRouter = GoRouter(
       maxContentWidth: 1120,
       builder: (_, _) => const ContentPage(deleted: true),
     ),
-    _readingPageRoute(
+    GoRoute(
       path: '/profile',
-      maxContentWidth: 1120,
-      usesActionRail: true,
-      builder: (_, state) => switch (state.uri.queryParameters['stream']) {
-        'following' || 'followers' => ProfilePage.connections(
-          initialStream: state.uri.queryParameters['stream']!,
-        ),
-        'bookmarks' => const ProfilePage(initialStream: 'bookmarks'),
-        _ => const ProfilePage(),
+      builder: (_, state) {
+        final stream = state.uri.queryParameters['stream'];
+        final connections = stream == 'following' || stream == 'followers';
+        return ReadingPageWindow(
+          maxContentWidth: 1120,
+          usesActionRail: true,
+          hasSplitView: !connections,
+          child: connections
+              ? ProfilePage.connections(initialStream: stream!)
+              : ProfilePage(
+                  initialStream: stream == 'bookmarks' ? 'bookmarks' : 'topics',
+                ),
+        );
       },
     ),
     GoRoute(
@@ -958,6 +980,7 @@ final GoRouter appRouter = GoRouter(
       path: '/courses',
       maxContentWidth: 1120,
       usesActionRail: true,
+      hasSplitView: true,
       builder: (_, state) =>
           CourseCatalogPage(initialQuery: state.uri.queryParameters['q'] ?? ''),
     ),
@@ -965,6 +988,7 @@ final GoRouter appRouter = GoRouter(
       path: '/courses/:courseId',
       maxContentWidth: 1120,
       usesActionRail: true,
+      hasSplitView: true,
       builder: (BuildContext context, GoRouterState state) => CourseDetailPage(
         courseId: int.parse(state.pathParameters['courseId']!),
         focusReviewId: int.tryParse(
@@ -991,6 +1015,7 @@ final GoRouter appRouter = GoRouter(
       path: '/wiki',
       maxContentWidth: 1120,
       usesActionRail: true,
+      hasSplitView: true,
       builder: (_, _) => const WikiHomePage(),
     ),
     _readingPageRoute(
@@ -999,6 +1024,7 @@ final GoRouter appRouter = GoRouter(
       path: '/wiki/:wikiPath(.*)',
       maxContentWidth: 1120,
       usesActionRail: true,
+      hasSplitView: true,
       builder: (BuildContext context, GoRouterState state) => WikiPage(
         wikiPath: state.pathParameters['wikiPath']!,
         // state.uri.fragment 保留 percent-encoded 态;解码后再传给 scrollToAnchor。

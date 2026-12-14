@@ -1129,6 +1129,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       MaterialPageRoute(
         builder: (_) => ReadingPageWindow(
           maxContentWidth: 1120,
+          hasSplitView: true,
           child: SettingsPage(initialSection: _sectionSlug(section)),
         ),
       ),

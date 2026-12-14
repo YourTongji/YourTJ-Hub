@@ -42,7 +42,8 @@ class _ConnectionSettings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l = AppLocalizations.of(context);
     final user = ref.watch(currentUserProvider);
-    final topInset = MediaQuery.paddingOf(context).top + 56;
+    // extendBodyBehindAppBar already adds the bar to the body padding.
+    final topInset = MediaQuery.paddingOf(context).top;
     if (user.isLoading) {
       return Padding(
         padding: EdgeInsets.only(top: topInset),
@@ -56,20 +57,40 @@ class _ConnectionSettings extends ConsumerWidget {
       );
     }
     final state = ref.watch(campusControllerProvider);
-    return ListView(
-      padding: EdgeInsets.fromLTRB(20, topInset + 20, 20, 20),
-      children: [
-        if (state.loading)
-          const GfLoading()
-        else if (state.status == null)
-          GfErrorRetry(
-            message: campusError(l, state.error),
-            onRetry: () =>
-                ref.read(campusControllerProvider.notifier).refresh(),
-          )
-        else
-          const CampusConnection(),
-      ],
+    final window = FoldableLayoutMetrics.of(context);
+    final native = window.nativeWindow;
+    final fold = window.hingeRect;
+    final padding = EdgeInsets.fromLTRB(20, topInset + 20, 20, 20);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The navigator may start below a development notice. Measure the
+        // start of the lower display from the bottom of this scroll view.
+        final summaryHeight =
+            fold != null &&
+                window.hasHorizontalHinge &&
+                native != null &&
+                native.size == window.size &&
+                native.divisionRects.contains(fold)
+            ? constraints.maxHeight -
+                  (window.size.height - fold.bottom) -
+                  padding.top
+            : 0.0;
+        return ListView(
+          padding: padding,
+          children: [
+            if (state.loading)
+              const GfLoading()
+            else if (state.status == null)
+              GfErrorRetry(
+                message: campusError(l, state.error),
+                onRetry: () =>
+                    ref.read(campusControllerProvider.notifier).refresh(),
+              )
+            else
+              CampusConnection(minSummaryHeight: summaryHeight),
+          ],
+        );
+      },
     );
   }
 }
