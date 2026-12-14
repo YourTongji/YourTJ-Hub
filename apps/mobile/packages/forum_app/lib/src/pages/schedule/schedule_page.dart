@@ -702,10 +702,13 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
               ),
       ),
     );
-    return GfFoldSafeArea(
-      metrics: metrics,
-      enabled: !canSplit,
-      child: page,
+    return ColoredBox(
+      color: colors.base100,
+      child: GfFoldSafeArea(
+        metrics: metrics,
+        enabled: !canSplit,
+        child: page,
+      ),
     );
   }
 }

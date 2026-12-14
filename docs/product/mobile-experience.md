@@ -160,7 +160,8 @@ split returns to its usual proportions when the division clears, retaining the a
 If larger text collapses a workspace to one column, keep it on the wider usable side. This
 keeps the directory or detail, search field, profile, settings, campus tabs and course planner
 clear of the same division. The course review button and the collapsed Wiki toolbar use
-the same side, including at the default text size. The outer navigation and system keyboard
+the same side, including at the default text size. When only one pane is in use, the course
+planner fills the unused side with its page background. The outer navigation and system keyboard
 keep their own space.
 Flutter fold features continue to move a colliding divider clear of the hinge.
 See [Apple’s Duo layout guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo).

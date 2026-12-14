@@ -1,8 +1,11 @@
 import 'dart:convert';
+import 'dart:ui' as ui;
 
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -236,7 +239,10 @@ Future<void> _pumpSchedule(
       GoRoute(
         path: '/schedule',
         builder: (BuildContext context, GoRouterState state) =>
-            const SchedulePage(),
+            const RepaintBoundary(
+              key: ValueKey('schedule-surface'),
+              child: SchedulePage(),
+            ),
       ),
       GoRoute(
         path: '/courses/:id',
@@ -342,13 +348,45 @@ void main() {
     },
   );
 
-  testWidgets('large text clears the division in schedule', (tester) async {
-    final metrics = setUpFoldedDuo(tester);
-    await _pumpSchedule(tester, size: metrics.size, metrics: metrics);
-    final bar = tester.getRect(find.byKey(ScheduleFloatingStatusBar.barKey));
-    expect(bar.right, lessThanOrEqualTo(duoDivision.left));
-    expect(tester.takeException(), isNull);
-  });
+  for (final brightness in Brightness.values) {
+    testWidgets('large text clears the division in schedule ($brightness)', (
+      tester,
+    ) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('dev.fluttercommunity.plus/connectivity_status'),
+        (_) async => null,
+      );
+      final metrics = setUpFoldedDuo(tester);
+      await _pumpSchedule(
+        tester,
+        size: metrics.size,
+        metrics: metrics,
+        brightness: brightness,
+      );
+      final bar = tester.getRect(find.byKey(ScheduleFloatingStatusBar.barKey));
+      expect(bar.right, lessThanOrEqualTo(duoDivision.left));
+      // This opaque route must paint the unused pane as well. Otherwise the
+      // platform surface shows through as a black block in light mode.
+      final surface = find.byKey(const ValueKey('schedule-surface'));
+      final colors = GfTheme.colorsOf(tester.element(surface));
+      final box = tester.renderObject<RenderRepaintBoundary>(surface);
+      final rgba = await tester.runAsync(() async {
+        final image = await box.toImage();
+        try {
+          final pixels = (await image.toByteData(
+            format: ui.ImageByteFormat.rawRgba,
+          ))!;
+          final offset = (image.width * 320 + 720) * 4;
+          return pixels.getUint32(offset);
+        } finally {
+          image.dispose();
+        }
+      });
+      final argb = colors.base100.toARGB32();
+      expect(rgba, ((argb & 0xffffff) << 8) | 0xff);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets(
     'LargeTablet (1200x800) activates Duo schedule split in dark mode without errors',
