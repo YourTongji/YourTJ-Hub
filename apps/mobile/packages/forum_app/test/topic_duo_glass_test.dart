@@ -196,6 +196,47 @@ void main() {
     },
   );
 
+  for (final leftHUD in [false, true]) {
+    testWidgets(
+      'large-text topic and input share the safe pane (HUD on left: $leftHUD)',
+      (tester) async {
+        const gap = Rect.fromLTRB(455.5, 0, 495.5, 669);
+        final window = GfNativeWindowSnapshot(
+          size: const Size(951, 669),
+          safeArea: EdgeInsets.only(
+            left: leftHUD ? 84 : 0,
+            right: leftHUD ? 0 : 84,
+            bottom: 34,
+          ),
+          userInterfaceIdiom: GfUserInterfaceIdiom.phone,
+          divisionRects: const [gap],
+        );
+        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await _pumpTopic(
+          tester,
+          size: window.size,
+          padding: window.safeArea,
+          nativeWindow: window,
+        );
+        final replies = find.byKey(const Key('topic-replies-pane'));
+        final composer = find.byKey(const Key('topic-composer-pane'));
+        expect(find.byKey(const Key('topic-content-pane')), findsNothing);
+        for (final pane in [replies, composer]) {
+          final rect = tester.getRect(pane);
+          expect(rect.overlaps(gap), isFalse, reason: '$rect across $gap');
+          expect(rect.center.dx > gap.center.dx, leftHUD);
+          expect(rect.left, greaterThanOrEqualTo(window.safeArea.left));
+          expect(
+            rect.right,
+            lessThanOrEqualTo(window.size.width - window.safeArea.right),
+          );
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('Duo topic reading viewport ends above floating actions', (
     tester,
   ) async {

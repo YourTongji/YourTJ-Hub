@@ -1038,7 +1038,9 @@ change. The header keeps a small outer margin for its primary action.
   bar yields space if the field and tools would no longer fit. The discussion viewport ends above
   the entire input area, including the mention picker and keyboard. If less than one touch row
   remains, the discussion stays mounted offstage until there is room to read again. In a split topic
-  the body scrolls independently above the keyboard. Attachment previews and errors
+  the body scrolls independently above the keyboard. If a larger text size brings a partially folded
+  reader back to one column, the topic and composer stay together on the wider side of the fold.
+  Attachment previews and errors
   can scroll separately from a full-screen edit. The identity menu scrolls in short windows.
   Attachment previews and server-required captcha controls appear only when needed.
   The publishing identity docks into the input's leading edge: a ring in the surface color carves a

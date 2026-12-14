@@ -2266,21 +2266,29 @@ class _TopicPageState extends ConsumerState<TopicPage>
         );
         final split = constraints.maxWidth >= 840 * scale;
         _updatePaneLayout(split);
-        final width = split
-            ? constraints.maxWidth
-            : math.min(720.0, constraints.maxWidth);
+        final available = constraints.maxWidth;
+        final division = FoldableLayoutMetrics.of(context)
+            .verticalDivisionForWidth(
+              available,
+              minLeading: 340,
+              minTrailing: 320,
+            );
+        // Large text can collapse the reader while the screen is still
+        // folded. Keep the entire column, including the composer, on the
+        // wider safe side instead of centering it across the division.
+        var width = split ? available : math.min(720.0, available);
+        var alignment = Alignment.topCenter;
+        if (!split && division != null) {
+          final right = available - division.right;
+          final useLeft = division.left >= right;
+          width = math.min(width, useLeft ? division.left : right);
+          alignment = useLeft ? Alignment.topLeft : Alignment.topRight;
+        }
         final commentsWidth = math.min(420.0, width * .42);
-        final division = split
-            ? FoldableLayoutMetrics.of(context).verticalDivisionForWidth(
-                width,
-                minLeading: 340,
-                minTrailing: 320,
-              )
-            : null;
         return ColoredBox(
           color: GfTheme.colorsOf(context).canvasGrouped,
           child: Align(
-            alignment: Alignment.topCenter,
+            alignment: alignment,
             child: SizedBox(
               width: width,
               child: MediaQuery(
@@ -2292,7 +2300,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
                     context,
                     split,
                     split ? division?.right ?? width - commentsWidth : 0,
-                    bodyRight: division?.left,
+                    bodyRight: split ? division?.left : null,
                     sideActions: sideActions,
                   ),
                 ),
