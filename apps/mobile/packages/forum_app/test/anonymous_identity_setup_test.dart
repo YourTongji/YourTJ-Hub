@@ -156,6 +156,9 @@ Future<ProviderContainer> host(
           child: child!,
         ),
         home: Scaffold(
+          // The composer stays behind the modal. Test the sheet's real
+          // constraints, without shrinking this unrelated fixture column.
+          resizeToAvoidBottomInset: false,
           body: Column(
             children: [
               TextField(controller: draft),
@@ -583,6 +586,38 @@ void main() {
       await tester.tap(close);
       await tester.pumpAndSettle();
       expect(f.confirms, 0);
+      expect(draft.text, '保留这条回复');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'shortest sheet keeps close and commits the pre-rotation choice',
+    (tester) async {
+      final f = Fixture();
+      final draft = TextEditingController(text: '保留这条回复');
+      addTearDown(draft.dispose);
+      addTearDown(tester.view.reset);
+      var identity = 'member';
+      await host(tester, f, draft, (value) => identity = value, scale: 2);
+      await open(tester);
+      await tap(tester, '生成花名');
+      await tap(tester, '星辰');
+      tester.view.physicalSize = const Size(874, 358);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 284);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byTooltip('关闭').hitTestable(), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(ListView).last).height,
+        greaterThanOrEqualTo(44),
+      );
+      expect(f.confirms, 0);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 224);
+      await tester.pumpAndSettle();
+      await tap(tester, '使用这个花名');
+      expect(f.confirms, 1);
+      expect(identity, 'persona');
       expect(draft.text, '保留这条回复');
       expect(tester.takeException(), isNull);
     },

@@ -1552,8 +1552,10 @@ new draw. Candidates wrap without truncation. A two-column grid becomes one
 column if a checkmark and four scaled characters would no longer fit in each cell. A batch fades
 in as one unit. Tapping a name previews it without confirmation. The one-year lock note normally
 sits beside the pinned actions. On short sheets or at large text sizes it precedes the choices.
-In tight sheets, close and the primary action share the top row, and the title and redraw action
-scroll with the content. If even the primary action would crowd out the list, it scrolls too.
+In those sheets, the leading close button and the primary action share the top row. The title
+and redraw action scroll with the content. If the primary action would crowd out the list, it
+scrolls too. When the close row would leave less than a 44-point target for the list, close stays
+beside the list. The selection and draft survive each rearrangement.
 Introductory and privacy text
 scroll with the contents, and full rules remain expandable. An ambiguous draw retains its request
 key for retry. Self-disable/enable keeps the persona UID, avatar and slot; a governance

@@ -202,9 +202,17 @@ class _AnonymousIdentityContentState
                 : () => draw(s),
           );
           const actionKey = ValueKey('anonymous-confirmation-footer');
-          return Column(
+          // With a system password panel the entire area above the keyboard
+          // can be shorter than the close row plus one touch target.
+          final closeBeside =
+              widget.sheet &&
+              box.maxHeight < 2 * GfControl.touch + 8 + gfHairline(context);
+          return Flex(
+            direction: closeBeside ? Axis.horizontal : Axis.vertical,
             children: [
-              if (widget.sheet) ...[
+              if (closeBeside)
+                dismiss
+              else if (widget.sheet) ...[
                 Padding(
                   key: topAction && canChoose ? actionKey : null,
                   padding: compactActions
