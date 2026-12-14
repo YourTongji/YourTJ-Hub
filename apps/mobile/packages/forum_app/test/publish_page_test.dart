@@ -1231,6 +1231,146 @@ void main() {
     });
   }
 
+  for (final type in [1, 2]) {
+    testWidgets(
+      'short writing viewport keeps the first line clear (type $type)',
+      (tester) async {
+        // Landscape Duo cover after the dev status strip.
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(678, 422);
+        tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
+        tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+        addTearDown(tester.view.reset);
+        await pumpPublishPage(tester, editing: false, contentType: type);
+        final body = find.byKey(const Key('publish-editor'));
+        final title = find.byKey(const Key('publish-title'));
+        final viewport = find
+            .ancestor(of: body, matching: find.byType(SingleChildScrollView))
+            .first;
+        await tester.tapAt(tester.getTopLeft(body) + const Offset(26, 21));
+        await tester.pump();
+        final input = tester.widget<TextField>(body);
+        void checkWritingStart() {
+          final visible = tester.getRect(viewport);
+          expect(input.focusNode!.hasFocus, isTrue);
+          expect(
+            tester.getBottomLeft(title).dy,
+            lessThanOrEqualTo(visible.top),
+          );
+          expect(
+            tester.getTopLeft(body).dy,
+            inInclusiveRange(visible.top, visible.top + 10),
+          );
+        }
+
+        tester.view.padding = const FakeViewPadding(right: 84);
+        for (final inset in [89.0, 195.0, 227.0, 230.0]) {
+          tester.view.viewInsets = FakeViewPadding(bottom: inset);
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await tester.pumpAndSettle();
+        checkWritingStart();
+        // The automatic draft-status row appears above the title.
+        await tester.enterText(body, '今晚');
+        await tester.pumpAndSettle();
+        checkWritingStart();
+        const lines = '今晚\n第二行\n第三行\n第四行\n第五行';
+        await tester.enterText(body, lines);
+        await tester.pumpAndSettle();
+        final editor = tester
+            .state<EditableTextState>(
+              find.descendant(of: body, matching: find.byType(EditableText)),
+            )
+            .renderEditable;
+        final caret = editor.getLocalRectForCaret(
+          input.controller!.selection.extent,
+        );
+        final visible = tester.getRect(viewport);
+        expect(
+          editor.localToGlobal(caret.topLeft).dy,
+          greaterThanOrEqualTo(visible.top),
+        );
+        expect(
+          editor.localToGlobal(caret.bottomLeft).dy,
+          lessThanOrEqualTo(visible.bottom),
+        );
+        await tester.tap(find.byTooltip('收起键盘'));
+        tester.view.viewInsets = const FakeViewPadding();
+        await tester.pumpAndSettle();
+        expect(input.focusNode!.hasFocus, isFalse);
+        expect(input.controller!.text, lines);
+        expect(title.hitTestable(), findsOneWidget);
+        await tester.tap(title);
+        await tester.pump();
+        tester.view.viewInsets = const FakeViewPadding(bottom: 230);
+        await tester.pumpAndSettle();
+        final header = tester.getRect(
+          find.byKey(const Key('publish-title-fields')),
+        );
+        final view = tester.getRect(viewport);
+        expect(header.top, inInclusiveRange(view.top, view.top + 8));
+        expect(header.bottom, lessThanOrEqualTo(view.bottom));
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 800));
+      },
+    );
+  }
+
+  testWidgets('automatic line reveal leaves the title intact or off screen', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(678, 422);
+    addTearDown(tester.view.reset);
+    await pumpPublishPage(tester, editing: false, contentType: 2);
+    final body = find.byKey(const Key('publish-editor'));
+    final title = find.byKey(const Key('publish-title'));
+    final viewport = find
+        .ancestor(of: body, matching: find.byType(SingleChildScrollView))
+        .first;
+    await tester.tapAt(tester.getTopLeft(body) + const Offset(26, 21));
+    await tester.pump();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 176);
+    await tester.pumpAndSettle();
+    final top = tester.getTopLeft(viewport).dy;
+    expect(tester.getTopLeft(title).dy, greaterThanOrEqualTo(top));
+    await tester.enterText(body, '第一行');
+    await tester.pumpAndSettle();
+    await tester.enterText(body, '第一行\n第二行');
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(title).dy, lessThanOrEqualTo(top));
+    expect(tester.getTopLeft(body).dy, greaterThanOrEqualTo(top));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 800));
+  });
+
+  testWidgets('editing the title keeps its character count above the toolbar', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(678, 422);
+    addTearDown(tester.view.reset);
+    await pumpPublishPage(tester, editing: false, contentType: 1);
+    final title = find.byKey(const Key('publish-title'));
+    final fields = find.byKey(const Key('publish-title-fields'));
+    final viewport = find
+        .ancestor(of: title, matching: find.byType(SingleChildScrollView))
+        .first;
+    await tester.tap(title);
+    await tester.pump();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 230);
+    await tester.pumpAndSettle();
+    await tester.enterText(title, '图书馆');
+    await tester.pumpAndSettle();
+    final visible = tester.getRect(viewport);
+    expect(tester.widget<TextField>(title).focusNode!.hasFocus, isTrue);
+    expect(tester.getTopLeft(title).dy, greaterThanOrEqualTo(visible.top));
+    expect(tester.getBottomLeft(fields).dy, lessThanOrEqualTo(visible.bottom));
+    expect(find.text('3/100').hitTestable(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 800));
+  });
+
   testWidgets('software keyboard leaves a useful moment writing viewport', (
     tester,
   ) async {

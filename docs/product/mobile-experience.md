@@ -973,6 +973,9 @@ change. The header keeps a small outer margin for its primary action.
   then. Existing titles remain visible in topic edits and restored drafts. Moment previews show only
   a manually entered title, while title-free publishing/server drafts use the existing body-derived
   API summary. The local save status leads with a small clock, check, history or alert mark.
+  In a single column, the editor keeps a focused title and its counter together when they
+  fit above the keyboard. While writing a moment or question, automatic scrolling moves
+  a partially hidden title out of the way so the first line stays visible as the draft saves.
 - `Current`: article Next checks the existing trimmed title and body requirements before
   leaving editing, displays the missing field and focuses it without losing input. Local draft
   saving remains available for incomplete work; categories are selected in preview, and final

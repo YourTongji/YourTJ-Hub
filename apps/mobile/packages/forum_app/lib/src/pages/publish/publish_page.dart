@@ -1022,6 +1022,34 @@ class _PublishPageState extends ConsumerState<PublishPage>
     }
   }
 
+  // The IME, draft status and animated counter can resize the form after
+  // Flutter has revealed the caret. Keep the header intact or scroll past it.
+  void _alignWritingStart() {
+    if (!mounted || _lastSplitWorkspace || !_pageScrollController.hasClients) {
+      return;
+    }
+    final scroll = _pageScrollController.position;
+    if (scroll.isScrollingNotifier.value || scroll.outOfRange) return;
+    final viewport = _pageScrollViewKey.currentContext?.findRenderObject();
+    final title = _titleFieldsKey.currentContext?.findRenderObject();
+    if (viewport is! RenderBox || title is! RenderBox || !title.hasSize) return;
+    final top = title.localToGlobal(Offset.zero, ancestor: viewport).dy;
+    final bottom = top + title.size.height;
+    final editingTitle = _titleFocusNode.hasFocus;
+    if (editingTitle) {
+      // Multi-line titles taller than the viewport follow the system caret.
+      if (title.size.height > scroll.viewportDimension ||
+          (top >= 0 && bottom <= scroll.viewportDimension)) {
+        return;
+      }
+    } else if (!_simpleFocusNode.hasFocus || top >= 0 || bottom <= 0) {
+      return;
+    }
+    final target = scroll.pixels + (editingTitle ? top : bottom);
+    final offset = target.clamp(scroll.minScrollExtent, scroll.maxScrollExtent);
+    if ((scroll.pixels - offset).abs() >= 0.5) scroll.jumpTo(offset);
+  }
+
   void _keepEditorVisible() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final editorContext = _bodyEditorContainerKey.currentContext;
@@ -1830,7 +1858,17 @@ class _PublishPageState extends ConsumerState<PublishPage>
           );
         }
 
-        return SingleChildScrollView(
+        void revealWritingStart() {
+          if (keyboardOpen &&
+              (_simpleFocusNode.hasFocus || _titleFocusNode.hasFocus)) {
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => _alignWritingStart(),
+            );
+          }
+        }
+
+        revealWritingStart();
+        final page = SingleChildScrollView(
           key: _pageScrollViewKey,
           controller: _pageScrollController,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -1887,6 +1925,15 @@ class _PublishPageState extends ConsumerState<PublishPage>
               ),
             ),
           ),
+        );
+        return NotificationListener<ScrollEndNotification>(
+          onNotification: (event) {
+            if (event.depth == 0 && event.dragDetails == null) {
+              revealWritingStart();
+            }
+            return false;
+          },
+          child: page,
         );
       },
     );
@@ -1970,6 +2017,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
             key: const Key('publish-title'),
             controller: _title,
             focusNode: _titleFocusNode,
+            scrollPadding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
             maxLength: _titleMaxLength,
             minLines: 1,
             maxLines: 3,
@@ -2542,6 +2590,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
         key: const Key('publish-editor'),
         controller: _simple,
         focusNode: _simpleFocusNode,
+        scrollPadding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
         keyboardType: TextInputType.multiline,
         textInputAction: TextInputAction.newline,
         strutStyle: GfInlineContentController.strut,
