@@ -200,7 +200,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get authLoginTitle => 'Melde dich mit deinem Konto an';
+  String get authLoginTitle => 'Anmelden';
 
   @override
   String get authRegisterTitle => 'Konto erstellen';
@@ -216,7 +216,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get authSignInMethods => 'Weitere Anmeldeoptionen';
 
   @override
-  String get authMoreSignInMethods => 'Mehr Anmeldeoptionen';
+  String get authMoreSignInMethods => 'Weitere Optionen';
 
   @override
   String get authLoginSubtitle =>
@@ -231,7 +231,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'Gib deine E-Mail ein und wir senden dir eine Nachricht zum Zurücksetzen des Passworts.';
 
   @override
-  String get authUsernameOrEmail => 'Benutzername oder E-Mail';
+  String get authUsernameOrEmail => 'Nutzername/E-Mail';
 
   @override
   String get authRegistrationUsernameRules =>
@@ -335,10 +335,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get loginWelcome => 'Willkommen bei YourTJ';
 
   @override
-  String get loginModeLogin => 'Anmelden';
+  String get loginModeLogin => 'Login';
 
   @override
-  String get loginModeRegister => 'Registrieren';
+  String get loginModeRegister => 'Neues Konto';
 
   @override
   String get loginModeForgot => 'Passwort vergessen';

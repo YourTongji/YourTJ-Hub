@@ -753,7 +753,11 @@ void main() {
       final router = GoRouter(
         initialLocation: '/',
         routes: [
-          GoRoute(path: '/', builder: (context, state) => sticker('dance')),
+          GoRoute(
+            path: '/',
+            builder: (context, state) => const Scaffold(body: Text('feed')),
+          ),
+          GoRoute(path: '/p/42', builder: (context, state) => sticker('dance')),
           GoRoute(
             path: '/login',
             builder: (context, state) =>
@@ -777,16 +781,38 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      router.push<void>('/p/42');
+      await tester.pumpAndSettle();
+      final original = tester.element(find.byType(StickerImage));
       await open(tester, 'dance');
       // 访客不触碰账号态表情库:不发 my-stickers 请求(401 会触发全局拆会话)。
       expect(repository.mineCalls, 0);
       expect(find.text('Sign in to save'), findsOneWidget);
       expect(find.text('Save to my stickers'), findsNothing);
 
+      await tester.tapAt(const Offset(4, 4));
+      await tester.pumpAndSettle();
+      expect(find.byType(StickerCard), findsNothing);
+      expect(find.text('login page'), findsNothing);
+      expect(tester.element(find.byType(StickerImage)), same(original));
+
+      await open(tester, 'dance');
       await tester.tap(find.text('Sign in to save'));
       await tester.pumpAndSettle();
       expect(find.text('login page'), findsOneWidget);
       expect(find.byType(StickerCard), findsNothing);
+
+      expect(router.canPop(), isTrue);
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(tester.element(find.byType(StickerImage)), same(original));
+      expect(find.byType(StickerCard), findsNothing);
+      expect(repository.mineCalls, 0);
+      expect(repository.saved, isEmpty);
+
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('feed'), findsOneWidget);
     });
 
     testWidgets('router navigation closes the card with its page', (

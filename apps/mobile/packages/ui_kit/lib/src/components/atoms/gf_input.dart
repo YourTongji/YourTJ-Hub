@@ -17,6 +17,7 @@ class GfInput extends StatelessWidget {
     this.obscureText = false,
     this.keyboardType,
     this.textInputAction,
+    this.scrollPadding = defaultScrollPadding,
     this.autofillHints,
     this.autocorrect = true,
     this.enableSuggestions = true,
@@ -39,6 +40,9 @@ class GfInput extends StatelessWidget {
     this.maxLines = 1,
   });
 
+  /// Matches the default clearance maintained by [TextField] around its caret.
+  static const defaultScrollPadding = EdgeInsets.all(20);
+
   final TextEditingController? controller;
   final FocusNode? focusNode;
   final String? hintText;
@@ -48,6 +52,7 @@ class GfInput extends StatelessWidget {
   final bool obscureText;
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
+  final EdgeInsets scrollPadding;
   final Iterable<String>? autofillHints;
   final bool autocorrect;
   final bool enableSuggestions;
@@ -82,6 +87,7 @@ class GfInput extends StatelessWidget {
       obscureText: obscureText,
       keyboardType: keyboardType,
       textInputAction: textInputAction,
+      scrollPadding: scrollPadding,
       autofillHints: autofillHints,
       autocorrect: autocorrect,
       enableSuggestions: enableSuggestions,

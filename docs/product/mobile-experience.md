@@ -128,20 +128,41 @@ omits vertical borders when no gutter exists and defers to `GfAdaptiveSplitPaneS
 panes). Home, Category, Course, Wiki, Search, Settings, Publishing, Notifications, Messages, Profile
 (`/profile` and `/u/:userId`), Drafts and Content Management can use up to `1120` logical pixels (or
 full-bleed split canvases on `DuoInnerLandscape` / `LargeTablet`); the scheduler, authenticated
-management and image viewer use the full viewport. Login fills the viewport with a centered `<= 460dp`
-auth card (`login-auth-card`) beside a collapsible Duo brand pane that hides when the keyboard rises,
-and Passkey settings use inclusive Side Touch ID, Face ID and passcode guidance. Resizing leaves the
-route, input and scroll state mounted; compact pushed routes keep the iOS edge-swipe transition.
+management and image viewer use the full viewport. Login keeps one scrollable form mounted while
+the keyboard animates or the window folds. On wide windows the brand pane reduces to its wordmark
+when the keyboard needs space. Compact windows and text scales above 1.5 use one column. Resizing
+preserves focus, selection and entered text, even when rotation shortens the keyboard.
+With the Duo partially open in tabletop posture, the fields stay on the upper display.
+The lower region holds the sign-in alternatives while the keyboard is closed. Once the keyboard
+occupies it, the alternatives remain available by scrolling the form. A short upper pane can put
+password recovery beside the mode switch to keep the captcha and submit button together.
+When a vertical fold divides the screen, navigation controls stay above the form. This
+preserves the space the adaptive layout uses to position fields as the keyboard changes.
+In other short windows, the back, language and appearance controls can stay beside a form
+at least 320 points wide. This keeps the login fields and submit action in place when the
+account keyboard has a taller suggestion bar than the password keyboard.
+The last field stays with the submit button when both fit above the keyboard.
+When the heading cannot fit with the controls, the form scrolls to the first complete row
+that fits with the focused input and submit button. Manual scrolling still reaches the heading.
+The captcha field retains its text and selection whether it sits below or beside the image.
+Changing between login, registration and password reset returns to the new form's heading.
+Passkey settings use inclusive Side Touch ID, Face ID and passcode guidance.
+Compact pushed routes keep the iOS edge-swipe transition.
 
 `Current`: standalone topic details (`/p/:postId`) retain a workspace up to `1120` logical pixels
 wide. With at least `840` pixels available at the default text size, the original post occupies the
-left pane and comments occupy the right pane (`42%`, capped at `420` pixels). Each pane scrolls
-independently; reply composition and the floor picker stay in the comments pane. In Duo side-pocket
+left pane and comments occupy the right pane (`42%`, capped at `420` pixels). When a partial fold
+divides this workspace into two usable regions, the post ends at the leading edge of the fold and
+the replies begin at its trailing edge. Each pane scrolls independently. Reply composition and the
+floor picker stay in the comments pane. In Duo side-pocket
 mode, `TopicSideActions` groups a detached circular `GfGlassIconButton.regular` back orb, a unified
 `GfGlassSurface.regular` floor/like/bookmark/watch capsule and a detached `GfGlassIconButton.tinted`
-quick-reply orb, paired with a baseline-aligned `GfFloatingComposer` and long-press
-`showGfContextMenu` actions. The reader and floor picker end above the measured action row or
-multiline quick reply. The expanded editor can occupy the full comments pane. Folding combines both panes into one reading column up to
+quick-reply orb and long-press `showGfContextMenu` actions. Guests can tap Join discussion to
+sign in. A reader with posting permission gets a baseline-aligned `GfFloatingComposer`.
+The focused field stays above the keyboard and keeps its draft and selection if folding or the
+keyboard hides the side controls. A verification request opens the full editor with that draft.
+The reader and floor picker end above the measured action row or multiline quick reply. The
+expanded editor can occupy the full comments pane. Folding combines both panes into one reading column up to
 `720` pixels while mapping relative scroll offsets and preserving the unsent reply draft; see
 [0111](../decisions/0111-topic-content-and-comments-panes.md).
 
@@ -168,7 +189,11 @@ nudged clear of active vertical hinges):
 - Schedule PK (`GfSplitPreset.schedule`, `56.0% / 34.5% / 9.5%`) pairs the 7-day `ScheduleTimeGrid`
   (with sticky weekday header under `GfScrollEdgeBlur.hard`) beside the candidate/conflict inspector,
   using a compact sheet and status bar on narrow postures. Add and export appear once, in the
-  side rail, bottom status bar or header according to the available space.
+  side rail, bottom status bar or header according to the available space. Below 500 logical
+  pixels of height, even a wide phone uses a scrollable single pane so the pinned grid controls
+  leave room for lessons. The custom event sheet balances period and week choices across rows.
+  When the keyboard leaves a wide but shallow major picker, search and results sit side by side
+  so the selected major and its code remain readable while typing.
 - Courses (`GfSplitPreset.forum`), Wiki (`GfSplitPreset.wiki`, `28.0% / 62.5% / 9.5%` with collapsible
   TOC sidebar, `680pt` reader measure, search in the action rail when the sidebar is visible,
   a compact floating bar with `GfPopoverMenu` TOC and
@@ -413,6 +438,9 @@ nudged clear of active vertical hinges):
   system sharing. The host supplies four-language labels for original-size/fit controls,
   the thumbnail rail and each image position across Markdown, Wiki, course review, chat and
   sticker entry points; thumbnail buttons retain their selected state in Semantics.
+  On a partly folded Duo, the canvas and paging gestures still span the safe window. The
+  thumbnail strip and the save menu each stay on one side of the fold. The menu offers
+  an explicit Cancel action.
   Multi-image viewers show a horizontally scrolling thumbnail rail with a centered
   focus; selecting a thumbnail changes the image and resets zoom and actual-size mode. Distant
   selections jump directly; adjacent selections use the shared media cadence. Tapping
@@ -587,7 +615,9 @@ nudged clear of active vertical hinges):
   restores every loaded floor. Sort controls wrap cleanly on narrow screens and enlarged text.
 
 - `Current`: tapping a topic-author or non-anonymous reply avatar opens a top-docked profile
-  preview; tapping the name still opens the public profile directly. The preview matches Web's
+  preview. Tapping the name opens the public profile directly. On a partly folded Duo, the
+  preview stays inside one pane and tapping the backdrop on either side dismisses it.
+  The preview matches Web's
   identity, status, bio, signature, up to five badges, four statistics, up to eight public links,
   join date and follow/profile/message actions. The message action opens that user's conversation;
   block/unblock stays synchronized with the shared block list. The compact card stays near the
@@ -617,7 +647,9 @@ nudged clear of active vertical hinges):
   content; replies support likes, bookmarks, sharing and paginated revision history. Moderation
   actions follow server capabilities. Removed content has an explicit placeholder; posting
   restrictions suppress reply controls, while anonymous users can proceed to login.
-- `Current`: reply edits preserve unsaved text on failed saves and confirm before discarding.
+- `Current`: closing a changed reply edit offers cancel, discard, or save to this device and leave.
+  Saving locally waits for the write to finish and keeps the draft separate from a published change.
+  If storage fails, the editor stays open with the text intact.
   Server-required reply captchas can be refreshed without losing the draft. Session changes
   invalidate pending edits and destructive confirmations; share failures remain visible in-app.
 - `Current`: the topic AppBar overflow holds sharing, opening-post share images and revision history,
@@ -712,6 +744,9 @@ nudged clear of active vertical hinges):
   [Apple device-bound Keychain behavior](https://developer.apple.com/documentation/security/ksecattraccessibleafterfirstunlockthisdeviceonly).
   OS termination before a successful save can lose the latest edits; the outbox's separate session-only
   retention and ambiguous-retry limitation remain.
+- `Current`: picking a photo opens a local preview in one usable pane. The photo scales to fit
+  above the send and cancel buttons. At accessibility text sizes the photo and stacked actions
+  scroll together. Only Send starts the upload. A failed upload keeps the preview for retry.
 - `Current`: chat text, including sending, acknowledged and failed outbox bubbles, supports native
   selection/copy and underlined HTTP(S) links using the shared
   internal-routing/external-confirmation policy. Holding a message bubble opens the action menu
@@ -927,7 +962,8 @@ are not displayed. Chat bubbles use 20-pixel corners and are bounded by the conv
 resize their window a second time. The compact dock and its chat-content clearance disappear while
 the keyboard is open, leaving the input and send action reachable; in Duo landscape split mode,
 `GfSideThumbRail` dims (`opacity: 0.36`, `IgnorePointer`) without changing split column widths while
-the detail composer compacts above the keyboard. Empty-conversation guidance can
+the detail composer compacts above the keyboard. Changes in keyboard height preserve the focused
+text field, selection and active input connection. Empty-conversation guidance can
 scroll when keyboard, preview notice or window height leave little space. Folding and unfolding
 keep the same conversation input controller and unsent text.
 
@@ -946,7 +982,9 @@ the same semantic palette without third-party default skins.
 Glass overlay system with `GfOverlayAnchorGeometry` 4-quadrant and hinge-safe positioning, isolated
 `GfGlassGroup(isolated: true)` backdrops, lightweight non-blurring barrier scrims (`12%` light /
 `38%` dark) and automatic 4-mode `Glass Clarity` + accessibility fallback; Material form primitives
-(dropdown fields, radio rows, switches and sliders) remain unchanged. See
+(dropdown fields, radio rows, switches and sliders) remain unchanged. At a screen boundary,
+`GfGlassSurface` mirrors backdrop samples so underlying text stays blurred up to the edge
+of a sheet or floating control. Opaque accessibility surfaces skip the filter. See
 [0136](../decisions/0136-unified-liquid-glass-overlay-surfaces.md).
 
 ## Publishing
@@ -1021,7 +1059,20 @@ change. The header keeps a small outer margin for its primary action.
   open. The switch shows the destination (emoji, or the plain keyboard to return to typing); hide uses
   the hide-keyboard sign, a keyboard above a down chevron, and is named after the open surface
   (hide keyboard or hide stickers), so neighbouring actions never share a symbol. The reply target is a
-  lightweight text row; attachment previews and server-required captcha controls appear only when needed.
+  lightweight text row. On a topic, only an open mention picker shares the space above the keyboard
+  with the reply editor. Closing the picker restores the available height without replacing the field.
+  In a short, wide composer the recipient and its clear action share the tools row and the input
+  grows to two lines before scrolling. With at least 560 points of usable width and less than
+  220 points of height above the keyboard, replies and full-screen reply edits place mention
+  suggestions beside the field. A narrow picker puts each account below its display name. The topic
+  bar yields space if the field and tools would no longer fit. The discussion viewport ends above
+  the entire input area, including the mention picker and keyboard. If less than one touch row
+  remains, the discussion stays mounted offstage until there is room to read again. In a split topic
+  the body scrolls independently above the keyboard. If a larger text size brings a partially folded
+  reader back to one column, the topic and composer stay together on the wider side of the fold.
+  Attachment previews and errors
+  can scroll separately from a full-screen edit. The identity menu scrolls in short windows.
+  Attachment previews and server-required captcha controls appear only when needed.
   The publishing identity docks into the input's leading edge: a ring in the surface color carves a
   socket around the avatar, centred over the image action, so it adds no height and never covers the
   topic. As lines are added the avatar glides to the input's new centre and the socket slides along
@@ -1235,7 +1286,17 @@ retain separate identities and detail links. Identity text wraps with enlarged t
   the full [Web scheduler](https://f.yourtj.de/schedule) in the external browser without transferring
   the native credential. Plans are not official enrollment results. Help, storage recovery and sync
   controls share one expandable status section; sync conflicts and blocked/adoption states remain
-  visible in its summary. The custom-event action uses a plus symbol.
+  visible in its summary. The custom-event action uses a plus symbol. On a single-column planner,
+  the list fits between the system side insets and ends above the bottom action row. In short, wide
+  windows the header hosts add, export and the conflict shortcut so the filters have room. Opening
+  the keyboard also moves add and export to the header and releases the bottom space.
+  With a horizontal division, the initial layout keeps the plan and its filters above the fold
+  and starts the candidate action and timetable controls on the lower display. Both sections
+  scroll together, including at larger text sizes.
+  The custom-event sheet keeps Cancel and Save outside its scrolling choices. Day, period and
+  week controls have at least 44 logical pixels on each side. The summary preserves gaps between
+  selected weeks. Saving requires both periods and weeks and waits for a stable configuration.
+  The sheet closes on Save only after the planner accepts the event.
 - `Current`: choosing the already selected term, grade or major leaves every plan unchanged.
   Changing one of these values asks for confirmation when any plan contains courses or custom
   blocks, listing all plan names and affected counts. Cancel preserves the selection and content;
@@ -1366,6 +1427,9 @@ retain separate identities and detail links. Identity text wraps with enlarged t
 - `Current`: course reviews and forum posts/replies can open a shared image preview with themes,
   fixed-width Markdown cards, save and system-share actions. Cards render at 375 logical pixels,
   3× capture scale, and a fixed text scale; compact Markdown styles keep long posts within bounds.
+  A short, wide panel places the scrolling preview beside the palette and actions. Narrow panels
+  stack them. The controls can scroll independently at larger text sizes. Rotating the device
+  preserves the selected palette and the exported image width.
   The five palettes include paper, dark and three pastel themes; pastels are mobile-only and derive
   their surfaces from GF color tokens. Long captures are tiled at 4096 physical pixels and
   capped at 48 MiB of RGBA output (about 12.6 megapixels at the fixed width); CPU stitching and PNG
@@ -1414,10 +1478,17 @@ retain separate identities and detail links. Identity text wraps with enlarged t
   and native flow as before. The login tab shows the complete card without scrolling on a 390-by-844
   phone with safe-area insets in all four languages, including the password captcha once it is
   revealed. A short form area, such as a small phone or the space left by the keyboard, drops the
-  brand lockup and subtitle so the form and its sign-in methods fit instead. The register tab still
-  scrolls: before any captcha challenge its control row sits just below the fold (measured at 390 by
-  844: 39 px in English, 54 px in German, 5 px in Chinese and Japanese). The Tongji notice and its
-  policy links live with the Tongji entry, and unconfigured providers stay hidden. Opening moves
+  brand lockup and subtitle. It puts password recovery beside the sign-in heading and reduces
+  internal field padding while preserving the 52dp minimum. The default cover form keeps the
+  primary action in view during password entry. The last field reserves space for the submit
+  button when scrolling above the keyboard. When both fields and the button fit, tapping
+  the password field keeps the account label in view even if the keyboard height stays
+  the same. Registration, verification prompts and enlarged text can scroll independently
+  of the top controls. Dragging from a gap or the visible edge of the submit button keeps
+  the keyboard, selection and password stage intact. A touch outside the fields dismisses
+  the keyboard on release only if the pointer stayed within the platform's tap tolerance.
+  The Tongji notice and its policy links live with the Tongji entry, and unconfigured
+  providers stay hidden. Opening the sign-in methods sheet moves
   focus into the sheet; dismissing it by barrier, drag, back or Escape returns focus to the control,
   while choosing a provider closes the sheet and starts that flow on the page. Native credential
   fields expose username/password/new-password autofill, email and one-time-code hints and explicit
@@ -1466,7 +1537,9 @@ retain separate identities and detail links. Identity text wraps with enlarged t
 - `Current`: native routes that require a session lead guests to sign-in before constructing the
   private page. Login retains the original native location, including topic reply position, composer
   context and chat recipient, using an explicit route/query allowlist. External, recursive and
-  malformed return targets fall back to Home. Successful login replaces the old navigation stack and
+  malformed return targets fall back to Home. When a guest opens sign-in above a public page,
+  cancelling returns to the same feed or discussion without clearing it or requiring a reload.
+  Successful login replaces the old navigation stack and
   restores only that context; detail pages sit above a fresh Home so Back remains available, while
   shell destinations open their own branch. Users still explicitly submit posts, follow users or send
   messages. Keyboard submission shares the button's busy guard for login, TOTP, registration and
@@ -1864,6 +1937,13 @@ The approved permission/privacy/failure boundaries for optional analytics are re
   share sheet, but dismissal/file selection has not completed under the available simulator UI
   automation. Remaining administrative forms and that iOS file round-trip still need device
   validation before claiming complete mobile parity.
+- `Current`: the embedded [layout editor](forum.md) uses the available panel width after
+  the admin sidebar and device insets. Header items wrap, and the feed preview moves below
+  the sidebar when both cannot fit together. Touch users can edit links without hovering.
+  Dragging a label after a short hold reorders it. Dialogs scroll within the available viewport.
+  On medium-width portrait touch screens, the dialog opens in the lower half and leaves
+  the preview above. With the keyboard open in a short window, the form uses the available
+  height and scrolls to the active field.
 - `Current`: at 320 CSS pixels, translated controls in recommendation statistics, Wiki, sponsors,
   account security, campus synchronization and storage remain inside the page. Toolbars and Wiki
   tabs wrap; the campus semester selector can shrink without pushing its card wider, and long
@@ -2101,11 +2181,10 @@ servers that omit interaction fields retain read-only content previews.
   Picker and chat draft-preview thumbnails remain 56 × 56, and personal-library rows use 48 × 48.
 - `Current`: tapping a native inline sticker opens a compact sticker card, not the photo viewer: an
   enlarged 168 × 168 view, the sticker's name, and Save to my stickers, which reads In your stickers
-  once saved. Failures stay in the card for retry; read-only feed excerpts omit the action. Guests
-  browsing without a session see Sign in to save instead — the account-owned library is never
-  requested, so merely viewing a sticker cannot hit the login-only endpoints — and tapping it opens
-  the login page. Long
-  presses keep their existing collection/retry sheet. Library rows open that sticker alone in the
+  once saved. Failures stay in the card for retry. Read-only feed excerpts omit the action.
+  Guest cards skip account-owned library requests. Sign in to save closes the card and opens login
+  above the discussion. Cancelling returns to the same reading position without saving the sticker.
+  Long presses keep the collection and retry sheet. Library rows open that sticker alone in the
   shared image viewer, with animated GIF playback, pinch/double-tap zoom and actual-size viewing.
   Stickers remain excluded from surrounding attachment galleries. Picker taps still insert without
   sending; a visible hint and each item’s hold preview expose a larger preview on all four tabs.
@@ -2320,7 +2399,10 @@ acceptance; simulator compilation does not establish those results.
 会话右上角的三点菜单提供屏蔽/解除屏蔽入口，选择后仍需确认；加载失败时可在菜单内重试。
 
 `Current`: 一次最多选择 50 条已发送消息、10 个收件人，收件人来自现有会话与建议联系人。
-二级页面可搜索、选择逐条或合并方式并确认发送。逐条最多 10 条，超过时使用合并转发；
+转发页按导航栏、键盘与安全区内的可用空间排版。宽度至少 560 点且高度不足 420 点时，
+左侧搜索和勾选收件人，右侧选择转发方式并确认。说明与联系人可分别滚动。收窄后回到单栏。
+键盘升起、旋转或折叠时保留搜索词、光标和选择，并将搜索框滚到能看见匹配项的位置。
+勾选不会发送消息，需要单独确认。逐条最多 10 条，超过时使用合并转发；
 逐条保留内容，合并卡片展示摘要并可进入记录详情；详情复用聊天页的头像、气泡、贴纸与文本选择，
 按发送者名称和原始时间排列，作为只读记录展示。新记录包含公开头像 URL，旧记录使用圆形占位；
 头像不提供原用户主页或原会话入口，图片可用性遵循公开素材规则。会话列表使用本地化的记录标签与正文摘要。

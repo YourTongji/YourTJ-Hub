@@ -2843,46 +2843,27 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
                             _replyTarget = null;
                           }),
                         ),
-                      Builder(
-                        builder: (BuildContext inputContext) {
-                          final Widget chatInput = GfChatInput(
-                            controller: _input,
-                            focusNode: _composerFocus,
-                            previewBuilder: (_) =>
-                                StickerSuggestionBar.text(controller: _input),
-                            accessoryBuilder: (insert) =>
-                                StickerPicker(onInsert: insert),
-                            accessoryMinHeight: StickerPicker.comfortableHeight,
-                            onAttach: _showAttachments,
-                            attachLabel: l10n.messagesAttachments,
-                            clearOnSend: false,
-                            enabled: _drafts.current,
-                            hintText: l10n.messagesInputHint,
-                            sendLabel: l10n.commonSend,
-                            emojiLabel: l10n.messagesEmoji,
-                            keyboardLabel: l10n.messagesKeyboard,
-                            canSend:
-                                _historyReady &&
-                                !_attachingImage &&
-                                !outbox.sending,
-                            onSend: _send,
-                          );
-                          if (!keyboardCrunch) return chatInput;
-                          // Scaffold consumes viewInsets.bottom before laying
-                          // out body; forward the active keyboard height so
-                          // GfChatInput activates landscape crunch compaction.
-                          final MediaQueryData media = MediaQuery.of(
-                            inputContext,
-                          );
-                          return MediaQuery(
-                            data: media.copyWith(
-                              viewInsets: media.viewInsets.copyWith(
-                                bottom: effectiveKeyboardInset,
-                              ),
-                            ),
-                            child: chatInput,
-                          );
-                        },
+                      GfChatInput(
+                        controller: _input,
+                        focusNode: _composerFocus,
+                        previewBuilder: (_) =>
+                            StickerSuggestionBar.text(controller: _input),
+                        accessoryBuilder: (insert) =>
+                            StickerPicker(onInsert: insert),
+                        accessoryMinHeight: StickerPicker.comfortableHeight,
+                        onAttach: _showAttachments,
+                        attachLabel: l10n.messagesAttachments,
+                        clearOnSend: false,
+                        enabled: _drafts.current,
+                        hintText: l10n.messagesInputHint,
+                        sendLabel: l10n.commonSend,
+                        emojiLabel: l10n.messagesEmoji,
+                        keyboardLabel: l10n.messagesKeyboard,
+                        canSend:
+                            _historyReady &&
+                            !_attachingImage &&
+                            !outbox.sending,
+                        onSend: _send,
                       ),
                     ],
                   ),

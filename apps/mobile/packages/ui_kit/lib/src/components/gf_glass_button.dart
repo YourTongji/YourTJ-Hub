@@ -322,15 +322,19 @@ class _GfGlassPillButtonState extends State<GfGlassPillButton>
     final GfColors colors = GfTheme.colorsOf(context);
     final GfGlassThemeExtension glassTheme = GfTheme.glassOf(context);
     final GfTypography typography = GfTheme.typographyOf(context);
+    // Muting an already translucent label twice on an active tint makes
+    // disabled actions look actionable but leaves the title unreadable.
+    final variant = _enabled ? widget.variant : GfGlassVariant.regular;
+    final clarity = _enabled ? widget.clarity : GfGlassClarity.off;
     final bool fluid = GfGlassSurface.usesFluidMotion(context);
     final bool optical = GfGlassSurface.usesOpticalBlur(
       context,
-      clarity: widget.clarity,
+      clarity: clarity,
       tier: widget.tier,
     );
-    final Color foreground = !_enabled
-        ? colors.textDisabled
-        : glassTheme.resolveForeground(widget.variant, colors);
+    final foreground = _enabled
+        ? glassTheme.resolveForeground(variant, colors)
+        : colors.textSecondary;
 
     final Widget innerBody =
         widget.child ??
@@ -394,16 +398,16 @@ class _GfGlassPillButtonState extends State<GfGlassPillButton>
                   child: CustomPaint(
                     foregroundPainter: _GlassTouchPainter(
                       colors: colors,
-                      prominent: widget.variant == GfGlassVariant.tinted,
+                      prominent: variant == GfGlassVariant.tinted,
                       press: press.clamp(0.0, 1.0),
                       focused: _focused,
                     ),
                     child: GfGlassSurface(
-                      variant: widget.variant,
+                      variant: variant,
                       shape: GfGlassShape.capsule,
-                      clarity: widget.clarity,
+                      clarity: clarity,
                       tier: widget.tier,
-                      elevation: widget.variant != GfGlassVariant.clear,
+                      elevation: _enabled && variant != GfGlassVariant.clear,
                       child: const SizedBox.expand(),
                     ),
                   ),
@@ -416,7 +420,7 @@ class _GfGlassPillButtonState extends State<GfGlassPillButton>
             ],
           );
         },
-        child: Opacity(opacity: _enabled ? 1.0 : 0.6, child: content),
+        child: content,
       ),
     );
 

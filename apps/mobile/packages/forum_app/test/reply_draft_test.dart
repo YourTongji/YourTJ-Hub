@@ -448,15 +448,34 @@ void main() {
       await pumpTopic(tester);
       await open(tester);
       composer(tester).controller.text = '已经写好的正文';
-      final actions = tester
-          .widgetList<PostActions>(find.byType(PostActions))
-          .toList();
-      actions.firstWhere((action) => action.post.id == 9002).onReply!();
-      await tester.pumpAndSettle();
+      // The expanded dock reduces the lazy list's viewport. Reach each
+      // reply as a reader would instead of caching offscreen callbacks.
+      Future<void> chooseTarget(int id) async {
+        final reply = find.descendant(
+          of: find.byWidgetPredicate(
+            (widget) => widget is PostActions && widget.post.id == id,
+          ),
+          matching: find.byTooltip('回复'),
+        );
+        await tester.scrollUntilVisible(
+          reply,
+          160,
+          scrollable: find
+              .descendant(
+                of: find.byType(CustomScrollView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(reply.hitTestable());
+        await tester.pumpAndSettle();
+      }
+
+      await chooseTarget(9002);
       expect(composer(tester).controller.text, '@bob 已经写好的正文');
       expect(composer(tester).targetName, 'bob');
-      actions.firstWhere((action) => action.post.id == 9003).onReply!();
-      await tester.pumpAndSettle();
+      await chooseTarget(9003);
       expect(composer(tester).controller.text, '@carol 已经写好的正文');
       composer(tester).onCollapse!();
       await tester.pumpAndSettle();

@@ -194,6 +194,33 @@ void main() {
       });
     }
 
+    testWidgets('sheet blur reflects edge samples before tinting', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        _app(
+          const GfGlassSurface.regular(
+            useSheetBlur: true,
+            child: SizedBox(width: 240, height: 160),
+          ),
+        ),
+      );
+      final backdrop = find.byType(BackdropFilter);
+      final glass = GfTheme.glassOf(tester.element(backdrop));
+      final sigma = glass.blurSigmaSheet;
+      expect(
+        tester.widget<BackdropFilter>(backdrop).filter,
+        ui.ImageFilter.compose(
+          outer: ui.ImageFilter.blur(
+            sigmaX: sigma,
+            sigmaY: sigma,
+            tileMode: ui.TileMode.mirror,
+          ),
+          inner: ColorFilter.matrix(glass.saturationMatrix),
+        ),
+      );
+    });
+
     testWidgets('Tier A, Tier B, Tier C behave as specified', (
       WidgetTester tester,
     ) async {

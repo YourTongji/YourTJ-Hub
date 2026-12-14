@@ -41,7 +41,7 @@ class _FixedClarityNotifier extends GlassClarityNotifier {
   GfGlassClarity build() => _clarity;
 }
 
-Map<String, dynamic> _topicWithReplyJson() {
+Map<String, dynamic> _topicWithReplyJson({required bool guest}) {
   final json = topicDetailPayloadJson();
   final props = json['props'] as Map<String, dynamic>;
   final stream = props['postStream'] as Map<String, dynamic>;
@@ -66,17 +66,29 @@ Map<String, dynamic> _topicWithReplyJson() {
   stream['maxPostNo'] = 2;
   stream['total'] = 2;
   (props['topic'] as Map<String, dynamic>)['replyCount'] = 1;
-  (props['permissions'] as Map<String, dynamic>)['canPost'] = true;
+  (props['permissions'] as Map<String, dynamic>)['canPost'] = !guest;
+  final layout = json['layout'] as Map<String, dynamic>;
+  (layout['viewer'] as Map<String, dynamic>)['isAuthenticated'] = !guest;
   return json;
+}
+
+class _FoldSnapshot extends NativeWindowSnapshotNotifier {
+  _FoldSnapshot(this.window);
+  final GfNativeWindowSnapshot window;
+
+  @override
+  GfNativeWindowSnapshot build() => window;
 }
 
 Future<void> _pumpTopic(
   WidgetTester tester, {
   required Size size,
   WindowReservedRegions? reserved,
+  bool guest = false,
   EdgeInsets padding = EdgeInsets.zero,
   EdgeInsets viewInsets = EdgeInsets.zero,
   GfGlassClarity clarity = GfGlassClarity.balanced,
+  GfNativeWindowSnapshot? nativeWindow,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -103,7 +115,11 @@ Future<void> _pumpTopic(
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (_, _) => const TopicPage(topicId: 100)),
-      GoRoute(path: '/login', builder: (_, _) => const Scaffold()),
+      GoRoute(
+        path: '/login',
+        builder: (_, _) =>
+            Scaffold(appBar: AppBar(title: const Text('Sign in'))),
+      ),
     ],
   );
   addTearDown(router.dispose);
@@ -113,15 +129,19 @@ Future<void> _pumpTopic(
       overrides: [
         apiClientProvider.overrideWithValue(client),
         pageRepositoryProvider.overrideWithValue(
-          _TopicTestPages(client, _topicWithReplyJson()),
+          _TopicTestPages(client, _topicWithReplyJson(guest: guest)),
         ),
         currentUserProvider.overrideWith(
-          (_) async => const CurrentUser(id: 99, username: 'me'),
+          (_) async => guest ? null : const CurrentUser(id: 99, username: 'me'),
         ),
         tokenStorageProvider.overrideWithValue(MemoryTokenStorage()),
         offlineTopicCacheProvider.overrideWithValue(NoopOfflineCache()),
         writingStoreProvider.overrideWithValue(WritingStore()),
         glassClarityProvider.overrideWith(() => _FixedClarityNotifier(clarity)),
+        if (nativeWindow != null)
+          nativeWindowSnapshotProvider.overrideWith(
+            () => _FoldSnapshot(nativeWindow),
+          ),
         if (reserved != null)
           windowReservedRegionsProvider.overrideWith(
             (_) => Stream<WindowReservedRegions>.value(reserved),
@@ -146,6 +166,77 @@ void main() {
     VisibilityDetectorController.instance.updateInterval = Duration.zero;
   });
 
+  testWidgets(
+    'expanded topic and replies respect both edges of the active fold',
+    (tester) async {
+      const native = GfNativeWindowSnapshot(
+        size: Size(951, 669),
+        safeArea: EdgeInsets.only(left: 84, bottom: 34),
+        userInterfaceIdiom: GfUserInterfaceIdiom.phone,
+        divisionRects: [Rect.fromLTRB(455.5, 0, 495.5, 669)],
+      );
+      await _pumpTopic(
+        tester,
+        size: native.size,
+        padding: native.safeArea,
+        nativeWindow: native,
+      );
+      final body = tester.getRect(find.byKey(const Key('topic-content-pane')));
+      final replies = tester.getRect(
+        find.byKey(const Key('topic-replies-pane')),
+      );
+      final composer = tester.getRect(
+        find.byKey(const Key('topic-composer-pane')),
+      );
+      expect(body.left, native.safeArea.left);
+      expect(body.right, native.divisionRects.single.left);
+      expect(replies.left, native.divisionRects.single.right);
+      expect(composer.left, replies.left);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final leftHUD in [false, true]) {
+    testWidgets(
+      'large-text topic and input share the safe pane (HUD on left: $leftHUD)',
+      (tester) async {
+        const gap = Rect.fromLTRB(455.5, 0, 495.5, 669);
+        final window = GfNativeWindowSnapshot(
+          size: const Size(951, 669),
+          safeArea: EdgeInsets.only(
+            left: leftHUD ? 84 : 0,
+            right: leftHUD ? 0 : 84,
+            bottom: 34,
+          ),
+          userInterfaceIdiom: GfUserInterfaceIdiom.phone,
+          divisionRects: const [gap],
+        );
+        tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await _pumpTopic(
+          tester,
+          size: window.size,
+          padding: window.safeArea,
+          nativeWindow: window,
+        );
+        final replies = find.byKey(const Key('topic-replies-pane'));
+        final composer = find.byKey(const Key('topic-composer-pane'));
+        expect(find.byKey(const Key('topic-content-pane')), findsNothing);
+        for (final pane in [replies, composer]) {
+          final rect = tester.getRect(pane);
+          expect(rect.overlaps(gap), isFalse, reason: '$rect across $gap');
+          expect(rect.center.dx > gap.center.dx, leftHUD);
+          expect(rect.left, greaterThanOrEqualTo(window.safeArea.left));
+          expect(
+            rect.right,
+            lessThanOrEqualTo(window.size.width - window.safeArea.right),
+          );
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('Duo topic reading viewport ends above floating actions', (
     tester,
   ) async {
@@ -158,6 +249,135 @@ void main() {
     final reader = tester.getRect(find.byKey(const Key('topic-replies-pane')));
     expect(reader.bottom, lessThanOrEqualTo(dock.top));
     expect(dock.top - reader.bottom, lessThanOrEqualTo(16));
+    expect(tester.takeException(), isNull);
+  });
+
+  const coverPocket = WindowReservedRegions(
+    size: Size(466, 678),
+    safeArea: EdgeInsets.only(right: 84, bottom: 34),
+    occlusions: [Rect.fromLTWH(382, 0, 84, 208)],
+  );
+  const innerPocket = WindowReservedRegions(
+    size: Size(951, 669),
+    safeArea: EdgeInsets.only(right: 84, bottom: 20),
+    occlusions: [Rect.fromLTWH(867, 0, 84, 140)],
+  );
+
+  testWidgets('guest taps the center of the Duo reply bar to sign in', (
+    tester,
+  ) async {
+    await _pumpTopic(
+      tester,
+      size: coverPocket.size,
+      padding: coverPocket.safeArea,
+      reserved: coverPocket,
+      guest: true,
+    );
+    final bar = find.byKey(const Key('topic-composer-pane'));
+    await tester.tapAt(tester.getCenter(bar));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in'), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isFalse);
+    tester.element(find.text('Sign in')).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(EditableText), findsNothing);
+    expect(bar, findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (pocket, ime, keepRail) in [
+    (coverPocket, 265.0, false),
+    (innerPocket, 227.0, true),
+  ]) {
+    testWidgets('quick reply stays focused above the IME on ${pocket.size}', (
+      tester,
+    ) async {
+      await _pumpTopic(
+        tester,
+        size: pocket.size,
+        padding: pocket.safeArea,
+        reserved: pocket,
+      );
+      final field = find.descendant(
+        of: find.byType(GfFloatingComposer),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(field, '保留这条回复');
+      final editor = tester.widget<EditableText>(field);
+      editor.controller.selection = const TextSelection.collapsed(offset: 2);
+      await tester.pumpAndSettle();
+      final value = editor.controller.value;
+      final reader = find.byKey(const Key('topic-replies-pane'));
+      tester.view.padding = const FakeViewPadding(right: 84);
+      tester.view.viewInsets = FakeViewPadding(bottom: ime);
+      await tester.pumpAndSettle();
+      expect(
+        find.byType(TopicSideActions),
+        keepRail ? findsOneWidget : findsNothing,
+      );
+      expect(field, findsOneWidget);
+      expect(editor.focusNode.hasPrimaryFocus, isTrue);
+      expect(tester.widget<EditableText>(field).controller.value, value);
+      expect(
+        tester.getRect(field).bottom,
+        lessThanOrEqualTo(pocket.size.height - ime),
+      );
+      expect(
+        tester.getRect(reader).bottom,
+        lessThanOrEqualTo(tester.getRect(field).top),
+      );
+
+      // Fold/rotate before the native geometry for the new window arrives.
+      tester.view.physicalSize = const Size(678, 422);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 245);
+      await tester.pumpAndSettle();
+      expect(editor.focusNode.hasPrimaryFocus, isTrue);
+      expect(tester.widget<EditableText>(field).controller.value, value);
+      expect(tester.getRect(field).bottom, lessThanOrEqualTo(177));
+      await tester.enterText(field, '往返通勤\n第一行\n第二行\n第三行\n第四行\n草稿末尾');
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(field).bottom, lessThanOrEqualTo(177));
+      final l10n = AppLocalizations.of(tester.element(field));
+      await tester.tap(find.byTooltip(l10n.commonHideKeyboard));
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(find.byType(GfFloatingControls), findsOneWidget);
+      await tester.tap(find.byTooltip(l10n.topicJoinDiscussion));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        endsWith('草稿末尾'),
+      );
+
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('expanding a quick reply keeps the draft and insertion point', (
+    tester,
+  ) async {
+    await _pumpTopic(
+      tester,
+      size: coverPocket.size,
+      padding: coverPocket.safeArea,
+      reserved: coverPocket,
+    );
+    final field = find.byType(EditableText);
+    await tester.enterText(field, '这条回复保留插入位置');
+    final editor = tester.widget<EditableText>(field);
+    editor.controller.selection = const TextSelection.collapsed(offset: 4);
+    final value = editor.controller.value;
+    tester.view.padding = const FakeViewPadding(right: 84);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 265);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(GfFloatingComposer.leadingOrbKey));
+    await tester.pumpAndSettle();
+    expect(find.byType(GfPostComposer), findsOneWidget);
+    final full = tester.widget<EditableText>(field);
+    expect(full.controller.value, value);
+    expect(full.focusNode.hasPrimaryFocus, isTrue);
+    expect(tester.getRect(field).bottom, lessThanOrEqualTo(413));
     expect(tester.takeException(), isNull);
   });
 
@@ -231,6 +451,172 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final (size, padding, ime) in [
+    (const Size(874, 402), const EdgeInsets.symmetric(horizontal: 62), 224.0),
+    (const Size(678, 422), const EdgeInsets.only(right: 84), 230.0),
+  ]) {
+    testWidgets('reply editor reserves the full reading width at $size', (
+      tester,
+    ) async {
+      await _pumpTopic(tester, size: size, padding: padding);
+      final pane = find.byKey(const Key('topic-replies-pane'));
+      final scroll = find.descendant(
+        of: pane,
+        matching: find.byType(CustomScrollView),
+      );
+      final reader = tester.widget<CustomScrollView>(scroll).controller!;
+      reader.jumpTo(42);
+      await tester.pumpAndSettle();
+      final offset = reader.offset;
+      expect(offset, greaterThan(0));
+      tester
+          .widget<GfFloatingControls>(find.byType(GfFloatingControls))
+          .onOpenReply!();
+      await tester.pumpAndSettle();
+      final editor = find.byType(GfPostComposer);
+      final input = find.descendant(
+        of: editor,
+        matching: find.byType(EditableText),
+      );
+      final state = tester.state<EditableTextState>(input);
+      expect(
+        tester.getRect(pane).bottom,
+        lessThanOrEqualTo(tester.getRect(editor).top),
+      );
+      tester.view.viewInsets = FakeViewPadding(bottom: ime);
+      await tester.pumpAndSettle();
+      await tester.enterText(input, '@');
+      await tester.pumpAndSettle();
+      expect(pane, findsNothing, reason: 'No space for a readable row');
+      await tester.enterText(input, '@alice ');
+      await tester.pumpAndSettle();
+      expect(pane, findsNothing);
+      expect(input.hitTestable(), findsOneWidget);
+      expect(tester.state(input), same(state));
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(pane).bottom,
+        lessThanOrEqualTo(tester.getRect(editor).top),
+      );
+      expect(tester.widget<CustomScrollView>(scroll).controller, same(reader));
+      expect(reader.offset, closeTo(offset, 1));
+      expect(tester.state(input), same(state));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets(
+    'cover keyboard leaves room for the quoted reply and its target',
+    (tester) async {
+      // Height below the DEV row on a 466 × 678 cover.
+      await _pumpTopic(
+        tester,
+        size: const Size(466, 634),
+        padding: const EdgeInsets.only(right: 84),
+      );
+      await tester.ensureVisible(find.text('爱丽丝'));
+      await tester.pumpAndSettle();
+      await tester.longPress(find.text('爱丽丝'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('引用'));
+      await tester.pumpAndSettle();
+      final composer = find.byType(GfPostComposer);
+      final field = find.descendant(
+        of: composer,
+        matching: find.byType(EditableText),
+      );
+      final inputState = tester.state(field);
+      final label = tester.widget<GfPostComposer>(composer).targetLabel!;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 304);
+      await tester.pumpAndSettle();
+      final target = find.descendant(of: composer, matching: find.text(label));
+      final frame = tester.getRect(composer);
+      expect(tester.getRect(target).top, greaterThanOrEqualTo(frame.top));
+      expect(target.hitTestable(), findsOneWidget);
+      expect(tester.getRect(field).top, greaterThanOrEqualTo(frame.top));
+      expect(frame.bottom, lessThanOrEqualTo(634 - 304));
+      expect(find.text('发送').hitTestable(), findsOneWidget);
+      const suggestions = ValueKey<String>('mention-candidates-glass');
+      await tester.enterText(field, '@');
+      await tester.pumpAndSettle();
+      expect(find.byKey(suggestions), findsOneWidget);
+      expect(field.hitTestable(), findsOneWidget);
+      await tester.enterText(field, '周六的开放时间一样吗？');
+      await tester.pumpAndSettle();
+      expect(find.byKey(suggestions), findsNothing);
+      expect(target.hitTestable(), findsOneWidget);
+      expect(tester.state(field), same(inputState));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final (size, padding, keyboard) in [
+    // Landscape cover below the DEV row, and a phone with a gesture inset.
+    (const Size(678, 422), const EdgeInsets.only(right: 84), 193.0),
+    (const Size(874, 402), const EdgeInsets.symmetric(horizontal: 62), 224.0),
+    (const Size(874, 358), const EdgeInsets.symmetric(horizontal: 62), 224.0),
+  ]) {
+    testWidgets(
+      'short keyboard keeps mention choices and reply editable at $size',
+      (tester) async {
+        await _pumpTopic(tester, size: Size(size.width, 844), padding: padding);
+        await tester.ensureVisible(find.text('爱丽丝'));
+        await tester.pumpAndSettle();
+        await tester.longPress(find.text('爱丽丝'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('引用'));
+        await tester.pumpAndSettle();
+        final composer = find.byType(GfPostComposer);
+        final field = find.descendant(
+          of: composer,
+          matching: find.byType(EditableText),
+        );
+        final editor = tester.state<EditableTextState>(field);
+        final label = tester.widget<GfPostComposer>(composer).targetLabel!;
+        final target = find.descendant(
+          of: composer,
+          matching: find.text(label),
+        );
+        tester.view.physicalSize = size;
+        tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+        await tester.pumpAndSettle();
+        await tester.enterText(field, '请问 @');
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final list = find.byKey(
+          const ValueKey<String>('mention-candidates-glass'),
+        );
+        final first = find.descendant(of: list, matching: find.text('@alice'));
+        final frame = tester.getRect(composer);
+        expect(tester.getRect(field).top, greaterThanOrEqualTo(frame.top));
+        expect(field.hitTestable(), findsOneWidget);
+        expect(target.hitTestable(), findsOneWidget);
+        expect(tester.getRect(list).overlaps(frame), isFalse);
+        expect(
+          tester.getSize(list).height,
+          greaterThanOrEqualTo(kMentionRowHeight),
+        );
+        expect(first.hitTestable(), findsOneWidget);
+        expect(find.text('发送').hitTestable(), findsOneWidget);
+        expect(frame.bottom, lessThanOrEqualTo(size.height - keyboard));
+        await tester.tap(first);
+        await tester.pumpAndSettle();
+        expect(list, findsNothing);
+        expect(tester.state(field), same(editor));
+        expect(editor.widget.focusNode.hasFocus, isTrue);
+        final draft = editor.widget.controller;
+        expect(draft.text, '请问 @alice ');
+        expect(
+          draft.selection,
+          TextSelection.collapsed(offset: draft.text.length),
+        );
+        expect(target.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets(
     'Long-pressing a comment opens WeChat-style GfContextMenu and Copy / Quote actions work',

@@ -8,6 +8,8 @@ import 'package:go_router/go_router.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:forum_app/src/current_user.dart';
 import 'package:forum_app/src/local/writing_store.dart';
+import 'package:forum_app/src/pages/topic/mention_search.dart';
+import 'package:forum_app/src/pages/topic/mention_session.dart';
 import 'package:forum_app/src/pages/topic/post_editor.dart';
 import 'package:forum_app/src/providers.dart';
 import 'package:ui_kit/ui_kit.dart';
@@ -58,6 +60,7 @@ Future<({ProviderContainer container, _Posts posts})> _open(
   WidgetTester tester,
   WritingStore store, {
   int owner = 1,
+  MentionUserSearch? searchUsers,
 }) async {
   final client = GfApiClient(
     dio: Dio(),
@@ -68,6 +71,8 @@ Future<({ProviderContainer container, _Posts posts})> _open(
   final container = ProviderContainer(
     overrides: [
       apiClientProvider.overrideWithValue(client),
+      if (searchUsers != null)
+        mentionUserSearchProvider.overrideWithValue(searchUsers),
       postRepositoryProvider.overrideWithValue(posts),
       writingStoreProvider.overrideWithValue(store),
       currentUserProvider.overrideWith(
@@ -105,6 +110,46 @@ Future<({ProviderContainer container, _Posts posts})> _open(
 }
 
 void main() {
+  testWidgets('short post edit shares keyboard space with mention results', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(678, 422);
+    tester.view.padding = const FakeViewPadding(right: 84);
+    tester.view.viewPadding = tester.view.padding;
+    addTearDown(tester.view.reset);
+    await _open(
+      tester,
+      WritingStore(),
+      searchUsers: (q) async => [
+        for (var i = 0; i < 8; i++)
+          MentionUser(id: i + 2, username: 'alice$i', avatarUrl: ''),
+      ],
+    );
+    final field = find.descendant(
+      of: _field,
+      matching: find.byType(EditableText),
+    );
+    final editor = tester.state<EditableTextState>(field);
+    await tester.enterText(field, 'original reply @al');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 193);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(field.hitTestable(), findsOneWidget);
+    expect(find.text('Save').hitTestable(), findsOneWidget);
+    final first = find.text('@alice0');
+    expect(tester.getRect(first).right, lessThanOrEqualTo(678 - 84));
+    await tester.tap(first);
+    await tester.pumpAndSettle();
+    expect(first, findsNothing);
+    expect(tester.state(field), same(editor));
+    expect(editor.widget.focusNode.hasFocus, isTrue);
+    expect(editor.widget.controller.text, 'original reply @alice0 ');
+    expect(tester.getRect(_field).bottom, lessThanOrEqualTo(422 - 193));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
     'reply edits are durably recoverable before session-expiring HTTP',
     (tester) async {
@@ -164,6 +209,72 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     },
   );
+
+  testWidgets(
+    'save and leave keeps an edit locally and retries a failed write',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(678, 422);
+      tester.view.padding = const FakeViewPadding(right: 84);
+      addTearDown(tester.view.reset);
+      final store = _Store()..fail = true;
+      final result = await _open(tester, store);
+      const text = 'Unpublished edit';
+      await tester.enterText(_field, text);
+      final l10n = AppLocalizations.of(tester.element(find.byType(PostEditor)));
+      Future<void> leave() async {
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+        final action = find.text(l10n.draftKeepAndLeave);
+        expect(action.hitTestable(), findsOneWidget);
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+      }
+
+      await leave();
+      expect(find.text(l10n.draftLocalSaveFailed), findsOneWidget);
+      expect(tester.widget<TextField>(_field).controller!.text, text);
+      expect(result.posts.calls, 0);
+      store.fail = false;
+      await tester.enterText(_field, '$text again');
+      await leave();
+      expect(find.byType(PostEditor), findsNothing);
+      final owner = writingScope('https://example.test', 1);
+      expect((await store.drafts(owner)).single.content, '$text again');
+      expect(result.posts.calls, 0);
+      await tester.tap(find.text('Open editor'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(_field).controller!.text, '$text again');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('a session change cancels pending save and leave', (
+    tester,
+  ) async {
+    final store = _Store()..pending = Completer<void>();
+    final result = await _open(tester, store);
+    await tester.enterText(_field, 'private edit');
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    final action = find.text('Save and leave');
+    expect(action.hitTestable(), findsOneWidget);
+    await tester.tap(action);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.widget<TextField>(_field).readOnly, isTrue);
+    result.container.read(offlineCacheEpochProvider.notifier).invalidate();
+    store.pending!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Open editor'), findsOneWidget);
+    expect(result.posts.calls, 0);
+    expect(
+      await store.drafts(writingScope('https://example.test', 1)),
+      isEmpty,
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'a storage failure blocks HTTP and keeps input for a manual retry',

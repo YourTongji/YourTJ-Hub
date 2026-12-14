@@ -1,8 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../theme/gf_theme.dart';
 import '../../twemoji/twemoji_text.dart';
 import '../gf_motion.dart';
+
+const _padding = EdgeInsets.symmetric(
+  horizontal: GfSpace.md,
+  vertical: GfSpace.sm,
+);
 
 /// Quiet segmented choice with native focus, selected semantics and a minimum
 /// 48-pixel target. Labels may wrap as the system text size grows.
@@ -13,6 +20,7 @@ class GfSegmented<T> extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     this.expanded = true,
+    this.fitLabelPair = false,
   });
 
   /// (label, value) pairs rendered left to right.
@@ -24,6 +32,41 @@ class GfSegmented<T> extends StatelessWidget {
   /// Whether the control stretches to fill available width (web
   /// `inline-grid`; mobile keeps it full-width by default).
   final bool expanded;
+
+  /// For an expanded pair, redistribute spare width only if this keeps
+  /// both labels on one line. Otherwise the two segments stay equal.
+  final bool fitLabelPair;
+
+  double _leadingWidth(BuildContext context, double width) {
+    // Measure the selected weight on both sides to keep the targets still
+    // when selection changes. Preserve the full text scale and hit areas.
+    final style = GfTheme.typographyOf(context).subhead.copyWith(
+      fontWeight: MediaQuery.boldTextOf(context)
+          ? FontWeight.bold
+          : FontWeight.w600,
+    );
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      locale: Localizations.maybeLocaleOf(context),
+    );
+    double requiredWidth(String label) {
+      painter.text = TextSpan(text: label, style: style);
+      painter.layout();
+      return math.max(
+        GfControl.large,
+        painter.width.ceilToDouble() + _padding.horizontal,
+      );
+    }
+
+    final leading = requiredWidth(segments.first.$1);
+    final trailing = requiredWidth(segments.last.$1);
+    painter.dispose();
+    final half = width / 2;
+    return leading + trailing <= width
+        ? half.clamp(leading, width - trailing)
+        : half;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,17 +81,29 @@ class GfSegmented<T> extends StatelessWidget {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final stretch = expanded && constraints.hasBoundedWidth;
+          Widget item((String, T) segment) => _SegmentedItem<T>(
+            label: segment.$1,
+            selected: segment.$2 == selected,
+            onTap: () => onSelected(segment.$2),
+          );
+          if (stretch && fitLabelPair && segments.length == 2) {
+            return Row(
+              children: [
+                SizedBox(
+                  width: _leadingWidth(context, constraints.maxWidth),
+                  child: item(segments.first),
+                ),
+                Expanded(child: item(segments.last)),
+              ],
+            );
+          }
           return Row(
             mainAxisSize: stretch ? MainAxisSize.max : MainAxisSize.min,
             children: [
               for (final segment in segments)
                 Flexible(
                   fit: stretch ? FlexFit.tight : FlexFit.loose,
-                  child: _SegmentedItem<T>(
-                    label: segment.$1,
-                    selected: segment.$2 == selected,
-                    onTap: () => onSelected(segment.$2),
-                  ),
+                  child: item(segment),
                 ),
             ],
           );
@@ -96,11 +151,8 @@ class _SegmentedItem<T> extends StatelessWidget {
               onTap: onTap,
               customBorder: const StadiumBorder(),
               child: Container(
-                constraints: const BoxConstraints(minHeight: 48),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: GfSpace.md,
-                  vertical: GfSpace.sm,
-                ),
+                constraints: const BoxConstraints(minHeight: GfControl.large),
+                padding: _padding,
                 child: Align(
                   alignment: Alignment.center,
                   widthFactor: 1,

@@ -110,23 +110,31 @@ class GfAppBar extends StatelessWidget implements PreferredSizeWidget {
 
     final metrics = FoldableLayoutMetrics.of(context);
     final media = MediaQuery.of(context);
-    final top =
-        math.max(0.0, metrics.size.height - media.size.height) +
-        media.padding.top;
+    // The preview host consumes the top padding but deliberately preserves
+    // the native window size. Don't charge this strip to the toolbar again.
+    final top = math.max(
+      metrics.safeArea.top,
+      math.max(0.0, metrics.size.height - media.size.height) +
+          media.padding.top,
+    );
     var requiredInset = 0.0;
     for (final rect in metrics.occlusionRects) {
       if (rect.bottom <= top ||
           rect.top >= top + kToolbarHeight ||
-          rect.right < metrics.size.width - 240 ||
-          rect.isEmpty) {
+          !FoldableLayoutMetrics.isTrailingOcclusion(
+            rect,
+            metrics.size.width,
+          )) {
         continue;
       }
       requiredInset = math.max(requiredInset, metrics.size.width - rect.left);
     }
-    if (metrics.windowClass == GfWindowClass.duoInnerPortrait &&
-        metrics.nativeWindow?.userInterfaceIdiom ==
-            GfUserInterfaceIdiom.phone &&
-        (top == 0 || requiredInset > 0)) {
+    if ((top == 0 || requiredInset > 0) &&
+        FoldableLayoutMetrics.usesPortraitHudFallback(
+          metrics.size,
+          metrics.windowClass,
+          metrics.nativeWindow,
+        )) {
       requiredInset = math.max(
         requiredInset,
         FoldableLayoutMetrics.duoPortraitRadialHudFallbackInset,

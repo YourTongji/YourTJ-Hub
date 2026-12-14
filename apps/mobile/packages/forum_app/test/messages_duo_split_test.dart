@@ -139,10 +139,27 @@ void main() {
           .controller!;
       expect(tester.widget<TextField>(composerField).maxLines, 4);
 
+      final editable = find.descendant(
+        of: composerField,
+        matching: find.byType(EditableText),
+      );
+      final activeInput = tester.state<EditableTextState>(editable);
+      const caret = TextSelection.collapsed(offset: 7);
+      controller.selection = caret;
+      await tester.pump();
+      void expectActiveInput() {
+        expect(tester.state<EditableTextState>(editable), same(activeInput));
+        expect(activeInput.widget.focusNode.hasFocus, isTrue);
+        expect(controller.selection, caret);
+        expect(tester.testTextInput.hasAnyClients, isTrue);
+      }
+
+      expectActiveInput();
       // Open landscape keyboard (260pt height).
       tester.view.viewInsets = const FakeViewPadding(bottom: 260);
       await tester.pumpAndSettle();
 
+      expectActiveInput();
       // Split columns never collapse under keyboard crunch.
       expect(find.byKey(GfAdaptiveSplitView.masterPaneKey), findsOneWidget);
       expect(find.byKey(GfAdaptiveSplitView.detailPaneKey), findsOneWidget);
@@ -165,6 +182,7 @@ void main() {
       // Close keyboard and verify smooth recovery.
       tester.view.resetViewInsets();
       await tester.pumpAndSettle();
+      expectActiveInput();
       expect(tester.widget<TextField>(composerField).maxLines, 4);
       expect(controller.text, 'Keep draft during keyboard crunch');
       expect(tester.takeException(), isNull);
