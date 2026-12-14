@@ -22,29 +22,12 @@ class GfFoldSafeArea extends StatelessWidget {
   final bool enabled;
   final Widget child;
 
-  EdgeInsets _insets(double width) {
-    final window = metrics.nativeWindow;
-    if (!enabled || window == null) return EdgeInsets.zero;
-    final gap = metrics.verticalDivisionForWidth(
-      width,
-      minLeading: 0,
-      minTrailing: 0,
-    );
-    if (gap == null) return EdgeInsets.zero;
-    final safe = (width - window.size.width).abs() < .5
-        ? window.safeArea
-        : EdgeInsets.zero;
-    return gap.left - safe.left >= width - gap.right - safe.right
-        ? EdgeInsets.only(right: width - gap.left)
-        : EdgeInsets.only(left: gap.right);
-  }
-
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
       final media = MediaQuery.of(context);
       final width = bounds.maxWidth;
-      final insets = _insets(width);
+      final insets = enabled ? metrics.singlePaneInsets(width) : EdgeInsets.zero;
       // Keep the route and editing state mounted as the fold appears.
       return Padding(
         padding: insets,

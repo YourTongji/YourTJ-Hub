@@ -1011,6 +1011,9 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
           key: CourseDetailPage.floatingActionBarKey,
           color: Colors.transparent,
           child: SafeArea(
+            minimum: FoldableLayoutMetrics.of(
+              context,
+            ).singlePaneInsets(MediaQuery.sizeOf(context).width),
             top: false,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),

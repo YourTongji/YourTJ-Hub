@@ -720,6 +720,26 @@ class FoldableLayoutMetrics {
   final GfOpticalEnvironment opticalEnvironment;
   final GfNativeWindowSnapshot? nativeWindow;
 
+  /// Clearance for one column or an action bar on a partially open screen.
+  /// Use the wider side after accounting for the outer system safe area.
+  /// A surrounding SafeArea may already have consumed that outer edge.
+  EdgeInsets singlePaneInsets(double width) {
+    final window = nativeWindow;
+    if (window == null) return EdgeInsets.zero;
+    final gap = verticalDivisionForWidth(
+      width,
+      minLeading: 0,
+      minTrailing: 0,
+    );
+    if (gap == null) return EdgeInsets.zero;
+    final safe = (width - window.size.width).abs() < .5
+        ? window.safeArea
+        : EdgeInsets.zero;
+    return gap.left - safe.left >= width - gap.right - safe.right
+        ? EdgeInsets.only(right: width - gap.left)
+        : EdgeInsets.only(left: gap.right);
+  }
+
   /// Clamped text-scale factor (`1.0 .. 1.4`) used by responsive sizing rules.
   double get clampedTextScale => textScale.clamp(1.0, 1.4);
 
