@@ -10,6 +10,8 @@ Reference · [数据边界、监控和保留](../architecture/contracts-and-data
 | --- | --- |
 | `TestInboxCrossSession` | 默认 Go 路由回归。两个独立登录态连到同一个回环 HTTP 服务，使用实际鉴权、路由和 SQLite。四个账户覆盖双向已读、稍后提醒和不再展示。额外检查其他账户详情、已读、归档、领奖和后台活动操作被拒绝 |
 | `TestInboxBrowserAndDart` | 设置 `YOURTJ_INBOX_CLIENTS=1`。先安装 Web 依赖并构建共享 client，安装 Playwright Chromium，解析 Flutter workspace 依赖，确保 Node 和 Dart 在 PATH。可用 `YOURTJ_BROWSER_PATH` 指定浏览器、`YOURTJ_SCREENSHOT_DIR` 指定已有截图目录。使用相同服务和数据库断言 |
+| `TestInboxDispatchRotation` | 任务队列首批 10 个任务让出后，第 11 个到期活动先于它们得到执行机会，未来任务继续等待 |
+| `TestPostgreSQLInboxRewardUnlink` | 分别执行过期匿名化、账号匿名化及删除。核对已授予和已撤销徽章的来源键清理及其他账号隔离 |
 | `TestPostgreSQLInboxCrossSession` | 预先锁定一封投递，固定两个独立 PostgreSQL 会话。第三方持锁期间从 pg_stat_activity 确认两条领取查询都在等待投递行锁，释放锁后核对两份回执、一个有效项、一项过期及唯一徽章 |
 | `TestPostgreSQLInboxClaimReplay` | 截止时间落在两笔提交之间、响应丢失、首笔或后续事务回滚。只向原收件人返回已提交事实，已撤回的活动不返回回执 |
 | `TestPostgreSQLDispatchResumeExhausted` | 真实批处理连续失败至耗尽，须重新确认，断言游标、评估时间、投递上限、过期租约和去重 |
@@ -19,8 +21,9 @@ Reference · [数据边界、监控和保留](../architecture/contracts-and-data
 运行命令（按上表启用需要的依赖）。
 
 ```sh
+go test ./app/models/forum/taskQueue -count=1 -run TestInboxDispatchRotation
 go test ./app/http/routes -count=1 -v -timeout=3m -run '^TestInbox(CrossSession|BrowserAndDart)$'
-go test ./app/service/inboxmailservice -count=1 -v -timeout=5m -run '^TestPostgreSQL(Inbox(CrashRecovery|ForumLoad|CrossSession|ClaimReplay)|DispatchResumeExhausted)$'
+go test ./app/service/inboxmailservice -count=1 -v -timeout=5m -run '^TestPostgreSQL(Inbox(CrashRecovery|ForumLoad|CrossSession|ClaimReplay|RewardUnlink)|DispatchResumeExhausted)$'
 ```
 
 ## 2026-12-13 本地结果

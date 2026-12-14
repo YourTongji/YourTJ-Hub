@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '@/admin/styles/inbox-prose.css'
 import type { InboxEditorOptions, InboxMessageView } from '@gooseforum/client'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'

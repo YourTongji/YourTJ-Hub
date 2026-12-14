@@ -1,0 +1,7 @@
+/* Compile the shared reading styles separately. Loading the site entry here
+   would also reset the admin controls and replace their primary color. */
+@layer theme, base, components, utilities;
+@reference "tailwindcss";
+@plugin "@tailwindcss/typography";
+@import "../../styles/tokens.css";
+@import "../../styles/prose.css";

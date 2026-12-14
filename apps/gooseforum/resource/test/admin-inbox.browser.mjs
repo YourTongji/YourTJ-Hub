@@ -55,7 +55,7 @@ for (const width of [390, 1280]) {
         return success(result)
       }
       if (action === 'test-send') return success(read('test-receipt'))
-      if (action === 'message-preview') return success({ ...body, renderedHTML: '<p>Message body</p>' })
+      if (action === 'message-preview') return success({ ...body, renderedHTML: '<h2>Campus</h2><p>Message body</p><ul><li>First</li></ul><ol><li>Second</li></ol><table><tbody><tr><td>Place</td></tr></tbody></table><p><a href="/courses">Details</a></p>' })
       if (action === 'audience-preview') return success({ evaluationAt: '2026-01-02T03:04:05Z', count: 34, excluded: { bots: 2, deleted: 1 }, sample: [7, 42] })
       if (action === 'create' || action === 'update') {
         record.spec = body.spec
@@ -123,6 +123,17 @@ for (const width of [390, 1280]) {
       await button('Send to myself').click()
       await page.getByText('Test delivered as letter 7201.').waitFor()
       await capture('preview')
+      const prose = await page.locator('article .gf-prose-post').evaluate(node => {
+        const style = selector => getComputedStyle(node.querySelector(selector))
+        return {
+          hierarchy: parseFloat(style('h2').fontSize) > parseFloat(style('p').fontSize),
+          bullet: style('ul').listStyleType,
+          number: style('ol').listStyleType,
+          cells: parseFloat(style('td').paddingInlineStart) > 0,
+          link: style('a').color !== style('p').color || style('a').textDecorationLine.includes('underline'),
+        }
+      })
+      assert.deepEqual(prose, { hierarchy: true, bullet: 'disc', number: 'decimal', cells: true, link: true })
       await next()
       await page.getByText('34 matching accounts').waitFor()
       await capture('review')
