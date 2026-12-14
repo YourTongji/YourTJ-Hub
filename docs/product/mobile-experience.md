@@ -365,11 +365,24 @@ nudged clear of active vertical hinges):
   scales in when unread content arrives, nudges once when the count grows, rolls its digits up or
   down as the count changes, and eases its width between digit counts. The wide rail uses the same
   mark. Reduced motion shows changes at once.
-  Holding any destination for 320 ms magnifies its glyph, name and unread mark. Slide along
-  the dock or rail to inspect another destination and release over it to switch. Lifting over
-  the original destination closes a preview with no shortcuts. Campus and signed-in Notifications
-  include shortcuts below the enlarged destination. The panel opens above the dock or toward the
-  content beside a vertical rail.
+  Holding any destination for 320 ms expands the dock or rail in place. All visible destinations
+  show their names. Narrow previews use short localized names when the full names do not fit.
+  Tooltips, shortcut panels and screen readers retain the full names.
+  The selected destination stays filled while the lens moves. The preview exposes the full
+  destination name and unread status as a live region. On a bottom bar the lens anchors to the
+  row of controls above the home indicator.
+  One enlarged lens follows the finger, keeping unread marks with their glyphs
+  and the page readable behind the navigation. Slide along the dock or rail and lift over another
+  destination to switch. Lifting on the original destination closes the lens. For Campus and
+  signed-in Notifications, lifting in place or sliding inward also reveals shortcuts above the
+  dock or toward the content beside a vertical rail. Screen readers open these shortcuts directly.
+  The side rail centers in the free screen strip and limits expansion below system controls.
+  When the resting rail already fits its labels, expanding it preserves its vertical bounds.
+  In short landscape phone windows the rail shows four icons within reach, with names
+  available on hold and to screen readers. A partially folded portrait window keeps the bottom
+  dock even with large text. Shortcuts stay on the same side of the fold as the pressed item.
+  Long lists scroll below their fixed heading. Changing the folding region cancels a held
+  selection even if the window dimensions do not change.
   Ordinary rails and icon-only side-pocket rails offer the same shortcuts, hints and held-slide
   selection as the bottom dock. Side menus stay within the root window's content safe area and
   above the keyboard, independently of the rail's removed safe-area padding.

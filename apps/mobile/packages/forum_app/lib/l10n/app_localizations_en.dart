@@ -54,6 +54,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get navHome => 'Home';
 
   @override
+  String get navHomeCompact => 'Home';
+
+  @override
+  String get navNotificationsCompact => 'Alerts';
+
+  @override
+  String get navMessagesCompact => 'Chats';
+
+  @override
   String get navSearch => 'Search';
 
   @override

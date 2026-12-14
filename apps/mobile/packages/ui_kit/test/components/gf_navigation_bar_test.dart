@@ -267,6 +267,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pumpAndSettle();
 
+    expect(find.byKey(const ValueKey('gf-dock-magnifier')), findsOneWidget);
+    await gesture.moveBy(const Offset(0, -100));
+    await tester.pumpAndSettle();
     final Rect panel = tester.getRect(
       find.byKey(const ValueKey<String>('gf-dock-menu-panel')),
     );

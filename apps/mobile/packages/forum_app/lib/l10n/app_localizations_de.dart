@@ -55,6 +55,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get navHome => 'Startseite';
 
   @override
+  String get navHomeCompact => 'Start';
+
+  @override
+  String get navNotificationsCompact => 'Hinweise';
+
+  @override
+  String get navMessagesCompact => 'Chats';
+
+  @override
   String get navSearch => 'Suchen';
 
   @override

@@ -50,6 +50,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get navHome => 'ホームへ';
 
   @override
+  String get navHomeCompact => 'ホーム';
+
+  @override
+  String get navNotificationsCompact => '通知';
+
+  @override
+  String get navMessagesCompact => 'DM';
+
+  @override
   String get navSearch => '検索';
 
   @override

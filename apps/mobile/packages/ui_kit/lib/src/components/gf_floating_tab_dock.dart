@@ -358,13 +358,14 @@ class _GfFloatingTabDockState extends State<GfFloatingTabDock>
     widget.onSelected(index);
   }
 
-  void _openItemMenu(int index) {
+  void _openItemMenu(int index, bool fromSemantics) {
     if (_openMenuHandle != null) return;
     final surface = _capsuleSurfaceKey.currentContext?.findRenderObject();
     if (surface is! RenderBox) return;
     final GfDockMenuHandle handle = _openMenuHandle = showGfTabMenu(
       context,
       items: widget.items,
+      magnify: !fromSemantics,
       index: index,
       currentIndex: widget.currentIndex,
       onSelected: widget.onSelected,
@@ -543,7 +544,8 @@ class _GfFloatingTabDockState extends State<GfFloatingTabDock>
                                         colors: colors,
                                         typography: typography,
                                         onTap: () => _handleTap(i),
-                                        onOpenMenu: () => _openItemMenu(i),
+                                        onOpenMenu: (semantics) =>
+                                            _openItemMenu(i, semantics),
                                         onMoveMenu: (Offset p) =>
                                             _openMenuHandle?.track(p),
                                         onReleaseMenu: (Offset p) =>
@@ -600,7 +602,7 @@ class _DockDestinationButton extends StatelessWidget {
   final GfColors colors;
   final GfTypography typography;
   final VoidCallback onTap;
-  final VoidCallback onOpenMenu;
+  final ValueChanged<bool> onOpenMenu;
   final ValueChanged<Offset> onMoveMenu;
   final ValueChanged<Offset> onReleaseMenu;
   final VoidCallback onCancelMenu;
@@ -627,11 +629,11 @@ class _DockDestinationButton extends StatelessWidget {
         enabled: true,
         selected: selected,
         onTap: onTap,
-        onLongPress: item.menu == null ? null : onOpenMenu,
+        onLongPress: item.menu == null ? null : () => onOpenMenu(true),
         hint: item.menuHint,
         child: GfDockMenuPress(
           enabled: true,
-          onOpen: onOpenMenu,
+          onOpen: () => onOpenMenu(false),
           onMove: onMoveMenu,
           onRelease: onReleaseMenu,
           onCancel: onCancelMenu,

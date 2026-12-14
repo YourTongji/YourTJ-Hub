@@ -18,6 +18,7 @@ class GfBottomNavigationItem {
     required this.label,
     required this.symbol,
     required this.selectedSymbol,
+    this.compactLabel,
     this.badge = false,
     this.badgeSemanticLabel,
     this.badgeCount,
@@ -26,6 +27,10 @@ class GfBottomNavigationItem {
   });
 
   final String label;
+
+  /// Short localized name for a narrow long-press preview. Tooltips, menus
+  /// and accessibility always use [label].
+  final String? compactLabel;
   final String symbol;
   final String selectedSymbol;
   final bool badge;
@@ -60,13 +65,18 @@ GfDockMenuHandle showGfTabMenu(
   bool enableHaptics = true,
   bool reduceMotion = false,
   bool magnify = true,
+  double? expansionTop,
 }) {
   final targets = [
     for (int i = 0; i < items.length; i++)
       GfDockMenuTarget(
         bounds: boundsOf(i),
         label: items[i].label,
+        compactLabel: items[i].compactLabel,
         symbol: items[i].selectedSymbol,
+        restingSymbol: items[i].symbol,
+        selected: i == currentIndex,
+        semanticsLabel: items[i].semanticsLabel,
         badge: items[i].badge,
         badgeCount: items[i].badgeCount,
         onSelected: i == currentIndex ? null : () => onSelected(i),
@@ -84,7 +94,10 @@ GfDockMenuHandle showGfTabMenu(
     context,
     entries: entries,
     label: items[index].label,
-    targets: magnify ? targets : const [],
+    targets: magnify
+        ? targets.where((t) => !t.bounds.isEmpty).toList()
+        : const [],
+    expansionTop: expansionTop,
     source: targets[index].bounds,
     dock: dock,
     placement: placement,
@@ -889,7 +902,7 @@ class _DockState extends State<_Dock> with TickerProviderStateMixin {
 
   GfDockMenuHandle? _menu;
 
-  void _openMenu(int index) {
+  void _openMenu(int index, {bool fromSemantics = false}) {
     if (_menu != null) return;
     final RenderObject? box = context.findRenderObject();
     if (box is! RenderBox) return;
@@ -899,6 +912,7 @@ class _DockState extends State<_Dock> with TickerProviderStateMixin {
     final GfDockMenuHandle menu = _menu = showGfTabMenu(
       context,
       items: widget.items,
+      magnify: !fromSemantics,
       index: index,
       currentIndex: widget.currentIndex,
       onSelected: widget.onSelected,
@@ -1077,7 +1091,7 @@ class _DockState extends State<_Dock> with TickerProviderStateMixin {
               onTap: () => _select(i),
               onLongPress: widget.items[i].menu == null
                   ? null
-                  : () => _openMenu(i),
+                  : () => _openMenu(i, fromSemantics: true),
               hint: widget.items[i].menuHint,
               child: ExcludeSemantics(
                 child: GfDockMenuPress(
@@ -1307,10 +1321,14 @@ class _BarState extends State<_Bar> {
     if (_pressed != index) setState(() => _pressed = index);
   }
 
-  void _openMenu(int index) {
+  void _openMenu(int index, {bool fromSemantics = false}) {
     if (_menu != null) return;
-    final RenderObject? bar = context.findRenderObject();
-    if (bar is! RenderBox) return;
+    Rect slotBounds(int index) {
+      final slot =
+          _slots[index].currentContext!.findRenderObject()! as RenderBox;
+      return slot.localToGlobal(Offset.zero) & slot.size;
+    }
+
     // The glyph rises back from the press; its platter stays lit.
     setState(() {
       _pressed = -1;
@@ -1319,15 +1337,15 @@ class _BarState extends State<_Bar> {
     final GfDockMenuHandle menu = _menu = showGfTabMenu(
       context,
       items: widget.items,
+      magnify: !fromSemantics,
       index: index,
       currentIndex: widget.currentIndex,
       onSelected: widget.onSelected,
-      boundsOf: (i) {
-        final slot = _slots[i].currentContext!.findRenderObject()! as RenderBox;
-        return slot.localToGlobal(Offset.zero) & slot.size;
-      },
+      boundsOf: slotBounds,
+      // The bar background extends into the system insets. The controls
+      // and their magnifier occupy just the actual row, including in RTL.
       dock: RRect.fromRectAndRadius(
-        bar.localToGlobal(Offset.zero) & bar.size,
+        slotBounds(0).expandToInclude(slotBounds(widget.items.length - 1)),
         Radius.zero,
       ),
     );
@@ -1378,7 +1396,9 @@ class _BarState extends State<_Bar> {
         selected: widget.currentIndex == i,
         label: item.semanticsLabel,
         onTap: () => widget.onSelected(i),
-        onLongPress: item.menu == null ? null : () => _openMenu(i),
+        onLongPress: item.menu == null
+            ? null
+            : () => _openMenu(i, fromSemantics: true),
         hint: item.menuHint,
         child: ExcludeSemantics(
           child: GfDockMenuPress(
