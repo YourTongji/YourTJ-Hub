@@ -45,6 +45,11 @@ class SearchPage extends ConsumerStatefulWidget {
 
 class _SearchPageState extends ConsumerState<SearchPage> {
   final TextEditingController _query = TextEditingController();
+
+  // Reparent the live editable and its input connection when a fold moves
+  // the field between the results column and the preview pane.
+  final _fieldKey = GlobalKey();
+
   AsyncValue<SearchPageProps>? _result;
   String _scope = 'all';
   WikiSearchResult? _wikiResult;
@@ -486,8 +491,11 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             ],
             Expanded(
               child: GfGlassSearchPill(
+                key: _fieldKey,
                 controller: _query,
-                autofocus: true,
+                // A submitted deep link is for reading. Autofocus would
+                // otherwise race the first search's keyboard dismissal.
+                autofocus: widget.initialQuery.trim().isEmpty,
                 hintText: l10n.searchHint,
                 clearLabel: l10n.courseCopyClearSearch,
                 onSubmitted: (_) => _search(),
@@ -529,14 +537,21 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                   if (!wide) {
                     final results = Column(
                       children: <Widget>[
-                        buildSearchHeader(),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: constraints.maxHeight,
+                          ),
+                          child: buildSearchHeader(),
+                        ),
                         Expanded(
                           child: Stack(
                             children: <Widget>[
                               Positioned.fill(
                                 child: _submittedQuery.isEmpty
                                     ? _buildBody(context)
-                                    : _buildScopedResults(context, wide: false),
+                                    : LayoutBuilder(
+                                        builder: _buildScopedResults,
+                                      ),
                               ),
                               Positioned(
                                 top: 0,
@@ -758,9 +773,14 @@ class _SearchPageState extends ConsumerState<SearchPage> {
 
   /// Type tabs and results share the app-wide horizontal swipe: the body
   /// follows the finger and the tab indicator tracks the same progress.
-  Widget _buildScopedResults(BuildContext context, {required bool wide}) {
+  Widget _buildScopedResults(BuildContext context, BoxConstraints constraints) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final int index = _scopes.indexOf(_scope);
+    // While editing at large sizes, keep at least one touch row for results.
+    // Leave the tab strip mounted to preserve the selected type and offset.
+    const padding = EdgeInsets.fromLTRB(12, 2, 12, 6);
+    final controls = GfTabBar.heightFor(context) + padding.vertical + 1;
+    final compact = constraints.maxHeight < controls + GfControl.touch;
     return TabSwipeSurface(
       index: index,
       length: _scopes.length,
@@ -769,9 +789,9 @@ class _SearchPageState extends ConsumerState<SearchPage> {
       child: Column(
         children: <Widget>[
           Offstage(
-            offstage: wide,
+            offstage: compact,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+              padding: padding,
               child: GfGlassSurface.regular(
                 shape: GfGlassShape.capsule,
                 borderRadius: BorderRadius.circular(GfRadius.full),
@@ -793,7 +813,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
             ),
           ),
           Offstage(
-            offstage: wide,
+            offstage: compact,
             child: GfDivider(color: GfTheme.colorsOf(context).separator),
           ),
           Expanded(

@@ -869,8 +869,10 @@ validation; simulator/debug execution does not establish production frame-rate g
   catalog, global search, Wiki and scheduler. Search fields provide a localized clear action and keyboard
   submission where applicable. Clearing global search resets results and pagination to its entry scope, and
   invalidates pending requests; account and publishing forms retain their separate form styling.
-- `Current`: global search opens with its field focused beside a back action when entered from
-  inside the app; a deep link to search opens without one. The empty field shows
+- `Current`: global search offers a back action when opened inside the app. An empty search
+  focuses the field for typing. A link with a submitted keyword shows results with the
+  keyboard closed until the reader taps the field. Switching between one and two columns
+  keeps the active input connection, selection and uncommitted text. The empty field shows
   two equal tiles that select Courses or Wiki in the same search page, followed
   by recent searches. Recent searches keep up to ten distinct queries per site and account (with a
   separate guest list), in device preferences only; users can remove one or clear all. Storage
@@ -879,11 +881,14 @@ validation; simulator/debug execution does not establish production frame-rate g
   is sent until a row or keyboard submission is chosen.
   Result type tabs pair each label with its symbol, share the width evenly and scroll horizontally
   when they no longer fit, such as at larger text sizes; they stay available during loading, empty
-  results and failures. Swiping the results moves to the adjacent type with the shared tab gesture,
-  normalized to the width of the results area. Switching type or retrying uses the last submitted
-  keyword; typing a different keyword does not search it until submission. Each result section identifies its
-  type and shows displayed rows separately from matching totals; in the all view, See all switches
-  to that type when more matches exist. Unqueried scopes are not labelled as zero, and the all-scope
+  results and failures. When the single column is too short to fit both the tabs and 44 points of
+  results below the field, the tabs temporarily recede. They return with the selected type and
+  scroll offset when space is available again. Swiping the results moves to the adjacent type
+  with the shared tab gesture, normalized to the width of the results area. Switching type or
+  retrying uses the last submitted keyword. A new keyword only takes effect on submission.
+  Each result section identifies its type and shows displayed rows separately from matching
+  totals. In the all view, See all switches to that type when more matches exist.
+  Unqueried scopes are not labelled as zero, and the all-scope
   view does not treat the topic total as an aggregate total. Empty results name the submitted keyword
   in every type. The six scopes are All, Topics, Users, Categories, Courses and Wiki.
   All concurrently requests the forum aggregate (including courses) and Wiki, displays up to three
