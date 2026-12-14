@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../layout/gf_adaptive_split_view.dart';
 import '../../theme/gf_theme.dart';
 import '../../twemoji/twemoji_text.dart';
 import '../atoms/gf_avatar.dart';
@@ -198,16 +199,25 @@ class GfUserCard extends StatelessWidget {
     this.statActions = const {},
     this.actions,
     this.details,
+    this.detailsLabel,
     this.avatarBadge,
     this.showHeader = true,
     this.coverHeight,
     this.compact = false,
   });
 
-  /// The same image crop is used by the public header and its live editor.
-  /// Leave room for system insets, 56px navigation and the avatar overlap.
-  static double coverHeightFor(double width, {double topInset = 0}) =>
-      math.max((width / 3).clamp(112.0, 168.0), topInset + 92);
+  static bool usesShortHeader(Size window) =>
+      window.width >= 520 && window.height > 0 && window.height < 500;
+
+  /// In short windows leave room for the 56-point navigation bar and
+  /// avatar overlap, then give the remaining space to the profile tabs.
+  static double coverHeightFor(
+    double width, {
+    double topInset = 0,
+    double viewportHeight = double.infinity,
+  }) => usesShortHeader(Size(width, viewportHeight))
+      ? topInset + kToolbarHeight + GfUserCardHeader.avatarOverlap + GfSpace.xs
+      : math.max((width / 3).clamp(112.0, 168.0), topInset + 92);
 
   final String avatarUrl;
   final List<Color> avatarFrameColors;
@@ -252,6 +262,10 @@ class GfUserCard extends StatelessWidget {
   /// Public metadata such as website and social links, below the bio.
   final Widget? details;
 
+  /// Enables a disclosure for optional details in a short member profile.
+  /// Persona hints and preview cards stay in the normal flow.
+  final String? detailsLabel;
+
   /// The selected, worn badge attached to the profile avatar.
   final Widget? avatarBadge;
 
@@ -294,11 +308,7 @@ class GfUserCard extends StatelessWidget {
       '@$username',
       maxLines: compact ? 1 : null,
       overflow: compact ? TextOverflow.ellipsis : null,
-      style: TextStyle(
-        fontSize: 14,
-        height: 1.35,
-        color: colors.textSecondary,
-      ),
+      style: TextStyle(fontSize: 14, height: 1.35, color: colors.textSecondary),
     );
     final usernameRow = compact || usernameAction != null
         ? Row(
@@ -348,6 +358,88 @@ class GfUserCard extends StatelessWidget {
         ),
     ];
 
+    final inlineStats =
+        !compact &&
+        !showHeader &&
+        stats.isNotEmpty &&
+        usesShortHeader(MediaQuery.sizeOf(context)) &&
+        GfAdaptiveSplitPaneScope.maybeOf(context)?.isSplit != true;
+    final extra = <Widget>[
+      if (bio != null && bio!.trim().isNotEmpty) ...<Widget>[
+        SizedBox(height: sectionGap),
+        GfText(
+          bio!.trim(),
+          style: TextStyle(
+            fontSize: 15,
+            height: 1.4,
+            color: colors.textPrimary,
+          ),
+        ),
+      ],
+      if (signature?.trim().isNotEmpty == true) ...[
+        const SizedBox(height: 6),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Transform.flip(
+                flipX: true,
+                child: GfSymbol(
+                  'feather',
+                  size: 13,
+                  color: colors.textSecondary.withValues(alpha: .72),
+                ),
+              ),
+            ),
+            const SizedBox(width: 5),
+            Flexible(
+              child: GfText(
+                signature!.trim(),
+                style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.4,
+                  color: colors.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+      if (details != null) ...<Widget>[SizedBox(height: sectionGap), details!],
+      if (badges.isNotEmpty || coloredBadges.isNotEmpty) ...[
+        const SizedBox(height: 3),
+        SizedBox(
+          key: const ValueKey('profile-badges-row'),
+          width: double.infinity,
+          child: compact
+              ? GfHorizontalScrollView(
+                  scrollViewKey: const ValueKey('profile-badges-scroll'),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (int i = 0; i < profileBadges.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 2),
+                        profileBadges[i],
+                      ],
+                    ],
+                  ),
+                )
+              : Wrap(
+                  alignment: WrapAlignment.start,
+                  spacing: 2,
+                  runSpacing: 4,
+                  children: profileBadges,
+                ),
+        ),
+      ],
+    ];
+    final identity = [
+      nameRow,
+      const SizedBox(height: 2),
+      if (showUsername) usernameRow,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -367,152 +459,42 @@ class GfUserCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              nameRow,
-              const SizedBox(height: 2),
-              if (showUsername) usernameRow,
-              if (bio != null && bio!.trim().isNotEmpty) ...<Widget>[
-                SizedBox(height: sectionGap),
-                GfText(
-                  bio!.trim(),
-                  style: TextStyle(
-                    fontSize: 15,
-                    height: 1.4,
-                    color: colors.textPrimary,
-                  ),
-                ),
-              ],
-              if (signature?.trim().isNotEmpty == true) ...[
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3),
-                      child: Transform.flip(
-                        flipX: true,
-                        child: GfSymbol(
-                          'feather',
-                          size: 13,
-                          color: colors.textSecondary.withValues(alpha: .72),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: GfText(
-                        signature!.trim(),
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          height: 1.4,
-                          color: colors.textSecondary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              if (details != null) ...<Widget>[
-                SizedBox(height: sectionGap),
-                details!,
-              ],
-              if (badges.isNotEmpty || coloredBadges.isNotEmpty) ...[
-                const SizedBox(height: 3),
+              if (inlineStats)
                 SizedBox(
-                  key: const ValueKey('profile-badges-row'),
                   width: double.infinity,
-                  child: compact
-                      ? GfHorizontalScrollView(
-                          scrollViewKey: const ValueKey(
-                            'profile-badges-scroll',
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (
-                                int i = 0;
-                                i < profileBadges.length;
-                                i++
-                              ) ...[
-                                if (i > 0) const SizedBox(width: 2),
-                                profileBadges[i],
-                              ],
-                            ],
-                          ),
-                        )
-                      : Wrap(
-                          alignment: WrapAlignment.start,
-                          spacing: 2,
-                          runSpacing: 4,
-                          children: profileBadges,
-                        ),
-                ),
-              ],
-              if (stats.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 3),
-                GfHorizontalScrollView(
-                  scrollViewKey: const ValueKey('profile-stats-row'),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
+                  // Keep full-size controls. Long names, translations and
+                  // enlarged text can put the counts back on their own line.
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: GfSpace.lg,
+                    runSpacing: GfSpace.xs,
                     children: [
-                      for (int i = 0; i < stats.length; i++) ...[
-                        if (i > 0) SizedBox(width: compact ? 10 : 14),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minWidth: statActions[i] == null ? 0 : 48,
-                          ),
-                          child: MergeSemantics(
-                            child: Semantics(
-                              button: statActions[i] != null,
-                              child: InkWell(
-                                onTap: statActions[i],
-                                borderRadius: BorderRadius.circular(
-                                  GfRadius.sm,
-                                ),
-                                child: SizedBox(
-                                  height: statActions[i] == null ? 44 : 48,
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 2,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        GfText(
-                                          stats[i].$2,
-                                          maxLines: 1,
-                                          softWrap: false,
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w700,
-                                            fontFeatures: const [
-                                              FontFeature.tabularFigures(),
-                                            ],
-                                            color: colors.textPrimary,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 3),
-                                        GfText(
-                                          stats[i].$1,
-                                          maxLines: 1,
-                                          softWrap: false,
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            color: colors.textSecondary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: identity,
+                      ),
+                      _statistics(colors),
                     ],
                   ),
-                ),
+                )
+              else
+                ...identity,
+              if (inlineStats && detailsLabel != null && extra.isNotEmpty)
+                _ProfileDetails(
+                  label: detailsLabel!,
+                  summary: bio?.trim() ?? '',
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: extra,
+                  ),
+                )
+              else
+                ...extra,
+              if (!inlineStats && stats.isNotEmpty) ...<Widget>[
+                const SizedBox(height: 3),
+                _statistics(colors),
               ],
             ],
           ),
@@ -520,4 +502,121 @@ class GfUserCard extends StatelessWidget {
       ],
     );
   }
+
+  Widget _statistics(GfColors colors) => GfHorizontalScrollView(
+    scrollViewKey: const ValueKey('profile-stats-row'),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (int i = 0; i < stats.length; i++) ...[
+          if (i > 0) SizedBox(width: compact ? 10 : 14),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: statActions[i] == null ? 0 : 48,
+            ),
+            child: MergeSemantics(
+              child: Semantics(
+                button: statActions[i] != null,
+                child: InkWell(
+                  onTap: statActions[i],
+                  borderRadius: BorderRadius.circular(GfRadius.sm),
+                  child: SizedBox(
+                    height: statActions[i] == null ? 44 : 48,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          GfText(
+                            stats[i].$2,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                              color: colors.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(width: 3),
+                          GfText(
+                            stats[i].$1,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// Keep navigation visible by default. Expansion is local to this profile
+/// and adds the full content to the existing page scroll view.
+class _ProfileDetails extends StatefulWidget {
+  const _ProfileDetails({
+    required this.label,
+    required this.summary,
+    required this.child,
+  });
+
+  final String label;
+  final String summary;
+  final Widget child;
+
+  @override
+  State<_ProfileDetails> createState() => _ProfileDetailsState();
+}
+
+class _ProfileDetailsState extends State<_ProfileDetails> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Semantics(
+        button: true,
+        expanded: _expanded,
+        child: InkWell(
+          key: const Key('profile-detail-toggle'),
+          borderRadius: BorderRadius.circular(GfRadius.sm),
+          onTap: () => setState(() => _expanded = !_expanded),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: GfControl.touch),
+            child: Row(
+              children: [
+                Expanded(
+                  child: GfText(
+                    _expanded || widget.summary.isEmpty
+                        ? widget.label
+                        : widget.summary,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GfTheme.typographyOf(context).subhead,
+                  ),
+                ),
+                const SizedBox(width: GfSpace.sm),
+                GfSymbol(_expanded ? 'chevron-up' : 'chevron-down', size: 18),
+              ],
+            ),
+          ),
+        ),
+      ),
+      if (_expanded) widget.child,
+    ],
+  );
 }

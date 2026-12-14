@@ -14,6 +14,7 @@ import 'package:forum_app/src/messages/chat_viewport_scroll_physics.dart';
 import 'package:forum_app/src/navigation_style.dart';
 import 'package:forum_app/src/offline/drift_cache.dart';
 import 'package:forum_app/src/pages/campus/campus_page.dart';
+import 'package:forum_app/src/pages/search/search_page.dart';
 import 'package:forum_app/src/pages/settings/profile_privacy_page.dart';
 import 'package:forum_app/src/pages/topic/topic_page.dart';
 import 'package:forum_app/src/providers.dart';
@@ -331,7 +332,26 @@ Future<void> captureAdaptiveGallery(
   }
 
   Future<void> shot(String name) async {
-    await settle();
+    if (name == 'search') {
+      // Native caret animation may never settle. Wait for the route and
+      // keyboard to enter, and verify the actual editor before capturing.
+      await tester.pump();
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(
+        find
+            .descendant(
+              of: find.byType(SearchPage),
+              matching: find.byType(EditableText),
+            )
+            .hitTestable(),
+        findsWidgets,
+      );
+      expect(tester.takeException(), isNull);
+    } else {
+      await settle();
+    }
     expect(find.byType(GfErrorRetry), findsNothing, reason: name);
     await capture(name);
   }
@@ -372,9 +392,16 @@ Future<void> captureAdaptiveGallery(
     await tester.pump(const Duration(milliseconds: 650));
     await shot('menu');
     final panel = find.byKey(const ValueKey('gf-dock-menu-panel'));
-    expect(panel, findsOneWidget);
+    expect(panel, findsNothing);
+    expect(find.byKey(const ValueKey('gf-dock-magnifier')), findsOneWidget);
+    await gesture.moveTo(tester.getCenter(_destination(2)));
+    await shot('menu-unread');
+    await gesture.moveTo(anchor);
+    await settle();
     await gesture.up();
     await settle();
+    expect(panel, findsOneWidget);
+    await shot('shortcuts');
     // Tap the scrim inside the menu's edge margin, below any dev banner.
     await tester.tapAt(Offset(8, tester.getCenter(panel).dy));
     await settle();
@@ -441,6 +468,7 @@ Future<void> captureAdaptiveGallery(
     ]) {
       unawaited(appRouter.push<void>(route));
       await shot(name);
+      if (name == 'search') FocusManager.instance.primaryFocus?.unfocus();
       appRouter.pop();
       await settle();
     }

@@ -55,6 +55,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get navHome => 'Startseite';
 
   @override
+  String get navHomeCompact => 'Start';
+
+  @override
+  String get navNotificationsCompact => 'Hinweise';
+
+  @override
+  String get navMessagesCompact => 'Chats';
+
+  @override
   String get navSearch => 'Suchen';
 
   @override
@@ -444,6 +453,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get topicTitle => 'Thema';
+
+  @override
+  String get topicSelectionPrompt =>
+      'Wähle ein Thema, um den Beitrag und die Antworten zu lesen.';
 
   @override
   String get topicReply => 'Antworten';
@@ -4288,6 +4301,18 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get previewStatusUnknown =>
       'Der Dev-Verteilungsstatus ist nicht erreichbar. Du kannst diesen Build weiter verwenden.';
+
+  @override
+  String get previewCurrentLabel => 'Aktuell';
+
+  @override
+  String get previewBuildingLabel => 'Im Aufbau';
+
+  @override
+  String get previewStaleLabel => 'Update bereit';
+
+  @override
+  String get previewUnknownLabel => 'Status unbekannt';
 
   @override
   String get previewStatusLink => 'Dev-Builds';

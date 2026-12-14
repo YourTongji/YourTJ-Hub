@@ -55,7 +55,9 @@ scrim), `tinted` (brand-colored primary CTA such as compose `+`, send and confir
 (full-width edge-anchored classic bar) — backed by `GfGlassGroup` (hoisted `BackdropGroup`),
 `GfGlassLens` (reusable interactive active-tab pill), `GfScrollEdgeBlur` (`soft` progressive fade for
 reading streams, `hard` crisp separation for structured timetables) and the in-house Impeller shader
-`gf_liquid_glass.frag`. External ambient shadows are painted outside clip boundaries
+`gf_liquid_glass.frag`. Overlapping scroll edges and foreground controls sample separate
+backdrops. Only non-overlapping siblings can reuse a capture. External shadows extend beyond
+the control's clip
 (`GfExternalGlassShadowPainter`), OLED dark surfaces (`#070707` / `#101010`) use smoked lift
 (`#18181C`–`#202026`) plus 1-physical-pixel Fresnel specular rims, and `GfGlassSurfaceNestingGuard`
 enforces Zero Glass-on-Glass by suppressing redundant nested `BackdropFilter`s. Capability resolution
@@ -97,10 +99,12 @@ collapsed announcement bar.
 The implemented reading scale is defined in [mobile experience](mobile-experience.md#navigation-and-reading).
 `Current`: long-form rich content (post Markdown, server-rendered Wiki HTML, course-review HTML) uses a
 single `GfRichContentTypography` profile in the UI kit instead of per-surface font sizes. The profile
-derives everything from `GfTypography.body`: body text at the design baseline, `bodyStrong` for
-emphasis, headings as relative ratios, inline code and code blocks one step smaller, and table and
-quote text at the body size, together with the paragraph rhythm, list indentation, quote rule and
-code/table cell padding. Course reviews use the same profile with a compact baseline. The reader
+uses a 17-point body with 27-point line spacing for posts and Wiki, and a compact 15.5-point
+baseline for course reviews. Headings scale relative to the body. Inline code and code blocks are
+one point smaller. Quotes and tables use the body size. The profile also sets paragraph spacing,
+list indentation, the quote rule and code and table padding. Markdown bullet indentation shrinks
+from 32 to 16 points as text size doubles. Numbered items reserve at least 24 points for their
+marker and trailing space, including when ordered and unordered lists are nested. The reader
 preference (80%–140%) multiplies that baseline; the system `TextScaler` is never replaced, so large
 system fonts keep reflowing instead of being clamped away. Heading ratios apply in full at the design
 size and narrow as the painted body grows, so large text keeps the hierarchy without banner-sized
@@ -237,7 +241,14 @@ normal pushed route. System safe areas and keyboard insets are consumed exactly 
 blurred-cover scrim bar (displaying pure white name and topic count over the cover), a 76-pixel
 overlapping avatar with a 3-pixel canvas ring, a quiet feather-led signature without a decorative wave,
 and inline social statistics (`Following` / `Followers` / `Likes`) whose follow counts open the matching
-lists. Public profile tabs form a continuous pinned row defaulting to `topics`, with exact streams
+lists. In short landscape windows at least 520 points wide and under 500 points tall, the
+single-column member and anonymous profile headers reserve space for navigation and the full
+avatar. A shallower cover leaves room for the tabs above the home indicator. Counts sit next
+to the name when they fit, wrapping to their own line for large text or long names. The loading
+placeholder uses the same cover height. On member profiles a 44-point minimum disclosure
+shows the first line of the bio and opens the full details inline. Separate identity panes
+retain their full header and statistics layout. Public profile tabs form a continuous pinned
+row defaulting to `topics`, with exact streams
 `topics / replies / reposts / likes / [bookmarks] / badges` (no mixed Activity tab). The Replies stream renders
 X-style vertical-connector thread cards (`GfReplyThreadCard`, backed by `/u/:id/activity/replies` and
 `UserReplyPayload` with old-server fallback). The active tab expands its icon and localized
@@ -291,6 +302,23 @@ overlays across every platform use the unified Liquid Glass overlay family (`GfB
 `GfGlassSurface.regular`, lightweight non-blurring barrier scrims (`12%` light / `38%` dark) and
 `GfOverlayAnchorGeometry` 4-quadrant and hinge-safe positioning (keeping menus and modals clear of
 active `.division` / `FoldingFeature` creases, top-right radial HUDs and `466×678` cover keyboards).
+Alerts account for overlapping keyboard and system insets once. The dialog follows the keyboard
+without a second padding animation. It keeps at least 16 logical pixels at the sides, reduces
+vertical margins while the keyboard is visible and lets oversized groups of actions scroll
+separately. When the dialog has less than 360 logical
+pixels of height, it also reduces field spacing and shows two lines of report text at a time.
+Narrow dialogs keep actions below the fields. This leaves room for the privacy notice, text
+field and character count on the portrait Duo cover with the development notice visible.
+At widths of at least 464 logical pixels, short dialogs place actions beside the form so the
+first field is reachable even before typing. When the title fits above the actions, the fields
+use the entire other column. Account dialogs and private notes use the same keyboard clearance. The account
+closure warning and the privacy notice for message reports stay above their controls,
+which share one row in short wide alerts. Longer translations, larger text and validation
+errors remain scrollable without replacing the active editor. The heading gets a wider
+action column when the alert uses one. The passkey setup and course review link
+dialogs own their input state until the controls leave the tree. On short screens the
+empty passkey list uses an inline symbol beside its label to leave the add action
+visible below the account security guidance.
 All overlays automatically follow the user's 4-mode `Glass Clarity` setting and system accessibility
 fallbacks, while Material form primitives (dropdowns, radio rows, switches, sliders) remain intact;
 see [0136](../decisions/0136-unified-liquid-glass-overlay-surfaces.md).

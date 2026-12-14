@@ -22,6 +22,7 @@ import '../../navigation/tab_scroll_registry.dart';
 import '../../theme/glass_preferences_provider.dart';
 import '../../widgets/compose_menu.dart';
 import '../topic/topic_page.dart';
+import '../topic/topic_selection_prompt.dart';
 import '../../server_messages.dart';
 import '../../widgets/status_views.dart';
 import '../../widgets/topic_list.dart';
@@ -1070,9 +1071,6 @@ class _HomePageState extends ConsumerState<HomePage>
         _feeds[_swipeLoadingFeedKey]?.page.isLoading != true) {
       _swipeLoadingFeedKey = null;
     }
-    final pinnedCount = _activeFeed.collapsePinned && _activeFeed.page.hasValue
-        ? _activeFeed.topics.where((topic) => topic.pinWeight > 0).length
-        : 0;
     final FoldableLayoutMetrics ambientMetrics = FoldableLayoutMetrics.of(
       context,
     );
@@ -1108,9 +1106,7 @@ class _HomePageState extends ConsumerState<HomePage>
           final trailing =
               8 + 44 + 4 + 44 + GfAppBar.headerTrailingInset(context);
           final headerCompose = available >= 48 + 2 * trailing;
-          final actionClearance = headerCompose && pinnedCount <= 1
-              ? 0.0
-              : 72.0;
+          final actionClearance = headerCompose ? 0.0 : 72.0;
           return RootSurface(
             swipeTabIndex: selectedSortIndex,
             swipeTabCount: sortKeys.length,
@@ -1127,23 +1123,6 @@ class _HomePageState extends ConsumerState<HomePage>
             headerStretch: _pullRefresh.stretch,
             contentShift: _pullRefresh.contentShift,
             showComposeAction: !headerCompose,
-            actionAccessory: pinnedCount <= 1
-                ? null
-                : GfFloatingStatusPill(
-                    key: const ValueKey<String>('home-pinned-status-pill'),
-                    collapsible: true,
-                    collapsed: !_pinnedExpanded,
-                    symbol: 'pin-filled',
-                    label: _pinnedExpanded
-                        ? l10n.announcementCollapseAction
-                        : l10n.homePinnedTopics(pinnedCount),
-                    onPressed: () {
-                      setState(() => _pinnedExpanded = !_pinnedExpanded);
-                      if (_pinnedExpanded) {
-                        unawaited(_scrollToTopController.scrollToTop());
-                      }
-                    },
-                  ),
             actions: [
               if (headerCompose) ...[
                 Builder(
@@ -1323,7 +1302,9 @@ class _HomePageState extends ConsumerState<HomePage>
                     onExpandFullScreen: () => context.push('/p/$selectedId'),
                   ),
                 ),
-          emptyDetail: _HomeSplitEmptyDetail(l10n: l10n),
+          emptyDetail: const TopicSelectionPrompt(
+            key: ValueKey('home-split-empty-detail'),
+          ),
         );
       },
     );
@@ -1426,49 +1407,6 @@ class _HomePageState extends ConsumerState<HomePage>
           ),
         );
       },
-    );
-  }
-}
-
-class _HomeSplitEmptyDetail extends StatelessWidget {
-  const _HomeSplitEmptyDetail({required this.l10n});
-
-  final AppLocalizations l10n;
-
-  @override
-  Widget build(BuildContext context) {
-    final GfColors colors = GfTheme.colorsOf(context);
-    final GfTypography typography = GfTheme.typographyOf(context);
-    return ColoredBox(
-      key: const ValueKey<String>('home-split-empty-detail'),
-      color: colors.canvasGrouped,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              GfGlassSurface.regular(
-                shape: GfGlassShape.circle,
-                elevation: false,
-                padding: const EdgeInsets.all(16),
-                child: GfSymbol(
-                  'message-circle',
-                  size: 28,
-                  color: colors.iconMuted,
-                ),
-              ),
-              const SizedBox(height: 12),
-              GfText(
-                l10n.topicTitle,
-                style: typography.bodyStrong.copyWith(
-                  color: colors.textSecondary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

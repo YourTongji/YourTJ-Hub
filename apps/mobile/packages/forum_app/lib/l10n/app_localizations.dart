@@ -180,6 +180,24 @@ abstract class AppLocalizations {
   /// **'Home'**
   String get navHome;
 
+  /// No description provided for @navHomeCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get navHomeCompact;
+
+  /// No description provided for @navNotificationsCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get navNotificationsCompact;
+
+  /// No description provided for @navMessagesCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Chats'**
+  String get navMessagesCompact;
+
   /// No description provided for @navSearch.
   ///
   /// In en, this message translates to:
@@ -881,6 +899,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Topic'**
   String get topicTitle;
+
+  /// No description provided for @topicSelectionPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Select a topic to read the post and replies.'**
+  String get topicSelectionPrompt;
 
   /// No description provided for @topicReply.
   ///
@@ -7631,6 +7655,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cannot read dev distribution status. You can keep using this development build.'**
   String get previewStatusUnknown;
+
+  /// No description provided for @previewCurrentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get previewCurrentLabel;
+
+  /// No description provided for @previewBuildingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Building'**
+  String get previewBuildingLabel;
+
+  /// No description provided for @previewStaleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Update ready'**
+  String get previewStaleLabel;
+
+  /// No description provided for @previewUnknownLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Status unknown'**
+  String get previewUnknownLabel;
 
   /// No description provided for @previewStatusLink.
   ///

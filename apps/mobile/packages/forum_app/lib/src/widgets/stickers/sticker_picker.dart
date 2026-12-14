@@ -53,6 +53,10 @@ class StickerPicker extends ConsumerStatefulWidget {
   static const double _gridPadding = 8;
   static const double _gridTopPadding = 4;
 
+  /// The tabs, pack strip and a single sticker row.
+  static const double oneRowHeight =
+      _headerHeight + _filterHeight + _gridTopPadding + rowExtent;
+
   /// Content height that shows the header, the pack strip and three full
   /// rows (296 px). Composers open the panel at least this tall (safe area
   /// excluded), so a panel matched to a short keyboard is not reduced to one
@@ -314,7 +318,8 @@ class _StickerPickerState extends ConsumerState<StickerPicker> {
           ])
         : null;
     final duration = GfMotion.duration(context, GfMotion.content);
-    return Column(
+    final controls = Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         SizedBox(
           height: StickerPicker._headerHeight,
@@ -343,119 +348,152 @@ class _StickerPickerState extends ConsumerState<StickerPicker> {
           alignment: Alignment.topCenter,
           child: filters ?? const SizedBox(width: double.infinity),
         ),
-        Expanded(
-          child: StickerPeekScope(
-            labelOf: strings.displayLabel,
-            collectLabel: strings.collectShort,
-            canCollect: (item) =>
-                !state.mine.any((value) => value.name == item.name),
-            onCollect: _collect,
-            child: CustomScrollView(
-              // Each tab, pack and search starts at its first row.
-              key: ValueKey((searching, _tab, marketPack, _pack)),
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
-              slivers: [
-                if (loading && source.isEmpty)
-                  const SliverToBoxAdapter(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(child: GfProgressIndicator()),
-                    ),
-                  )
-                else if (error != null)
-                  SliverToBoxAdapter(
-                    child: _status(
-                      strings.failure(error, loading: true),
-                      action: strings.retry,
-                      onAction: () => switch (_tab) {
-                        1 => state.loadMine(refresh: true),
-                        3 when marketPack != null => state.loadPackStickers(
-                          marketPack,
-                          refresh: true,
-                        ),
-                        3 => state.loadPacks(refresh: true),
-                        _ => state.loadOfficial(refresh: true),
-                      },
-                    ),
-                  )
-                else if (items.isEmpty)
-                  SliverToBoxAdapter(
-                    child: query.isNotEmpty
-                        ? _status(strings.noResults)
-                        : _searching
-                        ? const SizedBox.shrink()
-                        : _status(
-                            switch (_tab) {
-                              1 => strings.emptyMine,
-                              2 => strings.emptyOfficial,
-                              3 => strings.emptyPacks,
-                              _ => strings.emptyRecent,
-                            },
-                            action: switch (_tab) {
-                              0 => strings.official,
-                              1 => strings.add,
-                              3 when state.packs.isEmpty =>
-                                strings.browseMarket,
-                              _ => null,
-                            },
-                            onAction: _tab == 0
-                                ? () => setState(() => _tab = 2)
-                                : _tab == 3
-                                ? () => openStickerMarket(context)
-                                : _openLibrary,
-                          ),
-                  )
-                else
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      StickerPicker._gridPadding,
-                      StickerPicker._gridTopPadding,
-                      StickerPicker._gridPadding,
-                      StickerPicker._gridPadding,
-                    ),
-                    sliver: SliverGrid.builder(
-                      gridDelegate:
-                          const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: StickerPicker.cellExtent,
-                            mainAxisExtent: StickerPicker.rowExtent,
-                            mainAxisSpacing: StickerPicker._gap,
-                            crossAxisSpacing: StickerPicker._gap,
-                          ),
-                      itemCount: items.length,
-                      itemBuilder: (context, index) =>
-                          _cell(items[index], strings, state),
-                    ),
-                  ),
-                if (!_searching && items.isNotEmpty)
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                    sliver: SliverToBoxAdapter(
-                      child: GfText(
-                        strings.pickerHint,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: colors.iconMuted),
-                      ),
-                    ),
-                  ),
-                if (_tab == 2 && !_searching)
-                  SliverToBoxAdapter(
-                    child: Align(
-                      child: TextButton.icon(
-                        onPressed: _openLicenses,
-                        icon: const GfSymbol('external-link', size: 14),
-                        label: GfText(strings.licenses),
-                        style: TextButton.styleFrom(
-                          textStyle: const TextStyle(fontSize: 12),
-                          foregroundColor: colors.iconMuted,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
       ],
+    );
+    final grid = StickerPeekScope(
+      labelOf: strings.displayLabel,
+      collectLabel: strings.collectShort,
+      canCollect: (item) => !state.mine.any((value) => value.name == item.name),
+      onCollect: _collect,
+      child: CustomScrollView(
+        // Each tab, pack and search starts at its first row.
+        key: ValueKey((searching, _tab, marketPack, _pack)),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.manual,
+        slivers: [
+          if (loading && source.isEmpty)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: GfProgressIndicator()),
+              ),
+            )
+          else if (error != null)
+            SliverToBoxAdapter(
+              child: _status(
+                strings.failure(error, loading: true),
+                action: strings.retry,
+                onAction: () => switch (_tab) {
+                  1 => state.loadMine(refresh: true),
+                  3 when marketPack != null => state.loadPackStickers(
+                    marketPack,
+                    refresh: true,
+                  ),
+                  3 => state.loadPacks(refresh: true),
+                  _ => state.loadOfficial(refresh: true),
+                },
+              ),
+            )
+          else if (items.isEmpty)
+            SliverToBoxAdapter(
+              child: query.isNotEmpty
+                  ? _status(strings.noResults)
+                  : _searching
+                  ? const SizedBox.shrink()
+                  : _status(
+                      switch (_tab) {
+                        1 => strings.emptyMine,
+                        2 => strings.emptyOfficial,
+                        3 => strings.emptyPacks,
+                        _ => strings.emptyRecent,
+                      },
+                      action: switch (_tab) {
+                        0 => strings.official,
+                        1 => strings.add,
+                        3 when state.packs.isEmpty => strings.browseMarket,
+                        _ => null,
+                      },
+                      onAction: _tab == 0
+                          ? () => setState(() => _tab = 2)
+                          : _tab == 3
+                          ? () => openStickerMarket(context)
+                          : _openLibrary,
+                    ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                StickerPicker._gridPadding,
+                StickerPicker._gridTopPadding,
+                StickerPicker._gridPadding,
+                StickerPicker._gridPadding,
+              ),
+              sliver: SliverGrid.builder(
+                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: StickerPicker.cellExtent,
+                  mainAxisExtent: StickerPicker.rowExtent,
+                  mainAxisSpacing: StickerPicker._gap,
+                  crossAxisSpacing: StickerPicker._gap,
+                ),
+                itemCount: items.length,
+                itemBuilder: (context, index) =>
+                    _cell(items[index], strings, state),
+              ),
+            ),
+          if (!_searching && items.isNotEmpty)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              sliver: SliverToBoxAdapter(
+                child: GfText(
+                  strings.pickerHint,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: colors.iconMuted),
+                ),
+              ),
+            ),
+          if (_tab == 2 && !_searching)
+            SliverToBoxAdapter(
+              child: Align(
+                child: TextButton.icon(
+                  onPressed: _openLicenses,
+                  icon: const GfSymbol('external-link', size: 14),
+                  label: GfText(strings.licenses),
+                  style: TextButton.styleFrom(
+                    textStyle: const TextStyle(fontSize: 12),
+                    foregroundColor: colors.iconMuted,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Share width when there's no room for the controls plus a row.
+        // Keep the same search field and scrollable grid as the IME moves.
+        // Use spare width for translations after reserving two sticker cells.
+        // Tabs scroll independently when larger type still needs more room.
+        const minimumWidth = 6 * kMinInteractiveDimension + GfSpace.sm;
+        final room = constraints.maxWidth - 2 * StickerPicker.cellExtent;
+        final controlsWidth = room.clamp(
+          minimumWidth,
+          minimumWidth + 4 * GfSpace.xxl,
+        );
+        final sideBySide =
+            room >= minimumWidth &&
+            constraints.maxHeight < StickerPicker.oneRowHeight;
+        return Flex(
+          direction: sideBySide ? Axis.horizontal : Axis.vertical,
+          children: [
+            SizedBox(
+              width: sideBySide ? controlsWidth : null,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: sideBySide
+                      ? constraints.maxHeight
+                      : constraints.maxHeight -
+                            (constraints.maxHeight / 2).clamp(
+                              0,
+                              GfControl.touch,
+                            ),
+                ),
+                child: SingleChildScrollView(primary: false, child: controls),
+              ),
+            ),
+            Expanded(child: grid),
+          ],
+        );
+      },
     );
   }
 
@@ -466,47 +504,56 @@ class _StickerPickerState extends ConsumerState<StickerPicker> {
     int? marketPack,
   ) {
     final typography = GfTheme.typographyOf(context).subhead;
+    Widget tab(int index, String title) {
+      final selected = _tab == index;
+      return Semantics(
+        selected: selected,
+        child: TextButton(
+          onPressed: () {
+            setState(() => _tab = index);
+            if (index == 3 && marketPack != null) {
+              state.loadPackStickers(marketPack);
+            }
+          },
+          style: TextButton.styleFrom(
+            minimumSize: const Size(kMinInteractiveDimension, 40),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            foregroundColor: selected ? colors.primary : colors.iconMuted,
+            // Weight marks the selection without relying on color alone.
+            textStyle: typography.copyWith(
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+          child: GfText(title, maxLines: 1),
+        ),
+      );
+    }
+
     return Row(
       key: const ValueKey('sticker-tabs'),
       children: [
         const SizedBox(width: 4),
-        for (final (index, title) in [
-          strings.recent,
-          strings.mine,
-          strings.official,
-          strings.packs,
-        ].indexed)
-          Expanded(
-            child: Semantics(
-              selected: _tab == index,
-              child: TextButton(
-                onPressed: () {
-                  setState(() => _tab = index);
-                  if (index == 3 && marketPack != null) {
-                    state.loadPackStickers(marketPack);
-                  }
-                },
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  foregroundColor: _tab == index
-                      ? colors.primary
-                      : colors.iconMuted,
-                  // Weight marks the selection without relying on color alone.
-                  textStyle: typography.copyWith(
-                    fontWeight: _tab == index
-                        ? FontWeight.w600
-                        : FontWeight.w400,
-                  ),
-                ),
-                child: GfText(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) => GfHorizontalScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: box.maxWidth),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    for (final (index, title) in [
+                      strings.recent,
+                      strings.mine,
+                      strings.official,
+                      strings.packs,
+                    ].indexed)
+                      tab(index, title),
+                  ],
                 ),
               ),
             ),
           ),
+        ),
         IconButton(
           tooltip: strings.searchAll,
           icon: const GfSymbol('search', size: 20),

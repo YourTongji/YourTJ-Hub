@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_math_fork/flutter_math.dart' show Math;
@@ -509,6 +510,79 @@ void main() {
       );
       await _dispose(tester);
     }
+  });
+
+  for (final text in ['列表项一', '嵌套列表项', '有序项一', '引用块第一行']) {
+    testWidgets('Markdown scales $text once in screen coordinates', (
+      tester,
+    ) async {
+      // WidgetSpan has its own render transform. Checking fontSize on the
+      // innermost TextSpan alone misses compounded scales on its ancestors.
+      double paintedGlyphWidth(String token) {
+        final target = find.byWidgetPredicate(
+          (w) => w is RichText && w.text.toPlainText().contains(token),
+        );
+        final box = tester.renderObject<RenderParagraph>(target);
+        final start = box.text.toPlainText().indexOf(token);
+        final glyph = box
+            .getBoxesForSelection(
+              TextSelection(baseOffset: start, extentOffset: start + 1),
+            )
+            .first
+            .toRect();
+        final left = box.localToGlobal(glyph.topLeft);
+        final right = box.localToGlobal(glyph.topRight);
+        return right.dx - left.dx;
+      }
+
+      for (final scaler in const [
+        TextScaler.linear(1.6),
+        TextScaler.linear(2),
+        TextScaler.linear(1),
+        UnevenTextScaler(),
+      ]) {
+        await _pumpFixture(
+          tester,
+          path: _Path.postMarkdown,
+          width: 455,
+          userScale: 1.4,
+          textScaler: scaler,
+          brightness: Brightness.light,
+        );
+        final body = paintedGlyphWidth('正文段落二');
+        final item = paintedGlyphWidth(text);
+        expect(body, closeTo(scaler.scale(17 * 1.4), .1));
+        expect(item, closeTo(body, .1), reason: '$text with $scaler');
+        expect(tester.takeException(), isNull);
+        await _dispose(tester);
+      }
+    });
+  }
+
+  testWidgets('Markdown scales the ordered marker on a single line', (
+    tester,
+  ) async {
+    await _pumpFixture(
+      tester,
+      path: _Path.postMarkdown,
+      width: 320,
+      userScale: 1.4,
+      systemScale: 2,
+      brightness: Brightness.light,
+    );
+    final marker = tester.renderObject<RenderParagraph>(
+      find.byWidgetPredicate(
+        (w) => w is RichText && w.text.toPlainText() == '1.',
+      ),
+    );
+    final boxes = marker.getBoxesForSelection(
+      const TextSelection(baseOffset: 0, extentOffset: 2),
+    );
+    expect(boxes, isNotEmpty);
+    expect(boxes.map((b) => b.top).toSet(), hasLength(1));
+    expect(marker.didExceedMaxLines, isFalse);
+    expect(tester.takeException(), isNull);
+    await _dispose(tester);
   });
 
   testWidgets('server HTML text is scaled once, never twice', (tester) async {

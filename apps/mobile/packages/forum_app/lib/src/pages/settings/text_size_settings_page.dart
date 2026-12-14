@@ -39,6 +39,7 @@ class TextSizeSettingsPage extends ConsumerStatefulWidget {
 
 class _TextSizeSettingsPageState extends ConsumerState<TextSizeSettingsPage> {
   final GlobalKey _bodyKey = GlobalKey();
+  final ScrollController _previewScroll = ScrollController();
   _TextSizeAxis? _active;
   Timer? _release;
 
@@ -68,6 +69,7 @@ class _TextSizeSettingsPageState extends ConsumerState<TextSizeSettingsPage> {
   @override
   void dispose() {
     _release?.cancel();
+    _previewScroll.dispose();
     super.dispose();
   }
 
@@ -86,34 +88,59 @@ class _TextSizeSettingsPageState extends ConsumerState<TextSizeSettingsPage> {
               backgroundColor: colors.canvasGrouped,
               showDivider: false,
             ),
-      body: LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints constraints) => Column(
-          children: <Widget>[
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                child: _TextSizePreview(active: _active, bodyKey: _bodyKey),
-              ),
-            ),
-            // Large system text can make the panel tall on short screens; it
-            // scrolls inside its own cap instead of overflowing.
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: constraints.maxHeight * .6,
-              ),
-              child: MediaQuery(
-                data: MediaQuery.of(
-                  context,
-                ).copyWith(textScaler: GfAppTextScaler.defaultOf(context)),
-                child: _TextSizeControls(
-                  appScale: appScale,
-                  readingScale: readingScale,
-                  onAxisStart: _activate,
-                  onAxisEnd: _deactivate,
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Stacking spends most of a short landscape window on sliders
+            // and leaves the text being adjusted outside the preview.
+            final beside =
+                constraints.maxWidth >= 560 && constraints.maxHeight < 440;
+            return Flex(
+              direction: beside ? Axis.horizontal : Axis.vertical,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: SafeArea(
+                    top: false,
+                    bottom: beside,
+                    minimum: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                    // The miniature navigation fades on its own opacity
+                    // layer. Sharing its backdrop with the real app bar
+                    // leaves a stripe across the back button on iOS.
+                    child: GfGlassGroup(
+                      isolated: true,
+                      child: _TextSizePreview(
+                        active: _active,
+                        bodyKey: _bodyKey,
+                        controller: _previewScroll,
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ],
+                ConstrainedBox(
+                  constraints: beside
+                      ? BoxConstraints.tightFor(
+                          width: (constraints.maxWidth / 2).clamp(280.0, 368.0),
+                        )
+                      : BoxConstraints(maxHeight: constraints.maxHeight * .6),
+                  child: MediaQuery(
+                    data: MediaQuery.of(
+                      context,
+                    ).copyWith(textScaler: GfAppTextScaler.defaultOf(context)),
+                    child: _TextSizeControls(
+                      beside: beside,
+                      appScale: appScale,
+                      readingScale: readingScale,
+                      onAxisStart: _activate,
+                      onAxisEnd: _deactivate,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -128,7 +155,13 @@ class _TextSizeSettingsPageState extends ConsumerState<TextSizeSettingsPage> {
 /// windows (large system text on small phones) scroll the whole screen
 /// instead of squeezing that middle region away.
 class _TextSizePreview extends StatelessWidget {
-  const _TextSizePreview({required this.active, required this.bodyKey});
+  const _TextSizePreview({
+    required this.active,
+    required this.bodyKey,
+    required this.controller,
+  });
+
+  final ScrollController controller;
 
   final _TextSizeAxis? active;
   final GlobalKey bodyKey;
@@ -295,26 +328,35 @@ class _TextSizePreview extends StatelessWidget {
       child: child,
     );
 
+    // The settings shell reserves its primary controller for iOS status-bar
+    // taps. The preview and its scrollbar need to share their own position.
+    Widget scrolling(
+      List<Widget> children, {
+      EdgeInsets padding = EdgeInsets.zero,
+    }) => Scrollbar(
+      controller: controller,
+      child: ListView(
+        key: const ValueKey('text-size-preview-scroll'),
+        controller: controller,
+        padding: padding,
+        children: children,
+      ),
+    );
+
     return Semantics(
       container: true,
       label: l10n.textSizePreview,
       child: LayoutBuilder(
         builder: (BuildContext context, BoxConstraints constraints) {
           if (constraints.maxHeight < 360) {
-            return Scrollbar(
-              child: ListView(
-                key: const ValueKey('text-size-preview-scroll'),
-                padding: EdgeInsets.zero,
-                children: <Widget>[
-                  frame(
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: <Widget>[tabs, row, post, navigation],
-                    ),
-                  ),
-                ],
+            return scrolling([
+              frame(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[tabs, row, post, navigation],
+                ),
               ),
-            );
+            ]);
           }
           return frame(
             Column(
@@ -337,13 +379,10 @@ class _TextSizePreview extends StatelessWidget {
                       ],
                       stops: <double>[0, .03, .96, 1],
                     ).createShader(bounds),
-                    child: Scrollbar(
-                      child: ListView(
-                        key: const ValueKey('text-size-preview-scroll'),
-                        padding: const EdgeInsets.only(bottom: 24),
-                        children: <Widget>[row, post],
-                      ),
-                    ),
+                    child: scrolling([
+                      row,
+                      post,
+                    ], padding: const EdgeInsets.only(bottom: 24)),
                   ),
                 ),
                 navigation,
@@ -358,12 +397,14 @@ class _TextSizePreview extends StatelessWidget {
 
 class _TextSizeControls extends ConsumerWidget {
   const _TextSizeControls({
+    required this.beside,
     required this.appScale,
     required this.readingScale,
     required this.onAxisStart,
     required this.onAxisEnd,
   });
 
+  final bool beside;
   final double appScale;
   final double readingScale;
   final ValueChanged<_TextSizeAxis> onAxisStart;
@@ -375,16 +416,21 @@ class _TextSizeControls extends ConsumerWidget {
     final GfColors colors = GfTheme.colorsOf(context);
     final bool isDefault =
         (appScale * 100).round() == 100 && (readingScale * 100).round() == 100;
+    final divider = BorderSide(
+      color: colors.separator,
+      width: gfHairline(context),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceRaised,
-        border: Border(
-          top: BorderSide(color: colors.separator, width: gfHairline(context)),
-        ),
+        border: beside
+            ? BorderDirectional(start: divider)
+            : Border(top: divider),
       ),
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
+          primary: false,
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,

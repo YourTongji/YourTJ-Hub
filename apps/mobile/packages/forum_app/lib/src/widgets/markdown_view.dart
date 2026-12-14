@@ -64,7 +64,6 @@ class GfMarkdownView extends ConsumerStatefulWidget {
     this.screenshot = false,
     this.colors,
     this.compact = false,
-    this.bodyFontSize,
     this.leadingSpan,
   });
 
@@ -90,12 +89,6 @@ class GfMarkdownView extends ConsumerStatefulWidget {
   /// Palette override for share cards; ordinary reading uses the app theme.
   final GfColors? colors;
   final bool compact;
-
-  /// Optional baseline body font size for compact comment surfaces (e.g.
-  /// Xiaohongshu Tree View comments) while still honoring reader scale and
-  /// system [TextScaler]. Null uses the standard [GfRichContentTypography]
-  /// reading/compact baseline.
-  final double? bodyFontSize;
 
   /// Optional inline span prepended before the first paragraph (e.g.
   /// Xiaohongshu-style `Reply Target: `) without mutating [data] or shifting
@@ -139,7 +132,6 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
         oldWidget.screenshot != widget.screenshot ||
         oldWidget.colors != widget.colors ||
         oldWidget.compact != widget.compact ||
-        oldWidget.bodyFontSize != widget.bodyFontSize ||
         oldWidget.leadingSpan != widget.leadingSpan ||
         !listEquals(oldWidget.images, widget.images) ||
         !listEquals(oldWidget.mentions, widget.mentions)) {
@@ -239,46 +231,14 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
         : null;
     final GfBorders borders = GfTheme.bordersOf(context);
     // One profile drives every rich-content branch, including link previews.
-    final bool hasCustomBodySize =
-        widget.bodyFontSize != null && !widget.screenshot;
-    final GfRichContentTypography profile;
-    if (hasCustomBodySize) {
-      final double bodySize = widget.bodyFontSize!;
-      final TextScaler scaler = MediaQuery.textScalerOf(context);
-      final double renderedScale =
-          scaler.scale(
-            bodySize * GfRichContentTypography.clampUserScale(userScale),
-          ) /
-          bodySize;
-      profile = GfRichContentTypography.standard(
-        typography: GfTheme.typographyOf(context),
-        colors: colors,
-        bodySize: bodySize,
-        userScale: userScale,
-        headingEmphasis: GfRichContentTypography.headingEmphasisFor(
-          renderedScale: renderedScale,
-          width: MediaQuery.sizeOf(context).width,
-        ),
-        listIndent: GfRichContentTypography.listIndentFor(
-          scaler.scale(GfRichContentTypography.readingBodySize) /
-              GfRichContentTypography.readingBodySize,
-        ),
-      );
-    } else {
-      profile = GfRichContentTypography.of(
-        context,
-        userScale: userScale,
-        // Compact callers (table embeds) and screenshot exports share the
-        // course-review baseline so exports stay within capture bounds.
-        compact: widget.compact || widget.screenshot,
-      );
-    }
-    final TextStyle paragraphStyle = hasCustomBodySize
-        ? profile.body.copyWith(height: 1.48)
-        : profile.body;
-    final double paragraphMargin = hasCustomBodySize
-        ? 2.0
-        : profile.paragraphSpacing;
+    final profile = GfRichContentTypography.of(
+      context,
+      userScale: userScale,
+      // Table embeds and screenshot exports keep the compact profile.
+      compact: widget.compact || widget.screenshot,
+    );
+    final paragraphStyle = profile.body;
+    final paragraphMargin = profile.paragraphSpacing;
     // Only token expansion receives these private image sources. Image alt,
     // titles and even a matching public asset URL remain ordinary user input.
     final stickerImages = <String, ({String name, String url})>{};
@@ -401,14 +361,11 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
 
     // 公式在交给 Markdown 解析前换成占位（见 core ProtectedMath），链接、图片地址与
     // 代码里的占位还原为原文，正文文字里的占位渲染为公式。
-    MarkdownConfig configFor(ProtectedMath math) => MarkdownConfig(
+    MarkdownConfig config(ProtectedMath math, ListConfig li) => MarkdownConfig(
       configs: <WidgetConfig>[
         PConfig(textStyle: paragraphStyle),
         // 列表缩进与行距同属 profile,避免各链路各写一套数字。
-        ListConfig(
-          marginLeft: profile.listIndent,
-          marginBottom: profile.listSpacing,
-        ),
+        li,
         // 正文链接无下划线、主题色（对齐 web prose.css）；外链图标与按压高亮
         // 目前只有 Web 侧，移动端见 docs/product/forum.md 的 Planned 段。
         LinkConfig(
@@ -493,6 +450,10 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
         );
       }
       final ProtectedMath math = ProtectedMath.of(markdown);
+      late final numberedConfig = config(
+        math,
+        _readingListConfig(profile, media.textScaler, numbered: true),
+      );
       // Reset per-pass flags whenever visitor processes the first top-level
       // block (`index == 0`). `WidgetVisitor.visit` wraps each top-level block
       // in a `ConcreteElementNode`, so unwrap `children.first` when checking
@@ -518,6 +479,11 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
                   }
                 },
           generators: [
+            SpanNodeGeneratorWithTag(
+              tag: MarkdownTag.li.name,
+              generator: (_, config, visitor) =>
+                  _ReadingListItem(config, visitor, numberedConfig),
+            ),
             SpanNodeGeneratorWithTag(
               tag: MarkdownTag.p.name,
               generator: (element, config, visitor) {
@@ -607,18 +573,18 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    GfText.rich(span),
+                    _markdownBlock(span),
                   ],
                 );
               }
             }
-            return GfText.rich(span);
+            return _markdownBlock(span);
           },
         ),
         // Embedded in the page scroll view: never repeat its safe-area insets.
         padding: EdgeInsets.zero,
         physics: const NeverScrollableScrollPhysics(),
-        config: configFor(math),
+        config: config(math, _readingListConfig(profile, media.textScaler)),
       );
     }
 
@@ -657,7 +623,9 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
         _loadLinkPreviews(previewUrls, _linkPreviewGeneration);
 
     final bool leadingAbovePreview =
-        widget.leadingSpan != null && blocks.isNotEmpty && blocks.first.isPreview;
+        widget.leadingSpan != null &&
+        blocks.isNotEmpty &&
+        blocks.first.isPreview;
     return withMarkdownSelection(
       Column(
         mainAxisSize: MainAxisSize.min,
@@ -708,6 +676,120 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
     },
   );
 }
+
+// markdown_widget assigns the parent after creating a list item, so the
+// marker kind is known only when the node is built. Let the package handle
+// numbering, continuation lines, nested content and checkboxes as usual.
+class _ReadingListItem extends ListNode {
+  _ReadingListItem(super.config, super.visitor, this.numbered);
+
+  final MarkdownConfig numbered;
+
+  @override
+  MarkdownConfig get config =>
+      isOrdered && !isCheckbox ? numbered : super.config;
+}
+
+// A list marker shares the first line's centre. Keep multi-digit numbers
+// together even when the marker needs to fit a narrow nested column.
+ListConfig _readingListConfig(
+  GfRichContentTypography profile,
+  TextScaler scaler, {
+  bool numbered = false,
+}) {
+  final style = profile.body;
+  final size = scaler.scale(style.fontSize!);
+  final bulletSize = (size * .32).clamp(5.0, 10.0);
+  return ListConfig(
+    // Leave a 20-point run for two digits plus a 4-point trailing gap.
+    marginLeft: numbered ? max(24.0, profile.listIndent) : profile.listIndent,
+    marginBottom: profile.listSpacing,
+    marker: (ordered, depth, index) => SelectionContainer.disabled(
+      child: SizedBox(
+        height: size * style.height!,
+        child: Center(
+          child: ordered
+              ? Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 4),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: GfText('${index + 1}.', style: style, maxLines: 1),
+                  ),
+                )
+              : SizedBox.square(
+                  dimension: bulletSize,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: depth % 3 == 2
+                          ? BoxShape.rectangle
+                          : BoxShape.circle,
+                      color: depth % 3 == 1 ? null : style.color,
+                      border: Border.all(color: style.color!),
+                    ),
+                  ),
+                ),
+        ),
+      ),
+    ),
+  );
+}
+
+// markdown_widget represents a block as a WidgetSpan around another rich
+// paragraph. RichText also scales its inline widgets, so each list/quote
+// ancestor would magnify the already scaled text again. Lay those blocks out
+// directly, keeping inline media, math, links and emoji in their text run.
+Widget _markdownBlock(InlineSpan span) {
+  var node = span;
+  while (node is TextSpan &&
+      node.text == null &&
+      node.style == null &&
+      node.children?.length == 1) {
+    node = node.children!.single;
+  }
+  if (node is WidgetSpan && node.alignment == PlaceholderAlignment.bottom) {
+    return node.child;
+  }
+  if (node is! TextSpan || node.text != null || node.style != null) {
+    return GfText.rich(span);
+  }
+  final children = node.children;
+  if (children == null || !children.any(_isMarkdownBlock)) {
+    return GfText.rich(span);
+  }
+  final blocks = <Widget>[];
+  var run = <InlineSpan>[];
+  void flush() {
+    if (run.isEmpty) return;
+    blocks.add(GfText.rich(TextSpan(children: run)));
+    run = <InlineSpan>[];
+  }
+
+  for (final child in children) {
+    if (!_isMarkdownBlock(child)) {
+      run.add(child);
+      continue;
+    }
+    // The renderer inserts a newline immediately before a nested list.
+    if (run.lastOrNull case TextSpan(text: '\n')) run.removeLast();
+    flush();
+    blocks.add((child as WidgetSpan).child);
+  }
+  flush();
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: blocks,
+  );
+}
+
+// Only split the library's list/heading and quote wrappers and our block
+// renderers. Images and stickers can sit between words in the same line.
+bool _isMarkdownBlock(InlineSpan span) =>
+    span is WidgetSpan &&
+    (span.child is Padding ||
+        span.child is Container ||
+        span.child is GfTableViewport ||
+        span.child is GfCodeBlock);
 
 class _DeferredLinkPreview extends StatefulWidget {
   const _DeferredLinkPreview({

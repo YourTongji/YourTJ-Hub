@@ -50,6 +50,15 @@ class AppLocalizationsJa extends AppLocalizations {
   String get navHome => 'ホームへ';
 
   @override
+  String get navHomeCompact => 'ホーム';
+
+  @override
+  String get navNotificationsCompact => '通知';
+
+  @override
+  String get navMessagesCompact => 'DM';
+
+  @override
   String get navSearch => '検索';
 
   @override
@@ -427,6 +436,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get topicTitle => 'トピック';
+
+  @override
+  String get topicSelectionPrompt => 'トピックを選択すると、本文と返信が表示されます。';
 
   @override
   String get topicReply => '返信';
@@ -4089,6 +4101,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get previewStatusUnknown => 'dev の配布状況を取得できません。この開発ビルドは引き続き使用できます。';
+
+  @override
+  String get previewCurrentLabel => '最新です';
+
+  @override
+  String get previewBuildingLabel => 'ビルド中';
+
+  @override
+  String get previewStaleLabel => '更新あり';
+
+  @override
+  String get previewUnknownLabel => '状態不明';
 
   @override
   String get previewStatusLink => '開発ビルド';

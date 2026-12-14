@@ -366,13 +366,17 @@ class _GfSideThumbRailState extends State<GfSideThumbRail>
     widget.onSelected(index);
   }
 
-  void _openItemMenu(int index) {
+  void _openItemMenu(int index, bool fromSemantics) {
     if (_openMenuHandle != null) return;
     final surface = _capsuleSurfaceKey.currentContext?.findRenderObject();
     if (surface is! RenderBox) return;
+    final frame = context.findRenderObject()! as RenderBox;
+    final metrics = widget.metrics ?? FoldableLayoutMetrics.of(context);
+    final edge = widget.edgeOverride ?? metrics.railEdge;
     final GfDockMenuHandle handle = _openMenuHandle = showGfTabMenu(
       context,
       items: widget.items,
+      magnify: !fromSemantics,
       index: index,
       currentIndex: widget.currentIndex,
       onSelected: widget.onSelected,
@@ -388,6 +392,9 @@ class _GfSideThumbRailState extends State<GfSideThumbRail>
         const Radius.circular(GfSideThumbRail.capsuleWidth / 2),
       ),
       placement: GfDockMenuPlacement.beside,
+      expansionTop:
+          frame.localToGlobal(Offset.zero).dy +
+          _resolveTopClearance(context, metrics, edge),
     );
     handle.closed.whenComplete(() {
       if (identical(_openMenuHandle, handle)) _openMenuHandle = null;
@@ -538,7 +545,8 @@ class _GfSideThumbRailState extends State<GfSideThumbRail>
                                   : 1.0,
                               colors: colors,
                               onTap: () => _handleTap(i),
-                              onOpenMenu: () => _openItemMenu(i),
+                              onOpenMenu: (semantics) =>
+                                  _openItemMenu(i, semantics),
                               onMoveMenu: (Offset p) =>
                                   _openMenuHandle?.track(p),
                               onReleaseMenu: (Offset p) =>
@@ -641,7 +649,7 @@ class _SideRailDestinationButton extends StatelessWidget {
   final double scale;
   final GfColors colors;
   final VoidCallback onTap;
-  final VoidCallback onOpenMenu;
+  final ValueChanged<bool> onOpenMenu;
   final ValueChanged<Offset> onMoveMenu;
   final ValueChanged<Offset> onReleaseMenu;
   final VoidCallback onCancelMenu;
@@ -672,11 +680,11 @@ class _SideRailDestinationButton extends StatelessWidget {
         enabled: true,
         selected: selected,
         onTap: onTap,
-        onLongPress: item.menu == null ? null : onOpenMenu,
+        onLongPress: item.menu == null ? null : () => onOpenMenu(true),
         hint: item.menuHint,
         child: GfDockMenuPress(
           enabled: true,
-          onOpen: onOpenMenu,
+          onOpen: () => onOpenMenu(false),
           onMove: onMoveMenu,
           onRelease: onReleaseMenu,
           onCancel: onCancelMenu,

@@ -1,8 +1,6 @@
 import 'dart:convert';
 import 'dart:ui' show SemanticsAction, Tristate;
 
-import 'package:auth/auth.dart';
-import 'package:core/core.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:forum_app/src/pages/auth/login_page.dart';
 import 'package:forum_app/src/providers.dart';
+import 'package:image/image.dart' as img;
 import 'package:ui_kit/ui_kit.dart';
 import 'fixtures/page_fixtures.dart';
 import 'pages_behavior_test.dart' show NoopCache;
@@ -18,6 +17,8 @@ import 'pages_smoke_test.dart' show MemoryTokenStorage;
 
 /// Serves the login page props; auth requests never leave the harness.
 class _LoginOptions implements HttpClientAdapter {
+  int loginKeyRequests = 0;
+
   @override
   void close({bool force = false}) {}
 
@@ -27,26 +28,54 @@ class _LoginOptions implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
-    expect(request.path, '/login');
+    if (request.path == '/api/login-public-key') {
+      loginKeyRequests++;
+      throw DioException.connectionError(
+        requestOptions: request,
+        reason: 'offline',
+      );
+    }
+    Object payload;
+    switch (request.path) {
+      case '/api/auth/passkey/status':
+        payload = {
+          'code': 0,
+          'result': {'enabled': false},
+        };
+      case '/api/get-captcha':
+        payload = {
+          'code': 0,
+          'result': {
+            'captchaId': 'sample',
+            'captchaImg': base64Encode(
+              img.encodePng(img.Image(width: 60, height: 24)),
+            ),
+          },
+        };
+      case '/login':
+        payload = {
+          'component': 'auth.login',
+          'props': {
+            'initialMode': 'login',
+            'redirectUrl': '/',
+            'githubUrl': '/api/auth/github',
+            'googleReady': false,
+            'tongjiReady': false,
+            'tongjiUrl': '/api/auth/tongji',
+            'allowedDomains': <String>[],
+            'termsOfServiceEnabled': false,
+            'privacyPolicyEnabled': false,
+          },
+          'layout': minimalLayoutJson(),
+          'url': '/login',
+          'version': '1',
+          'meta': {'title': 'Login'},
+        };
+      default:
+        throw StateError('Unexpected test request: ${request.path}');
+    }
     return ResponseBody.fromString(
-      jsonEncode({
-        'component': 'auth.login',
-        'props': {
-          'initialMode': 'login',
-          'redirectUrl': '/',
-          'githubUrl': '/api/auth/github',
-          'googleReady': false,
-          'tongjiReady': false,
-          'tongjiUrl': '/api/auth/tongji',
-          'allowedDomains': <String>[],
-          'termsOfServiceEnabled': false,
-          'privacyPolicyEnabled': false,
-        },
-        'layout': minimalLayoutJson(),
-        'url': '/login',
-        'version': '1',
-        'meta': {'title': 'Login'},
-      }),
+      jsonEncode(payload),
       200,
       headers: {
         Headers.contentTypeHeader: ['application/json'],
@@ -55,40 +84,17 @@ class _LoginOptions implements HttpClientAdapter {
   }
 }
 
-class _Auth extends AuthController {
-  _Auth(GfApiClient client, TokenStorage storage)
-    : super(
-        authRepository: AuthRepository(client),
-        apiClient: client,
-        tokenStorage: storage,
-      );
-
-  int captchaLoads = 0;
-
-  @override
-  Future<void> loadCaptcha({
-    bool preservePhaseOnError = false,
-    bool silentOnError = false,
-  }) async {
-    captchaLoads++;
-  }
-}
-
 void main() {
   const passwordToggleKey = Key('login-password-visibility');
   const confirmToggleKey = Key('register-confirm-password-visibility');
 
-  Future<void> pumpLogin(WidgetTester tester) async {
+  Future<_LoginOptions> pumpLogin(
+    WidgetTester tester, {
+    Locale locale = const Locale('en'),
+  }) async {
     await tester.binding.setSurfaceSize(const Size(390, 1100));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final storage = MemoryTokenStorage();
-    final staged = MemoryTokenStorage();
-    final client = GfApiClient(
-      dio: Dio(),
-      tokenStorage: storage,
-      baseUrl: 'http://fake.local',
-    );
-    final auth = _Auth(client, staged);
     final options = _LoginOptions();
     final container = ProviderContainer(
       overrides: [
@@ -105,14 +111,15 @@ void main() {
         container: container,
         child: MaterialApp(
           theme: gfThemeData(Brightness.light),
-          locale: const Locale('en'),
+          locale: locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: LoginPage(authController: auth, authTokenStorage: staged),
+          home: const LoginPage(),
         ),
       ),
     );
     await tester.pumpAndSettle();
+    return options;
   }
 
   Finder fieldByLabel(String label) => find.byWidgetPredicate(
@@ -124,6 +131,38 @@ void main() {
 
   AppLocalizations l10nOf(WidgetTester tester) =>
       AppLocalizations.of(tester.element(find.byType(LoginPage)));
+
+  testWidgets('Chinese password login keeps the form usable when offline', (
+    tester,
+  ) async {
+    final options = await pumpLogin(tester, locale: const Locale('zh'));
+    final l10n = l10nOf(tester);
+    final username = fieldByLabel(l10n.authUsernameOrEmail);
+    final password = fieldByLabel(l10n.authPassword);
+    final submit = find.widgetWithText(GfButton, l10n.authLoginTitle);
+    await tester.enterText(username, 'sample-reader');
+    await tester.enterText(password, 'sample-input');
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+
+    expect(options.loginKeyRequests, 1);
+    final status = find.byType(GfStatusMessage);
+    expect(tester.widget<GfStatusMessage>(status).message, '登录异常，请稍后重试');
+    await tester.ensureVisible(status);
+    expect(find.text('登录异常，请稍后重试').hitTestable(), findsOneWidget);
+    expect(
+      tester.widget<TextField>(username).controller!.text,
+      'sample-reader',
+    );
+    expect(tester.widget<TextField>(password).controller!.text, 'sample-input');
+    expect(tester.widget<TextField>(password).obscureText, isTrue);
+
+    await tester.ensureVisible(submit);
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(options.loginKeyRequests, 2);
+  });
 
   testWidgets(
     'login password starts obscured behind a labelled reveal toggle',

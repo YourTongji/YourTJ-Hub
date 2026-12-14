@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../theme/gf_theme.dart';
-import 'gf_glass_group.dart';
 import 'gf_glass_surface.dart';
 
 /// Visual edge transition style for [GfScrollEdgeBlur].
@@ -61,7 +60,9 @@ class GfScrollEdgeBlur extends StatelessWidget {
   /// Optional optical tier override.
   final GfOpticalTier? tier;
 
-  /// Optional explicit [BackdropKey].
+  /// Only pass a key shared with non-overlapping edges. The controls above
+  /// this edge can cover it and must not share its capture.
+  /// https://api.flutter.dev/flutter/widgets/BackdropFilter-class.html
   final BackdropKey? backdropKey;
 
   /// Optional floating header/footer content rendered above the edge protection.
@@ -71,7 +72,6 @@ class GfScrollEdgeBlur extends StatelessWidget {
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
     final GfGlassThemeExtension glassTheme = GfTheme.glassOf(context);
-    final GfGlassGroupScope? scope = GfGlassGroupScope.maybeOf(context);
     final bool highContrast = MediaQuery.highContrastOf(context);
     final GfGlassClarity effectiveClarity = GfGlassSurface.resolveClarity(
       context,
@@ -103,7 +103,6 @@ class GfScrollEdgeBlur extends StatelessWidget {
         context: context,
         colors: colors,
         glassTheme: glassTheme,
-        scope: scope,
         usesBlur: usesBlur,
         highContrast: highContrast,
         tint: tint,
@@ -112,7 +111,6 @@ class GfScrollEdgeBlur extends StatelessWidget {
     } else {
       background = _buildSoftEdge(
         glassTheme: glassTheme,
-        scope: scope,
         usesBlur: usesBlur,
         tint: tint,
         t: t,
@@ -146,7 +144,6 @@ class GfScrollEdgeBlur extends StatelessWidget {
 
   Widget _buildSoftEdge({
     required GfGlassThemeExtension glassTheme,
-    required GfGlassGroupScope? scope,
     required bool usesBlur,
     required Color tint,
     required double t,
@@ -185,15 +182,12 @@ class GfScrollEdgeBlur extends StatelessWidget {
       sigmaX: sigma,
       sigmaY: sigma,
     );
-    final bool useGroup = backdropKey == null && scope?.backdropKey != null;
     final Widget blurLayer = ClipRect(
-      child: useGroup
-          ? BackdropFilter.grouped(filter: filter, child: fadeGradient)
-          : BackdropFilter(
-              backdropGroupKey: backdropKey,
-              filter: filter,
-              child: fadeGradient,
-            ),
+      child: BackdropFilter(
+        backdropGroupKey: backdropKey,
+        filter: filter,
+        child: fadeGradient,
+      ),
     );
 
     return ShaderMask(
@@ -216,7 +210,6 @@ class GfScrollEdgeBlur extends StatelessWidget {
     required BuildContext context,
     required GfColors colors,
     required GfGlassThemeExtension glassTheme,
-    required GfGlassGroupScope? scope,
     required bool usesBlur,
     required bool highContrast,
     required Color tint,
@@ -249,15 +242,12 @@ class GfScrollEdgeBlur extends StatelessWidget {
       sigmaX: sigma,
       sigmaY: sigma,
     );
-    final bool useGroup = backdropKey == null && scope?.backdropKey != null;
     return ClipRect(
-      child: useGroup
-          ? BackdropFilter.grouped(filter: filter, child: fillBox)
-          : BackdropFilter(
-              backdropGroupKey: backdropKey,
-              filter: filter,
-              child: fillBox,
-            ),
+      child: BackdropFilter(
+        backdropGroupKey: backdropKey,
+        filter: filter,
+        child: fillBox,
+      ),
     );
   }
 }

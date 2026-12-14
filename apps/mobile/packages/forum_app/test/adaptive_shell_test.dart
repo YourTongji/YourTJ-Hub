@@ -56,6 +56,37 @@ class _ReadingPageState extends State<_ReadingPage> {
   );
 }
 
+Future<void> _checkHeldNames(WidgetTester tester, AppLocalizations l10n) async {
+  final messages = find.byKey(const ValueKey('gf-bottom-navigation-target-3'));
+  final gesture = await tester.startGesture(tester.getCenter(messages));
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.pumpAndSettle();
+  final labels = find.descendant(
+    of: find.byKey(const ValueKey('gf-dock-magnifier')),
+    matching: find.byType(Text),
+  );
+  expect(labels, findsNWidgets(4));
+  for (final entry in labels.evaluate()) {
+    final paragraph = entry.renderObject! as RenderParagraph;
+    expect(
+      paragraph.didExceedMaxLines,
+      isFalse,
+      reason: 'Held label must be complete: ${paragraph.text.toPlainText()}',
+    );
+  }
+  expect(
+    find.descendant(
+      of: find.byKey(const ValueKey('gf-dock-menu-preview')),
+      matching: find.text(l10n.navMessagesCompact),
+    ),
+    findsOneWidget,
+  );
+  await gesture.cancel();
+  await tester.pumpAndSettle();
+  expect(tester.getSemantics(messages).label, contains(l10n.navMessages));
+  expect(tester.takeException(), isNull);
+}
+
 void main() {
   for (final locale in ['zh', 'en', 'ja', 'de']) {
     testWidgets('adaptive shell keeps reading state and safe insets ($locale)', (
@@ -144,6 +175,16 @@ void main() {
       await tester.tapAt(point);
       expect(state.bodyPresses, 0);
       final chrome = container.read(readingChromeProvider);
+      chrome.update(chrome.travel * .6, 180);
+      await tester.pumpAndSettle();
+      final partiallyHidden = tester.getRect(find.byType(GfBottomNavigation));
+      expect(partiallyHidden.top, greaterThan(navigationRect.top));
+      await tester.tapAt(Offset(18, partiallyHidden.top + 5));
+      expect(
+        state.bodyPresses,
+        0,
+        reason: 'the moving dock still covers the feed',
+      );
       chrome.update(240, 240);
       await tester.pumpAndSettle();
       await tester.tapAt(point);
@@ -319,7 +360,15 @@ void main() {
       expect(find.byType(GfBottomNavigation), findsOneWidget);
       expect(tester.state(find.byType(_ReadingPage)), same(state));
       expect(tester.takeException(), isNull);
+      await _checkHeldNames(tester, l10n);
       textScale = 1;
+      tester.view.padding = tester.view.viewPadding = const FakeViewPadding(
+        top: 62,
+        bottom: 34,
+      );
+      tester.view.physicalSize = const Size(402, 874);
+      await tester.pumpAndSettle();
+      await _checkHeldNames(tester, l10n);
       tester.view.physicalSize = const Size(1366, 1024);
       await tester.pumpAndSettle();
       final rail = find.byType(ReadingNavigationRail);

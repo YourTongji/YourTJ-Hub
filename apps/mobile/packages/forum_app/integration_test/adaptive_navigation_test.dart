@@ -12,6 +12,7 @@ import 'package:forum_app/src/navigation/window_reserved_regions.dart';
 import 'package:forum_app/src/navigation/reading_chrome.dart';
 import 'package:forum_app/src/providers.dart';
 import 'package:forum_app/src/router.dart';
+import 'package:forum_app/src/theme/glass_preferences_provider.dart';
 import 'package:forum_app/src/widgets/root_surface.dart';
 import 'package:forum_app/src/widgets/account_drawer.dart';
 import 'package:ui_kit/ui_kit.dart';
@@ -85,7 +86,7 @@ void main() {
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,
             builder: (context, child) => nativeWindow
-                ? child!
+                ? AppFoldableGlassScope(child: child!)
                 : Align(
                     alignment: Alignment.topLeft,
                     child: SizedBox.fromSize(
@@ -110,10 +111,16 @@ void main() {
       find.byType(_DemoReadingPage),
     );
     state.input.text = '未发布的演示草稿';
-    state.scroll.jumpTo(160);
-    await tester.pumpAndSettle();
-    container.read(readingChromeProvider).show();
-    await tester.pumpAndSettle();
+    // Restoring a deep offset scrolls the header out of view. Return to the
+    // same visible navigation state before each hardware transition.
+    Future<void> restoreReadingPosition() async {
+      state.scroll.jumpTo(160);
+      await tester.pumpAndSettle();
+      container.read(readingChromeProvider).show();
+      await tester.pumpAndSettle();
+    }
+
+    await restoreReadingPosition();
     var previousWindow = MediaQueryData.fromView(tester.view);
     for (var i = 0; i < 8; i++) {
       if (nativeWindow && i % 4 != 0) {
@@ -153,10 +160,11 @@ void main() {
                 regions.safeArea != window.viewPadding) &&
             DateTime.now().isBefore(deadline));
         expect(
-          regions,
-          isNotNull,
-          reason: 'iOS 27.1 must publish reserved regions',
+          regions?.size,
+          window.size,
+          reason: 'iOS 27.1 must publish current reserved regions',
         );
+        expect(regions?.safeArea, window.viewPadding);
       }
       final edgeFrame = regions?.navigationFrame(window, window.size);
       if (nativeWindow) {
@@ -175,24 +183,24 @@ void main() {
         );
       }
       previousWindow = window;
-      final wide = nativeWindow
+      final side = nativeWindow
           ? edgeFrame != null ||
-                window.size.width - window.padding.horizontal >= 600
-          : i % 2 == 1;
-      expect(
-        find.byType(ReadingNavigationRail),
-        wide ? findsOneWidget : findsNothing,
+                FoldableLayoutMetrics.resolve(
+                  size: window.size,
+                ).usesSideThumbRail
+          : i.isOdd;
+      final bottom = find.byWidgetPredicate(
+        (w) => w is GfFloatingTabDock || w is GfBottomNavigation,
       );
-      expect(
-        find.byType(GfBottomNavigation),
-        wide ? findsNothing : findsOneWidget,
-      );
+      final railFinder = find.byType(GfSideThumbRail);
+      expect(railFinder, side ? findsOneWidget : findsNothing);
+      expect(bottom, side ? findsNothing : findsOneWidget);
       if (edgeFrame != null) {
-        final rail = tester.getRect(find.byType(ReadingNavigationRail));
+        final rail = tester.getRect(railFinder);
         final content = tester.getRect(find.byType(RootSurface));
-        expect(rail.overlaps(content), isTrue);
-        // Reading can flow behind the translucent rail, but the final item
-        // must be scrollable completely above it.
+        // The compact shell reserves a horizontal inset. Unfolded, the
+        // master/detail split reserves the navigation column instead.
+        expect(rail.overlaps(content), isFalse);
         // Lazy row measurements can refine maxScrollExtent after the jump.
         for (var attempt = 0; attempt < 4; attempt++) {
           state.scroll.jumpTo(state.scroll.position.maxScrollExtent);
@@ -207,18 +215,14 @@ void main() {
           state.scroll.offset,
           closeTo(state.scroll.position.maxScrollExtent, .5),
         );
-        final glass = tester.getRect(
-          find.descendant(
-            of: find.byType(ReadingNavigationRail),
-            matching: find.byType(GfNavigationSurface),
-          ),
-        );
+        final last = tester.getRect(find.byKey(const ValueKey('demo-row-29')));
         expect(
-          tester.getRect(find.byKey(const ValueKey('demo-row-29'))).bottom,
-          lessThan(glass.top),
+          last.bottom,
+          lessThanOrEqualTo(window.size.height - window.padding.bottom),
         );
-        state.scroll.jumpTo(160);
-        await tester.pumpAndSettle();
+        expect(last.overlaps(rail), isFalse);
+        expect(content.contains(last.center), isTrue);
+        await restoreReadingPosition();
         for (final occlusion in regions!.occlusions) {
           expect(rail.overlaps(occlusion), isFalse);
         }
@@ -230,9 +234,15 @@ void main() {
       }
       // Exercise the production shell's menu on both a bottom dock and the
       // native side pocket. The guest gets only public campus tools.
-      final campus = find.byKey(
-        ValueKey(wide ? 'rail-destination-1' : 'gf-bottom-navigation-target-1'),
+      Finder destination(int index) => find.byKey(
+        side
+            ? GfSideThumbRail.itemKey(index)
+            : find.byType(GfFloatingTabDock).evaluate().isNotEmpty
+            ? GfFloatingTabDock.itemKey(index)
+            : ValueKey('gf-bottom-navigation-target-$index'),
       );
+      final campus = destination(1);
+      expect(campus.hitTestable(), findsOneWidget);
       await tester.longPress(campus);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('gf-dock-menu-row-0')), findsOneWidget);
@@ -245,7 +255,7 @@ void main() {
         menu.right,
         lessThanOrEqualTo(window.size.width - window.padding.right - 16),
       );
-      if (wide) {
+      if (side) {
         final source = tester.getRect(campus);
         expect(menu.overlaps(source), isFalse);
       }
@@ -257,11 +267,11 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('gf-dock-menu-panel')), findsNothing);
-      if (wide) {
-        await tester.tap(find.byTooltip('校园').first);
+      if (side) {
+        await tester.tap(destination(1));
         await tester.pumpAndSettle();
         expect(router.state.uri.path, '/campus');
-        await tester.tap(find.byTooltip('首页').first);
+        await tester.tap(destination(0));
         await tester.pumpAndSettle();
         expect(router.state.uri.path, '/');
       }
@@ -277,8 +287,8 @@ void main() {
         }
         expect(tester.view.viewInsets.bottom, greaterThan(0));
         await tester.pumpAndSettle();
-        expect(find.byType(ReadingNavigationRail), findsNothing);
-        expect(find.byType(GfBottomNavigation), findsNothing);
+        expect(railFinder, findsNothing);
+        expect(bottom, findsNothing);
         expect(tester.getRect(find.byType(RootSurface)).width, contentWidth);
         expect(state.input.text, '未发布的演示草稿');
         if (const bool.fromEnvironment('YOURTJ_TEST_SCREENSHOTS')) {
@@ -292,11 +302,10 @@ void main() {
         }
         expect(tester.view.viewInsets.bottom, 0);
         await tester.pumpAndSettle();
-        expect(find.byType(ReadingNavigationRail), findsOneWidget);
+        expect(railFinder, findsOneWidget);
         expect(tester.getRect(find.byType(RootSurface)).width, contentWidth);
         expect(tester.state(find.byType(_DemoReadingPage)), same(state));
-        state.scroll.jumpTo(160);
-        await tester.pumpAndSettle();
+        await restoreReadingPosition();
         debugPrint(
           'Duo keyboard $i: hidden and restored without a width change',
         );
@@ -328,31 +337,35 @@ class _DemoReadingPageState extends State<_DemoReadingPage> {
   }
 
   @override
-  Widget build(BuildContext context) => RootSurface(
-    title: '窗口适配 · 演示内容',
-    body: (top, bottom) => ListView(
-      controller: scroll,
-      padding: EdgeInsets.fromLTRB(16, top, 16, bottom),
-      children: [
-        TextField(controller: input),
-        for (var i = 0; i < 30; i++)
-          Padding(
-            key: ValueKey('demo-row-$i'),
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                GfText(
-                  '校园随记 ${i + 1}（演示）',
-                  style: GfTheme.typographyOf(context).title3,
-                ),
-                const SizedBox(height: 8),
-                const GfText('展开窗口继续阅读，收起后保留当前位置。导航与内容分别避让系统区域。'),
-                const Divider(),
-              ],
+  Widget build(BuildContext context) => GfAdaptiveSplitView(
+    reserveRailSpace: ReadingWindowScope.edgeNavigationOf(context),
+    emptyDetail: const Material(child: Center(child: GfText('选择一篇校园随记'))),
+    master: RootSurface(
+      title: '窗口适配 · 演示内容',
+      body: (top, bottom) => ListView(
+        controller: scroll,
+        padding: EdgeInsets.fromLTRB(16, top, 16, bottom),
+        children: [
+          TextField(controller: input),
+          for (var i = 0; i < 30; i++)
+            Padding(
+              key: ValueKey('demo-row-$i'),
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GfText(
+                    '校园随记 ${i + 1}（演示）',
+                    style: GfTheme.typographyOf(context).title3,
+                  ),
+                  const SizedBox(height: 8),
+                  const GfText('展开窗口继续阅读，收起后保留当前位置。导航与内容分别避让系统区域。'),
+                  const Divider(),
+                ],
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     ),
   );
 }

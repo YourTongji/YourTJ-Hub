@@ -110,99 +110,133 @@ class _CourseReviewReportSheetState
       'irrelevant': l10n.reportIrrelevant,
       'other': l10n.reportOther,
     };
+    final reasonField = GfDropdownButtonFormField<String>(
+      initialValue: _reason,
+      isExpanded: true,
+      decoration: InputDecoration(hintText: l10n.courseReviewReportReasonHint),
+      items: [
+        for (final entry in reasons.entries)
+          DropdownMenuItem(value: entry.key, child: GfText(entry.value)),
+      ],
+      onChanged: _busy || stale
+          ? null
+          : (value) => setState(() => _reason = value),
+    );
+    final actions = Row(
+      children: [
+        Expanded(
+          child: GfButton(
+            label: l10n.commonCancel,
+            variant: GfButtonVariant.secondary,
+            expanded: true,
+            onPressed: _busy ? null : () => Navigator.pop(context),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: GfButton(
+            label: l10n.topicReportSubmit,
+            variant: GfButtonVariant.primary,
+            loading: _busy,
+            expanded: true,
+            onPressed: _busy || stale || _reason == null ? null : _submit,
+          ),
+        ),
+      ],
+    );
     return PopScope(
       canPop: !_busy,
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.8,
         ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(0, 12, 0, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              GfSheetHeader(
-                title: l10n.contentReport,
-                onClose: _busy ? null : () => Navigator.pop(context),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    GfDropdownButtonFormField<String>(
-                      initialValue: _reason,
-                      isExpanded: true,
-                      decoration: InputDecoration(
-                        hintText: l10n.courseReviewReportReasonHint,
-                      ),
-                      items: [
-                        for (final entry in reasons.entries)
-                          DropdownMenuItem(
-                            value: entry.key,
-                            child: GfText(entry.value),
-                          ),
-                      ],
-                      onChanged: _busy || stale
-                          ? null
-                          : (value) => setState(() => _reason = value),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _note,
-                      enabled: !_busy && !stale,
-                      inputFormatters: const [_RuneLengthLimitingFormatter(300)],
-                      onChanged: (_) => setState(() {}),
-                      maxLines: 3,
-                      decoration: InputDecoration(
-                        labelText: l10n.courseReviewReportNoteLabel,
-                        hintText: l10n.topicReportHint,
-                        counterText: '${_note.text.runes.length}/300',
-                      ),
-                    ),
-                    if (_error != null) ...[
-                      const SizedBox(height: 8),
-                      GfText(
-                        _error!,
-                        style: GfTheme.typographyOf(
-                          context,
-                        ).small.copyWith(color: GfTheme.colorsOf(context).error),
-                      ),
-                    ],
-                    const SizedBox(height: 16),
-                    Row(
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            // The stacked form needs ~354 points including the action row
+            // and bottom padding. A tabletop keyboard can leave only 330
+            // points even in portrait. Retain the same field across layouts.
+            final compact = bounds.maxHeight < 360;
+            final beside = compact && bounds.maxWidth >= 500;
+            return SingleChildScrollView(
+              padding: compact
+                  ? const EdgeInsets.symmetric(vertical: 6)
+                  : const EdgeInsets.fromLTRB(0, 12, 0, 20),
+              child: Flex(
+                direction: beside ? Axis.horizontal : Axis.vertical,
+                crossAxisAlignment: beside
+                    ? CrossAxisAlignment.center
+                    : CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    flex: 2,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: GfButton(
-                            label: l10n.commonCancel,
-                            variant: GfButtonVariant.secondary,
-                            expanded: true,
-                            onPressed: _busy
-                                ? null
-                                : () => Navigator.pop(context),
-                          ),
+                        GfSheetHeader(
+                          title: l10n.contentReport,
+                          onClose: _busy ? null : () => Navigator.pop(context),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: GfButton(
-                            label: l10n.topicReportSubmit,
-                            variant: GfButtonVariant.primary,
-                            loading: _busy,
-                            expanded: true,
-                            onPressed: _busy || stale || _reason == null
-                                ? null
-                                : _submit,
+                        Padding(
+                          padding: EdgeInsets.only(
+                            left: 20,
+                            right: beside ? 0 : 20,
                           ),
+                          child: reasonField,
                         ),
                       ],
                     ),
-                  ],
-                ),
+                  ),
+                  SizedBox.square(dimension: beside ? 0 : 12),
+                  Flexible(
+                    flex: 3,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          TextField(
+                            controller: _note,
+                            enabled: !_busy && !stale,
+                            inputFormatters: const [
+                              _RuneLengthLimitingFormatter(300),
+                            ],
+                            onChanged: (_) => setState(() {}),
+                            maxLines: compact ? 2 : 3,
+                            decoration: InputDecoration(
+                              contentPadding: compact
+                                  ? const EdgeInsets.symmetric(
+                                      horizontal: GfSpace.lg,
+                                      vertical: GfSpace.xs,
+                                    )
+                                  : null,
+                              labelText: l10n.courseReviewReportNoteLabel,
+                              hintText: l10n.topicReportHint,
+                              counterText: '${_note.text.runes.length}/300',
+                            ),
+                          ),
+                          if (_error != null) ...[
+                            const SizedBox(height: 8),
+                            GfText(
+                              _error!,
+                              style: GfTheme.typographyOf(context).small
+                                  .copyWith(
+                                    color: GfTheme.colorsOf(context).error,
+                                  ),
+                            ),
+                          ],
+                          SizedBox(height: compact ? 4 : 16),
+                          actions,
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );

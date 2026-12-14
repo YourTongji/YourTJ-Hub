@@ -224,11 +224,8 @@ class _GfTopicCardState extends State<GfTopicCard> {
   /// Sticker spans carry their own image widget; the card owns taps, so inline
   /// content must not compete for them.
   Widget _excerpt(GfColors colors, {required bool hasMedia}) {
-    final TextStyle style = TextStyle(
-      color: colors.textPrimary.withValues(alpha: colors.isDark ? 0.78 : 0.74),
-      fontSize: 14,
-      fontWeight: FontWeight.w400,
-      height: 1.4,
+    final style = GfTheme.typographyOf(context).body.copyWith(
+      color: colors.textPrimary.withValues(alpha: colors.isDark ? .84 : .80),
     );
     final int maxLines = hasMedia ? 2 : 3;
     final InlineSpan? span = widget.descriptionSpan;
@@ -272,13 +269,7 @@ class _GfTopicCardState extends State<GfTopicCard> {
     final singlePortrait = images.length == 1 && portrait;
     final bool hasTitle =
         widget.titleSpan != null || widget.title.isNotEmpty;
-    final TextStyle titleStyle = TextStyle(
-      color: colors.textPrimary,
-      fontSize: 15.5,
-      fontWeight: FontWeight.w600,
-      height: 1.32,
-      letterSpacing: -0.2,
-    );
+    final titleStyle = GfTheme.typographyOf(context).title3;
 
     Widget photo(int index, {double? width, double height = 100}) => Semantics(
       button: true,
@@ -361,7 +352,7 @@ class _GfTopicCardState extends State<GfTopicCard> {
                     ),
                   if (widget.description.isNotEmpty ||
                       widget.descriptionSpan != null) ...<Widget>[
-                    if (hasTitle) const SizedBox(height: 3),
+                    if (hasTitle) const SizedBox(height: 6),
                     _excerpt(colors, hasMedia: images.isNotEmpty),
                   ],
                 ],
@@ -521,7 +512,7 @@ class _GfTopicCardState extends State<GfTopicCard> {
       child: footer,
     );
     return GfCard(
-      padding: const EdgeInsets.fromLTRB(12, 0, 14, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       dividerInset: 0,
       onTap: widget.onTap,
       child: feedContext == null
@@ -826,8 +817,8 @@ class _RepostAction extends StatelessWidget {
                   _formatCompactCount(count),
                   style: TextStyle(
                     color: color,
-                    fontSize: 12,
-                    height: 16 / 12,
+                    fontSize: 13,
+                    height: 18 / 13,
                     fontFeatures: const <FontFeature>[
                       FontFeature.tabularFigures(),
                     ],
@@ -893,8 +884,8 @@ class _LikeAction extends StatelessWidget {
                   _formatCompactCount(count),
                   style: TextStyle(
                     color: color,
-                    fontSize: 12,
-                    height: 16 / 12,
+                    fontSize: 13,
+                    height: 18 / 13,
                     fontFeatures: const <FontFeature>[
                       FontFeature.tabularFigures(),
                     ],
@@ -992,9 +983,9 @@ class _AuthorMeta extends StatelessWidget {
       ),
     );
     final dateStyle = DefaultTextStyle.of(context).style.copyWith(
-      color: colors.textSecondary,
-      fontSize: 12.5,
-      height: 19 / 12.5,
+      color: colors.textPrimary.withValues(alpha: .68),
+      fontSize: 13,
+      height: 19 / 13,
     );
     final markers = <Widget>[
       for (final category in categories)
@@ -1107,9 +1098,9 @@ class _AuthorMeta extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: GfTheme.typographyOf(context).bodyStrong
                                 .copyWith(
-                                  fontSize: 14.5,
+                                  fontSize: 15,
                                   fontWeight: FontWeight.w700,
-                                  height: 19 / 14.5,
+                                  height: 19 / 15,
                                   color: colors.textPrimary,
                                 ),
                           ),
@@ -1344,8 +1335,8 @@ class _Metric extends StatelessWidget {
                 value,
                 style: TextStyle(
                   color: color ?? colors.textSecondary,
-                  fontSize: 12,
-                  height: 16 / 12,
+                  fontSize: 13,
+                  height: 18 / 13,
                   fontFeatures: const <FontFeature>[
                     FontFeature.tabularFigures(),
                   ],

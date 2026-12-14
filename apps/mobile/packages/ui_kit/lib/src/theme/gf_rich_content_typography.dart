@@ -38,7 +38,7 @@ class GfRichContentTypography {
     required this.tableCellPadding,
   });
 
-  /// Reading body text (`GfTypography.body` at 100%).
+  /// Reading body text with additional leading for multi-line paragraphs.
   final TextStyle body;
 
   final TextStyle h1;
@@ -83,7 +83,7 @@ class GfRichContentTypography {
   final EdgeInsets codePadding;
   final EdgeInsets tableCellPadding;
 
-  /// Reading baseline; the same value as [GfTypography.body].
+  /// Reading baseline, one step above the interface body.
   static const double readingBodySize = 17;
 
   /// Course-review baseline: the same profile, one step more compact.
@@ -194,8 +194,10 @@ class GfRichContentTypography {
         bodySize * (1 + (headingRatios[index] - 1) * headingEmphasis);
     final double codeSize = bodySize - 1;
 
+    final reading = bodySize == readingBodySize;
+    final leading = reading ? 27 / readingBodySize : typography.body.height;
     return GfRichContentTypography(
-      body: text(bodySize, height: typography.body.height),
+      body: text(bodySize, height: leading),
       h1: text(heading(0), weight: FontWeight.w700, height: 1.25),
       h2: text(heading(1), weight: FontWeight.w700, height: 1.3),
       h3: text(heading(2), weight: FontWeight.w600, height: 1.35),
@@ -214,8 +216,8 @@ class GfRichContentTypography {
       ),
       tableHeader: text(bodySize, weight: FontWeight.w600, height: 1.4),
       tableBody: text(bodySize, height: typography.body.height),
-      quote: text(bodySize, color: muted, height: typography.body.height),
-      paragraphSpacing: 3,
+      quote: text(bodySize, color: muted, height: leading),
+      paragraphSpacing: reading ? 4 : 3,
       blockSpacing: 8,
       listIndent: listIndent,
       listSpacing: 4,

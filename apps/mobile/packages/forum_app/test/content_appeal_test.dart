@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:forum_app/src/pages/content/content_page.dart';
+import 'package:forum_app/src/pages/content/content_review_sheet.dart';
 import 'package:forum_app/src/providers.dart';
 import 'package:ui_kit/ui_kit.dart';
 import 'pages_smoke_test.dart' show MemoryTokenStorage;
@@ -111,6 +112,73 @@ void main() {
     expect(find.byKey(const Key('appeal-form')), findsNothing);
     expect(find.text('Appeal under review'), findsOneWidget);
   });
+
+  for (final (size, safe, keyboard) in [
+    (const Size(402, 830), const FakeViewPadding(top: 62), 336.0),
+    (const Size(466, 634), const FakeViewPadding(right: 84), 336.0),
+    (const Size(874, 358), const FakeViewPadding(left: 62, right: 62), 224.0),
+    (const Size(874, 402), const FakeViewPadding(left: 62, right: 62), 224.0),
+    (const Size(678, 422), const FakeViewPadding(right: 84), 230.0),
+  ]) {
+    testWidgets(
+      'appeal keeps its reason, warning and submit above the keyboard on $size',
+      (tester) async {
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = size
+          ..viewPadding = safe
+          ..padding = safe;
+        addTearDown(tester.view.reset);
+        final repo = _Content(_rejected());
+        await _pump(tester, repo);
+        final result = showContentReviewSheet(
+          tester.element(find.byType(ContentPage)),
+          repo.item,
+          startAppeal: true,
+        );
+        await tester.pumpAndSettle();
+        final editor = find.descendant(
+          of: find.byKey(const Key('appeal-form')),
+          matching: find.byType(EditableText),
+        );
+        if (size.height == 358) {
+          tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+          await tester.pumpAndSettle();
+          final l = AppLocalizations.of(tester.element(editor));
+          final label = tester.getRect(find.text(l.appealReasonLabel));
+          final hint = find.text(l.appealReasonPlaceholder);
+          if (hint.evaluate().isNotEmpty) {
+            expect(label.overlaps(tester.getRect(hint)), isFalse);
+          }
+        }
+        await tester.enterText(editor, 'Context');
+        final state = tester.state<EditableTextState>(editor);
+        const caret = TextSelection.collapsed(offset: 3);
+        state.widget.controller.selection = caret;
+        for (final inset in [keyboard, 0.0, keyboard]) {
+          tester.view.viewInsets = FakeViewPadding(bottom: inset);
+          await tester.pumpAndSettle();
+          expect(tester.state(editor), same(state));
+          expect(state.widget.focusNode.hasFocus, isTrue);
+          expect(state.widget.controller.selection, caret);
+        }
+        final submit = find.byKey(const Key('appeal-submit'));
+        final warning = find.text('Each version can be appealed once.');
+        for (final target in [editor, warning, submit]) {
+          final box = tester.getRect(target);
+          expect(box.top, greaterThanOrEqualTo(0));
+          expect(box.bottom, lessThanOrEqualTo(size.height - keyboard));
+        }
+        expect(submit.hitTestable(), findsOneWidget);
+        expect(find.text('7/512'), findsOneWidget);
+        await tester.tap(submit);
+        await tester.pumpAndSettle();
+        expect(await result, ContentReviewAction.appealed);
+        expect(repo.appeals, ['Context']);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets('submission failures keep the reason and show the cause', (
     tester,

@@ -281,57 +281,86 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
         if (!didPop) _close();
       },
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          child: LayoutBuilder(
-            builder: (context, sheetConstraints) => Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                _titleRow(l10n, copy, type),
-                const SizedBox(height: 8),
-                // 面板够高时元信息两行全可见；被键盘 + 大字压到 300px 以下
-                // 时退回单行横向滚动（必填星级与匿名开关排在最前）。
-                _metaRow(
-                  copy,
-                  colors,
-                  type,
-                  full: sheetConstraints.maxHeight >= _metaFullMinHeight,
-                ),
-                const SizedBox(height: 6),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => RichMarkdownEditor(
-                      controller: _editorController,
-                      focusNode: _editorFocusNode,
-                      placeholder: copy.contentPlaceholder,
-                      enabled: !_submitting,
-                      // 编辑器自身的块级样式走阅读态同一档位。
-                      fill: true,
-                      profile: GfRichContentTypography.of(
-                        context,
-                        compact: true,
+        child: LayoutBuilder(
+          builder: (context, sheet) {
+            // 正文和底部按钮要先放得下。保留两行控件和一行正文的高度，
+            // 标题与常规留白需额外 80 点。调整布局时保留同一编辑器和选区。
+            final bool largeText =
+                MediaQuery.textScalerOf(context).scale(1) > 1.3;
+            final double twoRows = largeText ? 184 : 160;
+            final bool shallow = sheet.maxHeight < twoRows + 80;
+            final bool oneRow = sheet.maxHeight < twoRows;
+            final double inset = shallow ? GfSpace.xs : GfSpace.md;
+            final double gap = shallow ? GfSpace.xs : 6;
+            return Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: GfSpace.lg,
+                vertical: inset,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  if (!shallow) ...[
+                    _titleRow(l10n, copy, type),
+                    const SizedBox(height: GfSpace.sm),
+                  ],
+                  if (!oneRow) ...[
+                    _metaRow(
+                      copy,
+                      colors,
+                      type,
+                      full: sheet.maxHeight - 2 * inset >= _metaFullMinHeight,
+                    ),
+                    SizedBox(height: gap),
+                  ],
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) => RichMarkdownEditor(
+                        controller: _editorController,
+                        focusNode: _editorFocusNode,
+                        placeholder: copy.contentPlaceholder,
+                        enabled: !_submitting,
+                        // 编辑器自身的块级样式走阅读态同一档位。
+                        fill: true,
+                        profile: GfRichContentTypography.of(
+                          context,
+                          compact: true,
+                        ),
+                        // 键盘或大字压缩可用高度时先留出一行正文。
+                        showToolbar:
+                            constraints.maxHeight >= _editorRegionWithToolbar,
+                        onInsertImage: _insertImage,
+                        insertingImage: _uploadingImage,
+                        onHeading: () => _chooseHeading(l10n),
+                        onInsertLink: _insertLink,
                       ),
-                      // 200% 字号 + 键盘在 320px 宽屏上只留几十像素时，工具栏
-                      // 会和正文抢同一点高度并溢出；此时收起工具栏，让正文与
-                      // 固定动作行都可用（正常字号下工具栏常驻）。
-                      showToolbar:
-                          constraints.maxHeight >= _editorRegionWithToolbar,
-                      onInsertImage: _insertImage,
-                      insertingImage: _uploadingImage,
-                      onHeading: () => _chooseHeading(l10n),
-                      onInsertLink: _insertLink,
                     ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                _actionRow(l10n, colors),
-              ],
-            ),
-          ),
+                  SizedBox(height: gap),
+                  _actionRow(
+                    l10n,
+                    colors,
+                    hideKeyboard:
+                        shallow && MediaQuery.viewInsetsOf(context).bottom > 0,
+                    identity: oneRow
+                        ? _identityRow(copy, colors, type, compact: true)
+                        : null,
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
   }
+
+  Widget _hideKeyboard(AppLocalizations l10n) => GfIconButton(
+    symbol: 'keyboard-hide',
+    tooltip: l10n.commonHideKeyboard,
+    size: 44,
+    onPressed: () => FocusManager.instance.primaryFocus?.unfocus(),
+  );
 
   /// 标题行：标题 + 模板入口 +（键盘弹起时）收起键盘。
   Widget _titleRow(AppLocalizations l10n, CourseCopy copy, GfTypography type) {
@@ -363,13 +392,7 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
             ),
           ),
         ),
-        if (MediaQuery.viewInsetsOf(context).bottom > 0)
-          GfIconButton(
-            symbol: 'keyboard-hide',
-            tooltip: l10n.commonHideKeyboard,
-            size: 44,
-            onPressed: () => FocusManager.instance.primaryFocus?.unfocus(),
-          ),
+        if (MediaQuery.viewInsetsOf(context).bottom > 0) _hideKeyboard(l10n),
       ],
     );
   }
@@ -497,8 +520,8 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
   }
 
   /// 发布身份行：头像 + 「匿名发布 / 以 xx 发布」主文案（匿名时附次级说明）
-  /// + 匿名开关。文案用 Expanded 换行而不是省略号截断；紧凑模式只保留主文案
-  /// 并让整行横向滚动，避免把正文挤到负空间。
+  /// + 匿名开关。与操作共用一行时先让出头像的空间，保留身份开关。
+  /// 长按主文案可读完整昵称。
   Widget _identityRow(
     CourseCopy copy,
     GfColors colors,
@@ -524,23 +547,30 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
           : (bool value) => setState(() => _anonymous = value),
     );
     if (compact) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          avatar,
-          const SizedBox(width: 8),
-          GfText(
-            primary,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: type.small.copyWith(
-              color: colors.textSecondary,
-              fontWeight: FontWeight.w600,
+      return LayoutBuilder(
+        builder: (context, box) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (box.maxWidth >= 160) ...[avatar, const SizedBox(width: 8)],
+            Flexible(
+              child: Tooltip(
+                message: primary,
+                excludeFromSemantics: true,
+                child: GfText(
+                  primary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.small.copyWith(
+                    color: colors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          toggle,
-        ],
+            const SizedBox(width: 8),
+            toggle,
+          ],
+        ),
       );
     }
     return Row(
@@ -663,14 +693,62 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
   }
 
   /// 常驻动作行：字数计数 + 取消 + 发布/保存。
-  Widget _actionRow(AppLocalizations l10n, GfColors colors) {
+  Widget _actionRow(
+    AppLocalizations l10n,
+    GfColors colors, {
+    required bool hideKeyboard,
+    Widget? identity,
+  }) {
     final int length = _content.runes.length;
     final bool editing = widget.editing != null;
-    // 计数只在常规字号下与按钮同排：≥150% 字号时德/日按钮
-    //（Abbrechen / Bewertung senden）单行就要 300px 以上，再挤进计数器只会
-    // 把按钮压成 4-5 行、把面板顶出屏幕。此时计数让位（长度上限仍在提交时
-    // 校验），只保留两个动作。
-    final bool showCounter = MediaQuery.textScalerOf(context).scale(1) < 1.5;
+    // 空间不足时，收起键盘、发布身份和操作优先于字数（提交仍会校验长度）。
+    final bool showCounter =
+        !hideKeyboard &&
+        identity == null &&
+        MediaQuery.textScalerOf(context).scale(1) < 1.5;
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GfButton(
+          label: l10n.commonCancel,
+          variant: GfButtonVariant.ghost,
+          onPressed: _submitting ? null : _close,
+        ),
+        const SizedBox(width: 8),
+        GfButton(
+          label: editing ? l10n.commonSave : l10n.reviewSubmit,
+          loading: _submitting,
+          onPressed: _uploadingImage ? null : _submit,
+        ),
+      ],
+    );
+    if (identity != null) {
+      // Give the public name only the space left by the real action buttons.
+      // Very large translations scroll within the action area, starting at
+      // submit. The keyboard and identity controls stay put.
+      return LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            if (hideKeyboard) _hideKeyboard(l10n),
+            Expanded(child: identity),
+            ConstrainedBox(
+              // Reserve the switch, gap and at least 52 points of label.
+              constraints: BoxConstraints(
+                maxWidth: (box.maxWidth - (hideKeyboard ? 44 : 0) - 120).clamp(
+                  0.0,
+                  box.maxWidth,
+                ),
+              ),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                reverse: true,
+                child: actions,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     // 按钮保持单行（不换行、不横向溢出），整行按需横向滚动：动作行高度稳定
     // 在 48/56px，键盘弹出后取消/提交一定落在键盘上方。常规字号下宽度足够，
     // 计数贴左、取消/提交贴右，与设计稿同排。
@@ -680,11 +758,13 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
         child: ConstrainedBox(
           constraints: BoxConstraints(minWidth: constraints.maxWidth),
           child: Row(
-            mainAxisAlignment: showCounter
+            mainAxisAlignment: showCounter || hideKeyboard
                 ? MainAxisAlignment.spaceBetween
                 : MainAxisAlignment.end,
             children: <Widget>[
-              if (showCounter)
+              if (hideKeyboard)
+                _hideKeyboard(l10n)
+              else if (showCounter)
                 GfText(
                   '$length/2000',
                   maxLines: 1,
@@ -692,22 +772,7 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
                     color: length > 2000 ? colors.error : colors.iconMuted,
                   ),
                 ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  GfButton(
-                    label: l10n.commonCancel,
-                    variant: GfButtonVariant.ghost,
-                    onPressed: _submitting ? null : _close,
-                  ),
-                  const SizedBox(width: 8),
-                  GfButton(
-                    label: editing ? l10n.commonSave : l10n.reviewSubmit,
-                    loading: _submitting,
-                    onPressed: _uploadingImage ? null : _submit,
-                  ),
-                ],
-              ),
+              actions,
             ],
           ),
         ),
@@ -966,7 +1031,7 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
   }
 
   Future<void> _insertLink() async {
-    final input = TextEditingController();
+    var input = '';
     final l10n = AppLocalizations.of(context);
     final url = await showGfAlertDialog<String>(
       context,
@@ -976,7 +1041,7 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
         content: Padding(
           padding: const EdgeInsets.only(top: 8),
           child: GfInput(
-            controller: input,
+            onChanged: (text) => input = text,
             autofocus: true,
             keyboardType: TextInputType.url,
             hintText: 'https://',
@@ -989,13 +1054,12 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
           ),
           GfDialogAction(
             filled: true,
-            onPressed: () => Navigator.pop(dialogContext, input.text.trim()),
+            onPressed: () => Navigator.pop(dialogContext, input.trim()),
             child: GfText(l10n.commonSave),
           ),
         ],
       ),
     );
-    input.dispose();
     if (url == null || !mounted) return;
     final uri = Uri.tryParse(url);
     if (uri == null ||

@@ -660,6 +660,145 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Duo split editor keeps the focus action above the sticker panel',
+    (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(951, 625)
+        ..viewPadding = const FakeViewPadding(right: 84, bottom: 34)
+        ..padding = const FakeViewPadding(right: 84);
+      addTearDown(tester.view.reset);
+      await pumpPublishPage(
+        tester,
+        editing: false,
+        contentType: 2,
+        withStickers: true,
+      );
+      final button = find.byKey(const Key('publish-toggle-focus-mode'));
+      final tools = find.byKey(const Key('publish-writing-tools'));
+      expect(button, findsOneWidget);
+      await tester.enterText(find.byKey(const Key('publish-editor')), '草稿');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 264);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('表情库'));
+      for (final height in [
+        264.0,
+        260.0,
+        250.0,
+        241.5,
+        227.0,
+        214.0,
+        190.0,
+        120.0,
+        84.0,
+        34.0,
+        0.0,
+      ]) {
+        tester.view
+          ..padding = FakeViewPadding(right: 84, bottom: height == 0 ? 34 : 0)
+          ..viewInsets = FakeViewPadding(bottom: height);
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(tester.takeException(), isNull, reason: 'keyboard $height');
+        expect(
+          button.hitTestable(),
+          findsOneWidget,
+          reason: 'keyboard $height',
+        );
+        expect(tester.getSize(button).shortestSide, greaterThanOrEqualTo(44));
+        expect(
+          tester.getBottomRight(button).dy,
+          lessThanOrEqualTo(tester.getTopLeft(tools).dy),
+        );
+      }
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('搜索全部表情'));
+      await tester.pumpAndSettle();
+      tester.view
+        ..padding = const FakeViewPadding(right: 84)
+        ..viewInsets = const FakeViewPadding(bottom: 227);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(button.hitTestable(), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    },
+  );
+
+  for (final type in [2, 3]) {
+    testWidgets(
+      'short landscape keeps the picker reachable through keyboard transitions type=$type',
+      (tester) async {
+        // 678×466 cover with a 44 pt preview strip above the app.
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(678, 422);
+        tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
+        addTearDown(tester.view.reset);
+        Future<void> keyboard(double height) async {
+          tester.view.padding = FakeViewPadding(
+            right: 84,
+            bottom: height == 0 ? 34 : 0,
+          );
+          tester.view.viewInsets = FakeViewPadding(bottom: height);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+
+        await pumpPublishPage(
+          tester,
+          editing: false,
+          contentType: type,
+          withStickers: true,
+        );
+        await keyboard(230);
+        await tester.tap(find.byTooltip('表情库'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        for (final height in [170.0, 65.0, 0.0]) {
+          await keyboard(height);
+        }
+        final picker = find.byType(StickerPicker);
+        expect(picker, findsOneWidget);
+        expect(_pickerSticker('Smile').hitTestable(), findsWidgets);
+        await tester.tap(find.byTooltip('搜索全部表情'));
+        await tester.pumpAndSettle();
+        final search = find.descendant(
+          of: picker,
+          matching: find.byType(TextField),
+        );
+        await tester.enterText(search, 'Smile');
+        final focus = tester.widget<TextField>(search).focusNode!;
+        await keyboard(230);
+        for (final size in [const Size(678, 422), const Size(790, 358)]) {
+          tester.view.physicalSize = size;
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          expect(tester.widget<TextField>(search).focusNode, same(focus));
+          expect(focus.hasFocus, isTrue);
+          expect(
+            tester.getBottomRight(search).dy,
+            lessThanOrEqualTo(size.height - 230),
+          );
+          expect(find.byTooltip('键盘').hitTestable(), findsOneWidget);
+          expect(_pickerSticker('Smile').hitTestable(), findsWidgets);
+        }
+        await tester.ensureVisible(_pickerSticker('Smile').last);
+        await tester.pumpAndSettle();
+        await tester.tap(_pickerSticker('Smile').last);
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('publish-editor')),
+            matching: find.byType(StickerImage),
+          ),
+          findsOneWidget,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 1));
+      },
+    );
+  }
+
   for (final compact in [false, true]) {
     for (final type in [2, 3]) {
       testWidgets(
@@ -1091,6 +1230,157 @@ void main() {
       expect(result.router.state.uri.path, '/');
     });
   }
+
+  for (final type in [1, 2]) {
+    testWidgets(
+      'short writing viewport keeps the first line clear (type $type)',
+      (tester) async {
+        // Landscape Duo cover after the dev status strip.
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(678, 422);
+        tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
+        tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+        addTearDown(tester.view.reset);
+        await pumpPublishPage(tester, editing: false, contentType: type);
+        final body = find.byKey(const Key('publish-editor'));
+        final title = find.byKey(const Key('publish-title'));
+        final viewport = find
+            .ancestor(of: body, matching: find.byType(SingleChildScrollView))
+            .first;
+        await tester.tapAt(tester.getTopLeft(body) + const Offset(26, 21));
+        await tester.pump();
+        final input = tester.widget<TextField>(body);
+        void checkWritingStart() {
+          final visible = tester.getRect(viewport);
+          expect(input.focusNode!.hasFocus, isTrue);
+          expect(
+            tester.getBottomLeft(title).dy,
+            lessThanOrEqualTo(visible.top),
+          );
+          expect(
+            tester.getTopLeft(body).dy,
+            inInclusiveRange(visible.top, visible.top + 10),
+          );
+        }
+
+        tester.view.padding = const FakeViewPadding(right: 84);
+        for (final inset in [89.0, 195.0, 227.0, 230.0]) {
+          tester.view.viewInsets = FakeViewPadding(bottom: inset);
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await tester.pumpAndSettle();
+        checkWritingStart();
+        // The automatic draft-status row appears above the title.
+        await tester.enterText(body, '今晚');
+        await tester.pumpAndSettle();
+        checkWritingStart();
+        const lines = '今晚\n第二行\n第三行\n第四行\n第五行';
+        await tester.enterText(body, lines);
+        await tester.pumpAndSettle();
+        final editor = tester
+            .state<EditableTextState>(
+              find.descendant(of: body, matching: find.byType(EditableText)),
+            )
+            .renderEditable;
+        final caret = editor.getLocalRectForCaret(
+          input.controller!.selection.extent,
+        );
+        final visible = tester.getRect(viewport);
+        expect(
+          editor.localToGlobal(caret.topLeft).dy,
+          greaterThanOrEqualTo(visible.top),
+        );
+        expect(
+          editor.localToGlobal(caret.bottomLeft).dy,
+          lessThanOrEqualTo(visible.bottom),
+        );
+        await tester.tap(find.byTooltip('收起键盘'));
+        tester.view.viewInsets = const FakeViewPadding();
+        tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+        await tester.pumpAndSettle();
+        expect(input.focusNode!.hasFocus, isFalse);
+        expect(input.controller!.text, lines);
+
+        // Closing the keyboard can leave the form scrolled to the last line.
+        // The user can scroll back to edit the title without losing the body.
+        await tester.dragFrom(
+          tester.getRect(viewport).center,
+          const Offset(0, 146),
+        );
+        await tester.pumpAndSettle();
+        expect(title.hitTestable(), findsOneWidget);
+        await tester.tap(title);
+        await tester.pump();
+        tester.view.padding = const FakeViewPadding(right: 84);
+        tester.view.viewInsets = const FakeViewPadding(bottom: 230);
+        await tester.pumpAndSettle();
+        final header = tester.getRect(
+          find.byKey(const Key('publish-title-fields')),
+        );
+        final view = tester.getRect(viewport);
+        expect(header.top, inInclusiveRange(view.top, view.top + 8));
+        expect(header.bottom, lessThanOrEqualTo(view.bottom));
+        expect(input.controller!.text, lines);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 800));
+      },
+    );
+  }
+
+  testWidgets('automatic line reveal leaves the title intact or off screen', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(678, 422);
+    addTearDown(tester.view.reset);
+    await pumpPublishPage(tester, editing: false, contentType: 2);
+    final body = find.byKey(const Key('publish-editor'));
+    final title = find.byKey(const Key('publish-title'));
+    final viewport = find
+        .ancestor(of: body, matching: find.byType(SingleChildScrollView))
+        .first;
+    await tester.tapAt(tester.getTopLeft(body) + const Offset(26, 21));
+    await tester.pump();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 176);
+    await tester.pumpAndSettle();
+    final top = tester.getTopLeft(viewport).dy;
+    expect(tester.getTopLeft(title).dy, greaterThanOrEqualTo(top));
+    await tester.enterText(body, '第一行');
+    await tester.pumpAndSettle();
+    await tester.enterText(body, '第一行\n第二行');
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(title).dy, lessThanOrEqualTo(top));
+    expect(tester.getTopLeft(body).dy, greaterThanOrEqualTo(top));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 800));
+  });
+
+  testWidgets('editing the title keeps its character count above the toolbar', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(678, 422);
+    addTearDown(tester.view.reset);
+    await pumpPublishPage(tester, editing: false, contentType: 1);
+    final title = find.byKey(const Key('publish-title'));
+    final fields = find.byKey(const Key('publish-title-fields'));
+    final viewport = find
+        .ancestor(of: title, matching: find.byType(SingleChildScrollView))
+        .first;
+    await tester.tap(title);
+    await tester.pump();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 230);
+    await tester.pumpAndSettle();
+    await tester.enterText(title, '图书馆');
+    await tester.pumpAndSettle();
+    final visible = tester.getRect(viewport);
+    expect(tester.widget<TextField>(title).focusNode!.hasFocus, isTrue);
+    expect(tester.getTopLeft(title).dy, greaterThanOrEqualTo(visible.top));
+    expect(tester.getBottomLeft(fields).dy, lessThanOrEqualTo(visible.bottom));
+    expect(find.text('3/100').hitTestable(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 800));
+  });
 
   testWidgets('software keyboard leaves a useful moment writing viewport', (
     tester,

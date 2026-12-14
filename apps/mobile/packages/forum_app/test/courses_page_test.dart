@@ -20,6 +20,7 @@ import 'package:forum_app/src/link_navigation.dart';
 import 'package:forum_app/src/pages/courses/catalog_page.dart';
 import 'package:forum_app/src/pages/courses/detail_page.dart';
 import 'package:forum_app/src/pages/courses/review_form_sheet.dart';
+import 'package:forum_app/src/pages/courses/review_report_sheet.dart';
 import 'package:forum_app/src/pages/courses/course_common.dart';
 import 'package:forum_app/src/pages/courses/review_reaction.dart';
 import 'package:forum_app/l10n/app_localizations_zh.dart';
@@ -546,6 +547,7 @@ Widget _app(
   Widget home, {
   Locale locale = const Locale('zh'),
   double textScale = 1,
+  ThemeData? theme,
 }) {
   return UncontrolledProviderScope(
     container: container,
@@ -553,6 +555,7 @@ Widget _app(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: locale,
+      theme: theme,
       builder: (context, child) => MediaQuery(
         data: MediaQuery.of(
           context,
@@ -1327,6 +1330,8 @@ void main() {
       FakeCourseRepository course, {
       int? focusOfferingId,
       int? focusReviewId,
+      ThemeData? theme,
+      Rect? division,
       Size size = const Size(800, 3000),
     }) async {
       // 加高画布让整页一次构建，避免 ListView 懒加载影响断言。
@@ -1339,15 +1344,31 @@ void main() {
         await tester.pump(const Duration(milliseconds: 500));
       });
       final ProviderContainer container = _container(courseRepo: course);
-      await tester.pumpWidget(
-        _app(
-          container,
-          CourseDetailPage(
-            courseId: 42,
-            focusOfferingId: focusOfferingId,
-            focusReviewId: focusReviewId,
-          ),
+      final safeArea = EdgeInsets.fromViewPadding(tester.view.viewPadding, 1);
+      final app = _app(
+        container,
+        CourseDetailPage(
+          courseId: 42,
+          focusOfferingId: focusOfferingId,
+          focusReviewId: focusReviewId,
         ),
+        theme: theme,
+      );
+      await tester.pumpWidget(
+        division == null
+            ? app
+            : FoldableLayoutScope(
+                metrics: FoldableLayoutMetrics.resolve(
+                  size: size,
+                  safeArea: safeArea,
+                  nativeWindow: GfNativeWindowSnapshot(
+                    size: size,
+                    safeArea: safeArea,
+                    divisionRects: [division],
+                  ),
+                ),
+                child: app,
+              ),
       );
       await tester.pumpAndSettle();
     }
@@ -2202,6 +2223,92 @@ void main() {
       },
     );
 
+    for (final (posture, size, inset, padding) in const [
+      ('cover', Size(678, 422), 230.0, FakeViewPadding(right: 84)),
+      ('pro', Size(874, 402), 224.0, FakeViewPadding(left: 62, right: 62)),
+      ('book', Size(951, 625), 264.0, FakeViewPadding(right: 84)),
+      // The preview notice and top safe area consume 126 points. The
+      // tabletop keyboard extends to the top of the fold at y=455.5.
+      ('tabletop', Size(669, 825), 495.5, FakeViewPadding()),
+    ]) {
+      testWidgets(
+        '$posture report retains reason, note, focus and visible actions',
+        (tester) async {
+          tester.view.padding = padding;
+          tester.view.viewPadding = padding;
+          addTearDown(tester.view.resetViewPadding);
+          final division = posture == 'book'
+              ? const Rect.fromLTRB(455.5, 0, 495.5, 625)
+              : null;
+          addTearDown(tester.view.resetPadding);
+          addTearDown(tester.view.resetViewInsets);
+          final repo = FakeCourseRepository(_client());
+          await pumpDetail(
+            tester,
+            repo,
+            size: size,
+            division: division,
+            theme: gfThemeData(Brightness.light),
+          );
+          final page = tester.element(find.byType(CourseDetailPage));
+          final labels = AppLocalizations.of(page);
+          final reader = find.byKey(CourseDetailPage.duoSplitKey);
+          final readerHeight = tester.getSize(reader).height;
+          showCourseReviewReportSheet(page, repository: repo, reviewId: 1);
+          await tester.pumpAndSettle();
+          final choice = find.byType(GfDropdownButtonFormField<String>);
+          await tester.tap(choice);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(labels.reportSpam).last);
+          await tester.pumpAndSettle();
+          final field = find.byType(TextField).last;
+          final editable = find.descendant(
+            of: field,
+            matching: find.byType(EditableText),
+          );
+          final state = tester.state(editable);
+          await tester.enterText(field, '同一条链接');
+          tester.view.viewInsets = FakeViewPadding(bottom: inset);
+          await tester.pumpAndSettle();
+          final viewport = tester.getRect(
+            find
+                .ancestor(
+                  of: field,
+                  matching: find.byType(SingleChildScrollView),
+                )
+                .first,
+          );
+          if (division != null) expect(viewport.overlaps(division), isFalse);
+          final rect = tester.getRect(field);
+          expect(rect.top, greaterThanOrEqualTo(viewport.top - .1));
+          expect(rect.bottom, lessThanOrEqualTo(viewport.bottom + .1));
+          expect(tester.getSize(reader).height, readerHeight);
+          expect(tester.state(editable), same(state));
+          expect(
+            tester.widget<EditableText>(editable).focusNode.hasFocus,
+            isTrue,
+          );
+          expect(find.text('5/300').hitTestable(), findsOneWidget);
+          expect(choice.hitTestable(), findsOneWidget);
+          expect(find.text(labels.commonCancel).hitTestable(), findsOneWidget);
+          final submit = find.text(labels.topicReportSubmit).last;
+          expect(submit.hitTestable(), findsOneWidget);
+          for (final label in [labels.commonCancel, labels.topicReportSubmit]) {
+            final action = find.widgetWithText(GfButton, label).last;
+            final button = tester.getRect(action);
+            expect(button.top, greaterThanOrEqualTo(viewport.top));
+            expect(button.bottom, lessThanOrEqualTo(viewport.bottom));
+            expect(button.bottom, lessThanOrEqualTo(size.height - inset));
+          }
+          await tester.tap(submit);
+          tester.view.resetViewInsets();
+          await tester.pumpAndSettle();
+          expect(repo.reportCalls, [(1, 'spam', '同一条链接')]);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
     testWidgets(
       'report requires an explicit reason and preserves a failed draft',
       (tester) async {
@@ -2325,6 +2432,33 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(copy.operationFailed), findsOneWidget);
       expect(noOfferingRepo.createInputs, isEmpty);
+    });
+
+    testWidgets('review link keeps its input alive through dismissal', (
+      tester,
+    ) async {
+      final repo = FakeCourseRepository(_client());
+      await _pumpStandaloneReviewForm(tester, repo);
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(CourseReviewFormSheet)),
+      );
+      await tester.tap(find.byTooltip(l10n.publishToolLink));
+      await tester.pumpAndSettle();
+      final dialog = find.byType(GfAlertDialog);
+      const url = 'https://example.com/materials';
+      await tester.enterText(
+        find.descendant(of: dialog, matching: find.byType(TextField)),
+        '  $url  ',
+      );
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text(l10n.commonSave)),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(dialog, findsNothing);
+      final editor = tester.widget<QuillEditor>(find.byType(QuillEditor));
+      expect(editor.controller.document.toPlainText().trimRight(), url);
+      expect(repo.createInputs, isEmpty);
     });
 
     testWidgets('review length follows Unicode scalar count', (tester) async {

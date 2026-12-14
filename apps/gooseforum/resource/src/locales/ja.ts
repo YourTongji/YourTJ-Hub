@@ -1943,6 +1943,7 @@ export default {
     unavailable: 'プライバシーポリシーはまだ公開されていません。',
   },
   coursesPage: {
+    loadMoreFailed: '続きの科目を読み込めませんでした。しばらくしてから再試行してください。',
     title: 'コースカタログ',
     subtitle: '全コース・教員・開講情報を閲覧できます。',
     emptyTitle: 'コースはまだありません',

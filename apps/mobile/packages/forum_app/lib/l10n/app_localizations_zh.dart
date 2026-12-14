@@ -48,6 +48,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get navHome => '首页';
 
   @override
+  String get navHomeCompact => '首页';
+
+  @override
+  String get navNotificationsCompact => '通知';
+
+  @override
+  String get navMessagesCompact => '私信';
+
+  @override
   String get navSearch => '搜索';
 
   @override
@@ -424,6 +433,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get topicTitle => '话题';
+
+  @override
+  String get topicSelectionPrompt => '选择一个话题，查看正文和回复';
 
   @override
   String get topicReply => '回复';
@@ -4037,6 +4049,18 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get previewStatusUnknown => '暂时无法读取开发分发状态，你仍可以继续使用当前开发版本。';
+
+  @override
+  String get previewCurrentLabel => '已是最新';
+
+  @override
+  String get previewBuildingLabel => '构建中';
+
+  @override
+  String get previewStaleLabel => '有新版本';
+
+  @override
+  String get previewUnknownLabel => '状态未知';
 
   @override
   String get previewStatusLink => '开发构建';

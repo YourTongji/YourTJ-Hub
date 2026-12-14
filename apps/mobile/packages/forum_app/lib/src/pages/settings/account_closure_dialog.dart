@@ -19,7 +19,6 @@ class _AccountClosureDialogState extends State<AccountClosureDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final colors = GfTheme.colorsOf(context);
     return Dialog(
       backgroundColor: colors.surfaceRaised,
@@ -32,21 +31,30 @@ class _AccountClosureDialogState extends State<AccountClosureDialog> {
             : BorderSide.none,
       ),
       clipBehavior: Clip.antiAlias,
-      insetPadding: const EdgeInsets.symmetric(
-        horizontal: GfSpace.xxl,
-        vertical: GfSpace.xxl,
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: GfAlertDialog(
-          title: GfText(l10n.settingsCloseAccount),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              GfText(l10n.settingsCloseAccountWarning),
-              const SizedBox(height: GfSpace.lg),
-              GfDropdownButtonFormField<String>(
+      insetAnimationDuration: Duration.zero,
+      insetPadding: GfAlertDialog.dialogInsets(context),
+      child: LayoutBuilder(builder: _buildDialog),
+    );
+  }
+
+  Widget _buildDialog(BuildContext context, BoxConstraints bounds) {
+    final l10n = AppLocalizations.of(context);
+    final beside = GfAlertDialog.usesSideActions(bounds);
+    // In a shallow window the actions take a column. Give the warning
+    // enough width to stay above the focused field without shrinking it.
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: beside ? 720 : 560),
+      child: GfAlertDialog(
+        title: GfText(l10n.settingsCloseAccount),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GfText(l10n.settingsCloseAccountWarning),
+            SizedBox(height: beside ? GfSpace.sm : GfSpace.lg),
+            GfAlertFieldPair(
+              horizontal: beside,
+              first: GfDropdownButtonFormField<String>(
                 initialValue: _mode,
                 isExpanded: true,
                 itemHeight: null,
@@ -66,8 +74,7 @@ class _AccountClosureDialogState extends State<AccountClosureDialog> {
                   if (value != null) setState(() => _mode = value);
                 },
               ),
-              const SizedBox(height: GfSpace.lg),
-              GfInput(
+              second: GfInput(
                 controller: _password,
                 obscureText: true,
                 enableSuggestions: false,
@@ -77,26 +84,26 @@ class _AccountClosureDialogState extends State<AccountClosureDialog> {
                 onChanged: (_) => setState(() {}),
                 labelText: l10n.authPassword,
               ),
-            ],
-          ),
-          actions: [
-            GfButton(
-              label: l10n.commonCancel,
-              variant: GfButtonVariant.ghost,
-              onPressed: () => Navigator.pop(context),
-            ),
-            GfButton(
-              label: l10n.settingsCloseAccount,
-              variant: GfButtonVariant.danger,
-              onPressed: _password.text.isEmpty
-                  ? null
-                  : () => Navigator.pop(context, (
-                      mode: _mode,
-                      password: _password.text,
-                    )),
             ),
           ],
         ),
+        actions: [
+          GfButton(
+            label: l10n.commonCancel,
+            variant: GfButtonVariant.ghost,
+            onPressed: () => Navigator.pop(context),
+          ),
+          GfButton(
+            label: l10n.settingsCloseAccount,
+            variant: GfButtonVariant.danger,
+            onPressed: _password.text.isEmpty
+                ? null
+                : () => Navigator.pop(context, (
+                    mode: _mode,
+                    password: _password.text,
+                  )),
+          ),
+        ],
       ),
     );
   }

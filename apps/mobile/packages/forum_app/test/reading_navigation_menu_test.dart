@@ -10,6 +10,199 @@ Finder _destination(int index) =>
 Finder _row(int index) => find.byKey(ValueKey('gf-dock-menu-row-$index'));
 
 void main() {
+  testWidgets(
+    'a 224pt pocket clears the HUD exactly once, including while held',
+    (tester) async {
+      const size = Size(466, 678);
+      const safe = EdgeInsets.only(right: 84, bottom: 34);
+      const hud = [Rect.fromLTWH(382, 0, 84, 420)];
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      tester.view.padding = tester.view.viewPadding = const FakeViewPadding(
+        right: 84,
+        bottom: 34,
+      );
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: gfThemeData(
+            Brightness.light,
+          ).copyWith(platform: TargetPlatform.iOS),
+          home: FoldableLayoutScope(
+            metrics: FoldableLayoutMetrics.resolve(
+              size: size,
+              safeArea: safe,
+              nativeWindow: const GfNativeWindowSnapshot(
+                size: size,
+                safeArea: safe,
+                occlusionRects: hud,
+              ),
+            ),
+            child: ReadingWindow(
+              reservedRegions: const WindowReservedRegions(
+                size: size,
+                safeArea: safe,
+                occlusions: hud,
+              ),
+              enableDuoAdaptiveShell: true,
+              rail: ReadingNavigationRail(
+                items: _items([]),
+                currentIndex: 0,
+                onSelected: (_) {},
+                useGlassThumbRail: true,
+              ),
+              bottomNavigation: const SizedBox.shrink(),
+              child: const SizedBox.expand(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final capsule = tester.getRect(find.byKey(GfSideThumbRail.capsuleKey));
+      expect(capsule.center.dx, closeTo(424, 4));
+      expect(capsule.bottom, 636);
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byKey(GfSideThumbRail.itemKey(0))),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+      for (final name in ['gf-dock-magnifier', 'gf-dock-menu-preview']) {
+        final rect = tester.getRect(find.byKey(ValueKey(name)));
+        expect(rect.top, greaterThanOrEqualTo(420));
+        expect(rect.right, lessThanOrEqualTo(size.width));
+        expect(rect.bottom, lessThanOrEqualTo(644));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('folded portrait keeps the dock clear at larger text sizes', (
+    tester,
+  ) async {
+    const size = Size(669, 951);
+    const fold = Rect.fromLTRB(0, 455.5, 669, 495.5);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final items = _items([]);
+    final selected = <int>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gfThemeData(Brightness.light),
+        home: FoldableLayoutScope(
+          metrics: FoldableLayoutMetrics.resolve(
+            size: size,
+            textScale: 1.6,
+            nativeWindow: const GfNativeWindowSnapshot(
+              size: size,
+              safeArea: EdgeInsets.zero,
+              divisionRects: [fold],
+            ),
+          ),
+          child: ReadingWindow(
+            enableDuoAdaptiveShell: true,
+            rail: ReadingNavigationRail(
+              currentIndex: 0,
+              items: items,
+              onSelected: selected.add,
+            ),
+            duoPortraitBottomNavigation: GfFloatingTabDock(
+              items: items,
+              currentIndex: 0,
+              showLabels: false,
+              onSelected: selected.add,
+            ),
+            bottomNavigation: const SizedBox.shrink(),
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(GfFloatingTabDock), findsOneWidget);
+    for (var i = 0; i < items.length; i++) {
+      final target = find.byKey(GfFloatingTabDock.itemKey(i));
+      expect(tester.getRect(target).top, greaterThan(fold.bottom));
+      expect(target.hitTestable(), findsOneWidget);
+    }
+    await tester.tap(find.byKey(GfFloatingTabDock.itemKey(3)));
+    await tester.pumpAndSettle();
+    expect(selected, [3]);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets(
+      'short landscape rail keeps every destination visible at $scale',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(874, 402);
+        tester.view.padding = tester.view.viewPadding = const FakeViewPadding(
+          left: 62,
+          right: 62,
+          bottom: 20,
+        );
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final items = _items([]);
+        final selected = <int>[];
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: gfThemeData(Brightness.light),
+            home: Builder(
+              builder: (context) => Padding(
+                padding: const EdgeInsets.only(top: 44),
+                child: ReadingWindow(
+                  enableDuoAdaptiveShell: true,
+                  navigationRailWidth: ReadingNavigationRail.widthFor(
+                    context,
+                    items,
+                  ),
+                  rail: ReadingNavigationRail(
+                    currentIndex: 0,
+                    items: items,
+                    useGlassThumbRail: true,
+                    onSelected: selected.add,
+                  ),
+                  bottomNavigation: const SizedBox.shrink(),
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        for (var i = 0; i < items.length; i++) {
+          final target = _destination(i);
+          final box = tester.getRect(target);
+          expect(box.top, greaterThanOrEqualTo(44));
+          expect(box.bottom, lessThanOrEqualTo(382), reason: '$i at $box');
+          expect(box.shortestSide, greaterThanOrEqualTo(48));
+          expect(target.hitTestable(), findsOneWidget);
+          expect(tester.getSemantics(target).label, contains(items[i].label));
+        }
+        final gesture = await tester.startGesture(
+          tester.getCenter(_destination(1)),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('gf-dock-magnifier')), findsOneWidget);
+        await gesture.moveTo(tester.getCenter(_destination(3)));
+        await tester.pumpAndSettle();
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(selected, [3]);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   for (final brightness in Brightness.values) {
     for (final side in ['wide', 'left pocket', 'right pocket']) {
       testWidgets('$side shortcuts slide into content ($brightness)', (
@@ -66,6 +259,9 @@ void main() {
         final source = tester.getRect(_destination(1));
         final gesture = await tester.startGesture(source.center);
         await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        expect(_row(0), findsNothing);
+        await gesture.moveBy(Offset(side == 'right pocket' ? -80 : 120, 0));
         await tester.pumpAndSettle();
         expect(_row(0), findsOneWidget);
         expect(
@@ -125,21 +321,33 @@ void main() {
           ),
         ),
       );
+      final rail = tester.getRect(find.byType(GfNavigationSurface));
       final gesture = await tester.startGesture(
         tester.getCenter(_destination(0)),
       );
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
+      final expanded = tester.getRect(
+        find.byKey(const ValueKey('gf-dock-magnifier')),
+      );
+      expect(expanded.top, lessThanOrEqualTo(rail.top));
+      expect(expanded.bottom, greaterThanOrEqualTo(rail.bottom));
       final viewer = find.byKey(const ValueKey('gf-dock-menu-preview'));
       expect(
         find.descendant(of: viewer, matching: find.text('Home')),
         findsOneWidget,
       );
-      expect(tester.getRect(viewer).left, greaterThanOrEqualTo(width));
+      expect(
+        tester.getRect(viewer).overlaps(tester.getRect(_destination(0))),
+        isTrue,
+      );
       await gesture.moveTo(tester.getCenter(_destination(2)));
       await tester.pumpAndSettle();
       expect(
-        find.descendant(of: viewer, matching: find.text('Notifications')),
+        find.descendant(
+          of: viewer,
+          matching: find.text(width == 96 ? 'Alerts' : 'Notifications'),
+        ),
         findsOneWidget,
       );
       expect(selected, isEmpty);
@@ -226,6 +434,8 @@ void main() {
     );
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
+    await gesture.moveBy(const Offset(80, 0));
+    await tester.pumpAndSettle();
     await gesture.moveTo(tester.getCenter(_row(0)));
     update(() => visible = false);
     await tester.pumpAndSettle();
@@ -245,6 +455,7 @@ List<GfBottomNavigationItem> _items(List<int> picked) => [
   ])
     GfBottomNavigationItem(
       label: label,
+      compactLabel: index == 2 ? 'Alerts' : null,
       symbol: symbol,
       selectedSymbol: '$symbol-filled',
       menuHint: index == 1 ? 'Long press for shortcuts' : null,

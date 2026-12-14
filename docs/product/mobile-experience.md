@@ -176,9 +176,10 @@ topic excerpt as the full post.
 master-detail splits (`base100` vs `canvasGrouped` separation + `gfPhysicalHairline`, automatically
 nudged clear of active vertical hinges):
 - Home and Category (`GfSplitPreset.forum`, `35.5% / 55.0% / 9.5%`) pair the single active feed (with
-  collapsible `GfFloatingStatusPill` pinned strip and selected-row highlight) beside an embedded live
-  `TopicPage` reader (with an expand-to-full-screen control and zero duplicate Hot feed fetch). On
-  compact, portrait and enlarged-text (`> 1.4×`) windows, the selected topic stays visible
+  collapsible inline pinned strip and selected-row highlight) beside an embedded live
+  `TopicPage` reader (with an expand-to-full-screen control and zero duplicate Hot feed fetch).
+  An empty reader prompts the user to choose a topic to read the post and replies. On compact,
+  portrait and enlarged-text (`> 1.4×`) windows, the selected topic stays visible
   after a fold. Back restores the retained feed. Home bounds single-column reading to `720dp`.
 - Messages (`GfSplitPreset.chat`, `35.5% / 55.0% / 9.5%`) pairs the conversation directory beside the
   active chat with `GlobalKey` element reparenting across resize, long-press `GfContextMenu` grid
@@ -255,14 +256,18 @@ nudged clear of active vertical hinges):
   single-HTML payload. A small bell sits in a separate leading column, with title and body aligned
   to the same inset as Web. They grow with their contents and text size; empty announcements take no
   space. Multiple announcements rotate automatically and expose capsule indicators plus previous/
-  next controls when expanded. The banner starts as an expandable single-line ticker; its state
+  next controls when expanded. Indicators stay centred on the active item when only a subset fits.
+  The ticker and paging controls have a minimum touch height of 44 logical pixels.
+  The banner starts as an expandable single-line ticker. Its state
   is shared across the latest, popular and trending tabs. Assistive navigation and reduced motion
   disable automatic rotation. Refresh replaces the active announcement safely. Links in announcement
   text, terms and privacy content use the theme link colour without an underline.
-- `Current`: feed body text uses 17 logical pixels. Post Markdown, server-rendered Wiki HTML and
-  course-review HTML all derive their reading typography from one shared rich-content profile rather
-  than from per-surface hard-coded sizes: body text keeps the 17-pixel design baseline, headings are
-  relative ratios (H1–H4 ≈ 1.45/1.30/1.18/1.08 × body at the design size; as the painted body grows
+- `Current`: Post Markdown, server-rendered Wiki HTML and course-review HTML use one shared
+  rich-content profile. Reading text uses a 17-pixel design baseline, 27-pixel line height and
+  4-pixel paragraph margins. Markdown lists, including nested items, and block quotes apply the
+  system text scale once, just like their surrounding paragraphs. List markers stay on the first
+  line of each item. Tree, nested and flat replies follow the same reading preference
+  and type size as the opening post. Headings use relative ratios (H1–H4 ≈ 1.45/1.30/1.18/1.08 × body at the design size; as the painted body grows
   with the system font scale and reading size the levels move closer, down to 40% of the extra size
   at 2×, and windows under 360 logical pixels tighten them one more step), inline code and code blocks are one step
   smaller, tables inherit the body size, and course reviews use the same profile at a compact
@@ -278,8 +283,11 @@ nudged clear of active vertical hinges):
   It updates, together with the app behind it, while either thumb is dragged. Dragging app text
   outlines the whole preview; dragging reading text outlines the post body, dims everything else and
   scrolls the body into view, and the highlight fades shortly after release. The control panel stays
-  at the default size so the slider never moves away from the finger; Reset to default restores both
-  values and is disabled at the default.
+  at the default size so the slider stays under the finger. Short, wide windows place the
+  controls beside the preview. Each side scrolls independently, and both avoid screen cutouts.
+  Scrolling the preview keeps the settings directory at its own position.
+  The preview has its own glass backdrop so dimming its navigation leaves the back button unchanged.
+  Reset to default restores both values and is disabled at the default.
 - `Current`: 100% is a device-adapted default rather than the raw design size. Design sizes are iOS
   points; Android starts at 16/17 of them, matching its 16sp reading body, and windows whose
   shortest side is under 360 logical pixels take one more 5% step. Rotation never changes text size.
@@ -293,19 +301,17 @@ nudged clear of active vertical hinges):
   their own region, so the page itself never scrolls sideways and an outer card cannot swallow the
   gesture. Wiki bodies keep consuming the server `rendered_html` (heading ids, table of contents
   anchors and relative URLs unchanged), and course reviews render the API's `contentHtml`, so the
-  server stays the only place that normalizes legacy review headings. Feed cards use a high-density
-  X-aligned layout (12dp leading and 14dp trailing padding) with 40-pixel avatars centered inside
+  server stays the only place that normalizes legacy review headings. Feed cards use 16dp side
+  gutters with 40-pixel avatars centered inside
   44-pixel targets so the avatar top aligns flush with the author line across the author and first
   title line, and one timestamp. Author, time and compact category pills (20px visual height inside 44-pixel targets)
   share one metadata row aligned along the avatar axis without overlapping the title below. Long author
   names ellipsize, and the category group scrolls horizontally when space is tight, retaining separate
-  non-overlapping touch targets. Titles use 15.5px semibold (`1.32` line height) above a lighter 14px
-  excerpt (`1.40` line height), followed by an aligned action row (≥44 × 44 targets) and a full-bleed
-  whisper `separator` hairline divider.
-  Embedded Markdown uses smaller paragraph margins
-  so short replies do not acquire a large empty footer. Notification rows, conversation rows and
-  chat bubbles use 16 px body text; conversation and notification rows use 16 px titles, 15 px secondary text and 13 px timestamps,
-  so the messaging surfaces read at the same size as the home feed.
+  non-overlapping touch targets. The 17px semibold title and 16px excerpt both use 24px line height
+  with a 6px gap. The aligned action row retains ≥44 × 44 targets and a full-bleed `separator` hairline.
+  Compact lists use 16/24 titles and 15/22 excerpts with a 4px gap. Notification rows, conversation
+  rows and chat bubbles use 16px body text. Conversation and notification rows use 16px titles,
+  15px secondary text and 13px timestamps.
   Conversation dates move below the preview when they would crowd the sender name, including at
   enlarged text sizes. Empty notification content respects the overlaid header and navigation insets.
 
@@ -365,11 +371,24 @@ nudged clear of active vertical hinges):
   scales in when unread content arrives, nudges once when the count grows, rolls its digits up or
   down as the count changes, and eases its width between digit counts. The wide rail uses the same
   mark. Reduced motion shows changes at once.
-  Holding any destination for 320 ms magnifies its glyph, name and unread mark. Slide along
-  the dock or rail to inspect another destination and release over it to switch. Lifting over
-  the original destination closes a preview with no shortcuts. Campus and signed-in Notifications
-  include shortcuts below the enlarged destination. The panel opens above the dock or toward the
-  content beside a vertical rail.
+  Holding any destination for 320 ms expands the dock or rail in place. All visible destinations
+  show their names. Narrow previews use short localized names when the full names do not fit.
+  Tooltips, shortcut panels and screen readers retain the full names.
+  The selected destination stays filled while the lens moves. The preview exposes the full
+  destination name and unread status as a live region. On a bottom bar the lens anchors to the
+  row of controls above the home indicator.
+  One enlarged lens follows the finger, keeping unread marks with their glyphs
+  and the page readable behind the navigation. Slide along the dock or rail and lift over another
+  destination to switch. Lifting on the original destination closes the lens. For Campus and
+  signed-in Notifications, lifting in place or sliding inward also reveals shortcuts above the
+  dock or toward the content beside a vertical rail. Screen readers open these shortcuts directly.
+  The side rail centers in the free screen strip and limits expansion below system controls.
+  When the resting rail already fits its labels, expanding it preserves its vertical bounds.
+  In short landscape phone windows the rail shows four icons within reach, with names
+  available on hold and to screen readers. A partially folded portrait window keeps the bottom
+  dock even with large text. Shortcuts stay on the same side of the fold as the pressed item.
+  Long lists scroll below their fixed heading. Changing the folding region cancels a held
+  selection even if the window dimensions do not change.
   Ordinary rails and icon-only side-pocket rails offer the same shortcuts, hints and held-slide
   selection as the bottom dock. Side menus stay within the root window's content safe area and
   above the keyboard, independently of the rail's removed safe-area padding.
@@ -514,7 +533,9 @@ nudged clear of active vertical hinges):
   topic. At large text the badge and time yield to the title. Other category sorts and Following
   retain the server's ordering without a pinned strip. Only topics returned for the selected
   category are collected; pin weights remain global.
-  Expanding pins neither reloads the stream nor changes its pagination cursor.
+  The strip and its rows each have at least 44 logical pixels of touch height. The strip scrolls
+  with the feed, leaving excerpts and reply actions clear. Tapping the Home logo or Category title
+  returns to the top of that feed. Expanding pins preserves the current stream and pagination cursor.
 - `Current`: Home sort, Campus section and notification filter rails share a scrollable tab bar.
   The page-swipe recognizer feeds the shared tab controller's live drag offset, so the selected
   underline follows a held slow swipe: its edge facing the adjacent tab stretches first and the
@@ -538,21 +559,22 @@ nudged clear of active vertical hinges):
   toward the incoming tab while the incoming one grows in from the outgoing side; a page drag scrubs
   the same handoff, a tap that skips tabs never flashes the ones between, and with reduced motion a tap
   swaps the glyph at once.
-- `Current`: root headers, filter rails and bottom navigation overlay the reading viewport and
-  follow the finger: they move one-to-one with downward scroll across the header's own height, any
-  upward scroll pulls them back, and a partial state settles within 180 ms once scrolling stops. The
-  settle follows a fast release fling, otherwise the net movement since the drag began, so a small
-  release jitter cannot reverse it. Hiding or showing them does not rebuild the root surface. Near the top they stay attached to the content; edge bounce is ignored. Content insets
-  never change, so the feed does not jump. Hidden headers are clipped at the system safe-area edge;
-  the opaque header shields the entire title and filter area. Header borders are one physical pixel.
+- `Current`: root headers overlay a fixed reading viewport. The header tracks vertical movement
+  one-to-one within the list bounds. On a multi-row header, a short forward scroll that clears
+  the title can leave the filters pinned and the bottom dock fully visible. Continuing down moves
+  the filters, dock and floating action together. A reverse scroll reveals the controls. A fast
+  fling determines the resting position, otherwise the net drag direction wins over release
+  jitter. Edge bounce alone never reveals controls. Settling takes up to 180 ms and respects
+  reduced motion. The title and filters have an opaque backdrop with a one-physical-pixel divider.
+  The visible part of a moving bar intercepts touches over the rows it covers.
   Scrolling a split detail leaves the directory header in place. The Campus workspace keeps a
-  fixed header across both panes.
-  While controls are hidden, off-screen tab panes scroll their reserved header band away, so a pane
-  swiped or tapped into shows content rather than a blank band; the pane on screen never moves and
-  returning controls restore those offsets. Reaching the top or changing destination restores the
-  controls; the account drawer overlays the page and leaves their state unchanged.
-  Reduced motion removes the transition; keyboard/modal interaction keeps controls visible.
-  Editors and scheduler grids are pushed pages outside this behavior.
+  fixed header across both panes. Inactive tabs temporarily offset their content by the collapsed
+  rows. If the category row changes height, a pinned filter stays visible and hidden rows
+  keep their offsets aligned with the new height. Revealing the header restores the original
+  offset unless the reader moved the list.
+  Returning to the top or switching destinations shows the controls. Opening the account drawer
+  preserves their position. Keyboard and modal interactions keep controls visible. Editors and
+  scheduler grids use their own scrolling behavior.
 - `Current`: Home places its compose button next to Search when the centered logo and both
   actions fit. Its menu opens below the trigger in the feed column. Narrower columns keep the
   floating trigger above the bottom navigation. Both offer moment, article and question. Their Lucide icons and purple, amber and emerald tints match
@@ -855,10 +877,18 @@ validation; simulator/debug execution does not establish production frame-rate g
   handle when dragging is enabled. Device safe areas are consumed once: the title starts at the panel's own
   padding, and the panel background extends behind the bottom home indicator. Scheduler pickers,
   course filters, account pickers, Wiki contents, language selection and publishing tools share
-  this behavior. Input sheets and confirmation dialogs avoid the software keyboard. Review and
-  reply forms allow the whole form to scroll when enlarged text and the keyboard leave too little
-  space for the editor and actions; drafts survive resizing. Reply editing still confirms discard
-  and prevents dismissal by dragging or tapping outside.
+  this behavior. On a partially folded Duo, a compact sheet stays on one side of the fold.
+  In tabletop posture it opens on the lower display by default. An input sheet moves to the
+  upper display when the keyboard appears. Folding or rotating an open sheet preserves the
+  editor, focus and draft. The other pane stays part of the dismissal barrier.
+  Input sheets follow each keyboard inset directly. Floating sheets reduce their
+  outer gap from 24 to 8 logical pixels as the keyboard takes up space. When adding a timetable
+  block, Next takes focus from the name to the location and scrolls it into view. In a short
+  landscape window, Cancel and Save sit beside the form. Longer labels can use a wider
+  column. Large text or a short window hides the heading to keep both actions in reach.
+  Confirmation dialogs also avoid the keyboard. Reply forms can
+  scroll when enlarged text leaves little space. Resizing preserves drafts. Closing a changed
+  reply requires explicit confirmation. Dragging or tapping outside cannot dismiss it.
 - `Current`: shared form inputs use 16-pixel text. Button backgrounds use minimum heights of
   32/40/44/48 pixels by size, within touch targets of at least 48 pixels. Both grow for wrapped or
   enlarged labels; disabled actions remain visibly muted. Category chips have a compact 24-pixel
@@ -974,7 +1004,13 @@ whose touch areas are 24 pixels wide and 32 pixels high. Menus, segmented contro
 (`GfGlassSegmentedControl`) and choice labels grow with system text size; selected states expose
 semantics. Complex dialogs use one scrollable surface with 28-pixel superellipse corners, while
 inline alerts use a quiet 16-pixel surface. Avatars, loading, badges, dividers and selectors share
-the same semantic palette without third-party default skins.
+the same semantic palette without third-party default skins. Username and account closure dialogs use
+the same fold and keyboard insets as other alerts. They account for the side status area once
+and keep the focused input in one visible pane when the device folds. Larger text reduces the
+space between dialog sections before a title or field has to scroll. The action column still
+depends on the available width and height.
+Passkey setup uses a compact empty state in short windows or at larger text sizes. The last
+action can scroll above the system gesture area.
 
 `Current`: transient overlays across every platform — `GfBottomSheet`, `GfActionSheet`,
 `GfContextMenu` (4–5 column grid and list layouts, with non-duplicated screen-reader tile semantics),
@@ -1011,6 +1047,9 @@ change. The header keeps a small outer margin for its primary action.
   then. Existing titles remain visible in topic edits and restored drafts. Moment previews show only
   a manually entered title, while title-free publishing/server drafts use the existing body-derived
   API summary. The local save status leads with a small clock, check, history or alert mark.
+  In a single column, the editor keeps a focused title and its counter together when they
+  fit above the keyboard. While writing a moment or question, automatic scrolling moves
+  a partially hidden title out of the way so the first line stays visible as the draft saves.
 - `Current`: article Next checks the existing trimmed title and body requirements before
   leaving editing, displays the missing field and focuses it without losing input. Local draft
   saving remains available for incomplete work; categories are selected in preview, and final
@@ -1621,9 +1660,15 @@ existing selected names and persisted batches remain valid under their original 
 batches per Shanghai day as Web. Account settings keeps a compact anonymous-identity entry;
 its page and the composer's contextual bottom sheet reuse the same setup content. One candidate
 batch appears at a time, and previously generated same-day batches remain selectable without a
-new draw. Candidates sit in a two-column grid and wrap without truncation; a new batch fades in
-as one unit. Tapping a name previews it; a pinned action area
-keeps the one-year lock notice and explicit confirmation visible. Introductory and privacy text
+new draw. Candidates wrap without truncation. A two-column grid becomes one
+column if a checkmark and four scaled characters would no longer fit in each cell. A batch fades
+in as one unit. Tapping a name previews it without confirmation. The one-year lock note normally
+sits beside the pinned actions. On short sheets or at large text sizes it precedes the choices.
+In those sheets, the leading close button and the primary action share the top row. The title
+and redraw action scroll with the content. If the primary action would crowd out the list, it
+scrolls too. When the close row would leave less than a 44-point target for the list, close stays
+beside the list. The selection and draft survive each rearrangement.
+Introductory and privacy text
 scroll with the contents, and full rules remain expandable. An ambiguous draw retains its request
 key for retry. Self-disable/enable keeps the persona UID, avatar and slot; a governance
 restriction cannot be cleared from settings. The persona row and its content-visibility and
@@ -1668,6 +1713,9 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
   privacy group. `/settings/account` and `/settings/notifications` remain valid. The wide directory uses
   these same groups. The icon-only shell labels its speech-bubble destination Direct messages in
   tooltips and screen readers. Content management is consistently called My content.
+  In the appeal sheet, the one-appeal notice and review details scroll separately above the
+  explanation field or alongside it in short landscape windows. Opening or closing the keyboard
+  preserves the draft, cursor and background content list.
 - `Current`: Settings → Notifications includes an account-wide Show unread count switch shared with
   Web. It defaults to numbers, caps visible counts at `99+`, and changes navigation/rail and conversation
   indicators to dots when off, including count-free accessibility labels. An older server without
@@ -1739,8 +1787,12 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
   Mixed bookmark identity and pagination follow the [forum collection rules](forum.md#feed-and-reading).
 
 - `Current`: avatar and cover uploads open a native drag/pinch crop preview with an accessible
-  zoom slider and reset action. Avatars export at 300×300; covers at 1600×320 with the central
-  mobile area marked. Camera orientation is normalized before cropping. Failed uploads retain
+  zoom slider and reset action. Short, wide windows place those controls beside the square
+  preview when that makes more room for the image. In tabletop posture the preview fits on
+  the upper display. The lower display holds the instructions, zoom slider and reset action.
+  Folding and resizing keep the same source
+  region selected after panning or zooming. Avatars export at 300×300. Covers export at 1600×320
+  with the central mobile area marked. Camera orientation is normalized before cropping. Failed uploads retain
   the selection for retry; cover removal stays a draft until Save.
 - `Current`: OAuth connections show native account identity and provider availability. Binding
   opens the existing site settings in the system browser, where the user signs into the matching
@@ -1835,8 +1887,11 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
   A first visit to a stream retains the collapsed profile header so loading, empty states and retry
   actions stay visible; revisiting restores that stream's loaded pages and scroll position. Empty
   replies and badge lists use stream-specific feedback.
-- `Current`: profile bios trim boundary whitespace; signatures render as a quiet muted line led by a
-  mirrored feather icon without a decorative wave.
+- `Current`: profile bios trim boundary whitespace. Signatures use a muted line led by a
+  mirrored feather icon. In a short single-column landscape profile, tap the bio summary or
+  Basic information to expand the full bio, signature, public links and earned badges in the
+  page. A separate identity pane shows the full details immediately. This is a local space
+  adjustment within the [profile header](mobile-design-system.md), independent of posture.
   Admin and online chips sit beside the display name. The smaller handle sits below it.
   Joined date, available last-active time and public link icons appear in that order in one
   leading-aligned row, with consistent 8-pixel gaps between groups. Social icons follow the
@@ -1983,8 +2038,16 @@ The approved permission/privacy/failure boundaries for optional analytics are re
   Mobile builds show `DEV <YYYYMMDDNNNN> · <short SHA>`, connect to dev.yourtj.de and use isolated
   sessions/preferences/databases. Android `YourTJ Dev` installs beside production; iOS uses the
   existing app ID and replaces the installed app through its dedicated internal TestFlight group.
-  An informational notice distinguishes a newer available build, a new build still running and
-  unavailable status. It has no expiry and never blocks app use or installs a stable version.
+  A single status row distinguishes the current build, a newer available build, a build in
+  progress and unknown status. At narrow widths or enlarged text sizes the row keeps the
+  environment label and moves the build identifier into the details. Tap the row for the full
+  status and developer builds link. The notice owns the top safe area and has no expiry.
+  On a vertical fold, the row and its expanded details use the wider safe pane. Changing
+  which side contains the status area or opening the device flat keeps the details open.
+  Pages below the notice retain their own single-column or split layout.
+  In landscape, if a software keyboard leaves less than 220 points of usable height, the row
+  yields its space to the active editor. The row returns when space is available again.
+  It never blocks app use or installs a stable version.
 - `Current`: production RCs use final production configuration, app identity, version and build numbers.
   Confirm promotes the original APKs or exact Apple build; dev packages are separate artifacts.
   App release history shows the date/daily ID in parentheses when present; older entries keep their
@@ -2146,8 +2209,15 @@ servers that omit interaction fields retain read-only content previews.
   Repeated picks keep the panel open and advance the caret. Image uploads and reply-target/image
   removal keep the next insertion aligned with the updated caret. Ordinary typing does not retry
   unavailable sticker resolution; token changes and explicit retry can resolve again.
-  Back closes the panel before leaving the
-  page; short windows keep the picker scrollable and reply input controls accessible.
+  Back closes the panel before leaving the page. In short, wide windows the picker places
+  tabs or search beside the results when they cannot fit above a full row. Long tab labels
+  scroll horizontally while search and library controls stay in place. Pending article
+  photos stay in a compact scrollable strip beside the picker, with progress, retry and
+  removal on the thumbnail. The search field
+  keeps focus while the keyboard changes height. Publishing keeps the return-to-keyboard
+  action beside the picker during tight transitions. In the split editor, the focus button
+  stays above the tools as the keyboard closes. The normal writing tools return when
+  more space is available or the picker closes.
   In private conversations, picker, preview and keyboard height changes keep the bottom of the
   current reading position above the input area. Reading history does not jump to the latest message;
   a conversation already at the bottom stays there. Closing restores the position within list bounds,
@@ -2265,14 +2335,21 @@ move actions. Saved edits retain their input until the server succeeds.
 
 `Current`: course reviews keep changed input behind an explicit discard confirmation, block dismissal
 while saving and retain the form on failure. Rating stars expose selected semantics and 48-pixel touch
-targets. The write/edit sheet is editor-first: the title, a compact meta block (offering chip and
-anonymous switch, then the rating stars), a pinned formatting toolbar and a pinned action row
-(counter plus cancel and submit) surround a body that scrolls inside its own bounded region, so long
-reviews never push the toolbar or the actions out of reach. The meta block shows every control without
-a hidden horizontal scroll while the panel has room, and falls back to one scrollable row — stars and
-anonymous switch first — only when the keyboard plus a large text scale squeeze the panel below 300
-pixels. The sheet keeps the panel above the keyboard at every supported
-text scale. Applying a template inserts into the existing controller in place — focus, selection and
+targets. On My course reviews the star and score stay together. A long anonymity notice moves
+to the next line and wraps within the card at larger text sizes.
+The review body scrolls independently of Cancel and Submit. When there is room, the sheet
+shows the title and template picker, offering, rating, posting identity, formatting tools and character
+count. In shorter sheets the rating, identity and offering share a horizontal scroller. When a
+landscape keyboard leaves too little space, the title and character count give way to a keyboard
+dismissal button. The sheet keeps the posting identity beside the actions if only one control
+row fits. A long public name shortens before the identity switch or submit button moves
+offscreen. Long press the name to read it in full. When the actions need to scroll, the
+submit button appears first. Hiding the keyboard restores the controls without changing
+the draft, selection or identity. The formatting tools appear when there is space for both the toolbar and a line of text.
+The course reader keeps its height behind the sheet. Below 360 points of available height,
+the report sheet keeps two lines for the note, its character count and the action row. The
+reason sits beside the note at widths of 500 points or more, or above it in a narrow pane.
+Applying a template inserts into the existing controller in place — focus, selection and
 undo history survive, the caret lands after a leading heading or label (typed text does not inherit the label's bold), and a non-empty body still asks before
 being replaced. Templates convert line by line so the Quick template's bare `-` placeholders become
 empty bullet items instead of swallowing the Pros/Cons labels above them. Cached AI summaries start collapsed, with refresh available inside the expanded section.

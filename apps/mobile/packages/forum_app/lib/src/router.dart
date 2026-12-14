@@ -423,8 +423,10 @@ class _GfShellState extends ConsumerState<GfShell> with WidgetsBindingObserver {
           final hidden = ref.watch(
             readingChromeProvider.select((chrome) => chrome.hidden),
           );
-          return IgnorePointer(
-            ignoring: hidden,
+          // A partly offscreen dock must not forward the remaining strip's
+          // touches to the feed. Once fully translated it leaves the hit area.
+          return AbsorbPointer(
+            absorbing: hidden,
             child: ExcludeSemantics(excluding: hidden, child: child),
           );
         },
@@ -488,6 +490,7 @@ class _GfShellState extends ConsumerState<GfShell> with WidgetsBindingObserver {
           symbol: destination.symbol,
           selectedSymbol: '${destination.symbol}-filled',
           label: destination.label(l10n),
+          compactLabel: destination.compactLabel(l10n),
           badge: destination == GfShellDestination.notifications
               ? _unreadNotifications
               : destination == GfShellDestination.messages && _unreadMessages,

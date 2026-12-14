@@ -8,15 +8,15 @@ class TabPageTransition extends StatefulWidget {
     required this.index,
     required this.length,
     required this.pageBuilder,
-    this.chromeHidden = false,
+    this.collapsedHeader = 0,
     this.retainInactivePages = true,
     this.pageKey,
   });
 
   final int index;
   final int length;
-  final Widget Function(int index, bool chromeHidden) pageBuilder;
-  final bool chromeHidden;
+  final Widget Function(int index, double collapsedHeader) pageBuilder;
+  final double collapsedHeader;
   final bool retainInactivePages;
   final Object Function(int index)? pageKey;
 
@@ -45,7 +45,7 @@ class _TabPageTransitionState extends State<TabPageTransition> {
   void didUpdateWidget(covariant TabPageTransition oldWidget) {
     super.didUpdateWidget(oldWidget);
     _pruneChangedPages();
-    if (oldWidget.chromeHidden != widget.chromeHidden) {
+    if (oldWidget.collapsedHeader != widget.collapsedHeader) {
       _refreshAllPages();
     } else {
       _refreshVisiblePages();
@@ -111,7 +111,7 @@ class _TabPageTransitionState extends State<TabPageTransition> {
     _ensureIdentity(index);
     return _pages.putIfAbsent(
       index,
-      () => widget.pageBuilder(index, widget.chromeHidden),
+      () => widget.pageBuilder(index, widget.collapsedHeader),
     );
   }
 
@@ -166,14 +166,14 @@ class _TabPageTransitionState extends State<TabPageTransition> {
         continue;
       }
       _ensureIdentity(index);
-      _pages[index] = widget.pageBuilder(index, widget.chromeHidden);
+      _pages[index] = widget.pageBuilder(index, widget.collapsedHeader);
     }
   }
 
   void _refreshAllPages() {
     for (final index in _pages.keys.toList()) {
       _ensureIdentity(index);
-      _pages[index] = widget.pageBuilder(index, widget.chromeHidden);
+      _pages[index] = widget.pageBuilder(index, widget.collapsedHeader);
     }
   }
 

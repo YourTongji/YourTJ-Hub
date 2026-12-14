@@ -92,6 +92,64 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('short profiles share a row only while all the text fits', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(594, 422);
+    addTearDown(tester.view.reset);
+    var taps = 0;
+    Future<void> pump({required String name, double scale = 1}) async {
+      await tester.pumpWidget(
+        gfApp(
+          MediaQuery(
+            data: MediaQueryData(
+              size: const Size(594, 422),
+              textScaler: TextScaler.linear(scale),
+            ),
+            child: SingleChildScrollView(
+              child: GfUserCard(
+                showHeader: false,
+                avatarUrl: '',
+                name: name,
+                username: 'alice',
+                stats: const [
+                  ('Following', '1'),
+                  ('Followers', '2'),
+                  ('Likes', '3'),
+                ],
+                statActions: {0: () => taps++},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await pump(name: 'Alice');
+    final counts = find.byKey(const ValueKey('profile-stats-row'));
+    final name = find.byKey(const ValueKey('profile-name-row'));
+    expect(
+      tester.getTopLeft(counts).dx,
+      greaterThan(tester.getTopRight(name).dx),
+    );
+    expect(tester.getSize(counts).height, greaterThanOrEqualTo(48));
+    await tester.tap(find.text('Following'));
+    expect(taps, 1);
+
+    await pump(name: 'A longer display name', scale: 2);
+    expect(
+      tester.getTopLeft(counts).dy,
+      greaterThanOrEqualTo(tester.getBottomLeft(find.text('@alice')).dy),
+    );
+    await tester.drag(counts, const Offset(-480, 0));
+    await tester.pumpAndSettle();
+    expect(find.text('Likes').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('preview badge rows stay single-line with a scroll cue', (
     tester,
   ) async {
