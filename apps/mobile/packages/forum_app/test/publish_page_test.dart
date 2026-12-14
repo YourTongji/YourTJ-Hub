@@ -1296,12 +1296,22 @@ void main() {
         );
         await tester.tap(find.byTooltip('收起键盘'));
         tester.view.viewInsets = const FakeViewPadding();
+        tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
         await tester.pumpAndSettle();
         expect(input.focusNode!.hasFocus, isFalse);
         expect(input.controller!.text, lines);
+
+        // Closing the keyboard can leave the form scrolled to the last line.
+        // The user can scroll back to edit the title without losing the body.
+        await tester.dragFrom(
+          tester.getRect(viewport).center,
+          const Offset(0, 146),
+        );
+        await tester.pumpAndSettle();
         expect(title.hitTestable(), findsOneWidget);
         await tester.tap(title);
         await tester.pump();
+        tester.view.padding = const FakeViewPadding(right: 84);
         tester.view.viewInsets = const FakeViewPadding(bottom: 230);
         await tester.pumpAndSettle();
         final header = tester.getRect(
@@ -1310,6 +1320,7 @@ void main() {
         final view = tester.getRect(viewport);
         expect(header.top, inInclusiveRange(view.top, view.top + 8));
         expect(header.bottom, lessThanOrEqualTo(view.bottom));
+        expect(input.controller!.text, lines);
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(milliseconds: 800));
       },
