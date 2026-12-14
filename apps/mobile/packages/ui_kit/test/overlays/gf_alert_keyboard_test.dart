@@ -123,6 +123,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       final field = find.byType(TextField);
+      // Height alone can move actions to the side before the keyboard opens.
+      final save = tester.getRect(find.text('Save'));
+      expect(save.left, greaterThan(tester.getBottomRight(field).dx));
+      expect(tester.getBottomRight(find.text('Email')).dy, lessThan(save.top));
+      expect(save.bottom, lessThan(tester.getTopLeft(find.text('Cancel')).dy));
       await tester.enterText(field, 'example');
       final input = tester.state<EditableTextState>(find.byType(EditableText));
       for (final inset in [158.0, 224.0, 0.0]) {
@@ -204,11 +209,31 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+    expect(find.text('Cancel').hitTestable(), findsOneWidget);
+    // A taller keyboard leaves less space than three actions require.
+    // Check the ordering and scroll the action column with a real drag.
+    tester.view.viewInsets = const FakeViewPadding(bottom: 284);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
     expect(find.text('Draft').hitTestable(), findsOneWidget);
     expect(find.text('Save').hitTestable(), findsOneWidget);
     final cancel = find.text('Cancel');
-    await tester.ensureVisible(cancel);
+    final actions = find.ancestor(
+      of: cancel,
+      matching: find.byType(SingleChildScrollView),
+    );
+    final initial = tester.getRect(cancel);
+    final viewport = tester.getRect(actions);
+    expect(initial.top, greaterThanOrEqualTo(viewport.bottom));
+    expect(cancel.hitTestable(), findsNothing);
+    await tester.drag(actions, const Offset(0, -96));
     await tester.pumpAndSettle();
+    expect(
+      tester.getBottomRight(cancel).dy,
+      lessThanOrEqualTo(viewport.bottom),
+    );
+    expect(cancel.hitTestable(), findsOneWidget);
+    expect(find.text('Draft').hitTestable(), findsOneWidget);
     await tester.tap(cancel);
     await tester.pumpAndSettle();
     expect(await result, 'Cancel');
