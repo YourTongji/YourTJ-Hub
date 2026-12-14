@@ -147,6 +147,51 @@ Finder _photoAction(Finder photo) => find
     .hitTestable();
 
 void main() {
+  testWidgets('nested lists keep a readable line at double text size', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(320, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: _wrap(
+          const GfMarkdownView(
+            data:
+                '- a\n  - b\n    - 深层项目保持足够的阅读宽度\n\n'
+                '10. 有序项目\n11. 另一项',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final nested = _paragraphContaining(tester, '深层项目');
+    final left = nested.localToGlobal(Offset.zero).dx;
+    expect(left, closeTo(3 * GfRichContentTypography.listIndentFor(2), 1));
+    expect(nested.constraints.maxWidth, greaterThanOrEqualTo(272));
+    final number = _paragraphContaining(tester, '10.');
+    final line = _paragraphContaining(tester, '有序项目');
+    expect(
+      number.getBoxesForSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 3),
+      ),
+      hasLength(1),
+    );
+    expect(line.localToGlobal(Offset.zero).dx, closeTo(24, 1));
+    final paintedWidth =
+        number.localToGlobal(Offset(number.size.width, 0)).dx -
+        number.localToGlobal(Offset.zero).dx;
+    expect(paintedWidth, greaterThanOrEqualTo(19));
+    expect(
+      number.localToGlobal(Offset(number.size.width, 0)).dx,
+      lessThan(line.localToGlobal(Offset.zero).dx),
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 600));
+  });
+
   testWidgets('stickers sit on the text line at a multiple of its size', (
     tester,
   ) async {

@@ -361,11 +361,11 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
 
     // 公式在交给 Markdown 解析前换成占位（见 core ProtectedMath），链接、图片地址与
     // 代码里的占位还原为原文，正文文字里的占位渲染为公式。
-    MarkdownConfig configFor(ProtectedMath math) => MarkdownConfig(
+    MarkdownConfig config(ProtectedMath math, ListConfig li) => MarkdownConfig(
       configs: <WidgetConfig>[
         PConfig(textStyle: paragraphStyle),
         // 列表缩进与行距同属 profile,避免各链路各写一套数字。
-        _readingListConfig(profile, media.textScaler),
+        li,
         // 正文链接无下划线、主题色（对齐 web prose.css）；外链图标与按压高亮
         // 目前只有 Web 侧，移动端见 docs/product/forum.md 的 Planned 段。
         LinkConfig(
@@ -450,6 +450,10 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
         );
       }
       final ProtectedMath math = ProtectedMath.of(markdown);
+      late final numberedConfig = config(
+        math,
+        _readingListConfig(profile, media.textScaler, numbered: true),
+      );
       // Reset per-pass flags whenever visitor processes the first top-level
       // block (`index == 0`). `WidgetVisitor.visit` wraps each top-level block
       // in a `ConcreteElementNode`, so unwrap `children.first` when checking
@@ -475,6 +479,11 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
                   }
                 },
           generators: [
+            SpanNodeGeneratorWithTag(
+              tag: MarkdownTag.li.name,
+              generator: (_, config, visitor) =>
+                  _ReadingListItem(config, visitor, numberedConfig),
+            ),
             SpanNodeGeneratorWithTag(
               tag: MarkdownTag.p.name,
               generator: (element, config, visitor) {
@@ -575,7 +584,7 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
         // Embedded in the page scroll view: never repeat its safe-area insets.
         padding: EdgeInsets.zero,
         physics: const NeverScrollableScrollPhysics(),
-        config: configFor(math),
+        config: config(math, _readingListConfig(profile, media.textScaler)),
       );
     }
 
@@ -614,7 +623,9 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
         _loadLinkPreviews(previewUrls, _linkPreviewGeneration);
 
     final bool leadingAbovePreview =
-        widget.leadingSpan != null && blocks.isNotEmpty && blocks.first.isPreview;
+        widget.leadingSpan != null &&
+        blocks.isNotEmpty &&
+        blocks.first.isPreview;
     return withMarkdownSelection(
       Column(
         mainAxisSize: MainAxisSize.min,
@@ -666,17 +677,32 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
   );
 }
 
+// markdown_widget assigns the parent after creating a list item, so the
+// marker kind is known only when the node is built. Let the package handle
+// numbering, continuation lines, nested content and checkboxes as usual.
+class _ReadingListItem extends ListNode {
+  _ReadingListItem(super.config, super.visitor, this.numbered);
+
+  final MarkdownConfig numbered;
+
+  @override
+  MarkdownConfig get config =>
+      isOrdered && !isCheckbox ? numbered : super.config;
+}
+
 // A list marker shares the first line's centre. Keep multi-digit numbers
 // together even when the marker needs to fit a narrow nested column.
 ListConfig _readingListConfig(
   GfRichContentTypography profile,
-  TextScaler scaler,
-) {
+  TextScaler scaler, {
+  bool numbered = false,
+}) {
   final style = profile.body;
   final size = scaler.scale(style.fontSize!);
   final bulletSize = (size * .32).clamp(5.0, 10.0);
   return ListConfig(
-    marginLeft: max(profile.listIndent, min(40.0, size + 6)),
+    // Leave a 20-point run for two digits plus a 4-point trailing gap.
+    marginLeft: numbered ? max(24.0, profile.listIndent) : profile.listIndent,
     marginBottom: profile.listSpacing,
     marker: (ordered, depth, index) => SelectionContainer.disabled(
       child: SizedBox(
