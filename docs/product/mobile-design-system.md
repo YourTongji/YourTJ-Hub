@@ -120,6 +120,11 @@ second action region. The visible icon may be 20–24 pixels, but its focusable 
 44 × 44 logical pixels, preferably 48 × 48 on touch surfaces. Adjacent hit regions must not overlap.
 Pressed, selected, pending, failed and disabled states are distinguishable without color alone.
 
+`Current`: Disabled glass pill actions keep their labels and icons at secondary emphasis on an
+opaque, neutral surface without elevation. This applies to course reviews with no available
+class and to pending message and notification actions. They retain their layout and disabled
+semantics without accepting taps or producing haptics.
+
 `Current`: Home cards, topic posts and notifications open a profile preview from the avatar and the
 full profile from the author name. Chat headers and user-search rows open the full profile directly;
 anonymous identities retain their existing privacy rules. Images open the shared gallery at the
