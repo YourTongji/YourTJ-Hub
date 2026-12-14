@@ -135,6 +135,60 @@ class _ProfileImageEditorState extends State<ProfileImageEditor> {
                 l10n.settingsCropHint,
                 textAlign: TextAlign.center,
               );
+              final coverHint = widget.cover
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: GfSpace.md),
+                      child: GfText(
+                        l10n.settingsCoverSafeArea,
+                        textAlign: TextAlign.center,
+                      ),
+                    )
+                  : null;
+              final window = FoldableLayoutMetrics.of(context);
+              final fold = window.hingeRect;
+              final native = window.nativeWindow;
+              if (fold != null &&
+                  window.hasHorizontalHinge &&
+                  native != null &&
+                  native.size == window.size &&
+                  native.divisionRects.contains(fold)) {
+                // The bottom safe area is already consumed. The app bar and
+                // any dev notice reduce the space left above the division.
+                final below =
+                    native.size.height - native.safeArea.bottom - fold.bottom;
+                final above = constraints.maxHeight - below - fold.height;
+                if (above >= minSide + 2 * GfSpace.sm && below >= minSide) {
+                  final previewWidth = math.min(
+                    maxWidth,
+                    (above - 2 * GfSpace.sm) * (widget.cover ? 5 : 1),
+                  );
+                  return Column(
+                    children: [
+                      Expanded(
+                        child: Center(child: _preview(l10n, previewWidth)),
+                      ),
+                      SizedBox(height: fold.height),
+                      SizedBox(
+                        height: below,
+                        width: maxWidth,
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: GfSpace.lg,
+                          ),
+                          child: Column(
+                            children: [
+                              hint,
+                              ?coverHint,
+                              const SizedBox(height: GfSpace.md),
+                              ..._controls(l10n),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                }
+              }
               // Let wide, short windows use their width for the controls.
               // A landscape cover already leaves space beneath the preview.
               final sideBySide = !widget.cover && besideTools > stackedSide;
@@ -167,14 +221,7 @@ class _ProfileImageEditorState extends State<ProfileImageEditor> {
                           hint,
                           SizedBox(height: gap),
                           _preview(l10n, widget.cover ? maxWidth : stackedSide),
-                          if (widget.cover)
-                            Padding(
-                              padding: const EdgeInsets.only(top: GfSpace.md),
-                              child: GfText(
-                                l10n.settingsCoverSafeArea,
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
+                          ?coverHint,
                           SizedBox(height: gap),
                           ..._controls(l10n),
                         ],

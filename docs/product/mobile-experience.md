@@ -1667,7 +1667,9 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
 
 - `Current`: avatar and cover uploads open a native drag/pinch crop preview with an accessible
   zoom slider and reset action. Short, wide windows place those controls beside the square
-  preview when that makes more room for the image. Folding and resizing keep the same source
+  preview when that makes more room for the image. In tabletop posture the preview fits on
+  the upper display. The lower display holds the instructions, zoom slider and reset action.
+  Folding and resizing keep the same source
   region selected after panning or zooming. Avatars export at 300×300. Covers export at 1600×320
   with the central mobile area marked. Camera orientation is normalized before cropping. Failed uploads retain
   the selection for retry; cover removal stays a draft until Save.

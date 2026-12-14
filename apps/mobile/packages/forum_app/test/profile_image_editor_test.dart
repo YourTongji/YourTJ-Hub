@@ -89,6 +89,78 @@ void main() {
   });
 
   for (final cover in [false, true]) {
+    testWidgets('tabletop separates the crop and tools (cover=$cover)', (
+      tester,
+    ) async {
+      const size = Size(669, 951);
+      const fold = Rect.fromLTRB(0, 455.5, 669, 495.5);
+      const safe = EdgeInsets.only(top: 82, bottom: 34);
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = size
+        ..viewPadding = const FakeViewPadding(top: 82, bottom: 34)
+        ..padding = const FakeViewPadding(top: 82, bottom: 34);
+      addTearDown(tester.view.reset);
+      final folded = ValueNotifier<bool>(true);
+      addTearDown(folded.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => ValueListenableBuilder<bool>(
+            valueListenable: folded,
+            builder: (context, active, _) => FoldableLayoutScope(
+              metrics: FoldableLayoutMetrics.fromContext(
+                context,
+                nativeWindow: GfNativeWindowSnapshot(
+                  size: size,
+                  safeArea: safe,
+                  divisionRects: [if (active) fold],
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 44),
+                child: child,
+              ),
+            ),
+          ),
+          home: ProfileImageEditor(
+            source: stripes(),
+            cover: cover,
+            onSave: (_) async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final preview = find.byKey(const Key('profile-image-crop'));
+      final slider = find.byType(Slider);
+      final reset = find.text('Reset position');
+      final crop = tester.getRect(preview);
+      expect(crop.width / crop.height, closeTo(cover ? 5 : 1, .01));
+      expect(crop.width, greaterThan(cover ? 400 : 150));
+      expect(crop.bottom, lessThanOrEqualTo(fold.top));
+      expect(tester.getRect(slider).top, greaterThanOrEqualTo(fold.bottom));
+      expect(
+        tester.getRect(reset).bottom,
+        lessThanOrEqualTo(size.height - safe.bottom),
+      );
+      await tester.tap(slider);
+      await tester.pumpAndSettle();
+      final value = tester.widget<Slider>(slider).value;
+      expect(value, greaterThan(1));
+      for (final active in [false, true]) {
+        folded.value = active;
+        await tester.pumpAndSettle();
+        expect(tester.widget<Slider>(slider).value, value);
+        expect(tester.takeException(), isNull);
+      }
+      await tester.tap(reset);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(slider).value, 1);
+    });
+
     testWidgets(
       'short landscape shows the whole crop and controls cover=$cover',
       (tester) async {
