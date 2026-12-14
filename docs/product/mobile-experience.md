@@ -239,7 +239,9 @@ nudged clear of active vertical hinges):
   text, terms and privacy content use the theme link colour without an underline.
 - `Current`: Post Markdown, server-rendered Wiki HTML and course-review HTML use one shared
   rich-content profile. Reading text uses a 17-pixel design baseline, 27-pixel line height and
-  4-pixel paragraph margins. Tree, nested and flat replies follow the same reading preference
+  4-pixel paragraph margins. Markdown lists, including nested items, and block quotes apply the
+  system text scale once, just like their surrounding paragraphs. List markers stay on the first
+  line of each item. Tree, nested and flat replies follow the same reading preference
   and type size as the opening post. Headings use relative ratios (H1–H4 ≈ 1.45/1.30/1.18/1.08 × body at the design size; as the painted body grows
   with the system font scale and reading size the levels move closer, down to 40% of the extra size
   at 2×, and windows under 360 logical pixels tighten them one more step), inline code and code blocks are one step

@@ -365,10 +365,7 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
       configs: <WidgetConfig>[
         PConfig(textStyle: paragraphStyle),
         // 列表缩进与行距同属 profile,避免各链路各写一套数字。
-        ListConfig(
-          marginLeft: profile.listIndent,
-          marginBottom: profile.listSpacing,
-        ),
+        _readingListConfig(profile, media.textScaler),
         // 正文链接无下划线、主题色（对齐 web prose.css）；外链图标与按压高亮
         // 目前只有 Web 侧，移动端见 docs/product/forum.md 的 Planned 段。
         LinkConfig(
@@ -567,12 +564,12 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    GfText.rich(span),
+                    _markdownBlock(span),
                   ],
                 );
               }
             }
-            return GfText.rich(span);
+            return _markdownBlock(span);
           },
         ),
         // Embedded in the page scroll view: never repeat its safe-area insets.
@@ -668,6 +665,105 @@ class _GfMarkdownViewState extends ConsumerState<GfMarkdownView> {
     },
   );
 }
+
+// A list marker shares the first line's centre. Keep multi-digit numbers
+// together even when the marker needs to fit a narrow nested column.
+ListConfig _readingListConfig(
+  GfRichContentTypography profile,
+  TextScaler scaler,
+) {
+  final style = profile.body;
+  final size = scaler.scale(style.fontSize!);
+  final bulletSize = (size * .32).clamp(5.0, 10.0);
+  return ListConfig(
+    marginLeft: max(profile.listIndent, min(40.0, size + 6)),
+    marginBottom: profile.listSpacing,
+    marker: (ordered, depth, index) => SelectionContainer.disabled(
+      child: SizedBox(
+        height: size * style.height!,
+        child: Center(
+          child: ordered
+              ? Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 4),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: GfText('${index + 1}.', style: style, maxLines: 1),
+                  ),
+                )
+              : SizedBox.square(
+                  dimension: bulletSize,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: depth % 3 == 2
+                          ? BoxShape.rectangle
+                          : BoxShape.circle,
+                      color: depth % 3 == 1 ? null : style.color,
+                      border: Border.all(color: style.color!),
+                    ),
+                  ),
+                ),
+        ),
+      ),
+    ),
+  );
+}
+
+// markdown_widget represents a block as a WidgetSpan around another rich
+// paragraph. RichText also scales its inline widgets, so each list/quote
+// ancestor would magnify the already scaled text again. Lay those blocks out
+// directly, keeping inline media, math, links and emoji in their text run.
+Widget _markdownBlock(InlineSpan span) {
+  var node = span;
+  while (node is TextSpan &&
+      node.text == null &&
+      node.style == null &&
+      node.children?.length == 1) {
+    node = node.children!.single;
+  }
+  if (node is WidgetSpan && node.alignment == PlaceholderAlignment.bottom) {
+    return node.child;
+  }
+  if (node is! TextSpan || node.text != null || node.style != null) {
+    return GfText.rich(span);
+  }
+  final children = node.children;
+  if (children == null || !children.any(_isMarkdownBlock)) {
+    return GfText.rich(span);
+  }
+  final blocks = <Widget>[];
+  var run = <InlineSpan>[];
+  void flush() {
+    if (run.isEmpty) return;
+    blocks.add(GfText.rich(TextSpan(children: run)));
+    run = <InlineSpan>[];
+  }
+
+  for (final child in children) {
+    if (!_isMarkdownBlock(child)) {
+      run.add(child);
+      continue;
+    }
+    // The renderer inserts a newline immediately before a nested list.
+    if (run.lastOrNull case TextSpan(text: '\n')) run.removeLast();
+    flush();
+    blocks.add((child as WidgetSpan).child);
+  }
+  flush();
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: blocks,
+  );
+}
+
+// Only split the library's list/heading and quote wrappers and our block
+// renderers. Images and stickers can sit between words in the same line.
+bool _isMarkdownBlock(InlineSpan span) =>
+    span is WidgetSpan &&
+    (span.child is Padding ||
+        span.child is Container ||
+        span.child is GfTableViewport ||
+        span.child is GfCodeBlock);
 
 class _DeferredLinkPreview extends StatefulWidget {
   const _DeferredLinkPreview({
