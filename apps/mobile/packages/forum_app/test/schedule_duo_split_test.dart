@@ -178,6 +178,7 @@ PkCourseDetail _classDetail(
 Future<void> _pumpSchedule(
   WidgetTester tester, {
   required Size size,
+  FoldableLayoutMetrics? metrics,
   Brightness brightness = Brightness.light,
   bool withConflict = false,
   PkReviewBrief? reviewBrief,
@@ -260,7 +261,7 @@ Future<void> _pumpSchedule(
         theme: gfThemeData(brightness),
         routerConfig: router,
         builder: (BuildContext context, Widget? child) => FoldableLayoutScope(
-          metrics: FoldableLayoutMetrics.resolve(size: size),
+          metrics: metrics ?? FoldableLayoutMetrics.resolve(size: size),
           child: child!,
         ),
       ),
@@ -441,6 +442,59 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  }
+
+  for (final top in [82.0, 126.0]) {
+    for (final filters in [true, false]) {
+      testWidgets(
+        'tabletop keeps ${filters ? "candidates" : "week picker"} below fold at $top',
+        (tester) async {
+          const size = Size(669, 951);
+          const fold = Rect.fromLTRB(0, 455.5, 669, 495.5);
+          final insets = FakeViewPadding(top: top, bottom: 34);
+          tester.view.padding = insets;
+          tester.view.viewPadding = insets;
+          addTearDown(tester.view.reset);
+          await _pumpSchedule(
+            tester,
+            size: size,
+            metrics: FoldableLayoutMetrics.resolve(
+              size: size,
+              nativeWindow: GfNativeWindowSnapshot(
+                size: size,
+                safeArea: EdgeInsets.only(top: top, bottom: 34),
+                divisionRects: const [fold],
+              ),
+            ),
+          );
+          final page = find.byType(SchedulePage);
+          final labels = AppLocalizations.of(tester.element(page));
+          await tester.tap(
+            find.text(
+              filters ? labels.scheduleFilters : labels.scheduleTabTimetable,
+            ),
+          );
+          await tester.pumpAndSettle();
+          final target = filters
+              ? find.byWidgetPredicate(
+                  (w) => w is GfButton && w.label == labels.scheduleCandidates,
+                )
+              : find.byType(GfDropdownButton<int?>);
+          final action = tester.getRect(target);
+          expect(action.top, greaterThanOrEqualTo(fold.bottom));
+          final list = find
+              .descendant(of: page, matching: find.byType(ListView))
+              .first;
+          final bar = find.byKey(ScheduleFloatingStatusBar.barKey);
+          expect(action.bottom, lessThanOrEqualTo(tester.getRect(list).bottom));
+          expect(
+            tester.getRect(list).bottom,
+            lessThanOrEqualTo(tester.getRect(bar).top),
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
   }
 
   testWidgets(

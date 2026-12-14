@@ -478,6 +478,15 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
     final canSplit =
         metrics.supportsSplitView && !shallow && metrics.textScale <= 1.5;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 20;
+    final native = metrics.nativeWindow;
+    final fold = metrics.hingeRect;
+    final tabletop =
+        !canSplit &&
+        !keyboardOpen &&
+        metrics.hasHorizontalHinge &&
+        native != null &&
+        native.size == size &&
+        native.divisionRects.contains(fold);
     // On a shallow, wide viewport the header has space for the actions.
     // A bottom bar there would cut through the first filter's candidate button.
     final shortWindow =
@@ -525,6 +534,9 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
         ),
       ),
       child: Scaffold(
+        // In tabletop mode measure from the window bottom. SafeArea below
+        // consumes the exact height Scaffold reserves for the action row.
+        extendBody: tabletop,
         backgroundColor: colors.base100,
         appBar: GfAppBar(
           style: GfAppBarStyle.hardEdge,
@@ -636,41 +648,68 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
                     );
                   }
 
+                  final top = shortWindow ? 0.0 : 16.0;
+                  // Let the controls grow past this minimum at larger text
+                  // sizes. Keep both panels in one scrollable document.
+                  final headerHeight = tabletop
+                      ? (constraints.maxHeight -
+                                (size.height - fold!.bottom) -
+                                top)
+                            .clamp(0.0, constraints.maxHeight)
+                      : 0.0;
                   final Widget? handoffCard = _buildHandoffCard(l10n);
                   return SafeArea(
                     top: false,
-                    bottom: !hasWorkspaceActions,
+                    bottom: tabletop || !hasWorkspaceActions,
                     child: ListView(
                       controller: _pageScrollController,
                       // The first expansion tile already pads its title.
-                      padding: EdgeInsets.fromLTRB(
-                        16,
-                        shortWindow ? 0 : 16,
-                        16,
-                        16,
-                      ),
+                      padding: EdgeInsets.fromLTRB(16, top, 16, 16),
                       children: <Widget>[
-                        const ScheduleStatusSummary(),
-                        ?handoffCard,
-                        SchedulePlanBar(notifier: _notifier, state: state),
-                        const SizedBox(height: 8),
-                        ScheduleTaskTabs(
-                          task: _task,
-                          onSelected: (ScheduleTask task) {
-                            FocusManager.instance.primaryFocus?.unfocus();
-                            setState(() => _task = task);
-                          },
-                        ),
-                        const SizedBox(height: 8),
-                        if (_task == ScheduleTask.filters) ...<Widget>[
-                          KeyedSubtree(
-                            key: _configurationKey,
-                            child: ScheduleConfigRow(
-                              calendars: _calendars,
-                              state: state,
-                              notifier: _notifier,
-                            ),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: headerHeight),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: <Widget>[
+                              const ScheduleStatusSummary(),
+                              ?handoffCard,
+                              SchedulePlanBar(
+                                notifier: _notifier,
+                                state: state,
+                              ),
+                              const SizedBox(height: 8),
+                              ScheduleTaskTabs(
+                                task: _task,
+                                onSelected: (ScheduleTask task) {
+                                  FocusManager.instance.primaryFocus?.unfocus();
+                                  setState(() => _task = task);
+                                },
+                              ),
+                              const SizedBox(height: 8),
+                              if (_task == ScheduleTask.filters)
+                                KeyedSubtree(
+                                  key: _configurationKey,
+                                  child: ScheduleConfigRow(
+                                    calendars: _calendars,
+                                    state: state,
+                                    notifier: _notifier,
+                                  ),
+                                )
+                              else
+                                ScheduleCollapsedConfigRow(
+                                  calendarName: _calendarName(
+                                    state.majorSelected.calendarId,
+                                  ),
+                                  state: state,
+                                  onTap: () => setState(
+                                    () => _task = ScheduleTask.filters,
+                                  ),
+                                ),
+                            ],
                           ),
+                        ),
+                        if (_task == ScheduleTask.filters) ...<Widget>[
                           const SizedBox(height: 8),
                           GfButton(
                             label: l10n.scheduleCandidates,
@@ -680,15 +719,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
                                   )
                                 : null,
                           ),
-                        ] else
-                          ScheduleCollapsedConfigRow(
-                            calendarName: _calendarName(
-                              state.majorSelected.calendarId,
-                            ),
-                            state: state,
-                            onTap: () =>
-                                setState(() => _task = ScheduleTask.filters),
-                          ),
+                        ],
                         const SizedBox(height: 8),
                         if (outdated)
                           ScheduleDataOutdatedBanner(

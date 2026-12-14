@@ -1243,6 +1243,9 @@ retain separate identities and detail links. Identity text wraps with enlarged t
   the list fits between the system side insets and ends above the bottom action row. In short, wide
   windows the header hosts add, export and the conflict shortcut so the filters have room. Opening
   the keyboard also moves add and export to the header and releases the bottom space.
+  With a horizontal division, the initial layout keeps the plan and its filters above the fold
+  and starts the candidate action and timetable controls on the lower display. Both sections
+  scroll together, including at larger text sizes.
   The custom-event sheet keeps Cancel and Save outside its scrolling choices. Day, period and
   week controls have at least 44 logical pixels on each side. The summary preserves gaps between
   selected weeks. Saving requires both periods and weeks and waits for a stable configuration.
