@@ -563,8 +563,9 @@ void main() {
     router.pop();
     await tester.pumpAndSettle();
 
-    router.push('/wiki/guide/content');
+    await tester.tap(find.text('内容规范').hitTestable());
     await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/wiki/guide/content');
     // The search action moves between the floating bar and the side rail.
     // Check the actual labeled control after resizing the same article.
     addTearDown(() => tester.binding.setSurfaceSize(null));
