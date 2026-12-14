@@ -58,7 +58,7 @@ class ProfileHeaderSliver extends StatelessWidget {
         key: const Key('profile-cover-navigation'),
         pinned: true,
         expandedHeight: coverHeight + actionHeight - topInset,
-        toolbarHeight: 56,
+        toolbarHeight: kToolbarHeight,
         elevation: 0,
         scrolledUnderElevation: 0,
         backgroundColor: colors.canvas,

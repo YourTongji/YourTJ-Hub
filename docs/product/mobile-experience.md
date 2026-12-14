@@ -1762,8 +1762,11 @@ and forwarding on Web, App and old clients; see [forum permissions](forum.md#pri
   A first visit to a stream retains the collapsed profile header so loading, empty states and retry
   actions stay visible; revisiting restores that stream's loaded pages and scroll position. Empty
   replies and badge lists use stream-specific feedback.
-- `Current`: profile bios trim boundary whitespace; signatures render as a quiet muted line led by a
-  mirrored feather icon without a decorative wave.
+- `Current`: profile bios trim boundary whitespace. Signatures use a muted line led by a
+  mirrored feather icon. In a short single-column landscape profile, tap the bio summary or
+  Basic information to expand the full bio, signature, public links and earned badges in the
+  page. A separate identity pane shows the full details immediately. This is a local space
+  adjustment within the [profile header](mobile-design-system.md), independent of posture.
   Admin and online chips sit beside the display name. The smaller handle sits below it.
   Joined date, available last-active time and public link icons appear in that order in one
   leading-aligned row, with consistent 8-pixel gaps between groups. Social icons follow the

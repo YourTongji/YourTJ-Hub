@@ -204,7 +204,10 @@ lists. In short landscape windows at least 520 points wide and under 500 points 
 single-column member and anonymous profile headers reserve space for navigation and the full
 avatar. A shallower cover leaves room for the tabs above the home indicator. Counts sit next
 to the name when they fit, wrapping to their own line for large text or long names. The loading
-placeholder uses the same cover height. Public profile tabs form a continuous pinned row defaulting to `topics`, with exact streams
+placeholder uses the same cover height. On member profiles a 44-point minimum disclosure
+shows the first line of the bio and opens the full details inline. Separate identity panes
+retain their full header and statistics layout. Public profile tabs form a continuous pinned
+row defaulting to `topics`, with exact streams
 `topics / replies / reposts / likes / [bookmarks] / badges` (no mixed Activity tab). The Replies stream renders
 X-style vertical-connector thread cards (`GfReplyThreadCard`, backed by `/u/:id/activity/replies` and
 `UserReplyPayload` with old-server fallback). The active tab expands its icon and localized
