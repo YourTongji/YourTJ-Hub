@@ -128,10 +128,26 @@ omits vertical borders when no gutter exists and defers to `GfAdaptiveSplitPaneS
 panes). Home, Category, Course, Wiki, Search, Settings, Publishing, Notifications, Messages, Profile
 (`/profile` and `/u/:userId`), Drafts and Content Management can use up to `1120` logical pixels (or
 full-bleed split canvases on `DuoInnerLandscape` / `LargeTablet`); the scheduler, authenticated
-management and image viewer use the full viewport. Login fills the viewport with a centered `<= 460dp`
-auth card (`login-auth-card`) beside a collapsible Duo brand pane that hides when the keyboard rises,
-and Passkey settings use inclusive Side Touch ID, Face ID and passcode guidance. Resizing leaves the
-route, input and scroll state mounted; compact pushed routes keep the iOS edge-swipe transition.
+management and image viewer use the full viewport. Login keeps one scrollable form mounted while
+the keyboard animates or the window folds. On wide windows the brand pane reduces to its wordmark
+when the keyboard needs space. Compact windows and text scales above 1.5 use one column. Resizing
+preserves focus, selection and entered text, even when rotation shortens the keyboard.
+With the Duo partially open in tabletop posture, the fields stay on the upper display.
+The lower region holds the sign-in alternatives while the keyboard is closed. Once the keyboard
+occupies it, the alternatives remain available by scrolling the form. A short upper pane can put
+password recovery beside the mode switch to keep the captcha and submit button together.
+When a vertical fold divides the screen, navigation controls stay above the form. This
+preserves the space the adaptive layout uses to position fields as the keyboard changes.
+In other short windows, the back, language and appearance controls can stay beside a form
+at least 320 points wide. This keeps the login fields and submit action in place when the
+account keyboard has a taller suggestion bar than the password keyboard.
+The last field stays with the submit button when both fit above the keyboard.
+When the heading cannot fit with the controls, the form scrolls to the first complete row
+that fits with the focused input and submit button. Manual scrolling still reaches the heading.
+The captcha field retains its text and selection whether it sits below or beside the image.
+Changing between login, registration and password reset returns to the new form's heading.
+Passkey settings use inclusive Side Touch ID, Face ID and passcode guidance.
+Compact pushed routes keep the iOS edge-swipe transition.
 
 `Current`: standalone topic details (`/p/:postId`) retain a workspace up to `1120` logical pixels
 wide. With at least `840` pixels available at the default text size, the original post occupies the
@@ -1462,10 +1478,17 @@ retain separate identities and detail links. Identity text wraps with enlarged t
   and native flow as before. The login tab shows the complete card without scrolling on a 390-by-844
   phone with safe-area insets in all four languages, including the password captcha once it is
   revealed. A short form area, such as a small phone or the space left by the keyboard, drops the
-  brand lockup and subtitle so the form and its sign-in methods fit instead. The register tab still
-  scrolls: before any captcha challenge its control row sits just below the fold (measured at 390 by
-  844: 39 px in English, 54 px in German, 5 px in Chinese and Japanese). The Tongji notice and its
-  policy links live with the Tongji entry, and unconfigured providers stay hidden. Opening moves
+  brand lockup and subtitle. It puts password recovery beside the sign-in heading and reduces
+  internal field padding while preserving the 52dp minimum. The default cover form keeps the
+  primary action in view during password entry. The last field reserves space for the submit
+  button when scrolling above the keyboard. When both fields and the button fit, tapping
+  the password field keeps the account label in view even if the keyboard height stays
+  the same. Registration, verification prompts and enlarged text can scroll independently
+  of the top controls. Dragging from a gap or the visible edge of the submit button keeps
+  the keyboard, selection and password stage intact. A touch outside the fields dismisses
+  the keyboard on release only if the pointer stayed within the platform's tap tolerance.
+  The Tongji notice and its policy links live with the Tongji entry, and unconfigured
+  providers stay hidden. Opening the sign-in methods sheet moves
   focus into the sheet; dismissing it by barrier, drag, back or Escape returns focus to the control,
   while choosing a provider closes the sheet and starts that flow on the page. Native credential
   fields expose username/password/new-password autofill, email and one-time-code hints and explicit

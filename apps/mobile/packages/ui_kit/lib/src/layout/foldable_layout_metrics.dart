@@ -1009,6 +1009,24 @@ class FoldableLayoutMetrics {
     return primary;
   }
 
+  /// A horizontal status bar can coexist with a right-hand HUD. Its height
+  /// belongs to the top inset and must never turn into a horizontal offset.
+  static bool isTrailingOcclusion(Rect rect, double width) =>
+      !rect.isEmpty &&
+      rect.right >= width - 240 &&
+      !(rect.left <= .5 && rect.right >= width - .5);
+
+  /// A rotated cover can be in the same width class as the inner portrait
+  /// display. Only reserve the portrait HUD when the window is actually tall.
+  static bool usesPortraitHudFallback(
+    Size size,
+    GfWindowClass windowClass,
+    GfNativeWindowSnapshot? nativeWindow,
+  ) =>
+      windowClass == GfWindowClass.duoInnerPortrait &&
+      size.height > size.width &&
+      nativeWindow?.userInterfaceIdiom == GfUserInterfaceIdiom.phone;
+
   static double _resolveRadialHudTopRightInset({
     required Size size,
     required EdgeInsets safeArea,
@@ -1019,11 +1037,8 @@ class FoldableLayoutMetrics {
     required GfNativeWindowSnapshot? nativeWindow,
   }) {
     double inset = safeArea.right;
-    final double rightZoneThreshold = math.max(0.0, size.width - 240.0);
     for (final Rect rect in occlusionRects) {
-      final bool isTopRight =
-          rect.top < 120.0 && rect.right >= rightZoneThreshold && rect.width > 0;
-      if (isTopRight) {
+      if (rect.top < 120 && isTrailingOcclusion(rect, size.width)) {
         final double clearance = (size.width - rect.left).clamp(
           0.0,
           size.width * 0.5,
@@ -1034,9 +1049,7 @@ class FoldableLayoutMetrics {
     if (windowClass == GfWindowClass.duoInnerLandscape &&
         railEdge == GfVerticalBarEdge.trailing) {
       inset = math.max(inset, railWidth);
-    } else if (windowClass == GfWindowClass.duoInnerPortrait &&
-        nativeWindow != null &&
-        nativeWindow.userInterfaceIdiom == GfUserInterfaceIdiom.phone) {
+    } else if (usesPortraitHudFallback(size, windowClass, nativeWindow)) {
       inset = math.max(inset, duoPortraitRadialHudFallbackInset);
     }
     return inset;

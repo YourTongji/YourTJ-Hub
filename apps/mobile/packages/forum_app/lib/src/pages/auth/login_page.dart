@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show computeHitSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,7 +23,6 @@ import '../../providers.dart';
 import '../../server_messages.dart';
 import '../../current_user.dart';
 import '../../theme_mode.dart';
-import '../../theme/glass_preferences_provider.dart';
 import '../../widgets/language_picker.dart';
 import 'auth_ime_stabilizer.dart';
 import 'android_oidc_callback_source.dart';
@@ -94,6 +94,15 @@ class LoginPage extends ConsumerStatefulWidget {
 
 class _LoginPageState extends ConsumerState<LoginPage>
     with WidgetsBindingObserver {
+  final _formScroll = ScrollController();
+  final _contentKey = GlobalKey();
+  final _modeSelectorKey = GlobalKey();
+  final _usernameKey = GlobalKey();
+  final _emailKey = GlobalKey();
+  final _passwordKey = GlobalKey();
+  final _submitKey = GlobalKey();
+  bool _revealPending = false;
+  double _registrationScrollRoom = 0;
   final TextEditingController _username = TextEditingController();
   final TextEditingController _password = TextEditingController();
   final Object _authInputGroup = Object();
@@ -129,7 +138,8 @@ class _LoginPageState extends ConsumerState<LoginPage>
   bool _loginCaptchaRevealed = false;
   bool _captchaRevealFrameScheduled = false;
   bool _captchaFocusEligible = false;
-  bool _suppressPasswordTapOutside = false;
+  PointerDownEvent? _formPress;
+  int? _fieldTransferPointer;
   bool _captchaRefreshing = false;
   bool _captchaCodeMissing = false;
   Future<void>? _captchaLoadFuture;
@@ -217,6 +227,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
       schedule: _scheduleCaptchaForward,
     );
     WidgetsBinding.instance.addObserver(this);
+    FocusManager.instance.addListener(_scheduleFieldReveal);
     _usernameFocusNode.addListener(_onUsernameFocusChanged);
     _passwordFocusNode.addListener(_onPasswordFocusChanged);
     _captchaFocusNode.addListener(_onCaptchaFocusChanged);
@@ -306,6 +317,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    FocusManager.instance.removeListener(_scheduleFieldReveal);
     _androidOidcCoordinator?.dispose();
     _androidOidcCoordinator = null;
     _captchaHandoff.dispose();
@@ -319,6 +331,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
     _captchaFocusNode.dispose();
     _moreMethodsFocusNode.dispose();
     _confirmPassword.dispose();
+    _formScroll.dispose();
     _username.dispose();
     _password.dispose();
     _email.dispose();
@@ -331,6 +344,119 @@ class _LoginPageState extends ConsumerState<LoginPage>
   @override
   void didChangeMetrics() {
     _authIme.metricsChanged();
+    _scheduleFieldReveal();
+  }
+
+  // EditableText follows a growing keyboard. Rotation can instead reduce
+  // both the keyboard inset and the available height. Check the actual
+  // viewport after layout, without moving focus or scrolling on user drags.
+  void _scheduleFieldReveal() {
+    if (_revealPending) return;
+    _revealPending = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _revealPending = false;
+      if (!mounted || !_formScroll.hasClients || !_isImeVisible()) return;
+      final focus = FocusManager.instance.primaryFocus?.context;
+      if (focus == null ||
+          !focus.mounted ||
+          Scrollable.maybeOf(focus, axis: Axis.vertical)?.position !=
+              _formScroll.position) {
+        return;
+      }
+      focus.visitAncestorElements((element) {
+        final input = element.widget;
+        if (input is! GfInput) return true;
+        final field = element.renderObject;
+        if (field is RenderBox && field.attached && field.hasSize) {
+          _revealField(
+            field,
+            includeSubmit: input.scrollPadding == _lastFieldPadding,
+          );
+        }
+        return false;
+      });
+    });
+  }
+
+  void _revealField(RenderBox field, {required bool includeSubmit}) {
+    final available = _formScroll.position.viewportDimension;
+    if (field.size.height > available) return;
+    final origin = field.localToGlobal(Offset.zero);
+    Rect? bounds(GlobalKey key) {
+      final box = key.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+      return (box.localToGlobal(Offset.zero) - origin) & box.size;
+    }
+
+    var top = 0.0;
+    var bottom = field.size.height;
+    var alignStart = false;
+    final submit = bounds(_submitKey)?.bottom;
+    final content = bounds(_contentKey);
+    if (submit != null && submit >= bottom && submit <= available) {
+      if (includeSubmit) bottom = submit;
+      // Keep the password in view with a challenge or confirmation
+      // when they fit. On registration prefer a complete secondary
+      // action over part of the email.
+      final registering = _mode == _AuthMode.register;
+      final password = bounds(_passwordKey)?.top;
+      var end = submit;
+      if (registering &&
+          password != null &&
+          password <= 0 &&
+          content != null &&
+          content.bottom - password <= available) {
+        end = content.bottom;
+      }
+      // A previous window's scroll offset can leave half a control under
+      // the toolbar. Keep the largest group that fits above the keyboard.
+      for (final start in [
+        content?.top,
+        bounds(_modeSelectorKey)?.top,
+        bounds(_usernameKey)?.top,
+        if (registering) bounds(_emailKey)?.top,
+        password,
+      ]) {
+        if (start != null && start <= 0 && end - start <= available) {
+          top = start;
+          alignStart = content != null && top > content.top;
+          bottom = end;
+          break;
+        }
+      }
+      // Include secondary sign-in methods only when they fit as well.
+      if (content != null && content.bottom - top <= available) {
+        bottom = content.bottom;
+      }
+    }
+    final height = bottom - top;
+    final margin = ((available - height) / 2).clamp(0.0, GfSpace.sm);
+    // A long username hint can wrap to several lines. Without enough
+    // scroll range its last line remains under the fixed controls. Reserve
+    // only the space needed beyond the card and scroll view bottom insets.
+    if (_mode == _AuthMode.register && content != null) {
+      final room = alignStart
+          ? math.max(
+              0.0,
+              available - (content.bottom - top) - margin - 2 * GfSpace.md,
+            )
+          : 0.0;
+      if ((_registrationScrollRoom - room).abs() > 0.5) {
+        setState(() => _registrationScrollRoom = room);
+        _scheduleFieldReveal();
+      }
+    }
+    // If only a suffix of the form fits, align its first complete control
+    // with the viewport. The default minimum scroll can leave the bottom
+    // of the heading visible behind the fixed controls above the form.
+    field.showOnScreen(
+      rect: Rect.fromLTWH(
+        0,
+        top - margin,
+        field.size.width,
+        alignStart ? available : height + margin * 2,
+      ),
+    );
   }
 
   bool _isImeVisible() => View.of(context).viewInsets.bottom > 0;
@@ -471,20 +597,43 @@ class _LoginPageState extends ConsumerState<LoginPage>
     }
   }
 
-  void _captureAuthFocusIntent(FocusNode target) {
+  // TapRegion reports releases after drags too. Remember the original
+  // press only while the pointer stays within the platform's tap slop,
+  // even if a drag later returns to the same spot. The scroll view and
+  // text fields still own their gestures.
+  Widget _trackFormPress(Widget child) => Listener(
+    onPointerDown: (event) => _formPress = event,
+    onPointerMove: (event) {
+      if (!_isFormTap(event)) _formPress = null;
+    },
+    onPointerCancel: (_) => _formPress = null,
+    child: child,
+  );
+
+  bool _isFormTap(PointerEvent event) {
+    final start = _formPress;
+    if (start == null || start.pointer != event.pointer) return false;
+    final slop = computeHitSlop(
+      event.kind,
+      MediaQuery.gestureSettingsOf(context),
+    );
+    return (event.position - start.position).distance <= slop;
+  }
+
+  void _captureAuthFocusIntent(FocusNode target, int pointer) {
     // An explicit field target wins over any automatic captcha focus waiting
     // for the next frame.
-    _suppressPasswordTapOutside =
-        target == _usernameFocusNode || target == _captchaFocusNode;
+    if (target == _usernameFocusNode || target == _captchaFocusNode) {
+      _fieldTransferPointer = pointer;
+    }
     _captchaHandoff.cancel();
     _authIme.pointerDown(target);
   }
 
-  void _onPasswordTapOutside() {
-    final bool explicitTarget = _suppressPasswordTapOutside;
-    _suppressPasswordTapOutside = false;
+  void _onPasswordTapOutside(PointerUpEvent event) {
+    if (!_isFormTap(event)) return;
     _captchaHandoff.cancel();
-    if (!explicitTarget) {
+    if (_fieldTransferPointer != event.pointer) {
       _authIme.cancel();
       _passwordFocusNode.unfocus();
     }
@@ -495,7 +644,8 @@ class _LoginPageState extends ConsumerState<LoginPage>
   // on the surrounding form dismisses every auth keyboard on iOS and Android.
   Widget _withAuthInputRegion(Widget child) => TapRegion(
     groupId: _authInputGroup,
-    onTapOutside: (_) {
+    onTapUpOutside: (event) {
+      if (!_isFormTap(event)) return;
       _authIme.cancel();
       _captchaHandoff.cancel();
       FocusScope.of(context).unfocus();
@@ -507,15 +657,34 @@ class _LoginPageState extends ConsumerState<LoginPage>
     return _withAuthInputRegion(
       Listener(
         behavior: HitTestBehavior.translucent,
-        onPointerDown: (_) => _captureAuthFocusIntent(target),
+        onPointerDown: (event) =>
+            _captureAuthFocusIntent(target, event.pointer),
         child: child,
       ),
     );
   }
 
-  Widget _buildCaptchaInput(AppLocalizations l10n) {
+  // Reserve one row and its gap for caret scrolling. EditableText may
+  // scroll after _revealField even when the keyboard stays put. Adding
+  // another margin here clips the preceding field in a short viewport.
+  // _revealField measures the actual button, including wrapped labels.
+  static const _lastFieldPadding = EdgeInsets.fromLTRB(
+    GfSpace.xl,
+    GfSpace.xl,
+    GfSpace.xl,
+    GfControl.field + GfSpace.md,
+  );
+
+  Widget _buildCaptchaInput(
+    AppLocalizations l10n, {
+    required bool inlineSubmit,
+  }) {
     final Widget input = GfInput(
       controller: _captcha,
+      // With the action alongside, the caret needs no extra row below it.
+      scrollPadding: inlineSubmit
+          ? const EdgeInsets.all(GfSpace.sm)
+          : _lastFieldPadding,
       focusNode: _mode == _AuthMode.login ? _captchaFocusNode : null,
       labelText: l10n.authCaptcha,
       autofillHints: const [],
@@ -576,7 +745,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
   /// 可点击刷新的验证码图。
   ///
   /// 点击请求新一张并清空旧输入;在途时显示进度并忽略再次点击。图片属于
-  /// 输入组,点刷新不会触发 TapRegion 的 onTapOutside 收起键盘。
+  /// 输入组,点刷新不会触发 TapRegion 的 onTapUpOutside 收起键盘。
   Widget _buildCaptchaChallenge(CaptchaPayload captcha, AppLocalizations l10n) {
     final GfColors colors = GfTheme.colorsOf(context);
     final Widget image = ClipRRect(
@@ -849,6 +1018,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
     }
     if (mounted && _authController.error.isEmpty) {
       showGfToast(context, AppLocalizations.of(context).authResetEmailSent);
+      _resetFormScroll();
       setState(() => _mode = _AuthMode.login);
     }
   }
@@ -907,10 +1077,9 @@ class _LoginPageState extends ConsumerState<LoginPage>
           complete: controller.completeManualAuthorization,
           reportError: controller.setExternalError,
           callbackSource: callbackSource,
-          launchExternal: (uri) =>
-              defaultTargetPlatform.name == 'ohos'
-                  ? callbackSource.openAuthorization(uri)
-                  : launchUrl(uri, mode: LaunchMode.externalApplication),
+          launchExternal: (uri) => defaultTargetPlatform.name == 'ohos'
+              ? callbackSource.openAuthorization(uri)
+              : launchUrl(uri, mode: LaunchMode.externalApplication),
         );
         _androidOidcCoordinator = coordinator;
         ok = await coordinator.login(provider: provider);
@@ -1075,6 +1244,12 @@ class _LoginPageState extends ConsumerState<LoginPage>
     }
   }
 
+  // A new authentication task starts at its heading. IME and
+  // window changes must keep the existing field and scroll offset.
+  void _resetFormScroll() {
+    if (_formScroll.hasClients) _formScroll.jumpTo(0);
+  }
+
   Future<void> _switchMode(_AuthMode mode) async {
     if (mode == _mode ||
         _authController.busy ||
@@ -1101,11 +1276,13 @@ class _LoginPageState extends ConsumerState<LoginPage>
     }
     _captcha.clear();
     _totp.clear();
+    _resetFormScroll();
     setState(() {
       _mode = mode;
       _loginCaptchaRevealed = false;
       _passwordInteractionStarted = false;
-      _suppressPasswordTapOutside = false;
+      _formPress = null;
+      _fieldTransferPointer = null;
       _captchaCodeMissing = false;
       _oidcError = '';
       _occupancyCode = null;
@@ -1117,89 +1294,130 @@ class _LoginPageState extends ConsumerState<LoginPage>
     final GfColors colors = GfTheme.colorsOf(context);
     final AppLocalizations l10n = AppLocalizations.of(context);
     final Brightness brightness = Theme.of(context).brightness;
-    final scopeMetrics = FoldableLayoutScope.maybeOf(context);
-    final nativeWindow =
-        scopeMetrics?.nativeWindow ?? ref.watch(nativeWindowSnapshotProvider);
-    final GfOpticalEnvironment opticalEnv =
-        scopeMetrics?.opticalEnvironment ??
-        ref.watch(opticalEnvironmentProvider);
-    final railEdgeOverride = ref.watch(railEdgeOverrideProvider);
-    final userClarity = ref.watch(glassClarityProvider);
+    // Measure the HUD before SafeArea consumes it. The auth page has no rail.
+    final trailingRightOffset = 8 + GfAppBar.headerTrailingInset(context);
+    final window = FoldableLayoutMetrics.of(context);
     final double keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomInset = math.max(
+      keyboardInset,
+      MediaQuery.viewPaddingOf(context).bottom,
+    );
+    final native = window.nativeWindow;
+    final fold = window.hasHorizontalHinge && native?.size == window.size
+        ? window.hingeRect
+        : null;
 
     // 缓存清理失败后禁止任何返回(含系统返回手势),只能重试登录。
-    return PopScope(
+    final page = PopScope(
       canPop: !_authBlocked && !_finishingAuthentication,
       child: Scaffold(
         backgroundColor: colors.base100,
         body: SafeArea(
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints rootConstraints) {
-              final FoldableLayoutMetrics metrics =
-                  FoldableLayoutMetrics.fromContext(
-                    context,
-                    sizeOverride: rootConstraints.biggest,
-                    nativeWindow: nativeWindow,
-                    opticalEnvironment: opticalEnv,
-                    userRailEdgeOverride: railEdgeOverride,
-                    userClarity: userClarity,
-                  );
-              final bool isWidePosture = metrics.supportsSplitView;
-              final double extraTopRightClearance = math.max(
-                0.0,
-                metrics.radialHudTopRightInset -
-                    MediaQuery.paddingOf(context).right,
+              final metrics = FoldableLayoutMetrics.fromContext(
+                context,
+                sizeOverride: rootConstraints.biggest,
+                nativeWindow: window.nativeWindow,
+                opticalEnvironment: window.opticalEnvironment,
               );
-              final double trailingRightOffset = 8.0 + extraTopRightClearance;
+              final allowSplit = metrics.textScale <= 1.5;
+              final isWidePosture = metrics.supportsSplitView && allowSplit;
 
-              return Column(
+              const cardWidth = 520.0;
+              final controlsWidth =
+                  2 * GfControl.touch + GfSpace.sm + trailingRightOffset;
+              // In tabletop posture the keyboard occupies the lower display.
+              // Measure up from the bottom so a notice above this route and
+              // each keyboard animation frame are accounted for only once.
+              final reservedHeight = fold == null
+                  ? 0.0
+                  : math.max(0.0, window.size.height - bottomInset - fold.top);
+              final bottomPane =
+                  rootConstraints.maxHeight - reservedHeight >= 160
+                  ? reservedHeight
+                  : 0.0;
+              final methodsBelow = bottomPane > 0 && keyboardInset == 0;
+              final formHeight = rootConstraints.maxHeight - bottomPane;
+              // The split needs the full safe width to map a vertical fold
+              // from window coordinates. Keep its controls above the form.
+              final canUseSides = !window.hasVerticalHinge;
+              // Allow a phone-width form on a short cover. Fixed corners
+              // keep the controls stable as the keyboard changes height.
+              const minimumCardWidth = 320.0;
+              final fixedCorners =
+                  canUseSides &&
+                  !isWidePosture &&
+                  (fold != null || formHeight < 440) &&
+                  rootConstraints.maxWidth >=
+                      minimumCardWidth + 2 * (controlsWidth + GfSpace.sm);
+              // Reclaim the top row under a tall keyboard even when the
+              // card needs to get narrower to make room for the controls.
+              final beside =
+                  fixedCorners ||
+                  (canUseSides &&
+                      keyboardInset > 0 &&
+                      formHeight < (allowSplit ? 160 : 220) &&
+                      rootConstraints.maxWidth >= 480);
+              final leadingWidth = fixedCorners
+                  ? controlsWidth
+                  : GfControl.touch + 2 * GfSpace.sm;
+              final formInset = fixedCorners ? GfSpace.sm : 20.0;
+              final back = GfGlassIconButton.regular(
+                symbol: 'chevron-left',
+                tooltip: l10n.commonBack,
+                size: 44,
+                onPressed: _leaveAuth,
+              );
+              final actions = Row(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: fixedCorners
+                    ? CrossAxisAlignment.start
+                    : CrossAxisAlignment.center,
+                children: [
+                  GfGlassIconButton.regular(
+                    symbol: 'languages',
+                    tooltip: l10n.settingsAppLanguage,
+                    size: 44,
+                    onPressed: () => showAppLanguagePicker(context),
+                  ),
+                  const SizedBox(width: GfSpace.sm),
+                  GfGlassIconButton.regular(
+                    symbol: brightness == Brightness.dark ? 'sun' : 'moon',
+                    tooltip: brightness == Brightness.dark
+                        ? l10n.commonUseLightTheme
+                        : l10n.commonUseDarkTheme,
+                    size: 44,
+                    onPressed: () => ref
+                        .read(themeModeProvider.notifier)
+                        .toggleDark(brightness != Brightness.dark),
+                  ),
+                ],
+              );
+
+              final upper = Flex(
+                direction: beside ? Axis.horizontal : Axis.vertical,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  // Keep navigation outside the form's scroll/hit-test area, even
-                  // when an error, large text or the keyboard makes the form tall.
-                  // Top-right controls clear Duo's radial HUD and Side Touch ID
-                  // power-button zone.
+                  // Keep all controls outside the form's scrolling and hit area.
                   SizedBox(
-                    height: 48,
-                    child: Stack(
-                      children: <Widget>[
-                        Positioned(
-                          top: 2,
-                          left: 8,
-                          child: GfGlassIconButton.regular(
-                            symbol: 'chevron-left',
-                            tooltip: l10n.commonBack,
-                            size: 44,
-                            onPressed: _leaveAuth,
+                    height: beside
+                        ? null
+                        : rootConstraints.maxHeight.clamp(0, 48),
+                    width: beside ? leadingWidth : null,
+                    child: beside && !fixedCorners
+                        ? Center(child: back)
+                        : Stack(
+                            children: [
+                              Positioned(top: 2, left: GfSpace.sm, child: back),
+                              if (!beside)
+                                Positioned(
+                                  top: 2,
+                                  right: trailingRightOffset,
+                                  child: actions,
+                                ),
+                            ],
                           ),
-                        ),
-                        Positioned(
-                          top: 2,
-                          right: trailingRightOffset + 52,
-                          child: GfGlassIconButton.regular(
-                            symbol: 'languages',
-                            tooltip: l10n.settingsAppLanguage,
-                            size: 44,
-                            onPressed: () => showAppLanguagePicker(context),
-                          ),
-                        ),
-                        Positioned(
-                          top: 2,
-                          right: trailingRightOffset,
-                          child: GfGlassIconButton.regular(
-                            symbol: brightness == Brightness.dark
-                                ? 'sun'
-                                : 'moon',
-                            tooltip: brightness == Brightness.dark
-                                ? l10n.commonUseLightTheme
-                                : l10n.commonUseDarkTheme,
-                            size: 44,
-                            onPressed: () => ref
-                                .read(themeModeProvider.notifier)
-                                .toggleDark(brightness != Brightness.dark),
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
                   Expanded(
                     child: LayoutBuilder(
@@ -1207,92 +1425,89 @@ class _LoginPageState extends ConsumerState<LoginPage>
                         // A short form area - a small phone, DuoCover, or the
                         // keyboard covering it - drops the decorative header so
                         // the form and its sign-in methods stay reachable (#888).
-                        final bool compactHeader =
+                        final compactHeader =
+                            isWidePosture ||
                             constraints.maxHeight < _compactHeaderHeight;
-                        final bool showSplitShowcase =
-                            isWidePosture &&
-                            keyboardInset <=
+                        final compactBrand =
+                            keyboardInset >
                                 FoldableLayoutMetrics
-                                    .landscapeKeyboardCrunchThreshold &&
-                            metrics.textScale <= 1.5;
+                                    .landscapeKeyboardCrunchThreshold ||
+                            constraints.maxHeight < 320;
 
-                        Widget buildFormCard({required bool compact}) => Center(
+                        // Keep the scroll position, autofill group and active
+                        // text input client in one element tree through every
+                        // IME frame and across the split/single breakpoint.
+                        final fieldTheme = InputDecorationTheme.of(context);
+                        // Keep at least a 48-point field and the usual gaps
+                        // between rows, with space above the keyboard.
+                        final compactLogin =
+                            _mode == _AuthMode.login &&
+                            fixedCorners &&
+                            (fold == null || formHeight < 380) &&
+                            metrics.textScale <= 1.2;
+                        final form = Center(
                           child: SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                            controller: _formScroll,
+                            padding: EdgeInsets.fromLTRB(
+                              formInset,
+                              4,
+                              formInset,
+                              GfSpace.md +
+                                  (_mode == _AuthMode.register &&
+                                          keyboardInset > 0
+                                      ? _registrationScrollRoom
+                                      : 0),
+                            ),
                             child: ConstrainedBox(
                               key: const ValueKey('login-auth-card'),
                               constraints: BoxConstraints(
-                                maxWidth: isWidePosture ? 460 : 520,
+                                maxWidth: isWidePosture ? 460 : cardWidth,
                               ),
-                              child: GfCard(
-                                showDivider: false,
-                                padding: const EdgeInsets.fromLTRB(
-                                  4,
-                                  8,
-                                  4,
-                                  12,
+                              child: InputDecorationTheme(
+                                data: fieldTheme.copyWith(
+                                  constraints: compactLogin
+                                      ? const BoxConstraints(
+                                          minHeight: GfControl.large,
+                                        )
+                                      : null,
+                                  contentPadding: compactHeader
+                                      ? EdgeInsets.symmetric(
+                                          horizontal: GfSpace.lg,
+                                          vertical: compactLogin ? 4 : 6,
+                                        )
+                                      : null,
+                                  // Keep the complete label visible before
+                                  // the field receives focus at large sizes.
+                                  floatingLabelBehavior: metrics.textScale > 2
+                                      ? FloatingLabelBehavior.always
+                                      : null,
                                 ),
-                                child: ListenableBuilder(
-                                  listenable: _authController,
-                                  builder:
-                                      (BuildContext context, Widget? child) {
-                                        return _buildCardContent(
-                                          context,
-                                          l10n,
-                                          colors,
-                                          compactHeader: compact,
-                                        );
-                                      },
+                                child: GfCard(
+                                  showDivider: false,
+                                  padding: const EdgeInsets.fromLTRB(
+                                    4,
+                                    8,
+                                    4,
+                                    GfSpace.md,
+                                  ),
+                                  child: ListenableBuilder(
+                                    listenable: _authController,
+                                    builder:
+                                        (BuildContext context, Widget? child) {
+                                          return _buildCardContent(
+                                            context,
+                                            l10n,
+                                            colors,
+                                            compactHeader: compactHeader,
+                                            methodsBelow: methodsBelow,
+                                            fullCardWidth:
+                                                constraints.maxWidth >=
+                                                cardWidth + 2 * formInset,
+                                            compactLogin: compactLogin,
+                                          );
+                                        },
+                                  ),
                                 ),
-                              ),
-                            ),
-                          ),
-                        );
-
-                        if (!showSplitShowcase) {
-                          return buildFormCard(compact: compactHeader);
-                        }
-
-                        final Widget brandShowcase = Center(
-                          key: const ValueKey('login-duo-brand-pane'),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 32,
-                              vertical: 24,
-                            ),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 320),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: <Widget>[
-                                  Image.asset(
-                                    brightness == Brightness.dark
-                                        ? 'assets/images/brand-default-dark.webp'
-                                        : 'assets/images/brand-default.webp',
-                                    width: 192,
-                                    height: 44,
-                                    fit: BoxFit.contain,
-                                    semanticLabel: 'YourTJ',
-                                  ),
-                                  const SizedBox(height: 16),
-                                  GfText(
-                                    _title(l10n),
-                                    style: GfTheme.typographyOf(
-                                      context,
-                                    ).display,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  GfText(
-                                    _mode == _AuthMode.login &&
-                                            _returnTo != null &&
-                                            _returnTo != '/'
-                                        ? l10n.authContinueAfterLogin
-                                        : _subtitle(l10n),
-                                    style: GfTheme.typographyOf(context).body
-                                        .copyWith(color: colors.textSecondary),
-                                  ),
-                                ],
                               ),
                             ),
                           ),
@@ -1306,12 +1521,45 @@ class _LoginPageState extends ConsumerState<LoginPage>
                           reserveRailSpace: false,
                           masterBackgroundColor: colors.canvasGrouped,
                           detailBackgroundColor: colors.base100,
-                          master: brandShowcase,
-                          detail: buildFormCard(compact: true),
+                          allowSplit: allowSplit,
+                          showDetailOnSinglePane: true,
+                          master: isWidePosture
+                              ? _brandPane(l10n, colors, compact: compactBrand)
+                              : const SizedBox.shrink(),
+                          detail: form,
                         );
                       },
                     ),
                   ),
+                  if (beside)
+                    Padding(
+                      padding: EdgeInsets.only(
+                        right: trailingRightOffset,
+                        top: fixedCorners ? 2 : 0,
+                      ),
+                      child: actions,
+                    ),
+                ],
+              );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: upper),
+                  if (bottomPane > 0)
+                    SizedBox(
+                      height: bottomPane,
+                      child: methodsBelow
+                          ? Padding(
+                              padding: EdgeInsets.only(top: fold!.height),
+                              child: _brandPane(
+                                l10n,
+                                colors,
+                                compact: false,
+                                showMethods: true,
+                              ),
+                            )
+                          : null,
+                    ),
                 ],
               );
             },
@@ -1319,6 +1567,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
         ),
       ),
     );
+    return _trackFormPress(page);
   }
 
   /// Form areas shorter than this drop the brand lockup and subtitle.
@@ -1340,17 +1589,196 @@ class _LoginPageState extends ConsumerState<LoginPage>
           );
   }
 
+  Widget _brandPane(
+    AppLocalizations l10n,
+    GfColors colors, {
+    required bool compact,
+    bool showMethods = false,
+  }) => Center(
+    key: const ValueKey('login-duo-brand-pane'),
+    child: SingleChildScrollView(
+      primary: false,
+      padding: const EdgeInsets.all(24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 320),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(
+              Theme.of(context).brightness == Brightness.dark
+                  ? 'assets/images/brand-default-dark.webp'
+                  : 'assets/images/brand-default.webp',
+              width: 192,
+              height: 44,
+              fit: BoxFit.contain,
+              semanticLabel: 'YourTJ',
+            ),
+            if (!compact) ...[
+              const SizedBox(height: 16),
+              GfText(
+                _mode == _AuthMode.login &&
+                        _returnTo != null &&
+                        _returnTo != '/'
+                    ? l10n.authContinueAfterLogin
+                    : _subtitle(l10n),
+                key: const ValueKey('login-duo-brand-caption'),
+                textAlign: TextAlign.center,
+                style: GfTheme.typographyOf(
+                  context,
+                ).body.copyWith(color: colors.textSecondary),
+              ),
+            ],
+            if (showMethods)
+              ListenableBuilder(
+                listenable: _authController,
+                builder: (context, _) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _alternativeActions(l10n, colors, gap: 12),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  // Keep secondary providers under one action (#888). At standard
+  // text sizes in a short window, it can share a row with passkeys.
+  List<Widget> _alternativeActions(
+    AppLocalizations l10n,
+    GfColors colors, {
+    required double gap,
+    bool inline = false,
+  }) {
+    if (_mode == _AuthMode.forgotPassword) return const [];
+    final login = _mode == _AuthMode.login;
+    final options = _registration;
+    final methods = options == null
+        ? const <SignInMethod>[]
+        : availableSignInMethods(options, loginMode: login);
+    final showPasskey = login && _passkeyEnabled;
+    final pair = inline && showPasskey && methods.isNotEmpty;
+    final style = OutlinedButton.styleFrom(
+      padding: pair ? const EdgeInsets.symmetric(horizontal: GfSpace.sm) : null,
+      backgroundColor: colors.surfaceTonal,
+      foregroundColor: colors.textPrimary,
+      side: BorderSide.none,
+      shape: const StadiumBorder(),
+      minimumSize: const Size.fromHeight(GfControl.large),
+    );
+    final passkey = showPasskey
+        ? OutlinedButton.icon(
+            key: const Key('login-passkey'),
+            style: style,
+            icon: _passkeyBusy
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: GfProgressIndicator(strokeWidth: 2),
+                  )
+                : const GfSymbol('key-round', size: 20),
+            label: GfText(l10n.authPasskey, textAlign: TextAlign.center),
+            onPressed:
+                _passkeyBusy || _authController.busy || _finishingAuthentication
+                ? null
+                : _loginWithPasskey,
+          )
+        : null;
+    final more = options != null && methods.isNotEmpty
+        ? OutlinedButton.icon(
+            key: const Key('login-more-methods'),
+            focusNode: _moreMethodsFocusNode,
+            style: style,
+            icon: const GfSymbol('chevron-down', size: 20),
+            label: GfText(
+              l10n.authMoreSignInMethods,
+              textAlign: TextAlign.center,
+            ),
+            onPressed:
+                _authController.busy || _oidcBusy || _finishingAuthentication
+                ? null
+                : () => _showSignInMethods(methods, options),
+          )
+        : null;
+    if (inline && passkey != null && more != null) {
+      return [
+        SizedBox(height: gap),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: passkey),
+              const SizedBox(width: GfSpace.sm),
+              Expanded(child: more),
+            ],
+          ),
+        ),
+      ];
+    }
+    return [
+      if (passkey != null) ...[const SizedBox(height: 10), passkey],
+      if (login && _passkeyStatusFailed) ...<Widget>[
+        const SizedBox(height: 10),
+        GfStatusMessage(message: l10n.authPasskeyAvailabilityFailed),
+        TextButton(
+          key: const Key('login-passkey-status-retry'),
+          onPressed:
+              _passkeyStatusLoading ||
+                  _authController.busy ||
+                  _oidcBusy ||
+                  _finishingAuthentication
+              ? null
+              : _loadPasskeyStatus,
+          child: _passkeyStatusLoading
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: GfProgressIndicator(strokeWidth: 2),
+                )
+              : GfText(l10n.commonRetry),
+        ),
+      ],
+      if (more != null) ...[SizedBox(height: gap), more],
+    ];
+  }
+
   Widget _buildCardContent(
     BuildContext context,
     AppLocalizations l10n,
     GfColors colors, {
     required bool compactHeader,
+    required bool methodsBelow,
+    required bool compactLogin,
+    required bool fullCardWidth,
   }) {
     final bool registrationHeader = _mode == _AuthMode.register;
     final emailOccupancy = _occupancyMessage('auth.email.exists');
     final bool showBrand = !compactHeader;
     final double fieldGap = compactHeader ? 8 : 12;
-    final double sectionGap = compactHeader ? 12 : 14;
+    final double sectionGap = compactHeader ? 8 : 14;
+    final forgotPassword = GfButton(
+      label: l10n.authForgotPassword,
+      variant: GfButtonVariant.link,
+      size: GfButtonSize.small,
+      onPressed: () => _switchMode(_AuthMode.forgotPassword),
+    );
+    final heading = GfText(
+      _title(l10n),
+      style: compactHeader
+          ? GfTheme.typographyOf(context).title1
+          : GfTheme.typographyOf(context).display,
+    );
+    // The selector already identifies the active mode. In a short
+    // viewport, use the same row for password recovery so the available
+    // sign-in actions stay in view at the chosen text size.
+    final modes = GfSegmented<_AuthMode>(
+      key: _modeSelectorKey,
+      fitLabelPair: true,
+      segments: <(String, _AuthMode)>[
+        (l10n.loginModeLogin, _AuthMode.login),
+        (l10n.loginModeRegister, _AuthMode.register),
+      ],
+      selected: _mode,
+      onSelected: _switchMode,
+    );
     final bool showCaptcha =
         _authController.phase == LoginPhase.needsCaptcha ||
         (_mode == _AuthMode.login && _loginCaptchaRevealed);
@@ -1366,9 +1794,45 @@ class _LoginPageState extends ConsumerState<LoginPage>
       }
     }
 
+    final hasError =
+        _captchaCodeMissing ||
+        (_authController.error.isNotEmpty && _occupancyCode == null) ||
+        _oidcError.isNotEmpty ||
+        _cacheError.isNotEmpty;
+    // A 520-point card leaves 184 points for input after the image,
+    // two gaps and the submit button. Keep the same input element when
+    // rotating. Validation and two-factor messages precede submission.
+    final submitBesideCaptcha =
+        compactLogin &&
+        fullCardWidth &&
+        captchaFocusEligible &&
+        !hasError &&
+        _authController.phase != LoginPhase.needsTotp;
+    final submit = GfButton(
+      key: _submitKey,
+      label: _submitLabel(l10n),
+      variant: GfButtonVariant.primary,
+      size: compactLogin ? GfButtonSize.large : GfButtonSize.extraLarge,
+      expanded: true,
+      loading: _authController.busy || _finishingAuthentication,
+      onPressed:
+          _authController.busy ||
+              _oidcBusy ||
+              _finishingAuthentication ||
+              _captchaRefreshing ||
+              (_mode == _AuthMode.register &&
+                  (_registration == null ||
+                      _registrationLoading ||
+                      ((_registration!.termsOfServiceEnabled ||
+                              _registration!.privacyPolicyEnabled) &&
+                          !_agreed)))
+          ? null
+          : _submit,
+    );
     return AutofillGroup(
       onDisposeAction: AutofillContextAction.cancel,
       child: Column(
+        key: _contentKey,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           // Keep the fields reachable in compact form areas by hiding the
@@ -1393,28 +1857,45 @@ class _LoginPageState extends ConsumerState<LoginPage>
             ),
             const SizedBox(height: 18),
           ],
-          GfText(_title(l10n), style: GfTheme.typographyOf(context).display),
-          if (!compactHeader) ...[
-            SizedBox(height: registrationHeader ? 8 : 6),
-            GfText(
-              _mode == _AuthMode.login && _returnTo != null && _returnTo != '/'
-                  ? l10n.authContinueAfterLogin
-                  : _subtitle(l10n),
-              style: GfTheme.typographyOf(
-                context,
-              ).small.copyWith(color: colors.textSecondary),
-            ),
+          if (!compactLogin) ...[
+            if (compactHeader && _mode == _AuthMode.login)
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [heading, forgotPassword],
+              )
+            else
+              heading,
+            if (!compactHeader) ...[
+              SizedBox(height: registrationHeader ? 8 : 6),
+              GfText(
+                _mode == _AuthMode.login &&
+                        _returnTo != null &&
+                        _returnTo != '/'
+                    ? l10n.authContinueAfterLogin
+                    : _subtitle(l10n),
+                style: GfTheme.typographyOf(
+                  context,
+                ).small.copyWith(color: colors.textSecondary),
+              ),
+            ],
+            SizedBox(height: registrationHeader && showBrand ? 16 : sectionGap),
           ],
-          SizedBox(height: registrationHeader ? 16 : sectionGap),
           if (_mode != _AuthMode.forgotPassword) ...<Widget>[
-            GfSegmented<_AuthMode>(
-              segments: <(String, _AuthMode)>[
-                (l10n.loginModeLogin, _AuthMode.login),
-                (l10n.loginModeRegister, _AuthMode.register),
-              ],
-              selected: _mode,
-              onSelected: _switchMode,
-            ),
+            if (compactLogin)
+              Row(
+                children: [
+                  Expanded(child: modes),
+                  const SizedBox(width: 8),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 174),
+                    child: forgotPassword,
+                  ),
+                ],
+              )
+            else
+              modes,
             SizedBox(height: sectionGap),
           ],
           if (_mode == _AuthMode.register &&
@@ -1440,12 +1921,13 @@ class _LoginPageState extends ConsumerState<LoginPage>
                 message: _cacheError.isNotEmpty ? _cacheError : _oidcError,
               ),
             ],
-            _buildSignInMethods(l10n),
+            if (!methodsBelow) ..._alternativeActions(l10n, colors, gap: 12),
           ] else ...<Widget>[
             if (_mode != _AuthMode.forgotPassword) ...<Widget>[
               _withAuthFocusIntent(
                 _usernameFocusNode,
                 GfInput(
+                  key: _usernameKey,
                   controller: _username,
                   focusNode: _usernameFocusNode,
                   autofillHints: [
@@ -1483,7 +1965,11 @@ class _LoginPageState extends ConsumerState<LoginPage>
             if (_mode != _AuthMode.login) ...<Widget>[
               _withAuthInputRegion(
                 GfInput(
+                  key: _emailKey,
                   controller: _email,
+                  scrollPadding: _mode == _AuthMode.forgotPassword
+                      ? _lastFieldPadding
+                      : GfInput.defaultScrollPadding,
                   keyboardType: TextInputType.emailAddress,
                   autofillHints:
                       _mode == _AuthMode.register &&
@@ -1541,7 +2027,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
             if (_mode != _AuthMode.forgotPassword) ...<Widget>[
               TapRegion(
                 key: const Key('login-password-region'),
-                onTapOutside: (_) => _onPasswordTapOutside(),
+                onTapUpOutside: _onPasswordTapOutside,
                 child: _withAuthFocusIntent(
                   _passwordFocusNode,
                   // 规则:只有会接收密码的输入框才保留 enableSuggestions: false。
@@ -1550,7 +2036,11 @@ class _LoginPageState extends ConsumerState<LoginPage>
                   // ColorOS 据此把字段当凭据输入,强制安全键盘并禁用粘贴
                   // (issue #1111)。其余字段必须保持默认 true。
                   GfInput(
+                    key: _passwordKey,
                     controller: _password,
+                    scrollPadding: _mode == _AuthMode.login && !showCaptcha
+                        ? _lastFieldPadding
+                        : GfInput.defaultScrollPadding,
                     focusNode: _passwordFocusNode,
                     obscureText: !_passwordVisible,
                     autofillHints: [
@@ -1587,15 +2077,12 @@ class _LoginPageState extends ConsumerState<LoginPage>
                 ),
               ),
               if (_mode == _AuthMode.login) ...<Widget>[
-                const SizedBox(height: 4),
+                // Keep this slot in the column as the keyboard moves so Flutter
+                // can reconcile the same editor elements from the end.
+                SizedBox(height: compactHeader ? 0 : 4),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: GfButton(
-                    label: l10n.authForgotPassword,
-                    variant: GfButtonVariant.link,
-                    size: GfButtonSize.small,
-                    onPressed: () => _switchMode(_AuthMode.forgotPassword),
-                  ),
+                  child: compactHeader ? null : forgotPassword,
                 ),
               ] else
                 const SizedBox(height: 12),
@@ -1604,6 +2091,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
               _withAuthInputRegion(
                 GfInput(
                   controller: _confirmPassword,
+                  scrollPadding: _lastFieldPadding,
                   focusNode: _confirmPasswordFocusNode,
                   labelText: l10n.authConfirmPassword,
                   obscureText: !_confirmPasswordVisible,
@@ -1648,39 +2136,39 @@ class _LoginPageState extends ConsumerState<LoginPage>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                Material(
-                  color: Colors.transparent,
-                  child: CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
+                      Material(
+                        color: Colors.transparent,
+                        child: CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
                           dense: true,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    value: _agreed,
-                    onChanged: (value) =>
-                        setState(() => _agreed = value == true),
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: _agreed,
+                          onChanged: (value) =>
+                              setState(() => _agreed = value == true),
                           title: GfText(
                             l10n.authAgreePolicies,
                             style: GfTheme.typographyOf(
                               context,
                             ).subhead.copyWith(color: colors.textPrimary),
-                  ),
-                ),
+                          ),
+                        ),
                       ),
                       Padding(
                         padding: const EdgeInsets.only(left: GfSpace.sm),
                         child: Wrap(
-                  children: [
-                    if (_registration!.termsOfServiceEnabled)
-                      TextButton(
-                        onPressed: () => context.push('/terms'),
-                        child: GfText(l10n.siteInfoTerms),
-                      ),
-                    if (_registration!.privacyPolicyEnabled)
-                      TextButton(
-                        onPressed: () => context.push('/privacy'),
-                        child: GfText(l10n.siteInfoPrivacy),
-                      ),
-                  ],
-                ),
+                          children: [
+                            if (_registration!.termsOfServiceEnabled)
+                              TextButton(
+                                onPressed: () => context.push('/terms'),
+                                child: GfText(l10n.siteInfoTerms),
+                              ),
+                            if (_registration!.privacyPolicyEnabled)
+                              TextButton(
+                                onPressed: () => context.push('/privacy'),
+                                child: GfText(l10n.siteInfoPrivacy),
+                              ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -1688,7 +2176,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
               ],
             ],
             if (showCaptcha) ...<Widget>[
-              const SizedBox(height: 4),
+              SizedBox(height: compactLogin ? fieldGap : 4),
               KeyedSubtree(
                 key: const Key('login-captcha'),
                 child: captcha != null
@@ -1699,21 +2187,32 @@ class _LoginPageState extends ConsumerState<LoginPage>
                           final inputWidth = MediaQuery.textScalerOf(
                             context,
                           ).scale(140);
-                          if (constraints.maxWidth < 140 + inputWidth) {
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                image,
-                                const SizedBox(height: 12),
-                                _buildCaptchaInput(l10n),
-                              ],
-                            );
-                          }
-                          return Row(
+                          // A Row/Column swap disconnects the active text
+                          // input client while the user unfolds the phone.
+                          final stacked =
+                              constraints.maxWidth < 140 + inputWidth;
+                          return Flex(
+                            direction: stacked
+                                ? Axis.vertical
+                                : Axis.horizontal,
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: stacked
+                                ? CrossAxisAlignment.start
+                                : CrossAxisAlignment.center,
+                            spacing: 12,
                             children: [
                               image,
-                              const SizedBox(width: 12),
-                              Expanded(child: _buildCaptchaInput(l10n)),
+                              Flexible(
+                                // Only the horizontal axis is bounded.
+                                flex: stacked ? 0 : 1,
+                                fit: FlexFit.tight,
+                                child: _buildCaptchaInput(
+                                  l10n,
+                                  inlineSubmit: submitBesideCaptcha,
+                                ),
+                              ),
+                              if (submitBesideCaptcha)
+                                SizedBox(width: 176, child: submit),
                             ],
                           );
                         },
@@ -1730,6 +2229,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
               _withAuthInputRegion(
                 GfInput(
                   controller: _totp,
+                  scrollPadding: _lastFieldPadding,
                   keyboardType: TextInputType.number,
                   autofillHints: const [AutofillHints.oneTimeCode],
                   autocorrect: false,
@@ -1740,10 +2240,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
                 ),
               ),
             ],
-            if (_captchaCodeMissing ||
-                (_authController.error.isNotEmpty && _occupancyCode == null) ||
-                _oidcError.isNotEmpty ||
-                _cacheError.isNotEmpty) ...<Widget>[
+            if (hasError) ...<Widget>[
               const SizedBox(height: 12),
               GfStatusMessage(
                 message: _captchaCodeMissing
@@ -1755,74 +2252,14 @@ class _LoginPageState extends ConsumerState<LoginPage>
                     : _authController.error,
               ),
             ],
-            const SizedBox(height: 12),
-            GfButton(
-              label: _submitLabel(l10n),
-              variant: GfButtonVariant.primary,
-              size: GfButtonSize.extraLarge,
-              expanded: true,
-              loading: _authController.busy || _finishingAuthentication,
-              onPressed:
-                  _authController.busy ||
-                      _oidcBusy ||
-                      _finishingAuthentication ||
-                      _captchaRefreshing ||
-                      (_mode == _AuthMode.register &&
-                          (_registration == null ||
-                              _registrationLoading ||
-                              ((_registration!.termsOfServiceEnabled ||
-                                      _registration!.privacyPolicyEnabled) &&
-                                  !_agreed)))
-                  ? null
-                  : _submit,
-            ),
-            if (_mode == _AuthMode.login && _passkeyEnabled) ...<Widget>[
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                key: const Key('login-passkey'),
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: colors.surfaceTonal,
-                  foregroundColor: colors.textPrimary,
-                  side: BorderSide.none,
-                  shape: const StadiumBorder(),
-                  minimumSize: const Size.fromHeight(GfControl.large),
-                ),
-                icon: _passkeyBusy
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: GfProgressIndicator(strokeWidth: 2),
-                      )
-                    : const GfSymbol('key-round', size: 20),
-                label: GfText(l10n.authPasskey),
-                onPressed:
-                    _passkeyBusy ||
-                        _authController.busy ||
-                        _finishingAuthentication
-                    ? null
-                    : _loginWithPasskey,
+            if (!submitBesideCaptcha) ...[SizedBox(height: fieldGap), submit],
+            if (!methodsBelow)
+              ..._alternativeActions(
+                l10n,
+                colors,
+                gap: compactLogin ? GfSpace.md : fieldGap,
+                inline: compactLogin,
               ),
-            ],
-            if (_mode == _AuthMode.login && _passkeyStatusFailed) ...<Widget>[
-              const SizedBox(height: 10),
-              GfStatusMessage(message: l10n.authPasskeyAvailabilityFailed),
-              TextButton(
-                key: const Key('login-passkey-status-retry'),
-                onPressed:
-                    _passkeyStatusLoading ||
-                        _authController.busy ||
-                        _oidcBusy ||
-                        _finishingAuthentication
-                    ? null
-                    : _loadPasskeyStatus,
-                child: _passkeyStatusLoading
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: GfProgressIndicator(strokeWidth: 2),
-                      )
-                    : GfText(l10n.commonRetry),
-              ),
-            ],
-            if (_mode != _AuthMode.forgotPassword) _buildSignInMethods(l10n),
             if (_mode == _AuthMode.login && _registrationError != null)
               TextButton(
                 onPressed: _loadRegistration,
@@ -1840,45 +2277,6 @@ class _LoginPageState extends ConsumerState<LoginPage>
           ],
         ],
       ),
-    );
-  }
-
-  /// The secondary providers stay folded so the common phone viewport shows
-  /// the whole form without scrolling (issue #888).
-  Widget _buildSignInMethods(AppLocalizations l10n) {
-    final LoginPageProps? options = _registration;
-    if (options == null) return const SizedBox.shrink();
-    final List<SignInMethod> methods = availableSignInMethods(
-      options,
-      loginMode: _mode == _AuthMode.login,
-    );
-    if (methods.isEmpty) return const SizedBox.shrink();
-    final GfColors colors = GfTheme.colorsOf(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-          key: const Key('login-more-methods'),
-          focusNode: _moreMethodsFocusNode,
-          style: OutlinedButton.styleFrom(
-            backgroundColor: colors.surfaceTonal,
-            foregroundColor: colors.textPrimary,
-            side: BorderSide.none,
-            shape: const StadiumBorder(),
-            minimumSize: const Size.fromHeight(GfControl.large),
-          ),
-          icon: const GfSymbol('chevron-down', size: 20),
-          label: GfText(
-            l10n.authMoreSignInMethods,
-            textAlign: TextAlign.center,
-          ),
-          onPressed:
-              _authController.busy || _oidcBusy || _finishingAuthentication
-              ? null
-              : () => _showSignInMethods(methods, options),
-        ),
-      ],
     );
   }
 
