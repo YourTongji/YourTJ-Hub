@@ -946,7 +946,9 @@ the same semantic palette without third-party default skins.
 Glass overlay system with `GfOverlayAnchorGeometry` 4-quadrant and hinge-safe positioning, isolated
 `GfGlassGroup(isolated: true)` backdrops, lightweight non-blurring barrier scrims (`12%` light /
 `38%` dark) and automatic 4-mode `Glass Clarity` + accessibility fallback; Material form primitives
-(dropdown fields, radio rows, switches and sliders) remain unchanged. See
+(dropdown fields, radio rows, switches and sliders) remain unchanged. At a screen boundary,
+`GfGlassSurface` mirrors backdrop samples so underlying text stays blurred up to the edge
+of a sheet or floating control. Opaque accessibility surfaces skip the filter. See
 [0136](../decisions/0136-unified-liquid-glass-overlay-surfaces.md).
 
 ## Publishing
