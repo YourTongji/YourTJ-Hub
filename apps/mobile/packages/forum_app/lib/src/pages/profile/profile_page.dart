@@ -1920,6 +1920,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     ).caption.copyWith(color: colors.textSecondary);
     return GfUserCard(
       showHeader: false,
+      detailsLabel: l10n.profileEditBasics,
       coverUrl: resolveApiAssetUrl(user.profileCoverUrl),
       avatarUrl: resolveApiAssetUrl(user.avatarUrl),
       avatarFrameColors: decorationColors(

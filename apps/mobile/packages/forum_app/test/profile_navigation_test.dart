@@ -857,6 +857,172 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('short profile keeps tabs above gestures with bio and badges', (
+    tester,
+  ) async {
+    const size = Size(750, 358);
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = size;
+    addTearDown(tester.view.reset);
+    final repo = _Profiles()
+      ..configure = (_, props) {
+        final user = props['user'] as Map<String, dynamic>;
+        user['bio'] = '同济学生，喜欢摄影和音乐。' * 18;
+        user['signature'] = '今天也要加油';
+        user['displayBadges'] = [
+          {
+            'code': 'starter',
+            'type': 'achievement',
+            'grantMode': 'auto',
+            'name': '初来乍到',
+            'description': '首帖',
+            'iconType': 'asset',
+            'iconKey': '',
+            'iconUrl': '',
+            'color': 'blue',
+            'level': 'bronze',
+            'isEnabled': true,
+            'isWearable': true,
+            'sortOrder': 0,
+            'source': 'auto',
+            'reason': '新成员',
+            'grantedAt': '2026-09-20T08:00:00Z',
+          },
+        ];
+      };
+    await _pump(
+      tester,
+      repo,
+      home: const MediaQuery(
+        data: MediaQueryData(size: size, padding: EdgeInsets.only(bottom: 20)),
+        child: ProfilePage(userId: 1, initialStream: 'bookmarks'),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    final tabs = find.byType(ProfileTabs, skipOffstage: false);
+    expect(find.text('Alice'), findsWidgets);
+    expect(tester.getBottomRight(tabs).dy, lessThanOrEqualTo(338));
+    expect(_tab('收藏').hitTestable(), findsOneWidget);
+    final toggle = find.byKey(const Key('profile-detail-toggle'));
+    expect(tester.getSize(toggle).height, greaterThanOrEqualTo(44));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.text('今天也要加油'), findsOneWidget);
+    expect(find.byKey(const Key('profile-badges-row')), findsOneWidget);
+    final bio = find.text('同济学生，喜欢摄影和音乐。' * 18);
+    expect(tester.getSize(bio).height, greaterThan(44));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(_tab('收藏').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('short split identity keeps the full profile layout', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(1280, 480);
+    addTearDown(tester.view.reset);
+    await _pump(
+      tester,
+      _Profiles(),
+      home: const MediaQuery(
+        data: MediaQueryData(size: Size(1280, 480)),
+        child: ProfilePage(userId: 1),
+      ),
+    );
+    final pane = find.byKey(const Key('profile-identity-pane'));
+    expect(pane, findsOneWidget);
+    final stats = find.byKey(const Key('profile-stats-row'));
+    expect(
+      tester.getTopLeft(stats).dy,
+      greaterThan(tester.getBottomLeft(find.text('同济学生')).dy),
+    );
+    expect(find.byKey(const Key('profile-detail-toggle')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  // Widths exclude side insets. The DEV notice sits above these windows.
+  for (final (size, bottom) in const [
+    (Size(594, 422), 34.0),
+    (Size(750, 358), 20.0),
+  ]) {
+    testWidgets(
+      'landscape profile shows the selected tab above $bottom at $size',
+      (tester) async {
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = size;
+        addTearDown(tester.view.reset);
+        final repo = _Profiles();
+        final pending = Completer<PagePayload>();
+        repo.pending['/u/1/bookmarks'] = pending;
+        await _pump(
+          tester,
+          repo,
+          settle: false,
+          home: MediaQuery(
+            data: MediaQueryData(
+              size: size,
+              padding: EdgeInsets.only(bottom: bottom),
+            ),
+            child: Theme(
+              data: gfThemeData(Brightness.light),
+              child: const ProfilePage(userId: 1, initialStream: 'bookmarks'),
+            ),
+          ),
+        );
+        final cover = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(GfProfileSkeleton),
+                matching: find.byType(GfSkeleton),
+              )
+              .first,
+        );
+        pending.complete(repo.response('/u/1/bookmarks'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester.getRect(find.byKey(const Key('profile-cover-image'))),
+          cover,
+        );
+        final tabs = find.byType(ProfileTabs);
+        expect(
+          tester.getBottomRight(tabs).dy,
+          lessThanOrEqualTo(size.height - bottom),
+        );
+        expect(_tab('收藏').hitTestable(), findsOneWidget);
+        expect(tester.getSize(_tab('收藏')).height, greaterThanOrEqualTo(44));
+        for (final label in ['10', '20']) {
+          expect(find.text(label).first.hitTestable(), findsOneWidget);
+        }
+        final avatar = tester.getRect(
+          find.byWidgetPredicate(
+            (w) => w is GfAvatar && w.size == GfUserCardHeader.avatarSize,
+          ),
+        );
+        expect(avatar.top, greaterThanOrEqualTo(56));
+        expect(avatar.size, const Size.square(76));
+        await tester.tap(_tab('内容'));
+        await tester.pumpAndSettle();
+        await tester.dragFrom(
+          Offset(168, size.height - bottom - 60),
+          const Offset(0, -420),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.getTopLeft(tabs).dy, closeTo(56, 1));
+        await tester.tap(_tab('回复'));
+        await tester.pumpAndSettle();
+        expect(tester.widget<ProfileTabs>(tabs).index, 1);
+        expect(tester.getTopLeft(tabs).dy, greaterThanOrEqualTo(56));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('collapsed profile reveals title with tabs below the toolbar', (
     tester,
   ) async {

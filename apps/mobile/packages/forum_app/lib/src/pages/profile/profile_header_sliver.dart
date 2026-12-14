@@ -37,7 +37,11 @@ class ProfileHeaderSliver extends StatelessWidget {
       final l10n = AppLocalizations.of(context);
       final topInset = MediaQuery.paddingOf(context).top;
       final width = constraints.crossAxisExtent;
-      final coverHeight = GfUserCard.coverHeightFor(width, topInset: topInset);
+      final coverHeight = GfUserCard.coverHeightFor(
+        width,
+        topInset: topInset,
+        viewportHeight: MediaQuery.sizeOf(context).height,
+      );
       bool expanded(BuildContext context) {
         final settings = context
             .dependOnInheritedWidgetOfExactType<FlexibleSpaceBarSettings>();
@@ -54,7 +58,7 @@ class ProfileHeaderSliver extends StatelessWidget {
         key: const Key('profile-cover-navigation'),
         pinned: true,
         expandedHeight: coverHeight + actionHeight - topInset,
-        toolbarHeight: 56,
+        toolbarHeight: kToolbarHeight,
         elevation: 0,
         scrolledUnderElevation: 0,
         backgroundColor: colors.canvas,
