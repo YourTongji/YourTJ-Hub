@@ -221,6 +221,39 @@ void main() {
     await tester.pump();
   }
 
+  testWidgets('sticker search keeps failed article uploads within reach', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpPage(tester, type: 3);
+    await tester.tap(find.byTooltip('表情库'));
+    await tester.pumpAndSettle();
+    await selectImages(tester);
+    files.results.first.completeError(
+      const NetworkException(fallbackMessage: 'offline'),
+    );
+    await tester.pumpAndSettle();
+    tester.view
+      ..physicalSize = const Size(678, 422)
+      ..padding = const FakeViewPadding(right: 84)
+      ..viewPadding = const FakeViewPadding(right: 84)
+      ..viewInsets = const FakeViewPadding(bottom: 230);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const Key('publish-sticker-panel')), findsOneWidget);
+    final queue = find.byKey(const Key('publish-upload-queue'));
+    expect(queue, findsOneWidget);
+    final retry = find.descendant(of: queue, matching: find.byTooltip('重试'));
+    expect(retry.hitTestable(), findsOneWidget);
+    await tester.tap(retry);
+    await tester.pump();
+    expect(files.names, ['first.jpg', 'first.jpg']);
+    expect(picker.multiCalls, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 600));
+  });
+
   testWidgets(
     'sticker caret follows an image upload while the picker stays open',
     (tester) async {

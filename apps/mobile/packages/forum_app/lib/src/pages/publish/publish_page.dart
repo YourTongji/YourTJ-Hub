@@ -1022,6 +1022,34 @@ class _PublishPageState extends ConsumerState<PublishPage>
     }
   }
 
+  // The IME, draft status and animated counter can resize the form after
+  // Flutter has revealed the caret. Keep the header intact or scroll past it.
+  void _alignWritingStart() {
+    if (!mounted || _lastSplitWorkspace || !_pageScrollController.hasClients) {
+      return;
+    }
+    final scroll = _pageScrollController.position;
+    if (scroll.isScrollingNotifier.value || scroll.outOfRange) return;
+    final viewport = _pageScrollViewKey.currentContext?.findRenderObject();
+    final title = _titleFieldsKey.currentContext?.findRenderObject();
+    if (viewport is! RenderBox || title is! RenderBox || !title.hasSize) return;
+    final top = title.localToGlobal(Offset.zero, ancestor: viewport).dy;
+    final bottom = top + title.size.height;
+    final editingTitle = _titleFocusNode.hasFocus;
+    if (editingTitle) {
+      // Multi-line titles taller than the viewport follow the system caret.
+      if (title.size.height > scroll.viewportDimension ||
+          (top >= 0 && bottom <= scroll.viewportDimension)) {
+        return;
+      }
+    } else if (!_simpleFocusNode.hasFocus || top >= 0 || bottom <= 0) {
+      return;
+    }
+    final target = scroll.pixels + (editingTitle ? top : bottom);
+    final offset = target.clamp(scroll.minScrollExtent, scroll.maxScrollExtent);
+    if ((scroll.pixels - offset).abs() >= 0.5) scroll.jumpTo(offset);
+  }
+
   void _keepEditorVisible() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final editorContext = _bodyEditorContainerKey.currentContext;
@@ -1488,7 +1516,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
                                         MediaQuery.viewInsetsOf(
                                           context,
                                         ).bottom -
-                                        MediaQuery.viewPaddingOf(
+                                        MediaQuery.paddingOf(
                                           context,
                                         ).vertical -
                                         kToolbarHeight -
@@ -1825,12 +1853,22 @@ class _PublishPageState extends ConsumerState<PublishPage>
             master: editorPane,
             detail: previewPane,
             railSlot: workspaceMetrics.usesSideThumbRail
-                ? _buildDuoPublishRail(context, workspaceMetrics, l10n)
+                ? _buildDuoPublishRail(l10n)
                 : null,
           );
         }
 
-        return SingleChildScrollView(
+        void revealWritingStart() {
+          if (keyboardOpen &&
+              (_simpleFocusNode.hasFocus || _titleFocusNode.hasFocus)) {
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => _alignWritingStart(),
+            );
+          }
+        }
+
+        revealWritingStart();
+        final page = SingleChildScrollView(
           key: _pageScrollViewKey,
           controller: _pageScrollController,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -1888,6 +1926,15 @@ class _PublishPageState extends ConsumerState<PublishPage>
             ),
           ),
         );
+        return NotificationListener<ScrollEndNotification>(
+          onNotification: (event) {
+            if (event.depth == 0 && event.dragDetails == null) {
+              revealWritingStart();
+            }
+            return false;
+          },
+          child: page,
+        );
       },
     );
   }
@@ -1930,30 +1977,31 @@ class _PublishPageState extends ConsumerState<PublishPage>
     );
   }
 
-  Widget _buildDuoPublishRail(
-    BuildContext context,
-    FoldableLayoutMetrics metrics,
-    AppLocalizations l10n,
-  ) {
-    final double topClearance =
-        math.max(MediaQuery.paddingOf(context).top, 12.0) + 72.0;
-    final double bottomClearance =
-        math.max(MediaQuery.paddingOf(context).bottom, 12.0) + 12.0;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(12, topClearance, 12, bottomClearance),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          GfGlassIconButton.regular(
-            key: const Key('publish-toggle-focus-mode'),
-            symbol: _focusSingleColumn ? 'layout-grid' : 'maximize',
-            tooltip: l10n.composePreview,
-            size: 48,
-            onPressed: () =>
-                setState(() => _focusSingleColumn = !_focusSingleColumn),
+  Widget _buildDuoPublishRail(AppLocalizations l10n) {
+    // The split view already starts below the app bar. While the keyboard
+    // and the picker overlap, shrink only the space below the focus button.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const size = GfControl.large;
+        final room = math.max(0.0, constraints.maxHeight - size);
+        final bottom =
+            math.max(MediaQuery.paddingOf(context).bottom, GfSpace.md) +
+            GfSpace.md;
+        return Padding(
+          padding: EdgeInsets.only(bottom: math.min(room, bottom)),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: GfGlassIconButton.regular(
+              key: const Key('publish-toggle-focus-mode'),
+              symbol: _focusSingleColumn ? 'layout-grid' : 'maximize',
+              tooltip: l10n.composePreview,
+              size: size,
+              onPressed: () =>
+                  setState(() => _focusSingleColumn = !_focusSingleColumn),
+            ),
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -1969,6 +2017,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
             key: const Key('publish-title'),
             controller: _title,
             focusNode: _titleFocusNode,
+            scrollPadding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
             maxLength: _titleMaxLength,
             minLines: 1,
             maxLines: 3,
@@ -2541,6 +2590,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
         key: const Key('publish-editor'),
         controller: _simple,
         focusNode: _simpleFocusNode,
+        scrollPadding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
         keyboardType: TextInputType.multiline,
         textInputAction: TextInputAction.newline,
         strutStyle: GfInlineContentController.strut,
@@ -2653,104 +2703,134 @@ class _PublishPageState extends ConsumerState<PublishPage>
   Widget _buildWritingToolbar(AppLocalizations l10n) {
     final colors = GfTheme.colorsOf(context);
     return LayoutBuilder(
-      builder: (context, constraints) => GfGlassSurface.regular(
-        key: const Key('publish-writing-tools'),
-        shape: GfGlassShape.superellipse,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        elevation: true,
-        padding: EdgeInsets.zero,
-        child: Material(
-          type: MaterialType.transparency,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-            // Stickers already show inline in both editors; a typed
-            // `[:sticker:` fragment offers candidates here, above the tools.
-            if (_contentType == 3)
-              StickerSuggestionBar.quill(
-                controller: _quill,
-                margin: const EdgeInsets.fromLTRB(8, 6, 8, 0),
-              )
-            else
-              StickerSuggestionBar.text(
-                controller: _simple,
-                margin: const EdgeInsets.fromLTRB(8, 6, 8, 0),
-              ),
-            if (_contentType == 3 && _uploads.hasPending)
-              _buildUploadTray(l10n),
-            // One row above the keyboard: media and stickers stay pinned at
-            // the start, article formatting scrolls after them.
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Row(
-                children: [
-                  // Publish owns media insertion; the shared toolbar handles
-                  // Markdown formatting only.
-                  if (_contentType == 3 ||
-                      MediaQuery.viewInsetsOf(context).bottom > 0)
-                    _toolButton(
-                      symbol: _activelyUploading ? 'clock' : 'gallery',
-                      tooltip: l10n.publishToolImage,
-                      onPressed: _pickingImage ? null : _pickAndInsertImage,
+      builder: (context, constraints) {
+        // The keyboard can still be visible while the sticker picker opens
+        // or searches. Keep its return action beside the picker in short
+        // windows so the input above both remains visible.
+        final sideAction =
+            _stickerOpen &&
+            constraints.maxHeight <
+                StickerPicker.oneRowHeight + GfControl.large &&
+            constraints.maxWidth >= 400;
+        return GfGlassSurface.regular(
+          key: const Key('publish-writing-tools'),
+          shape: GfGlassShape.superellipse,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          elevation: true,
+          padding: EdgeInsets.zero,
+          child: Material(
+            type: MaterialType.transparency,
+            child: Flex(
+              direction: sideAction ? Axis.horizontal : Axis.vertical,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Stickers already show inline in both editors; a typed
+                // `[:sticker:` fragment offers candidates here, above the tools.
+                if (!sideAction) ...[
+                  if (_contentType == 3)
+                    StickerSuggestionBar.quill(
+                      controller: _quill,
+                      margin: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+                    )
+                  else
+                    StickerSuggestionBar.text(
+                      controller: _simple,
+                      margin: const EdgeInsets.fromLTRB(8, 6, 8, 0),
                     ),
-                  _toolButton(
-                    symbol: _stickerOpen ? 'keyboard' : 'emoji-circle',
-                    tooltip: _stickerOpen
-                        ? StickerStrings(context).keyboard
-                        : StickerStrings(context).title,
-                    selected: _stickerOpen,
-                    onPressed: _pickingImage ? null : _pickSticker,
-                  ),
-                  if (_contentType == 3) ...[
-                    Container(
-                      width: gfHairline(context),
-                      height: 24,
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      color: colors.separator,
-                    ),
-                    Expanded(child: _buildToolbar(l10n)),
-                  ],
                 ],
-              ),
-            ),
-            if (_stickerOpen)
-              Flexible(
-                flex: 3,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: constraints.maxHeight * .6,
+                if (_contentType == 3 && _uploads.hasPending)
+                  if (sideAction)
+                    SizedBox(
+                      width: 64,
+                      child: _buildUploadTray(l10n, compact: true),
+                    )
+                  else
+                    _buildUploadTray(l10n),
+                // One row above the keyboard: media and stickers stay pinned at
+                // the start, article formatting scrolls after them.
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
                   ),
-                  child: GfComposerPanel(
-                    minHeight: StickerPicker.comfortableHeight,
-                    child: StickerPicker(onInsert: _insertSticker),
+                  child: Row(
+                    mainAxisSize: sideAction
+                        ? MainAxisSize.min
+                        : MainAxisSize.max,
+                    children: [
+                      // Publish owns media insertion; the shared toolbar handles
+                      // Markdown formatting only.
+                      if (!sideAction &&
+                          (_contentType == 3 ||
+                              MediaQuery.viewInsetsOf(context).bottom > 0))
+                        _toolButton(
+                          symbol: _activelyUploading ? 'clock' : 'gallery',
+                          tooltip: l10n.publishToolImage,
+                          onPressed: _pickingImage ? null : _pickAndInsertImage,
+                        ),
+                      _toolButton(
+                        symbol: _stickerOpen ? 'keyboard' : 'emoji-circle',
+                        tooltip: _stickerOpen
+                            ? StickerStrings(context).keyboard
+                            : StickerStrings(context).title,
+                        selected: _stickerOpen,
+                        onPressed: _pickingImage ? null : _pickSticker,
+                      ),
+                      if (!sideAction && _contentType == 3) ...[
+                        Container(
+                          width: gfHairline(context),
+                          height: 24,
+                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                          color: colors.separator,
+                        ),
+                        Expanded(child: _buildToolbar(l10n)),
+                      ],
+                    ],
                   ),
                 ),
-              ),
-            // The move hint only matters once the body holds an image.
-            if (!_stickerOpen &&
-                _contentType == 3 &&
-                MediaQuery.viewInsetsOf(context).bottom == 0)
-              ListenableBuilder(
-                listenable: _quill,
-                builder: (context, _) =>
-                    _quill.document.toDelta().toList().any(
-                      (op) => op.data is Map,
-                    )
-                    ? Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                        child: GfText(
-                          l10n.publishBodyDragHint,
-                          style: GfTheme.typographyOf(context).caption.copyWith(
-                            color: GfTheme.colorsOf(context).iconMuted,
-                          ),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-            ],
+                if (_stickerOpen)
+                  Flexible(
+                    key: const ValueKey('publish-sticker-panel'),
+                    flex: 3,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: sideAction
+                            ? constraints.maxHeight
+                            : constraints.maxHeight * .6,
+                      ),
+                      child: GfComposerPanel(
+                        minHeight: StickerPicker.comfortableHeight,
+                        child: StickerPicker(onInsert: _insertSticker),
+                      ),
+                    ),
+                  ),
+                // The move hint only matters once the body holds an image.
+                if (!_stickerOpen &&
+                    _contentType == 3 &&
+                    MediaQuery.viewInsetsOf(context).bottom == 0)
+                  ListenableBuilder(
+                    listenable: _quill,
+                    builder: (context, _) =>
+                        _quill.document.toDelta().toList().any(
+                          (op) => op.data is Map,
+                        )
+                        ? Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                            child: GfText(
+                              l10n.publishBodyDragHint,
+                              style: GfTheme.typographyOf(context).caption
+                                  .copyWith(
+                                    color: GfTheme.colorsOf(context).iconMuted,
+                                  ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -3157,7 +3237,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
 
   /// Article uploads ride just above the writing row so progress stays in
   /// sight while typing; each photo lands where the caret was when picked.
-  Widget _buildUploadTray(AppLocalizations l10n) {
+  Widget _buildUploadTray(AppLocalizations l10n, {bool compact = false}) {
     final colors = GfTheme.colorsOf(context);
     final type = GfTheme.typographyOf(context);
     final failed = _uploads.items
@@ -3165,124 +3245,127 @@ class _PublishPageState extends ConsumerState<PublishPage>
         .firstOrNull;
     return Padding(
       key: const Key('publish-upload-queue'),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+      padding: compact
+          ? const EdgeInsets.symmetric(horizontal: 4)
+          : const EdgeInsets.fromLTRB(12, 10, 12, 4),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GfText(
-            failed == null
-                ? l10n.publishMediaPendingWarning
-                : _uploadStatus(l10n, failed),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: type.caption.copyWith(
-              color: failed == null ? colors.iconMuted : colors.error,
+          if (!compact) ...[
+            GfText(
+              failed == null
+                  ? l10n.publishMediaPendingWarning
+                  : _uploadStatus(l10n, failed),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: type.caption.copyWith(
+                color: failed == null ? colors.iconMuted : colors.error,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 56,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _uploads.items.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final item = _uploads.items[index];
-                final bool isFailed =
-                    item.status == ComposerUploadStatus.failed;
-                return Semantics(
-                  key: ValueKey('upload-${item.id}'),
-                  container: true,
-                  label: '${item.file.name}, ${_uploadStatus(l10n, item)}',
-                  child: SizedBox.square(
-                    dimension: 56,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(GfRadius.sm),
-                          child: Image.file(
-                            File(item.file.path),
-                            fit: BoxFit.cover,
-                            cacheWidth: 112,
-                            excludeFromSemantics: true,
-                            color: item.status == ComposerUploadStatus.queued
-                                ? colors.base100.withValues(alpha: .5)
-                                : isFailed
-                                ? Colors.black.withValues(alpha: .45)
-                                : null,
-                            colorBlendMode: BlendMode.srcATop,
-                            errorBuilder: (_, _, _) => ColoredBox(
-                              color: colors.base200,
-                              child: const GfSymbol('image', size: 20),
-                            ),
-                          ),
-                        ),
-                        if (item.status == ComposerUploadStatus.uploading)
-                          const Center(
-                            child: SizedBox.square(
-                              dimension: 18,
-                              child: GfProgressIndicator(strokeWidth: 2),
-                            ),
-                          ),
-                        if (isFailed)
-                          Center(
-                            child: IconButton(
-                              tooltip: l10n.commonRetry,
-                              onPressed: () => _uploads.retry(item.id),
-                              color: Colors.white,
-                              icon: const GfSymbol(
-                                'refresh-cw',
-                                size: 20,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        PositionedDirectional(
-                          top: -10,
-                          end: -10,
-                          child: Tooltip(
-                            message: l10n.publishRemoveImage,
-                            excludeFromSemantics: true,
-                            child: Semantics(
-                              button: true,
-                              label: l10n.publishRemoveImage,
-                              child: InkResponse(
-                                onTap: () => _uploads.remove(item.id),
-                                radius: 20,
-                                child: SizedBox.square(
-                                  dimension: 36,
-                                  child: Center(
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withValues(
-                                          alpha: .55,
-                                        ),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Padding(
-                                        padding: EdgeInsets.all(3),
-                                        child: GfSymbol(
-                                          'x',
-                                          size: 12,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+            const SizedBox(height: 8),
+          ],
+          Flexible(
+            child: SizedBox(
+              height: 56,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _uploads.items.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) =>
+                    _uploadThumbnail(l10n, _uploads.items[index]),
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _uploadThumbnail(AppLocalizations l10n, ComposerUpload item) {
+    final colors = GfTheme.colorsOf(context);
+    final bool isFailed = item.status == ComposerUploadStatus.failed;
+    return Semantics(
+      key: ValueKey('upload-${item.id}'),
+      container: true,
+      label: '${item.file.name}, ${_uploadStatus(l10n, item)}',
+      child: SizedBox.square(
+        dimension: 56,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(GfRadius.sm),
+              child: Image.file(
+                File(item.file.path),
+                fit: BoxFit.cover,
+                cacheWidth: 112,
+                excludeFromSemantics: true,
+                color: item.status == ComposerUploadStatus.queued
+                    ? colors.base100.withValues(alpha: .5)
+                    : isFailed
+                    ? Colors.black.withValues(alpha: .45)
+                    : null,
+                colorBlendMode: BlendMode.srcATop,
+                errorBuilder: (_, _, _) => ColoredBox(
+                  color: colors.base200,
+                  child: const GfSymbol('image', size: 20),
+                ),
+              ),
+            ),
+            if (item.status == ComposerUploadStatus.uploading)
+              const Center(
+                child: SizedBox.square(
+                  dimension: 18,
+                  child: GfProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            if (isFailed)
+              Center(
+                child: IconButton(
+                  tooltip: l10n.commonRetry,
+                  onPressed: () => _uploads.retry(item.id),
+                  color: Colors.white,
+                  icon: const GfSymbol(
+                    'refresh-cw',
+                    size: 20,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            PositionedDirectional(
+              top: -10,
+              end: -10,
+              child: Tooltip(
+                message: l10n.publishRemoveImage,
+                excludeFromSemantics: true,
+                child: Semantics(
+                  button: true,
+                  label: l10n.publishRemoveImage,
+                  child: InkResponse(
+                    onTap: () => _uploads.remove(item.id),
+                    radius: 20,
+                    child: SizedBox.square(
+                      dimension: 36,
+                      child: Center(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: .55),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Padding(
+                            padding: EdgeInsets.all(3),
+                            child: GfSymbol('x', size: 12, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

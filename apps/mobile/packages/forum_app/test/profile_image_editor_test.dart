@@ -88,6 +88,204 @@ void main() {
     );
   });
 
+  for (final cover in [false, true]) {
+    testWidgets('tabletop separates the crop and tools (cover=$cover)', (
+      tester,
+    ) async {
+      const size = Size(669, 951);
+      const fold = Rect.fromLTRB(0, 455.5, 669, 495.5);
+      const safe = EdgeInsets.only(top: 82, bottom: 34);
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = size
+        ..viewPadding = const FakeViewPadding(top: 82, bottom: 34)
+        ..padding = const FakeViewPadding(top: 82, bottom: 34);
+      addTearDown(tester.view.reset);
+      final folded = ValueNotifier<bool>(true);
+      addTearDown(folded.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => ValueListenableBuilder<bool>(
+            valueListenable: folded,
+            builder: (context, active, _) => FoldableLayoutScope(
+              metrics: FoldableLayoutMetrics.fromContext(
+                context,
+                nativeWindow: GfNativeWindowSnapshot(
+                  size: size,
+                  safeArea: safe,
+                  divisionRects: [if (active) fold],
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 44),
+                child: child,
+              ),
+            ),
+          ),
+          home: ProfileImageEditor(
+            source: stripes(),
+            cover: cover,
+            onSave: (_) async {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final preview = find.byKey(const Key('profile-image-crop'));
+      final slider = find.byType(Slider);
+      final reset = find.text('Reset position');
+      final crop = tester.getRect(preview);
+      expect(crop.width / crop.height, closeTo(cover ? 5 : 1, .01));
+      expect(crop.width, greaterThan(cover ? 400 : 150));
+      expect(crop.bottom, lessThanOrEqualTo(fold.top));
+      expect(tester.getRect(slider).top, greaterThanOrEqualTo(fold.bottom));
+      expect(
+        tester.getRect(reset).bottom,
+        lessThanOrEqualTo(size.height - safe.bottom),
+      );
+      await tester.tap(slider);
+      await tester.pumpAndSettle();
+      final value = tester.widget<Slider>(slider).value;
+      expect(value, greaterThan(1));
+      for (final active in [false, true]) {
+        folded.value = active;
+        await tester.pumpAndSettle();
+        expect(tester.widget<Slider>(slider).value, value);
+        expect(tester.takeException(), isNull);
+      }
+      await tester.tap(reset);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(slider).value, 1);
+    });
+
+    testWidgets(
+      'short landscape shows the whole crop and controls cover=$cover',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(678, 422);
+        tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
+        tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: gfThemeData(Brightness.light),
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: ProfileImageEditor(
+              source: stripes(),
+              cover: cover,
+              onSave: (_) async {},
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final frame = find.byKey(const Key('profile-image-crop'));
+        final crop = tester.getRect(frame);
+        expect(crop.width / crop.height, closeTo(cover ? 5 : 1, .01));
+        expect(crop.width, greaterThan(cover ? 400 : 150));
+        expect(crop.bottom, lessThanOrEqualTo(388));
+        expect(crop.right, lessThanOrEqualTo(594));
+        expect(find.byType(Slider).hitTestable(), findsOneWidget);
+        expect(find.text('Reset position').hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('an empty crop pane does not mutate the zoom selection', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(382, 634);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gfThemeData(Brightness.light),
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ProfileImageEditor(
+          source: stripes(),
+          cover: false,
+          onSave: (_) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final zoom = tester.widget<Slider>(find.byType(Slider)).onChanged!;
+    zoom(2);
+    await tester.pumpAndSettle();
+    tester.view.padding = const FakeViewPadding(left: 180, right: 180);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('profile-image-crop')), findsNothing);
+    expect(find.byType(Slider), findsNothing);
+    expect(tester.takeException(), isNull);
+    tester.view.padding = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 2);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('folding keeps the same source region after a pan', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(382, 634);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gfThemeData(Brightness.light),
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ProfileImageEditor(
+          source: stripes(),
+          cover: false,
+          onSave: (_) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final frame = find.byKey(const Key('profile-image-crop'));
+    final image = find.descendant(of: frame, matching: find.byType(Image));
+    double selectedCenter() {
+      final source = tester.getRect(image);
+      return (tester.getCenter(frame).dx - source.left) / source.width;
+    }
+
+    await tester.tap(find.byType(Slider));
+    await tester.pumpAndSettle();
+    final scale = tester.getSize(frame).width / tester.getSize(image).width;
+    expect(scale, lessThan(.25));
+    await tester.timedDrag(
+      frame,
+      const Offset(-90, 0),
+      const Duration(milliseconds: 400),
+    );
+    await tester.pumpAndSettle();
+    final initial = selectedCenter();
+    expect(initial, greaterThan(.51));
+    for (final size in [
+      const Size(867, 625),
+      const Size(594, 422),
+      const Size(382, 634),
+    ]) {
+      tester.view.physicalSize = size;
+      await tester.pumpAndSettle();
+      expect(selectedCenter(), closeTo(initial, .001));
+      expect(
+        tester.getSize(frame).width / tester.getSize(image).width,
+        closeTo(scale, .001),
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   for (final ratio in [2.25, 3.0, 3.8]) {
     testWidgets(
       'cover safe area matches profile ratio $ratio on a narrow phone',
