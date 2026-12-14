@@ -155,7 +155,7 @@ export interface paths {
         put?: never;
         /**
          * Resume an inbox campaign
-         * @description Requires SiteManager or Admin. Rewards and private rules require Admin. Cookie sessions require CSRF protection. Maximum 4 KiB. Obtain a fresh, action-specific confirmation token via prepare. A stale review returns 409. Continue the same run from its last committed cursor and preserve future scheduling.
+         * @description Requires SiteManager or Admin. Rewards and private rules require Admin. Cookie sessions require CSRF protection. Maximum 4 KiB. Obtain a fresh, action-specific confirmation token via prepare. A stale review returns 409. Resume a paused campaign or an exhausted one-time batch within 30 days, before the delivery window closes. Continue the same run from its last committed cursor and preserve future scheduling. Missing checkpoints, expired tasks and invalid configurations return 409.
          */
         post: operations["resumeInboxCampaign"];
         delete?: never;
@@ -20057,6 +20057,15 @@ export interface operations {
             };
             /** @description The state or revision has changed. Refresh before retrying. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Interaction rate limit reached. Honor Retry-After. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

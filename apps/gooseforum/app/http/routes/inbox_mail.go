@@ -16,7 +16,7 @@ func registerInboxMailAdminRoutes(admin *gin.RouterGroup) {
 	edit := api.RequireInboxAccess(inboxmailservice.InboxMailEditor)
 	publish := api.RequireInboxAccess(inboxmailservice.InboxMailPublisher)
 	adminOnly := api.RequireInboxAccess(inboxmailservice.InboxMailRewardPublisher)
-	campaigns.POST("prepare", publish, UpLimitedStrictJsonReq(4096, api.PrepareInboxCampaign))
+	campaigns.POST("prepare", publish, middleware.RateLimit(middleware.RateLimitInteract), UpLimitedStrictJsonReq(4096, api.PrepareInboxCampaign))
 	campaigns.POST("report", publish, UpLimitedStrictJsonReq(4096, api.GetInboxReport))
 	campaigns.POST("recipient", adminOnly, UpLimitedStrictJsonReq(4096, api.GetInboxRecipient))
 	campaigns.POST("list", edit, UpLimitedStrictJsonReq(4096, api.ListInboxCampaigns))

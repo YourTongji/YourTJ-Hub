@@ -249,7 +249,7 @@ export default {
     scope: "「{name}」预计匹配 {count} 人，投递上限为 {cap}，预计发放 {grants} 枚徽章。",
     help_publish: "发布后将锁定正文、受众和奖励。",
     help_pause: "暂停后可恢复，已投递的信件仍可查看。",
-    help_resume: "将按已锁定的配置继续投递。",
+    help_resume: "从上次提交的进度继续，已送达的信件不会重复投递。",
     help_cancel: "终止后不可恢复。已投递的信件仍可查看。",
     help_retract: "撤回后收件人无法再查看或领取。已领取的奖励会保留。",
     log: "{action} · 站内信 #{campaignId} · 版本 #{versionId} · 修订 {revision} · 预计 {estimatedRecipients} 人 / {estimatedGrants} 枚徽章",

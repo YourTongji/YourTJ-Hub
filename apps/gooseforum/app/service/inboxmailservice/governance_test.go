@@ -175,8 +175,11 @@ func testInboxGovernance(t *testing.T, db *gorm.DB) {
 	}
 }
 
-func TestInboxApprovalRollback(t *testing.T) {
-	db := openDB(t)
+func TestInboxApprovalRollback(t *testing.T) { testInboxApprovalRollback(t, openDB(t)) }
+func TestPostgreSQLInboxApprovalRollback(t *testing.T) {
+	testInboxApprovalRollback(t, openInboxPostgres(t))
+}
+func testInboxApprovalRollback(t *testing.T, db *gorm.DB) {
 	migrateCampaigns(t, db)
 	op := seedOperator(t, db, 8, permission.SiteManager)
 	now := time.Now().UTC()
@@ -203,7 +206,11 @@ func TestInboxApprovalRollback(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Exec("CREATE TRIGGER reject_audit BEFORE INSERT ON opt_record BEGIN SELECT RAISE(ABORT,'audit unavailable'); END").Error; err != nil {
+	reject := "CREATE TRIGGER reject_audit BEFORE INSERT ON opt_record BEGIN SELECT RAISE(ABORT,'audit unavailable'); END"
+	if db.Dialector.Name() == "postgres" {
+		reject = "ALTER TABLE opt_record ADD CONSTRAINT reject_audit CHECK (false) NOT VALID"
+	}
+	if err := db.Exec(reject).Error; err != nil {
 		t.Fatal(err)
 	}
 	if _, err := op.Act(db, ActionPublish, cmd, check.Token, now); err == nil {
@@ -233,5 +240,49 @@ func TestInboxAudienceReviewGate(t *testing.T) {
 		if _, ok := audiencePrivacy(r); ok {
 			t.Fatal("unreviewed field", r.Key)
 		}
+	}
+}
+
+func TestInboxLegacyCampaignControl(t *testing.T) { testInboxLegacyCampaignControl(t, openDB(t)) }
+func TestPostgreSQLInboxLegacyCampaignControl(t *testing.T) {
+	testInboxLegacyCampaignControl(t, openInboxPostgres(t))
+}
+
+func testInboxLegacyCampaignControl(t *testing.T, db *gorm.DB) {
+	migrateCampaigns(t, db)
+	admin := seedOperator(t, db, 8, permission.Admin)
+	now := time.Now().UTC()
+	c, err := admin.Create(db, "legacy", basicCampaign(), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&inboxmail.CampaignEntity{}).Where("id=?", c.ID).Update("config_hash", "").Error; err != nil {
+		t.Fatal(err)
+	}
+	current, err := admin.Detail(db, c.ID)
+	if err != nil || current.Receipt.ConfigHash == "" || current.Receipt != c {
+		t.Fatal("lost canonical hash", err)
+	}
+	report, err := admin.Report(db, ReportQuery{ID: c.ID}, now)
+	if err != nil || report.(Report).Receipt != c {
+		t.Fatal("report omits config", err)
+	}
+	cmd := campaignCommand(c)
+	wrong := cmd
+	wrong.ConfirmHash = ""
+	if _, err := admin.Prepare(db, ActionCancel, wrong, now); !errors.Is(err, ErrCampaignConflict) {
+		t.Fatal("unsigned legacy action", err)
+	}
+	check, err := admin.Prepare(db, ActionCancel, cmd, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := admin.Act(db, ActionCancel, cmd, check.Token, now)
+	if err != nil || out.Status != inboxmail.CampaignStatusCancelled || out.ConfigHash != c.ConfigHash {
+		t.Fatal("cannot cancel", err)
+	}
+	var row inboxmail.CampaignEntity
+	if err := db.Where("id=?", c.ID).Take(&row).Error; err != nil || row.ConfigHash != c.ConfigHash {
+		t.Fatal("stale persisted config", err)
 	}
 }

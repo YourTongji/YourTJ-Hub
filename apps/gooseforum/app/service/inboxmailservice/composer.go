@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/badgeservice"
@@ -102,11 +101,7 @@ func CampaignInfo(db *gorm.DB, id uint64) (CampaignRecord, error) {
 		return out, ErrInvalidCampaign
 	}
 	err := db.Transaction(func(tx *gorm.DB) error {
-		var c inboxmail.CampaignEntity
-		err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Where("id=? AND status<>?", id, inboxmail.CampaignStatusTest).Take(&c).Error
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return ErrCampaignNotFound
-		}
+		c, err := campaignByID(tx, id, "SHARE")
 		if err != nil {
 			return err
 		}

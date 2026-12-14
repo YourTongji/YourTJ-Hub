@@ -26,10 +26,29 @@ func receipt(c inboxmail.CampaignEntity) CampaignReceipt {
 }
 
 func lockCampaign(tx *gorm.DB, id uint64) (inboxmail.CampaignEntity, error) {
+	return campaignByID(tx, id, "UPDATE")
+}
+
+// Older campaigns predate config_hash. Derive it from the stored version
+// and attachments on read, verify it again under the write lock, and let
+// storeCampaign persist it with the next audited change. An empty client
+// digest must never authorize a legacy record.
+func campaignByID(db *gorm.DB, id uint64, lock string) (inboxmail.CampaignEntity, error) {
 	var c inboxmail.CampaignEntity
-	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND status <> ?", id, inboxmail.CampaignStatusTest).Take(&c).Error
+	q := db.Where("id = ? AND status <> ?", id, inboxmail.CampaignStatusTest)
+	if lock != "" {
+		q = q.Clauses(clause.Locking{Strength: lock})
+	}
+	err := q.Take(&c).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return c, ErrCampaignNotFound
+	}
+	if err == nil && c.ConfigHash == "" {
+		spec, e := campaignSpecTx(db, c)
+		if e != nil {
+			return c, e
+		}
+		c.ConfigHash, err = spec.hash()
 	}
 	return c, err
 }

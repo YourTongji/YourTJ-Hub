@@ -297,3 +297,21 @@ func testCampaignUpgrade(t *testing.T, db *gorm.DB) {
 		t.Fatalf("bad upgrade: %+v", row)
 	}
 }
+
+func TestCampaignStoredDraftExpiryIsConflict(t *testing.T) {
+	db := openDB(t)
+	migrateCampaigns(t, db)
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	spec := basicCampaign()
+	then := now.Add(time.Minute)
+	spec.ScheduleType = inboxmail.ScheduleTypeScheduled
+	spec.ScheduledAt = &then
+	c := createCampaign(t, db, "just-in-time", spec, now)
+	if _, err := applyCampaignTransition(db, 7, ActionPublish, campaignCommand(c), then); !errors.Is(err, ErrCampaignConflict) {
+		t.Fatal("stale stored schedule", err)
+	}
+	got, err := CampaignInfo(db, c.ID)
+	if err != nil || got.Receipt != c {
+		t.Fatal("expiry changed draft", err)
+	}
+}

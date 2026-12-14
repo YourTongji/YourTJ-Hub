@@ -249,7 +249,7 @@ export default {
     scope: "„{name}“ erreicht schätzungsweise {count} Konten. Versandgrenze {cap}, voraussichtlich {grants} Abzeichen.",
     help_publish: "Nach der Veröffentlichung sind Inhalt, Zielgruppe und Belohnungen gesperrt.",
     help_pause: "Der Versand kann später fortgesetzt werden. Zugestellte Briefe bleiben sichtbar.",
-    help_resume: "Der Versand wird mit den festgelegten Einstellungen fortgesetzt.",
+    help_resume: "Der Versand wird am letzten gespeicherten Stand fortgesetzt. Bereits zugestellte Nachrichten werden nicht erneut versendet.",
     help_cancel: "Der Versand wird endgültig beendet. Zugestellte Briefe bleiben sichtbar.",
     help_retract: "Der Brief ist danach weder sichtbar noch einlösbar. Erhaltene Belohnungen bleiben erhalten.",
     log: "{action} · Kampagne #{campaignId} · Version #{versionId} · Stand {revision} · Schätzung {estimatedRecipients} Empfänger und {estimatedGrants} Abzeichen",

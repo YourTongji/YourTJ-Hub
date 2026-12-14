@@ -21,6 +21,9 @@ const (
 	DefaultDispatchBatch = 500
 	batchesPerClaim      = 4
 	maxDispatchAttempts  = 4
+	// Persisted categories. Only an exhausted batch transaction is recoverable.
+	dispatchBatchFailure  = "inbox: batch transaction failed"
+	dispatchInvalidConfig = "inbox: invalid dispatch configuration"
 )
 
 var (
@@ -115,11 +118,16 @@ func Dispatch(ctx context.Context, db *gorm.DB, claimed *taskQueue.Entity, batch
 	return nil
 }
 
-func (w *dispatchWork) batch(tx *gorm.DB, size int, yield bool, now time.Time) (bool, int, error) {
+func (w *dispatchWork) validDispatch() bool {
 	c, r := &w.campaign, &w.run
 	var payload dispatchPayload
-	if w.task.Type != DispatchTaskType || json.Unmarshal([]byte(w.task.TaskJson), &payload) != nil || payload.CampaignID != c.Id || payload.RunID != r.Id ||
-		c.DedupePolicy != DedupeOnce || c.PublishedAt == nil || r.RunNo != 1 {
+	return w.task.Type == DispatchTaskType && json.Unmarshal([]byte(w.task.TaskJson), &payload) == nil &&
+		payload.CampaignID == c.Id && payload.RunID == r.Id && c.DedupePolicy == DedupeOnce && c.PublishedAt != nil && r.RunNo == 1
+}
+
+func (w *dispatchWork) batch(tx *gorm.DB, size int, yield bool, now time.Time) (bool, int, error) {
+	c, r := &w.campaign, &w.run
+	if !w.validDispatch() {
 		return true, 0, errDispatchInvalid
 	}
 	if c.RetractedAt != nil || c.Status == inboxmail.CampaignStatusCancelled || c.Status == inboxmail.CampaignStatusPaused || r.Status == inboxmail.RunStatusCompleted {
@@ -263,11 +271,11 @@ func failDispatch(db *gorm.DB, ref inboxmail.CampaignRunEntity, claimed *taskQue
 			return err
 		}
 		now := time.Now()
-		reason := "inbox: batch transaction failed"
+		reason := dispatchBatchFailure
 		terminal := w.task.RetryCount >= maxDispatchAttempts-1
 		if errors.Is(cause, errDispatchInvalid) {
 			terminal = true
-			reason = "inbox: invalid dispatch configuration"
+			reason = dispatchInvalidConfig
 		}
 		status := uint8(taskQueue.StatusRetrying)
 		next := now.Add(time.Duration(1<<min(w.task.RetryCount, 5)) * 5 * time.Second)

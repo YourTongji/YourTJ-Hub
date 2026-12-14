@@ -83,6 +83,7 @@ export type InboxDeliveryFact = components['schemas']['InboxDeliveryFact']
 export type InboxClaimFact = components['schemas']['InboxClaimFact']
 export type InboxMetric = components['schemas']['InboxMetric']
 
+/** Prepare is rate limited. A resume confirmation continues the original run and can still expire before execution. */
 export type InboxPrepare = components['schemas']['InboxPrepare']
 export type InboxConfirmation = components['schemas']['InboxConfirmation']
 export type InboxDecision = components['schemas']['InboxDecision']

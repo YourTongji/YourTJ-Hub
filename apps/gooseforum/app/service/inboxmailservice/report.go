@@ -1,7 +1,6 @@
 package inboxmailservice
 
 import (
-	"errors"
 	"math"
 	"time"
 
@@ -67,11 +66,7 @@ func reportScope(db *gorm.DB, id, cursor uint64) (inboxmail.CampaignEntity, erro
 	if id == 0 || id > math.MaxInt64 || cursor > math.MaxInt64 {
 		return c, ErrInvalidCampaign
 	}
-	err := db.Where("id=? AND status<>?", id, inboxmail.CampaignStatusTest).Take(&c).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return c, ErrCampaignNotFound
-	}
-	return c, err
+	return campaignByID(db, id, "")
 }
 
 // ReportView has two disjoint wire shapes. Publishers cannot query per-person
@@ -106,18 +101,14 @@ func publisherReport(db *gorm.DB, c inboxmail.CampaignEntity, now time.Time) (Pu
 	return out, err
 }
 
-func adminReport(db *gorm.DB, q ReportQuery, now time.Time) (Report, error) {
+func campaignReport(db *gorm.DB, c inboxmail.CampaignEntity, cursor uint64, now time.Time) (Report, error) {
 	out := Report{Runs: []RunProgress{}, AsOf: now.UTC()}
-	c, err := reportScope(db, q.ID, q.Cursor)
-	if err != nil {
-		return out, err
-	}
 	out.Receipt = receipt(c)
 	out.CreatedBy, out.UpdatedBy = c.CreatedBy, c.UpdatedBy
 	var runs []inboxmail.CampaignRunEntity
-	query := db.Where("campaign_id=?", q.ID)
-	if q.Cursor != 0 {
-		query = query.Where("id<?", q.Cursor)
+	query := db.Where("campaign_id=?", c.Id)
+	if cursor != 0 {
+		query = query.Where("id<?", cursor)
 	}
 	if err := query.Order("id DESC").Limit(reportPageSize + 1).Find(&runs).Error; err != nil {
 		return out, err
@@ -131,13 +122,14 @@ func adminReport(db *gorm.DB, q ReportQuery, now time.Time) (Report, error) {
 			Scanned: r.ProcessedCount, Created: r.DeliveredCount, Deduped: r.SkippedCount, Failed: r.FailedCount, Cursor: r.Cursor}
 		switch r.LastError {
 		case "":
-		case "inbox: invalid dispatch configuration":
+		case dispatchInvalidConfig:
 			p.LastError = "invalid_configuration"
 		default:
 			p.LastError = "dispatch_failed"
 		}
 		out.Runs = append(out.Runs, p)
 	}
+	var err error
 	out.Metrics, err = campaignMetrics(db, c, out.AsOf)
 	return out, err
 }

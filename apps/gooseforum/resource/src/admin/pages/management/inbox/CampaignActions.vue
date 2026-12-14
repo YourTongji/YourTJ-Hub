@@ -23,8 +23,9 @@ const available = computed<Action[]>(() => {
   if (r.status === 'draft') return ['publish']
   const choices: Action[] = []
   if (r.status === 'running' || r.status === 'scheduled') choices.push('pause')
-  if (r.status === 'paused') choices.push('resume')
-  if (choices.length || r.status === 'failed') choices.push('cancel')
+  // Prepare rechecks the run, retention window and queue before issuing a token.
+  if (r.status === 'paused' || r.status === 'failed') choices.push('resume')
+  if (choices.length) choices.push('cancel')
   if (admin) choices.push('retract')
   return choices
 })

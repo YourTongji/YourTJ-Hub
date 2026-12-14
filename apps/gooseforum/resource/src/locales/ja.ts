@@ -249,7 +249,7 @@ export default {
     scope: "「{name}」は推定 {count} 人、配信上限 {cap}、バッジ付与見込み {grants} 個です。",
     help_publish: "公開すると本文、対象者、報酬を変更できません。",
     help_pause: "後で再開できます。配信済みの手紙は引き続き表示されます。",
-    help_resume: "確定済みの設定で配信を再開します。",
+    help_resume: "最後に保存した位置から配信を再開します。配信済みの相手に同じメッセージを再送することはありません。",
     help_cancel: "停止後は再開できません。配信済みの手紙は引き続き表示されます。",
     help_retract: "取り消すと閲覧と受取ができなくなります。受取済みの報酬は保持されます。",
     log: "{action} · 配信 #{campaignId} · 版 #{versionId} · 更新 {revision} · 推定 {estimatedRecipients} 人、バッジ {estimatedGrants} 個",

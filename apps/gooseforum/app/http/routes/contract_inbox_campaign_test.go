@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/middleware"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/badges"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/badgeservice"
@@ -250,4 +251,34 @@ func TestInboxCampaignRoleBoundaries(t *testing.T) {
 	}
 	call(manager, "campaigns/prepare", cmd+`,"action":"publish"}`, 403)
 	call(manager, "campaigns/publish", cmd+`,"token":"fake"}`, 403)
+}
+
+func TestInboxPrepareRateLimit(t *testing.T) {
+	db, router := setupInboxMailContract(t)
+	if err := db.AutoMigrate(inboxmail.AllModels()...); err != nil {
+		t.Fatal(err)
+	}
+	u := createHTTPContractUser(t, db, contractTestID())
+	grantContractPermission(t, db, u.Id, permission.SiteManager)
+	token := contractSessionToken(t, u)
+	const base = "/api/admin/inbox-mail/campaigns/"
+	draft := serveJSON(router, base+"create", `{"requestId":"quota","spec":{"name":"notice","message":{"title":"Hello"},"scheduleType":"immediate","audience":{"kind":"all"}}}`, token)
+	var c inboxmailservice.CampaignReceipt
+	if err := json.Unmarshal(decodeContractEnvelope(t, draft).Result, &c); err != nil || c.ID == 0 {
+		t.Fatal("create", draft.Code, err)
+	}
+	body := fmt.Sprintf(`{"id":%d,"revision":%d,"confirmHash":%q,"action":"publish"}`, c.ID, c.Revision, c.ConfigHash)
+	restrictContractRateLimit(t, db, middleware.RateLimitInteract)
+	for range 5 {
+		if res := serveJSON(router, base+"prepare", body, token); res.Code != http.StatusOK {
+			t.Fatalf("prepare %d", res.Code)
+		}
+	}
+	res := serveJSON(router, base+"prepare", body, token)
+	if res.Code != http.StatusTooManyRequests {
+		t.Fatalf("prepare six times: got %d want 429", res.Code)
+	}
+	failure := decodeContractEnvelope(t, res)
+	assertFixtureEnvelope(t, failure, contractFixture(t, "account-close-rate-limited.json"))
+	assertRetryAfter(t, res, failure, middleware.RateLimitInteract)
 }

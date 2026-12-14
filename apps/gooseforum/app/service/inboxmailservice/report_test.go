@@ -14,12 +14,21 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 )
 
-func TestInboxadminReport(t *testing.T) { testInboxadminReport(t, openDB(t)) }
-func TestPostgreSQLInboxadminReport(t *testing.T) {
-	testInboxadminReport(t, openInboxPostgres(t))
+func adminReport(db *gorm.DB, q ReportQuery, now time.Time) (Report, error) {
+	out := Report{Runs: []RunProgress{}, AsOf: now.UTC()}
+	c, err := reportScope(db, q.ID, q.Cursor)
+	if err != nil {
+		return out, err
+	}
+	return campaignReport(db, c, q.Cursor, now)
 }
 
-func testInboxadminReport(t *testing.T, db *gorm.DB) {
+func TestInboxAdminReport(t *testing.T) { testInboxAdminReport(t, openDB(t)) }
+func TestPostgreSQLInboxAdminReport(t *testing.T) {
+	testInboxAdminReport(t, openInboxPostgres(t))
+}
+
+func testInboxAdminReport(t *testing.T, db *gorm.DB) {
 	migrateCampaigns(t, db)
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	for i := 1; i <= 7; i++ {

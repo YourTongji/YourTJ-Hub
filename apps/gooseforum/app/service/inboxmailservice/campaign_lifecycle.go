@@ -2,7 +2,9 @@ package inboxmailservice
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"gorm.io/gorm"
@@ -84,8 +86,10 @@ func publishCampaign(tx *gorm.DB, c *inboxmail.CampaignEntity, actor uint64, now
 	if err != nil {
 		return err
 	}
+	// This is the stored revision, not a new request body. A schedule or
+	// deadline that elapsed after saving needs a new draft confirmation.
 	if err = spec.validate(now); err != nil {
-		return err
+		return ErrCampaignConflict
 	}
 	hash, err := spec.hash()
 	if err != nil {
@@ -144,6 +148,88 @@ func campaignActiveStatus(due, now time.Time) string {
 	return inboxmail.CampaignStatusRunning
 }
 
+func lockCampaignRun(tx *gorm.DB, campaignID uint64) (inboxmail.CampaignRunEntity, error) {
+	var run inboxmail.CampaignRunEntity
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("campaign_id=? AND run_no=1", campaignID).Take(&run).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return run, ErrCampaignConflict
+	}
+	return run, err
+}
+
+// Both prepare and confirmation must check eligibility under the same lock
+// order as dispatch. Cleanup can remove an exhausted task or its cursor in
+// between. Never restart from zero after committing any recipients.
+func lockResumableRun(tx *gorm.DB, c inboxmail.CampaignEntity, now time.Time) (inboxmail.CampaignRunEntity, error) {
+	run, err := lockCampaignRun(tx, c.Id)
+	if err != nil {
+		return run, err
+	}
+	due := CampaignSpec{StartsAt: c.StartsAt, ScheduledAt: c.ScheduledAt}.due(now)
+	if c.PublishedAt == nil || c.RetractedAt != nil || (c.EndsAt != nil && !c.EndsAt.After(due)) || (c.ExpiresAt != nil && !c.ExpiresAt.After(due)) {
+		return run, ErrCampaignConflict
+	}
+	paused := c.Status == inboxmail.CampaignStatusPaused && run.Status == inboxmail.RunStatusPaused
+	if c.ScheduleType == inboxmail.ScheduleTypeEvent {
+		if !paused {
+			return run, ErrCampaignConflict
+		}
+		return run, nil
+	}
+	var task taskQueue.Entity
+	err = tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id=? AND type=?", run.TaskId, DispatchTaskType).Take(&task).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return run, ErrCampaignConflict
+	}
+	if err != nil {
+		return run, err
+	}
+	work := dispatchWork{campaign: c, run: run, task: task}
+	if !work.validDispatch() || !checkpointIntact(run) {
+		return run, ErrCampaignConflict
+	}
+	if paused && task.Status == taskQueue.StatusSuccess {
+		return run, nil
+	}
+	if c.Status != inboxmail.CampaignStatusFailed || run.Status != inboxmail.RunStatusFailed || task.Status != taskQueue.StatusFailed ||
+		run.LastError != dispatchBatchFailure || task.LastError != dispatchBatchFailure || task.RetryCount < maxDispatchAttempts ||
+		run.FinishedAt == nil || !now.Before(run.FinishedAt.Add(min(cursorRetention, failureRetention))) {
+		return run, ErrCampaignConflict
+	}
+	return run, nil
+}
+
+func checkpointIntact(run inboxmail.CampaignRunEntity) bool {
+	if run.ProcessedCount != run.DeliveredCount+run.SkippedCount {
+		return false
+	}
+	if run.ProcessedCount == 0 {
+		return run.Cursor == ""
+	}
+	id, err := strconv.ParseUint(run.Cursor, 10, 64)
+	return err == nil && id > 0 && run.EvaluationAt != nil && run.ProcessedCount > 0
+}
+
+func resumeCampaign(tx *gorm.DB, c *inboxmail.CampaignEntity, now time.Time) error {
+	run, err := lockResumableRun(tx, *c, now)
+	if err != nil {
+		return err
+	}
+	if c.ScheduleType == inboxmail.ScheduleTypeEvent {
+		return moveEventCampaign(tx, c, &run, ActionResume, now)
+	}
+	due := CampaignSpec{StartsAt: c.StartsAt, ScheduledAt: c.ScheduledAt}.due(now)
+	if err := taskQueue.ResetTerminalTx(tx, run.TaskId, due.Local()); err != nil {
+		return err
+	}
+	c.Status = campaignActiveStatus(due, now)
+	// FailedCount describes the last uncommitted attempt, not recipients.
+	return tx.Model(&run).Updates(map[string]any{
+		"status": inboxmail.RunStatusPending, "finished_at": nil, "failed_count": 0, "last_error": "",
+		"lease_token": "", "lease_expires_at": nil,
+	}).Error
+}
+
 func moveCampaign(tx *gorm.DB, c *inboxmail.CampaignEntity, action string, now time.Time) error {
 	if action == ActionCancel && c.Status == inboxmail.CampaignStatusDraft {
 		c.Status = inboxmail.CampaignStatusCancelled
@@ -159,9 +245,7 @@ func moveCampaign(tx *gorm.DB, c *inboxmail.CampaignEntity, action string, now t
 			return ErrCampaignConflict
 		}
 	case ActionResume:
-		if c.Status != inboxmail.CampaignStatusPaused {
-			return ErrCampaignConflict
-		}
+		return resumeCampaign(tx, c, now)
 	case ActionCancel:
 		if !active && c.Status != inboxmail.CampaignStatusPaused && c.Status != inboxmail.CampaignStatusFailed {
 			return ErrCampaignConflict
@@ -176,51 +260,29 @@ func moveCampaign(tx *gorm.DB, c *inboxmail.CampaignEntity, action string, now t
 	default:
 		return ErrInvalidCampaign
 	}
-	var run inboxmail.CampaignRunEntity
-	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("campaign_id=? AND run_no=1", c.Id).Take(&run).Error; err != nil {
+	run, err := lockCampaignRun(tx, c.Id)
+	if err != nil {
 		return err
 	}
 	if c.ScheduleType == inboxmail.ScheduleTypeEvent {
 		return moveEventCampaign(tx, c, &run, action, now)
 	}
-	if action == ActionResume {
-		due := CampaignSpec{StartsAt: c.StartsAt, ScheduledAt: c.ScheduledAt}.due(now)
-		if (c.EndsAt != nil && !c.EndsAt.After(due)) || (c.ExpiresAt != nil && !c.ExpiresAt.After(due)) {
-			return ErrCampaignConflict
-		}
-		if run.Status != inboxmail.RunStatusPaused {
-			return ErrCampaignConflict
-		}
-		var task taskQueue.Entity
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id=? AND type=?", run.TaskId, DispatchTaskType).Take(&task).Error; err != nil {
-			return err
-		}
-		if task.Status != taskQueue.StatusSuccess {
-			return ErrCampaignConflict
-		}
-		if err := taskQueue.ResetTerminalTx(tx, run.TaskId, due.Local()); err != nil {
-			return err
-		}
-		c.Status = campaignActiveStatus(due, now)
-		run.Status = inboxmail.RunStatusPending
+	if action == ActionPause {
+		c.Status = inboxmail.CampaignStatusPaused
+		run.Status = inboxmail.RunStatusPaused
 	} else {
-		if action == ActionPause {
-			c.Status = inboxmail.CampaignStatusPaused
-			run.Status = inboxmail.RunStatusPaused
-		} else {
-			c.Status = inboxmail.CampaignStatusCancelled
-			run.Status = inboxmail.RunStatusCancelled
-			run.FinishedAt = &now
-		}
-		r := tx.Model(&taskQueue.Entity{}).Where("id=? AND type=? AND status IN ?", run.TaskId, DispatchTaskType,
-			[]int{taskQueue.StatusPending, taskQueue.StatusRunning, taskQueue.StatusRetrying}).
-			Updates(map[string]any{"status": taskQueue.StatusSuccess, "lease_token": "", "next_run_at": nil, "last_error": action, "processed_at": now})
-		if r.Error != nil {
-			return r.Error
-		}
-		if action == ActionPause && r.RowsAffected != 1 {
-			return ErrCampaignConflict
-		}
+		c.Status = inboxmail.CampaignStatusCancelled
+		run.Status = inboxmail.RunStatusCancelled
+		run.FinishedAt = &now
+	}
+	r := tx.Model(&taskQueue.Entity{}).Where("id=? AND type=? AND status IN ?", run.TaskId, DispatchTaskType,
+		[]int{taskQueue.StatusPending, taskQueue.StatusRunning, taskQueue.StatusRetrying}).
+		Updates(map[string]any{"status": taskQueue.StatusSuccess, "lease_token": "", "next_run_at": nil, "last_error": action, "processed_at": now})
+	if r.Error != nil {
+		return r.Error
+	}
+	if action == ActionPause && r.RowsAffected != 1 {
+		return ErrCampaignConflict
 	}
 	return tx.Model(&run).Updates(map[string]any{"status": run.Status, "finished_at": run.FinishedAt, "lease_token": "", "lease_expires_at": nil}).Error
 }

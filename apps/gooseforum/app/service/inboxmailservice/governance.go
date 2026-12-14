@@ -85,8 +85,13 @@ func (o Operator) Prepare(db *gorm.DB, action string, cmd CampaignAction, now ti
 		}
 		count := c.EstimatedRecipients
 		if action == ActionPublish || action == ActionResume {
-			if action == ActionPublish && c.Status != inboxmail.CampaignStatusDraft || action == ActionResume && c.Status != inboxmail.CampaignStatusPaused {
+			if action == ActionPublish && c.Status != inboxmail.CampaignStatusDraft {
 				return ErrCampaignConflict
+			}
+			if action == ActionResume {
+				if _, err := lockResumableRun(tx, c, now); err != nil {
+					return err
+				}
 			}
 			plan, err := o.audience(c.Audience, now)
 			if err != nil {

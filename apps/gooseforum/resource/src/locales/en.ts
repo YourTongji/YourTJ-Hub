@@ -249,7 +249,7 @@ export default {
     scope: "“{name}” has an estimated audience of {count}, a delivery limit of {cap} and an estimate of {grants} badges.",
     help_publish: "Publishing locks the message, audience and rewards.",
     help_pause: "You can resume later. Existing letters stay visible.",
-    help_resume: "Delivery resumes using the locked settings.",
+    help_resume: "Continue from the last saved position. Recipients who already received this mail won’t get a duplicate.",
     help_cancel: "Stopping is permanent. Existing letters stay visible.",
     help_retract: "Recipients can no longer view or claim the letter. They keep rewards already received.",
     log: "{action} · Campaign #{campaignId} · Version #{versionId} · Revision {revision} · Estimate of {estimatedRecipients} recipients and {estimatedGrants} badges",

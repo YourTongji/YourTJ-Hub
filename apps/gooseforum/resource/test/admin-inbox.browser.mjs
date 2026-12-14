@@ -178,7 +178,7 @@ for (const width of [390, 1280]) {
   })
 }
 
-test('SiteManager sees delivery progress without recipient or engagement details', async () => {
+for (const status of ['running', 'failed']) test('SiteManager sees only delivery progress: ' + status, async () => {
   const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
   page.setDefaultTimeout(15000)
   const errors = []
@@ -187,9 +187,20 @@ test('SiteManager sees delivery progress without recipient or engagement details
   const list = read('campaign-page')
   const report = read('publisher-progress')
   record.receipt = report.receipt
-  list.items[0].status = 'running'
+  list.items[0].status = record.receipt.status = report.runs[0].status = status
+  const decisions = []
   await page.route('**/api/admin/inbox-mail/**', async route => {
     const action = route.request().url().split('/').at(-1)
+    if (action === 'prepare' || action === 'resume') {
+      decisions.push([action, route.request().postDataJSON()])
+      const result = action === 'prepare' ? read('campaign-confirmation') :
+        { ...record.receipt, status: 'running', revision: record.receipt.revision + 1 }
+      if (action === 'resume') {
+        report.receipt = result
+        report.runs[0].status = 'running'
+      }
+      return route.fulfill({ json: { code: 0, result } })
+    }
     const result = {
       list, detail: record, report, options: read('editor-options'),
       'message-preview': { ...record.spec.message, renderedHTML: '<p><strong>欢迎</strong></p>' },
@@ -205,7 +216,8 @@ test('SiteManager sees delivery progress without recipient or engagement details
     await page.goto(`${origin}/assets/test/fixtures/browser/inbox-admin.html?role=publisher`)
     await page.getByText(list.items[0].name, { exact: true }).click()
     await page.getByText(String(report.runs[0].scanned), { exact: true }).waitFor()
-    await page.getByRole('button', { name: 'Pause deliveries' }).waitFor()
+    const button = name => page.getByRole('button', { name, exact: true })
+    assert.equal(await button(status === 'failed' ? 'Resume deliveries' : 'Pause deliveries').count(), 1)
     for (const name of ['Find a recipient', 'Metrics', 'Retract mail']) {
       assert.equal(await page.getByRole('button', { name, exact: true }).count(), 0)
     }
@@ -215,8 +227,20 @@ test('SiteManager sees delivery progress without recipient or engagement details
     assert.equal(await page.locator('table').count(), 0)
     assert.deepEqual(errors, [])
     if (process.env.YOURTJ_SCREENSHOT_DIR) await page.screenshot({
-      fullPage: true, animations: 'disabled', path: join(process.env.YOURTJ_SCREENSHOT_DIR, 'inbox-publisher-390.png'),
+      fullPage: true, animations: 'disabled', path: join(process.env.YOURTJ_SCREENSHOT_DIR, status === 'failed' ? 'inbox-recovery-390.png' : 'inbox-publisher-390.png'),
     })
+    if (status === 'failed') {
+      await button('Resume deliveries').click()
+      await page.getByRole('dialog').waitFor()
+      assert.equal(decisions.length, 1)
+      assert.equal(decisions[0][1].action, 'resume')
+      await page.getByTestId('admin-confirm').click()
+      await button('Pause deliveries').waitFor()
+      assert.equal(decisions[1][0], 'resume')
+      assert.equal(decisions[1][1].id, record.receipt.id)
+      assert.equal(decisions[1][1].token, 'b'.repeat(64))
+      assert.deepEqual(errors, [])
+    }
   } catch (error) {
     console.error(errors, (await page.locator('body').innerText()).slice(0, 540))
     throw error

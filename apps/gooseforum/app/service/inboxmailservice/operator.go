@@ -165,7 +165,7 @@ func (o Operator) Report(db *gorm.DB, q ReportQuery, now time.Time) (ReportView,
 		return nil, err
 	}
 	if o.Allows(InboxMailRewardPublisher) {
-		return adminReport(db, q, now)
+		return campaignReport(db, c, q.Cursor, now)
 	}
 	if q.Cursor != 0 {
 		return nil, ErrInboxPermission
