@@ -338,7 +338,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get loginModeLogin => 'Login';
 
   @override
-  String get loginModeRegister => 'Neues Konto';
+  String get loginModeRegister => 'Beitreten';
 
   @override
   String get loginModeForgot => 'Passwort vergessen';

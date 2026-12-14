@@ -459,6 +459,48 @@ void main() {
     expect(tester.getRect(forgot).top, greaterThanOrEqualTo(126));
   });
 
+  for (final language in ['en', 'de']) {
+    testWidgets('large $language labels fit single-line sign-in controls', (
+      tester,
+    ) async {
+      final h = await _pumpLogin(
+        tester,
+        // Duo cover after the side inset. Both rows have to fit alongside
+        // the credentials above a keyboard on the wider 18 Pro too.
+        size: const Size(382, 634),
+        locale: Locale(language),
+        deviceFonts: true,
+        textScale: 2,
+      );
+      for (final title in [
+        h.l10n.loginModeRegister,
+        h.l10n.authMoreSignInMethods,
+      ]) {
+        final label = find.text(title).first;
+        final context = tester.element(label);
+        final box = tester.renderObject<RenderBox>(label);
+        // System font styles use the square test fallback. Measure with the
+        // bundled Latin font at the control's actual size and text scale.
+        final painter = TextPainter(
+          text: TextSpan(
+            text: title,
+            style: DefaultTextStyle.of(
+              context,
+            ).style.copyWith(fontFamily: 'Roboto'),
+          ),
+          textScaler: MediaQuery.textScalerOf(context),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        addTearDown(painter.dispose);
+        expect(
+          painter.width,
+          lessThanOrEqualTo(box.constraints.maxWidth),
+          reason: title,
+        );
+      }
+    });
+  }
+
   testWidgets(
     'large keyboard reveal leaves no clipped heading above the modes',
     (tester) async {

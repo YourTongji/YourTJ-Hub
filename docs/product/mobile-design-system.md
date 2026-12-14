@@ -171,8 +171,9 @@ forms keep 8 points between fields and actions. During password confirmation, th
 registration form keeps both password fields, their rules and the actions together
 when they fit. It adds the email row if space permits and scrolls any preceding
 multiline hint out of view. Manual scrolling preserves focus and the user's position.
-Above 2× text size,
-field labels float even when the field is empty. When the captcha no longer fits inline,
+At large text sizes the English sign-in options and German registration labels use
+short wording to leave room for the alternative providers above the keyboard.
+Above 2× text size, field labels float even when the field is empty. When the captcha no longer fits inline,
 the challenge stacks above the same input and preserves the current text selection.
 A full-width status strip contributes no horizontal toolbar inset, even alongside a radial HUD.
 The portrait HUD fallback requires a taller-than-wide window. A rotated cover in the same width
