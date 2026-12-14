@@ -1637,7 +1637,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               metrics.supportsSplitView &&
               metrics.textScale <= 1.5;
 
-          return _page.when(
+          final body = _page.when(
             loading: () => Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 760),
@@ -1752,6 +1752,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                 ),
               );
             },
+          );
+          return GfFoldSafeArea(
+            metrics: metrics,
+            enabled: !useDuoSplit,
+            child: body,
           );
         },
       ),

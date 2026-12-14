@@ -527,7 +527,7 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                       splitMetrics.supportsSplitView &&
                       splitMetrics.textScale <= 1.5;
                   if (!wide) {
-                    return Column(
+                    final results = Column(
                       children: <Widget>[
                         buildSearchHeader(),
                         Expanded(
@@ -556,6 +556,10 @@ class _SearchPageState extends ConsumerState<SearchPage> {
                           ),
                         ),
                       ],
+                    );
+                    return GfFoldSafeArea(
+                      metrics: splitMetrics,
+                      child: results,
                     );
                   }
                   final _SearchPreviewItem? activePreview =

@@ -28,6 +28,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import 'fixtures/page_fixtures.dart';
+import 'fixtures/folded_duo.dart';
 import 'pages_behavior_test.dart' show NoopCache;
 import 'pages_smoke_test.dart' show MemoryTokenStorage;
 
@@ -264,6 +265,60 @@ void main() {
     },
   );
 
+  testWidgets('large text clears the division in profile', (tester) async {
+    final metrics = setUpFoldedDuo(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWith(
+            (_) async => const CurrentUser(id: 1, username: 'alice'),
+          ),
+          pageRepositoryProvider.overrideWithValue(
+            _FakeProfileRepo(isOwnProfile: true),
+          ),
+          userRepositoryProvider.overrideWithValue(_FakeUserRepo()),
+        ],
+        child: MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: FoldableLayoutScope(
+            metrics: metrics,
+            child: const ProfilePage(userId: 1),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final body = tester.getRect(find.byType(NestedScrollView));
+    expect(body.right, lessThanOrEqualTo(duoDivision.left));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('large text clears the division in decorations', (tester) async {
+    final metrics = setUpFoldedDuo(tester);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [userRepositoryProvider.overrideWithValue(_FakeUserRepo())],
+        child: MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: FoldableLayoutScope(
+            metrics: metrics,
+            child: const DecorationPage(name: 'Alice', username: 'alice'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final body = tester.getRect(find.byKey(const Key('decoration-apply')));
+    expect(body.right, lessThanOrEqualTo(duoDivision.left));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'ProfilePage uses GfAdaptiveSplitView(forum) + GfGlassSegmentedControl on DuoInnerLandscape',
     (WidgetTester tester) async {
@@ -408,6 +463,33 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('large text clears the division in settings', (tester) async {
+    final metrics = setUpFoldedDuo(tester, textScale: 1.3);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          tokenStorageProvider.overrideWithValue(MemoryTokenStorage()),
+          siteThemeProvider.overrideWith(_SiteThemeStub.new),
+          pushControllerProvider.overrideWith(_PushStub.new),
+        ],
+        child: MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: FoldableLayoutScope(
+            metrics: metrics,
+            child: const SettingsPage(initialSection: 'appearance'),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final body = tester.getRect(find.byKey(const ValueKey('settings-detail')));
+    expect(body.right, lessThanOrEqualTo(duoDivision.left));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'SettingsPage uses Duo split, switches 4 Glass Clarity modes & rail edge with persistence',

@@ -478,7 +478,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
         _notifier.storageReady &&
         (canSplit ? metrics.usesSideThumbRail : !keyboardOpen);
 
-    return ValueListenableBuilder<bool>(
+    final page = ValueListenableBuilder<bool>(
       valueListenable: _notifier.configurationSaving,
       builder: (BuildContext context, bool saving, Widget? child) => PopScope(
         canPop: !saving,
@@ -701,6 +701,11 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
                 },
               ),
       ),
+    );
+    return GfFoldSafeArea(
+      metrics: metrics,
+      enabled: !canSplit,
+      child: page,
     );
   }
 }

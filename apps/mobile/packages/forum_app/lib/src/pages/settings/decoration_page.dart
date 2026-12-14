@@ -343,7 +343,7 @@ class _DecorationPageState extends ConsumerState<DecorationPage> {
         );
         final bool useSplit = metrics.supportsSplitView && metrics.textScale <= 1.5;
 
-        return Scaffold(
+        final page = Scaffold(
           backgroundColor: colors.canvasGrouped,
           appBar: GfAppBar(
             style: GfAppBarStyle.floatingGlass,
@@ -508,6 +508,11 @@ class _DecorationPageState extends ConsumerState<DecorationPage> {
                     ],
                   ),
           ),
+        );
+        return GfFoldSafeArea(
+          metrics: metrics,
+          enabled: !useSplit,
+          child: page,
         );
       },
     );

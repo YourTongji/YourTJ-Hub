@@ -11,6 +11,8 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'fixtures/folded_duo.dart';
+
 class _Tokens implements TokenStorage {
   @override
   Future<String?> read() async => null;
@@ -213,6 +215,14 @@ Future<GoRouter> _pumpSearch(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('large text clears the division in search', (tester) async {
+    final metrics = setUpFoldedDuo(tester);
+    await _pumpSearch(tester, surfaceSize: metrics.size, metrics: metrics);
+    final input = tester.getRect(find.byType(EditableText).first);
+    expect(input.right, lessThanOrEqualTo(duoDivision.left));
+    expect(tester.takeException(), isNull);
+  });
 
   final posture = ValueVariant<String>({'flat', 'folded'});
   testWidgets(

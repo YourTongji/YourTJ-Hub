@@ -157,6 +157,9 @@ active vertical division with enough room for both panes and the rail, the two p
 begin at the edges of that band. A pushed page accounts for the safe area it has already consumed.
 Window-wide headings center over the leading pane, while each pane keeps its own toolbar. The
 split returns to its usual proportions when the division clears, retaining the active editor.
+If larger text collapses a workspace to one column, keep it on the wider usable side. This
+keeps the directory or detail, search field, profile, settings, campus tabs and course planner
+clear of the same division. The outer navigation and system keyboard keep their own space.
 Flutter fold features continue to move a colliding divider clear of the hinge.
 See [Apple’s Duo layout guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo).
 

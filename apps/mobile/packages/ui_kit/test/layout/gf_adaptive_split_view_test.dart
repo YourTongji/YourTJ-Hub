@@ -293,6 +293,79 @@ void main() {
       expect(find.byKey(const Key('master')), findsNothing);
     });
 
+    for (final showDetail in [false, true]) {
+      testWidgets('one pane clears the active fold (detail: $showDetail)', (
+        tester,
+      ) async {
+        const size = Size(951, 669);
+        const gap = Rect.fromLTRB(455.5, 0, 495.5, 669);
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.reset);
+        // Large text can turn off the split without changing the window.
+        // A shell may already have applied the system safe area.
+        Future<void> render(EdgeInsets safe, bool consumed, bool folded) async {
+          final applied = consumed ? safe : EdgeInsets.zero;
+          final remaining = consumed ? EdgeInsets.zero : safe;
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: gfThemeData(Brightness.light),
+              home: Material(
+                child: Padding(
+                  padding: applied,
+                  child: MediaQuery(
+                    data: MediaQueryData(
+                      size: Size(size.width - applied.horizontal, size.height),
+                      padding: remaining,
+                      viewPadding: remaining,
+                    ),
+                    child: GfAdaptiveSplitView(
+                      metrics: FoldableLayoutMetrics.resolve(
+                        size: const Size(720, 669),
+                        textScale: 2,
+                        nativeWindow: GfNativeWindowSnapshot(
+                          size: size,
+                          safeArea: safe,
+                          divisionRects: folded ? const [gap] : const [],
+                        ),
+                      ),
+                      showDetailOnSinglePane: showDetail,
+                      master: const SafeArea(child: TextField()),
+                      detail: const SafeArea(child: TextField()),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        const right = EdgeInsets.only(right: 84);
+        const left = EdgeInsets.only(left: 84);
+        await render(right, false, false);
+        final field = find.byType(EditableText);
+        await tester.enterText(field, 'reader');
+        final editor = tester.state<EditableTextState>(field);
+        const selection = TextSelection.collapsed(offset: 3);
+        editor.widget.controller.selection = selection;
+        for (final safe in [right, left]) {
+          for (final consumed in [false, true]) {
+            await render(safe, consumed, true);
+            final box = tester.getRect(find.byType(TextField));
+            expect(box.left, safe == right ? 0 : gap.right);
+            expect(box.right, safe == right ? gap.left : size.width);
+            expect(tester.state<EditableTextState>(field), same(editor));
+            expect(editor.widget.focusNode.hasPrimaryFocus, isTrue);
+            expect(editor.widget.controller.selection, selection);
+            expect(tester.testTextInput.isVisible, isTrue);
+          }
+        }
+        await render(right, false, false);
+        expect(tester.getRect(find.byType(TextField)).width, 867);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('adding the hinge gap keeps a live detail input mounted', (
       tester,
     ) async {

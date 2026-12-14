@@ -15,6 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import 'fixtures/page_fixtures.dart';
+import 'fixtures/folded_duo.dart';
 import 'pages_smoke_test.dart' show MemoryTokenStorage, NoopOfflineCache;
 
 /// Synthetic category content, shared with native visual acceptance.
@@ -163,6 +164,26 @@ void main() {
       expect(find.text('置顶公告 2（演示）'), findsNothing);
     },
   );
+
+  testWidgets('large text clears the division in category', (tester) async {
+    final metrics = setUpFoldedDuo(tester);
+    final router = categoryPinsRouter(home: false);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      FoldableLayoutScope(
+        metrics: metrics,
+        child: categoryPinsApp(
+          CategoryPinsRepository(),
+          router,
+          Brightness.light,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final card = tester.getRect(find.byType(GfTopicCard));
+    expect(card.right, lessThanOrEqualTo(duoDivision.left));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('category pagination does not duplicate pins or regular topics', (
     tester,

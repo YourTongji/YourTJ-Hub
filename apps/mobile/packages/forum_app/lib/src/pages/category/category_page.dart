@@ -345,6 +345,7 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
                     constraints.maxHeight,
                   ),
                   textScale: effectiveMetrics.textScale,
+                  nativeWindow: effectiveMetrics.nativeWindow,
                 ),
           showDetailOnSinglePane: selectedId != null,
           master: master,

@@ -8,6 +8,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import 'campus_native_test.dart' show campusTestApp;
 import 'fixtures/campus_fixtures.dart';
+import 'fixtures/folded_duo.dart';
 
 void main() {
   testWidgets(
@@ -106,6 +107,23 @@ void main() {
       await tester.pumpAndSettle();
     },
   );
+
+  testWidgets('large text clears the division in campus', (tester) async {
+    final metrics = setUpFoldedDuo(tester, textScale: 1.3);
+    await tester.pumpWidget(
+      campusTestApp(
+        FakeCampusRepository(),
+        scale: metrics.textScale,
+        child: FoldableLayoutScope(metrics: metrics, child: const CampusPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final bar = tester.getRect(find.byType(GfTabBar));
+    expect(bar.right, lessThanOrEqualTo(duoDivision.left));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'CampusPage collapses cleanly to single column inside 50/50 Duo Split View container',

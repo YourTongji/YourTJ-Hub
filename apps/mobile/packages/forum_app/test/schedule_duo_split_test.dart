@@ -18,6 +18,8 @@ import 'package:forum_app/src/providers.dart';
 import 'package:forum_app/src/schedule/schedule_store.dart';
 import 'package:forum_app/src/widgets/schedule_time_grid.dart';
 
+import 'fixtures/folded_duo.dart';
+
 class _MemoryTokenStorage implements TokenStorage {
   @override
   Future<String?> read() async => null;
@@ -178,6 +180,7 @@ PkCourseDetail _classDetail(
 Future<void> _pumpSchedule(
   WidgetTester tester, {
   required Size size,
+  FoldableLayoutMetrics? metrics,
   Brightness brightness = Brightness.light,
   bool withConflict = false,
   PkReviewBrief? reviewBrief,
@@ -260,7 +263,7 @@ Future<void> _pumpSchedule(
         theme: gfThemeData(brightness),
         routerConfig: router,
         builder: (BuildContext context, Widget? child) => FoldableLayoutScope(
-          metrics: FoldableLayoutMetrics.resolve(size: size),
+          metrics: metrics ?? FoldableLayoutMetrics.resolve(size: size),
           child: child!,
         ),
       ),
@@ -338,6 +341,14 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('large text clears the division in schedule', (tester) async {
+    final metrics = setUpFoldedDuo(tester);
+    await _pumpSchedule(tester, size: metrics.size, metrics: metrics);
+    final bar = tester.getRect(find.byKey(ScheduleFloatingStatusBar.barKey));
+    expect(bar.right, lessThanOrEqualTo(duoDivision.left));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'LargeTablet (1200x800) activates Duo schedule split in dark mode without errors',
