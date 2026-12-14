@@ -192,7 +192,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get authLoginTitle => 'アカウントにログイン';
+  String get authLoginTitle => 'ログイン';
 
   @override
   String get authRegisterTitle => 'アカウント作成';
@@ -207,7 +207,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get authSignInMethods => 'その他のログイン方法';
 
   @override
-  String get authMoreSignInMethods => 'ログイン方法をさらに表示';
+  String get authMoreSignInMethods => '別のログイン方法';
 
   @override
   String get authLoginSubtitle => 'おかえりなさい。議論と投稿を続けましょう。';
@@ -219,7 +219,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get authForgotSubtitle => 'メールアドレスを入力すると、再設定メールを送信します。';
 
   @override
-  String get authUsernameOrEmail => 'ユーザー名またはメール';
+  String get authUsernameOrEmail => 'ユーザー名／メール';
 
   @override
   String get authRegistrationUsernameRules =>
@@ -254,7 +254,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get authCaptcha => '認証コード';
 
   @override
-  String get authForgotPassword => 'パスワードを忘れましたか？';
+  String get authForgotPassword => 'パスワードを忘れた方';
 
   @override
   String get authCreateAccount => 'アカウント作成';

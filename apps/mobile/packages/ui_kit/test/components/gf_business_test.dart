@@ -595,6 +595,115 @@ void main() {
 
   group('GfPostComposer', () {
     testWidgets(
+      'short expanded edit keeps status and text scrollable above save',
+      (tester) async {
+        final draft = TextEditingController(text: '继续编辑');
+        addTearDown(draft.dispose);
+        Future<void> layout(double height) => tester.pumpWidget(
+          gfApp(
+            SizedBox(
+              height: height,
+              width: 560,
+              child: GfPostComposer(
+                controller: draft,
+                expandEditor: true,
+                preview: const SizedBox(height: 72, child: Text('图片预览')),
+                toolbar: const SizedBox(height: 56, child: Text('未能保存')),
+                publishLabel: '保存',
+                onPublish: () {},
+                hintText: '内容',
+              ),
+            ),
+          ),
+        );
+        await layout(360);
+        final field = find.byType(EditableText);
+        await tester.tap(field);
+        await tester.pumpAndSettle();
+        final editor = tester.state<EditableTextState>(field);
+        await layout(122);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(field.hitTestable(), findsOneWidget);
+        expect(
+          tester.getSize(find.byType(TextField)).height,
+          greaterThanOrEqualTo(44),
+        );
+        expect(find.text('保存').hitTestable(), findsOneWidget);
+        await tester.ensureVisible(find.text('图片预览'));
+        await tester.pumpAndSettle();
+        expect(find.text('图片预览').hitTestable(), findsOneWidget);
+        expect(find.text('保存').hitTestable(), findsOneWidget);
+        await layout(360);
+        await tester.pumpAndSettle();
+        expect(tester.state(field), same(editor));
+        expect(editor.widget.focusNode.hasFocus, isTrue);
+        expect(draft.text, '继续编辑');
+      },
+    );
+
+    testWidgets('short wide reply keeps target, text and actions reachable', (
+      tester,
+    ) async {
+      final draft = TextEditingController(text: '@bob\n> 独立回复\n\n文字');
+      addTearDown(draft.dispose);
+      var cleared = false;
+      Future<void> layout(double height) async {
+        await tester.pumpWidget(
+          gfApp(
+            SizedBox(
+              width: 560,
+              height: height,
+              child: GfPostComposer(
+                controller: draft,
+                targetName: 'bob',
+                targetLabel: '回复 bob',
+                onCloseTarget: () => cleared = true,
+                onPickImage: () {},
+                imageTooltip: '图片',
+                onPickSticker: () {},
+                stickerTooltip: '表情',
+                hideKeyboardLabel: '收起键盘',
+                status: const Text('已保存到本机'),
+                onPublish: () {},
+                publishLabel: '发送',
+                hintText: '写下回复',
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await layout(350);
+      final input = find.byType(EditableText);
+      await tester.tap(input);
+      await tester.pumpAndSettle();
+      final state = tester.state<EditableTextState>(input);
+      final target = find.text('回复 bob');
+      await layout(136);
+      expect(target.hitTestable(), findsOneWidget);
+      expect(
+        tester.getRect(input).top,
+        greaterThanOrEqualTo(tester.getRect(find.byType(GfPostComposer)).top),
+      );
+      expect(find.text('已保存到本机').hitTestable(), findsOneWidget);
+      expect(find.text('发送').hitTestable(), findsOneWidget);
+      expect(tester.state(input), same(state));
+      expect(state.widget.focusNode.hasFocus, isTrue);
+      final strings = MaterialLocalizations.of(tester.element(input));
+      await tester.tap(find.byTooltip(strings.closeButtonTooltip));
+      expect(cleared, isTrue);
+      await layout(350);
+      expect(
+        tester.getRect(target).bottom,
+        lessThanOrEqualTo(tester.getRect(input).top),
+      );
+      expect(tester.state(input), same(state));
+      expect(draft.text, endsWith('文字'));
+    });
+
+    testWidgets(
       'compact composer fits enlarged text and preserves collapse action',
       (tester) async {
         final controller = TextEditingController(text: 'A reply draft');

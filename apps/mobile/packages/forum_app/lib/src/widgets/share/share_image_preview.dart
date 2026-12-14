@@ -34,11 +34,13 @@ Future<void> showShareImagePreview(
     context,
     barrierDismissible: false,
     enableDrag: false,
-    height: MediaQuery.sizeOf(context).height * .9,
-    builder: (_) => _ShareImagePreview(
-      fileName: _safePngFileName(fileName),
-      cardBuilder: cardBuilder,
-      themes: ShareImageTheme.all(l10n),
+    builder: (context) => SizedBox(
+      height: MediaQuery.sizeOf(context).height * .9,
+      child: _ShareImagePreview(
+        fileName: _safePngFileName(fileName),
+        cardBuilder: cardBuilder,
+        themes: ShareImageTheme.all(l10n),
+      ),
     ),
   );
 }
@@ -262,19 +264,23 @@ class _ShareImagePreviewState extends State<_ShareImagePreview> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final theme = widget.themes[_selected];
     return PopScope(
       canPop: !_working,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 12, 8),
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          // Measure the actual panel. The keyboard, a fold or an outer
+          // safe area can leave much less space than the window reports.
+          final sideBySide = bounds.maxWidth >= 520 && bounds.maxHeight < 460;
+          final header = Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 12, 4),
             child: Row(
               children: [
                 Expanded(
                   child: GfText(
                     l10n.shareImageTitle,
                     style: GfTheme.typographyOf(context).title2,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 IconButton(
@@ -284,140 +290,162 @@ class _ShareImagePreviewState extends State<_ShareImagePreview> {
                 ),
               ],
             ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Center(
-                child: SizedBox(
-                  width: (MediaQuery.sizeOf(context).width - 32).clamp(
-                    1.0,
-                    shareImageLogicalWidth,
+          );
+          final preview = Expanded(child: _preview());
+          final options = SingleChildScrollView(
+            primary: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [_palette(l10n), _actions(l10n)],
+            ),
+          );
+          if (sideBySide) {
+            return Row(
+              children: [
+                preview,
+                SizedBox(
+                  // Reserve a compact phone's reading width for the image.
+                  width: math.min(292, bounds.maxWidth * .5),
+                  child: Column(
+                    children: [
+                      header,
+                      Expanded(child: Center(child: options)),
+                    ],
                   ),
-                  child: FittedBox(
-                    fit: BoxFit.contain,
-                    alignment: Alignment.topCenter,
-                    child: ShareImageReadiness(
-                      tracker: _readiness,
-                      child: RepaintBoundary(
-                        key: _boundaryKey,
-                        child: widget.cardBuilder(theme),
-                      ),
+                ),
+              ],
+            );
+          }
+          return Column(
+            children: [
+              header,
+              preview,
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: bounds.maxHeight * .44),
+                child: options,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  // Only the on-screen preview scales. Keep the 375pt boundary inside the
+  // transform for the full-resolution PNG, even on a narrow pane.
+  Widget _preview() => SingleChildScrollView(
+    key: const PageStorageKey('share-preview'),
+    primary: false,
+    padding: const EdgeInsets.all(12),
+    child: Center(
+      child: SizedBox(
+        width: shareImageLogicalWidth,
+        child: FittedBox(
+          fit: BoxFit.contain,
+          alignment: Alignment.topCenter,
+          child: ShareImageReadiness(
+            tracker: _readiness,
+            child: RepaintBoundary(
+              key: _boundaryKey,
+              child: widget.cardBuilder(widget.themes[_selected]),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _palette(AppLocalizations l10n) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: GfText(
+            l10n.shareImageTheme,
+            style: GfTheme.typographyOf(context).caption,
+          ),
+        ),
+      ),
+      // 色卡：圆形对角拼色（卡片底色 | 主题主色），选中时外圈主色描边；
+      // 五个刚好铺满一行，放不下时横向滚动。
+      LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: math.max(0, constraints.maxWidth - 24),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: [
+                for (int index = 0; index < widget.themes.length; index++)
+                  _ThemeSwatch(
+                    key: ValueKey<String>(
+                      'share-theme-${widget.themes[index].id}',
                     ),
+                    theme: widget.themes[index],
+                    selected: _selected == index,
+                    onTap: _working
+                        ? null
+                        : () {
+                            if (_selected == index) return;
+                            _readiness.reset();
+                            setState(() => _selected = index);
+                          },
                   ),
-                ),
-              ),
+              ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: GfText(
-                l10n.shareImageTheme,
-                style: GfTheme.typographyOf(context).caption,
-              ),
-            ),
-          ),
-          // 色卡：圆形对角拼色（卡片底色 | 主题主色），选中时外圈主色描边；
-          // 五个刚好铺满一行，放不下时横向滚动。
-          LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minWidth: math.max(0, constraints.maxWidth - 24),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    for (int index = 0; index < widget.themes.length; index++)
-                      _ThemeSwatch(
-                        key: ValueKey<String>(
-                          'share-theme-${widget.themes[index].id}',
-                        ),
-                        theme: widget.themes[index],
-                        selected: _selected == index,
-                        onTap: _working
-                            ? null
-                            : () {
-                                if (_selected == index) return;
-                                _readiness.reset();
-                                setState(() => _selected = index);
-                              },
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-            child: MediaQuery.textScalerOf(context).scale(14) > 18
-                ? Column(
-                    children: [
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: _working ? null : () => _act(true),
-                          icon: const GfSymbol('download'),
-                          label: GfText(l10n.imageSave),
-                        ),
-                      ),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: _working ? null : () => _act(false),
-                          icon: _working
-                              ? const SizedBox.square(
-                                  dimension: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const GfSymbol('share-2'),
-                          label: GfText(
-                            _working
-                                ? l10n.shareImageGenerating
-                                : l10n.topicShare,
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _working ? null : () => _act(true),
-                          icon: const GfSymbol('download'),
-                          label: GfText(l10n.imageSave),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: _working ? null : () => _act(false),
-                          icon: _working
-                              ? const SizedBox.square(
-                                  dimension: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const GfSymbol('share-2'),
-                          label: GfText(
-                            _working
-                                ? l10n.shareImageGenerating
-                                : l10n.topicShare,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-          ),
-        ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _actions(AppLocalizations l10n) {
+    const actionStyle = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(Size(48, 48)),
+      padding: WidgetStatePropertyAll(EdgeInsets.all(8)),
+    );
+    final save = OutlinedButton.icon(
+      style: actionStyle,
+      onPressed: _working ? null : () => _act(true),
+      icon: const GfSymbol('download'),
+      label: GfText(l10n.imageSave),
+    );
+    final share = FilledButton.icon(
+      style: actionStyle,
+      onPressed: _working ? null : () => _act(false),
+      icon: _working
+          ? const SizedBox.square(
+              dimension: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const GfSymbol('share-2'),
+      label: GfText(_working ? l10n.shareImageGenerating : l10n.topicShare),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          if (bounds.maxWidth < 248 ||
+              MediaQuery.textScalerOf(context).scale(14) > 18) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [save, const SizedBox(height: 8), share],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: save),
+              const SizedBox(width: 12),
+              Expanded(child: share),
+            ],
+          );
+        },
       ),
     );
   }
@@ -570,8 +598,7 @@ Future<Uint8List> captureShareImageForTesting(
 
 class _ShareImageTooLongException implements Exception {}
 
-/// 主题色卡：32dp 圆形，左上为卡片底色、右下为主题主色（硬分界，不是渐变），
-/// 选中时 2dp 主色外圈 + 2dp 间隙；标签在下方。命中区 64×64。
+/// The horizontal palette grows with each localized label at larger sizes.
 class _ThemeSwatch extends StatelessWidget {
   const _ThemeSwatch({
     super.key,
@@ -600,10 +627,10 @@ class _ThemeSwatch extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(GfTheme.radiiOf(context).box),
-        child: SizedBox(
-          width: 64,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 52),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+            padding: const EdgeInsets.all(4),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [

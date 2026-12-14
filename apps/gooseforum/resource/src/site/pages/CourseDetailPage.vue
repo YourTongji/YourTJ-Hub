@@ -3,6 +3,7 @@ import UserAvatar from '@/site/components/UserAvatar.vue'
 import UserNickname from '@/site/components/UserNickname.vue'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useMediaQuery } from '@vueuse/core'
 import { ArrowLeft, BookOpen, Building2, CalendarDays, Check, Download, FileText, Flag, GraduationCap, Hash, Loader2, MessageSquareText, Pencil, Share2, Star, ThumbsDown, ThumbsUp, Trash2, UsersRound, X } from '@lucide/vue'
 import {
   createCourseReview,
@@ -76,6 +77,9 @@ const loginHref = computed(() => {
   const next = encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)
   return `/login?next=${next}`
 })
+
+const wideLayout = useMediaQuery('(min-width: 80rem)')
+const summarySidebar = ref<HTMLElement | null>(null)
 
 // 「返回课程目录」：优先恢复进入时的目录搜索/筛选态（列表页写入 sessionStorage）；
 // SSR 首帧与无记录时回退 /courses。详情页内多级跳转后记录仍有效。
@@ -951,9 +955,11 @@ onBeforeUnmount(() => {
 
     <!-- 内容区：桌面端（xl+）评价列表为主列，开课记录/相关课程/AI 总结收纳右栏；移动端概括优先，按 DOM 顺序纵向堆叠（页头 → 评分 → AI 总结 → 评价 → 开课/相关）。 -->
     <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)] xl:items-start">
-      <!-- 移动端 AI 总结实例：置于评分 hero 与评价列表之间；桌面隐藏，由右栏实例（hidden xl:block）接管 -->
+      <!-- 同一张总结卡在窄屏评价区上方、宽屏右栏显示，切换布局时保留展开与加载状态。 -->
       <div class="xl:hidden">
-        <AISummaryCard :course-id="page.props.course.id" />
+        <Teleport :to="summarySidebar" :disabled="!wideLayout || !summarySidebar">
+          <AISummaryCard :course-id="page.props.course.id" />
+        </Teleport>
       </div>
     <section id="course-reviews" class="min-w-0 scroll-mt-4 xl:order-1" aria-labelledby="course-reviews-title">
       <div class="mb-3 flex items-center justify-between gap-2">
@@ -1334,9 +1340,7 @@ onBeforeUnmount(() => {
         />
       </div>
 
-      <div class="hidden xl:block">
-        <AISummaryCard :course-id="page.props.course.id" />
-      </div>
+      <div ref="summarySidebar" class="hidden xl:block" />
 
       <!-- 相关课程：桌面与移动端均默认展示（无折叠） -->
       <section class="gf-panel p-5" aria-labelledby="course-related-title">

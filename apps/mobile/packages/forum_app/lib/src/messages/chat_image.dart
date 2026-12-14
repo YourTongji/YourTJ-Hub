@@ -203,30 +203,45 @@ class _ChatImagePreviewState extends ConsumerState<ChatImagePreview> {
       _dismissExpiredImageRoute(context);
       return const SizedBox.shrink();
     }
+    // Wrapped actions can use the entire height at accessibility sizes.
+    // Let them travel with the photo instead of squeezing it to zero.
+    final stacked = MediaQuery.textScalerOf(context).scale(16) > 32;
+    final cancel = TextButton(
+      onPressed: _uploading ? null : () => Navigator.pop(context),
+      child: GfText(l10n.commonCancel),
+    );
+    final send = FilledButton(
+      onPressed: _uploading ? null : _send,
+      child: GfText(_error == null ? l10n.commonSend : l10n.commonRetry),
+    );
     return PopScope(
       canPop: !_uploading,
-      child: AlertDialog(
-        title: GfText(l10n.messagesImage),
-        content: SingleChildScrollView(
-          child: Column(
+      child: GfOverlayPane(
+        child: AlertDialog(
+          title: GfText(l10n.messagesImage),
+          scrollable: stacked || _error != null,
+          content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Image.memory(widget.bytes, height: 240, fit: BoxFit.contain),
+              Flexible(
+                child: Image.memory(
+                  widget.bytes,
+                  width: 240,
+                  height: 240,
+                  fit: BoxFit.contain,
+                ),
+              ),
               if (_uploading) const LinearProgressIndicator(),
               if (_error != null) GfText(resolveErrorMessage(l10n, _error!)),
+              if (stacked) ...[
+                const SizedBox(height: GfSpace.md),
+                SizedBox(width: double.infinity, child: send),
+                SizedBox(width: double.infinity, child: cancel),
+              ],
             ],
           ),
+          actions: stacked ? null : [cancel, send],
         ),
-        actions: [
-          TextButton(
-            onPressed: _uploading ? null : () => Navigator.pop(context),
-            child: GfText(l10n.commonCancel),
-          ),
-          FilledButton(
-            onPressed: _uploading ? null : _send,
-            child: GfText(_error == null ? l10n.commonSend : l10n.commonRetry),
-          ),
-        ],
       ),
     );
   }

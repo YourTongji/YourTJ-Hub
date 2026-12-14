@@ -120,6 +120,11 @@ second action region. The visible icon may be 20–24 pixels, but its focusable 
 44 × 44 logical pixels, preferably 48 × 48 on touch surfaces. Adjacent hit regions must not overlap.
 Pressed, selected, pending, failed and disabled states are distinguishable without color alone.
 
+`Current`: Disabled glass pill actions keep their labels and icons at secondary emphasis on an
+opaque, neutral surface without elevation. This applies to course reviews with no available
+class and to pending message and notification actions. They retain their layout and disabled
+semantics without accepting taps or producing haptics.
+
 `Current`: Home cards, topic posts and notifications open a profile preview from the avatar and the
 full profile from the author name. Chat headers and user-search rows open the full profile directly;
 anonymous identities retain their existing privacy rules. Images open the shared gallery at the
@@ -156,8 +161,40 @@ names or `userInterfaceIdiom == .pad`. See
 `Current`: pushed reading pages use `ReadingPageWindow` (omitting vertical borders when no gutter
 exists and deferring to `GfAdaptiveSplitPaneScope` inside split panes) or full-bleed multi-pane
 workspaces; the page receives its actual pane width and retains scroll and draft state across window
-changes. Image viewer, management and login retain full-viewport canvases, with login centering its
-`<= 460dp` auth card beside a collapsible Duo brand pane. `GfAppBar` defaults to
+changes. Image viewer, management and login retain full-viewport canvases. The login form occupies
+the same detail slot in both layouts, capped at 460 logical pixels beside the brand pane or
+520 in a single column. The back, language and theme controls stay outside its scroll view.
+In a single column below 440 points of usable height or in tabletop posture, the controls
+stay in the top corners when the space between them fits a 320-point card with margins.
+With less space and a keyboard, the controls can move beside the form if the available
+width is at least 480 points and the height is below 160 points (220 points for text
+scales above 1.5). A vertical fold keeps the controls above the form.
+After focus or window changes the form keeps the active field visible, including the
+submit button after the final field when both fit. With enough room, the visible group
+extends upward to the username, mode selector or compact sign-in heading.
+With controls in both corners and text up to 1.2×, a short login form puts password
+recovery beside the mode selector and omits the repeated heading. In tabletop
+posture this applies below 380 points of form height. Passkeys and the other
+sign-in options can share a row in the form. On a full 520-point card, the
+loaded captcha and primary action also share a row. Narrower cards, errors and
+two-factor prompts keep the action below the fields. Short login forms use a
+48-point minimum for fields and actions, 8 points between credential rows and
+12 points before the alternative providers. During password confirmation, the
+registration form keeps both password fields, their rules and the actions together
+when they fit. It adds the email row if space permits and scrolls any preceding
+multiline hint out of view. Manual scrolling preserves focus and the user's position.
+The login and registration segments use equal widths when both labels fit. If one
+needs more space, the pair can share spare width to keep both labels on one line.
+The layout measures both labels at the selected weight so the targets stay still
+when switching modes. When the pair needs more than the available width, it returns
+to equal widths and allows wrapping. The English sign-in options label stays short
+to leave room above the keyboard. Above 2× text size, field labels float even when
+the field is empty. When the captcha no longer fits inline, the challenge stacks
+above the same input and preserves the current text selection.
+A full-width status strip contributes no horizontal toolbar inset, even alongside a radial HUD.
+The portrait HUD fallback requires a taller-than-wide window. A rotated cover in the same width
+class uses its actual side inset and any intersecting system regions.
+`GfAppBar` defaults to
 `GfAppBarStyle.floatingGlass` (transparent chrome over progressive `GfScrollEdgeBlur.soft`, circular
 glass back/action orbs and clearance for a status display intersecting the toolbar) with
 `GfAppBarStyle.hardEdge` for structured grids such as the 7-day timetable. The build notice owns

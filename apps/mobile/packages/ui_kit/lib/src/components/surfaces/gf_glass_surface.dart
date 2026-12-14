@@ -513,12 +513,20 @@ class _GfGlassSurfaceState extends State<GfGlassSurface> {
     );
     return _filterCache.resolve(
       config: config,
-      buildBlurFilter: () => variant == GfGlassVariant.clear
-          ? ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma)
-          : ui.ImageFilter.compose(
-              outer: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-              inner: ColorFilter.matrix(glassTheme.saturationMatrix),
-            ),
+      buildBlurFilter: () {
+        // Transparent samples beyond the screen let sharp content show through
+        // the composed blur near an edge. Reflect the backdrop instead.
+        final blur = ui.ImageFilter.blur(
+          sigmaX: sigma,
+          sigmaY: sigma,
+          tileMode: ui.TileMode.mirror,
+        );
+        if (variant == GfGlassVariant.clear) return blur;
+        return ui.ImageFilter.compose(
+          outer: blur,
+          inner: ColorFilter.matrix(glassTheme.saturationMatrix),
+        );
+      },
       createShader: () => GfGlassShaderCache.createForTheme(
         glassTheme: glassTheme,
         clarity: clarity,

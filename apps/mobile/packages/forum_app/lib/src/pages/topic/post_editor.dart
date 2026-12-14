@@ -19,7 +19,8 @@ import 'mention_panel.dart';
 import 'mention_search.dart';
 import 'mention_session.dart';
 
-/// Opens the full-screen reply editor and resolves `true` once saved.
+/// Resolves `true` only for server acknowledgement, even when a user
+/// keeps a device copy before leaving the full-screen editor.
 ///
 /// It reuses the topic reply composer (image, stickers, mentions, hide and a
 /// docked action row) with an input that fills the page, like editing a topic
@@ -42,6 +43,8 @@ class PostEditor extends ConsumerStatefulWidget {
   @override
   ConsumerState<PostEditor> createState() => _PostEditorState();
 }
+
+enum _LeaveEdit { saveCopy, discard }
 
 class _PostEditorState extends ConsumerState<PostEditor>
     with WidgetsBindingObserver {
@@ -304,34 +307,59 @@ class _PostEditorState extends ConsumerState<PostEditor>
   static String _normalized(String text) => text.trimRight();
 
   Future<void> _close() async {
-    if (_busy || _uploading) return;
+    if (_busy || _uploading || _finished || !_sessionCurrent) return;
+    final revision = _revision;
     final l10n = AppLocalizations.of(context);
-    if (_normalized(_text.text) != _normalized(widget.content)) {
-      final discard = await showGfAlertDialog<bool>(
+    final dirty = _normalized(_text.text) != _normalized(widget.content);
+    var leave = _LeaveEdit.discard;
+    if (dirty) {
+      final choice = await showGfAlertDialog<_LeaveEdit>(
         context,
         builder: (context) => GfAlertDialog(
           title: GfText(l10n.publishLeaveTitle),
           content: GfText(l10n.publishLeaveBody),
           actions: [
             GfDialogAction(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => Navigator.pop(context),
               child: GfText(l10n.commonCancel),
             ),
             GfDialogAction(
               destructive: true,
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => Navigator.pop(context, _LeaveEdit.discard),
               child: GfText(l10n.publishDiscard),
+            ),
+            GfDialogAction(
+              filled: true,
+              onPressed: () => Navigator.pop(context, _LeaveEdit.saveCopy),
+              child: GfText(l10n.draftKeepAndLeave),
             ),
           ],
         ),
       );
-      if (!mounted || discard != true) return;
+      if (!mounted ||
+          !_sessionCurrent ||
+          choice == null ||
+          revision != _revision) {
+        return;
+      }
+      leave = choice;
     }
-    // Refuse a destructive discard if its tombstone cannot be persisted.
-    if (_revision > 0 && !await _deleteRecovery()) return;
-    if (!mounted || !_sessionCurrent) return;
-    _finished = true;
-    _pop(false);
+    // Await the selected device operation before leaving. A failed write
+    // keeps the field editable. Neither path submits a change to the server.
+    setState(() => _busy = true);
+    try {
+      final persisted = switch (leave) {
+        _LeaveEdit.saveCopy => await _saveLocal(),
+        _LeaveEdit.discard => revision == 0 || await _deleteRecovery(),
+      };
+      if (!persisted || !mounted || !_sessionCurrent || revision != _revision) {
+        return;
+      }
+      _finished = true;
+      _pop(false);
+    } finally {
+      if (mounted && !_finished) setState(() => _busy = false);
+    }
   }
 
   void _pop(bool saved) {
@@ -472,125 +500,117 @@ class _PostEditorState extends ConsumerState<PostEditor>
           builder: (context, box) => Column(
             children: [
               Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 560),
-                    child: Column(
-                      children: [
-                        ListenableBuilder(
-                          listenable: _mentions,
-                          builder: (context, _) => MentionCandidatesPanel(
-                            session: _mentions,
-                            messages: MentionPanelMessages(
-                              listboxLabel: l10n.mentionListboxLabel,
-                              loading: l10n.mentionLoading,
-                              noResults: l10n.mentionNoResults,
-                              searchFailed: l10n.mentionSearchFailed,
-                              keepTyping: l10n.mentionKeepTyping,
-                              tagReplyTarget: l10n.mentionTagReplyTarget,
-                              tagTopicAuthor: l10n.mentionTagTopicAuthor,
-                              tagParticipant: l10n.mentionTagParticipant,
-                              agentLabel: l10n.mentionAgentLabel,
-                            ),
-                            onSelect: _selectMention,
-                          ),
+                child: SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: MentionComposerLayout(
+                      panel: MentionCandidatesPanel(
+                        session: _mentions,
+                        messages: MentionPanelMessages(
+                          listboxLabel: l10n.mentionListboxLabel,
+                          loading: l10n.mentionLoading,
+                          noResults: l10n.mentionNoResults,
+                          searchFailed: l10n.mentionSearchFailed,
+                          keepTyping: l10n.mentionKeepTyping,
+                          tagReplyTarget: l10n.mentionTagReplyTarget,
+                          tagTopicAuthor: l10n.mentionTagTopicAuthor,
+                          tagParticipant: l10n.mentionTagParticipant,
+                          agentLabel: l10n.mentionAgentLabel,
                         ),
-                        Expanded(
-                          child: ValueListenableBuilder<TextEditingValue>(
-                            valueListenable: _text,
-                            builder: (context, value, _) => GfPostComposer(
-                              key: const Key('post-edit-composer'),
-                              controller: _text,
-                              focusNode: _focus,
-                              expandEditor: true,
-                              hintText: l10n.topicReplyHint,
-                              publishLabel: l10n.commonSave,
-                              onPublish: _save,
-                              publishing: _busy,
-                              uploading: _uploading,
-                              canPublish: value.text.trim().isNotEmpty,
-                              preview: StickerSuggestionBar.text(
-                                controller: _text,
-                              ),
-                              onPickImage: _image,
-                              imageTooltip: l10n.publishToolImage,
-                              imageUrl: _imageUrl == null
-                                  ? null
-                                  : resolveApiAssetUrl(_imageUrl!),
-                              onRemoveImage: _removeImage,
-                              removeImageTooltip: l10n.publishRemoveImage,
-                              onPickSticker: _toggleStickers,
-                              stickerOpen: _stickerOpen,
-                              stickerTooltip: _stickerOpen
-                                  ? stickers.keyboard
-                                  : stickers.title,
-                              hideKeyboardLabel: l10n.commonHideKeyboard,
-                              hidePanelLabel: stickers.hidePanel,
-                              onHideAccessory: _hideAccessory,
-                              toolbar: _error != null || _restoredCopy
-                                  ? Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        Semantics(
-                                          liveRegion: true,
-                                          child: Tooltip(
-                                            message: (_error ?? _localStatus)!,
-                                            child: GfText(
-                                              (_error ?? _localStatus)!,
-                                              maxLines: 3,
-                                              overflow: TextOverflow.ellipsis,
-                                              style:
-                                                  GfTheme.typographyOf(
-                                                    context,
-                                                  ).meta.copyWith(
-                                                    color: _error != null
-                                                        ? colors.error
-                                                        : colors.baseContent
-                                                              .withValues(
-                                                                alpha: .6,
-                                                              ),
-                                                  ),
-                                            ),
-                                          ),
+                        onSelect: _selectMention,
+                      ),
+                      child: ValueListenableBuilder<TextEditingValue>(
+                        valueListenable: _text,
+                        builder: (context, value, _) => GfPostComposer(
+                          key: const Key('post-edit-composer'),
+                          controller: _text,
+                          focusNode: _focus,
+                          expandEditor: true,
+                          hintText: l10n.topicReplyHint,
+                          publishLabel: l10n.commonSave,
+                          onPublish: _save,
+                          publishing: _busy,
+                          uploading: _uploading,
+                          canPublish: value.text.trim().isNotEmpty,
+                          preview: StickerSuggestionBar.text(controller: _text),
+                          onPickImage: _image,
+                          imageTooltip: l10n.publishToolImage,
+                          imageUrl: _imageUrl == null
+                              ? null
+                              : resolveApiAssetUrl(_imageUrl!),
+                          onRemoveImage: _removeImage,
+                          removeImageTooltip: l10n.publishRemoveImage,
+                          onPickSticker: _toggleStickers,
+                          stickerOpen: _stickerOpen,
+                          stickerTooltip: _stickerOpen
+                              ? stickers.keyboard
+                              : stickers.title,
+                          hideKeyboardLabel: l10n.commonHideKeyboard,
+                          hidePanelLabel: stickers.hidePanel,
+                          onHideAccessory: _hideAccessory,
+                          toolbar: _error != null || _restoredCopy
+                              ? Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Semantics(
+                                      liveRegion: true,
+                                      child: Tooltip(
+                                        message: (_error ?? _localStatus)!,
+                                        child: GfText(
+                                          (_error ?? _localStatus)!,
+                                          maxLines: 3,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GfTheme.typographyOf(context)
+                                              .meta
+                                              .copyWith(
+                                                color: _error != null
+                                                    ? colors.error
+                                                    : colors.baseContent
+                                                          .withValues(
+                                                            alpha: .6,
+                                                          ),
+                                              ),
                                         ),
-                                        if (_error != null &&
-                                            _writeFailure?.messageCode ==
-                                                'permission.emailRequired')
-                                          EmailVerificationRecovery(
-                                            compact: true,
-                                            error: _writeFailure,
-                                            preserveDraft: _saveLocal,
-                                          ),
-                                      ],
-                                    )
-                                  : null,
-                              status:
-                                  _error != null ||
-                                      _restoredCopy ||
-                                      _localStatus == null
-                                  ? null
-                                  : Tooltip(
-                                      message: (_error ?? _localStatus)!,
-                                      child: GfText(
-                                        (_error ?? _localStatus)!,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GfTheme.typographyOf(context)
-                                            .meta
-                                            .copyWith(
-                                              color: _error != null
-                                                  ? colors.error
-                                                  : colors.baseContent
-                                                        .withValues(alpha: .6),
-                                            ),
                                       ),
                                     ),
-                            ),
-                          ),
+                                    if (_error != null &&
+                                        _writeFailure?.messageCode ==
+                                            'permission.emailRequired')
+                                      EmailVerificationRecovery(
+                                        compact: true,
+                                        error: _writeFailure,
+                                        preserveDraft: _saveLocal,
+                                      ),
+                                  ],
+                                )
+                              : null,
+                          status:
+                              _error != null ||
+                                  _restoredCopy ||
+                                  _localStatus == null
+                              ? null
+                              : Tooltip(
+                                  message: (_error ?? _localStatus)!,
+                                  child: GfText(
+                                    (_error ?? _localStatus)!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GfTheme.typographyOf(context).meta
+                                        .copyWith(
+                                          color: _error != null
+                                              ? colors.error
+                                              : colors.baseContent.withValues(
+                                                  alpha: .6,
+                                                ),
+                                        ),
+                                  ),
+                                ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
