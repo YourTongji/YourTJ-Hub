@@ -837,6 +837,12 @@ class _ScheduleCustomEventSheetState
   Widget build(BuildContext context) {
     final AppLocalizations l10n = AppLocalizations.of(context);
     final GfColors colors = GfTheme.colorsOf(context);
+    final type = GfTheme.typographyOf(context);
+    final labelStyle = type.small.copyWith(
+      fontWeight: FontWeight.w600,
+      color: colors.textSecondary,
+    );
+    final store = ref.watch(scheduleStoreProvider.notifier);
     final List<String> dayLabels = <String>[
       l10n.scheduleDayMon,
       l10n.scheduleDayTue,
@@ -849,86 +855,79 @@ class _ScheduleCustomEventSheetState
     return SafeArea(
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.9,
         ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              GfText(
-                l10n.scheduleAddCustomEvent,
-                style: GfTheme.typographyOf(context).title3,
-              ),
-              const SizedBox(height: 12),
-              GfText('${l10n.scheduleTerm}：', style: _groupLabelStyle(colors)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: <Widget>[
-                  for (int i = 0; i < 7; i++)
-                    _ChoiceChip(
-                      label: dayLabels[i],
-                      selected: _day == i + 1,
-                      onTap: () => setState(() => _day = i + 1),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    GfText(l10n.scheduleAddCustomEvent, style: type.title3),
+                    const SizedBox(height: 12),
+                    GfText(l10n.timetableBlockDays, style: labelStyle),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: <Widget>[
+                        for (int i = 0; i < 7; i++)
+                          _ChoiceChip(
+                            label: dayLabels[i],
+                            selected: _day == i + 1,
+                            onTap: () => setState(() => _day = i + 1),
+                          ),
+                      ],
                     ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              GfText(l10n.schedulePeriods, style: _groupLabelStyle(colors)),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: <Widget>[
-                  for (int section = 1; section <= 12; section++)
-                    _ChoiceChip(
-                      label: '$section',
-                      selected: _sections.contains(section),
-                      onTap: () => setState(() {
-                        if (!_sections.remove(section)) {
-                          _sections.add(section);
-                        }
+                    const SizedBox(height: 12),
+                    GfText(l10n.schedulePeriods, style: labelStyle),
+                    const SizedBox(height: 6),
+                    _NumberChoices(
+                      count: 12,
+                      selected: _sections,
+                      onTap: (value) => setState(() {
+                        if (!_sections.remove(value)) _sections.add(value);
                       }),
                     ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: <Widget>[
-                  GfText(
-                    l10n.scheduleWeeksLabel,
-                    style: _groupLabelStyle(colors),
-                  ),
-                  const SizedBox(width: 8),
-                  GfText(
-                    _weeksTextPreview(),
-                    style: TextStyle(fontSize: 11, color: colors.textSecondary),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: <Widget>[
-                  for (int week = 1; week <= kMaxWeek; week++)
-                    _ChoiceChip(
-                      label: '$week',
-                      selected: _weeks.contains(week),
-                      onTap: () => setState(() {
-                        if (!_weeks.remove(week)) {
-                          _weeks.add(week);
-                        }
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: GfSpace.sm,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        GfText(l10n.scheduleWeeksLabel, style: labelStyle),
+                        if (_weeks.isNotEmpty)
+                          GfText(
+                            _weeks.length == 1
+                                ? l10n.scheduleWeekN(_weeks.single)
+                                : l10n.timetableWeeksRange(
+                                    formatWeeksText(_weeks.toList()),
+                                  ),
+                            style: type.subhead.copyWith(
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    _NumberChoices(
+                      count: kMaxWeek,
+                      selected: _weeks,
+                      onTap: (value) => setState(() {
+                        if (!_weeks.remove(value)) _weeks.add(value);
                       }),
                     ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 16),
-              Row(
-                children: <Widget>[
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: Row(
+                children: [
                   Expanded(
                     child: GfButton(
                       label: l10n.commonCancel,
@@ -938,44 +937,74 @@ class _ScheduleCustomEventSheetState
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: GfButton(
-                      label: l10n.commonSave,
-                      onPressed: _sections.isEmpty
-                          ? null
-                          : () {
-                              ref
-                                  .read(scheduleStoreProvider.notifier)
-                                  .addCustomEvent(
-                                    label: l10n.scheduleCustomEventLabel,
-                                    day: _day,
-                                    sections: _sections.toList(),
-                                    weeks: _weeks.toList(),
-                                  );
-                              Navigator.of(context).pop();
-                            },
+                    child: ValueListenableBuilder<bool>(
+                      valueListenable: store.configurationSaving,
+                      builder: (context, saving, _) => GfButton(
+                        label: l10n.commonSave,
+                        onPressed: saving || _sections.isEmpty || _weeks.isEmpty
+                            ? null
+                            : () {
+                                final event = store.addCustomEvent(
+                                  label: l10n.scheduleCustomEventLabel,
+                                  day: _day,
+                                  sections: _sections.toList(),
+                                  weeks: _weeks.toList(),
+                                );
+                                if (event != null) Navigator.of(context).pop();
+                              },
+                      ),
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
 
-  TextStyle _groupLabelStyle(GfColors colors) => TextStyle(
-    fontSize: 12,
-    fontWeight: FontWeight.w600,
-    color: colors.textSecondary,
-  );
+/// Balance period and week rows without shrinking the touch targets. Wrap
+/// still lets larger type take more space than a nominal cell.
+class _NumberChoices extends StatelessWidget {
+  const _NumberChoices({
+    required this.count,
+    required this.selected,
+    required this.onTap,
+  });
 
-  String _weeksTextPreview() {
-    if (_weeks.isEmpty) return '';
-    final List<int> sorted = _weeks.toList()..sort();
-    return AppLocalizations.of(
-      context,
-    ).scheduleWeeksN('${sorted.first}-${sorted.last}');
+  final int count;
+  final Set<int> selected;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 6.0;
+        final available = constraints.maxWidth + gap;
+        final capacity = (available ~/ (44 + gap)).clamp(1, count);
+        final rows = (count / capacity).ceil();
+        final columns = (count / rows).ceil();
+        final width = (available / columns).floorToDouble() - gap;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (var value = 1; value <= count; value++)
+              ConstrainedBox(
+                constraints: BoxConstraints(minWidth: width),
+                child: _ChoiceChip(
+                  label: '$value',
+                  selected: selected.contains(value),
+                  onTap: () => onTap(value),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -993,22 +1022,30 @@ class _ChoiceChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final GfColors colors = GfTheme.colorsOf(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(GfRadius.sm),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? colors.primary : colors.base100,
-          borderRadius: BorderRadius.circular(GfRadius.sm),
-          border: Border.all(color: selected ? colors.primary : colors.line),
-        ),
-        child: GfText(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: selected ? colors.primaryContent : colors.baseContent,
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(GfRadius.sm),
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          padding: const EdgeInsets.all(6),
+          decoration: BoxDecoration(
+            color: selected ? colors.primary : colors.base100,
+            borderRadius: BorderRadius.circular(GfRadius.sm),
+            border: Border.all(color: selected ? colors.primary : colors.line),
+          ),
+          child: Align(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: GfText(
+              label,
+              style: GfTheme.typographyOf(context).subhead.copyWith(
+                fontWeight: FontWeight.w600,
+                color: selected ? colors.primaryContent : colors.baseContent,
+              ),
+            ),
           ),
         ),
       ),

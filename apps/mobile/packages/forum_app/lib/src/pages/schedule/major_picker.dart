@@ -49,8 +49,8 @@ class _ScheduleMajorPickerState extends State<ScheduleMajorPicker> {
               item.code.toLowerCase().contains(query),
         )
         .toList();
-    return SafeArea(
-      top: false,
+    final filters = SingleChildScrollView(
+      primary: false,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -72,51 +72,98 @@ class _ScheduleMajorPickerState extends State<ScheduleMajorPicker> {
             ),
           ),
           const SizedBox(height: 8),
-          Flexible(
-            child: items.isEmpty
-                ? GfEmpty(
-                    message: query.isEmpty
-                        ? l.courseCopyNoOptions
-                        : l.scheduleMajorNoMatch,
-                    action: query.isEmpty
-                        ? null
-                        : GfButton(
-                            label: l.courseCopyClearSearch,
-                            variant: GfButtonVariant.ghost,
-                            size: GfButtonSize.small,
-                            onPressed: _clear,
-                          ),
-                  )
-                : ListView.separated(
-                    shrinkWrap: true,
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) =>
-                        GfDivider(inset: 16, color: colors.separator),
-                    itemBuilder: (context, index) {
-                      final item = items[index];
-                      final selected = item.code == widget.selectedCode;
-                      return Semantics(
-                        selected: selected,
-                        child: GfSettingRow(
-                          key: ValueKey('schedule-major-option-${item.code}'),
-                          title: _displayName(item),
-                          description: item.code,
-                          trailing: selected
-                              ? GfSymbol(
-                                  'check',
-                                  size: 18,
-                                  color: colors.primary,
-                                )
-                              : const SizedBox.shrink(),
-                          onTap: () => Navigator.pop(context, item),
-                        ),
-                      );
-                    },
-                  ),
-          ),
         ],
+      ),
+    );
+
+    final results = items.isEmpty
+        ? null
+        : ListView.separated(
+            shrinkWrap: true,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            itemCount: items.length,
+            separatorBuilder: (_, _) =>
+                GfDivider(inset: 16, color: colors.separator),
+            itemBuilder: (context, index) {
+              final item = items[index];
+              final selected = item.code == widget.selectedCode;
+              return Semantics(
+                selected: selected,
+                child: GfSettingRow(
+                  key: ValueKey('schedule-major-option-${item.code}'),
+                  title: _displayName(item),
+                  description: item.code,
+                  trailing: selected
+                      ? GfSymbol('check', size: 18, color: colors.primary)
+                      : const SizedBox.shrink(),
+                  onTap: () => Navigator.pop(context, item),
+                ),
+              );
+            },
+          );
+
+    return SafeArea(
+      top: false,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Keep the field mounted when the keyboard changes the axis.
+          // Below this height, a header and search can hide the first result.
+          final beside =
+              constraints.maxWidth >= 480 && constraints.maxHeight < 240;
+          return Flex(
+            direction: beside ? Axis.horizontal : Axis.vertical,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                flex: beside ? 1 : 0,
+                fit: FlexFit.tight,
+                child: filters,
+              ),
+              Flexible(
+                fit: beside ? FlexFit.tight : FlexFit.loose,
+                child:
+                    results ??
+                    _empty(
+                      context,
+                      compact: beside,
+                      filtering: query.isNotEmpty,
+                    ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _empty(
+    BuildContext context, {
+    required bool compact,
+    required bool filtering,
+  }) {
+    final l = AppLocalizations.of(context);
+    final message = filtering ? l.scheduleMajorNoMatch : l.courseCopyNoOptions;
+    final clear = filtering
+        ? GfButton(
+            label: l.courseCopyClearSearch,
+            variant: GfButtonVariant.ghost,
+            size: GfButtonSize.small,
+            onPressed: _clear,
+          )
+        : null;
+    if (!compact) return GfEmpty(message: message, action: clear);
+    return Center(
+      child: SingleChildScrollView(
+        primary: false,
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GfText(message, textAlign: TextAlign.center),
+            ?clear,
+          ],
+        ),
       ),
     );
   }

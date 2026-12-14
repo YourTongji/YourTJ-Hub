@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:forum_app/src/images/image_upload.dart';
 import 'package:forum_app/src/messages/chat_image.dart';
 import 'package:forum_app/src/messages/chat_drafts.dart';
@@ -181,6 +182,100 @@ void main() {
   Future<void> dispose(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpAndSettle();
+  }
+
+  for (final (size, scale) in const [
+    (Size(951, 669), 1.0),
+    (Size(669, 951), 1.0),
+    (Size(874, 356), 1.0),
+    (Size(874, 336), 4.2),
+  ]) {
+    testWidgets(
+      'fold or short window keeps the photo and actions usable at $size × $scale',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = size;
+        addTearDown(tester.view.reset);
+        final fold = size.width == 951
+            ? const Rect.fromLTWH(455.5, 0, 40, 669)
+            : size.height == 951
+            ? const Rect.fromLTWH(0, 455.5, 669, 40)
+            : Rect.zero;
+        var uploaded = false;
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp(
+              theme: gfThemeData(Brightness.light),
+              locale: const Locale('de'),
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
+              builder: (context, child) => FoldableLayoutScope(
+                metrics: FoldableLayoutMetrics.resolve(
+                  size: size,
+                  nativeWindow: GfNativeWindowSnapshot(
+                    size: size,
+                    safeArea: EdgeInsets.zero,
+                    divisionRects: [if (!fold.isEmpty) fold],
+                  ),
+                ),
+                child: MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(textScaler: TextScaler.linear(scale)),
+                  child: child!,
+                ),
+              ),
+              home: Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => showDialog<String>(
+                      context: context,
+                      barrierDismissible: false,
+                      builder: (_) => ChatImagePreview(
+                        bytes: _png,
+                        ownerEpoch: 0,
+                        upload: () async {
+                          uploaded = true;
+                          return '/upload/photo.png';
+                        },
+                      ),
+                    ),
+                    child: const Text('pick'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('pick'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        final photo = find.descendant(
+          of: find.byType(ChatImagePreview),
+          matching: find.byType(Image),
+        );
+        final image = tester.getRect(photo);
+        expect(image.overlaps(fold), isFalse, reason: '$image');
+        expect(image.height, greaterThanOrEqualTo(100));
+        final send = find.byType(FilledButton);
+        expect(tester.getRect(send).overlaps(fold), isFalse);
+        expect(image.bottom, lessThanOrEqualTo(tester.getTopLeft(send).dy));
+        final cancel = find.descendant(
+          of: find.byType(ChatImagePreview),
+          matching: find.byType(TextButton),
+        );
+        for (final action in [send, cancel]) {
+          await tester.ensureVisible(action);
+          await tester.pumpAndSettle();
+          expect(action.hitTestable(), findsOneWidget);
+        }
+        expect(uploaded, isFalse);
+        await tester.tap(cancel);
+        await tester.pumpAndSettle();
+        expect(uploaded, isFalse);
+        expect(find.byType(ChatImagePreview), findsNothing);
+      },
+    );
   }
 
   testWidgets('untrusted image origins never create a network image', (

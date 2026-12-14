@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import SiteChromeItemActions from './SiteChromeItemActions.vue'
 import AdminSelect from '@/admin/components/AdminSelect.vue'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import Draggable from 'vuedraggable'
+import { useEventListener, useResizeObserver } from '@vueuse/core'
 import {
   Bell,
   BookOpen,
@@ -27,7 +29,6 @@ import {
   Save,
   Scale,
   Search,
-  Trash2,
   TrendingUp,
   Upload,
 } from '@lucide/vue'
@@ -113,7 +114,30 @@ const categories = computed(() => props.payload.layout.sidebar.categories || [])
 const brandType = computed(() => config.value.brandType || props.payload.layout.site.brandType || 'default')
 const brandText = computed(() => config.value.brandText || props.payload.layout.site.brandText || props.payload.layout.site.name || 'YourTJHub')
 const brandImage = computed(() => config.value.brandImage || props.payload.layout.site.brandImage || props.payload.layout.site.logo || '')
-const addButtonClass = 'rounded-md border border-dashed border-border/70 bg-muted/40 font-medium text-muted-foreground transition hover:scale-[1.01] hover:border-[var(--gf-color-primary)]/40 hover:bg-[var(--gf-color-primary)]/10 hover:text-[var(--gf-color-primary)] active:scale-[0.99]'
+// Keep ordinary vertical swipes available while editing a long menu on touch screens.
+const dragOptions = { delay: 200, delayOnTouchOnly: true, touchStartThreshold: 4 }
+const dialogClass = 'site-layout-dialog transition-none w-[calc(100%-2rem)] max-h-[calc(100dvh-2rem)] grid-cols-1 overflow-y-auto overscroll-contain pointer-coarse:[&_[data-slot=dialog-footer]_button]:min-h-11'
+
+// WKWebView can shrink *after* the browser has scrolled to the focused field.
+// Move only the open dialog. Ordinary scrolling to its actions stays independent.
+const editingDialog = shallowRef<HTMLElement | null>(null)
+function revealEditorField() {
+  const field = document.activeElement
+  const dialog = editingDialog.value
+  if (!dialog || !(field instanceof HTMLInputElement) || !dialog.contains(field)) return
+  const bounds = dialog.getBoundingClientRect()
+  const rect = field.getBoundingClientRect()
+  if (rect.top < bounds.top || rect.bottom > bounds.bottom) {
+    dialog.scrollTop += (rect.top + rect.bottom - bounds.top - bounds.bottom) / 2
+  }
+}
+useEventListener('focusin', ({ target }) => {
+  editingDialog.value = target instanceof HTMLInputElement ? target.closest<HTMLElement>('.site-layout-dialog') : null
+  revealEditorField()
+})
+useResizeObserver(editingDialog, revealEditorField)
+
+const addButtonClass = 'max-w-full whitespace-normal pointer-coarse:min-h-11 rounded-md border border-dashed border-border/70 bg-muted/40 font-medium text-muted-foreground transition hover:scale-[1.01] hover:border-[var(--gf-color-primary)]/40 hover:bg-[var(--gf-color-primary)]/10 hover:text-[var(--gf-color-primary)] active:scale-[0.99]'
 
 function normalizeFooterInfo(footerInfo: SiteChromeConfig['footerInfo'] = { primary: [], list: [] }) {
   const normalized = footerInfo && typeof footerInfo === 'object'
@@ -387,58 +411,66 @@ onMounted(load)
 <template>
   <BasicPage :title="adminText('k00d9')" :description="adminText('k00da')">
     <template #actions>
-      <Button type="button" size="sm" :disabled="saving || loading" @click="persist">
+      <Button type="button" size="sm" class="pointer-coarse:min-h-11" :disabled="saving || loading" @click="persist">
         <Save class="mr-2 h-4 w-4" />
-        {{ saving ? adminText('k005f') : adminText('k0061') }}
+        {{ saving ? adminText('k005f') : adminText('k005g') }}
       </Button>
     </template>
 
     <div v-if="error" class="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{{ error }}</div>
     <div v-else-if="loading && !loaded" class="rounded-md border bg-card px-3 py-8 text-center text-sm text-muted-foreground">{{ adminText('k0046') }}</div>
 
-    <section v-else class="min-h-[760px] overflow-hidden rounded-xl border bg-muted text-foreground shadow-sm">
+    <section v-else class="@container rounded-xl border bg-muted text-foreground shadow-sm">
       <header class="border-b border-transparent bg-card/0 shadow-none backdrop-blur-none">
-        <div class="mx-auto grid h-16 w-full max-w-[1600px] grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-6 px-5">
+        <div class="mx-auto flex min-h-16 w-full max-w-[1600px] flex-wrap items-center gap-x-5 gap-y-2 px-3 py-2 @2xl:px-5">
           <!-- 左列：品牌 + 顶部导航链接（与前台 navbar 左列一致） -->
-          <div class="flex min-w-0 items-center gap-4">
+          <div class="flex min-w-0 max-w-full flex-wrap items-center gap-x-4 gap-y-2">
             <button
               type="button"
-              class="group relative -ml-1 flex min-w-0 shrink-0 items-center gap-2 rounded-md border border-dashed border-transparent px-2 py-1 text-left transition hover:border-[var(--gf-color-primary)]/25 hover:bg-[var(--gf-color-primary)]/5"
+              class="flex min-h-11 min-w-0 max-w-full items-center gap-2 rounded-md border border-dashed border-transparent px-2 py-1 text-left transition hover:border-[var(--gf-color-primary)]/25 hover:bg-[var(--gf-color-primary)]/5"
+              :aria-label="adminText('k0085') + ' ' + brandText"
               @click="openBrandDialog"
             >
-              <img v-if="brandType === 'image' && brandImage" :src="brandImage" :alt="brandText" class="h-8 w-auto max-w-40 shrink-0 object-contain sm:h-9" />
-              <span v-else-if="brandType === 'text'" class="max-w-44 truncate text-xl font-semibold tracking-tighter text-primary sm:text-2xl md:max-w-none">{{ brandText }}</span>
-              <img v-else src="/static/pic/brand-default.webp" :alt="brandText" class="h-8 w-auto max-w-40 shrink-0 object-contain sm:h-9" />
-              <span class="ml-1 inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground opacity-0 transition hover:bg-[var(--gf-color-primary)]/10 hover:text-[var(--gf-color-primary)] group-hover:opacity-100">
+              <img v-if="brandType === 'image' && brandImage" :src="brandImage" :alt="brandText" class="h-8 w-auto max-w-40 object-contain @2xl:h-9" />
+              <span v-else-if="brandType === 'text'" class="max-w-44 truncate text-xl font-semibold tracking-tighter text-primary @2xl:max-w-72 @2xl:text-2xl">{{ brandText }}</span>
+              <img v-else src="/static/pic/brand-default.webp" :alt="brandText" class="h-8 w-auto max-w-40 object-contain @2xl:h-9" />
+              <span class="inline-flex size-5 shrink-0 items-center justify-center text-muted-foreground">
                 <Pencil class="h-3.5 w-3.5" />
               </span>
             </button>
 
-            <nav class="flex min-w-0 items-center gap-1" aria-label="Header navigation preview">
+            <nav class="min-w-0 max-w-full" aria-label="Header navigation preview">
               <Draggable
                 v-model="config.header"
                 item-key="id"
-                handle=".chrome-drag-item"
-                class="flex min-w-0 items-center gap-1"
+                v-bind="dragOptions"
+                handle=".chrome-drag-label"
+                class="flex flex-wrap items-center gap-1"
               >
                 <template #item="{ element, index }">
-                  <div
-                    class="chrome-drag-item group relative inline-flex h-7 max-w-56 cursor-grab items-center rounded-md px-2 text-sm font-medium text-muted-foreground transition-colors duration-150 active:cursor-grabbing"
-                    :class="element.enabled ? 'hover:bg-accent hover:text-foreground' : 'opacity-40'"
-                  >
-                    <span class="min-w-0 truncate">{{ displayChromeLabel(element) }}</span>
-                    <span class="pointer-events-none absolute left-1/2 top-full z-10 flex -translate-x-1/2 shrink-0 items-center gap-0.5 rounded-md bg-card/80 px-0.5 py-0.5 opacity-0 backdrop-blur transition-opacity duration-150 before:absolute before:inset-x-0 before:-top-2 before:h-2 group-hover:pointer-events-auto group-hover:opacity-100">
-                      <button v-if="isSystemHeaderItem(element)" type="button" class="relative inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground transition hover:scale-110 hover:bg-[var(--gf-color-primary)]/10 hover:text-[var(--gf-color-primary)]" :title="adminText('k00dc')" @click.stop="toggleHeaderItemVisibility(index)">
-                        <EyeOff v-if="element.enabled" class="h-3.5 w-3.5" />
-                        <Eye v-else class="h-3.5 w-3.5" />
-                      </button>
-                      <button v-if="!isSystemHeaderItem(element)" type="button" class="relative inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground transition hover:scale-110 hover:bg-[var(--gf-color-primary)]/10 hover:text-[var(--gf-color-primary)]" @click.stop="openItem('header', index)">
-                        <Pencil class="h-3.5 w-3.5" />
-                      </button>
-                      <button v-if="!isSystemHeaderItem(element)" type="button" class="relative inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground transition hover:scale-110 hover:bg-destructive/10 hover:text-destructive" @click.stop="removeItem('header', index)">
-                        <Trash2 class="h-3.5 w-3.5" />
-                      </button>
-                    </span>
+                  <div class="chrome-drag-item inline-flex min-w-0 max-w-64 items-center gap-1 rounded-md pl-2 text-sm font-medium text-muted-foreground hover:bg-accent">
+                    <span
+                      class="chrome-drag-label min-w-0 cursor-grab truncate py-1 active:cursor-grabbing pointer-coarse:py-3"
+                      :class="{ 'opacity-50': !element.enabled }"
+                      :title="displayChromeLabel(element)"
+                    >{{ displayChromeLabel(element) }}</span>
+                    <button
+                      v-if="isSystemHeaderItem(element)"
+                      type="button"
+                      class="inline-flex size-7 shrink-0 items-center justify-center rounded-md hover:text-foreground pointer-coarse:size-11"
+                      :aria-label="displayChromeLabel(element)"
+                      :aria-pressed="element.enabled"
+                      @click="toggleHeaderItemVisibility(index)"
+                    >
+                      <EyeOff v-if="element.enabled" class="size-3.5" />
+                      <Eye v-else class="size-3.5" />
+                    </button>
+                    <SiteChromeItemActions
+                      v-else
+                      :label="displayChromeLabel(element)"
+                      @edit="openItem('header', index)"
+                      @remove="removeItem('header', index)"
+                    />
                   </div>
                 </template>
                 <template #footer>
@@ -451,7 +483,7 @@ onMounted(load)
           </div>
 
           <!-- 桌面居中搜索栏预览（navbar v3：居中胶囊） -->
-          <div class="hidden min-w-0 md:flex justify-center">
+          <div class="hidden min-w-0 flex-1 basis-44 justify-center @3xl:flex">
             <div class="flex h-9 w-full max-w-[480px] items-center gap-2 rounded-full border border-border bg-muted px-3.5">
               <Search class="h-4 w-4 shrink-0 text-foreground/45" aria-hidden="true" />
               <span class="min-w-0 flex-1 truncate text-sm text-foreground/50">{{ t('searchPage.inputPlaceholder') }}</span>
@@ -459,40 +491,40 @@ onMounted(load)
           </div>
 
           <!-- 右侧操作组（navbar v3 固定 UI：发布 CTA + 通知/私信/搜索/主题/语言 + 头像） -->
-          <div class="flex shrink-0 items-center gap-2">
-            <span class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md bg-[var(--gf-color-primary)] px-4 text-sm font-semibold text-[var(--gf-color-primary-content)]">
+          <div class="flex max-w-full flex-wrap items-center gap-1 @md:gap-2">
+            <span class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-md bg-[var(--gf-color-primary)] px-2 @md:px-4 text-sm font-semibold text-[var(--gf-color-primary-content)]">
               <PenSquare class="h-4 w-4" />
               {{ t('shell.publish') }}
             </span>
-            <span class="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground" :title="t('shell.nav.notifications')">
+            <span class="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground @md:size-10" :title="t('shell.nav.notifications')">
               <Bell class="h-5 w-5" />
             </span>
-            <span class="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground" :title="t('shell.nav.messages')">
+            <span class="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground @md:size-10" :title="t('shell.nav.messages')">
               <Inbox class="h-5 w-5" />
             </span>
-            <span class="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground" :title="t('shell.search')">
+            <span class="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground @md:size-10" :title="t('shell.search')">
               <Search class="h-5 w-5" />
             </span>
-            <span class="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground" :title="t('auth.switchToDark')">
+            <span class="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground @md:size-10" :title="t('auth.switchToDark')">
               <Moon class="h-5 w-5" />
             </span>
-            <span class="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-muted-foreground" :title="t('shell.switchLanguage')">
+            <span class="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground @md:size-10" :title="t('shell.switchLanguage')">
               <Languages class="h-5 w-5" />
             </span>
-            <span class="ml-1 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full ring-1 ring-border">
+            <span class="inline-flex size-6 shrink-0 items-center justify-center rounded-full ring-1 ring-border @md:ml-1 @md:size-10">
               <img
                 v-if="props.payload.layout.viewer.avatarUrl"
                 :src="props.payload.layout.viewer.avatarUrl"
                 :alt="props.payload.layout.viewer.username"
-                class="h-8 w-8 rounded-full object-cover"
+                class="size-6 rounded-full object-cover @md:size-8"
               />
-              <span v-else class="h-8 w-8 rounded-full bg-muted" />
+              <span v-else class="size-6 rounded-full bg-muted @md:size-8" />
             </span>
           </div>
         </div>
       </header>
 
-      <div class="mx-auto grid w-full max-w-[1600px] grid-cols-[224px_minmax(0,1fr)] gap-3 px-5 py-3">
+      <div class="mx-auto grid w-full max-w-[1600px] grid-cols-1 gap-3 px-3 py-3 @2xl:grid-cols-[224px_minmax(0,1fr)] @2xl:px-5">
         <aside class="-my-3 min-w-0 self-start">
           <nav class="py-3">
             <div class="space-y-0.5 pb-2">
@@ -507,19 +539,18 @@ onMounted(load)
                 <span class="min-w-0 flex-1 truncate">{{ t(item.labelKey) }}</span>
               </div>
 
-              <Draggable v-model="config.mainMenu" item-key="id" handle=".chrome-drag-item" class="space-y-0.5">
+              <Draggable v-model="config.mainMenu" item-key="id" v-bind="dragOptions" handle=".chrome-drag-label" class="space-y-0.5">
                 <template #item="{ element, index }">
-                  <div class="chrome-drag-item group relative flex h-8 cursor-grab items-center gap-2 rounded-md px-2 text-[13px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground active:cursor-grabbing" :class="{ 'opacity-40': !element.enabled }">
-                    <LinkIcon class="h-4 w-4 shrink-0 opacity-80" />
-                    <span class="min-w-0 flex-1 truncate">{{ element.label || adminText('k00dd') }}</span>
-                    <span class="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-                      <button type="button" class="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-card/80 text-muted-foreground backdrop-blur transition hover:scale-110 hover:bg-[var(--gf-color-primary)]/10 hover:text-[var(--gf-color-primary)]" @click.stop="openItem('mainMenu', index)">
-                        <Pencil class="h-4 w-4" />
-                      </button>
-                      <button type="button" class="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-card/80 text-muted-foreground backdrop-blur transition hover:scale-110 hover:bg-destructive/10 hover:text-destructive" @click.stop="removeItem('mainMenu', index)">
-                        <Trash2 class="h-4 w-4" />
-                      </button>
+                  <div class="chrome-drag-item flex min-h-8 items-center gap-2 rounded-md pl-2 text-[13px] font-medium text-muted-foreground hover:bg-accent">
+                    <span class="chrome-drag-label flex min-w-0 flex-1 cursor-grab items-center gap-2 py-1 active:cursor-grabbing pointer-coarse:py-3" :class="{ 'opacity-50': !element.enabled }">
+                      <LinkIcon class="size-4 shrink-0" />
+                      <span class="truncate" :title="element.label">{{ element.label || adminText('k00dd') }}</span>
                     </span>
+                    <SiteChromeItemActions
+                      :label="element.label || adminText('k00dd')"
+                      @edit="openItem('mainMenu', index)"
+                      @remove="removeItem('mainMenu', index)"
+                    />
                   </div>
                 </template>
                 <template #footer>
@@ -551,19 +582,18 @@ onMounted(load)
                   <component :is="item.icon" class="h-4 w-4 shrink-0" />
                   <span class="truncate">{{ t(item.labelKey) }}</span>
                 </div>
-                <Draggable v-model="config.resources" item-key="id" handle=".chrome-drag-item" class="space-y-px">
+                <Draggable v-model="config.resources" item-key="id" v-bind="dragOptions" handle=".chrome-drag-label" class="space-y-px">
                   <template #item="{ element, index }">
-                    <div class="chrome-drag-item group relative flex h-7 cursor-grab items-center gap-2 rounded-md px-2 text-[13px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground active:cursor-grabbing" :class="{ 'opacity-40': !element.enabled }">
-                      <LinkIcon class="h-4 w-4 shrink-0 opacity-80" />
-                      <span class="min-w-0 flex-1 truncate">{{ element.label || adminText('k00dd') }}</span>
-                      <span class="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-                        <button type="button" class="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-card/80 text-muted-foreground backdrop-blur transition hover:scale-110 hover:bg-[var(--gf-color-primary)]/10 hover:text-[var(--gf-color-primary)]" @click.stop="openItem('resources', index)">
-                          <Pencil class="h-4 w-4" />
-                        </button>
-                        <button type="button" class="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-card/80 text-muted-foreground backdrop-blur transition hover:scale-110 hover:bg-destructive/10 hover:text-destructive" @click.stop="removeItem('resources', index)">
-                          <Trash2 class="h-4 w-4" />
-                        </button>
+                    <div class="chrome-drag-item flex min-h-8 items-center gap-2 rounded-md pl-2 text-[13px] font-medium text-muted-foreground hover:bg-accent">
+                      <span class="chrome-drag-label flex min-w-0 flex-1 cursor-grab items-center gap-2 py-1 active:cursor-grabbing pointer-coarse:py-3" :class="{ 'opacity-50': !element.enabled }">
+                        <LinkIcon class="size-4 shrink-0" />
+                        <span class="truncate" :title="element.label">{{ element.label || adminText('k00dd') }}</span>
                       </span>
+                      <SiteChromeItemActions
+                        :label="element.label || adminText('k00dd')"
+                        @edit="openItem('resources', index)"
+                        @remove="removeItem('resources', index)"
+                      />
                     </div>
                   </template>
                   <template #footer>
@@ -578,33 +608,25 @@ onMounted(load)
             <div
               v-for="(group, groupIndex) in config.sidebarGroups"
               :key="group.id"
-              class="group mt-2"
+              class="mt-2"
             >
-              <div class="mb-1 flex h-5 items-center px-2">
+              <div class="mb-1 flex min-h-7 items-center pl-2">
                 <div class="min-w-0 flex-1 truncate text-[10px] font-bold uppercase tracking-wide text-muted-foreground">{{ group.title }}</div>
-                <div class="flex items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100">
-                  <button type="button" class="inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground transition hover:scale-110 hover:bg-[var(--gf-color-primary)]/10 hover:text-[var(--gf-color-primary)]" @click="openGroup(groupIndex)">
-                    <Pencil class="h-3.5 w-3.5" />
-                  </button>
-                  <button type="button" class="inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground transition hover:scale-110 hover:bg-destructive/10 hover:text-destructive" @click="removeGroup(groupIndex)">
-                    <Trash2 class="h-3.5 w-3.5" />
-                  </button>
-                </div>
+                <SiteChromeItemActions :label="group.title" @edit="openGroup(groupIndex)" @remove="removeGroup(groupIndex)" />
               </div>
 
-              <Draggable v-model="group.items" item-key="id" handle=".chrome-drag-item" class="space-y-px">
+              <Draggable v-model="group.items" item-key="id" v-bind="dragOptions" handle=".chrome-drag-label" class="space-y-px">
                 <template #item="{ element, index }">
-                  <div class="chrome-drag-item group/item relative flex h-7 cursor-grab items-center gap-2 rounded-md px-2 text-[13px] font-medium text-muted-foreground transition-colors duration-150 hover:bg-accent hover:text-foreground active:cursor-grabbing" :class="{ 'opacity-40': !element.enabled }">
-                    <LinkIcon class="h-4 w-4 shrink-0 opacity-80" />
-                    <span class="min-w-0 flex-1 truncate">{{ element.label || adminText('k00dd') }}</span>
-                    <span class="absolute right-1 top-1/2 flex -translate-y-1/2 items-center gap-0.5 opacity-0 transition-opacity duration-150 group-hover/item:opacity-100">
-                      <button type="button" class="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-card/80 text-muted-foreground backdrop-blur transition hover:scale-110 hover:bg-[var(--gf-color-primary)]/10 hover:text-[var(--gf-color-primary)]" @click.stop="openSidebarGroupItem(groupIndex, index)">
-                        <Pencil class="h-4 w-4" />
-                      </button>
-                      <button type="button" class="inline-flex h-5 w-5 items-center justify-center rounded-sm bg-card/80 text-muted-foreground backdrop-blur transition hover:scale-110 hover:bg-destructive/10 hover:text-destructive" @click.stop="removeSidebarGroupItem(groupIndex, index)">
-                        <Trash2 class="h-4 w-4" />
-                      </button>
+                  <div class="chrome-drag-item flex min-h-8 items-center gap-2 rounded-md pl-2 text-[13px] font-medium text-muted-foreground hover:bg-accent">
+                    <span class="chrome-drag-label flex min-w-0 flex-1 cursor-grab items-center gap-2 py-1 active:cursor-grabbing pointer-coarse:py-3" :class="{ 'opacity-50': !element.enabled }">
+                      <LinkIcon class="size-4 shrink-0" />
+                      <span class="truncate" :title="element.label">{{ element.label || adminText('k00dd') }}</span>
                     </span>
+                    <SiteChromeItemActions
+                      :label="element.label || adminText('k00dd')"
+                      @edit="openSidebarGroupItem(groupIndex, index)"
+                      @remove="removeSidebarGroupItem(groupIndex, index)"
+                    />
                   </div>
                 </template>
                 <template #footer>
@@ -628,41 +650,40 @@ onMounted(load)
               <div v-if="!categories.length" class="px-2 py-1 text-[13px] text-muted-foreground">{{ adminText('k00dl') }}</div>
             </div>
 
-            <footer
-              class="-mx-1 mt-0 cursor-pointer rounded-md border border-dashed border-transparent px-3 py-1 text-xs leading-5 text-muted-foreground transition hover:border-[var(--gf-color-primary)]/25 hover:bg-[var(--gf-color-primary)]/5"
-              @click="footerManageOpen = true"
-            >
-              <div v-if="ensureFooterInfo().list.length" class="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-                <span
-                  v-for="link in ensureFooterInfo().list"
-                  :key="`${link.name}-${link.url}`"
-                  class="inline-flex min-h-5 items-center rounded"
-                >
-                  {{ link.name || adminText('k00dd') }}
+            <footer class="mt-2">
+              <button
+                type="button"
+                class="flex min-h-11 w-full flex-col justify-center gap-1 rounded-md border border-dashed px-2 py-2 text-left text-xs leading-5 text-muted-foreground hover:bg-accent"
+                @click="footerManageOpen = true"
+              >
+                <span class="flex w-full items-center gap-2 font-medium text-foreground">
+                  <Pencil class="size-3.5" />{{ adminText('k00eb') }}
                 </span>
-              </div>
-              <div v-if="ensureFooterInfo().primary.length" class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-muted-foreground">
-                <span
-                  v-for="item in ensureFooterInfo().primary"
-                  :key="item.content"
-                  class="inline-flex min-h-5 items-center rounded"
-                >
-                  {{ item.content || adminText('k00dd') }}
+                <span v-if="ensureFooterInfo().list.length" class="flex flex-wrap gap-x-3 wrap-anywhere">
+                  <span v-for="link in ensureFooterInfo().list" :key="footerLinkKey(link)">
+                    {{ link.name || adminText('k00dd') }}
+                  </span>
                 </span>
-              </div>
+                <span v-if="ensureFooterInfo().primary.length" class="flex flex-wrap gap-x-3 wrap-anywhere">
+                  <span v-for="item in ensureFooterInfo().primary" :key="footerPrimaryKey(item)">
+                    {{ item.content || adminText('k00dd') }}
+                  </span>
+                </span>
+              </button>
             </footer>
           </nav>
         </aside>
 
-        <main class="min-w-0 overflow-hidden rounded-lg border border-border bg-card">
+        <main class="min-w-0 rounded-lg border border-border bg-card">
           <!-- tabs（最新/热门/流行）+ 视图切换：预览区内可交互，结构与前台一致（轻量 tab，无轨道） -->
-          <div class="flex h-14 items-center justify-between gap-3 border-b border-border px-4">
-            <div class="flex items-center gap-2">
+          <div class="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-border px-2 py-2 @2xl:px-4">
+            <div class="flex flex-wrap items-center gap-1">
               <button
                 v-for="tab in previewTabs"
                 :key="tab.key"
                 type="button"
-                class="rounded-md px-3 py-1.5 text-sm transition-colors duration-150"
+                class="rounded-md px-2 py-1.5 text-sm transition-colors duration-150 pointer-coarse:min-h-11"
+                :aria-pressed="previewTab === tab.key"
                 :class="previewTab === tab.key
                   ? 'bg-[var(--gf-color-primary)] font-semibold text-[var(--gf-color-primary-content)]'
                   : 'font-medium text-muted-foreground hover:bg-muted/80 hover:text-foreground'"
@@ -671,10 +692,10 @@ onMounted(load)
                 {{ t(tab.labelKey) }}
               </button>
             </div>
-            <div class="flex shrink-0 items-center gap-0.5 rounded-full border border-border bg-card p-0.5">
+            <div class="flex flex-wrap items-center gap-0.5 rounded-full border border-border bg-card p-0.5">
               <button
                 type="button"
-                class="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold transition-colors duration-150"
+                class="inline-flex h-7 items-center gap-1 rounded-full pointer-coarse:min-h-11 px-2.5 text-xs font-semibold transition-colors duration-150"
                 :class="previewFeedMode === 'table'
                   ? 'bg-[var(--gf-color-primary)] text-[var(--gf-color-primary-content)]'
                   : 'text-muted-foreground hover:text-foreground'"
@@ -685,7 +706,7 @@ onMounted(load)
               </button>
               <button
                 type="button"
-                class="inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-xs font-semibold transition-colors duration-150"
+                class="inline-flex h-7 items-center gap-1 rounded-full pointer-coarse:min-h-11 px-2.5 text-xs font-semibold transition-colors duration-150"
                 :class="previewFeedMode === 'card'
                   ? 'bg-[var(--gf-color-primary)] text-[var(--gf-color-primary-content)]'
                   : 'text-muted-foreground hover:text-foreground'"
@@ -709,21 +730,21 @@ onMounted(load)
     </section>
 
     <Dialog :open="brandDialogOpen" @update:open="brandDialogOpen = $event">
-      <DialogContent class="sm:max-w-md">
+      <DialogContent :class="[dialogClass, 'sm:max-w-md']">
         <DialogHeader>
           <DialogTitle>{{ adminText('k0085') }}</DialogTitle>
-          <DialogDescription>{{ adminText('k00ec') }}</DialogDescription>
+          <DialogDescription>{{ adminText('k00dq') }}</DialogDescription>
         </DialogHeader>
 
-        <form class="grid gap-4" @submit.prevent="saveBrandDialog">
-          <div role="radiogroup" class="inline-flex w-fit rounded-lg bg-muted p-0.5 text-sm">
+        <form class="grid min-w-0 grid-cols-1 gap-4" @submit.prevent="saveBrandDialog">
+          <div role="radiogroup" :aria-label="adminText('k0085')" class="inline-flex w-fit max-w-full flex-wrap rounded-lg bg-muted p-0.5 text-sm">
             <button
               v-for="option in [{ value: 'default', label: adminText('k0086') }, { value: 'text', label: adminText('k0087') }, { value: 'image', label: adminText('k0088') }] as const"
               :key="option.value"
               type="button"
               role="radio"
               :aria-checked="brandForm.brandType === option.value"
-              class="rounded-md px-3 py-1.5 font-medium transition-colors"
+              class="rounded-md px-3 py-1.5 font-medium transition-colors pointer-coarse:min-h-11"
               :class="brandForm.brandType === option.value ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
               @click="brandForm.brandType = option.value"
             >{{ option.label }}</button>
@@ -741,9 +762,9 @@ onMounted(load)
 
           <label v-if="brandForm.brandType === 'image'" class="grid gap-1.5 text-sm">
             <span class="font-medium">{{ adminText('k008a') }}</span>
-            <div class="flex gap-2">
-              <Input v-model="brandForm.brandImage" placeholder="Brand Image URL" />
-              <Button variant="outline" type="button" class="relative shrink-0 overflow-hidden">
+            <div class="flex flex-wrap gap-2">
+              <Input v-model="brandForm.brandImage" class="min-w-0 flex-1 basis-48" placeholder="Brand Image URL" />
+              <Button variant="outline" type="button" class="relative shrink-0 overflow-hidden pointer-coarse:min-h-11">
                 <Upload class="mr-2 h-4 w-4" />{{ adminText('k0084') }}
                 <input type="file" accept="image/*" class="absolute inset-0 cursor-pointer opacity-0" @change="uploadBrandImage" />
               </Button>
@@ -759,13 +780,13 @@ onMounted(load)
     </Dialog>
 
     <Dialog :open="dialog !== null" @update:open="(open) => !open && (dialog = null)">
-      <DialogContent class="sm:max-w-lg">
+      <DialogContent :class="[dialogClass, 'sm:max-w-lg']">
         <DialogHeader>
           <DialogTitle>{{ dialog?.index === null ? adminText('k00do') : adminText('k00dp') }}</DialogTitle>
           <DialogDescription>{{ adminText('k00dq') }}</DialogDescription>
         </DialogHeader>
 
-        <form class="grid gap-4" @submit.prevent="saveItem">
+        <form class="grid min-w-0 grid-cols-1 gap-4" @submit.prevent="saveItem">
           <label class="grid gap-1.5 text-sm">
             <span class="font-medium">{{ adminText('k00dr') }}</span>
             <AdminSelect v-model="form.type" :options="[{ value: 'link', label: adminText('k00ds') }, { value: 'text', label: adminText('k00dt') }]" class="w-full" />
@@ -791,13 +812,13 @@ onMounted(load)
     </Dialog>
 
     <Dialog :open="groupDialog !== null" @update:open="(open) => !open && (groupDialog = null)">
-      <DialogContent class="sm:max-w-md">
+      <DialogContent :class="[dialogClass, 'sm:max-w-md']">
         <DialogHeader>
           <DialogTitle>{{ groupDialog?.index === null ? adminText('k00e4') : adminText('k00e5') }}</DialogTitle>
           <DialogDescription>{{ adminText('k00e6') }}</DialogDescription>
         </DialogHeader>
 
-        <form class="grid gap-4" @submit.prevent="saveGroup">
+        <form class="grid min-w-0 grid-cols-1 gap-4" @submit.prevent="saveGroup">
           <label class="grid gap-1.5 text-sm">
             <span class="font-medium">{{ adminText('k00e7') }}</span>
             <Input v-model="groupForm.title" :placeholder="adminText('k00e8')" />
@@ -811,7 +832,7 @@ onMounted(load)
     </Dialog>
 
     <Dialog :open="footerManageOpen" @update:open="footerManageOpen = $event">
-      <DialogContent class="gap-3 p-4 sm:max-w-3xl">
+      <DialogContent :class="[dialogClass, 'gap-3 p-4 sm:max-w-3xl']">
         <DialogHeader>
           <DialogTitle>{{ adminText('k00eb') }}</DialogTitle>
           <DialogDescription>{{ adminText('k00ec') }}</DialogDescription>
@@ -820,25 +841,23 @@ onMounted(load)
         <div class="rounded-md border border-dashed border-border/70 bg-card px-4 py-3">
           <footer class="text-xs leading-5 text-muted-foreground">
             <Draggable
+              v-bind="dragOptions"
               v-model="ensureFooterInfo().list"
               :item-key="footerLinkKey"
               handle=".footer-manage-drag"
               class="flex flex-wrap items-center gap-x-3 gap-y-0.5"
             >
               <template #item="{ element, index }">
-                <span class="group inline-flex min-h-6 items-center gap-0.5 rounded-md transition-colors hover:bg-accent/80">
-                  <span class="footer-manage-drag cursor-grab rounded px-1 text-foreground/35 opacity-0 transition group-hover:opacity-100 active:cursor-grabbing">⋮⋮</span>
-                  <button type="button" class="max-w-40 truncate rounded px-1 text-left transition hover:text-foreground" @click="openFooterLink(index)">
+                <span class="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md hover:bg-accent">
+                  <span class="footer-manage-drag inline-flex size-7 shrink-0 cursor-grab items-center justify-center text-muted-foreground active:cursor-grabbing pointer-coarse:size-11" aria-hidden="true">⋮⋮</span>
+                  <button type="button" class="min-w-0 max-w-40 truncate rounded px-1 text-left hover:text-foreground pointer-coarse:min-h-11" @click="openFooterLink(index)">
                     {{ element.name || adminText('k00dd') }}
                   </button>
-                  <span class="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-                    <button type="button" class="inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground transition hover:scale-110 hover:bg-[var(--gf-color-primary)]/10 hover:text-[var(--gf-color-primary)]" @click.stop="openFooterLink(index)">
-                      <Pencil class="h-3.5 w-3.5" />
-                    </button>
-                    <button type="button" class="inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground transition hover:scale-110 hover:bg-destructive/10 hover:text-destructive" @click.stop="removeFooterLink(index)">
-                      <Trash2 class="h-3.5 w-3.5" />
-                    </button>
-                  </span>
+                  <SiteChromeItemActions
+                    :label="element.name || adminText('k00dd')"
+                    @edit="openFooterLink(index)"
+                    @remove="removeFooterLink(index)"
+                  />
                 </span>
               </template>
               <template #footer>
@@ -850,25 +869,23 @@ onMounted(load)
             </Draggable>
 
             <Draggable
+              v-bind="dragOptions"
               v-model="ensureFooterInfo().primary"
               :item-key="footerPrimaryKey"
               handle=".footer-manage-drag"
               class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5"
             >
               <template #item="{ element, index }">
-                <span class="group inline-flex min-h-6 items-center gap-0.5 rounded-md transition-colors hover:bg-accent/80">
-                  <span class="footer-manage-drag cursor-grab rounded px-1 text-foreground/35 opacity-0 transition group-hover:opacity-100 active:cursor-grabbing">⋮⋮</span>
-                  <button type="button" class="max-w-72 truncate rounded px-1 text-left transition hover:text-foreground" @click="openFooterPrimary(index)">
+                <span class="inline-flex min-w-0 max-w-full items-center gap-1 rounded-md hover:bg-accent">
+                  <span class="footer-manage-drag inline-flex size-7 shrink-0 cursor-grab items-center justify-center text-muted-foreground active:cursor-grabbing pointer-coarse:size-11" aria-hidden="true">⋮⋮</span>
+                  <button type="button" class="min-w-0 max-w-72 truncate rounded px-1 text-left hover:text-foreground pointer-coarse:min-h-11" @click="openFooterPrimary(index)">
                     {{ element.content || adminText('k00dd') }}
                   </button>
-                  <span class="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
-                    <button type="button" class="inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground transition hover:scale-110 hover:bg-[var(--gf-color-primary)]/10 hover:text-[var(--gf-color-primary)]" @click.stop="openFooterPrimary(index)">
-                      <Pencil class="h-3.5 w-3.5" />
-                    </button>
-                    <button type="button" class="inline-flex h-5 w-5 items-center justify-center rounded-sm text-muted-foreground transition hover:scale-110 hover:bg-destructive/10 hover:text-destructive" @click.stop="removeFooterPrimary(index)">
-                      <Trash2 class="h-3.5 w-3.5" />
-                    </button>
-                  </span>
+                  <SiteChromeItemActions
+                    :label="element.content || adminText('k00dd')"
+                    @edit="openFooterPrimary(index)"
+                    @remove="removeFooterPrimary(index)"
+                  />
                 </span>
               </template>
               <template #footer>
@@ -888,13 +905,13 @@ onMounted(load)
     </Dialog>
 
     <Dialog :open="footerDialog !== null" @update:open="(open) => !open && (footerDialog = null)">
-      <DialogContent class="sm:max-w-md">
+      <DialogContent :class="[dialogClass, 'sm:max-w-md']">
         <DialogHeader>
           <DialogTitle>{{ footerDialog?.kind === 'primary' ? adminText('k00dn') : adminText('k00dm') }}</DialogTitle>
           <DialogDescription>{{ adminText('k00ec') }}</DialogDescription>
         </DialogHeader>
 
-        <form v-if="footerDialog?.kind === 'link'" class="grid gap-4" @submit.prevent="saveFooterEntry">
+        <form v-if="footerDialog?.kind === 'link'" class="grid min-w-0 grid-cols-1 gap-4" @submit.prevent="saveFooterEntry">
           <label class="grid gap-1.5 text-sm">
             <span class="font-medium">{{ adminText('k00ed') }}</span>
             <Input v-model="footerLinkForm.name" :placeholder="adminText('k00ee')" />
@@ -909,7 +926,7 @@ onMounted(load)
           </DialogFooter>
         </form>
 
-        <form v-else class="grid gap-4" @submit.prevent="saveFooterEntry">
+        <form v-else class="grid min-w-0 grid-cols-1 gap-4" @submit.prevent="saveFooterEntry">
           <label class="grid gap-1.5 text-sm">
             <span class="font-medium">{{ adminText('k00dn') }}</span>
             <Input v-model="footerPrimaryForm.content" :placeholder="adminText('k00dn')" />
@@ -924,3 +941,39 @@ onMounted(load)
 
   </BasicPage>
 </template>
+
+<style>
+/* With the landscape keyboard and native toolbar, the web view can be one row high. */
+@media (max-height: 220px) {
+  .site-layout-dialog {
+    max-height: calc(100dvh - 8px);
+    padding-block: 0.5rem 2px;
+  }
+}
+
+/* A medium touch sheet leaves the preview above it. WKWebView does not
+   expose the fold by default. Keep the dialog below the viewport midpoint
+   and release this constraint when the keyboard makes the viewport shallow. */
+@media (pointer: coarse) and (orientation: portrait) and (32rem <= width < 48rem) {
+  .site-layout-dialog {
+    top: auto;
+    bottom: 1rem;
+    translate: -50% 0;
+    max-height: 50dvh;
+    padding: 1rem;
+    gap: 0.75rem;
+  }
+
+  .site-layout-dialog form {
+    gap: 0.75rem;
+  }
+}
+
+@media (max-height: 220px) and (min-width: 540px),
+       (pointer: coarse) and (orientation: portrait) and (32rem <= width < 48rem) {
+  .site-layout-dialog form label:has([data-slot="input"]) {
+    grid-template-columns: minmax(0, 7rem) minmax(0, 1fr);
+    align-items: center;
+  }
+}
+</style>

@@ -274,6 +274,13 @@ partial failures; it does not report success until the requested deletion comple
 offline use leads to an honest empty state. Retention limits apply by age and size without evicting
 user work.
 
+`Current`: opening sign-in over a retained page defers the cache sweep only when secure
+storage confirms there is no session token. This keeps the public page's category generations
+and reading position intact on cancellation. A root sign-in route (including logout and 401
+recovery), an existing token or a failed read still starts cleanup on entry, even if the
+route has already been dismissed. Authentication advances the session epoch if needed and
+awaits successful cleanup before committing staged credentials.
+
 Session cache views receive the cleanup coordinator as an application-layer dependency; the database
 provider only owns the database lifetime and never reads back into its coordinator. Captured views
 retain that cleanup capability across a session-epoch change. Shared topic/chat views perform one

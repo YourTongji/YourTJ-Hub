@@ -120,7 +120,7 @@
   "authForgotTitle": "Reset password",
   "authContinueAfterLogin": "Sign in to continue where you left off.",
   "authSignInMethods": "Other sign-in options",
-  "authMoreSignInMethods": "More sign-in options",
+  "authMoreSignInMethods": "Sign-in options",
   "authLoginSubtitle": "Welcome back. Continue your discussions and writing.",
   "authRegisterSubtitle": "Create an account and join the campus conversation.",
   "authForgotSubtitle": "Enter your email and we will send a reset link.",

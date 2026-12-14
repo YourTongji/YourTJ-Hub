@@ -6,6 +6,7 @@ import 'package:ui_kit/src/components/gf_glass_icon_button.dart';
 import 'package:ui_kit/src/components/gf_glass_segmented_control.dart';
 import 'package:ui_kit/src/components/gf_icon_button.dart';
 import 'package:ui_kit/src/components/surfaces/gf_glass_group.dart';
+import 'package:ui_kit/src/components/surfaces/gf_glass_surface.dart';
 import 'package:ui_kit/src/theme/gf_theme.dart';
 
 Widget _app(Widget child, {Brightness brightness = Brightness.light}) {
@@ -126,6 +127,57 @@ void main() {
   });
 
   group('GfGlassPillButton', () {
+    for (final brightness in Brightness.values) {
+      testWidgets('disabled pill is quiet and legible in $brightness', (
+        tester,
+      ) async {
+        final haptics = _installHapticSpy(tester);
+        final colors = GfColors.forBrightness(brightness);
+        for (final enabled in [true, false, true]) {
+          await tester.pumpWidget(
+            _app(
+              GfGlassPillButton(
+                variant: GfGlassVariant.tinted,
+                onPressed: enabled ? () {} : null,
+                child: const Text('写课评'),
+              ),
+              brightness: brightness,
+            ),
+          );
+          await tester.pumpAndSettle();
+          final surface = tester.widget<GfGlassSurface>(
+            find.byType(GfGlassSurface),
+          );
+          expect(
+            surface.variant,
+            enabled ? GfGlassVariant.tinted : GfGlassVariant.regular,
+          );
+          expect(surface.elevation, enabled);
+          if (enabled) continue;
+          final label = find.text('写课评');
+          final element = tester.element(label);
+          expect(
+            DefaultTextStyle.of(element).style.color,
+            colors.textSecondary,
+          );
+          expect(IconTheme.of(element).color, colors.textSecondary);
+          expect(
+            find.ancestor(
+              of: label,
+              matching: find.byWidgetPredicate(
+                (w) => w is Opacity && w.opacity < 1,
+              ),
+            ),
+            findsNothing,
+          );
+          expect(find.byType(BackdropFilter), findsNothing);
+          await tester.tap(label);
+          await tester.pumpAndSettle();
+          expect(haptics, isEmpty);
+        }
+      });
+    }
+
     testWidgets('renders regular & tinted pills, triggers haptics, and handles keyboard', (
       WidgetTester tester,
     ) async {

@@ -726,6 +726,20 @@ void main() {
         tester.getRect(find.byType(GfPostComposer)).left,
         greaterThanOrEqualTo(tester.getRect(replies).left),
       );
+      tester.view.viewInsets = const FakeViewPadding(bottom: 240);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(body).bottom, lessThanOrEqualTo(669 - 240));
+      expect(
+        tester.getRect(replies).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byType(GfPostComposer)).top),
+      );
+      expect(
+        tester.widget<SingleChildScrollView>(body).controller!.offset,
+        closeTo(bodyOffset, 1),
+      );
+      expect(replyController.offset, closeTo(activeReplyOffset, 1));
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
       tester.view.physicalSize = const Size(390, 844);
       await tester.pumpAndSettle();
       expect(body, findsNothing);
@@ -1607,6 +1621,55 @@ void main() {
     expect(server.calls.last, 'anchor=0 before=8 after=0 limit=0');
     expect(find.text('7楼内容'), findsOneWidget);
     expect(find.text('8楼内容'), findsOneWidget);
+    await disposePage(tester);
+  });
+
+  testWidgets('外屏快速回复遇到验证码时展开验证并保留草稿', (tester) async {
+    tester.view.physicalSize = const Size(466, 678);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+    tester.view.viewPadding = tester.view.padding;
+    addTearDown(tester.view.reset);
+    await pumpTopic(
+      tester,
+      page: anchoredPageJson(
+        posts: [floorPost(1), floorPost(2)],
+        hasBefore: false,
+        hasAfter: false,
+      ),
+      reservedRegions: const WindowReservedRegions(
+        size: Size(466, 678),
+        safeArea: EdgeInsets.only(right: 84, bottom: 34),
+        occlusions: [Rect.fromLTWH(382, 0, 84, 208)],
+      ),
+      requireReplyCaptcha: true,
+    );
+    const draft = '这是我的快速回复';
+    await tester.enterText(find.byType(EditableText), draft);
+    tester.view.padding = const FakeViewPadding(right: 84);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 304);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(GfFloatingComposer.trailingOrbKey));
+    await tester.pumpAndSettle();
+    final captcha = find.byKey(const Key('reply-captcha'));
+    expect(captcha.hitTestable(), findsOneWidget);
+    expect(tester.getRect(captcha).bottom, lessThanOrEqualTo(374));
+    expect(composer(tester).controller.text, draft);
+    expect(server.posts, hasLength(15));
+    await tester.enterText(
+      find.descendant(of: captcha, matching: find.byType(EditableText)),
+      'ABCD',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(GfPostComposer),
+        matching: find.text(l10nOf(tester).commonSend),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(server.posts.last.content, draft);
+    expect(server.posts, hasLength(16));
     await disposePage(tester);
   });
 

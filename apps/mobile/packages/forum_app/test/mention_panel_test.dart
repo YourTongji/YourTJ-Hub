@@ -62,6 +62,40 @@ Widget host(
 }
 
 void main() {
+  testWidgets(
+    'narrow mention results keep the account distinguishable below the name',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(170, 172);
+      addTearDown(tester.view.reset);
+      final session = MentionSessionController(searchUsers: (_) async => []);
+      addTearDown(session.dispose);
+      session.updateContext(
+        local: [
+          user(2, 'alice_tj', nickname: '爱丽丝', tag: MentionTag.replyTarget),
+          user(3, 'alice_us', nickname: '爱丽丝', tag: MentionTag.participant),
+        ],
+        currentUserId: 0,
+      );
+      session.handleValue('@');
+      for (final scale in [1.0, 1.6]) {
+        await tester.pumpWidget(
+          host(session, textScaler: TextScaler.linear(scale)),
+        );
+        await tester.pumpAndSettle();
+        final handle = find.text('@alice_tj');
+        expect(tester.getSize(handle).width, greaterThanOrEqualTo(72));
+        expect(
+          tester.getRect(handle).top,
+          greaterThanOrEqualTo(tester.getRect(find.text('爱丽丝').first).bottom),
+        );
+        expect(handle.hitTestable(), findsOneWidget);
+        expect(find.text('Replying to'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    },
+  );
+
   testWidgets('server bot metadata survives a duplicate local candidate', (
     tester,
   ) async {
@@ -148,6 +182,29 @@ void main() {
     },
   );
 
+  testWidgets(
+    'short failed search still offers local candidates before its hint',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(340, 60);
+      addTearDown(tester.view.reset);
+      final session = MentionSessionController(
+        searchUsers: (_) async => throw Exception('offline'),
+      );
+      addTearDown(session.dispose);
+      session.updateContext(local: [user(2, 'author')], currentUserId: 1);
+      await tester.pumpWidget(host(session));
+      session.handleValue('@au');
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(find.text('@author').hitTestable(), findsOneWidget);
+      await tester.ensureVisible(find.text(messages.searchFailed));
+      await tester.pumpAndSettle();
+      expect(find.text(messages.searchFailed).hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('failed search is visible even with matching local candidates', (
     tester,
   ) async {
@@ -198,6 +255,11 @@ void main() {
     expect(find.text('小明'), findsOneWidget);
     expect(find.text('@bob'), findsOneWidget);
     expect(find.text('Participant'), findsOneWidget);
+    // A short list must not occupy the entire four-row viewport.
+    expect(
+      tester.getSize(find.byType(ListView)).height,
+      lessThanOrEqualTo(2 * kMentionRowHeight + 8),
+    );
 
     await tester.tap(find.text('小明'));
     expect(selected, isNotNull);

@@ -37,6 +37,7 @@ class _LoginOptions implements HttpClientAdapter {
     required this.github,
     required this.apple,
     required this.policies,
+    required this.passkey,
   });
 
   final bool tongji;
@@ -44,6 +45,7 @@ class _LoginOptions implements HttpClientAdapter {
   final bool github;
   final bool apple;
   final bool policies;
+  final bool passkey;
 
   @override
   void close({bool force = false}) {}
@@ -58,7 +60,7 @@ class _LoginOptions implements HttpClientAdapter {
       return ResponseBody.fromString(
         jsonEncode({
           'code': 0,
-          'result': {'enabled': false},
+          'result': {'enabled': passkey},
         }),
         200,
         headers: {
@@ -182,6 +184,27 @@ class _Harness {
   }
 }
 
+// The UI kit normally requests the platform font. Use the bundled Latin
+// face for both measurement and painting of the controls in these tests.
+ThemeData _loginTheme(bool deviceFonts) {
+  final theme = gfThemeData(Brightness.light);
+  if (!deviceFonts) return theme;
+  final type = theme.extension<GfTypography>()!;
+  final button = theme.outlinedButtonTheme.style!;
+  final label = button.textStyle!.resolve({})!;
+  return theme.copyWith(
+    extensions: [
+      ...theme.extensions.values,
+      type.copyWith(subhead: type.subhead.copyWith(fontFamily: 'Roboto')),
+    ],
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: button.copyWith(
+        textStyle: WidgetStatePropertyAll(label.copyWith(fontFamily: 'Roboto')),
+      ),
+    ),
+  );
+}
+
 Future<_Harness> _pumpLogin(
   WidgetTester tester, {
   Size size = const Size(390, 844),
@@ -193,8 +216,10 @@ Future<_Harness> _pumpLogin(
   bool github = true,
   bool apple = false,
   bool policies = true,
+  bool passkey = false,
   Locale locale = const Locale('en'),
   double textScale = 1,
+  GfNativeWindowSnapshot? nativeWindow,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -215,6 +240,7 @@ Future<_Harness> _pumpLogin(
     github: github,
     apple: apple,
     policies: policies,
+    passkey: passkey,
   );
   final container = ProviderContainer(
     overrides: [
@@ -230,13 +256,21 @@ Future<_Harness> _pumpLogin(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
-        theme: gfThemeData(Brightness.light),
+        theme: _loginTheme(deviceFonts),
         locale: locale,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
             context,
           ).copyWith(textScaler: TextScaler.linear(textScale)),
-          child: child!,
+          child: nativeWindow == null
+              ? child!
+              : FoldableLayoutScope(
+                  metrics: FoldableLayoutMetrics.fromContext(
+                    context,
+                    nativeWindow: nativeWindow,
+                  ),
+                  child: child!,
+                ),
         ),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -245,6 +279,7 @@ Future<_Harness> _pumpLogin(
           key: UniqueKey(),
           authController: _CaptchaAuth(client, staged),
           authTokenStorage: staged,
+          passkeyAvailability: () async => passkey,
         ),
       ),
     ),
@@ -320,6 +355,447 @@ void main() {
       }
     }
   });
+
+  for (final duo in [false, true]) {
+    for (final passkey in [false, true]) {
+      testWidgets(
+        'short landscape shows all login methods (cover=$duo, passkey=$passkey)',
+        (tester) async {
+          // Both windows have already reserved 44 points for the dev strip.
+          final safe = duo
+              ? const FakeViewPadding(right: 84, bottom: 34)
+              : const FakeViewPadding(left: 62, right: 62, bottom: 20);
+          for (final language in ['zh', 'en', 'ja', 'de']) {
+            final h = await _pumpLogin(
+              tester,
+              size: duo ? const Size(678, 422) : const Size(874, 358),
+              passkey: passkey,
+              deviceFonts: true,
+              locale: Locale(language),
+            );
+            tester.view
+              ..viewPadding = safe
+              ..padding = safe;
+            await tester.pumpAndSettle();
+            final inputs = find.byType(GfInput);
+            final submit = find.widgetWithText(GfButton, h.l10n.authLoginTitle);
+            final passkeyButton = find.byKey(const Key('login-passkey'));
+            void visible(Finder target) {
+              final bounds = tester.getRect(target);
+              final view = h.viewportRect.inflate(.5);
+              expect(
+                view.contains(bounds.topLeft) &&
+                    view.contains(bounds.bottomRight),
+                isTrue,
+                reason: '$language $target $bounds outside $view',
+              );
+              expect(target.hitTestable(), findsOneWidget);
+            }
+
+            void checkActions() {
+              visible(find.bySubtype<GfSegmented<dynamic>>());
+              visible(find.widgetWithText(GfButton, h.l10n.authForgotPassword));
+              visible(inputs.first);
+              visible(submit);
+              visible(h.control);
+              expect(passkeyButton, passkey ? findsOneWidget : findsNothing);
+              if (passkey) {
+                visible(passkeyButton);
+                expect(
+                  tester.getRect(passkeyButton).overlaps(h.controlRect),
+                  isFalse,
+                );
+              }
+            }
+
+            void checkMargins(double minimum) {
+              final top =
+                  tester.getTopLeft(inputs.first).dy - h.viewportRect.top;
+              final bottom =
+                  h.viewportRect.bottom - tester.getBottomRight(submit).dy;
+              expect(
+                top,
+                greaterThanOrEqualTo(minimum),
+                reason: '$language top $top bottom $bottom',
+              );
+              expect(
+                bottom,
+                greaterThanOrEqualTo(minimum),
+                reason: '$language top $top bottom $bottom',
+              );
+              expect(
+                tester.getSize(submit).height,
+                greaterThanOrEqualTo(GfControl.large),
+              );
+              expect(
+                tester.getSize(inputs.first).height,
+                greaterThanOrEqualTo(GfControl.large),
+              );
+            }
+
+            checkActions();
+            await tester.enterText(h.input(h.l10n.authPassword), 'test');
+            tester.view
+              ..padding = FakeViewPadding(left: safe.left, right: safe.right)
+              ..viewInsets = FakeViewPadding(bottom: duo ? 193 : 180);
+            await tester.pumpAndSettle();
+            checkMargins(3);
+            if (duo) visible(find.bySubtype<GfSegmented<dynamic>>());
+            await tester.testTextInput.receiveAction(TextInputAction.next);
+            await tester.pumpAndSettle();
+            for (final target in [
+              inputs.first,
+              inputs.at(1),
+              inputs.at(2),
+              submit,
+            ]) {
+              visible(target);
+            }
+            checkMargins(6);
+            expect(
+              h.controlRect.top,
+              greaterThanOrEqualTo(h.viewportRect.bottom - .5),
+            );
+            expect(
+              tester.getRect(inputs.at(2)).overlaps(tester.getRect(submit)),
+              isFalse,
+            );
+            FocusManager.instance.primaryFocus?.unfocus();
+            tester.view
+              ..viewInsets = FakeViewPadding.zero
+              ..padding = safe;
+            await tester.pumpAndSettle();
+            checkActions();
+            expect(tester.takeException(), isNull);
+          }
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+    }
+  }
+
+  testWidgets(
+    'short landscape shows submit alongside an active captcha after rotation',
+    (tester) async {
+      final h = await _pumpLogin(
+        tester,
+        size: const Size(874, 358),
+        deviceFonts: true,
+        passkey: true,
+      );
+      const sides = FakeViewPadding(left: 62, right: 62);
+      Future<void> resize(
+        Size size,
+        FakeViewPadding safe,
+        double keyboard,
+      ) async {
+        tester.view
+          ..physicalSize = size
+          ..viewPadding = safe
+          ..padding = safe
+          ..viewInsets = FakeViewPadding(bottom: keyboard);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.enterText(h.input(h.l10n.authPassword), 'test');
+      await resize(const Size(874, 358), sides, 180);
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      final captcha = find.byType(EditableText).at(2);
+      final submit = find.widgetWithText(GfButton, h.l10n.authLoginTitle);
+      final editor = tester.state<EditableTextState>(captcha);
+      const value = TextEditingValue(
+        text: '1234',
+        selection: TextSelection.collapsed(offset: 2),
+      );
+      tester.testTextInput.updateEditingValue(value);
+      await tester.pumpAndSettle();
+      for (final (size, safe, keyboard) in const [
+        (Size(402, 768), FakeViewPadding.zero, 324.0),
+        (Size(678, 422), FakeViewPadding(right: 84), 193.0),
+        (Size(874, 358), sides, 180.0),
+      ]) {
+        await resize(size, safe, keyboard);
+        expect(tester.state<EditableTextState>(captcha), same(editor));
+        expect(editor.widget.focusNode.hasPrimaryFocus, isTrue);
+        expect(editor.widget.controller.value, value);
+        expect(tester.testTextInput.isVisible, isTrue);
+        final field = tester.getRect(find.byType(GfInput).at(2));
+        final action = tester.getRect(submit);
+        expect(h.viewportRect.inflate(.5).contains(field.topLeft), isTrue);
+        expect(h.viewportRect.inflate(.5).contains(action.bottomRight), isTrue);
+        if (size.width == 874) {
+          expect(action.left, greaterThan(field.right));
+        } else {
+          expect(action.top, greaterThan(field.bottom));
+        }
+        expect(submit.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  for (final leading in [false, true]) {
+    testWidgets(
+      'a vertical fold keeps the full login workspace during typing (leading=$leading)',
+      (tester) async {
+        final safe = EdgeInsets.only(
+          left: leading ? 84 : 0,
+          right: leading ? 0 : 84,
+          bottom: 34,
+        );
+        final window = GfNativeWindowSnapshot(
+          size: const Size(951, 669),
+          safeArea: safe,
+          divisionRects: const [Rect.fromLTRB(455.5, 0, 495.5, 669)],
+        );
+        final h = await _pumpLogin(
+          tester,
+          size: window.size,
+          nativeWindow: window,
+          textScale: 33 / 17,
+          locale: const Locale('zh'),
+        );
+        // A dev notice sits above the route. The side status strip is
+        // consumed by SafeArea before the adaptive split positions the form.
+        tester.view.viewPadding = FakeViewPadding(
+          left: safe.left,
+          top: 44,
+          right: safe.right,
+          bottom: safe.bottom,
+        );
+        tester.view.padding = tester.view.viewPadding;
+        await tester.pumpAndSettle();
+        final split = find.byKey(const ValueKey('login-adaptive-split'));
+        final field = find.byType(EditableText).first;
+        final button = find.widgetWithText(GfButton, h.l10n.authLoginTitle);
+        final input = find.byType(GfInput).first;
+        final initial = tester.getRect(input);
+        await tester.enterText(field, 'reader');
+        final editor = tester.state<EditableTextState>(field);
+        for (final inset in [227.0, 420.0, 0.0]) {
+          tester.view
+            ..viewInsets = FakeViewPadding(bottom: inset)
+            ..padding = FakeViewPadding(
+              left: safe.left,
+              top: 44,
+              right: safe.right,
+              bottom: inset == 0 ? safe.bottom : 0,
+            );
+          await tester.pumpAndSettle();
+          final workspace = tester.getRect(split);
+          expect(workspace.left, safe.left);
+          expect(workspace.right, window.size.width - safe.right);
+          expect(tester.getRect(input).left, initial.left);
+          expect(tester.getRect(input).width, initial.width);
+          expect(tester.getCenter(button).dx, initial.center.dx);
+          expect(tester.state<EditableTextState>(field), same(editor));
+          expect(editor.widget.focusNode.hasPrimaryFocus, isTrue);
+          expect(editor.widget.controller.text, 'reader');
+          expect(tester.testTextInput.isVisible, isTrue);
+          expect(tester.takeException(), isNull);
+        }
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+  }
+
+  testWidgets('tabletop login clears the fold before and during typing', (
+    tester,
+  ) async {
+    const fold = Rect.fromLTRB(0, 455.5, 669, 495.5);
+    const window = GfNativeWindowSnapshot(
+      size: Size(669, 951),
+      safeArea: EdgeInsets.only(top: 82, bottom: 34),
+      divisionRects: [fold],
+    );
+    final h = await _pumpLogin(
+      tester,
+      size: window.size,
+      // The preview notice also occupies 44 points above the route.
+      topInset: window.safeArea.top + 44,
+      bottomInset: window.safeArea.bottom,
+      nativeWindow: window,
+      locale: const Locale('zh'),
+    );
+    final username = find.byType(EditableText).first;
+    final password = h.input(h.l10n.authPassword);
+    expect(tester.getRect(password).bottom, lessThanOrEqualTo(fold.top));
+    final submit = find.widgetWithText(GfButton, h.l10n.authLoginTitle);
+    expect(tester.getRect(submit).bottom, lessThanOrEqualTo(fold.top));
+    expect(h.controlRect.top, greaterThanOrEqualTo(fold.bottom));
+    await tester.tap(h.control);
+    await tester.pumpAndSettle();
+    expect(find.byType(SignInMethodsSheet), findsOneWidget);
+    Navigator.of(tester.element(find.byType(SignInMethodsSheet))).pop();
+    await tester.pumpAndSettle();
+    await tester.enterText(username, 'reader');
+    final editor = tester.state<EditableTextState>(username);
+    const selection = TextSelection.collapsed(offset: 3);
+    editor.widget.controller.selection = selection;
+
+    for (final inset in [100.0, 360.0, 495.5, 0.0]) {
+      tester.view.viewInsets = FakeViewPadding(bottom: inset);
+      tester.view.padding = FakeViewPadding(
+        top: 126,
+        bottom: inset > 0 ? 0 : 34,
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(tester.state<EditableTextState>(username), same(editor));
+      expect(editor.widget.focusNode.hasPrimaryFocus, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(editor.widget.controller.selection, selection);
+      expect(tester.getRect(username).bottom, lessThanOrEqualTo(fold.top));
+      expect(tester.getRect(password).bottom, lessThanOrEqualTo(fold.top));
+      expect(h.control, findsOneWidget);
+    }
+    expect(h.controlRect.top, greaterThanOrEqualTo(fold.bottom));
+
+    await h.revealCaptcha();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 495.5);
+    tester.view.padding = const FakeViewPadding(top: 126);
+    await tester.pumpAndSettle();
+    await tester.enterText(h.input(h.l10n.authCaptcha), '1234');
+    await tester.pumpAndSettle();
+    expect(tester.getRect(h.captcha).bottom, lessThanOrEqualTo(fold.top));
+    expect(tester.getRect(submit).bottom, lessThanOrEqualTo(fold.top));
+    final forgot = find.widgetWithText(GfButton, h.l10n.authForgotPassword);
+    expect(tester.getRect(forgot).top, greaterThanOrEqualTo(126));
+  });
+
+  for (final language in ['en', 'de']) {
+    testWidgets('large $language labels fit single-line sign-in controls', (
+      tester,
+    ) async {
+      final h = await _pumpLogin(
+        tester,
+        // Duo cover after the side inset.
+        size: const Size(382, 634),
+        locale: Locale(language),
+        deviceFonts: true,
+        textScale: 2,
+      );
+      for (final title in [
+        h.l10n.loginModeRegister,
+        h.l10n.loginModeLogin,
+        h.l10n.authMoreSignInMethods,
+      ]) {
+        final box = tester.renderObject<RenderBox>(find.text(title).first);
+        expect(
+          box.getMaxIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(box.constraints.maxWidth),
+          reason: title,
+        );
+      }
+    });
+  }
+
+  testWidgets('German sign-in segments wrap between words at maximum size', (
+    tester,
+  ) async {
+    final h = await _pumpLogin(
+      tester,
+      size: const Size(402, 768),
+      locale: const Locale('de'),
+      deviceFonts: true,
+      textScale: 53 / 17,
+    );
+    for (final title in [h.l10n.loginModeRegister, h.l10n.loginModeLogin]) {
+      final box = tester.renderObject<RenderBox>(find.text(title).first);
+      expect(
+        box.getMinIntrinsicWidth(double.infinity),
+        lessThanOrEqualTo(box.constraints.maxWidth),
+        reason: title,
+      );
+    }
+  });
+
+  for (final language in ['en', 'de']) {
+    testWidgets(
+      'large $language sign-in options fit above the portrait keyboard',
+      (tester) async {
+        final h = await _pumpLogin(
+          tester,
+          // 18 Pro below the top inset and dev notice.
+          size: const Size(402, 768),
+          locale: Locale(language),
+          textScale: 33 / 17,
+          deviceFonts: true,
+        );
+        final selector = find.bySubtype<GfSegmented<dynamic>>();
+        final submit = find.widgetWithText(GfButton, h.l10n.authLoginTitle);
+        final fields = find.byType(EditableText);
+        for (final field in [fields.first, fields.at(1)]) {
+          await tester.tap(field);
+          tester.view.viewInsets = const FakeViewPadding(bottom: 328);
+          await tester.pumpAndSettle();
+          final visible = h.viewportRect;
+          expect(
+            tester.getTopLeft(selector).dy,
+            greaterThanOrEqualTo(visible.top),
+          );
+          expect(
+            tester.getBottomLeft(submit).dy,
+            lessThanOrEqualTo(visible.bottom),
+          );
+          expect(h.controlRect.bottom, lessThanOrEqualTo(visible.bottom + .5));
+          expect(h.control.hitTestable(), findsOneWidget);
+          expect(
+            tester.state<EditableTextState>(field).widget.focusNode.hasFocus,
+            isTrue,
+          );
+        }
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+  }
+
+  testWidgets(
+    'large keyboard reveal leaves no clipped heading above the modes',
+    (tester) async {
+      final h = await _pumpLogin(
+        tester,
+        // One half-open pane, below the 44-point dev notice.
+        size: const Size(455, 625),
+        locale: const Locale('zh'),
+        textScale: 32 / 17,
+        bottomInset: 34,
+      );
+      final title = find.text(h.l10n.authLoginTitle).first;
+      final submit = find.widgetWithText(GfButton, h.l10n.authLoginTitle);
+      final selector = find.bySubtype<GfSegmented<dynamic>>();
+      final first = find.byType(EditableText).first;
+      await tester.tap(first);
+      final editor = tester.state<EditableTextState>(first);
+      // Start with the split keyboard. Then give the title its row back
+      // and make the form short again without changing the input client.
+      for (final bottom in [227.0, 190.0, 240.0]) {
+        tester.view
+          ..padding = FakeViewPadding.zero
+          ..viewInsets = FakeViewPadding(bottom: bottom);
+        await tester.pumpAndSettle();
+        final rect = tester.getRect(title);
+        final view = h.viewportRect;
+        expect(tester.state<EditableTextState>(first), same(editor));
+        expect(editor.widget.focusNode.hasFocus, isTrue);
+        expect(
+          tester.getBottomRight(submit).dy,
+          lessThanOrEqualTo(view.bottom + .5),
+        );
+        expect(
+          tester.getTopLeft(selector).dy,
+          greaterThanOrEqualTo(view.top - .5),
+        );
+        if (bottom == 190) {
+          expect(rect.top, greaterThanOrEqualTo(view.top - .5));
+        } else {
+          expect(rect.bottom, lessThanOrEqualTo(view.top + .5));
+        }
+      }
+    },
+  );
 
   testWidgets('a short form area drops the decorative header', (tester) async {
     final short = await _pumpLogin(

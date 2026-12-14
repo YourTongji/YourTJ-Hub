@@ -76,6 +76,67 @@ Iterable<String> _richTexts(WidgetTester tester) => tester
     .map((RichText rich) => rich.text.toPlainText());
 
 void main() {
+  testWidgets('fold keeps the preview on one side and the backdrop full size', (
+    tester,
+  ) async {
+    const size = Size(951, 669);
+    const fold = Rect.fromLTWH(455.5, 0, 40, 669);
+    const safe = EdgeInsets.only(right: 84, bottom: 24);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 24);
+    tester.view.padding = tester.view.viewPadding;
+    addTearDown(tester.view.reset);
+
+    final users = _Users();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          userRepositoryProvider.overrideWithValue(users),
+          currentUserProvider.overrideWith((_) async => null),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => FoldableLayoutScope(
+            metrics: FoldableLayoutMetrics.resolve(
+              size: size,
+              safeArea: safe,
+              nativeWindow: const GfNativeWindowSnapshot(
+                size: size,
+                safeArea: safe,
+                divisionRects: [fold],
+              ),
+            ),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showUserProfilePreview(
+                  context,
+                  userId: 1,
+                  username: 'alice',
+                  avatarUrl: '',
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final profile = find.byType(UserProfilePreview);
+    final rect = tester.getRect(profile);
+    expect(rect.overlaps(fold), isFalse, reason: '$rect');
+    expect(users.cards, [1]);
+    await tester.tapAt(Offset(rect.center.dx < fold.left ? 720 : 230, 290));
+    await tester.pumpAndSettle();
+    expect(profile, findsNothing);
+  });
+
   testWidgets('author, image and body have distinct navigation targets', (
     tester,
   ) async {

@@ -738,6 +738,37 @@ class FoldableLayoutMetrics {
   bool get hasHorizontalHinge =>
       hingeRect != null && hingeRect!.width > hingeRect!.height;
 
+  /// The system's active division, expressed in a split's local coordinates.
+  ///
+  /// Pushed pages can already be inside SafeArea. Match either window width
+  /// before translating the origin. Ignore stale rotation snapshots and
+  /// nested columns whose origin can't be inferred from the window insets.
+  Rect? verticalDivisionForWidth(
+    double width, {
+    required double minLeading,
+    required double minTrailing,
+  }) {
+    final window = nativeWindow;
+    if (window == null || window.divisionRects.isEmpty) return null;
+    final removed = window.size.width - width;
+    final double origin;
+    if (removed.abs() < .5) {
+      origin = 0;
+    } else if ((removed - window.safeArea.horizontal).abs() < .5) {
+      origin = window.safeArea.left;
+    } else {
+      return null;
+    }
+    for (final rect in window.divisionRects) {
+      if (rect.isEmpty || rect.height <= rect.width) continue;
+      final local = rect.translate(-origin, 0);
+      if (local.left >= minLeading && width - local.right >= minTrailing) {
+        return local;
+      }
+    }
+    return null;
+  }
+
   /// True when on [GfWindowClass.duoInnerLandscape] and the software keyboard
   /// consumes enough vertical height (`viewInsets.bottom > 120`) that chrome
   /// must compact to protect the `>= 280–320 pt` reading viewport.
@@ -978,6 +1009,24 @@ class FoldableLayoutMetrics {
     return primary;
   }
 
+  /// A horizontal status bar can coexist with a right-hand HUD. Its height
+  /// belongs to the top inset and must never turn into a horizontal offset.
+  static bool isTrailingOcclusion(Rect rect, double width) =>
+      !rect.isEmpty &&
+      rect.right >= width - 240 &&
+      !(rect.left <= .5 && rect.right >= width - .5);
+
+  /// A rotated cover can be in the same width class as the inner portrait
+  /// display. Only reserve the portrait HUD when the window is actually tall.
+  static bool usesPortraitHudFallback(
+    Size size,
+    GfWindowClass windowClass,
+    GfNativeWindowSnapshot? nativeWindow,
+  ) =>
+      windowClass == GfWindowClass.duoInnerPortrait &&
+      size.height > size.width &&
+      nativeWindow?.userInterfaceIdiom == GfUserInterfaceIdiom.phone;
+
   static double _resolveRadialHudTopRightInset({
     required Size size,
     required EdgeInsets safeArea,
@@ -988,11 +1037,8 @@ class FoldableLayoutMetrics {
     required GfNativeWindowSnapshot? nativeWindow,
   }) {
     double inset = safeArea.right;
-    final double rightZoneThreshold = math.max(0.0, size.width - 240.0);
     for (final Rect rect in occlusionRects) {
-      final bool isTopRight =
-          rect.top < 120.0 && rect.right >= rightZoneThreshold && rect.width > 0;
-      if (isTopRight) {
+      if (rect.top < 120 && isTrailingOcclusion(rect, size.width)) {
         final double clearance = (size.width - rect.left).clamp(
           0.0,
           size.width * 0.5,
@@ -1003,9 +1049,7 @@ class FoldableLayoutMetrics {
     if (windowClass == GfWindowClass.duoInnerLandscape &&
         railEdge == GfVerticalBarEdge.trailing) {
       inset = math.max(inset, railWidth);
-    } else if (windowClass == GfWindowClass.duoInnerPortrait &&
-        nativeWindow != null &&
-        nativeWindow.userInterfaceIdiom == GfUserInterfaceIdiom.phone) {
+    } else if (usesPortraitHudFallback(size, windowClass, nativeWindow)) {
       inset = math.max(inset, duoPortraitRadialHudFallbackInset);
     }
     return inset;

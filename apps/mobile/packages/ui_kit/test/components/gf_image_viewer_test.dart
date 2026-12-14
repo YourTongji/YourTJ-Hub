@@ -36,6 +36,112 @@ Future<void> cachePhoto(WidgetTester tester, String url) async {
 
 void main() {
   group('GfImageViewer', () {
+    for (final save in [false, true]) {
+      testWidgets(
+        'fold avoids ${save ? 'save action' : 'thumbnail controls'} without shrinking the image canvas',
+        (tester) async {
+          const size = Size(951, 669);
+          const fold = Rect.fromLTWH(455.5, 0, 40, 669);
+          const safe = EdgeInsets.only(right: 84, bottom: 24);
+          tester.view.devicePixelRatio = 1;
+          tester.view.physicalSize = size;
+          tester.view.viewPadding = const FakeViewPadding(
+            right: 84,
+            bottom: 24,
+          );
+          tester.view.padding = tester.view.viewPadding;
+          addTearDown(tester.view.reset);
+
+          const images = [
+            'https://example.com/first.png',
+            'https://example.com/last.png',
+          ];
+          for (final url in images) {
+            await cachePhoto(tester, url);
+          }
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: gfThemeData(Brightness.light),
+              builder: (context, child) => FoldableLayoutScope(
+                metrics: FoldableLayoutMetrics.resolve(
+                  size: size,
+                  safeArea: safe,
+                  nativeWindow: const GfNativeWindowSnapshot(
+                    size: size,
+                    safeArea: safe,
+                    divisionRects: [fold],
+                  ),
+                ),
+                child: child!,
+              ),
+              home: Scaffold(
+                body: GfImageViewer(
+                  images: images,
+                  onSaveImage: (url) async {},
+                  saveImageLabel: 'Save photo',
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            tester
+                .getRect(find.byType(ExtendedImageGesturePageView))
+                .overlaps(fold),
+            isTrue,
+          );
+          if (save) {
+            Future<bool> showSave() => showGfImageSaveSheet(
+              tester.element(find.byType(GfImageViewer)),
+              saveImageLabel: 'Save photo',
+            );
+            final dismissed = showSave();
+            await tester.pumpAndSettle();
+            final cancel = find.text('Cancel').hitTestable();
+            expect(cancel, findsOneWidget);
+            expect(tester.getRect(cancel).overlaps(fold), isFalse);
+            await tester.tap(cancel);
+            await tester.pumpAndSettle();
+            expect(await dismissed, isFalse);
+            final result = showSave();
+            await tester.pumpAndSettle();
+            final saveButton = find
+                .ancestor(
+                  of: find.text('Save photo'),
+                  matching: find.byType(InkWell),
+                )
+                .first;
+            final rect = tester.getRect(saveButton);
+            expect(rect.overlaps(fold), isFalse, reason: '$rect');
+            await tester.tap(saveButton);
+            await tester.pumpAndSettle();
+            expect(await result, isTrue);
+          } else {
+            final rail = find.byKey(
+              const Key('gf-image-viewer-thumbnail-rail'),
+            );
+            final rect = tester.getRect(rail);
+            expect(rect.overlaps(fold), isFalse, reason: '$rect');
+            // The gradient over the photo stays continuous at the fold.
+            final backdrop = find.byKey(
+              const Key('gf-image-viewer-thumbnail-opacity'),
+            );
+            expect(
+              tester.getSize(backdrop).width,
+              size.width - safe.horizontal,
+            );
+            final next = find.byKey(
+              const ValueKey('gf-image-viewer-thumbnail-1'),
+            );
+            await tester.tap(next);
+            await tester.pumpAndSettle();
+            expect(find.text('2 / 2'), findsOneWidget);
+            expect(tester.getCenter(next).dx, closeTo(rect.center.dx, 1));
+          }
+        },
+      );
+    }
+
     for (final cancelPointer in [false, true]) {
       testWidgets(
         'vertical drag resets when ${cancelPointer ? 'cancelled' : 'a second finger joins'}',

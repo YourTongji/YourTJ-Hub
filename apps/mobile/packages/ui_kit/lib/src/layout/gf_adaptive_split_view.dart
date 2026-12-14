@@ -126,8 +126,12 @@ class GfSplitGeometry {
     double? masterFractionOverride,
     double hingeClearance = 12.0,
     bool reserveRailSpace = true,
+    bool allowSplit = true,
   }) {
-    if (!metrics.supportsSplitView || !totalWidth.isFinite || totalWidth <= 0) {
+    if (!allowSplit ||
+        !metrics.supportsSplitView ||
+        !totalWidth.isFinite ||
+        totalWidth <= 0) {
       return GfSplitGeometry(
         isSplit: false,
         totalWidth: math.max(0.0, totalWidth),
@@ -321,6 +325,7 @@ class GfAdaptiveSplitView extends StatefulWidget {
     this.railSlot,
     this.metrics,
     this.showDetailOnSinglePane = false,
+    this.allowSplit = true,
     this.animateTransitions = true,
     this.transitionDuration = const Duration(milliseconds: 280),
     this.masterBackgroundColor,
@@ -344,6 +349,9 @@ class GfAdaptiveSplitView extends StatefulWidget {
   final Widget? railSlot;
   final FoldableLayoutMetrics? metrics;
   final bool showDetailOnSinglePane;
+
+  /// Collapse a workspace without moving its live editor out of the detail slot.
+  final bool allowSplit;
   final bool animateTransitions;
   final Duration transitionDuration;
   final Color? masterBackgroundColor;
@@ -387,6 +395,7 @@ class _GfAdaptiveSplitViewState extends State<GfAdaptiveSplitView> {
           masterFractionOverride: widget.masterFractionOverride,
           hingeClearance: widget.hingeClearance,
           reserveRailSpace: widget.reserveRailSpace,
+          allowSplit: widget.allowSplit,
         );
 
         final bool showingSingleDetail =

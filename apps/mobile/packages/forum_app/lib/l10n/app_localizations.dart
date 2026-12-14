@@ -465,7 +465,7 @@ abstract class AppLocalizations {
   /// No description provided for @authMoreSignInMethods.
   ///
   /// In en, this message translates to:
-  /// **'More sign-in options'**
+  /// **'Sign-in options'**
   String get authMoreSignInMethods;
 
   /// No description provided for @authLoginSubtitle.
