@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart' show computeHitSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -134,7 +135,8 @@ class _LoginPageState extends ConsumerState<LoginPage>
   bool _loginCaptchaRevealed = false;
   bool _captchaRevealFrameScheduled = false;
   bool _captchaFocusEligible = false;
-  bool _suppressPasswordTapOutside = false;
+  PointerDownEvent? _formPress;
+  int? _fieldTransferPointer;
   bool _captchaRefreshing = false;
   bool _captchaCodeMissing = false;
   Future<void>? _captchaLoadFuture;
@@ -554,20 +556,43 @@ class _LoginPageState extends ConsumerState<LoginPage>
     }
   }
 
-  void _captureAuthFocusIntent(FocusNode target) {
+  // TapRegion reports releases after drags too. Remember the original
+  // press only while the pointer stays within the platform's tap slop,
+  // even if a drag later returns to the same spot. The scroll view and
+  // text fields still own their gestures.
+  Widget _trackFormPress(Widget child) => Listener(
+    onPointerDown: (event) => _formPress = event,
+    onPointerMove: (event) {
+      if (!_isFormTap(event)) _formPress = null;
+    },
+    onPointerCancel: (_) => _formPress = null,
+    child: child,
+  );
+
+  bool _isFormTap(PointerEvent event) {
+    final start = _formPress;
+    if (start == null || start.pointer != event.pointer) return false;
+    final slop = computeHitSlop(
+      event.kind,
+      MediaQuery.gestureSettingsOf(context),
+    );
+    return (event.position - start.position).distance <= slop;
+  }
+
+  void _captureAuthFocusIntent(FocusNode target, int pointer) {
     // An explicit field target wins over any automatic captcha focus waiting
     // for the next frame.
-    _suppressPasswordTapOutside =
-        target == _usernameFocusNode || target == _captchaFocusNode;
+    if (target == _usernameFocusNode || target == _captchaFocusNode) {
+      _fieldTransferPointer = pointer;
+    }
     _captchaHandoff.cancel();
     _authIme.pointerDown(target);
   }
 
-  void _onPasswordTapOutside() {
-    final bool explicitTarget = _suppressPasswordTapOutside;
-    _suppressPasswordTapOutside = false;
+  void _onPasswordTapOutside(PointerUpEvent event) {
+    if (!_isFormTap(event)) return;
     _captchaHandoff.cancel();
-    if (!explicitTarget) {
+    if (_fieldTransferPointer != event.pointer) {
       _authIme.cancel();
       _passwordFocusNode.unfocus();
     }
@@ -578,7 +603,8 @@ class _LoginPageState extends ConsumerState<LoginPage>
   // on the surrounding form dismisses every auth keyboard on iOS and Android.
   Widget _withAuthInputRegion(Widget child) => TapRegion(
     groupId: _authInputGroup,
-    onTapOutside: (_) {
+    onTapUpOutside: (event) {
+      if (!_isFormTap(event)) return;
       _authIme.cancel();
       _captchaHandoff.cancel();
       FocusScope.of(context).unfocus();
@@ -590,7 +616,8 @@ class _LoginPageState extends ConsumerState<LoginPage>
     return _withAuthInputRegion(
       Listener(
         behavior: HitTestBehavior.translucent,
-        onPointerDown: (_) => _captureAuthFocusIntent(target),
+        onPointerDown: (event) =>
+            _captureAuthFocusIntent(target, event.pointer),
         child: child,
       ),
     );
@@ -671,7 +698,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
   /// 可点击刷新的验证码图。
   ///
   /// 点击请求新一张并清空旧输入;在途时显示进度并忽略再次点击。图片属于
-  /// 输入组,点刷新不会触发 TapRegion 的 onTapOutside 收起键盘。
+  /// 输入组,点刷新不会触发 TapRegion 的 onTapUpOutside 收起键盘。
   Widget _buildCaptchaChallenge(CaptchaPayload captcha, AppLocalizations l10n) {
     final GfColors colors = GfTheme.colorsOf(context);
     final Widget image = ClipRRect(
@@ -1208,7 +1235,8 @@ class _LoginPageState extends ConsumerState<LoginPage>
       _mode = mode;
       _loginCaptchaRevealed = false;
       _passwordInteractionStarted = false;
-      _suppressPasswordTapOutside = false;
+      _formPress = null;
+      _fieldTransferPointer = null;
       _captchaCodeMissing = false;
       _oidcError = '';
       _occupancyCode = null;
@@ -1234,7 +1262,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
         : null;
 
     // 缓存清理失败后禁止任何返回(含系统返回手势),只能重试登录。
-    return PopScope(
+    final page = PopScope(
       canPop: !_authBlocked && !_finishingAuthentication,
       child: Scaffold(
         backgroundColor: colors.base100,
@@ -1474,6 +1502,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
         ),
       ),
     );
+    return _trackFormPress(page);
   }
 
   /// Form areas shorter than this drop the brand lockup and subtitle.
@@ -1849,7 +1878,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
             if (_mode != _AuthMode.forgotPassword) ...<Widget>[
               TapRegion(
                 key: const Key('login-password-region'),
-                onTapOutside: (_) => _onPasswordTapOutside(),
+                onTapUpOutside: _onPasswordTapOutside,
                 child: _withAuthFocusIntent(
                   _passwordFocusNode,
                   // 规则:只有会接收密码的输入框才保留 enableSuggestions: false。

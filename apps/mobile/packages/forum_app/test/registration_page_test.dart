@@ -586,6 +586,50 @@ void main() {
   }
 
   testWidgets(
+    'dragging from below the password keeps the keyboard and can expose submit',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pump(
+        tester,
+        register: false,
+        locale: const Locale('zh'),
+        width: 402,
+        textScale: 53 / 17,
+      );
+      final password = find.byType(EditableText).at(1);
+      await tester.enterText(password, 'secret');
+      await tester.pumpAndSettle();
+      await tester.binding.setSurfaceSize(const Size(874, 402));
+      const safe = FakeViewPadding(left: 62, right: 62);
+      tester.view
+        ..viewPadding = safe
+        ..padding = safe
+        ..viewInsets = const FakeViewPadding(bottom: 224);
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(tester.element(find.byType(LoginPage)));
+      final submit = find.widgetWithText(GfButton, l10n.authLoginTitle);
+      final editor = tester.state<EditableTextState>(password);
+      final value = editor.widget.controller.value;
+      expect(editor.widget.focusNode.hasFocus, isTrue);
+      expect(tester.getBottomRight(submit).dy, greaterThan(178));
+      // Start just on the exposed top edge of the button. A scroll must
+      // not end the password stage, dismiss the IME, or activate the button.
+      final start = tester.getTopLeft(submit) + const Offset(100, 3);
+      expect(start.dy, lessThan(178));
+      await tester.dragFrom(start, const Offset(0, -126));
+      await tester.pumpAndSettle();
+      expect(editor.widget.focusNode.hasFocus, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(editor.widget.controller.value, value);
+      expect(find.byKey(const Key('login-captcha')), findsNothing);
+      expect(tester.getBottomRight(submit).dy, lessThanOrEqualTo(178));
+      expect(submit.hitTestable(), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
     'the sign-in label is readable before focus at maximum iOS text size',
     (tester) async {
       await pump(
@@ -1059,6 +1103,49 @@ void main() {
       }),
     );
   }
+
+  testWidgets(
+    'cancelling a touch or dragging back across a gap is not an outside tap',
+    (tester) async {
+      await pump(tester, register: false);
+      final account = input('Username or email');
+      final pw = input('Password');
+      await tester.enterText(pw, 'secret');
+      await tester.pumpAndSettle();
+      final rows = find.byType(GfInput);
+      Offset gap() =>
+          (tester.getBottomLeft(rows.first) + tester.getTopRight(rows.at(1))) /
+          2;
+
+      final cancelled = await tester.startGesture(gap());
+      await tester.pump();
+      await cancelled.cancel();
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(pw).focusNode!.hasFocus, isTrue);
+      final gesture = await tester.startGesture(gap());
+      await gesture.moveBy(const Offset(-50, 0));
+      await gesture.moveTo(gap());
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(pw).focusNode!.hasFocus, isTrue);
+      expect(find.byKey(const Key('login-captcha')), findsNothing);
+
+      await tester.tap(account);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(account).focusNode!.hasFocus, isTrue);
+      expect(find.byKey(const Key('login-captcha')), findsOneWidget);
+      await tester.dragFrom(gap(), const Offset(0, 60));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(account).focusNode!.hasFocus, isTrue);
+      await tester.tapAt(gap());
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isFalse);
+    },
+    variant: TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+    }),
+  );
 
   testWidgets(
     'blank outside tap reveals captcha without opening another input',

@@ -1431,8 +1431,11 @@ retain separate identities and detail links. Identity text wraps with enlarged t
   button when scrolling above the keyboard. When both fields and the button fit, tapping
   the password field keeps the account label in view even if the keyboard height stays
   the same. Registration, verification prompts and enlarged text can scroll independently
-  of the top controls. The Tongji notice and its policy links live with the Tongji entry,
-  and unconfigured providers stay hidden. Opening moves
+  of the top controls. Dragging from a gap or the visible edge of the submit button keeps
+  the keyboard, selection and password stage intact. A touch outside the fields dismisses
+  the keyboard on release only if the pointer stayed within the platform's tap tolerance.
+  The Tongji notice and its policy links live with the Tongji entry, and unconfigured
+  providers stay hidden. Opening the sign-in methods sheet moves
   focus into the sheet; dismissing it by barrier, drag, back or Escape returns focus to the control,
   while choosing a provider closes the sheet and starts that flow on the page. Native credential
   fields expose username/password/new-password autofill, email and one-time-code hints and explicit
