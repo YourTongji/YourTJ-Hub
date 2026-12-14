@@ -38,6 +38,7 @@ class AuthController extends ChangeNotifier {
     required GfApiClient apiClient,
     required TokenStorage tokenStorage,
     RsaEncryptor? rsaEncryptor,
+    this.passwordLoginMessage,
     this.registrationErrorMessage,
   }) : _auth = authRepository,
        _client = apiClient,
@@ -48,6 +49,11 @@ class AuthController extends ChangeNotifier {
   final GfApiClient _client;
   final TokenStorage _tokenStorage;
   final RsaEncryptor _rsa;
+
+  /// Localized display text for the password form's generic retry and credential errors.
+  final String? Function(String code)? passwordLoginMessage;
+
+  static const _invalidCredentialsText = 'Invalid username or password';
 
   /// Presentation-layer localization of registration failures. The controller
   /// still owns captcha/failed phase transitions; the resolver receives the
@@ -184,11 +190,18 @@ class AuthController extends ChangeNotifier {
       }
     } on UnauthorizedException {
       _phase = LoginPhase.failed;
-      _error = 'Invalid username or password';
+      _error =
+          passwordLoginMessage?.call('auth.credentials.invalid') ??
+          _invalidCredentialsText;
     } on ApiException catch (e) {
       final resolved = _resolveAuthError(
         e,
-        fallback: 'Unable to sign in, please retry',
+        fallback:
+            passwordLoginMessage?.call('auth.login.failed') ??
+            'Unable to sign in, please retry',
+        invalidCredentialsText: passwordLoginMessage?.call(
+          'auth.credentials.invalid',
+        ),
       );
       _phase = resolved.phase;
       _error = resolved.message;
@@ -407,6 +420,7 @@ class AuthController extends ChangeNotifier {
   ({LoginPhase phase, String message}) _resolveAuthError(
     ApiException e, {
     required String fallback,
+    String? invalidCredentialsText,
   }) {
     switch (e.messageCode) {
       case 'common.captchaRequired':
@@ -425,7 +439,7 @@ class AuthController extends ChangeNotifier {
       case 'auth.credentials.invalid':
         return (
           phase: LoginPhase.failed,
-          message: 'Invalid username or password',
+          message: invalidCredentialsText ?? _invalidCredentialsText,
         );
       case 'auth.account.frozen':
         return (phase: LoginPhase.failed, message: 'Account is frozen');

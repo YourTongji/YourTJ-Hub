@@ -558,6 +558,23 @@ void main() {
       expect(controller.error, 'Captcha required');
     });
 
+    for (final entry in {
+      'auth.credentials.invalid': 'auth.credentials.invalid',
+      'auth.password.invalidFormat': 'auth.credentials.invalid',
+      'auth.login.failed': 'auth.login.failed',
+    }.entries) {
+      test('password sign-in uses the display copy for ${entry.key}', () async {
+        final controller = _buildController(
+          storage: MemoryTokenStorage(),
+          loginMessageCode: entry.key,
+          passwordLoginMessage: (code) => 'localized:$code',
+        );
+        await controller.login(username: 'alice', password: 'wrong');
+        expect(controller.phase, LoginPhase.failed);
+        expect(controller.error, 'localized:${entry.value}');
+      });
+    }
+
     test('auth.credentials.invalid 映射为友好登录错误', () async {
       final controller = _buildController(
         storage: MemoryTokenStorage(),
@@ -612,6 +629,7 @@ AuthController _buildController({
   bool authFail = false,
   bool captchaRequired = false,
   String? loginMessageCode,
+  String? Function(String)? passwordLoginMessage,
   bool registerCaptchaRequired = false,
   bool forgotCaptchaRequired = false,
   Object? totpVerifyError,
@@ -641,6 +659,7 @@ AuthController _buildController({
     apiClient: client,
     tokenStorage: storageAdapter,
     rsaEncryptor: FakeRsaEncryptor(),
+    passwordLoginMessage: passwordLoginMessage,
   );
 }
 
