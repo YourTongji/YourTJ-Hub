@@ -1822,6 +1822,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get topicEditReply => '返信を編集';
 
   @override
+  String get topicOriginalReply => '元の返信';
+
+  @override
   String get topicRemoved => 'この内容は削除または非公開にされました';
 
   @override

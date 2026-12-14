@@ -116,6 +116,21 @@ class _PublishPageState extends ConsumerState<PublishPage>
       metrics.supportsSplitView &&
       metrics.textScale <= 1.4;
 
+  // The writing tools live outside the split, in the Scaffold's bottom
+  // bar. Keep them with the editor on the left and preserve that position
+  // when focus mode temporarily removes the preview.
+  EdgeInsets _writingPaneInsets(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width;
+    final safe = MediaQuery.paddingOf(context);
+    final fold = FoldableLayoutMetrics.of(context).verticalDivisionForWidth(
+      width,
+      minLeading: safe.left + GfSplitPreset.publish.minMasterWidth,
+      minTrailing: safe.right,
+    );
+    if (fold == null) return EdgeInsets.zero;
+    return EdgeInsets.only(left: safe.left, right: width - fold.left);
+  }
+
   final StickerTextEditingController _simple = StickerTextEditingController();
   final FocusNode _simpleFocusNode = FocusNode(debugLabel: 'simple-body');
   final GlobalKey _bodyEditorContainerKey = GlobalKey();
@@ -1477,6 +1492,12 @@ class _PublishPageState extends ConsumerState<PublishPage>
             _mode == _ComposeMode.edit && !_loading && _loadError.isEmpty
             ? Padding(
                 padding: EdgeInsets.only(
+                  // SafeArea consumes the side HUD below.
+                  right: math.max(
+                    0,
+                    _writingPaneInsets(context).right -
+                        MediaQuery.paddingOf(context).right,
+                  ),
                   bottom: MediaQuery.viewInsetsOf(context).bottom,
                 ),
                 child: SafeArea(
@@ -1594,10 +1615,9 @@ class _PublishPageState extends ConsumerState<PublishPage>
         final articleImages = _mode == _ComposeMode.preview && _contentType == 3
             ? documentImageUrls(_quill.document)
             : const <String>[];
-        final EdgeInsets pagePadding = EdgeInsets.symmetric(
-          horizontal: wide ? 20 : 20,
-          vertical: typing ? 8 : 16,
-        );
+        final pane = wide ? EdgeInsets.zero : _writingPaneInsets(context);
+        final pagePadding =
+            pane + EdgeInsets.symmetric(horizontal: 20, vertical: typing ? 8 : 16);
 
         final List<Widget> sharedStatusWidgets = <Widget>[
           if (_localStatus.isNotEmpty) ...[
@@ -1804,15 +1824,27 @@ class _PublishPageState extends ConsumerState<PublishPage>
                   ),
                 ),
                 Expanded(
-                  child: SingleChildScrollView(
-                    controller: _previewScrollController,
-                    padding: EdgeInsets.fromLTRB(
-                      pagePadding.left,
-                      0,
-                      pagePadding.right,
-                      pagePadding.bottom + bottomSafe,
-                    ),
-                    child: _buildPreview(l10n, framed: true),
+                  child: LayoutBuilder(
+                    builder: (context, bounds) {
+                      final bottom = pagePadding.bottom + bottomSafe;
+                      // Center the empty state in the visible preview. A
+                      // fixed-height card can put its hint below the IME.
+                      return SingleChildScrollView(
+                        controller: _previewScrollController,
+                        padding: EdgeInsets.fromLTRB(
+                          pagePadding.left,
+                          0,
+                          pagePadding.right,
+                          bottom,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: math.max(0, bounds.maxHeight - bottom),
+                          ),
+                          child: _buildPreview(l10n, framed: true),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -2859,7 +2891,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
     // second step looks unlike the open writing canvas of the first.
     return Container(
       key: const Key('publish-preview'),
-      constraints: BoxConstraints(minHeight: framed ? 390 : 160),
+      constraints: framed ? null : const BoxConstraints(minHeight: 160),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: colors.surfaceTonal,

@@ -8,7 +8,9 @@ import 'package:ui_kit/ui_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../asset_url.dart';
 import '../../images/image_upload.dart';
+import '../../navigation/reading_window.dart';
 import '../../providers.dart';
+import '../../reading_preferences.dart';
 import '../../server_messages.dart';
 import '../../widgets/moderation_blocked_dialog.dart';
 import '../../widgets/stickers/sticker_suggestion_bar.dart';
@@ -31,9 +33,64 @@ Future<bool?> showPostEditor(
 }) => Navigator.of(context, rootNavigator: true).push<bool>(
   MaterialPageRoute<bool>(
     fullscreenDialog: true,
-    builder: (_) => PostEditor(postId: postId, content: content),
+    builder: (_) => ReadingPageWindow(
+      maxContentWidth: double.infinity,
+      foldCompanion: content.trim().isEmpty ? null : _OriginalReply(content),
+      child: PostEditor(postId: postId, content: content),
+    ),
   ),
 );
+
+/// Compare against the exact source the author opened, including Markdown.
+/// No live rendering, link lookups or network reads as the draft changes.
+class _OriginalReply extends ConsumerWidget {
+  const _OriginalReply(this.content);
+
+  final String content;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final type = GfTheme.typographyOf(context);
+    final colors = GfTheme.colorsOf(context);
+    final body = GfRichContentTypography.of(
+      context,
+      userScale: ref.watch(contentFontScaleProvider),
+    ).body;
+    return Material(
+      type: MaterialType.transparency,
+      child: SingleChildScrollView(
+        key: const Key('post-edit-original'),
+        primary: false,
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                GfSymbol('quote', size: 18, color: colors.iconMuted),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Semantics(
+                    header: true,
+                    child: GfText(
+                      AppLocalizations.of(context).topicOriginalReply,
+                      style: type.body.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.textSecondary,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            SelectionArea(child: GfText(content, style: body)),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class PostEditor extends ConsumerStatefulWidget {
   const PostEditor({super.key, required this.postId, required this.content});

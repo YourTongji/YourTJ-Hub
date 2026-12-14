@@ -679,12 +679,14 @@ GoRoute _readingPageRoute({
   GoRouterRedirect? redirect,
   double maxContentWidth = 720,
   bool usesActionRail = false,
+  bool hasSplitView = false,
 }) => GoRoute(
   path: path,
   redirect: redirect,
   builder: (context, state) => ReadingPageWindow(
     maxContentWidth: maxContentWidth,
     usesActionRail: usesActionRail,
+    hasSplitView: hasSplitView,
     child: builder(context, state),
   ),
 );
@@ -757,6 +759,7 @@ final GoRouter appRouter = GoRouter(
     _readingPageRoute(
       path: '/chat',
       maxContentWidth: 1120,
+      hasSplitView: true,
       redirect: (_, state) =>
           (int.tryParse(state.uri.queryParameters['userId'] ?? '') ?? 0) > 0
           ? null
@@ -770,6 +773,7 @@ final GoRouter appRouter = GoRouter(
     _readingPageRoute(
       path: '/search',
       maxContentWidth: 1120,
+      hasSplitView: true,
       builder: (_, state) => SearchPage(
         initialScope: state.uri.queryParameters['scope'] ?? 'all',
         initialQuery: state.uri.queryParameters['q'] ?? '',
@@ -866,16 +870,22 @@ final GoRouter appRouter = GoRouter(
       usesActionRail: true,
       builder: (_, _) => const SettingsPage(initialSection: 'textSize'),
     ),
-    _readingPageRoute(
+    GoRoute(
       path: '/settings/:section',
-      maxContentWidth: 1120,
-      usesActionRail: true,
-      builder: (_, state) => SettingsPage(
-        // The same route matches every section; each location owns its editor state.
-        key: ValueKey(state.uri.toString()),
-        initialSection: state.pathParameters['section'],
-        autoEditProfile: state.uri.queryParameters['edit'] == '1',
-      ),
+      builder: (_, state) {
+        final section = state.pathParameters['section'];
+        // Profile and badge deep links open a form in place of the split
+        // directory. Like a pushed editor, the form owns one pane.
+        return ReadingPageWindow(
+          maxContentWidth: 1120,
+          usesActionRail: section != 'profile' && section != 'badges',
+          child: SettingsPage(
+            key: ValueKey(state.uri.toString()),
+            initialSection: section,
+            autoEditProfile: state.uri.queryParameters['edit'] == '1',
+          ),
+        );
+      },
     ),
     _readingPageRoute(
       path: '/my-course-reviews',

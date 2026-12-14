@@ -594,6 +594,7 @@
   "topicModerateConfirm": "この内容の公開状態を変更しますか？",
   "topicShare": "共有",
   "topicEditReply": "返信を編集",
+  "topicOriginalReply": "元の返信",
   "topicRemoved": "この内容は削除または非公開にされました",
   "topicBookmark": "ブックマーク",
   "topicBookmarked": "ブックマークを解除",

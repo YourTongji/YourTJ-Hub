@@ -1879,6 +1879,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get topicEditReply => 'Antwort bearbeiten';
 
   @override
+  String get topicOriginalReply => 'Ursprüngliche Antwort';
+
+  @override
   String get topicRemoved => 'Dieser Inhalt wurde gelöscht oder entfernt';
 
   @override

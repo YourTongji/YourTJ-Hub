@@ -122,6 +122,15 @@ remains runtime device verification. Native mobile Campus Map (`/campus/map`, se
 [reserved-region guidance](https://developer.apple.com/videos/play/tech-talks/111463/)
 and [Flutter's window-based layout guidance](https://docs.flutter.dev/ui/adaptive-responsive/large-screens).
 
+`Current`: on an active vertical fold, single-column pages use the wider safe pane. The editor,
+its header and its actions stay together when the keyboard opens. This also applies to forwarded
+messages, account and profile forms, image cropping, drafts, and the embedded browser. The browser
+keeps its session, and retry remains reachable if a load fails above a keyboard. Split workspaces
+continue to manage both sides themselves. In the publishing workspace the tools, sticker picker and
+focus mode stay on the editor side. When editing a reply, the other pane shows the original source
+for comparison if it has at least 280 points of space. It scrolls independently and collapses on
+unfold without replacing the draft or requesting link previews.
+
 `Current`: pushed account, campus-settings (`CampusSettingsPage`), passkey-settings and information
 pages keep their complete header and content inside `ReadingPageWindow(maxContentWidth: 720)` (which
 omits vertical borders when no gutter exists and defers to `GfAdaptiveSplitPaneScope` inside split

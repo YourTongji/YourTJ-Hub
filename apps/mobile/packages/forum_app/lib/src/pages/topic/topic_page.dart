@@ -2198,6 +2198,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
             Positioned.fill(
               child: ReadingPageWindow(
                 maxContentWidth: 1120,
+                hasSplitView: true,
                 child: _buildReadingWindow(frame != null),
               ),
             ),

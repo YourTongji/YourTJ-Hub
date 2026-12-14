@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../../../l10n/app_localizations.dart';
+import '../../navigation/reading_window.dart';
 import '../../server_messages.dart';
 import '../../widgets/profile_image_crop.dart';
 
@@ -78,7 +79,12 @@ class _ProfileImageEditorState extends State<ProfileImageEditor> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ReadingPageWindow(
+    maxContentWidth: double.infinity,
+    child: Builder(builder: _buildEditor),
+  );
+
+  Widget _buildEditor(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return PopScope(
       canPop: !_saving,
