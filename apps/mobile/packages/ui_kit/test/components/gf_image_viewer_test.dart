@@ -3,18 +3,22 @@ import 'dart:ui' as ui;
 import 'package:extended_image/extended_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../helpers.dart';
 
-Future<void> cachePhoto(WidgetTester tester, String url) async {
+Future<void> cachePhoto(
+  WidgetTester tester,
+  String url, {
+  Color color = Colors.blue,
+}) async {
   final image = await tester.runAsync(() async {
     final recorder = ui.PictureRecorder();
-    ui.Canvas(recorder).drawRect(
-      const Rect.fromLTWH(0, 0, 400, 800),
-      ui.Paint()..color = Colors.blue,
-    );
+    ui.Canvas(
+      recorder,
+    ).drawRect(const Rect.fromLTWH(0, 0, 400, 800), ui.Paint()..color = color);
     final picture = recorder.endRecording();
     final image = await picture.toImage(400, 800);
     picture.dispose();
@@ -204,6 +208,88 @@ void main() {
         }),
       );
     }
+
+    testWidgets('counter stays readable on white and disappears on tap', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(400, 800);
+      addTearDown(tester.view.reset);
+      const url = 'https://example.com/white.png';
+      await cachePhoto(tester, url, color: Colors.white);
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        gfApp(
+          RepaintBoundary(
+            key: key,
+            child: GfImageViewer(images: const [url]),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final counter = tester.getRect(find.text('1 / 1')).inflate(2);
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(key),
+      );
+
+      Future<(double, double)> range() async {
+        final image = (await tester.runAsync(() => boundary.toImage()))!;
+        final pixels = (await tester.runAsync(
+          () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
+        ))!;
+        var low = 1.0;
+        var high = 0.0;
+        for (var y = counter.top.floor(); y < counter.bottom; y++) {
+          for (var x = counter.left.floor(); x < counter.right; x++) {
+            final rgba = pixels.getUint32((y * image.width + x) * 4);
+            final light = Color(0xff000000 | (rgba >> 8)).computeLuminance();
+            if (light < low) low = light;
+            if (light > high) high = light;
+          }
+        }
+        image.dispose();
+        return (low, high);
+      }
+
+      final (background, text) = await range();
+      expect((text + .05) / (background + .05), greaterThanOrEqualTo(4.5));
+      // The space between the counter and the controls is still image canvas.
+      await tester.tapAt(Offset(160, counter.center.dy));
+      await tester.pumpAndSettle();
+      expect((await range()).$1, greaterThan(.99));
+    });
+
+    testWidgets('counter leaves space for image actions at large text sizes', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(382, 600);
+      addTearDown(tester.view.reset);
+      const url = 'https://example.com/album.png';
+      await cachePhoto(tester, url);
+      await tester.pumpWidget(
+        gfApp(
+          Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(3.1)),
+              child: GfImageViewer(
+                images: List.filled(12, url),
+                initialIndex: 11,
+                onShareImage: (_) async {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final counterEnd = tester.getTopRight(find.text('12 / 12'));
+      final actions = find.byType(GfGlassIconButton);
+      expect(actions, findsNWidgets(3));
+      expect(counterEnd.dx, lessThan(tester.getRect(actions.first).left));
+      expect(tester.getRect(actions.last).right, lessThanOrEqualTo(382));
+    });
 
     testWidgets('single image builds viewer chrome in both themes', (
       tester,
