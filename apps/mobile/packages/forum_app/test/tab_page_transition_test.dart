@@ -96,10 +96,10 @@ class _HiddenChromePagerState extends State<_HiddenChromePager> {
               child: TabPageTransition(
                 index: _index,
                 length: _scrollControllers.length,
-                chromeHidden: _hidden,
+                collapsedHeader: _hidden ? 48 : 0,
                 pageKey: (index) => index,
-                pageBuilder: (index, chromeHidden) {
-                  final inset = chromeHidden ? 0.0 : 48.0;
+                pageBuilder: (index, collapsedHeader) {
+                  final inset = 48.0 - collapsedHeader;
                   _insetHeights[index] = inset;
                   return ListView(
                     controller: _scrollControllers[index],
@@ -163,11 +163,10 @@ class _AlignedChromePagerState extends State<_AlignedChromePager> {
                 child: TabPageTransition(
                   index: _index,
                   length: scrollControllers.length,
-                  chromeHidden: _hidden,
+                  collapsedHeader: _hidden ? 48 : 0,
                   pageKey: (index) => index,
-                  pageBuilder: (index, chromeHidden) => ChromeAlignedPage(
-                    topInset: 48,
-                    chromeHidden: chromeHidden,
+                  pageBuilder: (index, collapsedHeader) => ChromeAlignedPage(
+                    collapsedHeader: collapsedHeader,
                     current: index == _index,
                     child: ListView(
                       controller: scrollControllers[index],

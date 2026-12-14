@@ -26,8 +26,15 @@ class _DetachingPageState extends State<_DetachingPage> {
   bool scrollable = true;
   bool offstage = false;
   bool hidden = false;
+  double topInset = 48;
 
-  void set({bool? scrollable, bool? offstage, bool? hidden}) => setState(() {
+  void set({
+    bool? scrollable,
+    bool? offstage,
+    bool? hidden,
+    double? topInset,
+  }) => setState(() {
+    this.topInset = topInset ?? this.topInset;
     this.scrollable = scrollable ?? this.scrollable;
     this.offstage = offstage ?? this.offstage;
     this.hidden = hidden ?? this.hidden;
@@ -38,8 +45,7 @@ class _DetachingPageState extends State<_DetachingPage> {
     home: TickerMode(
       enabled: !offstage,
       child: ChromeAlignedPage(
-        topInset: 48,
-        chromeHidden: hidden,
+        collapsedHeader: hidden ? topInset : 0,
         current: !offstage,
         child: scrollable
             ? ListView(
@@ -53,6 +59,86 @@ class _DetachingPageState extends State<_DetachingPage> {
 }
 
 void main() {
+  testWidgets('measuring a second filter row synchronizes hidden root chrome', (
+    tester,
+  ) async {
+    final container = ProviderContainer(
+      overrides: [
+        accountLayoutProvider.overrideWith(
+          (_) async => LayoutPayload.fromJson(minimalLayoutJson()),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    Future<void> pumpRoot(double toolbarHeight) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: gfThemeData(Brightness.light),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: RootSurface(
+              title: 'Feed',
+              toolbar: const SizedBox.shrink(),
+              toolbarHeight: toolbarHeight,
+              body: (_, _) => Consumer(
+                builder: (_, ref, _) => Text(
+                  'offset ${ref.watch(readingChromeProvider).collapsedHeader}',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    await pumpRoot(48);
+    container.read(readingChromeProvider)
+      ..update(200, 200)
+      ..settle(200);
+    await tester.pumpAndSettle();
+    expect(find.text('offset 104.0'), findsOneWidget);
+    await pumpRoot(92);
+    expect(find.text('offset 148.0'), findsOneWidget);
+  });
+
+  test('hidden chrome realigns retained pages when filters arrive late', () {
+    final chrome = ReadingChrome()..travel = 104;
+    addTearDown(chrome.dispose);
+    chrome
+      ..update(200, 200)
+      ..settle(200);
+    expect(chrome.collapsedHeader, 104);
+    int changes = 0;
+    chrome.addListener(() => changes++);
+    chrome.travel = 148;
+    expect(chrome.collapsedHeader, 148);
+    expect(chrome.reveal.value.navigation, 0);
+    expect(changes, 1);
+    chrome.travel = 148;
+    expect(changes, 1);
+  });
+
+  test('filters stay pinned when a taller category row is measured', () {
+    final chrome = ReadingChrome()..travel = 104;
+    addTearDown(chrome.dispose);
+    chrome
+      ..begin()
+      ..update(68, 68)
+      ..settle(68);
+    expect(chrome.collapsedHeader, kToolbarHeight);
+    chrome.travel = 148;
+    expect(chrome.reveal.value.value * chrome.travel, closeTo(92, .001));
+    expect(chrome.reveal.value.navigation, 1);
+    expect(chrome.collapsedHeader, kToolbarHeight);
+    chrome.travel = kToolbarHeight;
+    expect(chrome.reveal.value.value, 1);
+    expect(chrome.collapsedHeader, 0);
+  });
+
   testWidgets('root title stays centered and only avoids an overlapping HUD', (
     tester,
   ) async {
@@ -315,6 +401,28 @@ void main() {
     await tester.tap(find.byType(GfButton));
     expect(opened, isTrue);
   });
+  testWidgets('a retained tab matches full and title-only collapses', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const _DetachingPage());
+    await tester.pumpAndSettle();
+    final page = tester.state<_DetachingPageState>(find.byType(_DetachingPage));
+    final position = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position;
+    position.jumpTo(12);
+    await tester.pumpAndSettle();
+    page.set(offstage: true, hidden: true, topInset: 152);
+    await tester.pumpAndSettle();
+    expect(position.pixels, 152);
+    page.set(topInset: 56);
+    await tester.pumpAndSettle();
+    expect(position.pixels, 56);
+    page.set(hidden: false);
+    await tester.pumpAndSettle();
+    expect(position.pixels, 12);
+  });
+
   testWidgets('a page whose scroll view was replaced is left alone', (
     tester,
   ) async {
@@ -389,6 +497,41 @@ void main() {
     chrome.settle(379, velocity: 1500);
     expect(chrome.reveal.value.value, 0);
   });
+  test('a short feed drag parks a complete filter row below the safe area', () {
+    final chrome = ReadingChrome()..travel = 152;
+    addTearDown(chrome.dispose);
+    chrome
+      ..begin()
+      ..update(116, 116)
+      ..settle(116);
+    expect(chrome.reveal.value.value * chrome.travel, closeTo(96, .01));
+    expect(chrome.reveal.value.navigation, 1);
+    expect(chrome.hidden, isFalse);
+    chrome
+      ..begin()
+      ..update(-14, 102)
+      ..settle(102);
+    expect(chrome.reveal.value.value, 1);
+    chrome
+      ..begin()
+      ..update(24, 24)
+      ..settle(24);
+    expect(chrome.reveal.value.value, 1);
+  });
+
+  test('returning from bottom overscroll never pulls controls back', () {
+    final chrome = ReadingChrome();
+    addTearDown(chrome.dispose);
+    chrome
+      ..begin()
+      ..update(180, 400, maxScrollExtent: 400)
+      ..update(40, 440, maxScrollExtent: 400)
+      ..update(-40, 400, maxScrollExtent: 400);
+    expect(chrome.reveal.value.value, 0);
+    chrome.settle(400);
+    expect(chrome.reveal.value.value, 0);
+  });
+
   test('the top keeps chrome attached; bounce and locks are ignored', () {
     final chrome = ReadingChrome();
     addTearDown(chrome.dispose);

@@ -144,6 +144,16 @@ void main() {
       await tester.tapAt(point);
       expect(state.bodyPresses, 0);
       final chrome = container.read(readingChromeProvider);
+      chrome.update(chrome.travel * .6, 180);
+      await tester.pumpAndSettle();
+      final partiallyHidden = tester.getRect(find.byType(GfBottomNavigation));
+      expect(partiallyHidden.top, greaterThan(navigationRect.top));
+      await tester.tapAt(Offset(18, partiallyHidden.top + 5));
+      expect(
+        state.bodyPresses,
+        0,
+        reason: 'the moving dock still covers the feed',
+      );
       chrome.update(240, 240);
       await tester.pumpAndSettle();
       await tester.tapAt(point);

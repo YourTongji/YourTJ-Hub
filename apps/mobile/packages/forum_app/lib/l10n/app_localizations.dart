@@ -7632,6 +7632,30 @@ abstract class AppLocalizations {
   /// **'Cannot read dev distribution status. You can keep using this development build.'**
   String get previewStatusUnknown;
 
+  /// No description provided for @previewCurrentLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get previewCurrentLabel;
+
+  /// No description provided for @previewBuildingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Building'**
+  String get previewBuildingLabel;
+
+  /// No description provided for @previewStaleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Update ready'**
+  String get previewStaleLabel;
+
+  /// No description provided for @previewUnknownLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Status unknown'**
+  String get previewUnknownLabel;
+
   /// No description provided for @previewStatusLink.
   ///
   /// In en, this message translates to:

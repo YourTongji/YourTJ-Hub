@@ -4245,6 +4245,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Cannot read dev distribution status. You can keep using this development build.';
 
   @override
+  String get previewCurrentLabel => 'Up to date';
+
+  @override
+  String get previewBuildingLabel => 'Building';
+
+  @override
+  String get previewStaleLabel => 'Update ready';
+
+  @override
+  String get previewUnknownLabel => 'Status unknown';
+
+  @override
   String get previewStatusLink => 'Dev builds';
 
   @override

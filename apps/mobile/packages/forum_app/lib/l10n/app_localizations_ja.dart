@@ -4091,6 +4091,18 @@ class AppLocalizationsJa extends AppLocalizations {
   String get previewStatusUnknown => 'dev の配布状況を取得できません。この開発ビルドは引き続き使用できます。';
 
   @override
+  String get previewCurrentLabel => '最新です';
+
+  @override
+  String get previewBuildingLabel => 'ビルド中';
+
+  @override
+  String get previewStaleLabel => '更新あり';
+
+  @override
+  String get previewUnknownLabel => '状態不明';
+
+  @override
   String get previewStatusLink => '開発ビルド';
 
   @override

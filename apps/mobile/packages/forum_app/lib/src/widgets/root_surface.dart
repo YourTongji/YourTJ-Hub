@@ -104,10 +104,18 @@ class RootSurface extends ConsumerWidget {
     final hudClearance = GfAppBar.headerTrailingInset(context);
     final navMetrics = navigationMetricsOf(context);
     // Insets stay fixed while chrome slides, so content never jumps.
-    final top = 56 + toolbarHeight;
+    final top = kToolbarHeight + toolbarHeight;
     // The hairline is painted inside the header.
-    if (TickerMode.valuesOf(context).enabled) {
-      ref.read(readingChromeProvider).travel = top;
+    if (TickerMode.valuesOf(context).enabled &&
+        ref.read(readingChromeProvider).travel != top) {
+      // Resizing a collapsed toolbar also realigns retained pages. Notify
+      // listeners outside build and ignore a root that lost its turn.
+      final mode = TickerMode.getValuesNotifier(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted && mode.value.enabled) {
+          ref.read(readingChromeProvider).travel = top;
+        }
+      });
     }
     final contentBottom = hasRail
         ? math.max(
@@ -136,12 +144,15 @@ class RootSurface extends ConsumerWidget {
                           builder: (context, ref, _) => TabPageTransition(
                             index: swipeTabIndex!,
                             length: swipeTabCount,
-                            chromeHidden: watchHidden(ref),
+                            collapsedHeader: ref.watch(
+                              readingChromeProvider.select(
+                                (chrome) => chrome.collapsedHeader,
+                              ),
+                            ),
                             pageKey: swipePageKey,
-                            pageBuilder: (index, chromeHidden) =>
+                            pageBuilder: (index, collapsedHeader) =>
                                 ChromeAlignedPage(
-                                  topInset: top,
-                                  chromeHidden: chromeHidden,
+                                  collapsedHeader: collapsedHeader,
                                   current: index == swipeTabIndex,
                                   child: index == swipeTabIndex
                                       ? body(top, contentBottom)
@@ -264,7 +275,7 @@ class RootSurface extends ConsumerWidget {
                             : lerpDouble(
                                 16,
                                 navMetrics.actionBottomInset,
-                                reveal.value,
+                                reveal.navigation,
                               )!) +
                         bottom,
                     child: child!,
@@ -334,12 +345,14 @@ class _StretchingTitleRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final listenable = stretch;
-    if (listenable == null) return SizedBox(height: 56, child: child);
+    if (listenable == null) {
+      return SizedBox(height: kToolbarHeight, child: child);
+    }
     return ValueListenableBuilder<double>(
       valueListenable: listenable,
       child: child,
       builder: (context, extra, child) =>
-          SizedBox(height: 56 + math.max(0, extra), child: child),
+          SizedBox(height: kToolbarHeight + math.max(0, extra), child: child),
     );
   }
 }

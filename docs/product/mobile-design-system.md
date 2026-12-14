@@ -55,7 +55,9 @@ scrim), `tinted` (brand-colored primary CTA such as compose `+`, send and confir
 (full-width edge-anchored classic bar) — backed by `GfGlassGroup` (hoisted `BackdropGroup`),
 `GfGlassLens` (reusable interactive active-tab pill), `GfScrollEdgeBlur` (`soft` progressive fade for
 reading streams, `hard` crisp separation for structured timetables) and the in-house Impeller shader
-`gf_liquid_glass.frag`. External ambient shadows are painted outside clip boundaries
+`gf_liquid_glass.frag`. Overlapping scroll edges and foreground controls sample separate
+backdrops. Only non-overlapping siblings can reuse a capture. External shadows extend beyond
+the control's clip
 (`GfExternalGlassShadowPainter`), OLED dark surfaces (`#070707` / `#101010`) use smoked lift
 (`#18181C`–`#202026`) plus 1-physical-pixel Fresnel specular rims, and `GfGlassSurfaceNestingGuard`
 enforces Zero Glass-on-Glass by suppressing redundant nested `BackdropFilter`s. Capability resolution

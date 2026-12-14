@@ -538,21 +538,22 @@ nudged clear of active vertical hinges):
   toward the incoming tab while the incoming one grows in from the outgoing side; a page drag scrubs
   the same handoff, a tap that skips tabs never flashes the ones between, and with reduced motion a tap
   swaps the glyph at once.
-- `Current`: root headers, filter rails and bottom navigation overlay the reading viewport and
-  follow the finger: they move one-to-one with downward scroll across the header's own height, any
-  upward scroll pulls them back, and a partial state settles within 180 ms once scrolling stops. The
-  settle follows a fast release fling, otherwise the net movement since the drag began, so a small
-  release jitter cannot reverse it. Hiding or showing them does not rebuild the root surface. Near the top they stay attached to the content; edge bounce is ignored. Content insets
-  never change, so the feed does not jump. Hidden headers are clipped at the system safe-area edge;
-  the opaque header shields the entire title and filter area. Header borders are one physical pixel.
+- `Current`: root headers overlay a fixed reading viewport. The header tracks vertical movement
+  one-to-one within the list bounds. On a multi-row header, a short forward scroll that clears
+  the title can leave the filters pinned and the bottom dock fully visible. Continuing down moves
+  the filters, dock and floating action together. A reverse scroll reveals the controls. A fast
+  fling determines the resting position, otherwise the net drag direction wins over release
+  jitter. Edge bounce alone never reveals controls. Settling takes up to 180 ms and respects
+  reduced motion. The title and filters have an opaque backdrop with a one-physical-pixel divider.
+  The visible part of a moving bar intercepts touches over the rows it covers.
   Scrolling a split detail leaves the directory header in place. The Campus workspace keeps a
-  fixed header across both panes.
-  While controls are hidden, off-screen tab panes scroll their reserved header band away, so a pane
-  swiped or tapped into shows content rather than a blank band; the pane on screen never moves and
-  returning controls restore those offsets. Reaching the top or changing destination restores the
-  controls; the account drawer overlays the page and leaves their state unchanged.
-  Reduced motion removes the transition; keyboard/modal interaction keeps controls visible.
-  Editors and scheduler grids are pushed pages outside this behavior.
+  fixed header across both panes. Inactive tabs temporarily offset their content by the collapsed
+  rows. If the category row changes height, a pinned filter stays visible and hidden rows
+  keep their offsets aligned with the new height. Revealing the header restores the original
+  offset unless the reader moved the list.
+  Returning to the top or switching destinations shows the controls. Opening the account drawer
+  preserves their position. Keyboard and modal interactions keep controls visible. Editors and
+  scheduler grids use their own scrolling behavior.
 - `Current`: Home places its compose button next to Search when the centered logo and both
   actions fit. Its menu opens below the trigger in the feed column. Narrower columns keep the
   floating trigger above the bottom navigation. Both offer moment, article and question. Their Lucide icons and purple, amber and emerald tints match
@@ -1989,8 +1990,16 @@ The approved permission/privacy/failure boundaries for optional analytics are re
   Mobile builds show `DEV <YYYYMMDDNNNN> · <short SHA>`, connect to dev.yourtj.de and use isolated
   sessions/preferences/databases. Android `YourTJ Dev` installs beside production; iOS uses the
   existing app ID and replaces the installed app through its dedicated internal TestFlight group.
-  An informational notice distinguishes a newer available build, a new build still running and
-  unavailable status. It has no expiry and never blocks app use or installs a stable version.
+  A single status row distinguishes the current build, a newer available build, a build in
+  progress and unknown status. At narrow widths or enlarged text sizes the row keeps the
+  environment label and moves the build identifier into the details. Tap the row for the full
+  status and developer builds link. The notice owns the top safe area and has no expiry.
+  On a vertical fold, the row and its expanded details use the wider safe pane. Changing
+  which side contains the status area or opening the device flat keeps the details open.
+  Pages below the notice retain their own single-column or split layout.
+  In landscape, if a software keyboard leaves less than 220 points of usable height, the row
+  yields its space to the active editor. The row returns when space is available again.
+  It never blocks app use or installs a stable version.
 - `Current`: production RCs use final production configuration, app identity, version and build numbers.
   Confirm promotes the original APKs or exact Apple build; dev packages are separate artifacts.
   App release history shows the date/daily ID in parentheses when present; older entries keep their

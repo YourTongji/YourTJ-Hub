@@ -29,6 +29,7 @@ void main() {
           await tester.pumpWidget(const SizedBox());
           await tester.pumpWidget(
             MaterialApp(
+              debugShowCheckedModeBanner: false,
               locale: const Locale('zh'),
               theme: gfThemeData(brightness),
               localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -64,14 +65,28 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(find.text('开发页面继续可用'), findsOneWidget);
-          expect(find.text(AppConfig.previewLabel), findsOneWidget);
+          expect(
+            find.text(width == 320 ? 'DEV' : AppConfig.previewLabel),
+            findsOneWidget,
+          );
           expect(tester.takeException(), isNull);
           if (Platform.isAndroid && !converted) {
             await binding.convertFlutterSurfaceToImage();
             converted = true;
           }
           final l10n = await AppLocalizations.delegate.load(const Locale('zh'));
+          final summary = switch (state) {
+            'current' => l10n.previewCurrentLabel,
+            'building' => l10n.previewBuildingLabel,
+            'ready' => l10n.previewStaleLabel,
+            _ => l10n.previewUnknownLabel,
+          };
+          expect(find.text(summary), findsOneWidget);
+          expect(find.text(l10n.previewStatusLink), findsNothing);
           if (state != 'current') {
+            await tester.tap(find.byKey(const Key('preview-status-toggle')));
+            await tester.pumpAndSettle();
+            expect(find.text(AppConfig.previewLabel), findsOneWidget);
             expect(find.text(l10n.previewStatusLink), findsOneWidget);
             expect(
               find.text(
