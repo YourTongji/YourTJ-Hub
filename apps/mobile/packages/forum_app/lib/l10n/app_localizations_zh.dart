@@ -435,6 +435,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get topicTitle => '话题';
 
   @override
+  String get topicSelectionPrompt => '选择一个话题，查看正文和回复';
+
+  @override
   String get topicReply => '回复';
 
   @override

@@ -29,7 +29,6 @@ class RootSurface extends ConsumerWidget {
     this.onAction,
     this.showComposeAction = true,
     this.actionLabel,
-    this.actionAccessory,
     this.actionSymbol = 'plus',
     this.swipeTabIndex,
     this.swipeTabCount = 0,
@@ -51,9 +50,6 @@ class RootSurface extends ConsumerWidget {
   final bool showComposeAction;
   final String? actionLabel;
 
-  /// A secondary control that shares the compose action's safe-area and dock
-  /// offset. A single row keeps their hit targets separate during a drag.
-  final Widget? actionAccessory;
   final String actionSymbol;
   final int? swipeTabIndex;
   final int swipeTabCount;
@@ -253,7 +249,7 @@ class RootSurface extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (showComposeAction || actionAccessory != null)
+              if (showComposeAction)
                 ValueListenableBuilder<ChromeReveal>(
                   valueListenable: ref.read(readingChromeProvider).reveal,
                   builder: (context, reveal, child) => AnimatedPositioned(
@@ -280,37 +276,30 @@ class RootSurface extends ConsumerWidget {
                         bottom,
                     child: child!,
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      if (actionAccessory != null) ...[
-                        Flexible(child: actionAccessory!),
-                        if (showComposeAction) const SizedBox(width: 12),
-                      ],
-                      if (showComposeAction)
-                        GfGlassButton(
-                          key: const ValueKey('root-compose-action'),
-                          tone: GfGlassTone.prominent,
-                          tooltip:
-                              actionLabel ??
-                              AppLocalizations.of(context).navPublish,
-                          onPressed:
-                              onAction ??
-                              () => showComposeMenu(
-                                context,
-                                bottom:
-                                    ref.read(readingChromeProvider).hidden ||
-                                        hasRail
-                                    ? 16
-                                    : navMetrics.actionBottomInset,
-                              ),
-                          child: GfSymbol(
-                            actionSymbol,
-                            color: colors.primaryContent,
-                            size: 28,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: GfGlassButton(
+                      key: const ValueKey('root-compose-action'),
+                      tone: GfGlassTone.prominent,
+                      tooltip:
+                          actionLabel ??
+                          AppLocalizations.of(context).navPublish,
+                      onPressed:
+                          onAction ??
+                          () => showComposeMenu(
+                            context,
+                            bottom:
+                                ref.read(readingChromeProvider).hidden ||
+                                    hasRail
+                                ? 16
+                                : navMetrics.actionBottomInset,
                           ),
-                        ),
-                    ],
+                      child: GfSymbol(
+                        actionSymbol,
+                        color: colors.primaryContent,
+                        size: 28,
+                      ),
+                    ),
                   ),
                 ),
             ],

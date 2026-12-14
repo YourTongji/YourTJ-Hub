@@ -438,6 +438,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get topicTitle => 'トピック';
 
   @override
+  String get topicSelectionPrompt => 'トピックを選択すると、本文と返信が表示されます。';
+
+  @override
   String get topicReply => '返信';
 
   @override

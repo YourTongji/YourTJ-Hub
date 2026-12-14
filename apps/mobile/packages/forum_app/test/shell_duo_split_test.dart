@@ -190,6 +190,16 @@ class _FixedRailEdgeNotifier extends RailEdgeOverrideNotifier {
   GfVerticalBarEdge? build() => _edge;
 }
 
+void _expectTopicPrompt(WidgetTester tester, String key) {
+  final empty = find.byKey(ValueKey(key));
+  expect(empty, findsOneWidget);
+  final label = tester.widget<RichText>(
+    find.descendant(of: empty, matching: find.byType(RichText)),
+  );
+  expect(label.text.style?.decoration, isNot(TextDecoration.underline));
+  expect(label.text.toPlainText(), '选择一个话题，查看正文和回复');
+}
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
@@ -347,14 +357,15 @@ void main() {
       );
       expect(masterRect.width, closeTo(951 * 0.355, 8));
       expect(detailRect.left, closeTo(masterRect.right, 2));
-      expect(find.byKey(const ValueKey('home-split-empty-detail')), findsOneWidget);
+      _expectTopicPrompt(tester, 'home-split-empty-detail');
 
-      // Pinned topics floating status pill present and toggles pinned strip.
-      final pinnedPill = find.byKey(const ValueKey('home-pinned-status-pill'));
-      expect(pinnedPill, findsOneWidget);
+      // The inline disclosure is the only control over the topic list.
+      final pins = find.byKey(const ValueKey('pinned-strip-line'));
+      expect(pins.hitTestable(), findsOneWidget);
+      expect(find.byType(GfFloatingStatusPill), findsNothing);
       final compose = find.byKey(const ValueKey('root-compose-action'));
       expect(
-        tester.getRect(pinnedPill).overlaps(tester.getRect(compose)),
+        tester.getRect(pins).overlaps(tester.getRect(compose)),
         isFalse,
       );
       expect(
@@ -369,7 +380,7 @@ void main() {
       expect(menu.right, greaterThan(tester.getCenter(compose).dx));
       await tester.tapAt(const Offset(800, 500));
       await tester.pumpAndSettle();
-      await tester.tap(pinnedPill);
+      await tester.tap(pins);
       await tester.pumpAndSettle();
       expect(find.text('置顶帖 2'), findsOneWidget);
 
@@ -487,10 +498,7 @@ void main() {
         find.byKey(const ValueKey('category-rail-feed-mode')),
         findsOneWidget,
       );
-      expect(
-        find.byKey(const ValueKey('category-split-empty-detail')),
-        findsOneWidget,
-      );
+      _expectTopicPrompt(tester, 'category-split-empty-detail');
 
       await tester.tap(find.text('分类话题 0'));
       await tester.pumpAndSettle();

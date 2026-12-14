@@ -442,6 +442,46 @@ void main() {
     }
   });
 
+  testWidgets(
+    'embedded text preview stays scrollable while changing size',
+    (tester) async {
+      tester.view.padding = tester.view.viewPadding = const FakeViewPadding(
+        left: 62,
+        right: 62,
+        bottom: 20,
+      );
+      await _mount(tester, section: 'textSize', viewport: const Size(874, 358));
+
+      final slider = find.byKey(const ValueKey('text-size-reading'));
+      final preview = find.byKey(const ValueKey('text-size-preview-scroll'));
+      final gesture = await tester.startGesture(tester.getCenter(slider));
+      await gesture.moveBy(const Offset(220, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('140%'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await gesture.up();
+      final body = find.byKey(const ValueKey('text-size-preview-body'));
+      final top = tester.getTopLeft(body).dy;
+      await tester.drag(preview, const Offset(0, 110));
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(body).dy, greaterThan(top));
+      expect(tester.takeException(), isNull);
+
+      // Rotating replaces the short preview with the pinned header variant.
+      tester.view.resetPadding();
+      tester.view.resetViewPadding();
+      tester.view.physicalSize = const Size(402, 874);
+      await tester.pumpAndSettle();
+      await tester.drag(preview, const Offset(0, -80));
+      await tester.pumpAndSettle();
+      expect(find.text('140%'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 600));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
   testWidgets('wide settings keeps its directory around device subpages', (
     tester,
   ) async {

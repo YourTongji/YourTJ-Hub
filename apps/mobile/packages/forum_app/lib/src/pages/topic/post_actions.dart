@@ -318,8 +318,8 @@ class _PostActionsState extends ConsumerState<PostActions> {
     PostPayload post,
     bool available,
   ) {
-    final Color mutedColor = colors.textSecondary.withValues(
-      alpha: _busy ? .38 : 1,
+    final Color mutedColor = colors.textPrimary.withValues(
+      alpha: _busy ? .38 : .68,
     );
     final Color likeColor = (post.isLiked ? colors.error : colors.textSecondary)
         .withValues(alpha: _busy ? .38 : 1);
@@ -360,7 +360,7 @@ class _PostActionsState extends ConsumerState<PostActions> {
                         child: GfText(
                           l10n.topicReply,
                           style: GfTheme.typographyOf(context).caption.copyWith(
-                            fontSize: 12.5,
+                            fontSize: 13,
                             fontWeight: FontWeight.w500,
                             height: 1.2,
                             color: mutedColor,
@@ -430,7 +430,7 @@ class _PostActionsState extends ConsumerState<PostActions> {
                             formatNumber(post.likeCount),
                             style: GfTheme.typographyOf(context).caption
                                 .copyWith(
-                                  fontSize: 12.5,
+                                  fontSize: 13,
                                   height: 1.2,
                                   color: likeColor,
                                   fontFeatures: const <FontFeature>[

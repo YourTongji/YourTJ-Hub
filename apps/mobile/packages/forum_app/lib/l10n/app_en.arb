@@ -221,6 +221,7 @@
     }
   },
   "topicTitle": "Topic",
+  "topicSelectionPrompt": "Select a topic to read the post and replies.",
   "topicReply": "Reply",
   "topicReplySuccess": "Reply posted",
   "topicReplyFailed": "Reply failed: {error}",

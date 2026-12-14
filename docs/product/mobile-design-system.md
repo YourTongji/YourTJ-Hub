@@ -99,10 +99,12 @@ collapsed announcement bar.
 The implemented reading scale is defined in [mobile experience](mobile-experience.md#navigation-and-reading).
 `Current`: long-form rich content (post Markdown, server-rendered Wiki HTML, course-review HTML) uses a
 single `GfRichContentTypography` profile in the UI kit instead of per-surface font sizes. The profile
-derives everything from `GfTypography.body`: body text at the design baseline, `bodyStrong` for
-emphasis, headings as relative ratios, inline code and code blocks one step smaller, and table and
-quote text at the body size, together with the paragraph rhythm, list indentation, quote rule and
-code/table cell padding. Course reviews use the same profile with a compact baseline. The reader
+uses a 17-point body with 27-point line spacing for posts and Wiki, and a compact 15.5-point
+baseline for course reviews. Headings scale relative to the body. Inline code and code blocks are
+one point smaller. Quotes and tables use the body size. The profile also sets paragraph spacing,
+list indentation, the quote rule and code and table padding. Markdown bullet indentation shrinks
+from 32 to 16 points as text size doubles. Numbered items reserve at least 24 points for their
+marker and trailing space, including when ordered and unordered lists are nested. The reader
 preference (80%–140%) multiplies that baseline; the system `TextScaler` is never replaced, so large
 system fonts keep reflowing instead of being clamped away. Heading ratios apply in full at the design
 size and narrow as the painted body grows, so large text keeps the hierarchy without banner-sized

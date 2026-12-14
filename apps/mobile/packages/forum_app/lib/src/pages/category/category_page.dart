@@ -15,6 +15,7 @@ import '../../widgets/skeletons.dart';
 import '../../widgets/status_views.dart';
 import '../../widgets/topic_list.dart';
 import '../topic/topic_page.dart';
+import '../topic/topic_selection_prompt.dart';
 
 /// 分类页(web CategoryPage.vue 的移动端形态)。
 class CategoryPage extends ConsumerStatefulWidget {
@@ -132,10 +133,25 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
       appBar: GfAppBar(
         style: GfAppBarStyle.floatingGlass,
         automaticallyImplyLeading: !showSideRailSlot,
-        title: GfText(
-          _page.valueOrNull?.category.name ?? l10n.categoryTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        title: Tooltip(
+          message: l10n.commonBackToTop,
+          child: Semantics(
+            button: true,
+            child: InkWell(
+              key: const ValueKey('category-title-scroll-to-top'),
+              onTap: _scrollToTopController.scrollToTop,
+              borderRadius: BorderRadius.circular(GfRadius.md),
+              child: Container(
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                alignment: Alignment.center,
+                child: GfText(
+                  _page.valueOrNull?.category.name ?? l10n.categoryTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          ),
         ),
         actions: [
           if (!showSideRailSlot)
@@ -163,9 +179,6 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
               MediaQuery.paddingOf(context).top + kToolbarHeight;
           final double bottomInset = MediaQuery.paddingOf(context).bottom;
           final bool collapsePinned = props.sort == 'latest';
-          final int pinnedCount = collapsePinned
-              ? _topics.where((topic) => topic.pinWeight > 0).length
-              : 0;
           final Widget? descriptionHeader = props.category.description.isEmpty
               ? null
               : Column(
@@ -200,7 +213,8 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
                     GfDivider(color: colors.separator),
                   ],
                 );
-          final Widget feed = GfScrollToTop(
+          return GfScrollToTop(
+            showButton: false,
             controller: _scrollToTopController,
             semanticLabel: l10n.commonBackToTop,
             builder: (_, ScrollController controller) => AppRefreshIndicator(
@@ -224,28 +238,6 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
                 onLoadMore: _loadMore,
               ),
             ),
-          );
-          if (pinnedCount <= 1) return feed;
-          return Stack(
-            children: [
-              feed,
-              PositionedDirectional(
-                end: 14,
-                bottom: math.max(12.0, bottomInset) + 8,
-                child: GfFloatingStatusPill(
-                  key: const ValueKey<String>('category-pinned-status-pill'),
-                  collapsible: true,
-                  collapsed: !_pinnedExpanded,
-                  symbol: 'pin-filled',
-                  count: pinnedCount,
-                  label: _pinnedExpanded
-                      ? l10n.announcementCollapseAction
-                      : l10n.homePinnedTopics(pinnedCount),
-                  onPressed: () =>
-                      setState(() => _pinnedExpanded = !_pinnedExpanded),
-                ),
-              ),
-            ],
           );
         },
       ),
@@ -299,7 +291,6 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
 
   @override
   Widget build(BuildContext context) {
-    final AppLocalizations l10n = AppLocalizations.of(context);
     final FoldableLayoutMetrics ambientMetrics = FoldableLayoutMetrics.of(
       context,
     );
@@ -357,7 +348,9 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
                   onBackOverride: () => setState(() => _selectedTopicId = null),
                   onExpandFullScreen: () => context.push('/p/$selectedId'),
                 ),
-          emptyDetail: _CategorySplitEmptyDetail(l10n: l10n),
+          emptyDetail: const TopicSelectionPrompt(
+            key: ValueKey('category-split-empty-detail'),
+          ),
           railSlot: showSideRailSlot
               ? _buildDuoRailSlot(context, effectiveMetrics)
               : null,
@@ -367,46 +360,6 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
     return GfStatusBarScrollToTop(
       controller: _scrollToTopController,
       child: body,
-    );
-  }
-}
-
-class _CategorySplitEmptyDetail extends StatelessWidget {
-  const _CategorySplitEmptyDetail({required this.l10n});
-
-  final AppLocalizations l10n;
-
-  @override
-  Widget build(BuildContext context) {
-    final GfColors colors = GfTheme.colorsOf(context);
-    final GfTypography typography = GfTheme.typographyOf(context);
-    return ColoredBox(
-      key: const ValueKey<String>('category-split-empty-detail'),
-      color: colors.canvasGrouped,
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GfGlassSurface.regular(
-              shape: GfGlassShape.circle,
-              elevation: false,
-              padding: const EdgeInsets.all(16),
-              child: GfSymbol(
-                'message-circle',
-                size: 28,
-                color: colors.iconMuted,
-              ),
-            ),
-            const SizedBox(height: 12),
-            GfText(
-              l10n.topicTitle,
-              style: typography.bodyStrong.copyWith(
-                color: colors.textSecondary,
-              ),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

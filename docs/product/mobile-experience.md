@@ -176,9 +176,10 @@ topic excerpt as the full post.
 master-detail splits (`base100` vs `canvasGrouped` separation + `gfPhysicalHairline`, automatically
 nudged clear of active vertical hinges):
 - Home and Category (`GfSplitPreset.forum`, `35.5% / 55.0% / 9.5%`) pair the single active feed (with
-  collapsible `GfFloatingStatusPill` pinned strip and selected-row highlight) beside an embedded live
-  `TopicPage` reader (with an expand-to-full-screen control and zero duplicate Hot feed fetch). On
-  compact, portrait and enlarged-text (`> 1.4×`) windows, the selected topic stays visible
+  collapsible inline pinned strip and selected-row highlight) beside an embedded live
+  `TopicPage` reader (with an expand-to-full-screen control and zero duplicate Hot feed fetch).
+  An empty reader prompts the user to choose a topic to read the post and replies. On compact,
+  portrait and enlarged-text (`> 1.4×`) windows, the selected topic stays visible
   after a fold. Back restores the retained feed. Home bounds single-column reading to `720dp`.
 - Messages (`GfSplitPreset.chat`, `35.5% / 55.0% / 9.5%`) pairs the conversation directory beside the
   active chat with `GlobalKey` element reparenting across resize, long-press `GfContextMenu` grid
@@ -255,14 +256,18 @@ nudged clear of active vertical hinges):
   single-HTML payload. A small bell sits in a separate leading column, with title and body aligned
   to the same inset as Web. They grow with their contents and text size; empty announcements take no
   space. Multiple announcements rotate automatically and expose capsule indicators plus previous/
-  next controls when expanded. The banner starts as an expandable single-line ticker; its state
+  next controls when expanded. Indicators stay centred on the active item when only a subset fits.
+  The ticker and paging controls have a minimum touch height of 44 logical pixels.
+  The banner starts as an expandable single-line ticker. Its state
   is shared across the latest, popular and trending tabs. Assistive navigation and reduced motion
   disable automatic rotation. Refresh replaces the active announcement safely. Links in announcement
   text, terms and privacy content use the theme link colour without an underline.
-- `Current`: feed body text uses 17 logical pixels. Post Markdown, server-rendered Wiki HTML and
-  course-review HTML all derive their reading typography from one shared rich-content profile rather
-  than from per-surface hard-coded sizes: body text keeps the 17-pixel design baseline, headings are
-  relative ratios (H1–H4 ≈ 1.45/1.30/1.18/1.08 × body at the design size; as the painted body grows
+- `Current`: Post Markdown, server-rendered Wiki HTML and course-review HTML use one shared
+  rich-content profile. Reading text uses a 17-pixel design baseline, 27-pixel line height and
+  4-pixel paragraph margins. Markdown lists, including nested items, and block quotes apply the
+  system text scale once, just like their surrounding paragraphs. List markers stay on the first
+  line of each item. Tree, nested and flat replies follow the same reading preference
+  and type size as the opening post. Headings use relative ratios (H1–H4 ≈ 1.45/1.30/1.18/1.08 × body at the design size; as the painted body grows
   with the system font scale and reading size the levels move closer, down to 40% of the extra size
   at 2×, and windows under 360 logical pixels tighten them one more step), inline code and code blocks are one step
   smaller, tables inherit the body size, and course reviews use the same profile at a compact
@@ -278,8 +283,11 @@ nudged clear of active vertical hinges):
   It updates, together with the app behind it, while either thumb is dragged. Dragging app text
   outlines the whole preview; dragging reading text outlines the post body, dims everything else and
   scrolls the body into view, and the highlight fades shortly after release. The control panel stays
-  at the default size so the slider never moves away from the finger; Reset to default restores both
-  values and is disabled at the default.
+  at the default size so the slider stays under the finger. Short, wide windows place the
+  controls beside the preview. Each side scrolls independently, and both avoid screen cutouts.
+  Scrolling the preview keeps the settings directory at its own position.
+  The preview has its own glass backdrop so dimming its navigation leaves the back button unchanged.
+  Reset to default restores both values and is disabled at the default.
 - `Current`: 100% is a device-adapted default rather than the raw design size. Design sizes are iOS
   points; Android starts at 16/17 of them, matching its 16sp reading body, and windows whose
   shortest side is under 360 logical pixels take one more 5% step. Rotation never changes text size.
@@ -293,19 +301,17 @@ nudged clear of active vertical hinges):
   their own region, so the page itself never scrolls sideways and an outer card cannot swallow the
   gesture. Wiki bodies keep consuming the server `rendered_html` (heading ids, table of contents
   anchors and relative URLs unchanged), and course reviews render the API's `contentHtml`, so the
-  server stays the only place that normalizes legacy review headings. Feed cards use a high-density
-  X-aligned layout (12dp leading and 14dp trailing padding) with 40-pixel avatars centered inside
+  server stays the only place that normalizes legacy review headings. Feed cards use 16dp side
+  gutters with 40-pixel avatars centered inside
   44-pixel targets so the avatar top aligns flush with the author line across the author and first
   title line, and one timestamp. Author, time and compact category pills (20px visual height inside 44-pixel targets)
   share one metadata row aligned along the avatar axis without overlapping the title below. Long author
   names ellipsize, and the category group scrolls horizontally when space is tight, retaining separate
-  non-overlapping touch targets. Titles use 15.5px semibold (`1.32` line height) above a lighter 14px
-  excerpt (`1.40` line height), followed by an aligned action row (≥44 × 44 targets) and a full-bleed
-  whisper `separator` hairline divider.
-  Embedded Markdown uses smaller paragraph margins
-  so short replies do not acquire a large empty footer. Notification rows, conversation rows and
-  chat bubbles use 16 px body text; conversation and notification rows use 16 px titles, 15 px secondary text and 13 px timestamps,
-  so the messaging surfaces read at the same size as the home feed.
+  non-overlapping touch targets. The 17px semibold title and 16px excerpt both use 24px line height
+  with a 6px gap. The aligned action row retains ≥44 × 44 targets and a full-bleed `separator` hairline.
+  Compact lists use 16/24 titles and 15/22 excerpts with a 4px gap. Notification rows, conversation
+  rows and chat bubbles use 16px body text. Conversation and notification rows use 16px titles,
+  15px secondary text and 13px timestamps.
   Conversation dates move below the preview when they would crowd the sender name, including at
   enlarged text sizes. Empty notification content respects the overlaid header and navigation insets.
 
@@ -527,7 +533,9 @@ nudged clear of active vertical hinges):
   topic. At large text the badge and time yield to the title. Other category sorts and Following
   retain the server's ordering without a pinned strip. Only topics returned for the selected
   category are collected; pin weights remain global.
-  Expanding pins neither reloads the stream nor changes its pagination cursor.
+  The strip and its rows each have at least 44 logical pixels of touch height. The strip scrolls
+  with the feed, leaving excerpts and reply actions clear. Tapping the Home logo or Category title
+  returns to the top of that feed. Expanding pins preserves the current stream and pagination cursor.
 - `Current`: Home sort, Campus section and notification filter rails share a scrollable tab bar.
   The page-swipe recognizer feeds the shared tab controller's live drag offset, so the selected
   underline follows a held slow swipe: its edge facing the adjacent tab stretches first and the

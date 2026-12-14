@@ -394,7 +394,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     final line = find.byKey(const ValueKey('pinned-strip-line'));
-    expect(tester.getSize(line).height, lessThanOrEqualTo(40));
+    expect(tester.getSize(line).height, inInclusiveRange(44, 48));
     expect(find.text('Pinned one'), findsOneWidget);
     expect(find.text('Pinned two'), findsNothing);
     expect(find.text('Regular topic'), findsOneWidget);
@@ -580,7 +580,15 @@ void main() {
 
     // Collapsed: pin, badge, first title and the count on a single line.
     final line = find.byKey(const ValueKey('pinned-strip-line'));
-    expect(tester.getSize(line).height, lessThanOrEqualTo(40));
+    expect(tester.getSize(line).height, inInclusiveRange(44, 48));
+    expect(
+      tester
+          .widget<Material>(
+            find.ancestor(of: line, matching: find.byType(Material)).first,
+          )
+          .color,
+      GfTheme.colorsOf(tester.element(line)).surfaceTonal,
+    );
     expect(find.text('置顶'), findsOneWidget);
     expect(find.text('Pinned 1'), findsOneWidget);
     expect(find.text('Pinned 2'), findsNothing);
@@ -599,12 +607,34 @@ void main() {
       find.descendant(of: row, matching: find.byType(GfAvatar)),
       findsOneWidget,
     );
-    expect(tester.getSize(row).height, lessThanOrEqualTo(40));
+    expect(tester.getSize(row).height, inInclusiveRange(44, 48));
     expect(find.byType(GfTopicCard), findsOneWidget);
 
     await tester.tap(find.text('Pinned 2'));
     await tester.pumpAndSettle();
     expect(opened(), '2');
+  });
+
+  testWidgets('reduced motion reveals pinned titles in one frame', (
+    tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final home = parsePageProps<HomeProps>(parsePayload(homePayloadJson()))!;
+    await pumpCardFeed(tester, [
+      home.topics.first.copyWith(id: 1, title: 'First', pinWeight: 1),
+      home.topics.first.copyWith(id: 2, title: 'Second', pinWeight: 2),
+    ]);
+    final line = find.byKey(const ValueKey('pinned-strip-line'));
+    await tester.tap(line);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Second').hitTestable(), findsOneWidget);
+    await tester.tap(line);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Second'), findsNothing);
   });
 
   testWidgets('a single pin opens straight from its line', (tester) async {
@@ -786,18 +816,18 @@ void main() {
     );
     await pumpList(tester, topic);
 
-    // 摘要作为行标题（15px）出现一次，而不是作为 13.5px 的摘要行重复出现。
+    // 无标题的瞬间只显示一行 16px 标题，省略单独的 15px 摘要。
     expect(
       find.byWidgetPredicate(
         (Widget w) =>
-            w is Text && w.data == '只有正文的瞬间摘要' && w.style?.fontSize == 15,
+            w is Text && w.data == '只有正文的瞬间摘要' && w.style?.fontSize == 16,
       ),
       findsOneWidget,
     );
     expect(
       find.byWidgetPredicate(
         (Widget w) =>
-            w is Text && w.data == '只有正文的瞬间摘要' && w.style?.fontSize == 13.5,
+            w is Text && w.data == '只有正文的瞬间摘要' && w.style?.fontSize == 15,
       ),
       findsNothing,
     );
@@ -1414,7 +1444,7 @@ void main() {
         find.descendant(
           of: find.byType(GfTopicRow),
           matching: find.byWidgetPredicate(
-            (Widget w) => w is Text && w.style?.fontSize == 13.5,
+            (Widget w) => w is Text && w.style?.fontSize == 15,
           ),
         ),
         findsNothing,
@@ -1429,7 +1459,7 @@ void main() {
       final Text description = tester.widget<Text>(
         find.byWidgetPredicate((Widget w) => w is Text && w.data == '普通摘要'),
       );
-      expect(description.style?.fontSize, 13.5);
+      expect(description.style?.fontSize, 15);
       expect(description.maxLines, 1);
       expect(description.overflow, TextOverflow.ellipsis);
     });
@@ -1442,13 +1472,13 @@ void main() {
       // 列表行小字视图：标题位里的贴纸同样是 [名字] 文本，不发图片。
       expect(find.byType(StickerImage), findsNothing);
       expect(find.textContaining('[smile]'), findsOneWidget);
-      // 只出现在 15px 的标题位，不再重复一行 13px 摘要。
+      // 只出现在 16px 的标题位，省略单独的 15px 摘要。
       final Finder row = find.byType(GfTopicRow);
       expect(
         find.descendant(
           of: row,
           matching: find.byWidgetPredicate(
-            (Widget w) => w is Text && w.style?.fontSize == 15,
+            (Widget w) => w is Text && w.style?.fontSize == 16,
           ),
         ),
         findsOneWidget,
@@ -1461,7 +1491,7 @@ void main() {
         find.descendant(
           of: row,
           matching: find.byWidgetPredicate(
-            (Widget w) => w is Text && w.style?.fontSize == 13,
+            (Widget w) => w is Text && w.style?.fontSize == 15,
           ),
         ),
         findsNothing,

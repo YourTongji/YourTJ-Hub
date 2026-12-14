@@ -1,6 +1,7 @@
 import 'user_decoration.dart';
 import 'user_profile_preview.dart';
 import '../providers.dart';
+import 'feed_disclosure.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'feed_visibility.dart';
 import '../private_notes.dart';
@@ -60,8 +61,7 @@ class GfTopicList extends ConsumerWidget {
   /// server order.
   final bool collapsePinned;
 
-  /// Optional externally controlled expansion state for the pinned strip
-  /// (allows synchronizing with a floating [GfFloatingStatusPill]).
+  /// Retain disclosure state across feed rebuilds and window changes.
   final bool? pinnedExpanded;
   final ValueChanged<bool>? onPinnedExpandedChanged;
 
@@ -354,11 +354,10 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
   Widget pinnedTitle(
     BuildContext context,
     TopicPayload topic,
-    GfColors colors, {
-    double fontSize = 12.5,
-  }) {
+    GfColors colors,
+  ) {
     final TextStyle style = TextStyle(
-      fontSize: fontSize,
+      fontSize: 15,
       fontWeight: FontWeight.w500,
       color: colors.baseContent.withValues(alpha: 0.88),
     );
@@ -403,7 +402,7 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
           GfText(
             l10n.topicPinned,
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: FontWeight.w600,
               color: colors.error,
             ),
@@ -433,7 +432,8 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
               )
             : _toggleExpanded,
         borderRadius: BorderRadius.circular(14),
-        child: Padding(
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           child: Row(
             children: <Widget>[
@@ -447,10 +447,10 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
                           textAlign: TextAlign.end,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 11.5, color: muted),
+                          style: TextStyle(fontSize: 13, color: muted),
                         ),
                       )
-                    : pinnedTitle(context, topics.first, colors, fontSize: 13),
+                    : pinnedTitle(context, topics.first, colors),
               ),
               if (!single) ...<Widget>[
                 if (!expanded) ...<Widget>[
@@ -499,7 +499,8 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
               widget.onReturn,
               onSelectTopic: widget.onSelectTopic,
             ),
-            child: Padding(
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
               // The author's avatar sits under the pin icon; titles align cleanly.
               padding: const EdgeInsetsDirectional.fromSTEB(10, 7, 10, 7),
               child: Row(
@@ -546,7 +547,7 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
                             : topic.lastUpdateTime,
                         l10n: l10n,
                       ),
-                      style: TextStyle(fontSize: 11, color: muted),
+                      style: TextStyle(fontSize: 12, color: muted),
                     ),
                   ],
                 ],
@@ -559,31 +560,23 @@ class _PinnedTopicStripState extends State<_PinnedTopicStrip>
 
     return Padding(
       padding: EdgeInsets.fromLTRB(12, widget.topMargin, 12, 3),
-      child: GfGlassSurface.regular(
-        shape: GfGlassShape.superellipse,
-        borderRadius: const BorderRadius.all(Radius.circular(14)),
-        // Keep scrolling feed items BackdropFilter-free (PRD §2.3 anti-pattern #7).
-        tier: GfOpticalTier.tierC,
-        elevation: false,
-        padding: EdgeInsets.zero,
-        child: Material(
-          type: MaterialType.transparency,
-          child: AnimatedSize(
-            duration: GfMotion.duration(context, GfMotion.layout),
-            curve: GfMotion.layoutCurve,
-            alignment: Alignment.topCenter,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                line,
-                if (expanded) ...<Widget>[
-                  GfDivider(inset: 10, color: colors.separator),
-                  for (final TopicPayload topic in topics) titleRow(topic),
-                  const SizedBox(height: 3),
-                ],
+      child: Material(
+        color: colors.surfaceTonal,
+        borderRadius: const BorderRadius.all(Radius.circular(10)),
+        clipBehavior: Clip.antiAlias,
+        child: feedDisclosure(
+          context,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              line,
+              if (expanded) ...<Widget>[
+                GfDivider(inset: 10, color: colors.separator),
+                for (final TopicPayload topic in topics) titleRow(topic),
+                const SizedBox(height: 3),
               ],
-            ),
+            ],
           ),
         ),
       ),

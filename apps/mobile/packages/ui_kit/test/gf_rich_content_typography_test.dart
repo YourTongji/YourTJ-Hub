@@ -13,6 +13,8 @@ void main() {
 
     expect(profile.body.fontSize, GfRichContentTypography.readingBodySize);
     expect(profile.body.fontSize, 17);
+    expect(profile.body.height! * profile.body.fontSize!, closeTo(27, .01));
+    expect(profile.paragraphSpacing, 4);
     for (var index = 0; index < GfRichContentTypography.headingRatios.length; index++) {
       final ratio = GfRichContentTypography.headingRatios[index];
       expect(

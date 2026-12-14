@@ -48,9 +48,7 @@ class GfTopicContext {
 
 enum GfTopicContentType { question, moment, article }
 
-/// Compact title size; text scale beyond [_enlargedTextScaleCeiling] × this
-/// lets the title and excerpt wrap instead of staying single-line.
-const double _titleFontSize = 15;
+/// Above this scale the compact title and excerpt can each wrap.
 const double _enlargedTextScaleCeiling = 1.5;
 
 /// Compact reading row with categories sharing the metadata band. Interactive
@@ -118,21 +116,15 @@ class GfTopicRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = GfTheme.colorsOf(context);
+    final typography = GfTheme.typographyOf(context);
+    final titleStyle = typography.heading;
+    final titleSize = titleStyle.fontSize!;
     final enlargedText =
-        MediaQuery.textScalerOf(context).scale(_titleFontSize) >
-        _titleFontSize * _enlargedTextScaleCeiling;
+        MediaQuery.textScalerOf(context).scale(titleSize) >
+        titleSize * _enlargedTextScaleCeiling;
     final bool hasTitle = title.isNotEmpty;
-    final TextStyle titleStyle = TextStyle(
-      color: colors.textPrimary,
-      fontSize: _titleFontSize,
-      fontWeight: FontWeight.w600,
-      height: 1.4,
-      letterSpacing: -0.15,
-    );
-    final TextStyle descriptionStyle = TextStyle(
-      color: colors.textSecondary,
-      fontSize: 13.5,
-      height: 1.4,
+    final descriptionStyle = typography.small.copyWith(
+      color: colors.textPrimary.withValues(alpha: colors.isDark ? .84 : .80),
     );
     return InkWell(
       onTap: onTap,
@@ -143,10 +135,10 @@ class GfTopicRow extends StatelessWidget {
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(
-                14,
-                8,
-                14,
-                categories.isEmpty ? 8 : 2,
+                16,
+                10,
+                16,
+                categories.isEmpty ? 10 : 0,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -229,7 +221,7 @@ class GfTopicRow extends StatelessWidget {
                     ),
                   if (description.isNotEmpty || descriptionSpan != null)
                     Padding(
-                      padding: EdgeInsets.only(top: hasTitle ? 3 : 0),
+                      padding: EdgeInsets.only(top: hasTitle ? 4 : 0),
                       // Sticker spans carry their own tappable image; the row
                       // owns taps and long presses, so the excerpt must not
                       // compete for them.
@@ -318,7 +310,9 @@ class GfTopicRow extends StatelessWidget {
 
   Widget _metadata(BuildContext context) {
     final colors = GfTheme.colorsOf(context);
-    final style = TextStyle(color: colors.textSecondary, fontSize: 12);
+    final style = GfTheme.typographyOf(context).caption.copyWith(
+      color: colors.textPrimary.withValues(alpha: .68),
+    );
     final avatars = participantAvatarUrls.take(4).toList();
     final metrics = Wrap(
       spacing: 8,

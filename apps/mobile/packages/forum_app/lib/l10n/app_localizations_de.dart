@@ -455,6 +455,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get topicTitle => 'Thema';
 
   @override
+  String get topicSelectionPrompt =>
+      'Wähle ein Thema, um den Beitrag und die Antworten zu lesen.';
+
+  @override
   String get topicReply => 'Antworten';
 
   @override

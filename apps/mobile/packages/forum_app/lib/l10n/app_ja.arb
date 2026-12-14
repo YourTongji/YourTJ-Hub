@@ -140,6 +140,7 @@
   "publishRemoveImage": "画像を削除",
   "topicReplyTarget": "{name}に返信",
   "topicTitle": "トピック",
+  "topicSelectionPrompt": "トピックを選択すると、本文と返信が表示されます。",
   "topicReply": "返信",
   "topicReplySuccess": "返信しました",
   "topicReplyFailed": "返信できませんでした：{error}",
