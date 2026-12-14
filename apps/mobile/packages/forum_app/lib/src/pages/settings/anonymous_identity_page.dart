@@ -158,30 +158,78 @@ class _AnonymousIdentityContentState
       canPop: !busy,
       child: LayoutBuilder(
         builder: (context, box) {
-          // Short sheets (large text, open keyboard) keep only the button
-          // pinned; the lock hint moves into the scrolling body.
-          final compact = box.maxHeight < 560;
-          return Column(
+          // Keep one action and the close control pinned when the full
+          // header and footer would leave no usable space between them.
+          final scaler = MediaQuery.textScalerOf(context);
+          final largeType = scaler.scale(16) > 20;
+          final pinLockHint = box.maxHeight >= 560 && !largeType;
+          final compactActions = box.maxHeight < 360 || largeType;
+          final inlineAction = box.maxHeight < (largeType ? 220 : 160);
+          final topAction = widget.sheet && compactActions && !inlineAction;
+          // Insets and checkmark take 46 points. Leave room for four Han characters.
+          final minNameWidth = 46 + 4 * scaler.scale(type.body.fontSize!);
+          final header = GfText(
+            s?.persona == null ? l.anonymousSetup : l.anonymousManage,
+            style: type.title3,
+          );
+          final dismiss = GfIconButton(
+            symbol: 'x',
+            tooltip: l.commonClose,
+            onPressed: busy ? null : close,
+          );
+          final primary = !canChoose
+              ? null
+              : batch == null
+              ? GfButton(
+                  label: l.anonymousGenerateNames,
+                  icon: const GfSymbol('refresh-cw', size: 18),
+                  expanded: true,
+                  loading: busy,
+                  onPressed: busy || s.remaining == 0 ? null : () => draw(s),
+                )
+              : GfButton(
+                  label: l.anonymousConfirmName,
+                  expanded: true,
+                  loading: busy,
+                  onPressed: selected == null || busy ? null : confirm,
+                );
+          final refresh = GfButton(
+            label: l.anonymousRefreshNames,
+            icon: const GfSymbol('refresh-cw', size: 18),
+            variant: GfButtonVariant.secondary,
+            onPressed: busy || s == null || s.remaining == 0
+                ? null
+                : () => draw(s),
+          );
+          const actionKey = ValueKey('anonymous-confirmation-footer');
+          // With a system password panel the entire area above the keyboard
+          // can be shorter than the close row plus one touch target.
+          final closeBeside =
+              widget.sheet &&
+              box.maxHeight < 2 * GfControl.touch + 8 + gfHairline(context);
+          return Flex(
+            direction: closeBeside ? Axis.horizontal : Axis.vertical,
             children: [
-              if (widget.sheet) ...[
+              if (closeBeside)
+                dismiss
+              else if (widget.sheet) ...[
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 12, 12, 12),
+                  key: topAction && canChoose ? actionKey : null,
+                  padding: compactActions
+                      ? const EdgeInsets.symmetric(horizontal: 12, vertical: 4)
+                      : const EdgeInsets.fromLTRB(20, 12, 12, 12),
                   child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: GfText(
-                          s?.persona == null
-                              ? l.anonymousSetup
-                              : l.anonymousManage,
-                          style: type.title3,
-                        ),
-                      ),
-                      GfIconButton(
-                        symbol: 'x',
-                        tooltip: l.commonClose,
-                        onPressed: busy ? null : close,
-                      ),
+                      if (compactActions) ...[
+                        dismiss,
+                        if (topAction && primary != null) ...[
+                          const SizedBox(width: 8),
+                          Expanded(child: primary),
+                        ],
+                      ] else ...[
+                        Expanded(child: header),
+                        dismiss,
+                      ],
                     ],
                   ),
                 ),
@@ -191,7 +239,7 @@ class _AnonymousIdentityContentState
                 child: s == null
                     ? Center(
                         child: state.hasError
-                            ? Padding(
+                            ? SingleChildScrollView(
                                 padding: const EdgeInsets.all(20),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
@@ -217,6 +265,10 @@ class _AnonymousIdentityContentState
                     : ListView(
                         padding: const EdgeInsets.all(20),
                         children: [
+                          if (widget.sheet && compactActions) ...[
+                            header,
+                            const SizedBox(height: 12),
+                          ],
                           GfText(
                             l.anonymousPurpose,
                             style: type.body.copyWith(color: muted),
@@ -357,6 +409,13 @@ class _AnonymousIdentityContentState
                                 style: type.body.copyWith(color: muted),
                               ),
                             ] else ...[
+                              if (!pinLockHint) ...[
+                                GfText(
+                                  l.anonymousNameLockHint,
+                                  style: type.caption.copyWith(color: muted),
+                                ),
+                                const SizedBox(height: 12),
+                              ],
                               Row(
                                 children: [
                                   Expanded(
@@ -422,33 +481,39 @@ class _AnonymousIdentityContentState
                                 switchOutCurve: Curves.easeOut,
                                 child: LayoutBuilder(
                                   key: ValueKey(batch.id),
-                                  builder: (context, constraints) => Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      for (
-                                        var i = 0;
-                                        i < batch.words.length;
-                                        i++
-                                      )
-                                        SizedBox(
-                                          width: (constraints.maxWidth - 8) / 2,
-                                          child: _NameOption(
-                                            word: batch.words[i],
-                                            selected: selected?.index == i,
-                                            onTap: busy
-                                                ? null
-                                                : () => setState(
-                                                    () => choice = (
-                                                      batchId: batch.id,
-                                                      index: i,
-                                                      word: batch.words[i],
+                                  builder: (context, constraints) {
+                                    final half = (constraints.maxWidth - 8) / 2;
+                                    final cellWidth = half < minNameWidth
+                                        ? constraints.maxWidth
+                                        : half;
+                                    return Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        for (
+                                          var i = 0;
+                                          i < batch.words.length;
+                                          i++
+                                        )
+                                          SizedBox(
+                                            width: cellWidth,
+                                            child: _NameOption(
+                                              word: batch.words[i],
+                                              selected: selected?.index == i,
+                                              onTap: busy
+                                                  ? null
+                                                  : () => setState(
+                                                      () => choice = (
+                                                        batchId: batch.id,
+                                                        index: i,
+                                                        word: batch.words[i],
+                                                      ),
                                                     ),
-                                                  ),
+                                            ),
                                           ),
-                                        ),
-                                    ],
-                                  ),
+                                      ],
+                                    );
+                                  },
                                 ),
                               ),
                               const SizedBox(height: 12),
@@ -457,12 +522,13 @@ class _AnonymousIdentityContentState
                                 style: type.caption.copyWith(color: muted),
                               ),
                             ],
-                            if (compact && batch != null) ...[
-                              const SizedBox(height: 4),
-                              GfText(
-                                l.anonymousNameLockHint,
-                                style: type.caption.copyWith(color: muted),
-                              ),
+                            if (compactActions && batch != null) ...[
+                              const SizedBox(height: 8),
+                              refresh,
+                            ],
+                            if (inlineAction && primary != null) ...[
+                              const SizedBox(height: 12),
+                              KeyedSubtree(key: actionKey, child: primary),
                             ],
                             if (s.remaining == 0) ...[
                               const SizedBox(height: 8),
@@ -498,9 +564,9 @@ class _AnonymousIdentityContentState
                         ],
                       ),
               ),
-              if (canChoose)
+              if (primary != null && !inlineAction && !topAction)
                 Container(
-                  key: const ValueKey('anonymous-confirmation-footer'),
+                  key: actionKey,
                   padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
                   decoration: BoxDecoration(
                     color: colors.surfaceRaised,
@@ -511,44 +577,19 @@ class _AnonymousIdentityContentState
                       ),
                     ),
                   ),
-                  child: batch == null
-                      ? GfButton(
-                          label: l.anonymousGenerateNames,
-                          icon: const GfSymbol('refresh-cw', size: 18),
-                          expanded: true,
-                          loading: busy,
-                          onPressed: busy || s.remaining == 0
-                              ? null
-                              : () => draw(s),
-                        )
+                  child: batch == null || compactActions
+                      ? primary
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            if (!compact) ...[
+                            if (pinLockHint) ...[
                               GfText(
                                 l.anonymousNameLockHint,
                                 style: type.caption.copyWith(color: muted),
                               ),
                               const SizedBox(height: 10),
                             ],
-                            _FooterActions(
-                              refresh: GfButton(
-                                label: l.anonymousRefreshNames,
-                                icon: const GfSymbol('refresh-cw', size: 18),
-                                variant: GfButtonVariant.secondary,
-                                onPressed: busy || s.remaining == 0
-                                    ? null
-                                    : () => draw(s),
-                              ),
-                              confirm: GfButton(
-                                label: l.anonymousConfirmName,
-                                expanded: true,
-                                loading: busy,
-                                onPressed: selected == null || busy
-                                    ? null
-                                    : confirm,
-                              ),
-                            ),
+                            _FooterActions(refresh: refresh, confirm: primary),
                           ],
                         ),
                 ),
@@ -625,8 +666,6 @@ class _NameStage extends StatelessWidget {
                         child: GfText(
                           name ?? placeholder,
                           key: ValueKey(name),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: type.title3.copyWith(
                             color: name == null
                                 ? colors.textSecondary
@@ -701,9 +740,7 @@ class _NameOption extends StatelessWidget {
       onTap: onTap,
       child: Material(
         animationDuration: GfMotion.duration(context, GfMotion.selection),
-        color: selected
-            ? colors.primarySoft
-            : colors.surfaceGrouped,
+        color: selected ? colors.primarySoft : colors.surfaceGrouped,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(GfRadius.md),
           side: BorderSide(
