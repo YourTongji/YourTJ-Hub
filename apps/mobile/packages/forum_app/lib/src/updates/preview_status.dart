@@ -267,40 +267,50 @@ class _PreviewStatusHostState extends State<PreviewStatusHost>
                     available < 5 * GfControl.touch) {
                   return const SizedBox.shrink();
                 }
+                // Use the width left by SafeArea, not the full window. The
+                // notice owns this inset, while routes lay out both panes.
+                final metrics = FoldableLayoutScope.maybeOf(context);
+                final inset =
+                    metrics?.singlePaneInsets(constraints.maxWidth) ??
+                    EdgeInsets.zero;
                 final compact =
-                    constraints.maxWidth < media.textScaler.scale(12) * 28;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _toggle(context, summary, compact: compact),
-                    if (_expanded)
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxHeight: (available / 3).clamp(48, 200),
-                        ),
-                        child: SingleChildScrollView(
-                          primary: false,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (compact)
-                                GfText(
-                                  AppConfig.previewLabel,
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.labelMedium,
+                    constraints.maxWidth - inset.horizontal <
+                    media.textScaler.scale(12) * 28;
+                return Padding(
+                  padding: inset,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _toggle(context, summary, compact: compact),
+                      if (_expanded)
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: (available / 3).clamp(48, 200),
+                          ),
+                          child: SingleChildScrollView(
+                            primary: false,
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (compact)
+                                  GfText(
+                                    AppConfig.previewLabel,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.labelMedium,
+                                  ),
+                                if (message != null) GfText(message),
+                                TextButton(
+                                  onPressed: _openBuilds,
+                                  child: GfText(l10n.previewStatusLink),
                                 ),
-                              if (message != null) GfText(message),
-                              TextButton(
-                                onPressed: _openBuilds,
-                                child: GfText(l10n.previewStatusLink),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 );
               },
             ),

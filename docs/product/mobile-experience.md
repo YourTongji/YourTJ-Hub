@@ -1906,6 +1906,9 @@ The approved permission/privacy/failure boundaries for optional analytics are re
   progress and unknown status. At narrow widths or enlarged text sizes the row keeps the
   environment label and moves the build identifier into the details. Tap the row for the full
   status and developer builds link. The notice owns the top safe area and has no expiry.
+  On a vertical fold, the row and its expanded details use the wider safe pane. Changing
+  which side contains the status area or opening the device flat keeps the details open.
+  Pages below the notice retain their own single-column or split layout.
   In landscape, if a software keyboard leaves less than 220 points of usable height, the row
   yields its space to the active editor. The row returns when space is available again.
   It never blocks app use or installs a stable version.

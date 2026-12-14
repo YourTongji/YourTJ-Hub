@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:forum_app/src/app_config.dart';
 import 'package:forum_app/src/updates/preview_status.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 void main() {
   final now = DateTime.fromMillisecondsSinceEpoch(1000000);
@@ -123,6 +124,71 @@ void main() {
     ]) {
       expect(classify(data), PreviewValidity.unknown);
     }
+  });
+
+  testWidgets('expanded build details follow a fold without moving the app', (
+    tester,
+  ) async {
+    const size = Size(951, 669);
+    const fold = Rect.fromLTRB(455.5, 0, 495.5, 669);
+    const content = Key('preview-content');
+    tester.view
+      ..physicalSize = size
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    Future<void> pump(EdgeInsets safe, List<Rect> divisions) async {
+      final padding = FakeViewPadding(left: safe.left, right: safe.right);
+      tester.view.padding = tester.view.viewPadding = padding;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: FoldableLayoutScope(
+            metrics: FoldableLayoutMetrics.resolve(
+              size: size,
+              safeArea: safe,
+              nativeWindow: GfNativeWindowSnapshot(
+                size: size,
+                safeArea: safe,
+                divisionRects: divisions,
+              ),
+            ),
+            child: PreviewStatusHost(
+              fetchStatus: () async => null,
+              child: const SizedBox.expand(key: content),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final toggle = find.byKey(const Key('preview-status-toggle'));
+    final notice = find.textContaining('Cannot read');
+    final builds = find.text('Dev builds');
+    const right = EdgeInsets.only(right: 84);
+    await pump(right, [fold]);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    for (final item in [toggle, notice, builds]) {
+      expect(tester.getRect(item).right, lessThanOrEqualTo(fold.left));
+    }
+    expect(tester.getSize(find.byKey(content)).width, size.width);
+    await tester.ensureVisible(builds);
+    await tester.pumpAndSettle();
+    expect(builds.hitTestable(), findsOneWidget);
+
+    await pump(const EdgeInsets.only(left: 84), [fold]);
+    for (final item in [toggle, notice, builds]) {
+      expect(tester.getRect(item).left, greaterThanOrEqualTo(fold.right));
+    }
+    await pump(right, []);
+    expect(tester.getRect(toggle).width, size.width - right.horizontal);
+    expect(notice, findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a moving overlay cannot paint across the dev label', (

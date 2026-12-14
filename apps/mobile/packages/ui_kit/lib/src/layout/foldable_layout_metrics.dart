@@ -720,6 +720,26 @@ class FoldableLayoutMetrics {
   final GfOpticalEnvironment opticalEnvironment;
   final GfNativeWindowSnapshot? nativeWindow;
 
+  /// Clearance for one column or an action bar on a partially open screen.
+  /// Use the wider side after accounting for the outer system safe area.
+  /// A surrounding SafeArea may already have consumed that outer edge.
+  EdgeInsets singlePaneInsets(double width) {
+    final window = nativeWindow;
+    if (window == null) return EdgeInsets.zero;
+    final gap = verticalDivisionForWidth(
+      width,
+      minLeading: 0,
+      minTrailing: 0,
+    );
+    if (gap == null) return EdgeInsets.zero;
+    final safe = (width - window.size.width).abs() < .5
+        ? window.safeArea
+        : EdgeInsets.zero;
+    return gap.left - safe.left >= width - gap.right - safe.right
+        ? EdgeInsets.only(right: width - gap.left)
+        : EdgeInsets.only(left: gap.right);
+  }
+
   /// Clamped text-scale factor (`1.0 .. 1.4`) used by responsive sizing rules.
   double get clampedTextScale => textScale.clamp(1.0, 1.4);
 
@@ -737,6 +757,37 @@ class FoldableLayoutMetrics {
   /// Whether an active horizontal hinge (Tabletop posture) is present.
   bool get hasHorizontalHinge =>
       hingeRect != null && hingeRect!.width > hingeRect!.height;
+
+  /// The system's active division, expressed in a split's local coordinates.
+  ///
+  /// Pushed pages can already be inside SafeArea. Match either window width
+  /// before translating the origin. Ignore stale rotation snapshots and
+  /// nested columns whose origin can't be inferred from the window insets.
+  Rect? verticalDivisionForWidth(
+    double width, {
+    required double minLeading,
+    required double minTrailing,
+  }) {
+    final window = nativeWindow;
+    if (window == null || window.divisionRects.isEmpty) return null;
+    final removed = window.size.width - width;
+    final double origin;
+    if (removed.abs() < .5) {
+      origin = 0;
+    } else if ((removed - window.safeArea.horizontal).abs() < .5) {
+      origin = window.safeArea.left;
+    } else {
+      return null;
+    }
+    for (final rect in window.divisionRects) {
+      if (rect.isEmpty || rect.height <= rect.width) continue;
+      final local = rect.translate(-origin, 0);
+      if (local.left >= minLeading && width - local.right >= minTrailing) {
+        return local;
+      }
+    }
+    return null;
+  }
 
   /// True when on [GfWindowClass.duoInnerLandscape] and the software keyboard
   /// consumes enough vertical height (`viewInsets.bottom > 120`) that chrome
