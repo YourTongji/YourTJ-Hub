@@ -98,12 +98,7 @@ func queueSnapshot(db *gorm.DB, now time.Time) (queueSample, error) {
 		// Scheduled letters and retry backoff do not count towards worker lag.
 		// A yielded batch goes back to pending without a next_run_at. Its
 		// current wait starts at the last checkpoint, not at campaign creation.
-		order := "COALESCE(task_queue.next_run_at, CASE WHEN task_queue.processed_at > task_queue.created_at THEN task_queue.processed_at ELSE task_queue.created_at END)"
-		if db.Name() == "sqlite" {
-			order = "COALESCE(julianday(task_queue.next_run_at),max(coalesce(julianday(task_queue.processed_at),0),julianday(task_queue.created_at)))"
-		}
-		if err := refs().Where("task_queue.status IN ?", []int{taskQueue.StatusPending, taskQueue.StatusRetrying}).
-			Order(order + " ASC,task_queue.id ASC").Scan(&q.Oldest).Error; err != nil {
+		if err := taskQueue.OrderInboxByWait(refs()).Where("task_queue.status IN ?", []int{taskQueue.StatusPending, taskQueue.StatusRetrying}).Scan(&q.Oldest).Error; err != nil {
 			return q, err
 		}
 		due := q.Oldest.CreatedAt

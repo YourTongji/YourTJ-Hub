@@ -81,3 +81,55 @@ func TestTypePrefixKeepsFamilySeparator(t *testing.T) {
 		}
 	}
 }
+
+func TestInboxDispatchRotation(t *testing.T) {
+	conn := db.Connect()
+	if err := conn.AutoMigrate(&Entity{}); err != nil {
+		t.Fatal(err)
+	}
+	const kind = InboxDispatchPrefix + "rotation"
+	t.Cleanup(func() {
+		if err := conn.Where("type=?", kind).Delete(&Entity{}).Error; err != nil {
+			t.Error(err)
+		}
+	})
+	created := time.Now().Add(-time.Hour)
+	due := created.Add(time.Minute)
+	future := time.Now().Add(time.Hour)
+	var ids []uint64
+	for i := 0; i < 12; i++ {
+		row := Entity{Type: kind, TaskJson: "{}", CreatedAt: created, NextRunAt: &due}
+		if i == 11 {
+			row.NextRunAt = &future
+		}
+		if err := conn.Create(&row).Error; err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, row.Id)
+	}
+	first := GetPendingTasksByType(InboxDispatchPrefix, 10)
+	if len(first) != 10 {
+		t.Fatalf("first batch: %d", len(first))
+	}
+	for i, row := range first {
+		if row.Id != ids[i] {
+			t.Fatalf("tie order: %d", row.Id)
+		}
+		task, ok, err := ClaimTaskWithDB(conn, row.Id)
+		if !ok || err != nil {
+			t.Fatal(ok, err)
+		}
+		if ok, err = TransitionOwnedTx(conn, task.Id, task.LeaseToken, StatusPending, nil, ""); !ok || err != nil {
+			t.Fatal(ok, err)
+		}
+	}
+	next := GetPendingTasksByType(InboxDispatchPrefix, 10)
+	if len(next) != 10 || next[0].Id != ids[10] {
+		t.Fatalf("eleventh due campaign still blocked after first ten yielded")
+	}
+	for _, task := range next {
+		if task.Id == ids[11] {
+			t.Fatal("future campaign became eligible early")
+		}
+	}
+}
