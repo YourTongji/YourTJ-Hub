@@ -3504,6 +3504,12 @@ abstract class AppLocalizations {
   /// **'Edit reply'**
   String get topicEditReply;
 
+  /// No description provided for @topicOriginalReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Original reply'**
+  String get topicOriginalReply;
+
   /// No description provided for @topicRemoved.
   ///
   /// In en, this message translates to:

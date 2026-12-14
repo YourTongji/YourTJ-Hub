@@ -15,6 +15,7 @@ import 'package:forum_app/src/providers.dart';
 import 'package:forum_app/src/widgets/rich_content/gf_code_block.dart';
 import 'package:forum_app/src/widgets/rich_content/gf_table.dart';
 
+import 'fixtures/folded_duo.dart';
 import 'fixtures/page_fixtures.dart';
 
 class _MemoryTokenStorage implements TokenStorage {
@@ -232,6 +233,7 @@ Future<void> _pumpPage(
   WidgetTester tester, {
   required Widget home,
   required Size size,
+  FoldableLayoutMetrics? metrics,
   Brightness brightness = Brightness.light,
 }) async {
   tester.view.physicalSize = size;
@@ -305,7 +307,7 @@ Future<void> _pumpPage(
         theme: gfThemeData(brightness),
         routerConfig: router,
         builder: (BuildContext context, Widget? child) => FoldableLayoutScope(
-          metrics: FoldableLayoutMetrics.resolve(size: size),
+          metrics: metrics ?? FoldableLayoutMetrics.resolve(size: size),
           child: child!,
         ),
       ),
@@ -434,6 +436,60 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final scale in [1.0, 1.6]) {
+    testWidgets('active fold clears course review actions at $scale', (
+      tester,
+    ) async {
+      final metrics = setUpFoldedDuo(tester, textScale: scale);
+      await _pumpPage(
+        tester,
+        home: const CourseDetailPage(courseId: 10),
+        size: metrics.size,
+        metrics: metrics,
+      );
+      final target = find.byType(GfGlassPillButton);
+      final rect = tester.getRect(target);
+      expect(rect.overlaps(duoDivision), isFalse, reason: '$rect');
+      expect(rect.height, greaterThanOrEqualTo(44));
+      expect(rect.right, lessThanOrEqualTo(867));
+      final sidebar = find.byKey(const Key('course-detail-sidebar'));
+      if (scale == 1) {
+        expect(sidebar, findsOneWidget);
+        expect(rect.left, greaterThanOrEqualTo(duoDivision.right));
+        expect(rect.left, greaterThanOrEqualTo(tester.getTopRight(sidebar).dx));
+      } else {
+        expect(sidebar, findsNothing);
+        expect(rect.right, lessThanOrEqualTo(duoDivision.left));
+      }
+      expect(target.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('active fold clears collapsed Wiki actions at $scale', (
+      tester,
+    ) async {
+      final metrics = setUpFoldedDuo(tester, textScale: scale);
+      await _pumpPage(
+        tester,
+        home: const WikiPage(wikiPath: 'guide/start'),
+        size: metrics.size,
+        metrics: metrics,
+      );
+      if (scale == 1) {
+        await tester.tap(find.byKey(WikiPage.sidebarToggleKey));
+        await tester.pumpAndSettle();
+      }
+      final rect = tester.getRect(find.byKey(WikiPage.floatingActionBarKey));
+      expect(rect.overlaps(duoDivision), isFalse, reason: '$rect');
+      expect(rect.right, lessThanOrEqualTo(867));
+      expect(
+        find.byKey(WikiPage.tocPopoverButtonKey).hitTestable(),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets(
     'CourseCatalogPage and CourseDetailPage render GfSplitPreset.forum and floating Liquid Glass controls',

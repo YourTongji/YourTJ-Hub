@@ -12,8 +12,16 @@ import 'campus_helpers.dart';
 import 'campus_state.dart';
 
 class CampusConnection extends ConsumerStatefulWidget {
-  const CampusConnection({super.key, this.compact = false, this.onConfirmed});
+  const CampusConnection({
+    super.key,
+    this.compact = false,
+    this.onConfirmed,
+    this.minSummaryHeight = 0,
+  });
   final bool compact;
+
+  /// Space for the identity and privacy notice before tabletop actions.
+  final double minSummaryHeight;
   final VoidCallback? onConfirmed;
   @override
   ConsumerState<CampusConnection> createState() => _CampusConnectionState();
@@ -177,13 +185,16 @@ class _CampusConnectionState extends ConsumerState<CampusConnection> {
       );
     }
 
+    final status = binding == null
+        ? null
+        : GfSettingRow(
+            symbol: 'graduation-cap',
+            title: binding.maskedId,
+            description: state.needsAuthorization ? l.campusAuthRequired : null,
+          );
+    final separate = status != null && widget.minSummaryHeight > 0;
     final List<Widget> connectionRows = [
-      if (binding != null)
-        GfSettingRow(
-          symbol: 'graduation-cap',
-          title: binding.maskedId,
-          description: state.needsAuthorization ? l.campusAuthRequired : null,
-        ),
+      if (!separate) ?status,
       if (candidate != null)
         Padding(
           padding: const EdgeInsets.all(GfSpace.lg),
@@ -265,10 +276,20 @@ class _CampusConnectionState extends ConsumerState<CampusConnection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (separate)
+          ConstrainedBox(
+            constraints: BoxConstraints(minHeight: widget.minSummaryHeight),
+            child: GfListSection(
+              margin: EdgeInsets.zero,
+              header: l.campusConnection,
+              footer: l.campusPrivacy,
+              children: [status],
+            ),
+          ),
         GfListSection(
           margin: EdgeInsets.zero,
-          header: l.campusConnection,
-          footer: l.campusPrivacy,
+          header: separate ? null : l.campusConnection,
+          footer: separate ? null : l.campusPrivacy,
           children: connectionRows,
         ),
         const SizedBox(height: GfSpace.section),

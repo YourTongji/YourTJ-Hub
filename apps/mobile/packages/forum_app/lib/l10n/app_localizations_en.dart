@@ -1870,6 +1870,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get topicEditReply => 'Edit reply';
 
   @override
+  String get topicOriginalReply => 'Original reply';
+
+  @override
   String get topicRemoved => 'This content has been deleted or removed';
 
   @override

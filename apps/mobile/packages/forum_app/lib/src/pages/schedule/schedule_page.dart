@@ -497,7 +497,7 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
         (canSplit ? metrics.usesSideThumbRail : !keyboardOpen && !shortWindow);
     void showConflicts() => setState(() => _task = ScheduleTask.selected);
 
-    return ValueListenableBuilder<bool>(
+    final page = ValueListenableBuilder<bool>(
       valueListenable: _notifier.configurationSaving,
       builder: (BuildContext context, bool saving, Widget? child) => PopScope(
         canPop: !saving,
@@ -761,6 +761,14 @@ class _SchedulePageState extends ConsumerState<SchedulePage>
                   );
                 },
               ),
+      ),
+    );
+    return ColoredBox(
+      color: colors.base100,
+      child: GfFoldSafeArea(
+        metrics: metrics,
+        enabled: !canSplit,
+        child: page,
       ),
     );
   }

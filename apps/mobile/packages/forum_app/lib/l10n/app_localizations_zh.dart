@@ -1829,6 +1829,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get topicEditReply => '编辑回复';
 
   @override
+  String get topicOriginalReply => '原回复';
+
+  @override
   String get topicRemoved => '这条内容已被删除或移除';
 
   @override

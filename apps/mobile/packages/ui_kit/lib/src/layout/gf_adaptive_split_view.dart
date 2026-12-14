@@ -5,6 +5,50 @@ import 'package:flutter/material.dart';
 import '../theme/gf_theme.dart';
 import 'foldable_layout_metrics.dart';
 
+/// Keeps a single column on the wider usable side of a vertical fold.
+///
+/// Larger type can turn off a split while the system division is still
+/// active. Use the real parent width even when the page requests compact
+/// metrics, and leave the outer safe area to the child.
+class GfFoldSafeArea extends StatelessWidget {
+  const GfFoldSafeArea({
+    super.key,
+    required this.metrics,
+    this.enabled = true,
+    required this.child,
+  });
+
+  final FoldableLayoutMetrics metrics;
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      final media = MediaQuery.of(context);
+      final width = bounds.maxWidth;
+      final insets = enabled ? metrics.singlePaneInsets(width) : EdgeInsets.zero;
+      // Keep the route and editing state mounted as the fold appears.
+      return Padding(
+        padding: insets,
+        child: MediaQuery(
+          data: insets == EdgeInsets.zero
+              ? media
+              : media
+                    .removePadding(
+                      removeLeft: insets.left > 0,
+                      removeRight: insets.right > 0,
+                    )
+                    .copyWith(
+                      size: Size(width - insets.horizontal, media.size.height),
+                    ),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
 /// Canonical asymmetric 3-zone / 2-zone split ratio presets from PRD §3.3 & §7.2.
 ///
 /// Each preset intentionally avoids splitting on the 50% physical hinge line on
@@ -175,6 +219,11 @@ class GfSplitGeometry {
     double hingeGapWidth = 0.0;
     bool alignedToHinge = false;
 
+    final division = metrics.verticalDivisionForWidth(
+      totalWidth,
+      minLeading: leadingRailPadding + preset.minMasterWidth,
+      minTrailing: trailingRailPadding + preset.minDetailWidth,
+    );
     final Rect? hinge = metrics.hingeRect;
     final bool hasVerticalHinge =
         hinge != null &&
@@ -182,7 +231,13 @@ class GfSplitGeometry {
         hinge.left > 0 &&
         hinge.right < totalWidth;
 
-    if (hasVerticalHinge) {
+    if (division != null) {
+      // An active reserved band can cut through a pane even when the usual
+      // asymmetric seam clears it. Keep both panes out of the whole band.
+      masterWidth = division.left;
+      hingeGapWidth = division.width;
+      alignedToHinge = true;
+    } else if (hasVerticalHinge) {
       final double safeClearance = math.max(0.0, hingeClearance);
       final double dangerLeft = (hinge.left - safeClearance).clamp(
         0.0,
@@ -446,7 +501,11 @@ class _GfAdaptiveSplitViewState extends State<GfAdaptiveSplitView> {
                   widget.applyRailPaddingToContent &&
                   masterRailPadding.left > 0,
               removeRight: geometry.isSplit,
-              child: ClipRect(child: widget.master),
+              child: GfFoldSafeArea(
+                metrics: effectiveMetrics,
+                enabled: !geometry.isSplit,
+                child: ClipRect(child: widget.master),
+              ),
             ),
           ),
         );
@@ -470,7 +529,11 @@ class _GfAdaptiveSplitViewState extends State<GfAdaptiveSplitView> {
               removeRight:
                   widget.applyRailPaddingToContent &&
                   detailRailPadding.right > 0,
-              child: ClipRect(child: resolvedDetailChild),
+              child: GfFoldSafeArea(
+                metrics: effectiveMetrics,
+                enabled: !geometry.isSplit,
+                child: ClipRect(child: resolvedDetailChild),
+              ),
             ),
           ),
         );

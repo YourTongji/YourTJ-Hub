@@ -83,6 +83,7 @@ PagePayload _buildPublishPayload({
 Future<void> _pumpPublish(
   WidgetTester tester, {
   required Size size,
+  GfNativeWindowSnapshot? window,
   String identity = 'member',
   String content = '初始正文',
   int contentType = 1,
@@ -133,7 +134,15 @@ Future<void> _pumpPublish(
         locale: const Locale('zh'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        builder: (context, child) => AppFoldableGlassScope(child: child!),
+        builder: (context, child) => window == null
+            ? AppFoldableGlassScope(child: child!)
+            : FoldableLayoutScope(
+                metrics: FoldableLayoutMetrics.fromContext(
+                  context,
+                  nativeWindow: window,
+                ),
+                child: child!,
+              ),
       ),
     ),
   );
@@ -142,6 +151,74 @@ Future<void> _pumpPublish(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
+
+  for (final leading in [false, true]) {
+    testWidgets(
+      'writing tools and focus editor clear the fold with leading HUD $leading',
+      (tester) async {
+        const size = Size(951, 669);
+        const fold = Rect.fromLTRB(455.5, 0, 495.5, 669);
+        final safe = leading
+            ? const FakeViewPadding(left: 84)
+            : const FakeViewPadding(right: 84);
+        tester.view
+          ..padding = safe
+          ..viewPadding = safe;
+        await _pumpPublish(
+          tester,
+          size: size,
+          window: GfNativeWindowSnapshot(
+            size: size,
+            safeArea: EdgeInsets.fromViewPadding(safe, 1),
+            divisionRects: const [fold],
+          ),
+        );
+        final tools = find.byKey(const Key('publish-writing-tools'));
+        final field = find.byKey(const Key('publish-editor'));
+        await tester.enterText(field, '在预览和专注模式之间切换');
+        tester.view.viewInsets = const FakeViewPadding(bottom: 264);
+        await tester.pumpAndSettle();
+        expect(tester.getRect(tools).left, greaterThanOrEqualTo(safe.left));
+        expect(tester.getRect(tools).right, lessThanOrEqualTo(fold.left));
+        expect(tester.getRect(tools).bottom, lessThanOrEqualTo(669 - 264));
+        expect(find.byKey(const Key('publish-preview-pane')), findsOneWidget);
+        tester.view.resetViewInsets();
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('publish-toggle-focus-mode')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('publish-preview-pane')), findsNothing);
+        expect(tester.getRect(field).left, greaterThanOrEqualTo(safe.left));
+        expect(tester.getRect(field).right, lessThanOrEqualTo(fold.left));
+        expect(tester.getRect(tools).right, lessThanOrEqualTo(fold.left));
+        expect(
+          tester.widget<TextField>(field).controller!.text,
+          '在预览和专注模式之间切换',
+        );
+        await tester.tap(find.byKey(const Key('publish-restore-split-pill')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('publish-preview-pane')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 600));
+      },
+    );
+  }
+
+  testWidgets('preview hint fits above a tall keyboard without scrolling', (
+    tester,
+  ) async {
+    await _pumpPublish(tester, size: const Size(951, 625), content: '');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 264);
+    await tester.pumpAndSettle();
+    final pane = find.byKey(const Key('publish-preview-pane'));
+    final l10n = AppLocalizations.of(tester.element(pane));
+    final hint = tester.getRect(find.text(l10n.publishPreviewEmpty));
+    expect(hint.top, greaterThanOrEqualTo(tester.getRect(pane).top));
+    expect(hint.bottom, lessThanOrEqualTo(tester.getRect(pane).bottom));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 600));
+  });
 
   testWidgets(
     'D-12 regression: wide PublishPage preview pane fills full viewport height (> 520pt) and uses GfSplitPreset.publish',

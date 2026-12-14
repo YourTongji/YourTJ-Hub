@@ -11,6 +11,8 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'fixtures/folded_duo.dart';
+
 class _Tokens implements TokenStorage {
   @override
   Future<String?> read() async => null;
@@ -214,17 +216,120 @@ Future<GoRouter> _pumpSearch(
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  testWidgets('large text clears the division in search', (tester) async {
+    final metrics = setUpFoldedDuo(tester);
+    await _pumpSearch(tester, surfaceSize: metrics.size, metrics: metrics);
+    final input = tester.getRect(find.byType(EditableText).first);
+    expect(input.right, lessThanOrEqualTo(duoDivision.left));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Wiki links open the results without raising the keyboard', (
+    tester,
+  ) async {
+    final metrics = setUpFoldedDuo(tester, textScale: 33 / 17);
+    await _pumpSearch(
+      tester,
+      surfaceSize: metrics.size,
+      metrics: metrics,
+      initialScope: 'wiki',
+      initialQuery: '选课',
+    );
+    final field = find.byType(EditableText);
+    expect(find.text('Duo Ergonomics Wiki'), findsOneWidget);
+    expect(tester.widget<EditableText>(field).focusNode.hasFocus, isFalse);
+    await tester.tap(field);
+    await tester.pumpAndSettle();
+    expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+    expect(tester.getRect(field).right, lessThanOrEqualTo(duoDivision.left));
+  });
+
+  testWidgets('search keeps the active edit when the Duo changes columns', (
+    tester,
+  ) async {
+    await _pumpSearch(
+      tester,
+      surfaceSize: const Size(466, 678),
+      initialQuery: '',
+    );
+    final field = find.byType(EditableText);
+    final input = tester.widget<EditableText>(field);
+    expect(input.focusNode.hasFocus, isTrue);
+    const edit = TextEditingValue(
+      text: 'tong ji',
+      selection: TextSelection.collapsed(offset: 4),
+      composing: TextRange(start: 0, end: 7),
+    );
+    tester.testTextInput.updateEditingValue(edit);
+    tester.testTextInput.log.clear();
+    await tester.pump();
+    for (final size in [const Size(951, 669), const Size(466, 678)]) {
+      await tester.binding.setSurfaceSize(size);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<EditableText>(field).focusNode,
+        same(input.focusNode),
+      );
+      expect(input.focusNode.hasFocus, isTrue);
+      expect(input.controller.value, edit);
+      expect(
+        tester.testTextInput.log.map((call) => call.method),
+        isNot(contains('TextInput.clearClient')),
+      );
+    }
+  });
+
+  testWidgets('short landscape results stay usable with accessibility text', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 53 / 17;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    // The 18 Pro landscape window below a 44 point build notice.
+    await _pumpSearch(
+      tester,
+      surfaceSize: const Size(874, 358),
+      initialScope: 'wiki',
+    );
+    final field = find.byType(EditableText);
+    await tester.tap(field);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 180);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.widget<EditableText>(field).focusNode.hasFocus, isTrue);
+    expect(tester.getRect(field).bottom, lessThanOrEqualTo(178));
+    final results = find.byType(ListView);
+    expect(tester.getSize(results).height, greaterThanOrEqualTo(44));
+    expect(find.byType(GfTabBar), findsNothing);
+    tester.view.resetViewInsets();
+    await tester.pumpAndSettle();
+    expect(find.byType(GfTabBar), findsOneWidget);
+    final wiki = find.text('Duo Ergonomics Wiki');
+    await tester.scrollUntilVisible(
+      wiki,
+      92,
+      scrollable: find
+          .descendant(of: results, matching: find.byType(Scrollable))
+          .first,
+    );
+    await tester.pumpAndSettle();
+    expect(wiki.hitTestable(), findsOneWidget);
+  });
+
+  final posture = ValueVariant<String>({'flat', 'folded'});
   testWidgets(
     'Duo keeps search preview after reserving the native status strip once',
     (WidgetTester tester) async {
       const Size duoLandscape = Size(951, 669);
-      const Rect hinge = Rect.fromLTWH(475, 0, 1, 669);
+      final folded = posture.currentValue == 'folded';
+      const hinge = Rect.fromLTRB(455.5, 0, 495.5, 669);
       final FoldableLayoutMetrics metrics = FoldableLayoutMetrics.resolve(
         size: duoLandscape,
-        nativeWindow: const GfNativeWindowSnapshot(
+        nativeWindow: GfNativeWindowSnapshot(
           size: duoLandscape,
-          safeArea: EdgeInsets.only(right: 84, bottom: 20),
-          divisionRects: <Rect>[hinge],
+          safeArea: const EdgeInsets.only(right: 84, bottom: 20),
+          divisionRects: folded ? const [hinge] : const [],
         ),
       );
       final _FakeTopicSearchRepo repo = _FakeTopicSearchRepo();
@@ -242,8 +347,17 @@ void main() {
       final Rect masterRect = tester.getRect(
         find.byKey(GfAdaptiveSplitView.masterPaneKey),
       );
-      expect(masterRect.width, closeTo(duoLandscape.width * 0.32, 12.0));
-      expect(masterRect.right, lessThan(hinge.left - 12.0));
+      final detailRect = tester.getRect(
+        find.byKey(GfAdaptiveSplitView.detailPaneKey),
+      );
+      if (folded) {
+        expect(masterRect.right, hinge.left);
+        expect(detailRect.left, hinge.right);
+      } else {
+        expect(masterRect.width, closeTo(duoLandscape.width * 0.32, 12));
+        expect(masterRect.right, lessThan(duoLandscape.width / 2 - 12));
+        expect(detailRect.left, masterRect.right);
+      }
       final detail = tester.getRect(
         find.byKey(const ValueKey<String>('search-preview-pane')),
       );
@@ -309,6 +423,7 @@ void main() {
       expect(repo.scopes.last, 'topics');
       expect(tester.takeException(), isNull);
     },
+    variant: posture,
   );
 
   for (final (scope, title) in [

@@ -59,6 +59,7 @@ final _field = find.descendant(
 Future<({ProviderContainer container, _Posts posts})> _open(
   WidgetTester tester,
   WritingStore store, {
+  ValueNotifier<GfNativeWindowSnapshot>? window,
   int owner = 1,
   MentionUserSearch? searchUsers,
 }) async {
@@ -89,6 +90,21 @@ Future<({ProviderContainer container, _Posts posts})> _open(
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
+        builder: window == null
+            ? null
+            : (context, child) =>
+                  ValueListenableBuilder<GfNativeWindowSnapshot>(
+                    valueListenable: window,
+                    child: child,
+                    builder: (_, snapshot, navigator) => FoldableLayoutScope(
+                      metrics: FoldableLayoutMetrics.resolve(
+                        size: snapshot.size,
+                        safeArea: snapshot.safeArea,
+                        nativeWindow: snapshot,
+                      ),
+                      child: navigator!,
+                    ),
+                  ),
         home: Builder(
           builder: (context) => Scaffold(
             body: TextButton(
@@ -372,6 +388,90 @@ void main() {
         isEmpty,
       );
       expect(restored.posts.calls, 0);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'reply field and actions stay in the wider pane through a live fold',
+    (tester) async {
+      const size = Size(951, 669);
+      const fold = Rect.fromLTRB(455.5, 0, 495.5, 669);
+      const right = EdgeInsets.only(right: 84);
+      const left = EdgeInsets.only(left: 84);
+      final window = ValueNotifier(
+        const GfNativeWindowSnapshot(size: size, safeArea: right),
+      );
+      addTearDown(window.dispose);
+      addTearDown(tester.view.reset);
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = size
+        ..viewPadding = const FakeViewPadding(right: 84)
+        ..padding = const FakeViewPadding(right: 84);
+      await _open(tester, WritingStore(), window: window);
+      final editable = find.descendant(
+        of: _field,
+        matching: find.byType(EditableText),
+      );
+      final state = tester.state<EditableTextState>(editable);
+      await tester.enterText(_field, 'reply in progress');
+      const selection = TextSelection(baseOffset: 2, extentOffset: 4);
+      state.widget.controller.selection = selection;
+      tester.view.viewInsets = const FakeViewPadding(bottom: 264);
+      await tester.pumpAndSettle();
+      final flat = tester.getRect(_field);
+      expect(flat.overlaps(fold), isTrue);
+      final original = find.byKey(const Key('post-edit-original'));
+      expect(original, findsNothing);
+
+      for (final inset in [right, left, right]) {
+        final safe = FakeViewPadding(left: inset.left, right: inset.right);
+        tester.view
+          ..viewPadding = safe
+          ..padding = safe;
+        window.value = GfNativeWindowSnapshot(
+          size: size,
+          safeArea: inset,
+          divisionRects: const [fold],
+        );
+        await tester.pumpAndSettle();
+        for (final control in [
+          _field,
+          find.byTooltip('Close'),
+          find.text('Save'),
+        ]) {
+          final rect = tester.getRect(control.hitTestable().first);
+          expect(
+            rect.left,
+            greaterThanOrEqualTo(inset == right ? 0 : fold.right),
+          );
+          expect(
+            rect.right,
+            lessThanOrEqualTo(inset == right ? fold.left : size.width),
+          );
+          expect(rect.bottom, lessThanOrEqualTo(size.height - 264));
+        }
+        expect(original, findsOneWidget);
+        expect(
+          find.descendant(of: original, matching: find.text('original reply')),
+          findsOneWidget,
+        );
+        final reference = tester.getRect(original);
+        expect(reference.overlaps(fold), isFalse);
+        expect(reference.overlaps(tester.getRect(_field)), isFalse);
+        expect(reference.bottom, lessThanOrEqualTo(size.height - 264));
+        expect(tester.state(editable), same(state));
+        expect(state.widget.focusNode.hasFocus, isTrue);
+        expect(state.widget.controller.selection, selection);
+        expect(state.widget.controller.text, 'reply in progress');
+      }
+      window.value = const GfNativeWindowSnapshot(size: size, safeArea: right);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_field), flat);
+      expect(original, findsNothing);
+      expect(tester.state(editable), same(state));
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
     },
   );

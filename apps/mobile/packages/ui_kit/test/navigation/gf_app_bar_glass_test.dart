@@ -386,6 +386,57 @@ void main() {
     },
   );
 
+  testWidgets('a full-width title stays in the leading half of a folded window', (
+    tester,
+  ) async {
+    const size = Size(951, 669);
+    const fold = Rect.fromLTRB(455.5, 0, 495.5, 669);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    for (final leading in [false, true]) {
+      final safe = EdgeInsets.only(
+        left: leading ? 84 : 0,
+        right: leading ? 0 : 84,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          home: FoldableLayoutScope(
+            metrics: FoldableLayoutMetrics.resolve(
+              size: size,
+              safeArea: safe,
+              nativeWindow: GfNativeWindowSnapshot(
+                size: size,
+                safeArea: safe,
+                divisionRects: const [fold],
+              ),
+            ),
+            child: MediaQuery(
+              data: MediaQueryData(
+                size: size,
+                padding: safe,
+                viewPadding: safe,
+              ),
+              child: const Scaffold(
+                appBar: GfAppBar(
+                  leading: Icon(Icons.arrow_back),
+                  title: Text(
+                    'A long title for the expanded reader on a partially open display',
+                    maxLines: 1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final title = tester.getRect(find.textContaining('expanded reader'));
+      expect(title.left, greaterThanOrEqualTo(safe.left + 56));
+      expect(title.right, lessThanOrEqualTo(fold.left));
+    }
+  });
+
   testWidgets('GfAppBar disables BackdropFilter under Tier C / clarity off', (
     tester,
   ) async {

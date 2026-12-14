@@ -1052,7 +1052,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
         );
 
-        return Scaffold(
+        final page = Scaffold(
           backgroundColor: colors.canvasGrouped,
           appBar: GfAppBar(
             style: GfAppBarStyle.floatingGlass,
@@ -1098,6 +1098,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             ),
           ),
         );
+        return GfFoldSafeArea(
+          metrics: metrics,
+          enabled: !hasDirectory,
+          child: page,
+        );
       },
     );
     return GfStatusBarScrollToTop(
@@ -1124,6 +1129,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       MaterialPageRoute(
         builder: (_) => ReadingPageWindow(
           maxContentWidth: 1120,
+          hasSplitView: true,
           child: SettingsPage(initialSection: _sectionSlug(section)),
         ),
       ),
