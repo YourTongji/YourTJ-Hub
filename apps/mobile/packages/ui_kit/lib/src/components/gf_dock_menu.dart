@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart';
 
+import '../layout/foldable_layout_metrics.dart';
 import '../theme/gf_theme.dart';
 import '../twemoji/twemoji_text.dart';
 import 'atoms/gf_badged_glyph.dart';
@@ -15,6 +16,7 @@ import 'gf_motion.dart';
 import 'gf_symbol.dart';
 import 'surfaces/gf_glass_lens.dart';
 import 'surfaces/gf_navigation_surface.dart';
+import 'surfaces/gf_overlay_positioning.dart';
 
 part 'gf_dock_magnifier.dart';
 
@@ -266,6 +268,7 @@ class _DockMenuState extends State<_DockMenu> with TickerProviderStateMixin {
   bool _closing = false;
   bool _anchorInvalid = false;
   MediaQueryData? _window;
+  Rect? _hinge;
   // Rows that do not fit above the dock scroll; null while they all fit.
   ScrollController? _scroll;
   late final Ticker _edgeScroll = createTicker(_scrollTowardEdge);
@@ -327,11 +330,15 @@ class _DockMenuState extends State<_DockMenu> with TickerProviderStateMixin {
     super.didChangeDependencies();
     final window = MediaQuery.of(context);
     final previous = _window;
+    final previousHinge = _hinge;
     _window = window;
+    // On Duo the division can change without a resize or Flutter display feature.
+    _hinge = FoldableLayoutMetrics.of(context).hingeRect;
     // A fold, rotation or keyboard changes the source's global coordinates.
     // Cancel before another pointer-up can select against that old snapshot.
     if (previous != null &&
-        (previous.size != window.size ||
+        (previousHinge != _hinge ||
+            previous.size != window.size ||
             previous.padding != window.padding ||
             previous.viewPadding != window.viewPadding ||
             previous.viewInsets != window.viewInsets ||
@@ -702,12 +709,22 @@ class _DockMenuView extends StatelessWidget {
     final Rect dock = state.widget.dock.outerRect.shift(-toGlobal);
     final bool beside = state.widget.placement == GfDockMenuPlacement.beside;
     final bool toRight = dock.center.dx < screen.width / 2;
+    // The window reports the fold in global coordinates. The overlay can
+    // start below the status area, so convert both fold and source once.
+    final pane = GfOverlayAnchorGeometry.solveModalSafeRect(
+      viewportSize: screen,
+      safeArea: padding,
+      viewInsets: MediaQuery.viewInsetsOf(context),
+      hingeRect: state._hinge?.shift(-toGlobal),
+      preferredOrigin: source.center,
+      margin: _edge,
+    );
     final double minLeft = beside && toRight
-        ? math.max(padding.left + _edge, dock.right + _sourceGap)
-        : padding.left + _edge;
+        ? math.max(pane.left, dock.right + _sourceGap)
+        : pane.left;
     final double maxRight = beside && !toRight
-        ? math.min(screen.width - padding.right - _edge, dock.left - _sourceGap)
-        : screen.width - padding.right - _edge;
+        ? math.min(pane.right, dock.left - _sourceGap)
+        : pane.right;
     final double availableWidth = maxRight - minLeft;
     final minWidth = state.entries.isEmpty ? 136.0 : _minWidth;
     if (availableWidth < minWidth) return null;
@@ -752,15 +769,9 @@ class _DockMenuView extends StatelessWidget {
     }
     final double content = rows.isEmpty ? 0 : y + _panelPadding;
     final double maxBottom = beside
-        ? screen.height -
-              math.max(
-                padding.bottom,
-                MediaQuery.viewInsetsOf(context).bottom,
-              ) -
-              _edge
-        : dock.top - _sourceGap;
-    // Side menus use the content's full safe height; bottom menus stop at the dock.
-    final availableHeight = maxBottom - padding.top - _edge;
+        ? pane.bottom
+        : math.min(pane.bottom, dock.top - _sourceGap);
+    final availableHeight = maxBottom - pane.top;
     // Keep the title outside the scrollable region: the selected shortcut
     // may start at the very end of a large-text or short-window list.
     final rowsHeight = math.min(content, availableHeight - previewHeight);
@@ -776,8 +787,8 @@ class _DockMenuView extends StatelessWidget {
             .clamp(minLeft, math.max(minLeft, maxRight - width));
     final double top =
         (beside ? source.center.dy - height / 2 : maxBottom - height).clamp(
-          padding.top + _edge,
-          math.max(padding.top + _edge, maxBottom - height),
+          pane.top,
+          math.max(pane.top, maxBottom - height),
         );
     return _DockMenuLayout(
       panel: Rect.fromLTWH(left, top, width, height),

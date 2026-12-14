@@ -350,6 +350,11 @@ nudged clear of active vertical hinges):
   dock or toward the content beside a vertical rail. Screen readers open these shortcuts directly.
   The side rail centers in the free screen strip and limits expansion below system controls.
   When the resting rail already fits its labels, expanding it preserves its vertical bounds.
+  In short landscape phone windows the rail shows four icons within reach, with names
+  available on hold and to screen readers. A partially folded portrait window keeps the bottom
+  dock even with large text. Shortcuts stay on the same side of the fold as the pressed item.
+  Long lists scroll below their fixed heading. Changing the folding region cancels a held
+  selection even if the window dimensions do not change.
   Ordinary rails and icon-only side-pocket rails offer the same shortcuts, hints and held-slide
   selection as the bottom dock. Side menus stay within the root window's content safe area and
   above the keyboard, independently of the rail's removed safe-area padding.

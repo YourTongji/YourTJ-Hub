@@ -297,6 +297,128 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('folded shortcuts cancel when only the native fold changes', (
+    tester,
+  ) async {
+    const size = Size(669, 951);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    final picked = <String>[];
+    final dock = _bottomApp(_dock(picked: picked));
+    Widget window(List<Rect> folds) => FoldableLayoutScope(
+      metrics: FoldableLayoutMetrics.resolve(
+        size: size,
+        nativeWindow: GfNativeWindowSnapshot(
+          size: size,
+          safeArea: EdgeInsets.zero,
+          divisionRects: folds,
+        ),
+      ),
+      child: dock,
+    );
+    await tester.pumpWidget(window([]));
+    final gesture = await tester.startGesture(tester.getCenter(_target(1)));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await gesture.moveBy(const Offset(0, -84));
+    await tester.pumpAndSettle();
+    final row = find.byKey(const ValueKey('gf-dock-menu-row-0'));
+    await gesture.moveTo(tester.getCenter(row));
+    await tester.pumpWidget(window([const Rect.fromLTWH(0, 455.5, 669, 40)]));
+    await tester.pumpAndSettle();
+    expect(row, findsNothing);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(picked, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final scale in [1.0, 1.6]) {
+    testWidgets('folded shortcuts stay below the tabletop fold at $scale', (
+      tester,
+    ) async {
+      const size = Size(669, 951);
+      const fold = Rect.fromLTRB(0, 455.5, 669, 495.5);
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      addTearDown(tester.view.reset);
+      final picked = <String>[];
+      await tester.pumpWidget(
+        FoldableLayoutScope(
+          metrics: FoldableLayoutMetrics.resolve(
+            size: size,
+            textScale: scale,
+            nativeWindow: const GfNativeWindowSnapshot(
+              size: size,
+              safeArea: EdgeInsets.zero,
+              divisionRects: [fold],
+            ),
+          ),
+          // The root navigator starts below the device HUD and DEV notice.
+          child: Padding(
+            padding: const EdgeInsets.only(top: 126, bottom: 34),
+            child: _bottomApp(
+              _dock(picked: picked, entries: _sections(picked)),
+              textScale: scale,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.longPress(_target(1));
+      await tester.pumpAndSettle();
+      final panel = find.byKey(const ValueKey('gf-dock-menu-panel'));
+      final bounds = tester.getRect(panel);
+      expect(bounds.top, greaterThanOrEqualTo(fold.bottom), reason: '$bounds');
+      expect(bounds.bottom, lessThan(tester.getRect(_target(1)).top));
+      final title = find.byKey(const ValueKey('gf-dock-menu-preview'));
+      final heading = tester.getRect(title);
+      final last = find.text('分区7');
+      await tester.ensureVisible(last);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(title), heading);
+      expect(last.hitTestable(), findsOneWidget);
+      await tester.tap(last);
+      await tester.pumpAndSettle();
+      expect(picked, ['s7']);
+      expect(panel, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('folded shortcuts stay on the pressed side of a book fold', (
+    tester,
+  ) async {
+    const size = Size(704, 820);
+    const fold = Rect.fromLTRB(332, 0, 372, 820);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      FoldableLayoutScope(
+        metrics: FoldableLayoutMetrics.resolve(
+          size: size,
+          nativeWindow: const GfNativeWindowSnapshot(
+            size: size,
+            safeArea: EdgeInsets.zero,
+            divisionRects: [fold],
+          ),
+        ),
+        child: _bottomApp(_dock(picked: [])),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(_target(1)).dx, lessThan(fold.left));
+    await tester.longPress(_target(1));
+    await tester.pumpAndSettle();
+    final panel = find.byKey(const ValueKey('gf-dock-menu-panel'));
+    expect(tester.getRect(panel).right, lessThanOrEqualTo(fold.left));
+    await tester.tapAt(const Offset(6, 6));
+    await tester.pumpAndSettle();
+    expect(panel, findsNothing);
+  });
+
   testWidgets('rows that do not fit above the dock scroll instead', (
     tester,
   ) async {

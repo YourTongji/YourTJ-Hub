@@ -79,6 +79,130 @@ void main() {
     },
   );
 
+  testWidgets('folded portrait keeps the dock clear at larger text sizes', (
+    tester,
+  ) async {
+    const size = Size(669, 951);
+    const fold = Rect.fromLTRB(0, 455.5, 669, 495.5);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final items = _items([]);
+    final selected = <int>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gfThemeData(Brightness.light),
+        home: FoldableLayoutScope(
+          metrics: FoldableLayoutMetrics.resolve(
+            size: size,
+            textScale: 1.6,
+            nativeWindow: const GfNativeWindowSnapshot(
+              size: size,
+              safeArea: EdgeInsets.zero,
+              divisionRects: [fold],
+            ),
+          ),
+          child: ReadingWindow(
+            enableDuoAdaptiveShell: true,
+            rail: ReadingNavigationRail(
+              currentIndex: 0,
+              items: items,
+              onSelected: selected.add,
+            ),
+            duoPortraitBottomNavigation: GfFloatingTabDock(
+              items: items,
+              currentIndex: 0,
+              showLabels: false,
+              onSelected: selected.add,
+            ),
+            bottomNavigation: const SizedBox.shrink(),
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(GfFloatingTabDock), findsOneWidget);
+    for (var i = 0; i < items.length; i++) {
+      final target = find.byKey(GfFloatingTabDock.itemKey(i));
+      expect(tester.getRect(target).top, greaterThan(fold.bottom));
+      expect(target.hitTestable(), findsOneWidget);
+    }
+    await tester.tap(find.byKey(GfFloatingTabDock.itemKey(3)));
+    await tester.pumpAndSettle();
+    expect(selected, [3]);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets(
+      'short landscape rail keeps every destination visible at $scale',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(874, 402);
+        tester.view.padding = tester.view.viewPadding = const FakeViewPadding(
+          left: 62,
+          right: 62,
+          bottom: 20,
+        );
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final items = _items([]);
+        final selected = <int>[];
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: gfThemeData(Brightness.light),
+            home: Builder(
+              builder: (context) => Padding(
+                padding: const EdgeInsets.only(top: 44),
+                child: ReadingWindow(
+                  enableDuoAdaptiveShell: true,
+                  navigationRailWidth: ReadingNavigationRail.widthFor(
+                    context,
+                    items,
+                  ),
+                  rail: ReadingNavigationRail(
+                    currentIndex: 0,
+                    items: items,
+                    useGlassThumbRail: true,
+                    onSelected: selected.add,
+                  ),
+                  bottomNavigation: const SizedBox.shrink(),
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        for (var i = 0; i < items.length; i++) {
+          final target = _destination(i);
+          final box = tester.getRect(target);
+          expect(box.top, greaterThanOrEqualTo(44));
+          expect(box.bottom, lessThanOrEqualTo(382), reason: '$i at $box');
+          expect(box.shortestSide, greaterThanOrEqualTo(48));
+          expect(target.hitTestable(), findsOneWidget);
+          expect(tester.getSemantics(target).label, contains(items[i].label));
+        }
+        final gesture = await tester.startGesture(
+          tester.getCenter(_destination(1)),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('gf-dock-magnifier')), findsOneWidget);
+        await gesture.moveTo(tester.getCenter(_destination(3)));
+        await tester.pumpAndSettle();
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(selected, [3]);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   for (final brightness in Brightness.values) {
     for (final side in ['wide', 'left pocket', 'right pocket']) {
       testWidgets('$side shortcuts slide into content ($brightness)', (

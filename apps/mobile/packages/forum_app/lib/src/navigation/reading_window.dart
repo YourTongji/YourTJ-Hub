@@ -24,6 +24,9 @@ class ReadingNavigationRail extends StatefulWidget {
   /// interactive vertical [GfGlassLens] drag/scrub instead of legacy buttons.
   final bool useGlassThumbRail;
 
+  // A 56-point capsule with eight points outside either edge.
+  static const double _compactWidth = 72;
+
   static double widthFor(
     BuildContext context,
     List<GfBottomNavigationItem> items,
@@ -129,13 +132,15 @@ class _ReadingNavigationRailState extends State<ReadingNavigationRail> {
             bottomMargin: 8,
           );
         }
-        final extended = !edge && constraints.maxWidth >= 200;
+        final iconsOnly =
+            edge || constraints.maxWidth <= ReadingNavigationRail._compactWidth;
+        final extended = !iconsOnly && constraints.maxWidth >= 200;
         return Padding(
           padding: const EdgeInsets.all(8),
           child: Align(
-            alignment: edge ? Alignment.bottomCenter : Alignment.topCenter,
+            alignment: iconsOnly ? Alignment.bottomCenter : Alignment.topCenter,
             child: SizedBox(
-              width: edge ? 56 : null,
+              width: iconsOnly ? 56 : null,
               child: Stack(
                 key: _surfaceKey,
                 children: [
@@ -148,7 +153,7 @@ class _ReadingNavigationRailState extends State<ReadingNavigationRail> {
                     borderRadius: BorderRadius.circular(28),
                     child: ListView(
                       shrinkWrap: true,
-                      padding: edge
+                      padding: iconsOnly
                           ? const EdgeInsets.symmetric(
                               horizontal: 4,
                               vertical: 8,
@@ -168,7 +173,7 @@ class _ReadingNavigationRailState extends State<ReadingNavigationRail> {
                           ),
                         for (var i = 0; i < widget.items.length; i++)
                           Padding(
-                            padding: EdgeInsets.only(bottom: edge ? 0 : 8),
+                            padding: EdgeInsets.only(bottom: iconsOnly ? 0 : 8),
                             child: MergeSemantics(
                               key: ValueKey('rail-destination-$i'),
                               child: Semantics(
@@ -202,7 +207,7 @@ class _ReadingNavigationRailState extends State<ReadingNavigationRail> {
                                             minimumSize: const Size(48, 48),
                                             padding: EdgeInsets.symmetric(
                                               horizontal: extended ? 16 : 4,
-                                              vertical: edge
+                                              vertical: iconsOnly
                                                   ? 0
                                                   : (extended ? 16 : 12),
                                             ),
@@ -248,12 +253,12 @@ class _ReadingNavigationRailState extends State<ReadingNavigationRail> {
                                                       : colors.iconMuted,
                                                 ),
                                               ),
-                                              if (!edge)
+                                              if (!iconsOnly)
                                                 SizedBox(
                                                   width: extended ? 16 : 0,
                                                   height: extended ? 0 : 6,
                                                 ),
-                                              if (!edge)
+                                              if (!iconsOnly)
                                                 Flexible(
                                                   fit: extended
                                                       ? FlexFit.tight
@@ -468,7 +473,9 @@ class ReadingWindow extends StatelessWidget {
             duoPortraitBottomNavigation != null &&
             layoutMetrics.windowClass == GfWindowClass.duoInnerPortrait &&
             constraints.maxHeight >= 500 &&
-            layoutMetrics.textScale <= 1.4;
+            // A large vertical rail would put a destination on the fold.
+            (layoutMetrics.textScale <= 1.4 ||
+                layoutMetrics.hasHorizontalHinge);
         final bool duoErgonomicLandscape =
             enableDuoAdaptiveShell &&
             edgeFrame == null &&
@@ -495,7 +502,17 @@ class ReadingWindow extends StatelessWidget {
                 (!layoutMetrics.usesSideThumbRail ||
                     layoutMetrics.textScale > 1.5));
         final colors = GfTheme.colorsOf(context);
-        final railWidth = wide && !usesEdgeOverlay ? navigationRailWidth : 0.0;
+        // On short phones the labels can push the last destination offscreen.
+        // Keep four 48-point targets; the held lens reveals their names.
+        final compactRail =
+            enableDuoAdaptiveShell &&
+            constraints.maxHeight < 500 &&
+            constraints.maxWidth < 1100;
+        final railWidth = !wide || usesEdgeOverlay
+            ? 0.0
+            : compactRail
+            ? ReadingNavigationRail._compactWidth
+            : navigationRailWidth;
         final outerMargin = wide && !usesEdgeOverlay
             ? ((available - railWidth - 1120) / 2).clamp(0.0, double.infinity)
             : 0.0;
