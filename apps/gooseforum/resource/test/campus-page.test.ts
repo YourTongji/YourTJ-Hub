@@ -173,6 +173,19 @@ test.each([
   } finally { wrapper.unmount() }
 })
 
+test('academic progress labels the official source and exposes only the known total denominator', async () => {
+  const wrapper = creditSetup('40.5', '160')
+  try {
+    await flushPromises()
+    await clickTab(wrapper, '学业记录')
+    expect(wrapper.text()).toContain('教务已修学分')
+    expect(wrapper.text()).toContain('25.3%')
+    expect(wrapper.text()).not.toContain('在修学分')
+    expect(wrapper.get('[role="progressbar"]').attributes('aria-valuenow')).toBe('25.3125')
+    expect(wrapper.text()).toContain('教务未提供按课程性质划分的已修学分')
+  } finally { wrapper.unmount() }
+})
+
 test('academic progress clears missing credits after refresh and restores an explicit zero', async () => {
   const wrapper = creditSetup('40', '160')
   const original = api.dataset.getMockImplementation()!

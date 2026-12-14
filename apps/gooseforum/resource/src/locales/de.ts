@@ -597,6 +597,17 @@ export default {
     restart: "Erneut anmelden",
     verifiedEmail: "Bestätigte E-Mail"
   },
+  academicCredits: {
+    breakdown: "Geplante Credits nach Kursart",
+    majorRequired: "Pflichtkurse im Fach",
+    majorElective: "Wahlkurse im Fach",
+    generalRequired: "Pflichtkurse im Studium generale",
+    generalElective: "Wahlkurse im Studium generale",
+    other: "Sonstige / ohne Zuordnung",
+    rule: "Jeder Kurs zählt nur für die erste Kursart. Absolvierte Credits stehen unter Campus › Studienleistungen.",
+    official: "Offiziell absolvierte Credits",
+    noBreakdown: "Die Hochschule weist absolvierte Credits nicht nach Kursart aus.",
+  },
   campus: {
     todayMakeup: "{name}: Heute gilt der Stundenplan vom {date}.",
     todayHoliday: "{name}: Heute finden keine Lehrveranstaltungen statt.",
@@ -2154,7 +2165,7 @@ export default {
     planCompareNoEntry: '—',
     statsCourses: 'Kurse',
     statsCourseCount: '{count}',
-    statsCredit: 'Credits',
+    statsCredit: 'Geplant',
     statsHours: 'Stunden',
     statsConflicts: 'Konflikte',
     statsConflictCount: '{count}',

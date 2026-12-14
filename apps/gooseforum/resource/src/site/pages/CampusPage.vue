@@ -564,7 +564,21 @@ onBeforeUnmount(() => { clearInterval(clockTimer); resetData() })
             <dl class="grid grid-cols-2 gap-px bg-line sm:grid-cols-4">
               <div v-for="metric in summary" :key="metric.label" class="bg-base-100 p-4"><dt class="text-xs text-base-content/55">{{ fieldLabel(metric.label) }}</dt><dd class="mt-2 text-2xl font-semibold tabular-nums">{{ displayMetric(metric.value) }}<span class="ml-1 text-xs font-normal text-base-content/55">{{ fieldLabel(metric.unit) }}</span></dd></div>
             </dl>
-            <div v-if="creditProgress !== null" class="border-t border-line px-4 py-3"><div class="mb-2 flex justify-between text-xs text-base-content/55"><span>{{ t('campus.creditProgress') }}</span><span>{{ t('campus.creditsProgress', { completed: completedCredits, total: totalCredits }) }}</span></div><div class="h-2 overflow-hidden rounded-full bg-base-300"><div class="h-full rounded-full bg-primary/75" :style="{ width: `${creditProgress}%` }"></div></div></div>
+            <div v-if="creditProgress !== null" class="border-t border-line px-4 py-3">
+              <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
+                <span class="font-medium">{{ t('academicCredits.official') }}</span>
+                <span class="tabular-nums">
+                  {{ t('campus.creditsProgress', { completed: completedCredits, total: totalCredits }) }}
+                  <strong class="ml-2 text-primary">{{ Number(creditProgress.toFixed(1)) }}%</strong>
+                </span>
+              </div>
+              <div role="progressbar" :aria-label="t('campus.creditProgress')" :aria-valuenow="creditProgress" class="h-2 overflow-hidden rounded-full bg-base-300">
+                <div class="h-full rounded-full bg-primary/75" :style="{ width: `${creditProgress}%` }"></div>
+              </div>
+            </div>
+            <p v-if="completedCredits !== null" class="px-4 pb-3 text-xs leading-relaxed text-base-content/65">
+              {{ t('academicCredits.noBreakdown') }}
+            </p>
           </div>
           <p v-if="tab === 'grades' && failures.summary" class="gf-status-message gf-status-message-error m-4">{{ failureText('summary') }}</p>
           <dl v-if="current?.metrics.length" class="flex flex-wrap gap-x-8 gap-y-4 border-b border-line p-4">
