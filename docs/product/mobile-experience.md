@@ -1503,7 +1503,9 @@ retain separate identities and detail links. Identity text wraps with enlarged t
 - `Current`: native routes that require a session lead guests to sign-in before constructing the
   private page. Login retains the original native location, including topic reply position, composer
   context and chat recipient, using an explicit route/query allowlist. External, recursive and
-  malformed return targets fall back to Home. Successful login replaces the old navigation stack and
+  malformed return targets fall back to Home. When a guest opens sign-in above a public page,
+  cancelling returns to the same feed or discussion without clearing it or requiring a reload.
+  Successful login replaces the old navigation stack and
   restores only that context; detail pages sit above a fresh Home so Back remains available, while
   shell destinations open their own branch. Users still explicitly submit posts, follow users or send
   messages. Keyboard submission shares the button's busy guard for login, TOTP, registration and
@@ -2138,11 +2140,10 @@ servers that omit interaction fields retain read-only content previews.
   Picker and chat draft-preview thumbnails remain 56 × 56, and personal-library rows use 48 × 48.
 - `Current`: tapping a native inline sticker opens a compact sticker card, not the photo viewer: an
   enlarged 168 × 168 view, the sticker's name, and Save to my stickers, which reads In your stickers
-  once saved. Failures stay in the card for retry; read-only feed excerpts omit the action. Guests
-  browsing without a session see Sign in to save instead — the account-owned library is never
-  requested, so merely viewing a sticker cannot hit the login-only endpoints — and tapping it opens
-  the login page. Long
-  presses keep their existing collection/retry sheet. Library rows open that sticker alone in the
+  once saved. Failures stay in the card for retry. Read-only feed excerpts omit the action.
+  Guest cards skip account-owned library requests. Sign in to save closes the card and opens login
+  above the discussion. Cancelling returns to the same reading position without saving the sticker.
+  Long presses keep the collection and retry sheet. Library rows open that sticker alone in the
   shared image viewer, with animated GIF playback, pinch/double-tap zoom and actual-size viewing.
   Stickers remain excluded from surrounding attachment galleries. Picker taps still insert without
   sending; a visible hint and each item’s hold preview expose a larger preview on all four tabs.

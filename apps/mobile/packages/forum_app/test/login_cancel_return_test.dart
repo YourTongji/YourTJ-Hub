@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:auth/auth.dart';
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:forum_app/src/app.dart';
+import 'package:forum_app/src/current_user.dart';
 import 'package:forum_app/src/storage/storage_providers.dart';
 import 'package:forum_app/src/offline/drift_cache.dart';
 import 'package:forum_app/src/pages/auth/login_page.dart';
@@ -21,6 +24,7 @@ import 'package:forum_app/src/providers.dart';
 import 'package:forum_app/src/router.dart';
 
 import 'fixtures/page_fixtures.dart';
+import 'pages_behavior_test.dart' show GatedClearCache, RecordingCache;
 import 'pages_smoke_test.dart' show FakeTopicRepository;
 
 /// 测试用内存 TokenStorage(空 = 未登录)。
@@ -35,6 +39,13 @@ class _MemoryTokenStorage implements TokenStorage {
 
   @override
   Future<void> clear() async => _token = null;
+}
+
+class _PendingTokenStorage extends _MemoryTokenStorage {
+  final result = Completer<String?>();
+
+  @override
+  Future<String?> read() => result.future;
 }
 
 /// 测试用 no-op 离线缓存(避免 widget 测试打开真实 sqlite 库)。
@@ -125,9 +136,17 @@ class _LoginPropsAdapter implements HttpClientAdapter {
     Stream<Uint8List>? requestStream,
     Future<void>? cancelFuture,
   ) async {
-    expect(request.path, '/login');
+    final status = request.path == '/api/auth/passkey/status';
+    if (!status) expect(request.path, '/login');
     return ResponseBody.fromString(
-      jsonEncode(_loginPayloadJson()),
+      jsonEncode(
+        status
+            ? {
+                'code': 0,
+                'result': {'enabled': false},
+              }
+            : _loginPayloadJson(),
+      ),
       200,
       headers: {
         Headers.contentTypeHeader: ['application/json'],
@@ -235,6 +254,58 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 600));
   }
+
+  testWidgets('cancelling pushed sign-in keeps the guest feed and open topic', (
+    tester,
+  ) async {
+    final storage = _MemoryTokenStorage();
+    final client = GfApiClient(
+      dio: Dio(),
+      tokenStorage: storage,
+      baseUrl: 'http://fake.local',
+    );
+    // Exercise the production cache views and their category invalidations.
+    // A no-op clear does not reproduce the empty feed under the login route.
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final container = ProviderContainer(
+      overrides: [
+        storageBootstrapProvider.overrideWith((ref) async {}),
+        tokenStorageProvider.overrideWithValue(storage),
+        currentUserProvider.overrideWith((_) async => null),
+        offlineDatabaseProvider.overrideWithValue(db),
+        authDioProvider.overrideWithValue(
+          Dio()..httpClientAdapter = _LoginPropsAdapter(),
+        ),
+        pageRepositoryProvider.overrideWithValue(_GuestPageRepository(client)),
+      ],
+    );
+    addTearDown(container.dispose);
+    appRouter.go('/');
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const GfApp(locale: Locale('zh')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final title = find.text('移动端测试话题');
+    expect(title, findsOneWidget);
+    final original = tester.element(title);
+    appRouter.push('/login');
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginPage), findsOneWidget);
+    await tester.tap(find.byTooltip('返回'));
+    await tester.pumpAndSettle();
+    expect(title, findsOneWidget);
+    expect(tester.element(title), same(original));
+    expect(container.read(cacheClearEpochProvider), isEmpty);
+    appRouter.push('/p/100');
+    await tester.pumpAndSettle();
+    await cancelLogin(tester);
+    expect(container.read(cacheClearEpochProvider), isEmpty);
+    await settlePageTimers(tester);
+  });
 
   testWidgets('cancelling login returns to the topic that opened it', (
     tester,
@@ -374,6 +445,59 @@ void main() {
     expect(container.read(offlineCacheEpochProvider), 1);
   });
 
+  for (final outcome in ['guest', 'old-session', 'unavailable']) {
+    testWidgets('back before the storage read completes ($outcome)', (
+      tester,
+    ) async {
+      final storage = _PendingTokenStorage();
+      final cache = RecordingCache();
+      final container = ProviderContainer(
+        overrides: [
+          tokenStorageProvider.overrideWithValue(storage),
+          authDioProvider.overrideWithValue(
+            Dio()..httpClientAdapter = _LoginPropsAdapter(),
+          ),
+          offlineTopicCacheProvider.overrideWithValue(cache),
+          offlineChatCacheProvider.overrideWithValue(cache),
+        ],
+      );
+      addTearDown(container.dispose);
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            navigatorKey: navigator,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const SizedBox(),
+            routes: {'/login': (_) => const LoginPage()},
+          ),
+        ),
+      );
+      navigator.currentState!.pushNamed('/login');
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(cache.clears, 0);
+      navigator.currentState!.pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(LoginPage), findsNothing);
+
+      if (outcome == 'unavailable') {
+        storage.result.completeError(StateError('storage unavailable'));
+      } else {
+        storage.result.complete(outcome == 'guest' ? null : 'old-session');
+      }
+      await tester.pumpAndSettle();
+      expect(cache.clears, outcome == 'guest' ? 0 : 1);
+      expect(
+        container.read(offlineCacheEpochProvider),
+        outcome == 'old-session' ? 1 : 0,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   Finder input(String label) => find.byWidgetPredicate(
     (widget) => widget is TextField && widget.decoration?.labelText == label,
   );
@@ -381,18 +505,22 @@ void main() {
     (widget) => widget is GfButton && widget.size == GfButtonSize.extraLarge,
   );
 
+  final entry = ValueVariant<String>({'root', 'pushed'});
   testWidgets(
     'successful login advances the boundary and restores the target',
     (tester) async {
       final storage = _MemoryTokenStorage();
       final staged = _MemoryTokenStorage();
+      final cache = GatedClearCache();
+      final pushed = entry.currentValue == 'pushed';
+      const login = '/login?returnTo=%2Fp%2F100';
       final adapter = _LoginPropsAdapter();
       final container = ProviderContainer(
         overrides: [
           dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
           authDioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
           tokenStorageProvider.overrideWithValue(storage),
-          offlineTopicCacheProvider.overrideWithValue(_NoopOfflineCache()),
+          offlineTopicCacheProvider.overrideWithValue(cache),
           offlineChatCacheProvider.overrideWithValue(_NoopOfflineCache()),
         ],
       );
@@ -404,7 +532,7 @@ void main() {
       );
       final auth = _AuthenticatingAuth(authClient, staged);
       final router = GoRouter(
-        initialLocation: '/login?returnTo=%2Fp%2F100',
+        initialLocation: pushed ? '/' : login,
         routes: <RouteBase>[
           GoRoute(
             path: '/',
@@ -435,12 +563,22 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      if (pushed) {
+        router.push(login);
+        await tester.pumpAndSettle();
+      }
       expect(find.byType(LoginPage), findsOneWidget);
+      expect(cache.clearStarted.isCompleted, !pushed);
 
       await tester.enterText(input('Username or email'), 'mobile');
       await tester.enterText(input('Password'), 'test-password');
       await tester.pumpAndSettle();
       await tester.tap(submit());
+      await tester.pump();
+      expect(cache.clearStarted.isCompleted, isTrue);
+      expect(await storage.read(), isNull);
+      expect(router.state.uri.path, '/login');
+      cache.allowClear.complete();
       await tester.pumpAndSettle();
 
       // 认证成功是账号切换:推进入口未推进的会话世代并提交令牌。
@@ -450,5 +588,6 @@ void main() {
       expect(router.state.uri.path, '/p/100');
       expect(find.text('topic-100'), findsOneWidget);
     },
+    variant: entry,
   );
 }
