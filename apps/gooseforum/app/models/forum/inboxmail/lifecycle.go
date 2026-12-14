@@ -4,6 +4,8 @@ import (
 	"fmt"
 
 	"gorm.io/gorm"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userBadges"
 )
 
 // 用户生命周期和数据保留边界（#787，接入 userservice.CloseAccount）：
@@ -21,6 +23,13 @@ const (
 	anonymizedClaimKeyPrefix    = "anonymized:claim:"
 )
 
+// Call after locking the affected deliveries and before deleting or rotating
+// claim keys. A failed unlink must roll back the entire privacy operation.
+func unlinkRewards(tx, claims *gorm.DB) error {
+	keys := claims.Select("user_id, source_key").Where("handler=?", "badge")
+	return userBadges.UnlinkRewardSourcesTx(tx, keys)
+}
+
 // DeleteUserDataTx 物理删除 userID 名下的全部投递与领取行。
 // userID 为 0（匿名化哨兵）时不执行任何操作，避免误删已匿名化的聚合行。
 func DeleteUserDataTx(tx *gorm.DB, userID uint64) error {
@@ -31,6 +40,9 @@ func DeleteUserDataTx(tx *gorm.DB, userID uint64) error {
 	// grant either commits before these deletes or cannot find its delivery.
 	if err := tx.Exec("DELETE FROM "+deliveryTableName+" WHERE user_id = ?", userID).Error; err != nil {
 		return fmt.Errorf("inboxmail: delete user deliveries: %w", err)
+	}
+	if err := unlinkRewards(tx, tx.Model(&ClaimEntity{}).Where("user_id=?", userID)); err != nil {
+		return fmt.Errorf("inboxmail: unlink user rewards: %w", err)
 	}
 	if err := tx.Exec("DELETE FROM "+claimTableName+" WHERE user_id = ?", userID).Error; err != nil {
 		return fmt.Errorf("inboxmail: delete user claims: %w", err)
@@ -56,6 +68,9 @@ func AnonymizeUserDataTx(tx *gorm.DB, userID uint64) error {
 		AnonymizedUserID, anonymizedDeliveryKeyPrefix, userID,
 	).Error; err != nil {
 		return fmt.Errorf("inboxmail: anonymize user deliveries: %w", err)
+	}
+	if err := unlinkRewards(tx, tx.Model(&ClaimEntity{}).Where("user_id=?", userID)); err != nil {
+		return fmt.Errorf("inboxmail: unlink user rewards: %w", err)
 	}
 	if err := tx.Exec(
 		"UPDATE "+claimTableName+" SET user_id = ?, last_error = '', source_key = ? || CAST(id AS TEXT), updated_at = CURRENT_TIMESTAMP WHERE user_id = ?",

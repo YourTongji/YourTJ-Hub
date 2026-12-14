@@ -9,6 +9,7 @@ import (
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/taskQueue"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userBadges"
 	"gorm.io/gorm"
 )
 
@@ -257,6 +258,10 @@ func TestInboxRetentionDeliveryRollback(t *testing.T) {
 	var fact inboxmail.ClaimEntity
 	if err := db.Where("delivery_id=?", d.Id).Take(&fact).Error; err != nil || fact.UserId != d.UserId {
 		t.Fatal("orphaned claim", err)
+	}
+	var grant userBadges.Entity
+	if err := db.Where("user_id=? AND badge_code=?", d.UserId, "first").Take(&grant).Error; err != nil || grant.Metadata["sourceKey"] != fact.SourceKey {
+		t.Fatal("source link was not rolled back with delivery", err)
 	}
 	if n, err := sweepInbox(t.Context(), db, now, 500); err != nil || n.Deliveries != 1 {
 		t.Fatal(n, err)

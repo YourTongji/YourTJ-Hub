@@ -45,3 +45,20 @@ func GrantRewardTx(tx *gorm.DB, userID uint64, code, reason, sourceKey string, a
 	}
 	return r.RowsAffected == 1, r.Error
 }
+
+// UnlinkRewardSourcesTx forgets the origin of specific grants, not the badges.
+// The source owner supplies a two-column (user_id, source_key) query while its
+// records are locked. Matching both prevents stripping a different user's
+// grant or a later re-grant. Keep revoked rows revoked and preserve metadata.
+func UnlinkRewardSourcesTx(tx, sources *gorm.DB) error {
+	if sources == nil {
+		return gorm.ErrInvalidData
+	}
+	expression := "(metadata::jsonb - 'sourceKey')::json"
+	if tx.Name() == "sqlite" {
+		expression = "json_remove(metadata, '$.sourceKey')"
+	}
+	return tx.Model(&Entity{}).
+		Where("(user_id, metadata ->> 'sourceKey') IN (?)", sources).
+		UpdateColumn("metadata", gorm.Expr(expression)).Error
+}

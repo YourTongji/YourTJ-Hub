@@ -31,6 +31,9 @@ func AnonymizeExpiredBatchTx(tx *gorm.DB, before time.Time, limit int) (int64, e
 	if err := tx.Where("delivery_id IN ?", ids).Delete(&PopupImpressionEntity{}).Error; err != nil {
 		return 0, err
 	}
+	if err := unlinkRewards(tx, tx.Model(&ClaimEntity{}).Where("delivery_id IN ?", ids)); err != nil {
+		return 0, err
+	}
 	if err := tx.Model(&ClaimEntity{}).Where("delivery_id IN ?", ids).Updates(map[string]any{
 		"user_id": AnonymizedUserID, "source_key": gorm.Expr("? || CAST(id AS TEXT)", anonymizedClaimKeyPrefix), "last_error": "",
 	}).Error; err != nil {

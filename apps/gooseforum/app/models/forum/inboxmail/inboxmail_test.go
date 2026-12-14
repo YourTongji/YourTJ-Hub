@@ -7,6 +7,8 @@ import (
 
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userBadges"
 )
 
 var testDBCounter atomic.Uint64
@@ -21,7 +23,7 @@ func openTestDB(t *testing.T) *gorm.DB {
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
-	if err := conn.AutoMigrate(AllModels()...); err != nil {
+	if err := conn.AutoMigrate(append(AllModels(), &userBadges.Entity{})...); err != nil {
 		t.Fatalf("migrate inboxmail models: %v", err)
 	}
 	t.Cleanup(func() {
