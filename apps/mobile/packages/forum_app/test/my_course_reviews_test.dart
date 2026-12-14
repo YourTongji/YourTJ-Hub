@@ -102,7 +102,11 @@ Future<void> _closeMenu(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _pump(WidgetTester tester, _Repository repo) async {
+Future<void> _pump(
+  WidgetTester tester,
+  _Repository repo, {
+  Locale locale = const Locale('zh'),
+}) async {
   final router = GoRouter(
     routes: [
       GoRoute(path: '/', builder: (_, _) => const MyCourseReviewsPage()),
@@ -120,7 +124,7 @@ Future<void> _pump(WidgetTester tester, _Repository repo) async {
         routerConfig: router,
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        locale: const Locale('zh'),
+        locale: locale,
       ),
     ),
   );
@@ -128,6 +132,33 @@ Future<void> _pump(WidgetTester tester, _Repository repo) async {
 }
 
 void main() {
+  for (final language in ['zh', 'en', 'ja', 'de']) {
+    testWidgets('anonymous review metadata wraps on a narrow $language pane', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(371, 669);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _pump(tester, _Repository(), locale: Locale(language));
+      expect(tester.takeException(), isNull);
+
+      final card = find.byKey(const ValueKey('own-review-2'));
+      final l10n = AppLocalizations.of(tester.element(card));
+      final label = find.descendant(
+        of: card,
+        matching: find.text(l10n.courseCopyAnonymousLabel),
+      );
+      expect(
+        tester.getRect(label).right,
+        lessThanOrEqualTo(tester.getRect(card).right - 16),
+      );
+      expect(_ownMenu(2).hitTestable(), findsOneWidget);
+    });
+  }
+
   testWidgets(
     'lists own reviews across courses and opens the exact offering/review',
     (tester) async {

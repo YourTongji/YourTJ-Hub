@@ -2192,7 +2192,9 @@ move actions. Saved edits retain their input until the server succeeds.
 
 `Current`: course reviews keep changed input behind an explicit discard confirmation, block dismissal
 while saving and retain the form on failure. Rating stars expose selected semantics and 48-pixel touch
-targets. The review body scrolls independently of Cancel and Submit. When there is room, the sheet
+targets. On My course reviews the star and score stay together. A long anonymity notice moves
+to the next line and wraps within the card at larger text sizes.
+The review body scrolls independently of Cancel and Submit. When there is room, the sheet
 shows the title and template picker, offering, rating, posting identity, formatting tools and character
 count. In shorter sheets the rating, identity and offering share a horizontal scroller. When a
 landscape keyboard leaves too little space, the title and character count give way to a keyboard
