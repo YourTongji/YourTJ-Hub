@@ -820,7 +820,11 @@ validation; simulator/debug execution does not establish production frame-rate g
   handle when dragging is enabled. Device safe areas are consumed once: the title starts at the panel's own
   padding, and the panel background extends behind the bottom home indicator. Scheduler pickers,
   course filters, account pickers, Wiki contents, language selection and publishing tools share
-  this behavior. Input sheets follow each keyboard inset directly. Floating sheets reduce their
+  this behavior. On a partially folded Duo, a compact sheet stays on one side of the fold.
+  In tabletop posture it opens on the lower display by default. An input sheet moves to the
+  upper display when the keyboard appears. Folding or rotating an open sheet preserves the
+  editor, focus and draft. The other pane stays part of the dismissal barrier.
+  Input sheets follow each keyboard inset directly. Floating sheets reduce their
   outer gap from 24 to 8 logical pixels as the keyboard takes up space. When adding a timetable
   block, Next takes focus from the name to the location and scrolls it into view. In a short
   landscape window the title, Cancel and Save sit beside the form and scroll independently
