@@ -173,7 +173,11 @@ nudged clear of active vertical hinges):
 - Schedule PK (`GfSplitPreset.schedule`, `56.0% / 34.5% / 9.5%`) pairs the 7-day `ScheduleTimeGrid`
   (with sticky weekday header under `GfScrollEdgeBlur.hard`) beside the candidate/conflict inspector,
   using a compact sheet and status bar on narrow postures. Add and export appear once, in the
-  side rail, bottom status bar or header according to the available space.
+  side rail, bottom status bar or header according to the available space. Below 500 logical
+  pixels of height, even a wide phone uses a scrollable single pane so the pinned grid controls
+  leave room for lessons. The custom event sheet balances period and week choices across rows.
+  When the keyboard leaves a wide but shallow major picker, search and results sit side by side
+  so the selected major and its code remain readable while typing.
 - Courses (`GfSplitPreset.forum`), Wiki (`GfSplitPreset.wiki`, `28.0% / 62.5% / 9.5%` with collapsible
   TOC sidebar, `680pt` reader measure, search in the action rail when the sidebar is visible,
   a compact floating bar with `GfPopoverMenu` TOC and
@@ -1258,7 +1262,17 @@ retain separate identities and detail links. Identity text wraps with enlarged t
   the full [Web scheduler](https://f.yourtj.de/schedule) in the external browser without transferring
   the native credential. Plans are not official enrollment results. Help, storage recovery and sync
   controls share one expandable status section; sync conflicts and blocked/adoption states remain
-  visible in its summary. The custom-event action uses a plus symbol.
+  visible in its summary. The custom-event action uses a plus symbol. On a single-column planner,
+  the list fits between the system side insets and ends above the bottom action row. In short, wide
+  windows the header hosts add, export and the conflict shortcut so the filters have room. Opening
+  the keyboard also moves add and export to the header and releases the bottom space.
+  With a horizontal division, the initial layout keeps the plan and its filters above the fold
+  and starts the candidate action and timetable controls on the lower display. Both sections
+  scroll together, including at larger text sizes.
+  The custom-event sheet keeps Cancel and Save outside its scrolling choices. Day, period and
+  week controls have at least 44 logical pixels on each side. The summary preserves gaps between
+  selected weeks. Saving requires both periods and weeks and waits for a stable configuration.
+  The sheet closes on Save only after the planner accepts the event.
 - `Current`: choosing the already selected term, grade or major leaves every plan unchanged.
   Changing one of these values asks for confirmation when any plan contains courses or custom
   blocks, listing all plan names and affected counts. Cancel preserves the selection and content;
