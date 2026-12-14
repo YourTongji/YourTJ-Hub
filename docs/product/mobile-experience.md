@@ -152,21 +152,23 @@ reply window stays available and the header shows a localized load error instead
 topic excerpt as the full post.
 
 `Current`: on `DuoInnerLandscape` and `LargeTablet`, workspaces use `GfAdaptiveSplitView` with
-asymmetric master-detail splits and a one-physical-pixel divider. When the system reports an
+asymmetric master-detail splits and a one-physical-pixel divider. When iPhone Duo reports an
 active vertical division with enough room for both panes and the rail, the two panes end and
 begin at the edges of that band. A pushed page accounts for the safe area it has already consumed.
 Window-wide headings center over the leading pane, while each pane keeps its own toolbar. The
 split returns to its usual proportions when the division clears, retaining the active editor.
 If larger text collapses a workspace to one column, keep it on the wider usable side. This
 keeps the directory or detail, search field, profile, settings, campus tabs and course planner
-clear of the same division. The course review button and the collapsed Wiki toolbar use
-the same side, including at the default text size. When only one pane is in use, the course
+clear of the same division. The course review and bookmark actions stay with the reviews
+in both single- and two-pane layouts. The collapsed Wiki toolbar uses the wider usable
+side, including at the default text size. When only one pane is in use, the course
 planner fills the unused side with its page background. The outer navigation and system keyboard
 keep their own space.
 Flutter fold features continue to move a colliding divider clear of the hinge.
 See [Apple’s Duo layout guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo).
 
-The split presets apply when the display is flat.
+The following presets apply when the display is flat.
+
 - Home and Category (`GfSplitPreset.forum`, `35.5% / 55.0% / 9.5%`) pair the single active feed (with
   collapsible `GfFloatingStatusPill` pinned strip and selected-row highlight) beside an embedded live
   `TopicPage` reader (with an expand-to-full-screen control and zero duplicate Hot feed fetch). On

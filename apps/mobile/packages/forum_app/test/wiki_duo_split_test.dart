@@ -453,6 +453,16 @@ void main() {
       expect(rect.overlaps(duoDivision), isFalse, reason: '$rect');
       expect(rect.height, greaterThanOrEqualTo(44));
       expect(rect.right, lessThanOrEqualTo(867));
+      final sidebar = find.byKey(const Key('course-detail-sidebar'));
+      if (scale == 1) {
+        expect(sidebar, findsOneWidget);
+        expect(rect.left, greaterThanOrEqualTo(duoDivision.right));
+        expect(rect.left, greaterThanOrEqualTo(tester.getTopRight(sidebar).dx));
+      } else {
+        expect(sidebar, findsNothing);
+        expect(rect.right, lessThanOrEqualTo(duoDivision.left));
+      }
+      expect(target.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

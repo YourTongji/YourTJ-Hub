@@ -846,58 +846,94 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
     final CourseCopy copy = CourseCopy(l10n);
     final bool canWrite = (detail.offerings?.isNotEmpty ?? false);
 
-    return Column(
-      children: <Widget>[
-        Expanded(
-          child: LayoutBuilder(
-            builder: (BuildContext context, BoxConstraints constraints) {
-              final FoldableLayoutMetrics baseMetrics =
-                  FoldableLayoutScope.maybeOf(context) ??
-                  FoldableLayoutMetrics.fromContext(
-                    context,
-                    sizeOverride: constraints.biggest,
-                  );
-              final bool canSplit =
-                  baseMetrics.supportsSplitView && baseMetrics.textScale <= 1.5;
-              final FoldableLayoutMetrics effectiveMetrics = canSplit
-                  ? baseMetrics
-                  : FoldableLayoutMetrics(
-                      size: baseMetrics.size,
-                      safeArea: baseMetrics.safeArea,
-                      windowClass: baseMetrics.windowClass,
-                      textScale: baseMetrics.textScale,
-                      supportsSplitView: false,
-                      usesSideThumbRail: false,
-                      railEdge: baseMetrics.railEdge,
-                      railWidth: 0,
-                      occlusionRects: baseMetrics.occlusionRects,
-                      divisionRects: baseMetrics.divisionRects,
-                      hingeRect: baseMetrics.hingeRect,
-                      radialHudTopRightInset:
-                          baseMetrics.radialHudTopRightInset,
-                      opticalTier: baseMetrics.opticalTier,
-                      usesOpticalBlur: baseMetrics.usesOpticalBlur,
-                      usesFluidMotion: baseMetrics.usesFluidMotion,
-                      clarity: baseMetrics.clarity,
-                      opticalEnvironment: baseMetrics.opticalEnvironment,
-                      nativeWindow: baseMetrics.nativeWindow,
-                    );
-              final GfColors colors = GfTheme.colorsOf(context);
-              final Widget summary = Column(
-                children: <Widget>[
-                  _CourseHeader(detail: detail),
-                  GfDivider(color: colors.separator),
-                  _RatingSection(detail: detail),
-                  GfDivider(color: colors.separator),
-                  _AiSummaryCard(courseId: widget.courseId),
-                  GfDivider(color: colors.separator),
-                ],
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final FoldableLayoutMetrics baseMetrics =
+            FoldableLayoutScope.maybeOf(context) ??
+            FoldableLayoutMetrics.fromContext(
+              context,
+              sizeOverride: constraints.biggest,
+            );
+        final bool canSplit =
+            baseMetrics.supportsSplitView && baseMetrics.textScale <= 1.5;
+        final FoldableLayoutMetrics effectiveMetrics = canSplit
+            ? baseMetrics
+            : FoldableLayoutMetrics(
+                size: baseMetrics.size,
+                safeArea: baseMetrics.safeArea,
+                windowClass: baseMetrics.windowClass,
+                textScale: baseMetrics.textScale,
+                supportsSplitView: false,
+                usesSideThumbRail: false,
+                railEdge: baseMetrics.railEdge,
+                railWidth: 0,
+                occlusionRects: baseMetrics.occlusionRects,
+                divisionRects: baseMetrics.divisionRects,
+                hingeRect: baseMetrics.hingeRect,
+                radialHudTopRightInset: baseMetrics.radialHudTopRightInset,
+                opticalTier: baseMetrics.opticalTier,
+                usesOpticalBlur: baseMetrics.usesOpticalBlur,
+                usesFluidMotion: baseMetrics.usesFluidMotion,
+                clarity: baseMetrics.clarity,
+                opticalEnvironment: baseMetrics.opticalEnvironment,
+                nativeWindow: baseMetrics.nativeWindow,
               );
-              final Widget offerings = Column(
-                children: <Widget>[
-                  _OfferingsSection(
-                    offerings:
-                        detail.offerings ?? const <CourseOfferingPayload>[],
+        final GfColors colors = GfTheme.colorsOf(context);
+        final Widget summary = Column(
+          children: <Widget>[
+            _CourseHeader(detail: detail),
+            GfDivider(color: colors.separator),
+            _RatingSection(detail: detail),
+            GfDivider(color: colors.separator),
+            _AiSummaryCard(courseId: widget.courseId),
+            GfDivider(color: colors.separator),
+          ],
+        );
+        final Widget offerings = Column(
+          children: <Widget>[
+            _OfferingsSection(
+              offerings: detail.offerings ?? const <CourseOfferingPayload>[],
+              activeOfferingId: _activeOfferingId,
+              onFocusOffering: _focusOffering,
+              onPlan: (CourseOfferingPayload offering) => context.push(
+                Uri(
+                  path: '/schedule',
+                  queryParameters: <String, String>{
+                    'course': detail.primaryCode,
+                    'name': detail.name,
+                    'term': offering.termCode,
+                    'class': offering.classCode!,
+                  },
+                ).toString(),
+              ),
+              copy: copy,
+            ),
+            GfDivider(color: colors.separator),
+            _RelatedSection(
+              related: _related,
+              courseId: widget.courseId,
+              onOpenCourse: (int id) => context.pushReplacement('/courses/$id'),
+              copy: copy,
+            ),
+          ],
+        );
+        final Widget reviewStream = AppRefreshIndicator(
+          onRefresh: () => _load(refresh: true),
+          child: CustomScrollView(
+            controller: _scrollController,
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: <Widget>[
+              SliverToBoxAdapter(
+                child: canSplit ? const SizedBox.shrink() : summary,
+              ),
+              if (!canSplit)
+                SliverToBoxAdapter(
+                  child: _CourseInfoCard(
+                    expanded: _infoExpanded,
+                    onToggle: () =>
+                        setState(() => _infoExpanded = !_infoExpanded),
+                    detail: detail,
+                    related: _related,
                     activeOfferingId: _activeOfferingId,
                     onFocusOffering: _focusOffering,
                     onPlan: (CourseOfferingPayload offering) => context.push(
@@ -911,170 +947,126 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
                         },
                       ).toString(),
                     ),
-                    copy: copy,
-                  ),
-                  GfDivider(color: colors.separator),
-                  _RelatedSection(
-                    related: _related,
-                    courseId: widget.courseId,
                     onOpenCourse: (int id) =>
                         context.pushReplacement('/courses/$id'),
                     copy: copy,
                   ),
-                ],
-              );
-              final Widget reviewStream = AppRefreshIndicator(
-                onRefresh: () => _load(refresh: true),
-                child: CustomScrollView(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  slivers: <Widget>[
-                    SliverToBoxAdapter(
-                      child: canSplit ? const SizedBox.shrink() : summary,
-                    ),
-                    if (!canSplit)
-                      SliverToBoxAdapter(
-                        child: _CourseInfoCard(
-                          expanded: _infoExpanded,
-                          onToggle: () =>
-                              setState(() => _infoExpanded = !_infoExpanded),
-                          detail: detail,
-                          related: _related,
-                          activeOfferingId: _activeOfferingId,
-                          onFocusOffering: _focusOffering,
-                          onPlan: (CourseOfferingPayload offering) =>
-                              context.push(
-                                Uri(
-                                  path: '/schedule',
-                                  queryParameters: <String, String>{
-                                    'course': detail.primaryCode,
-                                    'name': detail.name,
-                                    'term': offering.termCode,
-                                    'class': offering.classCode!,
-                                  },
-                                ).toString(),
-                              ),
-                          onOpenCourse: (int id) =>
-                              context.pushReplacement('/courses/$id'),
-                          copy: copy,
-                        ),
-                      ),
-                    ..._buildReviewsSlivers(l10n, copy, detail),
-                    const SliverToBoxAdapter(child: SizedBox(height: 24)),
-                  ],
                 ),
-              );
-
-              return GfAdaptiveSplitView(
-                key: CourseDetailPage.duoSplitKey,
-                preset: GfSplitPreset.forum,
-                metrics: effectiveMetrics,
-                showDetailOnSinglePane: true,
-                master: ListView(
-                  key: const Key('course-detail-sidebar'),
-                  children: <Widget>[summary, offerings],
-                ),
-                detail: reviewStream,
-                railSlot: SafeArea(
-                  left: false,
-                  right: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 12, 10, 20),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: <Widget>[
-                        GfGlassIconButton.regular(
-                          symbol: 'arrow-up',
-                          tooltip: l10n.commonBackToTop,
-                          onPressed: () {
-                            if (_scrollController.hasClients) {
-                              _scrollController.animateTo(
-                                0,
-                                duration: GfMotion.duration(
-                                  context,
-                                  GfMotion.layout,
-                                ),
-                                curve: GfMotion.enterCurve,
-                              );
-                            }
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              );
-            },
+              ..._buildReviewsSlivers(l10n, copy, detail),
+              const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            ],
           ),
-        ),
-        ColoredBox(
-          key: CourseDetailPage.floatingActionBarKey,
-          color: Colors.transparent,
-          child: SafeArea(
-            minimum: FoldableLayoutMetrics.of(
-              context,
-            ).singlePaneInsets(MediaQuery.sizeOf(context).width),
-            top: false,
+        );
+
+        return GfAdaptiveSplitView(
+          key: CourseDetailPage.duoSplitKey,
+          preset: GfSplitPreset.forum,
+          metrics: effectiveMetrics,
+          showDetailOnSinglePane: true,
+          master: ListView(
+            key: const Key('course-detail-sidebar'),
+            children: <Widget>[summary, offerings],
+          ),
+          // Keep the bottom actions in the same pane as the reviews.
+          // The split view owns the rail and the fold in both modes.
+          detail: Column(
+            children: [
+              Expanded(child: reviewStream),
+              _reviewActions(l10n, canWrite),
+            ],
+          ),
+          railSlot: SafeArea(
+            left: false,
+            right: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-              child: Row(
+              padding: const EdgeInsets.fromLTRB(10, 12, 10, 20),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.end,
                 children: <Widget>[
-                  SizedBox.square(
-                    dimension: 48,
-                    child: GfGlassSurface.regular(
-                      shape: GfGlassShape.circle,
-                      child: IconButton(
-                        tooltip: _bookmarked == null
-                            ? l10n.commonRetry
-                            : _bookmarked!
-                            ? l10n.courseBookmarked
-                            : l10n.courseBookmark,
-                        icon: GfSymbol(
-                          _bookmarked == null ? 'refresh-cw' : 'bookmark',
-                          color: _bookmarked == true
-                              ? GfTheme.colorsOf(context).primary
-                              : null,
-                        ),
-                        onPressed: _bookmarkBusy
-                            ? null
-                            : _bookmarked == null
-                            ? _load
-                            : _toggleBookmark,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: GfGlassPillButton(
-                      variant: GfGlassVariant.tinted,
-                      minHeight: 48,
-                      tooltip: l10n.courseWriteReview,
-                      onPressed: canWrite ? _openWriteSheet : null,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          const GfSymbol('square-pen', size: GfIconSize.md),
-                          const SizedBox(width: GfSpace.xs),
-                          Flexible(
-                            child: GfText(
-                              l10n.courseWriteReview,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  GfGlassIconButton.regular(
+                    symbol: 'arrow-up',
+                    tooltip: l10n.commonBackToTop,
+                    onPressed: () {
+                      if (_scrollController.hasClients) {
+                        _scrollController.animateTo(
+                          0,
+                          duration: GfMotion.duration(context, GfMotion.layout),
+                          curve: GfMotion.enterCurve,
+                        );
+                      }
+                    },
                   ),
                 ],
               ),
             ),
           ),
-        ),
-      ],
+        );
+      },
     );
   }
+
+  Widget _reviewActions(AppLocalizations l10n, bool canWrite) => ColoredBox(
+    key: CourseDetailPage.floatingActionBarKey,
+    color: Colors.transparent,
+    child: SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+        child: Row(
+          children: <Widget>[
+            SizedBox.square(
+              dimension: 48,
+              child: GfGlassSurface.regular(
+                shape: GfGlassShape.circle,
+                child: IconButton(
+                  tooltip: _bookmarked == null
+                      ? l10n.commonRetry
+                      : _bookmarked!
+                      ? l10n.courseBookmarked
+                      : l10n.courseBookmark,
+                  icon: GfSymbol(
+                    _bookmarked == null ? 'refresh-cw' : 'bookmark',
+                    color: _bookmarked == true
+                        ? GfTheme.colorsOf(context).primary
+                        : null,
+                  ),
+                  onPressed: _bookmarkBusy
+                      ? null
+                      : _bookmarked == null
+                      ? _load
+                      : _toggleBookmark,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: GfGlassPillButton(
+                variant: GfGlassVariant.tinted,
+                minHeight: 48,
+                tooltip: l10n.courseWriteReview,
+                onPressed: canWrite ? _openWriteSheet : null,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    const GfSymbol('square-pen', size: GfIconSize.md),
+                    const SizedBox(width: GfSpace.xs),
+                    Flexible(
+                      child: GfText(
+                        l10n.courseWriteReview,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   List<Widget> _buildReviewsSlivers(
     AppLocalizations l10n,
