@@ -10,7 +10,7 @@ import { useEditorFloatingTools } from '@/site/composables/useEditorFloatingTool
 import { useResolvedStickers } from '@/site/composables/useResolvedStickers'
 import { useStickerSuggest } from '@/site/composables/useStickerSuggest'
 import { isPersonalStickerName } from '@/site/utils/sticker-token'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Vditor from 'vditor'
 import 'vditor/dist/index.css'
 import luteUrl from 'vditor/dist/js/lute/lute.min.js?url'
@@ -119,6 +119,7 @@ const editorFailed = ref(false)
 let editor: Vditor | null = null
 let destroyed = false
 let ready = false
+let pendingArticleInput: string | undefined
 /** 监听全屏按钮 childList：官方用 innerHTML 换图标会冲掉按钮内小字 */
 let fullscreenLabelObserver: MutationObserver | null = null
 let sensitiveModeRefreshHandler: ((event: Event) => void) | null = null
@@ -1801,9 +1802,12 @@ function preserveArticleHardBreaks(v: Vditor) {
         }
       }
       const result = convert(changed ? template.innerHTML : html)
-      return method === 'SpinVditorDOM' && trailingCaret
-        ? result.replace('<br /><wbr></p>', '<br /><wbr><br /></p>')
-        : result
+      if (method !== 'SpinVditorDOM' || !trailingCaret) return result
+      template.innerHTML = result
+      const caret = template.content.querySelector('p > br + wbr:last-child')
+      if (caret?.parentNode?.parentNode !== template.content) return result
+      caret.after(document.createElement('br'))
+      return template.innerHTML
     }
   }
 }
@@ -2110,7 +2114,10 @@ onMounted(async () => {
       },
       input(value) {
         clearSensitiveHighlights()
+        if (props.profile === 'article') pendingArticleInput = value
         emit('update:modelValue', value)
+        // A parent can reject or transform the event. Only skip its immediate echo.
+        if (pendingArticleInput !== undefined) void nextTick(() => { pendingArticleInput = undefined })
         emit('input')
         linkPreviewHintController.schedule(value)
         // 字数变化改变工具栏末位 counter 宽度，RO 只测 border-box，需显式重测
@@ -2129,7 +2136,7 @@ onMounted(async () => {
 watch(() => props.modelValue, (value) => {
   linkPreviewHintController.schedule(value)
   scheduleStickerResolve(value)
-  if (!editor || !ready || value === editor.getValue()) return
+  if (!editor || !ready || value === pendingArticleInput || value === editor.getValue()) return
   editor.setValue(value, true)
 })
 

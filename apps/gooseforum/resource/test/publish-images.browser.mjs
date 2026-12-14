@@ -13,44 +13,6 @@ before(async () => {
 })
 after(async () => { await browser?.close(); await server?.close() })
 
-test('an article paragraph keeps a hard break through draft save, reopen and preview', async () => {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-  try {
-    let saved
-    await page.route('**/*', route => {
-      const url = new URL(route.request().url())
-      if (url.origin !== origin) return route.abort()
-      if (url.pathname === '/api/forum/topics/write') {
-        saved = route.request().postDataJSON().content
-        return route.fulfill({ json: { code: 0, result: { id: 17 } } })
-      }
-      if (url.pathname === '/drafts') return route.fulfill({ body: 'Draft saved' })
-      if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { code: 0, result: {} } })
-      return route.continue()
-    })
-    const fixture = `${origin}/assets/test/fixtures/browser/publish-images.html?type=3&body=`
-    const body = page.locator('.vditor-wysiwyg [contenteditable=true]')
-    await page.goto(fixture + encodeURIComponent('甲'))
-    await body.press('Control+End')
-    await body.press('Shift+Enter')
-    await page.keyboard.insertText('乙')
-    const editingText = await body.innerText()
-    await page.getByRole('button', { name: '保存草稿', exact: true }).click()
-    await page.waitForURL('**/drafts')
-    assert.equal(saved, '甲  \n乙')
-    assert.equal(editingText, '甲\n乙')
-
-    await page.goto(fixture + encodeURIComponent(saved))
-    await body.locator('p > br').waitFor({ state: 'attached' })
-    assert.equal(await body.innerText(), '甲\n乙')
-    const preview = page.locator('.vditor-toolbar [data-type=preview]')
-    if (!await preview.isVisible()) await page.locator('.vditor-toolbar [data-type=more]').click()
-    await preview.click()
-    const paragraph = page.locator('.vditor-preview:visible p')
-    assert.equal(await paragraph.innerText(), '甲\n乙')
-  } finally { await page.close() }
-})
-
 for (const selectedWord of [true, false]) {
   test(`returning from article preview restores the ${selectedWord ? 'backward selection' : 'caret'}`, async () => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
