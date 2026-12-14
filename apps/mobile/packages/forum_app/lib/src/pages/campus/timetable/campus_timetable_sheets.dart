@@ -738,12 +738,12 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
     final cancel = GfButton(
       label: l.commonCancel,
       variant: GfButtonVariant.secondary,
-      expanded: true,
+      expanded: !beside,
       onPressed: _saving ? null : () => Navigator.of(context).pop(),
     );
     final save = GfButton(
       label: l.timetableSaveBlock,
-      expanded: true,
+      expanded: !beside,
       loading: _saving,
       onPressed: _valid && _changed && !_saving ? _save : null,
     );
@@ -958,25 +958,35 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
           ),
           if (_saveFailed) _memoError(context),
           if (beside)
-            // Next scrolls the fields. Keep the heading with the actions,
-            // letting long labels and large text scroll independently.
-            SizedBox(
-              width: 164,
-              child: SingleChildScrollView(
-                primary: false,
-                padding: const EdgeInsets.fromLTRB(0, 8, 20, 8),
-                child: Column(
-                  children: [
-                    GfText(
-                      title,
-                      style: type.title3,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 8),
-                    cancel,
-                    const SizedBox(height: 8),
-                    save,
-                  ],
+            // Let longer action labels use the available width while keeping
+            // at least 240 points for the fields. Don't spend a large-text
+            // keyboard viewport on a duplicate heading above the actions.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: 164,
+                maxWidth: bounds.maxWidth - 240,
+              ),
+              child: IntrinsicWidth(
+                child: SingleChildScrollView(
+                  primary: false,
+                  padding: const EdgeInsets.fromLTRB(0, 8, 20, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (MediaQuery.textScalerOf(context).scale(16) <= 20 &&
+                          bounds.maxHeight >= 146) ...[
+                        GfText(
+                          title,
+                          style: type.title3,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      cancel,
+                      const SizedBox(height: 8),
+                      save,
+                    ],
+                  ),
                 ),
               ),
             )

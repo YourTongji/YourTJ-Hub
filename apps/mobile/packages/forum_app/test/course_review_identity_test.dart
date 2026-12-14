@@ -199,6 +199,74 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets(
+    '320px with an open keyboard keeps identity and submit reachable',
+    (tester) async {
+      final page = await pumpSheet(
+        tester,
+        size: const Size(320, 568),
+        textScale: 2,
+      );
+      final l = AppLocalizations.of(page);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 388);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final toggle = find.byType(Switch);
+      for (final control in [
+        find.byTooltip(l.commonHideKeyboard),
+        toggle,
+        find.text(l.reviewSubmit),
+      ]) {
+        expect(control.hitTestable(), findsOneWidget);
+      }
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Switch>(toggle).value, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('long public name cannot push review controls out of the sheet', (
+    tester,
+  ) async {
+    tester.view
+      ..padding = const FakeViewPadding(right: 84)
+      ..viewPadding = const FakeViewPadding(right: 84);
+    const name = '一位正在编辑课程评价而且昵称特别长的同学';
+    final page = await pumpSheet(
+      tester,
+      size: const Size(678, 422),
+      textScale: 2,
+      overrides: [
+        reviewPublisherProvider.overrideWith(
+          (ref) => (name: name, avatarUrl: ''),
+        ),
+      ],
+    );
+    final l = AppLocalizations.of(page);
+    final toggle = find.byType(Switch);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 230);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(tester.widget<Switch>(toggle).value, isFalse);
+    expect(find.text('以 $name 发布'), findsOneWidget);
+    for (final control in [
+      find.byTooltip(l.commonHideKeyboard),
+      toggle,
+      find.text(l.commonCancel),
+      find.text(l.reviewSubmit),
+    ]) {
+      expect(control.hitTestable(), findsOneWidget);
+      expect(tester.getRect(control).right, lessThanOrEqualTo(594));
+    }
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(toggle).value, isTrue);
+    expect(find.text('匿名发布').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('compact identity keeps the primary label at 200% keyboard', (
     tester,
   ) async {

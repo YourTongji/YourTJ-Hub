@@ -979,47 +979,48 @@ void main() {
     },
   );
 
-  testWidgets('landscape timetable actions scroll separately at large type', (
-    tester,
-  ) async {
-    tester.view
-      ..devicePixelRatio = 1
-      ..physicalSize = const Size(678, 466)
-      ..viewPadding = const FakeViewPadding(right: 84)
-      ..padding = const FakeViewPadding(right: 84);
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      campusTestApp(
-        FakeCampusRepository(),
-        scale: 2,
-        locale: const Locale('de'),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await _openTimetable(tester);
-    final l = AppLocalizations.of(tester.element(find.byType(CampusPage)));
-    await tester.tap(find.byTooltip(l.timetableAddBlock));
-    await tester.pumpAndSettle();
-    final name = find.byType(TextField).first;
-    await tester.enterText(name, 'Treffen');
-    tester.view.viewInsets = const FakeViewPadding(bottom: 274);
-    await tester.pumpAndSettle();
-    final before = tester.getRect(name);
-    expect(find.text(l.timetableSaveBlock).last.hitTestable(), findsNothing);
-    for (final label in [l.timetableSaveBlock, l.commonCancel]) {
-      final button = find.text(label).last;
-      await tester.ensureVisible(button);
+  testWidgets(
+    'landscape timetable keeps save and cancel visible at large type',
+    (tester) async {
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(678, 466)
+        ..viewPadding = const FakeViewPadding(right: 84)
+        ..padding = const FakeViewPadding(right: 84);
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        campusTestApp(
+          FakeCampusRepository(),
+          scale: 2,
+          locale: const Locale('de'),
+        ),
+      );
       await tester.pumpAndSettle();
-      expect(button.hitTestable(), findsOneWidget);
-      expect(tester.getRect(name), before);
-    }
-    expect(find.text('Treffen'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await tester.tap(find.text(l.commonCancel));
-    await tester.pumpAndSettle();
-    await tester.pumpWidget(const SizedBox());
-    await tester.pumpAndSettle();
-  });
+      await _openTimetable(tester);
+      final l = AppLocalizations.of(tester.element(find.byType(CampusPage)));
+      await tester.tap(find.byTooltip(l.timetableAddBlock));
+      await tester.pumpAndSettle();
+      final name = find.byType(TextField).first;
+      await tester.enterText(name, 'Treffen');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 274);
+      await tester.pumpAndSettle();
+      final before = tester.getRect(name);
+      for (final label in [l.timetableSaveBlock, l.commonCancel]) {
+        final button = find.text(label).last;
+        final box = tester.getRect(button);
+        expect(box.bottom, lessThanOrEqualTo(466 - 274));
+        expect(box.top, greaterThanOrEqualTo(0));
+        expect(button.hitTestable(), findsOneWidget);
+        expect(tester.getRect(name), before);
+      }
+      expect(find.text('Treffen'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text(l.commonCancel));
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    },
+  );
 
   testWidgets('header add button opens the block editor directly', (
     tester,

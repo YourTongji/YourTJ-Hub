@@ -520,8 +520,8 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
   }
 
   /// 发布身份行：头像 + 「匿名发布 / 以 xx 发布」主文案（匿名时附次级说明）
-  /// + 匿名开关。文案用 Expanded 换行而不是省略号截断；紧凑模式只保留主文案
-  /// 并让整行横向滚动，避免把正文挤到负空间。
+  /// + 匿名开关。与操作共用一行时先让出头像的空间，保留身份开关。
+  /// 长按主文案可读完整昵称。
   Widget _identityRow(
     CourseCopy copy,
     GfColors colors,
@@ -547,23 +547,30 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
           : (bool value) => setState(() => _anonymous = value),
     );
     if (compact) {
-      return Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          avatar,
-          const SizedBox(width: 8),
-          GfText(
-            primary,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: type.small.copyWith(
-              color: colors.textSecondary,
-              fontWeight: FontWeight.w600,
+      return LayoutBuilder(
+        builder: (context, box) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            if (box.maxWidth >= 160) ...[avatar, const SizedBox(width: 8)],
+            Flexible(
+              child: Tooltip(
+                message: primary,
+                excludeFromSemantics: true,
+                child: GfText(
+                  primary,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: type.small.copyWith(
+                    color: colors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          toggle,
-        ],
+            const SizedBox(width: 8),
+            toggle,
+          ],
+        ),
       );
     }
     return Row(
@@ -699,6 +706,49 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
         !hideKeyboard &&
         identity == null &&
         MediaQuery.textScalerOf(context).scale(1) < 1.5;
+    final actions = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GfButton(
+          label: l10n.commonCancel,
+          variant: GfButtonVariant.ghost,
+          onPressed: _submitting ? null : _close,
+        ),
+        const SizedBox(width: 8),
+        GfButton(
+          label: editing ? l10n.commonSave : l10n.reviewSubmit,
+          loading: _submitting,
+          onPressed: _uploadingImage ? null : _submit,
+        ),
+      ],
+    );
+    if (identity != null) {
+      // Give the public name only the space left by the real action buttons.
+      // Very large translations scroll within the action area, starting at
+      // submit. The keyboard and identity controls stay put.
+      return LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            if (hideKeyboard) _hideKeyboard(l10n),
+            Expanded(child: identity),
+            ConstrainedBox(
+              // Reserve the switch, gap and at least 52 points of label.
+              constraints: BoxConstraints(
+                maxWidth: (box.maxWidth - (hideKeyboard ? 44 : 0) - 120).clamp(
+                  0.0,
+                  box.maxWidth,
+                ),
+              ),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                reverse: true,
+                child: actions,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     // 按钮保持单行（不换行、不横向溢出），整行按需横向滚动：动作行高度稳定
     // 在 48/56px，键盘弹出后取消/提交一定落在键盘上方。常规字号下宽度足够，
     // 计数贴左、取消/提交贴右，与设计稿同排。
@@ -708,18 +758,12 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
         child: ConstrainedBox(
           constraints: BoxConstraints(minWidth: constraints.maxWidth),
           child: Row(
-            mainAxisAlignment: showCounter || hideKeyboard || identity != null
+            mainAxisAlignment: showCounter || hideKeyboard
                 ? MainAxisAlignment.spaceBetween
                 : MainAxisAlignment.end,
             children: <Widget>[
-              if (hideKeyboard || identity != null)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (hideKeyboard) _hideKeyboard(l10n),
-                    ?identity,
-                  ],
-                )
+              if (hideKeyboard)
+                _hideKeyboard(l10n)
               else if (showCounter)
                 GfText(
                   '$length/2000',
@@ -728,22 +772,7 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
                     color: length > 2000 ? colors.error : colors.iconMuted,
                   ),
                 ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  GfButton(
-                    label: l10n.commonCancel,
-                    variant: GfButtonVariant.ghost,
-                    onPressed: _submitting ? null : _close,
-                  ),
-                  const SizedBox(width: 8),
-                  GfButton(
-                    label: editing ? l10n.commonSave : l10n.reviewSubmit,
-                    loading: _submitting,
-                    onPressed: _uploadingImage ? null : _submit,
-                  ),
-                ],
-              ),
+              actions,
             ],
           ),
         ),

@@ -827,8 +827,9 @@ validation; simulator/debug execution does not establish production frame-rate g
   Input sheets follow each keyboard inset directly. Floating sheets reduce their
   outer gap from 24 to 8 logical pixels as the keyboard takes up space. When adding a timetable
   block, Next takes focus from the name to the location and scrolls it into view. In a short
-  landscape window the title, Cancel and Save sit beside the form and scroll independently
-  when text is enlarged. Confirmation dialogs also avoid the keyboard. Reply forms can
+  landscape window, Cancel and Save sit beside the form. Longer labels can use a wider
+  column. Large text or a short window hides the heading to keep both actions in reach.
+  Confirmation dialogs also avoid the keyboard. Reply forms can
   scroll when enlarged text leaves little space. Resizing preserves drafts. Closing a changed
   reply requires explicit confirmation. Dragging or tapping outside cannot dismiss it.
 - `Current`: shared form inputs use 16-pixel text. Button backgrounds use minimum heights of
@@ -2203,8 +2204,10 @@ shows the title and template picker, offering, rating, posting identity, formatt
 count. In shorter sheets the rating, identity and offering share a horizontal scroller. When a
 landscape keyboard leaves too little space, the title and character count give way to a keyboard
 dismissal button. The sheet keeps the posting identity beside the actions if only one control
-row fits. Hiding the keyboard restores the controls without changing the draft, selection or
-identity. The formatting tools appear when there is space for both the toolbar and a line of text.
+row fits. A long public name shortens before the identity switch or submit button moves
+offscreen. Long press the name to read it in full. When the actions need to scroll, the
+submit button appears first. Hiding the keyboard restores the controls without changing
+the draft, selection or identity. The formatting tools appear when there is space for both the toolbar and a line of text.
 The course reader keeps its height behind the sheet. Below 360 points of available height,
 the report sheet keeps two lines for the note, its character count and the action row. The
 reason sits beside the note at widths of 500 points or more, or above it in a narrow pane.
