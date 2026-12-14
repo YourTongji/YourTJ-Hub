@@ -166,8 +166,15 @@ width is at least 480 points and the height is below 160 points (220 points for 
 scales above 1.5). A vertical fold keeps the controls above the form.
 After focus or window changes the form keeps the active field visible, including the
 submit button after the final field when both fit. With enough room, the visible group
-extends upward to the username, mode selector or compact sign-in heading. Compact
-forms keep 8 points between fields and actions. During password confirmation, the
+extends upward to the username, mode selector or compact sign-in heading.
+With controls in both corners and text up to 1.2×, a short login form puts password
+recovery beside the mode selector and omits the repeated heading. In tabletop
+posture this applies below 380 points of form height. Passkeys and the other
+sign-in options can share a row in the form. On a full 520-point card, the
+loaded captcha and primary action also share a row. Narrower cards, errors and
+two-factor prompts keep the action below the fields. Short login forms use a
+48-point minimum for fields and actions, 8 points between credential rows and
+12 points before the alternative providers. During password confirmation, the
 registration form keeps both password fields, their rules and the actions together
 when they fit. It adds the email row if space permits and scrolls any preceding
 multiline hint out of view. Manual scrolling preserves focus and the user's position.

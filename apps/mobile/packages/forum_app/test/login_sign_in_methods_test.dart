@@ -37,6 +37,7 @@ class _LoginOptions implements HttpClientAdapter {
     required this.github,
     required this.apple,
     required this.policies,
+    required this.passkey,
   });
 
   final bool tongji;
@@ -44,6 +45,7 @@ class _LoginOptions implements HttpClientAdapter {
   final bool github;
   final bool apple;
   final bool policies;
+  final bool passkey;
 
   @override
   void close({bool force = false}) {}
@@ -58,7 +60,7 @@ class _LoginOptions implements HttpClientAdapter {
       return ResponseBody.fromString(
         jsonEncode({
           'code': 0,
-          'result': {'enabled': false},
+          'result': {'enabled': passkey},
         }),
         200,
         headers: {
@@ -214,6 +216,7 @@ Future<_Harness> _pumpLogin(
   bool github = true,
   bool apple = false,
   bool policies = true,
+  bool passkey = false,
   Locale locale = const Locale('en'),
   double textScale = 1,
   GfNativeWindowSnapshot? nativeWindow,
@@ -237,6 +240,7 @@ Future<_Harness> _pumpLogin(
     github: github,
     apple: apple,
     policies: policies,
+    passkey: passkey,
   );
   final container = ProviderContainer(
     overrides: [
@@ -275,6 +279,7 @@ Future<_Harness> _pumpLogin(
           key: UniqueKey(),
           authController: _CaptchaAuth(client, staged),
           authTokenStorage: staged,
+          passkeyAvailability: () async => passkey,
         ),
       ),
     ),
@@ -350,6 +355,186 @@ void main() {
       }
     }
   });
+
+  for (final duo in [false, true]) {
+    for (final passkey in [false, true]) {
+      testWidgets(
+        'short landscape shows all login methods (cover=$duo, passkey=$passkey)',
+        (tester) async {
+          // Both windows have already reserved 44 points for the dev strip.
+          final safe = duo
+              ? const FakeViewPadding(right: 84, bottom: 34)
+              : const FakeViewPadding(left: 62, right: 62, bottom: 20);
+          for (final language in ['zh', 'en', 'ja', 'de']) {
+            final h = await _pumpLogin(
+              tester,
+              size: duo ? const Size(678, 422) : const Size(874, 358),
+              passkey: passkey,
+              deviceFonts: true,
+              locale: Locale(language),
+            );
+            tester.view
+              ..viewPadding = safe
+              ..padding = safe;
+            await tester.pumpAndSettle();
+            final inputs = find.byType(GfInput);
+            final submit = find.widgetWithText(GfButton, h.l10n.authLoginTitle);
+            final passkeyButton = find.byKey(const Key('login-passkey'));
+            void visible(Finder target) {
+              final bounds = tester.getRect(target);
+              final view = h.viewportRect.inflate(.5);
+              expect(
+                view.contains(bounds.topLeft) &&
+                    view.contains(bounds.bottomRight),
+                isTrue,
+                reason: '$language $target $bounds outside $view',
+              );
+              expect(target.hitTestable(), findsOneWidget);
+            }
+
+            void checkActions() {
+              visible(find.bySubtype<GfSegmented<dynamic>>());
+              visible(find.widgetWithText(GfButton, h.l10n.authForgotPassword));
+              visible(inputs.first);
+              visible(submit);
+              visible(h.control);
+              expect(passkeyButton, passkey ? findsOneWidget : findsNothing);
+              if (passkey) {
+                visible(passkeyButton);
+                expect(
+                  tester.getRect(passkeyButton).overlaps(h.controlRect),
+                  isFalse,
+                );
+              }
+            }
+
+            void checkMargins(double minimum) {
+              final top =
+                  tester.getTopLeft(inputs.first).dy - h.viewportRect.top;
+              final bottom =
+                  h.viewportRect.bottom - tester.getBottomRight(submit).dy;
+              expect(
+                top,
+                greaterThanOrEqualTo(minimum),
+                reason: '$language top $top bottom $bottom',
+              );
+              expect(
+                bottom,
+                greaterThanOrEqualTo(minimum),
+                reason: '$language top $top bottom $bottom',
+              );
+              expect(
+                tester.getSize(submit).height,
+                greaterThanOrEqualTo(GfControl.large),
+              );
+              expect(
+                tester.getSize(inputs.first).height,
+                greaterThanOrEqualTo(GfControl.large),
+              );
+            }
+
+            checkActions();
+            await tester.enterText(h.input(h.l10n.authPassword), 'test');
+            tester.view
+              ..padding = FakeViewPadding(left: safe.left, right: safe.right)
+              ..viewInsets = FakeViewPadding(bottom: duo ? 193 : 180);
+            await tester.pumpAndSettle();
+            checkMargins(3);
+            if (duo) visible(find.bySubtype<GfSegmented<dynamic>>());
+            await tester.testTextInput.receiveAction(TextInputAction.next);
+            await tester.pumpAndSettle();
+            for (final target in [
+              inputs.first,
+              inputs.at(1),
+              inputs.at(2),
+              submit,
+            ]) {
+              visible(target);
+            }
+            checkMargins(6);
+            expect(
+              h.controlRect.top,
+              greaterThanOrEqualTo(h.viewportRect.bottom - .5),
+            );
+            expect(
+              tester.getRect(inputs.at(2)).overlaps(tester.getRect(submit)),
+              isFalse,
+            );
+            FocusManager.instance.primaryFocus?.unfocus();
+            tester.view
+              ..viewInsets = FakeViewPadding.zero
+              ..padding = safe;
+            await tester.pumpAndSettle();
+            checkActions();
+            expect(tester.takeException(), isNull);
+          }
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+      );
+    }
+  }
+
+  testWidgets(
+    'short landscape shows submit alongside an active captcha after rotation',
+    (tester) async {
+      final h = await _pumpLogin(
+        tester,
+        size: const Size(874, 358),
+        deviceFonts: true,
+        passkey: true,
+      );
+      const sides = FakeViewPadding(left: 62, right: 62);
+      Future<void> resize(
+        Size size,
+        FakeViewPadding safe,
+        double keyboard,
+      ) async {
+        tester.view
+          ..physicalSize = size
+          ..viewPadding = safe
+          ..padding = safe
+          ..viewInsets = FakeViewPadding(bottom: keyboard);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.enterText(h.input(h.l10n.authPassword), 'test');
+      await resize(const Size(874, 358), sides, 180);
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      final captcha = find.byType(EditableText).at(2);
+      final submit = find.widgetWithText(GfButton, h.l10n.authLoginTitle);
+      final editor = tester.state<EditableTextState>(captcha);
+      const value = TextEditingValue(
+        text: '1234',
+        selection: TextSelection.collapsed(offset: 2),
+      );
+      tester.testTextInput.updateEditingValue(value);
+      await tester.pumpAndSettle();
+      for (final (size, safe, keyboard) in const [
+        (Size(402, 768), FakeViewPadding.zero, 324.0),
+        (Size(678, 422), FakeViewPadding(right: 84), 193.0),
+        (Size(874, 358), sides, 180.0),
+      ]) {
+        await resize(size, safe, keyboard);
+        expect(tester.state<EditableTextState>(captcha), same(editor));
+        expect(editor.widget.focusNode.hasPrimaryFocus, isTrue);
+        expect(editor.widget.controller.value, value);
+        expect(tester.testTextInput.isVisible, isTrue);
+        final field = tester.getRect(find.byType(GfInput).at(2));
+        final action = tester.getRect(submit);
+        expect(h.viewportRect.inflate(.5).contains(field.topLeft), isTrue);
+        expect(h.viewportRect.inflate(.5).contains(action.bottomRight), isTrue);
+        if (size.width == 874) {
+          expect(action.left, greaterThan(field.right));
+        } else {
+          expect(action.top, greaterThan(field.bottom));
+        }
+        expect(submit.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 
   for (final leading in [false, true]) {
     testWidgets(
