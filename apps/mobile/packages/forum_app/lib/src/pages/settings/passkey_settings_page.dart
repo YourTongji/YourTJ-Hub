@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:auth/auth.dart';
 import 'package:core/core.dart';
 import 'package:flutter/foundation.dart';
@@ -272,7 +274,8 @@ class _PasskeySettingsPageState extends ConsumerState<PasskeySettingsPage> {
 
   Widget _emptyCredentials(BuildContext context) {
     final message = AppLocalizations.of(context).settingsPasskeyEmpty;
-    if (MediaQuery.sizeOf(context).height >= 500) {
+    if (MediaQuery.sizeOf(context).height >= 500 &&
+        MediaQuery.textScalerOf(context).scale(16) < 24) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: GfSpace.xxl),
         child: GfEmpty(symbol: 'key-round', message: message),
@@ -326,9 +329,12 @@ class _PasskeySettingsPageState extends ConsumerState<PasskeySettingsPage> {
                   child: RefreshIndicator(
                     onRefresh: _load,
                     child: ListView(
-                      padding: const EdgeInsets.only(
+                      padding: EdgeInsets.only(
                         top: GfSpace.xs,
-                        bottom: GfSpace.xxxl,
+                        bottom: math.max(
+                          GfSpace.xxxl,
+                          MediaQuery.paddingOf(context).bottom + GfSpace.sm,
+                        ),
                       ),
                       children: [
                         Padding(

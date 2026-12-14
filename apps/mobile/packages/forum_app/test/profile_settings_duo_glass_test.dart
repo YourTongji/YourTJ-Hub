@@ -734,6 +734,52 @@ void main() {
     },
   );
 
+  testWidgets('large passkey setup clears the bottom gesture area', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    const padding = FakeViewPadding(bottom: 34);
+    tester.view
+      ..physicalSize = const Size(455, 625)
+      ..viewPadding = padding
+      ..padding = padding;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(_FakeAuthRepo()),
+          userRepositoryProvider.overrideWithValue(_FakeUserRepo()),
+        ],
+        child: MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const PasskeySettingsPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final action = find.widgetWithText(GfButton, '添加通行密钥');
+    expect(find.text('尚未添加通行密钥。').hitTestable(), findsOneWidget);
+    expect(find.byType(GfEmpty), findsNothing);
+    for (final height in [625.0, 358.0]) {
+      tester.view.physicalSize = Size(455, height);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -450));
+      await tester.pumpAndSettle();
+      expect(action.hitTestable(), findsOneWidget);
+      expect(
+        tester.getBottomRight(action).dy,
+        lessThanOrEqualTo(height - padding.bottom - GfSpace.sm),
+        reason: 'Add must clear the home indicator at height $height',
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets(
     'PasskeySettingsPage setup and keyboard dismissal fit a short window',
     (tester) async {
