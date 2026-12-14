@@ -2074,7 +2074,10 @@ servers that omit interaction fields retain read-only content previews.
   removal keep the next insertion aligned with the updated caret. Ordinary typing does not retry
   unavailable sticker resolution; token changes and explicit retry can resolve again.
   Back closes the panel before leaving the page. In short, wide windows the picker places
-  tabs or search beside the results when they cannot fit above a full row. The search field
+  tabs or search beside the results when they cannot fit above a full row. Long tab labels
+  scroll horizontally while search and library controls stay in place. Pending article
+  photos stay in a compact scrollable strip beside the picker, with progress, retry and
+  removal on the thumbnail. The search field
   keeps focus while the keyboard changes height. Publishing keeps the return-to-keyboard
   action beside the picker during tight transitions. In the split editor, the focus button
   stays above the tools as the keyboard closes. The normal writing tools return when

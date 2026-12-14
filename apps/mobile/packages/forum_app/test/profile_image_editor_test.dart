@@ -196,6 +196,41 @@ void main() {
     );
   }
 
+  testWidgets('an empty crop pane does not mutate the zoom selection', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(382, 634);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gfThemeData(Brightness.light),
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: ProfileImageEditor(
+          source: stripes(),
+          cover: false,
+          onSave: (_) async {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final zoom = tester.widget<Slider>(find.byType(Slider)).onChanged!;
+    zoom(2);
+    await tester.pumpAndSettle();
+    tester.view.padding = const FakeViewPadding(left: 180, right: 180);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('profile-image-crop')), findsNothing);
+    expect(find.byType(Slider), findsNothing);
+    expect(tester.takeException(), isNull);
+    tester.view.padding = FakeViewPadding.zero;
+    await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 2);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('folding keeps the same source region after a pan', (
     tester,
   ) async {

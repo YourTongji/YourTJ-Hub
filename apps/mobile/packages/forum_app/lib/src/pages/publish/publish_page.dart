@@ -2737,9 +2737,15 @@ class _PublishPageState extends ConsumerState<PublishPage>
                       controller: _simple,
                       margin: const EdgeInsets.fromLTRB(8, 6, 8, 0),
                     ),
-                  if (_contentType == 3 && _uploads.hasPending)
-                    _buildUploadTray(l10n),
                 ],
+                if (_contentType == 3 && _uploads.hasPending)
+                  if (sideAction)
+                    SizedBox(
+                      width: 64,
+                      child: _buildUploadTray(l10n, compact: true),
+                    )
+                  else
+                    _buildUploadTray(l10n),
                 // One row above the keyboard: media and stickers stay pinned at
                 // the start, article formatting scrolls after them.
                 Padding(
@@ -3231,7 +3237,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
 
   /// Article uploads ride just above the writing row so progress stays in
   /// sight while typing; each photo lands where the caret was when picked.
-  Widget _buildUploadTray(AppLocalizations l10n) {
+  Widget _buildUploadTray(AppLocalizations l10n, {bool compact = false}) {
     final colors = GfTheme.colorsOf(context);
     final type = GfTheme.typographyOf(context);
     final failed = _uploads.items
@@ -3239,124 +3245,127 @@ class _PublishPageState extends ConsumerState<PublishPage>
         .firstOrNull;
     return Padding(
       key: const Key('publish-upload-queue'),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+      padding: compact
+          ? const EdgeInsets.symmetric(horizontal: 4)
+          : const EdgeInsets.fromLTRB(12, 10, 12, 4),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GfText(
-            failed == null
-                ? l10n.publishMediaPendingWarning
-                : _uploadStatus(l10n, failed),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: type.caption.copyWith(
-              color: failed == null ? colors.iconMuted : colors.error,
+          if (!compact) ...[
+            GfText(
+              failed == null
+                  ? l10n.publishMediaPendingWarning
+                  : _uploadStatus(l10n, failed),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: type.caption.copyWith(
+                color: failed == null ? colors.iconMuted : colors.error,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 56,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: _uploads.items.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (context, index) {
-                final item = _uploads.items[index];
-                final bool isFailed =
-                    item.status == ComposerUploadStatus.failed;
-                return Semantics(
-                  key: ValueKey('upload-${item.id}'),
-                  container: true,
-                  label: '${item.file.name}, ${_uploadStatus(l10n, item)}',
-                  child: SizedBox.square(
-                    dimension: 56,
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(GfRadius.sm),
-                          child: Image.file(
-                            File(item.file.path),
-                            fit: BoxFit.cover,
-                            cacheWidth: 112,
-                            excludeFromSemantics: true,
-                            color: item.status == ComposerUploadStatus.queued
-                                ? colors.base100.withValues(alpha: .5)
-                                : isFailed
-                                ? Colors.black.withValues(alpha: .45)
-                                : null,
-                            colorBlendMode: BlendMode.srcATop,
-                            errorBuilder: (_, _, _) => ColoredBox(
-                              color: colors.base200,
-                              child: const GfSymbol('image', size: 20),
-                            ),
-                          ),
-                        ),
-                        if (item.status == ComposerUploadStatus.uploading)
-                          const Center(
-                            child: SizedBox.square(
-                              dimension: 18,
-                              child: GfProgressIndicator(strokeWidth: 2),
-                            ),
-                          ),
-                        if (isFailed)
-                          Center(
-                            child: IconButton(
-                              tooltip: l10n.commonRetry,
-                              onPressed: () => _uploads.retry(item.id),
-                              color: Colors.white,
-                              icon: const GfSymbol(
-                                'refresh-cw',
-                                size: 20,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        PositionedDirectional(
-                          top: -10,
-                          end: -10,
-                          child: Tooltip(
-                            message: l10n.publishRemoveImage,
-                            excludeFromSemantics: true,
-                            child: Semantics(
-                              button: true,
-                              label: l10n.publishRemoveImage,
-                              child: InkResponse(
-                                onTap: () => _uploads.remove(item.id),
-                                radius: 20,
-                                child: SizedBox.square(
-                                  dimension: 36,
-                                  child: Center(
-                                    child: DecoratedBox(
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withValues(
-                                          alpha: .55,
-                                        ),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Padding(
-                                        padding: EdgeInsets.all(3),
-                                        child: GfSymbol(
-                                          'x',
-                                          size: 12,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+            const SizedBox(height: 8),
+          ],
+          Flexible(
+            child: SizedBox(
+              height: 56,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _uploads.items.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) =>
+                    _uploadThumbnail(l10n, _uploads.items[index]),
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _uploadThumbnail(AppLocalizations l10n, ComposerUpload item) {
+    final colors = GfTheme.colorsOf(context);
+    final bool isFailed = item.status == ComposerUploadStatus.failed;
+    return Semantics(
+      key: ValueKey('upload-${item.id}'),
+      container: true,
+      label: '${item.file.name}, ${_uploadStatus(l10n, item)}',
+      child: SizedBox.square(
+        dimension: 56,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(GfRadius.sm),
+              child: Image.file(
+                File(item.file.path),
+                fit: BoxFit.cover,
+                cacheWidth: 112,
+                excludeFromSemantics: true,
+                color: item.status == ComposerUploadStatus.queued
+                    ? colors.base100.withValues(alpha: .5)
+                    : isFailed
+                    ? Colors.black.withValues(alpha: .45)
+                    : null,
+                colorBlendMode: BlendMode.srcATop,
+                errorBuilder: (_, _, _) => ColoredBox(
+                  color: colors.base200,
+                  child: const GfSymbol('image', size: 20),
+                ),
+              ),
+            ),
+            if (item.status == ComposerUploadStatus.uploading)
+              const Center(
+                child: SizedBox.square(
+                  dimension: 18,
+                  child: GfProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            if (isFailed)
+              Center(
+                child: IconButton(
+                  tooltip: l10n.commonRetry,
+                  onPressed: () => _uploads.retry(item.id),
+                  color: Colors.white,
+                  icon: const GfSymbol(
+                    'refresh-cw',
+                    size: 20,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            PositionedDirectional(
+              top: -10,
+              end: -10,
+              child: Tooltip(
+                message: l10n.publishRemoveImage,
+                excludeFromSemantics: true,
+                child: Semantics(
+                  button: true,
+                  label: l10n.publishRemoveImage,
+                  child: InkResponse(
+                    onTap: () => _uploads.remove(item.id),
+                    radius: 20,
+                    child: SizedBox.square(
+                      dimension: 36,
+                      child: Center(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: .55),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Padding(
+                            padding: EdgeInsets.all(3),
+                            child: GfSymbol('x', size: 12, color: Colors.white),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:core/core.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forum_app/src/providers.dart';
@@ -400,6 +401,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(_pickerSticker('Pack One 1').hitTestable(), findsOneWidget);
+    for (final label in ['Recent', 'Mine', 'Official', 'Packs']) {
+      final title = find.text(label).first;
+      expect(
+        tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
+        isFalse,
+        reason: label,
+      );
+    }
     await tester.tap(find.byTooltip('Search all stickers'));
     await tester.pumpAndSettle();
     final field = find.byType(TextField);

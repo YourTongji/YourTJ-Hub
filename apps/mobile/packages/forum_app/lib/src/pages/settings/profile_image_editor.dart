@@ -82,6 +82,13 @@ class _ProfileImageEditorState extends State<ProfileImageEditor> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // Hide the actions during a resize that leaves no drawable pane.
+    if (MediaQuery.sizeOf(context).width -
+            MediaQuery.paddingOf(context).horizontal <=
+        2 * GfSpace.xxl) {
+      _viewport = Size.zero;
+      return PopScope(canPop: !_saving, child: const SizedBox.shrink());
+    }
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
@@ -242,7 +249,10 @@ class _ProfileImageEditorState extends State<ProfileImageEditor> {
   }
 
   Widget _preview(AppLocalizations l10n, double width) {
-    if (width <= 0) return const SizedBox.shrink();
+    if (width <= 0) {
+      _viewport = Size.zero;
+      return const SizedBox.shrink();
+    }
     _viewport = Size(width, width / (widget.cover ? 5 : 1));
     Offset relative(Offset focal) =>
         (focal - _viewport.center(Offset.zero)) / width;
@@ -335,6 +345,7 @@ class _ProfileImageEditorState extends State<ProfileImageEditor> {
             onChanged: _saving
                 ? null
                 : (value) => setState(() {
+                    if (_viewport.isEmpty) return;
                     _pan *= value / _zoom;
                     _zoom = value;
                     _pan = _geometry.offset / _viewport.width;

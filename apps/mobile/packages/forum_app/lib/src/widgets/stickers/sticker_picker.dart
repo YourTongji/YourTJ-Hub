@@ -461,11 +461,16 @@ class _StickerPickerState extends ConsumerState<StickerPicker> {
       builder: (context, constraints) {
         // Share width when there's no room for the controls plus a row.
         // Keep the same search field and scrollable grid as the IME moves.
-        // Four tabs, search, library and the outer gutters.
-        const controlsWidth = 6 * kMinInteractiveDimension + GfSpace.sm;
+        // Use spare width for translations after reserving two sticker cells.
+        // Tabs scroll independently when larger type still needs more room.
+        const minimumWidth = 6 * kMinInteractiveDimension + GfSpace.sm;
+        final room = constraints.maxWidth - 2 * StickerPicker.cellExtent;
+        final controlsWidth = room.clamp(
+          minimumWidth,
+          minimumWidth + 4 * GfSpace.xxl,
+        );
         final sideBySide =
-            constraints.maxWidth >=
-                controlsWidth + 2 * StickerPicker.cellExtent &&
+            room >= minimumWidth &&
             constraints.maxHeight < StickerPicker.oneRowHeight;
         return Flex(
           direction: sideBySide ? Axis.horizontal : Axis.vertical,
@@ -499,47 +504,56 @@ class _StickerPickerState extends ConsumerState<StickerPicker> {
     int? marketPack,
   ) {
     final typography = GfTheme.typographyOf(context).subhead;
+    Widget tab(int index, String title) {
+      final selected = _tab == index;
+      return Semantics(
+        selected: selected,
+        child: TextButton(
+          onPressed: () {
+            setState(() => _tab = index);
+            if (index == 3 && marketPack != null) {
+              state.loadPackStickers(marketPack);
+            }
+          },
+          style: TextButton.styleFrom(
+            minimumSize: const Size(kMinInteractiveDimension, 40),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            foregroundColor: selected ? colors.primary : colors.iconMuted,
+            // Weight marks the selection without relying on color alone.
+            textStyle: typography.copyWith(
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+          child: GfText(title, maxLines: 1),
+        ),
+      );
+    }
+
     return Row(
       key: const ValueKey('sticker-tabs'),
       children: [
         const SizedBox(width: 4),
-        for (final (index, title) in [
-          strings.recent,
-          strings.mine,
-          strings.official,
-          strings.packs,
-        ].indexed)
-          Expanded(
-            child: Semantics(
-              selected: _tab == index,
-              child: TextButton(
-                onPressed: () {
-                  setState(() => _tab = index);
-                  if (index == 3 && marketPack != null) {
-                    state.loadPackStickers(marketPack);
-                  }
-                },
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  foregroundColor: _tab == index
-                      ? colors.primary
-                      : colors.iconMuted,
-                  // Weight marks the selection without relying on color alone.
-                  textStyle: typography.copyWith(
-                    fontWeight: _tab == index
-                        ? FontWeight.w600
-                        : FontWeight.w400,
-                  ),
-                ),
-                child: GfText(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) => GfHorizontalScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: box.maxWidth),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                  children: [
+                    for (final (index, title) in [
+                      strings.recent,
+                      strings.mine,
+                      strings.official,
+                      strings.packs,
+                    ].indexed)
+                      tab(index, title),
+                  ],
                 ),
               ),
             ),
           ),
+        ),
         IconButton(
           tooltip: strings.searchAll,
           icon: const GfSymbol('search', size: 20),
