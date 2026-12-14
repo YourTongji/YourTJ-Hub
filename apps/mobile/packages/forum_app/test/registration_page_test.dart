@@ -352,6 +352,55 @@ void main() {
   }
 
   testWidgets(
+    'switching fields above a steady landscape keyboard keeps both rows visible',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await pump(
+        tester,
+        register: false,
+        locale: const Locale('zh'),
+        width: 874,
+      );
+      await tester.binding.setSurfaceSize(const Size(874, 402));
+      const safe = FakeViewPadding(left: 62, right: 62, bottom: 20);
+      tester.view
+        ..viewPadding = safe
+        ..padding = safe;
+      await tester.pumpAndSettle();
+      final l10n = AppLocalizations.of(tester.element(find.byType(LoginPage)));
+      final submit = find.widgetWithText(GfButton, l10n.authLoginTitle);
+      final fields = find.byType(EditableText);
+      final account = find.ancestor(
+        of: fields.first,
+        matching: find.byType(GfInput),
+      );
+      final password = fields.at(1);
+
+      await tester.tap(fields.first);
+      tester.view
+        ..padding = const FakeViewPadding(left: 62, right: 62)
+        ..viewInsets = const FakeViewPadding(bottom: 224);
+      await tester.pumpAndSettle();
+      await tester.enterText(fields.first, 'campus');
+      await tester.pumpAndSettle();
+      final start = tester.getRect(account);
+      expect(start.top, greaterThanOrEqualTo(0));
+      expect(tester.getBottomRight(submit).dy, lessThanOrEqualTo(178));
+
+      await tester.tap(password);
+      await tester.pumpAndSettle();
+      expect(tester.widget<EditableText>(password).focusNode.hasFocus, isTrue);
+      expect(tester.getRect(account), start);
+      await tester.enterText(password, 'test');
+      await tester.pumpAndSettle();
+      expect(tester.getRect(account), start);
+      expect(tester.getBottomRight(submit).dy, lessThanOrEqualTo(178));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
     'short landscape keeps the complete sign-in button above the home indicator',
     (tester) async {
       tester.view.devicePixelRatio = 1;

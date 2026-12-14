@@ -161,6 +161,21 @@ void main() {
           );
         }
         expect(field.hitTestable(), findsOneWidget);
+        // A focus change can trigger another caret scroll after the keyboard
+        // has settled. Check the whole group when the viewport can fit it.
+        if (i == 1) {
+          final l10n = AppLocalizations.of(
+            tester.element(find.byType(LoginPage)),
+          );
+          final submit = find.widgetWithText(GfButton, l10n.authLoginTitle);
+          final area = tester.getRect(viewport);
+          final top = tester.getTopLeft(find.byType(GfInput).first).dy;
+          final bottom = tester.getBottomRight(submit).dy;
+          if (bottom - top <= area.height) {
+            expect(top, greaterThanOrEqualTo(area.top - 0.5));
+            expect(bottom, lessThanOrEqualTo(area.bottom + 0.5));
+          }
+        }
         if (i == 0) await tester.enterText(field, 'campus-reader');
         await capture(i == 0 ? 'username' : 'password');
       }

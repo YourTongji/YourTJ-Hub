@@ -596,14 +596,15 @@ class _LoginPageState extends ConsumerState<LoginPage>
     );
   }
 
-  // Mark fields followed by a submit action with enough initial padding
-  // for normal caret scrolling. After layout the measured button height
-  // takes precedence over this estimate, including wrapped labels.
+  // Reserve one row and its gap for caret scrolling. EditableText may
+  // scroll after _revealField even when the keyboard stays put. Adding
+  // another margin here clips the preceding field in a short viewport.
+  // _revealField measures the actual button, including wrapped labels.
   static const _lastFieldPadding = EdgeInsets.fromLTRB(
     GfSpace.xl,
     GfSpace.xl,
     GfSpace.xl,
-    GfControl.field + GfSpace.md + GfSpace.xxl,
+    GfControl.field + GfSpace.md,
   );
 
   Widget _buildCaptchaInput(AppLocalizations l10n) {
