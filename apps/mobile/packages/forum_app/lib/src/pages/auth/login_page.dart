@@ -377,6 +377,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
 
     var top = 0.0;
     var bottom = field.size.height;
+    var alignStart = false;
     final submit = bounds(_submitKey)?.bottom;
     final content = bounds(_contentKey);
     if (submit != null && submit >= bottom && submit <= available) {
@@ -390,6 +391,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
       ]) {
         if (start != null && start <= 0 && submit - start <= available) {
           top = start;
+          alignStart = content != null && top > content.top;
           bottom = submit;
           break;
         }
@@ -401,12 +403,15 @@ class _LoginPageState extends ConsumerState<LoginPage>
     }
     final height = bottom - top;
     final margin = ((available - height) / 2).clamp(0.0, GfSpace.sm);
+    // If only a suffix of the form fits, align its first complete control
+    // with the viewport. The default minimum scroll can leave the bottom
+    // of the heading visible behind the fixed controls above the form.
     field.showOnScreen(
       rect: Rect.fromLTWH(
         0,
         top - margin,
         field.size.width,
-        height + margin * 2,
+        alignStart ? available : height + margin * 2,
       ),
     );
   }

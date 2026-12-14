@@ -394,6 +394,51 @@ void main() {
     expect(tester.getRect(forgot).top, greaterThanOrEqualTo(126));
   });
 
+  testWidgets(
+    'large keyboard reveal leaves no clipped heading above the modes',
+    (tester) async {
+      final h = await _pumpLogin(
+        tester,
+        // One half-open pane, below the 44-point dev notice.
+        size: const Size(455, 625),
+        locale: const Locale('zh'),
+        textScale: 32 / 17,
+        bottomInset: 34,
+      );
+      final title = find.text(h.l10n.authLoginTitle).first;
+      final submit = find.widgetWithText(GfButton, h.l10n.authLoginTitle);
+      final selector = find.bySubtype<GfSegmented<dynamic>>();
+      final first = find.byType(EditableText).first;
+      await tester.tap(first);
+      final editor = tester.state<EditableTextState>(first);
+      // Start with the split keyboard. Then give the title its row back
+      // and make the form short again without changing the input client.
+      for (final bottom in [227.0, 190.0, 240.0]) {
+        tester.view
+          ..padding = FakeViewPadding.zero
+          ..viewInsets = FakeViewPadding(bottom: bottom);
+        await tester.pumpAndSettle();
+        final rect = tester.getRect(title);
+        final view = h.viewportRect;
+        expect(tester.state<EditableTextState>(first), same(editor));
+        expect(editor.widget.focusNode.hasFocus, isTrue);
+        expect(
+          tester.getBottomRight(submit).dy,
+          lessThanOrEqualTo(view.bottom + .5),
+        );
+        expect(
+          tester.getTopLeft(selector).dy,
+          greaterThanOrEqualTo(view.top - .5),
+        );
+        if (bottom == 190) {
+          expect(rect.top, greaterThanOrEqualTo(view.top - .5));
+        } else {
+          expect(rect.bottom, lessThanOrEqualTo(view.top + .5));
+        }
+      }
+    },
+  );
+
   testWidgets('a short form area drops the decorative header', (tester) async {
     final short = await _pumpLogin(
       tester,

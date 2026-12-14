@@ -137,6 +137,8 @@ The lower region holds the sign-in alternatives while the keyboard is closed. On
 occupies it, the alternatives remain available by scrolling the form. A short upper pane can put
 password recovery beside the mode switch to keep the captcha and submit button together.
 The last field stays with the submit button when both fit above the keyboard.
+When the heading cannot fit with the controls, the form scrolls to the first complete row
+that fits with the focused input and submit button. Manual scrolling still reaches the heading.
 The captcha field retains its text and selection whether it sits below or beside the image.
 Changing between login, registration and password reset returns to the new form's heading.
 Passkey settings use inclusive Side Touch ID, Face ID and passcode guidance.
