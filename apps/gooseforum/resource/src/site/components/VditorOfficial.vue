@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { insertArticleBreak, preserveArticleHardBreaks } from '@/runtime/article-hard-break'
 import { textBeforeCaret, isInsideFencedCode, replaceMentionTokenInElement } from "@/runtime/mention-dom"
 import { deleteStickerAtCaret, stickerBeforeInputDirection, stickerDeleteDirection } from "@/runtime/sticker-atomic"
 import { decorateStickerTokens, type StickerInlineAsset } from "@/runtime/sticker-inline-editor"
@@ -10,7 +11,7 @@ import { useEditorFloatingTools } from '@/site/composables/useEditorFloatingTool
 import { useResolvedStickers } from '@/site/composables/useResolvedStickers'
 import { useStickerSuggest } from '@/site/composables/useStickerSuggest'
 import { isPersonalStickerName } from '@/site/utils/sticker-token'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import Vditor from 'vditor'
 import 'vditor/dist/index.css'
 import luteUrl from 'vditor/dist/js/lute/lute.min.js?url'
@@ -119,6 +120,7 @@ const editorFailed = ref(false)
 let editor: Vditor | null = null
 let destroyed = false
 let ready = false
+let pendingArticleInput: string | undefined
 /** 监听全屏按钮 childList：官方用 innerHTML 换图标会冲掉按钮内小字 */
 let fullscreenLabelObserver: MutationObserver | null = null
 let sensitiveModeRefreshHandler: ((event: Event) => void) | null = null
@@ -289,16 +291,23 @@ function handleEditorFocusOut(event: FocusEvent) {
 }
 
 /**
+ * 候选选择优先。文章的段内换行与贴纸原子删除由捕获阶段处理，避免 Vditor 再处理一次。
  * 贴纸 token 原子删除（issue #1332）：token 是纯文本，默认 Backspace/Delete 会
  * 逐字符拆开留下残缺原文。捕获阶段截获已命中并完成的按键，stopPropagation
  * 让 Vditor 自己的 keydown 逻辑不再按删除后的光标位置二次处理（如在块首合并上一块）。
  */
-function handleStickerKeydown(event: KeyboardEvent) {
+function handleEditorKeydown(event: KeyboardEvent) {
   const element = currentModeElement()
   // 按键目标必须在编辑区内：listener 挂在 Vditor 根上，toolbar 与 popover 里的输入框也会冒泡到这里
   if (!element || !(event.target instanceof Node) || !element.contains(event.target)) return
   // 候选打开时上下/回车/Tab/Esc 归候选：捕获阶段截住，Vditor 不再换行或缩进
   if (stickerSuggest.handleKeydown(event)) {
+    event.preventDefault()
+    event.stopPropagation()
+    return
+  }
+  if (!composing && props.profile === 'article' && editor?.vditor.currentMode === 'wysiwyg' &&
+      insertArticleBreak(element, event)) {
     event.preventDefault()
     event.stopPropagation()
     return
@@ -1938,7 +1947,7 @@ onMounted(async () => {
   root.value.insertAdjacentElement('afterend', linkPreviewHintElement)
   root.value.addEventListener('compositionstart', handleCompositionStart, true)
   root.value.addEventListener('compositionend', handleCompositionEnd, true)
-  root.value.addEventListener('keydown', handleStickerKeydown, true)
+  root.value.addEventListener('keydown', handleEditorKeydown, true)
   root.value.addEventListener('beforeinput', handleStickerBeforeInput, true)
   root.value.addEventListener('focusout', handleEditorFocusOut)
   document.addEventListener('selectionchange', handleSelectionChange)
@@ -2066,6 +2075,7 @@ onMounted(async () => {
         ;(nextEditor?.vditor.lute as { SetEmoji?: (enabled: boolean) => void } | undefined)?.SetEmoji?.(false)
         // 初值同样已按合并空行渲染过：含连续空行时与 getValue 不同，下面会按保留空段重渲染
         preserveBlankParagraphs(nextEditor!)
+        preserveArticleHardBreaks(nextEditor!, () => props.profile === 'article')
         if (props.modelValue && (props.modelValue !== nextEditor?.getValue() || /:[^\s:]+:/.test(props.modelValue))) {
           nextEditor?.setValue(props.modelValue, true)
         }
@@ -2077,7 +2087,10 @@ onMounted(async () => {
       },
       input(value) {
         clearSensitiveHighlights()
+        if (props.profile === 'article') pendingArticleInput = value
         emit('update:modelValue', value)
+        // A parent can reject or transform the event. Only skip its immediate echo.
+        if (pendingArticleInput !== undefined) void nextTick(() => { pendingArticleInput = undefined })
         emit('input')
         linkPreviewHintController.schedule(value)
         // 字数变化改变工具栏末位 counter 宽度，RO 只测 border-box，需显式重测
@@ -2096,7 +2109,7 @@ onMounted(async () => {
 watch(() => props.modelValue, (value) => {
   linkPreviewHintController.schedule(value)
   scheduleStickerResolve(value)
-  if (!editor || !ready || value === editor.getValue()) return
+  if (!editor || !ready || value === pendingArticleInput || value === editor.getValue()) return
   editor.setValue(value, true)
 })
 
@@ -2136,7 +2149,7 @@ onBeforeUnmount(() => {
   linkPreviewHintController.dispose()
   root.value?.removeEventListener('compositionstart', handleCompositionStart, true)
   root.value?.removeEventListener('compositionend', handleCompositionEnd, true)
-  root.value?.removeEventListener('keydown', handleStickerKeydown, true)
+  root.value?.removeEventListener('keydown', handleEditorKeydown, true)
   root.value?.removeEventListener('beforeinput', handleStickerBeforeInput, true)
   root.value?.removeEventListener('focusout', handleEditorFocusOut)
   document.removeEventListener('selectionchange', handleSelectionChange)
