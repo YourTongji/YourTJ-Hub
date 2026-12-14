@@ -80,9 +80,19 @@ for (const engine of ['chromium', 'webkit']) {
       assert.equal(await firstToggle.getAttribute('aria-pressed'), 'true')
       await firstToggle.tap()
       assert.equal(await firstToggle.getAttribute('aria-pressed'), 'false')
-      const first = links.first().locator('.chrome-drag-label')
-      const second = links.nth(1).locator('.chrome-drag-label')
-      await first.dragTo(second, { targetPosition: { x: 5, y: 10 } })
+      // Cross the reorder threshold inside the second item. A single drop on
+      // the leading edge can finish before WebKit delivers a dragover there.
+      const handle = links.first().locator('.chrome-drag-label')
+      await handle.hover()
+      const target = await links.nth(1).boundingBox()
+      assert.ok(target)
+      await page.mouse.down()
+      try {
+        await page.mouse.move(target.x + target.width * 0.75, target.y + target.height / 2, { steps: 12 })
+      } finally {
+        await page.mouse.up()
+      }
+      await links.first().getByRole('button', { pressed: true }).waitFor()
       await page.route('**/api/admin/save-site-chrome', route => route.fulfill({ json: { code: 0, result: true } }))
       const posted = page.waitForRequest('**/api/admin/save-site-chrome')
       await page.getByRole('button', { name: 'Save', exact: true }).tap()
