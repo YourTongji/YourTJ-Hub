@@ -8,7 +8,7 @@ import (
 )
 
 // AnonymizeExpiredBatchTx preserves the totals needed for administration.
-// Both the campaign and the individual reward state must be terminal. No
+// The campaign and the grant window must both be terminal. No
 // deadline means the recipient still has a permanent letter, even after a run
 // has finished. Never clear an active user's pending or retryable claim.
 func AnonymizeExpiredBatchTx(tx *gorm.DB, before time.Time, limit int) (int64, error) {
@@ -20,7 +20,10 @@ func AnonymizeExpiredBatchTx(tx *gorm.DB, before time.Time, limit int) (int64, e
 	var ids []uint64
 	err := tx.Model(&DeliveryEntity{}).Clauses(clause.Locking{Strength: "UPDATE", Options: "SKIP LOCKED"}).
 		Where("expires_at < ? AND user_id > 0 AND campaign_id IN (?)", before.UTC(), terminal).
-		Where("claim_state IN ? AND NOT EXISTS (?)", []string{ClaimStateNone, ClaimStateClaimed, ClaimStateExpired}, unfinished).
+		// An unopened or partly claimed letter does not update its projection
+		// at expiry. Retain unknown states and every outstanding claim fact.
+		Where("claim_state IN ? AND NOT EXISTS (?)",
+			[]string{ClaimStateNone, ClaimStateClaimed, ClaimStateExpired, ClaimStateUnclaimed, ClaimStatePartial}, unfinished).
 		Order("expires_at,id").Limit(min(limit, 500)).Pluck("id", &ids).Error
 	if err != nil || len(ids) == 0 {
 		return 0, err

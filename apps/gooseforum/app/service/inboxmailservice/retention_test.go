@@ -59,7 +59,15 @@ func testRetention(t *testing.T, db *gorm.DB) {
 	}{
 		{1, "claimed", pointer(181)}, {1, "none", pointer(181)}, {1, "unclaimed", pointer(181)}, {1, "partial", pointer(181)},
 		{1, "none", nil}, {1, "claimed", pointer(180)}, {2, "none", pointer(300)}, {3, "none", pointer(300)}, {1, "expired", pointer(182)},
-		{1, "none", pointer(182)},
+		{1, "none", pointer(182)},      // 10 unresolved grant
+		{1, "partial", pointer(182)},   // 11 pending
+		{1, "unclaimed", pointer(180)}, // 12 exact retention boundary
+		{1, "unclaimed", nil},          // 13 permanent
+		{1, "partial", pointer(182)},   // 14 one grant, remaining attachments expired
+		{2, "unclaimed", pointer(300)}, // 15 still running
+		{1, "unknown", pointer(190)},   // 16 unreviewed projection
+		{1, "partial", pointer(200)},   // 17 unreviewed fact
+
 	} {
 		id := uint64(i + 1)
 		d := inboxmail.DeliveryEntity{Id: id, UserId: 42, CampaignId: tc.cid, ClaimState: tc.state, ExpiresAt: tc.end, DedupeKey: fmt.Sprintf("owner-42-%d", id), TriggerEventId: "account:42"}
@@ -67,8 +75,8 @@ func testRetention(t *testing.T, db *gorm.DB) {
 			t.Fatal(err)
 		}
 	}
-	for i, status := range []string{"granted", "failed"} {
-		id := []uint64{1, 10}[i]
+	for i, status := range []string{"granted", "failed", "pending", "already_owned", "unknown"} {
+		id := []uint64{1, 10, 11, 14, 17}[i]
 		if err := db.Create(&inboxmail.ClaimEntity{Id: id, DeliveryId: id, UserId: 42, CampaignId: 1, AttachmentId: 1, Status: status, SourceKey: fmt.Sprintf("42-%d", id)}).Error; err != nil {
 			t.Fatal(err)
 		}
@@ -104,11 +112,17 @@ func testRetention(t *testing.T, db *gorm.DB) {
 	if got := gone(&taskQueue.Entity{}, "1=1"); got != "[3 4 5 6 7 8 9 10]" {
 		t.Fatalf("task survivors %s", got)
 	}
-	if got := gone(&inboxmail.DeliveryEntity{}, "user_id=0 AND trigger_event_id='' AND dedupe_key LIKE 'anonymized:delivery:%'"); got != "[1 2 9]" {
+	if got := gone(&inboxmail.DeliveryEntity{}, "user_id=0 AND trigger_event_id='' AND dedupe_key LIKE 'anonymized:delivery:%'"); got != "[1 2 3 4 9 14]" {
 		t.Fatalf("anonymized %s", got)
 	}
 	if got := gone(&inboxmail.ClaimEntity{}, "user_id=0 AND source_key LIKE 'anonymized:claim:%' AND status='granted'"); got != "[1]" {
 		t.Fatalf("claims %s", got)
+	}
+	if got := gone(&inboxmail.ClaimEntity{}, "user_id=0 AND source_key LIKE 'anonymized:claim:%'"); got != "[1 14]" {
+		t.Fatalf("settled claims %s", got)
+	}
+	if got := gone(&inboxmail.DeliveryEntity{}, "user_id=42"); got != "[5 6 7 8 10 11 12 13 15 16 17]" {
+		t.Fatalf("unresolved or live account removed: %s", got)
 	}
 	if got := gone(&inboxmail.PopupImpressionEntity{}, "1=1"); got != "[2 3]" {
 		t.Fatalf("popup history %s", got)
@@ -180,7 +194,7 @@ func TestPostgreSQLInboxClosureFencesRecipients(t *testing.T) {
 	}
 }
 
-func TestInboxRetentionRollsBackOnLaterError(t *testing.T) {
+func TestInboxRetentionKeepsIndependentProgressOnError(t *testing.T) {
 	db := openDB(t)
 	migrateCampaigns(t, db)
 	now := time.Now().UTC()
@@ -197,16 +211,54 @@ func TestInboxRetentionRollsBackOnLaterError(t *testing.T) {
 		t.Fatal(err)
 	}
 	result, err := sweepInbox(context.Background(), db, now, 500)
-	if err == nil || result != (sweepResult{}) {
+	if err == nil || result != (sweepResult{Tasks: 1}) {
 		t.Fatalf("failed cleanup reported success %+v %v", result, err)
 	}
 	if err := db.Callback().Delete().Remove(callback); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.First(&taskQueue.Entity{}, old.Id).Error; err != nil {
-		t.Fatalf("stale task lost on rollback: %v", err)
+	var remaining int64
+	if err := db.Model(&taskQueue.Entity{}).Where("id=?", old.Id).Count(&remaining).Error; err != nil || remaining != 0 {
+		t.Fatalf("independent task cleanup lost: %d %v", remaining, err)
 	}
-	if n, err := sweepInbox(context.Background(), db, now, 500); err != nil || n.Tasks != 1 {
+	if n, err := sweepInbox(context.Background(), db, now, 500); err != nil || n.Tasks != 0 {
 		t.Fatalf("retry failed %+v %v", n, err)
+	}
+}
+
+func TestInboxRetentionDeliveryRollback(t *testing.T) {
+	db := openDB(t)
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	d, _ := rewardDelivery(t, db, now, "first")
+	if _, err := ClaimAll(db, d.UserId, d.Id); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&inboxmail.CampaignEntity{}).Where("id=?", d.CampaignId).Update("status", inboxmail.CampaignStatusCompleted).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Model(&d).Update("expires_at", now.Add(-181*day)).Error; err != nil {
+		t.Fatal(err)
+	}
+	const stop = "test:fail_delivery_anonymization"
+	if err := db.Callback().Update().Before("gorm:update").Register(stop, func(tx *gorm.DB) {
+		if tx.Statement.Table == "inbox_delivery" {
+			_ = tx.AddError(context.Canceled)
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	result, err := sweepInbox(t.Context(), db, now, 500)
+	if err == nil || result.Deliveries != 0 {
+		t.Fatalf("failed delivery cleanup counted: %+v %v", result, err)
+	}
+	if err := db.Callback().Update().Remove(stop); err != nil {
+		t.Fatal(err)
+	}
+	var fact inboxmail.ClaimEntity
+	if err := db.Where("delivery_id=?", d.Id).Take(&fact).Error; err != nil || fact.UserId != d.UserId {
+		t.Fatal("orphaned claim", err)
+	}
+	if n, err := sweepInbox(t.Context(), db, now, 500); err != nil || n.Deliveries != 1 {
+		t.Fatal(n, err)
 	}
 }

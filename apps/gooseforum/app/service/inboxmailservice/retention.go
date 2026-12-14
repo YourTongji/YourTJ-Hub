@@ -2,6 +2,8 @@ package inboxmailservice
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
@@ -20,8 +22,8 @@ const (
 
 type sweepResult struct{ Tasks, Popups, Runs, Deliveries int64 }
 
-// Each tick performs at most one bounded pass. Repeat every eligibility
-// predicate in the write, since a queue row can change state after selection.
+// Limit both work and time per class. A long queue sweep must not roll back
+// unrelated cleanup, or prevent expired deliveries from ever being processed.
 func sweepInbox(ctx context.Context, db *gorm.DB, now time.Time, limit int) (sweepResult, error) {
 	var result sweepResult
 	if limit < 1 {
@@ -30,7 +32,31 @@ func sweepInbox(ctx context.Context, db *gorm.DB, now time.Time, limit int) (swe
 	limit = min(limit, 500)
 	now = now.UTC()
 	terminal := []string{inboxmail.RunStatusCompleted, inboxmail.RunStatusCancelled, inboxmail.RunStatusFailed}
-	err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	var failures []error
+	sweep := func(name string, count *int64, work func(*gorm.DB) (int64, error)) {
+		if ctx.Err() != nil {
+			return
+		}
+		step, cancel := context.WithTimeout(ctx, time.Second)
+		defer cancel()
+		var committed int64
+		err := db.WithContext(step).Transaction(func(tx *gorm.DB) error {
+			n, err := work(tx)
+			committed = n
+			return err
+		})
+		if err != nil {
+			// Keep logs restricted to the fixed stage name and error category.
+			reason := "database"
+			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) || step.Err() != nil {
+				reason = "interrupted"
+			}
+			failures = append(failures, fmt.Errorf("%s: %s", name, reason))
+			return
+		}
+		*count = committed
+	}
+	sweep("tasks", &result.Tasks, func(tx *gorm.DB) (int64, error) {
 		// A paused run keeps a success queue row for resume. Protect every
 		// nonterminal run, even when the queue disagrees with its status.
 		tasks := func() *gorm.DB {
@@ -44,38 +70,30 @@ func sweepInbox(ctx context.Context, db *gorm.DB, now time.Time, limit int) (swe
 		}
 		ids := tasks().Select("id").Order("processed_at,id").Limit(limit)
 		r := tasks().Where("id IN (?)", ids).Delete(&taskQueue.Entity{})
-		if r.Error != nil {
-			return r.Error
-		}
-		result.Tasks = r.RowsAffected
-
+		return r.RowsAffected, r.Error
+	})
+	sweep("popups", &result.Popups, func(tx *gorm.DB) (int64, error) {
 		window := func() *gorm.DB {
 			return tx.Model(&inboxmail.PopupImpressionEntity{}).Where("shown_at < ?", now.Add(-popupRetention))
 		}
-		ids = window().Select("id").Order("shown_at,id").Limit(limit)
-		r = window().Where("id IN (?)", ids).Delete(&inboxmail.PopupImpressionEntity{})
-		if r.Error != nil {
-			return r.Error
-		}
-		result.Popups = r.RowsAffected
-
+		ids := window().Select("id").Order("shown_at,id").Limit(limit)
+		r := window().Where("id IN (?)", ids).Delete(&inboxmail.PopupImpressionEntity{})
+		return r.RowsAffected, r.Error
+	})
+	sweep("runs", &result.Runs, func(tx *gorm.DB) (int64, error) {
 		// A dispatch checkpoint may include the last recipient's ID.
 		runs := func() *gorm.DB {
 			return tx.Model(&inboxmail.CampaignRunEntity{}).Where("status IN ? AND finished_at < ? AND cursor <> ''", terminal, now.Add(-cursorRetention))
 		}
-		ids = runs().Select("id").Order("finished_at,id").Limit(limit)
-		r = runs().Where("id IN (?)", ids).Update("cursor", "")
-		if r.Error != nil {
-			return r.Error
-		}
-		result.Runs = r.RowsAffected
-
-		var err error
-		result.Deliveries, err = inboxmail.AnonymizeExpiredBatchTx(tx, now.Add(-expiredMailRetention), limit)
-		return err
+		ids := runs().Select("id").Order("finished_at,id").Limit(limit)
+		r := runs().Where("id IN (?)", ids).Update("cursor", "")
+		return r.RowsAffected, r.Error
 	})
-	if err != nil {
-		return sweepResult{}, err
+	sweep("deliveries", &result.Deliveries, func(tx *gorm.DB) (int64, error) {
+		return inboxmail.AnonymizeExpiredBatchTx(tx, now.Add(-expiredMailRetention), limit)
+	})
+	if err := ctx.Err(); err != nil {
+		failures = append(failures, err)
 	}
-	return result, nil
+	return result, errors.Join(failures...)
 }

@@ -159,7 +159,7 @@ func cleanupInbox(ctx context.Context, db *gorm.DB, now time.Time, logger *slog.
 	start := time.Now()
 	n, err := sweepInbox(ctx, db, now, 500)
 	if err != nil {
-		logger.Warn("inbox.cleanup.failed", "elapsed_ms", time.Since(start).Milliseconds())
+		logger.Warn("inbox.cleanup.failed", "stages", err.Error(), "tasks_removed", n.Tasks, "popup_rows_removed", n.Popups, "run_cursors_cleared", n.Runs, "deliveries_anonymized", n.Deliveries, "elapsed_ms", time.Since(start).Milliseconds())
 		return
 	}
 	logger.Info("inbox.cleanup", "tasks_removed", n.Tasks, "popup_rows_removed", n.Popups, "run_cursors_cleared", n.Runs, "deliveries_anonymized", n.Deliveries, "elapsed_ms", time.Since(start).Milliseconds())
