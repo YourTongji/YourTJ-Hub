@@ -129,10 +129,21 @@ class GfAlertDialog extends StatelessWidget {
   final Widget? content;
   final List<Widget> actions;
 
-  /// A short form needs the tighter field and section spacing even if
-  /// the window is too narrow to put its buttons beside the content.
-  static bool usesCompactSpacing(BoxConstraints constraints) =>
-      constraints.maxHeight < 360;
+  static const double _shortHeight = 360;
+
+  /// Reserve the extra line height of two labels and their two inputs before
+  /// spending space on section gaps. A larger font alone doesn't put actions
+  /// beside the form: that layout still needs a short, wide viewport.
+  static bool usesCompactSpacing(
+    BuildContext context,
+    BoxConstraints constraints,
+  ) {
+    final extra = math.max(
+      0.0,
+      MediaQuery.textScalerOf(context).scale(16) - 16,
+    );
+    return constraints.maxHeight < _shortHeight + 4 * extra;
+  }
 
   /// A host can reserve space above the navigator (e.g. the dev notice).
   /// Window height alone overestimates the space left above a keyboard.
@@ -191,7 +202,7 @@ class GfAlertDialog extends StatelessWidget {
   /// Whether an alert with actions places them next to the form. Forms
   /// that need to reflow use the same constraints as the alert itself.
   static bool usesSideActions(BoxConstraints constraints) =>
-      usesCompactSpacing(constraints) && constraints.maxWidth >= 464;
+      constraints.maxHeight < _shortHeight && constraints.maxWidth >= 464;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: _buildDialog);
@@ -199,7 +210,7 @@ class GfAlertDialog extends StatelessWidget {
   Widget _buildDialog(BuildContext context, BoxConstraints constraints) {
     final colors = GfTheme.colorsOf(context);
     final typography = GfTheme.typographyOf(context);
-    final compact = usesCompactSpacing(constraints);
+    final compact = usesCompactSpacing(context, constraints);
     // A shallow landscape form needs room even before the keyboard opens.
     // Keep the editor and both scroll positions as the actions move.
     final beside = actions.isNotEmpty && usesSideActions(constraints);

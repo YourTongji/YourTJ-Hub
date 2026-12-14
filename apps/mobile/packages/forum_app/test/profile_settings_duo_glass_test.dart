@@ -734,18 +734,16 @@ void main() {
     },
   );
 
-  testWidgets('large passkey setup clears the bottom gesture area', (
-    tester,
-  ) async {
+  const passkeyPadding = FakeViewPadding(bottom: 34);
+  Future<void> pumpLargePasskeyPage(WidgetTester tester, double scale) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    const padding = FakeViewPadding(bottom: 34);
     tester.view
       ..physicalSize = const Size(455, 625)
-      ..viewPadding = padding
-      ..padding = padding;
+      ..viewPadding = passkeyPadding
+      ..padding = passkeyPadding;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -762,6 +760,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  testWidgets('large passkey setup clears the bottom gesture area', (
+    tester,
+  ) async {
+    await pumpLargePasskeyPage(tester, 1.6);
     final action = find.widgetWithText(GfButton, '添加通行密钥');
     expect(find.text('尚未添加通行密钥。').hitTestable(), findsOneWidget);
     expect(find.byType(GfEmpty), findsNothing);
@@ -773,12 +777,51 @@ void main() {
       expect(action.hitTestable(), findsOneWidget);
       expect(
         tester.getBottomRight(action).dy,
-        lessThanOrEqualTo(height - padding.bottom - GfSpace.sm),
+        lessThanOrEqualTo(height - passkeyPadding.bottom - GfSpace.sm),
         reason: 'Add must clear the home indicator at height $height',
       );
       expect(tester.takeException(), isNull);
     }
   });
+
+  testWidgets(
+    'Passkey setup keeps the title and fields in view at large type',
+    (tester) async {
+      // One Duo pane below the dev notice, with the split keyboard open.
+      await pumpLargePasskeyPage(tester, 32 / 17);
+      final action = find.widgetWithText(GfButton, '添加通行密钥');
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      final dialog = find.byType(GfAlertDialog);
+      final title = find.descendant(of: dialog, matching: find.text('添加通行密钥'));
+      final fields = find.descendant(
+        of: dialog,
+        matching: find.byType(TextField),
+      );
+      final viewport = find
+          .ancestor(of: title, matching: find.byType(SingleChildScrollView))
+          .first;
+      expect(fields, findsNWidgets(2));
+      await tester.showKeyboard(fields.last);
+      tester.view
+        ..viewInsets = const FakeViewPadding(bottom: 227)
+        ..padding = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      final visible = tester.getRect(viewport);
+      expect(
+        tester.getTopLeft(title).dy,
+        greaterThanOrEqualTo(visible.top - .5),
+      );
+      expect(
+        tester.getBottomRight(fields.last).dy,
+        lessThanOrEqualTo(visible.bottom + .5),
+      );
+      final next = find.widgetWithText(GfButton, '下一步');
+      expect(next.hitTestable(), findsOneWidget);
+      expect(tester.getBottomRight(next).dy, lessThanOrEqualTo(625 - 227));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'PasskeySettingsPage setup and keyboard dismissal fit a short window',

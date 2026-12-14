@@ -65,7 +65,7 @@ class _ReportDialogState extends ConsumerState<_ReportDialog> {
   Widget build(BuildContext context) => LayoutBuilder(builder: _buildDialog);
 
   Widget _buildDialog(BuildContext context, BoxConstraints constraints) {
-    final compact = GfAlertDialog.usesCompactSpacing(constraints);
+    final compact = GfAlertDialog.usesCompactSpacing(context, constraints);
     final l10n = AppLocalizations.of(context);
     final chat = widget.targetType == 'chat_message';
     final reasons = {

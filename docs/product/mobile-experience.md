@@ -940,7 +940,9 @@ semantics. Complex dialogs use one scrollable surface with 28-pixel superellipse
 inline alerts use a quiet 16-pixel surface. Avatars, loading, badges, dividers and selectors share
 the same semantic palette without third-party default skins. Username and account closure dialogs use
 the same fold and keyboard insets as other alerts. They account for the side status area once
-and keep the focused input in one visible pane when the device folds.
+and keep the focused input in one visible pane when the device folds. Larger text reduces the
+space between dialog sections before a title or field has to scroll. The action column still
+depends on the available width and height.
 Passkey setup uses a compact empty state in short windows or at larger text sizes. The last
 action can scroll above the system gesture area.
 
