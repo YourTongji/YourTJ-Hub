@@ -1,13 +1,15 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../layout/foldable_layout_metrics.dart';
 import '../../theme/gf_theme.dart';
 import '../../twemoji/twemoji_text.dart';
 import '../gf_motion.dart';
 import '../gf_symbol.dart';
 import '../surfaces/gf_glass_surface.dart';
 import 'gf_composer_panel.dart';
-import 'gf_floating_composer.dart';
 import 'gf_inline_content.dart';
 
 /// A selection-aware composer with mutually exclusive keyboard/emoji surfaces.
@@ -228,20 +230,20 @@ class _GfChatInputState extends State<GfChatInput> with WidgetsBindingObserver {
         widget.enabled && widget.canSend && _controller.text.trim().isNotEmpty;
     final media = MediaQuery.of(context);
     final view = View.of(context);
-    // Scaffold removes consumed insets from body MediaQuery. Account for the
-    // actual keyboard too, including a search field inside the accessory.
-    final keyboard = view.viewInsets.bottom / view.devicePixelRatio;
+    // Scaffold may consume the bottom inset. Read the actual keyboard here
+    // so compaction never inserts a wrapper above the focused field.
+    final keyboard = math.max(
+      view.viewInsets.bottom / view.devicePixelRatio,
+      media.viewInsets.bottom,
+    );
     final height = media.size.height > 0
         ? media.size.height
         : view.physicalSize.height / view.devicePixelRatio;
     final available =
-        height -
-        (keyboard > media.viewInsets.bottom
-            ? keyboard
-            : media.viewInsets.bottom) -
-        media.viewPadding.vertical -
-        kToolbarHeight;
-    final bool compactCrunch = GfFloatingComposer.isCompactFor(context);
+        height - keyboard - media.viewPadding.vertical - kToolbarHeight;
+    final bool compactCrunch = FoldableLayoutMetrics.of(
+      context,
+    ).isLandscapeKeyboardCrunchForInset(keyboard);
     final bool useGlass = widget.floatingGlass;
     final Widget attachButton = IconButton(
       key: const Key('chat-attach'),

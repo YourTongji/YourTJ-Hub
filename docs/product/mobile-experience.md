@@ -135,13 +135,18 @@ route, input and scroll state mounted; compact pushed routes keep the iOS edge-s
 
 `Current`: standalone topic details (`/p/:postId`) retain a workspace up to `1120` logical pixels
 wide. With at least `840` pixels available at the default text size, the original post occupies the
-left pane and comments occupy the right pane (`42%`, capped at `420` pixels). Each pane scrolls
-independently; reply composition and the floor picker stay in the comments pane. In Duo side-pocket
+left pane and comments occupy the right pane (`42%`, capped at `420` pixels). When a partial fold
+divides this workspace into two usable regions, the post ends at the leading edge of the fold and
+the replies begin at its trailing edge. Each pane scrolls independently. Reply composition and the
+floor picker stay in the comments pane. In Duo side-pocket
 mode, `TopicSideActions` groups a detached circular `GfGlassIconButton.regular` back orb, a unified
 `GfGlassSurface.regular` floor/like/bookmark/watch capsule and a detached `GfGlassIconButton.tinted`
-quick-reply orb, paired with a baseline-aligned `GfFloatingComposer` and long-press
-`showGfContextMenu` actions. The reader and floor picker end above the measured action row or
-multiline quick reply. The expanded editor can occupy the full comments pane. Folding combines both panes into one reading column up to
+quick-reply orb and long-press `showGfContextMenu` actions. Guests can tap Join discussion to
+sign in. A reader with posting permission gets a baseline-aligned `GfFloatingComposer`.
+The focused field stays above the keyboard and keeps its draft and selection if folding or the
+keyboard hides the side controls. A verification request opens the full editor with that draft.
+The reader and floor picker end above the measured action row or multiline quick reply. The
+expanded editor can occupy the full comments pane. Folding combines both panes into one reading column up to
 `720` pixels while mapping relative scroll offsets and preserving the unsent reply draft; see
 [0111](../decisions/0111-topic-content-and-comments-panes.md).
 
@@ -617,7 +622,9 @@ nudged clear of active vertical hinges):
   content; replies support likes, bookmarks, sharing and paginated revision history. Moderation
   actions follow server capabilities. Removed content has an explicit placeholder; posting
   restrictions suppress reply controls, while anonymous users can proceed to login.
-- `Current`: reply edits preserve unsaved text on failed saves and confirm before discarding.
+- `Current`: closing a changed reply edit offers cancel, discard, or save to this device and leave.
+  Saving locally waits for the write to finish and keeps the draft separate from a published change.
+  If storage fails, the editor stays open with the text intact.
   Server-required reply captchas can be refreshed without losing the draft. Session changes
   invalidate pending edits and destructive confirmations; share failures remain visible in-app.
 - `Current`: the topic AppBar overflow holds sharing, opening-post share images and revision history,
@@ -927,7 +934,8 @@ are not displayed. Chat bubbles use 20-pixel corners and are bounded by the conv
 resize their window a second time. The compact dock and its chat-content clearance disappear while
 the keyboard is open, leaving the input and send action reachable; in Duo landscape split mode,
 `GfSideThumbRail` dims (`opacity: 0.36`, `IgnorePointer`) without changing split column widths while
-the detail composer compacts above the keyboard. Empty-conversation guidance can
+the detail composer compacts above the keyboard. Changes in keyboard height preserve the focused
+text field, selection and active input connection. Empty-conversation guidance can
 scroll when keyboard, preview notice or window height leave little space. Folding and unfolding
 keep the same conversation input controller and unsent text.
 
@@ -1023,7 +1031,20 @@ change. The header keeps a small outer margin for its primary action.
   open. The switch shows the destination (emoji, or the plain keyboard to return to typing); hide uses
   the hide-keyboard sign, a keyboard above a down chevron, and is named after the open surface
   (hide keyboard or hide stickers), so neighbouring actions never share a symbol. The reply target is a
-  lightweight text row; attachment previews and server-required captcha controls appear only when needed.
+  lightweight text row. On a topic, only an open mention picker shares the space above the keyboard
+  with the reply editor. Closing the picker restores the available height without replacing the field.
+  In a short, wide composer the recipient and its clear action share the tools row and the input
+  grows to two lines before scrolling. With at least 560 points of usable width and less than
+  220 points of height above the keyboard, replies and full-screen reply edits place mention
+  suggestions beside the field. A narrow picker puts each account below its display name. The topic
+  bar yields space if the field and tools would no longer fit. The discussion viewport ends above
+  the entire input area, including the mention picker and keyboard. If less than one touch row
+  remains, the discussion stays mounted offstage until there is room to read again. In a split topic
+  the body scrolls independently above the keyboard. If a larger text size brings a partially folded
+  reader back to one column, the topic and composer stay together on the wider side of the fold.
+  Attachment previews and errors
+  can scroll separately from a full-screen edit. The identity menu scrolls in short windows.
+  Attachment previews and server-required captcha controls appear only when needed.
   The publishing identity docks into the input's leading edge: a ring in the surface color carves a
   socket around the avatar, centred over the image action, so it adds no height and never covers the
   topic. As lines are added the avatar glides to the input's new centre and the socket slides along
@@ -2322,7 +2343,10 @@ acceptance; simulator compilation does not establish those results.
 会话右上角的三点菜单提供屏蔽/解除屏蔽入口，选择后仍需确认；加载失败时可在菜单内重试。
 
 `Current`: 一次最多选择 50 条已发送消息、10 个收件人，收件人来自现有会话与建议联系人。
-二级页面可搜索、选择逐条或合并方式并确认发送。逐条最多 10 条，超过时使用合并转发；
+转发页按导航栏、键盘与安全区内的可用空间排版。宽度至少 560 点且高度不足 420 点时，
+左侧搜索和勾选收件人，右侧选择转发方式并确认。说明与联系人可分别滚动。收窄后回到单栏。
+键盘升起、旋转或折叠时保留搜索词、光标和选择，并将搜索框滚到能看见匹配项的位置。
+勾选不会发送消息，需要单独确认。逐条最多 10 条，超过时使用合并转发；
 逐条保留内容，合并卡片展示摘要并可进入记录详情；详情复用聊天页的头像、气泡、贴纸与文本选择，
 按发送者名称和原始时间排列，作为只读记录展示。新记录包含公开头像 URL，旧记录使用圆形占位；
 头像不提供原用户主页或原会话入口，图片可用性遵循公开素材规则。会话列表使用本地化的记录标签与正文摘要。

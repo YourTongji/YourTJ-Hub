@@ -311,7 +311,8 @@ class _IdentityMenu extends ConsumerWidget {
     );
     return SafeArea(
       top: false,
-      child: Padding(
+      child: SingleChildScrollView(
+        primary: false,
         padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,

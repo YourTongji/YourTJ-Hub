@@ -161,6 +161,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
   // 轻量 Markdown 回复输入。
   final StickerTextEditingController _replyController =
       StickerTextEditingController();
+  final _quickReplyFocus = FocusNode(debugLabel: 'topic-quick-reply');
   late final FocusNode _replyFocus = FocusNode(
     onKeyEvent: _replyMentionKeyEvent,
   );
@@ -251,6 +252,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
       searchUsers: ref.read(mentionUserSearchProvider),
     );
     _replyController.addListener(_onReplyValueChanged);
+    _quickReplyFocus.addListener(_onQuickReplyFocusChanged);
     _replyFocus.addListener(_onReplyFocusChanged);
     _replyPanelFocus.addListener(_syncReplyEditorCompact);
     _load(postNo: widget.initialPostNo);
@@ -440,6 +442,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
     WidgetsBinding.instance.removeObserver(this);
     _replyController.dispose();
     _replyCaptchaCode.dispose();
+    _quickReplyFocus.dispose();
     _replyFocus.dispose();
     _replyPanelFocus.dispose();
     _mentionSession.dispose();
@@ -1151,9 +1154,21 @@ class _TopicPageState extends ConsumerState<TopicPage>
     return topic != null && !topic.authorDeleted && !topic.moderatorRemoved;
   }
 
-  bool get _canReply =>
-      _topicAvailable &&
-      (_page.valueOrNull?.permissions.canPost == true || !_viewerAuthenticated);
+  // Guests can enter the sign-in flow, but only a postable topic may
+  // create a text input connection or submit a reply.
+  bool get _canPost =>
+      _topicAvailable && _page.valueOrNull?.permissions.canPost == true;
+
+  bool get _canReply => _canPost || (_topicAvailable && !_viewerAuthenticated);
+
+  void _onQuickReplyFocusChanged() {
+    setState(() {
+      if (_quickReplyFocus.hasFocus) {
+        _railOpen = false;
+        _lastScrollWasReplies = true;
+      }
+    });
+  }
 
   /// 编辑值变化:基于 caret 前文本驱动 @mention 会话(选区/无 caret 时关闭)。
   void _onReplyValueChanged() {
@@ -1287,7 +1302,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
 
   void _openComposer({PostPayload? replyTo}) {
     if (!_canReply) return;
-    if (_page.valueOrNull?.permissions.canPost != true) {
+    if (!_canPost) {
       context.push('/login');
       return;
     }
@@ -1479,11 +1494,12 @@ class _TopicPageState extends ConsumerState<TopicPage>
   }
 
   Future<void> _submitReply() async {
-    if (_replying || _uploadingReplyImage || !_canReply) return;
+    if (_replying || _uploadingReplyImage || !_canPost) return;
     final content = _replyController.text.trim();
     if (content.isEmpty) return;
     final topicId = widget.topicId;
     final target = _replyToPostId;
+    final quickReply = !_composerOpen;
     final submittedRevision = _replyRevision;
     final epoch = ref.read(offlineCacheEpochProvider);
     setState(() {
@@ -1494,6 +1510,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
       if (!await _saveReplyDraft() ||
           !mounted ||
           !_writingCurrent ||
+          !_canPost ||
           topicId != widget.topicId) {
         return;
       }
@@ -1513,6 +1530,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
         return;
       }
       if (_replyRevision == submittedRevision) {
+        if (quickReply) _quickReplyFocus.unfocus();
         _clearReplyTarget();
         _replyController.clear();
         setState(() {
@@ -1548,6 +1566,17 @@ class _TopicPageState extends ConsumerState<TopicPage>
       }
       if (error is ApiException) {
         setState(() => _replyWriteFailure = error);
+        // Verification controls only exist in the full composer. Reveal
+        // them for this submission without replacing a newer draft.
+        if (quickReply &&
+            !_composerOpen &&
+            _canPost &&
+            _replyRevision == submittedRevision &&
+            (error.messageCode == 'common.captchaRequired' ||
+                error.messageCode == 'auth.captcha.invalid' ||
+                error.messageCode == 'permission.emailRequired')) {
+          _openComposer();
+        }
         if (error.messageCode == 'common.captchaRequired') {
           setState(
             () => _showReplyCaptchaExplanation =
@@ -2237,14 +2266,29 @@ class _TopicPageState extends ConsumerState<TopicPage>
         );
         final split = constraints.maxWidth >= 840 * scale;
         _updatePaneLayout(split);
-        final width = split
-            ? constraints.maxWidth
-            : math.min(720.0, constraints.maxWidth);
+        final available = constraints.maxWidth;
+        final division = FoldableLayoutMetrics.of(context)
+            .verticalDivisionForWidth(
+              available,
+              minLeading: 340,
+              minTrailing: 320,
+            );
+        // Large text can collapse the reader while the screen is still
+        // folded. Keep the entire column, including the composer, on the
+        // wider safe side instead of centering it across the division.
+        var width = split ? available : math.min(720.0, available);
+        var alignment = Alignment.topCenter;
+        if (!split && division != null) {
+          final right = available - division.right;
+          final useLeft = division.left >= right;
+          width = math.min(width, useLeft ? division.left : right);
+          alignment = useLeft ? Alignment.topLeft : Alignment.topRight;
+        }
         final commentsWidth = math.min(420.0, width * .42);
         return ColoredBox(
           color: GfTheme.colorsOf(context).canvasGrouped,
           child: Align(
-            alignment: Alignment.topCenter,
+            alignment: alignment,
             child: SizedBox(
               width: width,
               child: MediaQuery(
@@ -2255,7 +2299,8 @@ class _TopicPageState extends ConsumerState<TopicPage>
                   builder: (context) => _buildPage(
                     context,
                     split,
-                    split ? width - commentsWidth : 0,
+                    split ? division?.right ?? width - commentsWidth : 0,
+                    bodyRight: split ? division?.left : null,
                     sideActions: sideActions,
                   ),
                 ),
@@ -2451,10 +2496,68 @@ class _TopicPageState extends ConsumerState<TopicPage>
     }
   }
 
+  Widget _collapsedReplyBar(
+    BuildContext context,
+    TopicDetailProps props, {
+    required bool sideActions,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    // A keyboard or a fold can reclaim the side pocket. Keep the active
+    // field mounted until editing ends, even while the rail is unavailable.
+    if (_canPost && (sideActions || _quickReplyFocus.hasFocus)) {
+      final showDismiss =
+          _quickReplyFocus.hasFocus &&
+          MediaQuery.viewInsetsOf(context).bottom > 0;
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: GfFloatingComposer(
+          key: const Key('topic-side-floating-composer'),
+          controller: _replyController,
+          focusNode: _quickReplyFocus,
+          hintText: l10n.topicReplyHint,
+          clearOnSend: false,
+          canSend: !_replying && !_uploadingReplyImage,
+          horizontalPadding: 0,
+          leadingTooltip: l10n.topicReply,
+          onLeadingAction: _openComposer,
+          sendTooltip: l10n.commonSend,
+          onSend: (_) => _submitReply(),
+          onSecondaryTrailingAction: _openComposer,
+          secondaryTrailingSymbol: 'comment-plus',
+          secondaryTrailingTooltip: l10n.topicReply,
+          innerTrailing: showDismiss
+              ? IconButton(
+                  tooltip: l10n.commonHideKeyboard,
+                  icon: const GfSymbol('keyboard-hide', size: 22),
+                  onPressed: _quickReplyFocus.unfocus,
+                )
+              : null,
+        ),
+      );
+    }
+    if (sideActions) {
+      if (!_canReply) return const SizedBox.shrink();
+      return GfGlassPillButton(
+        label: l10n.topicJoinDiscussion,
+        symbol: 'comment-plus',
+        onPressed: _openComposer,
+      );
+    }
+    return GfFloatingControls(
+      joinLabel: l10n.topicJoinDiscussion,
+      actions: _topicActions(context, includeRepost: false),
+      onOpenReply: _canReply ? _openComposer : null,
+      currentNo: _currentFloor,
+      maxNo: props.postStream.maxPostNo,
+      onFloorTap: _toggleFloorRail,
+    );
+  }
+
   Widget _buildPage(
     BuildContext context,
     bool split,
     double commentsLeft, {
+    required double? bodyRight,
     required bool sideActions,
   }) {
     final GfColors colors = GfTheme.colorsOf(context);
@@ -2471,50 +2574,60 @@ class _TopicPageState extends ConsumerState<TopicPage>
         : l10n.topicTitle;
     final bool showLeadingBack =
         !sideActions && (!widget.embedded || widget.onBackOverride != null);
+    // A short landscape window can leave less than a field and a tools
+    // row below the navigation bar. The editor can still dismiss the keyboard.
+    final media = MediaQuery.of(context);
+    final needsToolbarSpace =
+        (_composerOpen || _quickReplyFocus.hasFocus) &&
+        media.viewInsets.bottom > 0 &&
+        media.size.height - media.viewInsets.bottom - media.padding.top <
+            kToolbarHeight + 112;
     final scaffold = Scaffold(
       // The reply accessory slot consumes the keyboard inset itself.
       resizeToAvoidBottomInset: false,
-      appBar: GfAppBar(
-        style: GfAppBarStyle.floatingGlass,
-        automaticallyImplyLeading: false,
-        leading: showLeadingBack
-            ? GfGlassIconButton.regular(
-                symbol: 'chevron-left',
-                tooltip: l10n.commonBack,
-                size: 44,
-                onPressed: _goBack,
-              )
-            : null,
-        title: GfText(
-          appBarTitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        actions: [
-          if (widget.embedded && widget.onExpandFullScreen != null)
-            GfGlassIconButton.regular(
-              key: const ValueKey<String>('topic-expand-fullscreen'),
-              symbol: 'maximize',
-              tooltip: l10n.myCourseReviewOpen,
-              size: 40,
-              onPressed: widget.onExpandFullScreen,
+      appBar: needsToolbarSpace
+          ? null
+          : GfAppBar(
+              style: GfAppBarStyle.floatingGlass,
+              automaticallyImplyLeading: false,
+              leading: showLeadingBack
+                  ? GfGlassIconButton.regular(
+                      symbol: 'chevron-left',
+                      tooltip: l10n.commonBack,
+                      size: 44,
+                      onPressed: _goBack,
+                    )
+                  : null,
+              title: GfText(
+                appBarTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              actions: [
+                if (widget.embedded && widget.onExpandFullScreen != null)
+                  GfGlassIconButton.regular(
+                    key: const ValueKey<String>('topic-expand-fullscreen'),
+                    symbol: 'maximize',
+                    tooltip: l10n.myCourseReviewOpen,
+                    size: 40,
+                    onPressed: widget.onExpandFullScreen,
+                  ),
+                if (!sideActions && _topicAvailable)
+                  GfGlassIconButton.regular(
+                    key: const Key('topic-repost-action'),
+                    symbol: 'repeat-2',
+                    tooltip: _repostActionTitle(l10n),
+                    size: 40,
+                    onPressed: _reposting ? null : _openRepostSheet,
+                  ),
+                if (!_fromCache && _page.valueOrNull != null)
+                  TopicActions(
+                    props: _page.valueOrNull!,
+                    firstPost: _mainPost(_posts),
+                    onChanged: () => _load(silent: true, postNo: _currentFloor),
+                  ),
+              ],
             ),
-          if (!sideActions && _topicAvailable)
-            GfGlassIconButton.regular(
-              key: const Key('topic-repost-action'),
-              symbol: 'repeat-2',
-              tooltip: _repostActionTitle(l10n),
-              size: 40,
-              onPressed: _reposting ? null : _openRepostSheet,
-            ),
-          if (!_fromCache && _page.valueOrNull != null)
-            TopicActions(
-              props: _page.valueOrNull!,
-              firstPost: _mainPost(_posts),
-              onChanged: () => _load(silent: true, postNo: _currentFloor),
-            ),
-        ],
-      ),
       body: NotificationListener<ScrollNotification>(
         onNotification: _updateHeaderTitle,
         child: _page.when(
@@ -2837,10 +2950,6 @@ class _TopicPageState extends ConsumerState<TopicPage>
                             },
                           ),
                         ),
-                        if (_composerOpen)
-                          const SliverToBoxAdapter(
-                            child: _ReplyDockClearance(),
-                          ),
                       ],
                     ),
                   );
@@ -2849,44 +2958,35 @@ class _TopicPageState extends ConsumerState<TopicPage>
             );
             final composer = LayoutBuilder(
               builder: (context, box) => SafeArea(
-                top: false,
+                top: needsToolbarSpace,
                 bottom: !_composerOpen,
                 child: Align(
+                  heightFactor: 1,
                   alignment: Alignment.bottomCenter,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: <Widget>[
-                      if (_composerOpen && !_replyStickerOpen)
-                        Flexible(
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 560),
-                            child: ListenableBuilder(
-                              listenable: _mentionSession,
-                              builder: (context, _) => MentionCandidatesPanel(
-                                session: _mentionSession,
-                                messages: MentionPanelMessages(
-                                  listboxLabel: l10n.mentionListboxLabel,
-                                  loading: l10n.mentionLoading,
-                                  noResults: l10n.mentionNoResults,
-                                  searchFailed: l10n.mentionSearchFailed,
-                                  keepTyping: l10n.mentionKeepTyping,
-                                  tagReplyTarget: l10n.mentionTagReplyTarget,
-                                  tagTopicAuthor: l10n.mentionTagTopicAuthor,
-                                  tagParticipant: l10n.mentionTagParticipant,
-                                  agentLabel: l10n.mentionAgentLabel,
-                                ),
-                                onSelect: _selectMentionCandidate,
-                              ),
-                            ),
-                          ),
-                        ),
                       _composerOpen
                           ? Flexible(
                               key: const Key('topic-reply-composer'),
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(
-                                  maxWidth: 560,
+                              child: MentionComposerLayout(
+                                hasTarget: _replyTargetName != null,
+                                enabled: !_replyStickerOpen,
+                                panel: MentionCandidatesPanel(
+                                  session: _mentionSession,
+                                  messages: MentionPanelMessages(
+                                    listboxLabel: l10n.mentionListboxLabel,
+                                    loading: l10n.mentionLoading,
+                                    noResults: l10n.mentionNoResults,
+                                    searchFailed: l10n.mentionSearchFailed,
+                                    keepTyping: l10n.mentionKeepTyping,
+                                    tagReplyTarget: l10n.mentionTagReplyTarget,
+                                    tagTopicAuthor: l10n.mentionTagTopicAuthor,
+                                    tagParticipant: l10n.mentionTagParticipant,
+                                    agentLabel: l10n.mentionAgentLabel,
+                                  ),
+                                  onSelect: _selectMentionCandidate,
                                 ),
                                 child: ValueListenableBuilder<TextEditingValue>(
                                   valueListenable: _replyController,
@@ -3065,45 +3165,12 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                 ),
                               ),
                             )
-                          : sideActions
-                          ? (_canReply
-                                ? ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 560,
-                                    ),
-                                    child: GfFloatingComposer(
-                                      key: const Key(
-                                        'topic-side-floating-composer',
-                                      ),
-                                      controller: _replyController,
-                                      hintText: l10n.topicReplyHint,
-                                      clearOnSend: false,
-                                      horizontalPadding: 0,
-                                      leadingSymbol: 'plus',
-                                      leadingTooltip: l10n.topicReply,
-                                      onLeadingAction: () => _openComposer(),
-                                      sendTooltip: l10n.commonSend,
-                                      onSend: (_) => _submitReply(),
-                                      onSecondaryTrailingAction: () =>
-                                          _openComposer(),
-                                      secondaryTrailingSymbol: 'comment-plus',
-                                      secondaryTrailingTooltip: l10n.topicReply,
-                                      onChanged: (_) => _replyChanged(),
-                                    ),
-                                  )
-                                : const SizedBox.shrink())
-                          : GfFloatingControls(
-                              joinLabel: l10n.topicJoinDiscussion,
-                              actions: _topicActions(
+                          : Flexible(
+                              child: _collapsedReplyBar(
                                 context,
-                                includeRepost: false,
+                                props,
+                                sideActions: sideActions,
                               ),
-                              onOpenReply: _canReply
-                                  ? () => _openComposer()
-                                  : null,
-                              currentNo: _currentFloor,
-                              maxNo: props.postStream.maxPostNo,
-                              onFloorTap: _toggleFloorRail,
                             ),
                       if (_composerOpen)
                         GfInputAccessorySlot(
@@ -3120,69 +3187,51 @@ class _TopicPageState extends ConsumerState<TopicPage>
               ),
             );
 
-            // Lay out the actual dock first. A quick reply can grow to several
-            // lines, so a fixed trailing sliver cannot protect the reader or
-            // its floor picker. Only the full editor needs the whole pane.
             return Stack(
               children: <Widget>[
                 Positioned.fill(
                   left: commentsLeft,
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: Stack(
-                          children: [
-                            Positioned.fill(
-                              key: const Key('topic-replies-pane'),
-                              child: replies,
-                            ),
-                            if (_railOpen && !_composerOpen)
-                              Positioned(
-                                left: 16,
-                                right: 16,
-                                bottom: 8,
-                                child: SafeArea(
-                                  top: false,
-                                  bottom: false,
-                                  child: GfGlassSurface.regular(
-                                    shape: GfGlassShape.superellipse,
-                                    borderRadius: const BorderRadius.all(
-                                      Radius.circular(20),
-                                    ),
-                                    elevation: true,
-                                    padding: const EdgeInsets.all(8),
-                                    child: GfPostPositionRail(
-                                      current: _currentFloor,
-                                      max: props.postStream.maxPostNo,
-                                      startLabel: l10n.topicEarliest,
-                                      endLabel: l10n.topicLatest,
-                                      onSelect: _jumpToFloor,
-                                      onEarliest: () => _jumpToFloor(1),
-                                      onLatest: () => _jumpToFloor(
-                                        props.postStream.maxPostNo,
-                                      ),
-                                    ),
-                                  ),
+                  child: _ReplyWorkspace(
+                    editing: _composerOpen,
+                    composer: composer,
+                    reader: Stack(
+                      children: [
+                        Positioned.fill(
+                          key: const Key('topic-replies-pane'),
+                          child: replies,
+                        ),
+                        if (_railOpen && !_composerOpen)
+                          Positioned(
+                            left: 16,
+                            right: 16,
+                            bottom: 8,
+                            child: SafeArea(
+                              top: false,
+                              bottom: false,
+                              child: GfGlassSurface.regular(
+                                shape: GfGlassShape.superellipse,
+                                borderRadius: const BorderRadius.all(
+                                  Radius.circular(20),
+                                ),
+                                elevation: true,
+                                padding: const EdgeInsets.all(8),
+                                child: GfPostPositionRail(
+                                  current: _currentFloor,
+                                  max: props.postStream.maxPostNo,
+                                  startLabel: l10n.topicEarliest,
+                                  endLabel: l10n.topicLatest,
+                                  onSelect: _jumpToFloor,
+                                  onEarliest: () => _jumpToFloor(1),
+                                  onLatest: () =>
+                                      _jumpToFloor(props.postStream.maxPostNo),
                                 ),
                               ),
-                          ],
-                        ),
-                      ),
-                      if (!_composerOpen)
-                        Padding(
-                          key: const Key('topic-composer-pane'),
-                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                          child: composer,
-                        ),
-                    ],
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
-                if (_composerOpen)
-                  Positioned.fill(
-                    key: const Key('topic-composer-pane'),
-                    left: commentsLeft,
-                    child: composer,
-                  ),
                 if (_jumping)
                   const Positioned(
                     top: 0,
@@ -3195,8 +3244,8 @@ class _TopicPageState extends ConsumerState<TopicPage>
                     key: const Key('topic-content-pane'),
                     left: 0,
                     top: 0,
-                    bottom: 0,
-                    width: commentsLeft - 1,
+                    bottom: media.viewInsets.bottom,
+                    width: bodyRight ?? commentsLeft - 1,
                     child: NotificationListener<ScrollNotification>(
                       onNotification: (notification) =>
                           _trackReadingPane(notification, replies: false),
@@ -3215,7 +3264,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
                       ),
                     ),
                   ),
-                if (split)
+                if (split && bodyRight == null)
                   Positioned(
                     left: commentsLeft - 1,
                     top: 0,
@@ -4266,10 +4315,50 @@ class _ReplySaveStatus extends StatelessWidget {
   }
 }
 
-class _ReplyDockClearance extends StatelessWidget {
-  const _ReplyDockClearance();
+/// Reserve the entire measured dock, including mentions and the input
+/// accessory, before laying out the scroll view. Its editor can be narrower
+/// than the pane. Never let taps through either side to the thread below.
+class _ReplyWorkspace extends StatelessWidget {
+  const _ReplyWorkspace({
+    required this.editing,
+    required this.reader,
+    required this.composer,
+  });
+
+  final bool editing;
+  final Widget reader;
+  final Widget composer;
 
   @override
-  Widget build(BuildContext context) =>
-      SizedBox(height: 104 + MediaQuery.viewInsetsOf(context).bottom);
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, pane) => Column(
+      children: [
+        Expanded(
+          child: LayoutBuilder(
+            // Keep the mounted scroll position even when the keyboard
+            // leaves too little space for a single readable row.
+            builder: (context, available) => Offstage(
+              offstage: available.maxHeight < kMinInteractiveDimension,
+              child: reader,
+            ),
+          ),
+        ),
+        ConstrainedBox(
+          key: const Key('topic-composer-pane'),
+          constraints: BoxConstraints(maxHeight: pane.maxHeight),
+          child: Padding(
+            padding: editing
+                ? EdgeInsets.zero
+                : EdgeInsets.fromLTRB(
+                    12,
+                    8,
+                    12,
+                    12 + MediaQuery.viewInsetsOf(context).bottom,
+                  ),
+            child: composer,
+          ),
+        ),
+      ],
+    ),
+  );
 }
