@@ -53,6 +53,25 @@ func TestMarkBlankLinesSharedFixture(t *testing.T) {
 	}
 }
 
+func TestArticleParagraphBreaksReachReaders(t *testing.T) {
+	// These inputs match the saved drafts in publish-article-hard-break.browser.mjs.
+	for _, tc := range []struct {
+		body                   string
+		paragraphs, hardBreaks int
+	}{
+		{"甲  \n乙", 1, 1},
+		{"甲  \n中  \n乙", 1, 2},
+		{"甲\n中  \n乙", 1, 1},
+		{"甲\n\n乙", 2, 0},
+	} {
+		html := PostMarkdownToHTML(tc.body)
+		if strings.Count(html, "<p>") != tc.paragraphs || strings.Count(html, "<br") != tc.hardBreaks ||
+			!strings.Contains(html, "甲") || !strings.Contains(html, "乙") {
+			t.Errorf("saved article %q rendered as %q", tc.body, html)
+		}
+	}
+}
+
 func TestPostMarkdownToHTMLRendersBlankLineSpacers(t *testing.T) {
 	count := func(html string) int { return strings.Count(html, BlankLineHTML) }
 	if got := PostMarkdownToHTML("甲\n\n乙"); count(got) != 0 {
