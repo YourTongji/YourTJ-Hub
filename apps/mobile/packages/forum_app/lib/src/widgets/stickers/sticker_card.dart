@@ -46,12 +46,10 @@ Future<void> showStickerCard(
     signedIn = true;
   }
   if (!context.mounted) return;
-  // The callback runs after the dialog closes, when the caller element may
-  // already be defunct, so resolve the router now, while the caller context
-  // is alive, and let the callback pop via the dialog's own context instead
-  // of touching the caller's.
+  // The inline sticker may have scrolled out of the widget tree by the time
+  // the card closes. Keep the router without retaining the sticker context.
   final router = signedIn ? null : GoRouter.of(context);
-  return showGfModal<void>(
+  final signIn = await showGfModal<bool>(
     context,
     builder: (dialogContext) {
       final card = StickerCard(
@@ -62,16 +60,17 @@ Future<void> showStickerCard(
         signedIn: signedIn,
         onSignIn: signedIn
             ? null
-            : () {
-                Navigator.of(dialogContext, rootNavigator: true).maybePop();
-                router?.go('/login');
-              },
+            : () => Navigator.of(dialogContext, rootNavigator: true).pop(true),
       );
       return collection == null
           ? card
           : StickerSessionSurface(collection: collection, child: card);
     },
   );
+  if (signIn == true) {
+    // Cancelling guest sign-in should reveal the original discussion.
+    router?.push<void>('/login');
+  }
 }
 
 class StickerCard extends StatefulWidget {

@@ -114,6 +114,7 @@ export 'src/components/surfaces/gf_glass_shader_cache.dart';
 export 'src/components/surfaces/gf_glass_group.dart';
 export 'src/components/surfaces/gf_glass_lens.dart';
 export 'src/components/surfaces/gf_scroll_edge_blur.dart';
+export 'src/components/surfaces/gf_overlay_pane.dart';
 export 'src/components/surfaces/gf_overlay_positioning.dart';
 export 'src/components/surfaces/gf_action_sheet.dart';
 export 'src/components/surfaces/gf_context_menu.dart';

@@ -10,6 +10,126 @@ import 'package:ui_kit/src/theme/gf_theme_data.dart';
 import '../helpers.dart';
 
 void main() {
+  testWidgets('a preview notice has already paid the full portrait HUD inset', (
+    tester,
+  ) async {
+    const size = Size(669, 951);
+    const safe = EdgeInsets.only(top: 82, bottom: 34);
+    const media = MediaQueryData(size: size, padding: safe, viewPadding: safe);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: gfThemeData(Brightness.light),
+        home: FoldableLayoutScope(
+          metrics: FoldableLayoutMetrics.resolve(
+            size: size,
+            safeArea: safe,
+            nativeWindow: const GfNativeWindowSnapshot(
+              size: size,
+              safeArea: safe,
+              userInterfaceIdiom: GfUserInterfaceIdiom.phone,
+              occlusionRects: [Rect.fromLTWH(525, 0, 144, 82)],
+            ),
+          ),
+          child: MediaQuery(
+            data: media.removePadding(removeTop: true),
+            child: const Scaffold(
+              appBar: GfAppBar(
+                title: Text('Login'),
+                actions: [Icon(Icons.language)],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(GfAppBar.radialHudClearanceKey), findsNothing);
+  });
+
+  testWidgets('the horizontal status strip never consumes toolbar width', (
+    tester,
+  ) async {
+    // Both rectangles are present together on the unfolded iOS simulator.
+    const size = Size(951, 669);
+    const padding = EdgeInsets.only(right: 84, bottom: 34);
+    final metrics = FoldableLayoutMetrics.resolve(
+      size: size,
+      safeArea: padding,
+      nativeWindow: const GfNativeWindowSnapshot(
+        size: size,
+        safeArea: padding,
+        occlusionRects: [
+          Rect.fromLTWH(867, 0, 84, 124),
+          Rect.fromLTWH(0, 0, 951, 2),
+        ],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FoldableLayoutScope(
+          metrics: metrics,
+          child: const MediaQuery(
+            data: MediaQueryData(size: size, padding: padding),
+            child: Scaffold(
+              appBar: GfAppBar(
+                title: Text('Login'),
+                actions: [Icon(Icons.sunny)],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.byKey(GfAppBar.radialHudClearanceKey), findsNothing);
+    expect(
+      metrics.radialHudTopRightInset,
+      FoldableLayoutMetrics.sideThumbRailCorridorWidth,
+    );
+  });
+
+  for (final left in [false, true]) {
+    final side = left ? 'left' : 'right';
+    testWidgets('landscape $side inset needs no portrait HUD margin', (
+      tester,
+    ) async {
+      const size = Size(678, 466);
+      final padding = left
+          ? const EdgeInsets.only(left: 84, bottom: 34)
+          : const EdgeInsets.only(right: 84, bottom: 34);
+      final metrics = FoldableLayoutMetrics.resolve(
+        size: size,
+        safeArea: padding,
+        nativeWindow: GfNativeWindowSnapshot(
+          size: size,
+          safeArea: padding,
+          userInterfaceIdiom: GfUserInterfaceIdiom.phone,
+          occlusionRects: [Rect.fromLTWH(left ? 0 : 594, 0, 84, 82)],
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: FoldableLayoutScope(
+            metrics: metrics,
+            child: MediaQuery(
+              data: MediaQueryData(size: size, padding: padding),
+              child: const Scaffold(
+                appBar: GfAppBar(
+                  title: Text('Schedule'),
+                  actions: [Icon(Icons.share)],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byKey(GfAppBar.radialHudClearanceKey), findsNothing);
+      expect(metrics.radialHudTopRightInset, padding.right);
+    });
+  }
+
   testWidgets('cover toolbar does not reserve a previously removed HUD', (
     tester,
   ) async {

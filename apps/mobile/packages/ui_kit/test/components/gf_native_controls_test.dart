@@ -8,6 +8,45 @@ import 'package:ui_kit/ui_kit.dart';
 import '../helpers.dart';
 
 void main() {
+  testWidgets('two segments share spare width before wrapping', (tester) async {
+    Future<void> pump(double scale, {int selected = 0}) async {
+      await tester.pumpWidget(
+        gfApp(
+          MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: SizedBox(
+              width: 354,
+              child: GfSegmented<int>(
+                fitLabelPair: true,
+                segments: const [('A', 0), ('Long one', 1)],
+                selected: selected,
+                onSelected: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final items = find.byType(InkWell);
+    final label = find.text('Long one');
+    await pump(1);
+    expect(tester.getSize(items.first).width, tester.getSize(items.last).width);
+    await pump(2);
+    // With equal halves the second label takes two 40px lines even though
+    // the first segment has more than enough space to spare.
+    expect(tester.getSize(label).height, lessThanOrEqualTo(41));
+    expect(tester.getSize(items.first).width, greaterThanOrEqualTo(48));
+    final right = tester.getRect(items.last);
+    await pump(2, selected: 1);
+    expect(tester.getRect(items.last), right);
+    await pump(3);
+    expect(tester.getSize(label).height, greaterThanOrEqualTo(119));
+    expect(tester.getSize(items.first).width, tester.getSize(items.last).width);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('every segmented option owns a 48px touch target', (
     tester,
   ) async {

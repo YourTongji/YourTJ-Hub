@@ -80,7 +80,7 @@ test('mounts and loads site chrome when randomUUID is unavailable', async () => 
   itemForm!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
   await flushPromises()
 
-  const savePageButton = wrapper.findAll('button').find(button => button.text().includes('保存分类'))
+  const savePageButton = wrapper.findAll('button').find(button => button.text().trim() === '保存')
   expect(savePageButton, 'save action should render').toBeDefined()
   await savePageButton!.trigger('click')
   await flushPromises()

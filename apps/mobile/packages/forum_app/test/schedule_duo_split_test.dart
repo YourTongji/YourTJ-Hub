@@ -178,6 +178,7 @@ PkCourseDetail _classDetail(
 Future<void> _pumpSchedule(
   WidgetTester tester, {
   required Size size,
+  FoldableLayoutMetrics? metrics,
   Brightness brightness = Brightness.light,
   bool withConflict = false,
   PkReviewBrief? reviewBrief,
@@ -260,7 +261,7 @@ Future<void> _pumpSchedule(
         theme: gfThemeData(brightness),
         routerConfig: router,
         builder: (BuildContext context, Widget? child) => FoldableLayoutScope(
-          metrics: FoldableLayoutMetrics.resolve(size: size),
+          metrics: metrics ?? FoldableLayoutMetrics.resolve(size: size),
           child: child!,
         ),
       ),
@@ -270,6 +271,232 @@ Future<void> _pumpSchedule(
 }
 
 void main() {
+  Future<AppLocalizations> openCustomEvent(WidgetTester tester) async {
+    const safe = FakeViewPadding(right: 84, bottom: 34);
+    tester.view
+      ..viewPadding = safe
+      ..padding = safe;
+    addTearDown(tester.view.reset);
+    await _pumpSchedule(tester, size: const Size(678, 422));
+    final labels = AppLocalizations.of(
+      tester.element(find.byType(SchedulePage)),
+    );
+    await tester.tap(find.byTooltip(labels.scheduleAddCustomEvent));
+    await tester.pumpAndSettle();
+    return labels;
+  }
+
+  final sheet = find.byType(ScheduleCustomEventSheet);
+  Finder inSheet(String text) =>
+      find.descendant(of: sheet, matching: find.text(text));
+  Future<void> pick(WidgetTester tester, Finder item) async {
+    await tester.ensureVisible(item);
+    await tester.pumpAndSettle();
+    await tester.tap(item);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'custom event labels weekdays and keeps actions and touch targets in reach',
+    (tester) async {
+      final l = await openCustomEvent(tester);
+      for (final item in [
+        inSheet(l.scheduleDayMon),
+        inSheet('1').first,
+        inSheet('16'),
+      ]) {
+        final chip = find
+            .ancestor(of: item, matching: find.byType(InkWell))
+            .first;
+        expect(tester.getSize(chip).shortestSide, greaterThanOrEqualTo(44));
+      }
+      // Keep a lone final period from wrapping to a line by itself.
+      expect(
+        tester.getCenter(inSheet('12').first).dy,
+        tester.getCenter(inSheet('11').first).dy,
+      );
+      expect(inSheet(l.timetableBlockDays), findsOneWidget);
+      expect(inSheet(l.commonCancel).hitTestable(), findsOneWidget);
+      expect(inSheet(l.commonSave).hitTestable(), findsOneWidget);
+      await pick(tester, inSheet('16'));
+      expect(inSheet(l.commonSave).hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('custom event cannot dismiss as saved with no weeks', (
+    tester,
+  ) async {
+    final l = await openCustomEvent(tester);
+    await pick(tester, inSheet('2').first);
+    await pick(tester, inSheet('1').last);
+    final button = find.ancestor(
+      of: inSheet(l.commonSave),
+      matching: find.byType(GfButton),
+    );
+    expect(tester.widget<GfButton>(button).onPressed, isNull);
+    expect(sheet, findsOneWidget);
+  });
+
+  testWidgets('custom event previews and saves only selected weeks', (
+    tester,
+  ) async {
+    final l = await openCustomEvent(tester);
+    final store = ProviderScope.containerOf(
+      tester.element(sheet),
+      listen: false,
+    ).read(scheduleStoreProvider.notifier);
+    await pick(tester, inSheet(l.scheduleDayTue));
+    await pick(tester, inSheet('2').first);
+    await pick(tester, inSheet('3').last);
+    expect(inSheet(l.timetableWeeksRange('1,3')), findsOneWidget);
+    final button = find.ancestor(
+      of: inSheet(l.commonSave),
+      matching: find.byType(GfButton),
+    );
+    store.configurationSaving.value = true;
+    await tester.pump();
+    expect(tester.widget<GfButton>(button).onPressed, isNull);
+    store.configurationSaving.value = false;
+    await tester.pumpAndSettle();
+    await pick(tester, inSheet(l.commonSave));
+    expect(sheet, findsNothing);
+    final event = store.activePlan.customEvents.single;
+    expect(event.day, 2);
+    expect(event.sections, [2]);
+    expect(event.weeks, [1, 3]);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (size, insets) in [
+    (
+      const Size(874, 358),
+      const FakeViewPadding(left: 62, right: 62, bottom: 20),
+    ),
+    (const Size(678, 422), const FakeViewPadding(right: 84, bottom: 34)),
+    (const Size(466, 634), const FakeViewPadding(right: 84, bottom: 34)),
+    (const Size(678, 422), const FakeViewPadding(left: 84, bottom: 34)),
+  ]) {
+    testWidgets(
+      'compact planner clears actions and system insets on $size left=${insets.left}',
+      (tester) async {
+        tester.view.padding = insets;
+        tester.view.viewPadding = insets;
+        addTearDown(tester.view.reset);
+        await _pumpSchedule(tester, size: size, withConflict: true);
+        final page = find.byType(SchedulePage);
+        final list = find
+            .descendant(of: page, matching: find.byType(ListView))
+            .first;
+        final actions = find.byKey(ScheduleFloatingStatusBar.barKey);
+        final body = tester.getRect(list);
+        final labels = AppLocalizations.of(tester.element(page));
+        final short = size.height < 500;
+        if (short) {
+          await tester.tap(find.text(labels.scheduleFilters));
+          await tester.pumpAndSettle();
+          final candidates = find.byWidgetPredicate(
+            (w) => w is GfButton && w.label == labels.scheduleCandidates,
+          );
+          expect(
+            tester.getRect(candidates).bottom,
+            lessThanOrEqualTo(body.bottom),
+          );
+          expect(actions, findsNothing);
+          final conflict = find.byTooltip(
+            RegExp(RegExp.escape(labels.scheduleConflictBadge)),
+          );
+          expect(conflict.hitTestable(), findsOneWidget);
+          await tester.tap(conflict);
+          await tester.pumpAndSettle();
+          expect(candidates, findsNothing);
+        } else {
+          expect(body.bottom, lessThanOrEqualTo(tester.getRect(actions).top));
+        }
+        for (final frame in [body, if (!short) tester.getRect(actions)]) {
+          expect(frame.left, greaterThanOrEqualTo(insets.left));
+          expect(frame.right, lessThanOrEqualTo(size.width - insets.right));
+        }
+        expect(
+          find.byTooltip(labels.scheduleAddCustomEvent).hitTestable(),
+          findsOneWidget,
+        );
+        expect(
+          find
+              .byTooltip(
+                short ? labels.scheduleExportPng : labels.scheduleExportCsv,
+              )
+              .hitTestable(),
+          findsOneWidget,
+        );
+        tester.view.viewInsets = const FakeViewPadding(bottom: 193);
+        await tester.pumpAndSettle();
+        expect(actions, findsNothing);
+        expect(
+          find.byTooltip(labels.scheduleExportPng).hitTestable(),
+          findsOneWidget,
+        );
+        tester.view.resetViewInsets();
+        await tester.pumpAndSettle();
+        expect(tester.getRect(list), body);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  for (final top in [82.0, 126.0]) {
+    for (final filters in [true, false]) {
+      testWidgets(
+        'tabletop keeps ${filters ? "candidates" : "week picker"} below fold at $top',
+        (tester) async {
+          const size = Size(669, 951);
+          const fold = Rect.fromLTRB(0, 455.5, 669, 495.5);
+          final insets = FakeViewPadding(top: top, bottom: 34);
+          tester.view.padding = insets;
+          tester.view.viewPadding = insets;
+          addTearDown(tester.view.reset);
+          await _pumpSchedule(
+            tester,
+            size: size,
+            metrics: FoldableLayoutMetrics.resolve(
+              size: size,
+              nativeWindow: GfNativeWindowSnapshot(
+                size: size,
+                safeArea: EdgeInsets.only(top: top, bottom: 34),
+                divisionRects: const [fold],
+              ),
+            ),
+          );
+          final page = find.byType(SchedulePage);
+          final labels = AppLocalizations.of(tester.element(page));
+          await tester.tap(
+            find.text(
+              filters ? labels.scheduleFilters : labels.scheduleTabTimetable,
+            ),
+          );
+          await tester.pumpAndSettle();
+          final target = filters
+              ? find.byWidgetPredicate(
+                  (w) => w is GfButton && w.label == labels.scheduleCandidates,
+                )
+              : find.byType(GfDropdownButton<int?>);
+          final action = tester.getRect(target);
+          expect(action.top, greaterThanOrEqualTo(fold.bottom));
+          final list = find
+              .descendant(of: page, matching: find.byType(ListView))
+              .first;
+          final bar = find.byKey(ScheduleFloatingStatusBar.barKey);
+          expect(action.bottom, lessThanOrEqualTo(tester.getRect(list).bottom));
+          expect(
+            tester.getRect(list).bottom,
+            lessThanOrEqualTo(tester.getRect(bar).top),
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
+
   testWidgets(
     'DuoInnerLandscape (951x669) renders 56/34.5/9.5 split with hard sticky weekday header and live inspector',
     (WidgetTester tester) async {

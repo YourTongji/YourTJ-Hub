@@ -32,8 +32,33 @@ class _ForwardMessagesPageState extends ConsumerState<ForwardMessagesPage> {
   Object? _error;
   final _selected = <int>{};
   String _query = '';
+  final _searchAnchor = GlobalKey();
+  Size? _searchViewport;
   late bool _merged = widget.messageIds.length > 10;
   bool get _current => mounted && _epoch == ref.read(offlineCacheEpochProvider);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final size = MediaQuery.sizeOf(context);
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final viewport = inset > 0 ? Size(size.width, size.height - inset) : null;
+    // The caret can fit while all results sit below the keyboard. Reveal
+    // the search row on keyboard and window changes, including a fold with
+    // unchanged insets. Leave deliberate scrolling and selection alone.
+    if (viewport != null && viewport != _searchViewport) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final search = _searchAnchor.currentContext;
+        if (search != null &&
+            viewport == _searchViewport &&
+            ModalRoute.isCurrentOf(search) != false) {
+          Scrollable.ensureVisible(search);
+        }
+      });
+    }
+    _searchViewport = viewport;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -139,260 +164,309 @@ class _ForwardMessagesPageState extends ConsumerState<ForwardMessagesPage> {
           ),
           body: SafeArea(
             top: false,
-            child: Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(16),
+            child: LayoutBuilder(
+              builder: (context, box) {
+                final side = box.maxWidth >= 560 && box.maxHeight < 420;
+                final compact = box.maxHeight < 200;
+                final options = _options(context, batch, l10n, side: side);
+                final actions = ConstrainedBox(
+                  // Leave at least one control's height for options, or
+                  // a search and result in a single column. Extra actions
+                  // (retry/cancel) can scroll even with larger text.
+                  constraints: BoxConstraints(
+                    maxHeight: (box.maxHeight - (side ? GfControl.touch : 120))
+                        .clamp(box.maxHeight / 2, box.maxHeight),
+                  ),
+                  child: SingleChildScrollView(
+                    primary: false,
+                    child: _actions(controller, batch, l10n, compact),
+                  ),
+                );
+                // Use one search field and one scroll position on both sides of the
+                // breakpoint. Selection and sending stay owned by this page.
+                return Flex(
+                  direction: side ? Axis.horizontal : Axis.vertical,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            GfText(
-                              l10n.messageForwardCount(
-                                batch?.messageIds.length ??
-                                    widget.messageIds.length,
-                              ),
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 8),
-                            GfText(l10n.messageForwardExplanation),
-                            if (widget.messageIds.length > 10 && batch == null)
-                              GfText(l10n.messageForwardIndividualLimit),
-                            if (batch == null) ...[
-                              const SizedBox(height: 12),
-                              if (widget.messageIds.length <= 10)
-                                GfGlassSegmentedControl<bool>(
-                                  segments: <GfGlassSegment<bool>>[
-                                    GfGlassSegment<bool>(
-                                      value: false,
-                                      label: l10n.messageForwardIndividual,
-                                    ),
-                                    GfGlassSegment<bool>(
-                                      value: true,
-                                      label: l10n.messageForwardMerged,
-                                    ),
-                                  ],
-                                  selected: _merged,
-                                  onSelected: (bool value) =>
-                                      setState(() => _merged = value),
-                                )
-                              else
-                                SegmentedButton<bool>(
-                                  segments: [
-                                    ButtonSegment(
-                                      value: false,
-                                      enabled: false,
-                                      label: GfText(
-                                        l10n.messageForwardIndividual,
-                                      ),
-                                    ),
-                                    ButtonSegment(
-                                      value: true,
-                                      label: GfText(l10n.messageForwardMerged),
-                                    ),
-                                  ],
-                                  selected: {_merged},
-                                  onSelectionChanged: (value) =>
-                                      setState(() => _merged = value.single),
+                            if (!side) options,
+                            if (batch == null)
+                              Padding(
+                                key: _searchAnchor,
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: 16,
+                                  vertical: compact ? 2 : 6,
                                 ),
-                              const SizedBox(height: 12),
-                              GfGlassSearchPill(
-                                hintText: l10n.messageForwardSearch,
-                                clearLabel: l10n.courseCopyClearSearch,
-                                onChanged: (value) =>
-                                    setState(() => _query = value),
+                                child: GfGlassSearchPill(
+                                  hintText: l10n.messageForwardSearch,
+                                  clearLabel: l10n.courseCopyClearSearch,
+                                  onChanged: (value) =>
+                                      setState(() => _query = value),
+                                ),
                               ),
-                            ] else
-                              GfText(
-                                batch.merged
-                                    ? l10n.messageForwardMerged
-                                    : l10n.messageForwardIndividual,
-                              ),
+                            _recipients(context, batch, users, l10n),
                           ],
                         ),
                       ),
-                    batch != null
-                        ? Column(
-                            children: [
-                              for (final recipient in batch.recipients)
-                                ListTile(
-                                  leading: GfAvatar(
-                                    frameColors: decorationColors(
-                                      context,
-                                      recipient.user.decoration?.avatarFrame,
-                                    ),
-                                    frameAssetUrl: decorationFrameAssetUrl(
-                                      recipient.user.decoration?.avatarFrame,
-                                    ),
-                                    frameScale:
-                                        (recipient.user.decoration?.avatarFrame)
-                                            ?.assetScale ??
-                                        1.25,
-                                    src: resolveApiAssetUrl(
-                                      recipient.user.avatarUrl,
-                                    ),
-                                    size: 40,
-                                  ),
-                                  title: GfDecoratedName(
-                                    recipient.user.nickname.isEmpty
-                                        ? recipient.user.username
-                                        : recipient.user.nickname,
-                                    colors: decorationColors(
-                                      context,
-                                      recipient.user.decoration?.nicknameStyle,
-                                    ),
-                                  ),
-                                  subtitle: GfText(switch (recipient.state) {
-                                    ForwardDeliveryState.pending =>
-                                      l10n.messageForwardPending,
-                                    ForwardDeliveryState.sending =>
-                                      l10n.messageForwardSending,
-                                    ForwardDeliveryState.sent =>
-                                      l10n.messageForwardSuccess,
-                                    ForwardDeliveryState.failed =>
-                                      resolveErrorMessage(
-                                        l10n,
-                                        recipient.error!,
-                                      ),
-                                  }),
-                                  trailing:
-                                      recipient.state ==
-                                          ForwardDeliveryState.sent
-                                      ? GfSymbol(
-                                          'circle-check',
-                                          size: GfIconSize.md,
-                                          color: GfTheme.colorsOf(
-                                            context,
-                                          ).success,
-                                        )
-                                      : recipient.state ==
-                                            ForwardDeliveryState.sending
-                                      ? const SizedBox(
-                                          width: 20,
-                                          height: 20,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : null,
-                                ),
-                            ],
-                          )
-                        : _error != null
-                        ? Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                GfText(resolveErrorMessage(l10n, _error!)),
-                                TextButton(
-                                  onPressed: _load,
-                                  child: GfText(l10n.commonRetry),
-                                ),
-                              ],
-                            ),
-                          )
-                        : users == null
-                        ? const Center(child: CircularProgressIndicator())
-                        : users.isEmpty
-                        ? Center(
-                            child: GfText(l10n.messageForwardEmptyRecipients),
-                          )
-                        : Column(
-                            children: users.map((user) {
-                              return CheckboxListTile(
-                                checkboxShape: const CircleBorder(),
-                                secondary: GfAvatar(
-                                  frameColors: decorationColors(
-                                    context,
-                                    user.decoration?.avatarFrame,
-                                  ),
-                                  frameAssetUrl: decorationFrameAssetUrl(
-                                    user.decoration?.avatarFrame,
-                                  ),
-                                  frameScale:
-                                      (user.decoration?.avatarFrame)
-                                          ?.assetScale ??
-                                      1.25,
-                                  src: resolveApiAssetUrl(user.avatarUrl),
-                                  size: 40,
-                                ),
-                                title: GfDecoratedName(
-                                  user.nickname.isEmpty
-                                      ? user.username
-                                      : user.nickname,
-                                  colors: decorationColors(
-                                    context,
-                                    user.decoration?.nicknameStyle,
-                                  ),
-                                ),
-                                subtitle: GfText('@${user.username}'),
-                                value: _selected.contains(user.id),
-                                onChanged: (selected) {
-                                  if (selected == true &&
-                                      _selected.length >= 10) {
-                                    showGfToast(
-                                      context,
-                                      l10n.messageForwardRecipientLimit(10),
-                                    );
-                                    return;
-                                  }
-                                  setState(() {
-                                    if (selected == true) {
-                                      _selected.add(user.id);
-                                    } else {
-                                      _selected.remove(user.id);
-                                    }
-                                  });
-                                },
-                              );
-                            }).toList(),
-                          ),
-                  ],
-                ),
-              ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                  child: GfGlassSurface.regular(
-                    key: const ValueKey<String>('forward-bottom-glass-bar'),
-                    shape: GfGlassShape.superellipse,
-                    borderRadius: BorderRadius.circular(GfRadius.xl),
-                    elevation: true,
-                    padding: const EdgeInsets.all(10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        FilledButton(
-                          onPressed:
-                              controller.busy ||
-                                  (batch == null && _selected.isEmpty)
-                              ? null
-                              : () => _send(controller),
-                          child: GfText(
-                            controller.busy
-                                ? l10n.messageForwardSending
-                                : batch != null
-                                ? l10n.messageForwardRetry
-                                : '${l10n.messageForwardConfirm} · ${l10n.messageForwardTargets(_selected.length)}',
-                          ),
-                        ),
-                        if (batch != null && !controller.busy)
-                          TextButton(
-                            onPressed: () => _discard(controller),
-                            child: GfText(l10n.messageForwardCancelRemaining),
-                          ),
-                      ],
                     ),
-                  ),
-                ),
-              ],
+                    if (side)
+                      SizedBox(
+                        width: (box.maxWidth / 2).clamp(0.0, 360.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: SingleChildScrollView(
+                                primary: false,
+                                child: options,
+                              ),
+                            ),
+                            actions,
+                          ],
+                        ),
+                      )
+                    else
+                      actions,
+                  ],
+                );
+              },
             ),
           ),
         ),
       ),
     );
   }
+
+  Widget _options(
+    BuildContext context,
+    ForwardBatch? batch,
+    AppLocalizations l10n, {
+    required bool side,
+  }) {
+    final explanation = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        GfText(
+          l10n.messageForwardCount(
+            batch?.messageIds.length ?? widget.messageIds.length,
+          ),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+        GfText(l10n.messageForwardExplanation),
+        if (widget.messageIds.length > 10 && batch == null)
+          GfText(l10n.messageForwardIndividualLimit),
+      ],
+    );
+    final mode = batch == null
+        ? _modePicker(l10n)
+        : GfText(
+            batch.merged
+                ? l10n.messageForwardMerged
+                : l10n.messageForwardIndividual,
+          );
+    // In a short side panel keep the mode directly above confirmation,
+    // even when the description is longer than the available height.
+    return Padding(
+      padding: side
+          ? const EdgeInsets.fromLTRB(12, 4, 12, 8)
+          : const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          side ? mode : explanation,
+          const SizedBox(height: 12),
+          side ? explanation : mode,
+        ],
+      ),
+    );
+  }
+
+  Widget _modePicker(AppLocalizations l10n) {
+    if (widget.messageIds.length <= 10) {
+      return GfGlassSegmentedControl<bool>(
+        segments: <GfGlassSegment<bool>>[
+          GfGlassSegment<bool>(
+            value: false,
+            label: l10n.messageForwardIndividual,
+          ),
+          GfGlassSegment<bool>(value: true, label: l10n.messageForwardMerged),
+        ],
+        selected: _merged,
+        onSelected: (bool value) => setState(() => _merged = value),
+      );
+    }
+    return SegmentedButton<bool>(
+      segments: [
+        ButtonSegment(
+          value: false,
+          enabled: false,
+          label: GfText(l10n.messageForwardIndividual),
+        ),
+        ButtonSegment(value: true, label: GfText(l10n.messageForwardMerged)),
+      ],
+      selected: {_merged},
+      onSelectionChanged: (value) => setState(() => _merged = value.single),
+    );
+  }
+
+  Widget _recipients(
+    BuildContext context,
+    ForwardBatch? batch,
+    List<UserConnectionPayload>? users,
+    AppLocalizations l10n,
+  ) => batch != null
+      ? Column(
+          children: [
+            for (final recipient in batch.recipients)
+              ListTile(
+                leading: GfAvatar(
+                  frameColors: decorationColors(
+                    context,
+                    recipient.user.decoration?.avatarFrame,
+                  ),
+                  frameAssetUrl: decorationFrameAssetUrl(
+                    recipient.user.decoration?.avatarFrame,
+                  ),
+                  frameScale:
+                      (recipient.user.decoration?.avatarFrame)?.assetScale ??
+                      1.25,
+                  src: resolveApiAssetUrl(recipient.user.avatarUrl),
+                  size: 40,
+                ),
+                title: GfDecoratedName(
+                  recipient.user.nickname.isEmpty
+                      ? recipient.user.username
+                      : recipient.user.nickname,
+                  colors: decorationColors(
+                    context,
+                    recipient.user.decoration?.nicknameStyle,
+                  ),
+                ),
+                subtitle: GfText(switch (recipient.state) {
+                  ForwardDeliveryState.pending => l10n.messageForwardPending,
+                  ForwardDeliveryState.sending => l10n.messageForwardSending,
+                  ForwardDeliveryState.sent => l10n.messageForwardSuccess,
+                  ForwardDeliveryState.failed => resolveErrorMessage(
+                    l10n,
+                    recipient.error!,
+                  ),
+                }),
+                trailing: recipient.state == ForwardDeliveryState.sent
+                    ? GfSymbol(
+                        'circle-check',
+                        size: GfIconSize.md,
+                        color: GfTheme.colorsOf(context).success,
+                      )
+                    : recipient.state == ForwardDeliveryState.sending
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : null,
+              ),
+          ],
+        )
+      : _error != null
+      ? Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GfText(resolveErrorMessage(l10n, _error!)),
+              TextButton(onPressed: _load, child: GfText(l10n.commonRetry)),
+            ],
+          ),
+        )
+      : users == null
+      ? const Center(child: CircularProgressIndicator())
+      : users.isEmpty
+      ? Center(child: GfText(l10n.messageForwardEmptyRecipients))
+      : Column(
+          children: users.map((user) {
+            return CheckboxListTile(
+              checkboxShape: const CircleBorder(),
+              secondary: GfAvatar(
+                frameColors: decorationColors(
+                  context,
+                  user.decoration?.avatarFrame,
+                ),
+                frameAssetUrl: decorationFrameAssetUrl(
+                  user.decoration?.avatarFrame,
+                ),
+                frameScale: (user.decoration?.avatarFrame)?.assetScale ?? 1.25,
+                src: resolveApiAssetUrl(user.avatarUrl),
+                size: 40,
+              ),
+              title: GfDecoratedName(
+                user.nickname.isEmpty ? user.username : user.nickname,
+                colors: decorationColors(
+                  context,
+                  user.decoration?.nicknameStyle,
+                ),
+              ),
+              subtitle: GfText('@${user.username}'),
+              value: _selected.contains(user.id),
+              onChanged: (selected) {
+                if (selected == true && _selected.length >= 10) {
+                  showGfToast(context, l10n.messageForwardRecipientLimit(10));
+                  return;
+                }
+                setState(() {
+                  if (selected == true) {
+                    _selected.add(user.id);
+                  } else {
+                    _selected.remove(user.id);
+                  }
+                });
+              },
+            );
+          }).toList(),
+        );
+
+  Widget _actions(
+    ChatForwarding controller,
+    ForwardBatch? batch,
+    AppLocalizations l10n,
+    bool compact,
+  ) => Padding(
+    padding: compact
+        ? const EdgeInsets.all(4)
+        : const EdgeInsets.fromLTRB(12, 8, 12, 12),
+    child: GfGlassSurface.regular(
+      key: const ValueKey<String>('forward-bottom-glass-bar'),
+      shape: GfGlassShape.superellipse,
+      borderRadius: BorderRadius.circular(GfRadius.xl),
+      elevation: true,
+      padding: EdgeInsets.all(compact ? 4 : 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FilledButton(
+            onPressed: controller.busy || (batch == null && _selected.isEmpty)
+                ? null
+                : () => _send(controller),
+            child: GfText(
+              controller.busy
+                  ? l10n.messageForwardSending
+                  : batch != null
+                  ? l10n.messageForwardRetry
+                  : '${l10n.messageForwardConfirm} · ${l10n.messageForwardTargets(_selected.length)}',
+            ),
+          ),
+          if (batch != null && !controller.busy)
+            TextButton(
+              onPressed: () => _discard(controller),
+              child: GfText(l10n.messageForwardCancelRemaining),
+            ),
+        ],
+      ),
+    ),
+  );
 }

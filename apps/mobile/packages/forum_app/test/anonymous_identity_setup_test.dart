@@ -201,6 +201,53 @@ Future<void> tap(WidgetTester tester, String text) async {
 }
 
 void main() {
+  testWidgets('short keyboard window scrolls to every identity option', (
+    tester,
+  ) async {
+    final f = Fixture();
+    f.state['persona'] = {
+      'kind': 'persona',
+      'publicUid': 'a' * 32,
+      'name': '星辰',
+      'avatarUrl': '',
+      'profileUrl': '/a/${'a' * 32}',
+    };
+    final draft = TextEditingController(text: '保留这条回复');
+    addTearDown(draft.dispose);
+    String? picked;
+    await host(
+      tester,
+      f,
+      draft,
+      (value) => picked = value,
+      width: 874,
+      scale: 1.3,
+    );
+    tester.view.physicalSize = const Size(874, 358);
+    tester.view.padding = const FakeViewPadding(
+      left: 62,
+      right: 62,
+      bottom: 20,
+    );
+    addTearDown(tester.view.resetPadding);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('identity-picker')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final manage = find.byKey(const Key('identity-option-manage'));
+    await tester.ensureVisible(manage);
+    await tester.pumpAndSettle();
+    expect(manage.hitTestable(), findsOneWidget);
+    final persona = find.byKey(const Key('identity-option-persona'));
+    await tester.ensureVisible(persona);
+    await tester.pumpAndSettle();
+    await tester.tap(persona);
+    await tester.pumpAndSettle();
+    expect(picked, 'persona');
+    expect(draft.text, '保留这条回复');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'profile visibility keeps its saved value on failure and persists on success',
     (tester) async {
