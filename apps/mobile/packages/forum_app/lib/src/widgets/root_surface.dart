@@ -106,8 +106,16 @@ class RootSurface extends ConsumerWidget {
     // Insets stay fixed while chrome slides, so content never jumps.
     final top = kToolbarHeight + toolbarHeight;
     // The hairline is painted inside the header.
-    if (TickerMode.valuesOf(context).enabled) {
-      ref.read(readingChromeProvider).travel = top;
+    if (TickerMode.valuesOf(context).enabled &&
+        ref.read(readingChromeProvider).travel != top) {
+      // Resizing a collapsed toolbar also realigns retained pages. Notify
+      // listeners outside build and ignore a root that lost its turn.
+      final mode = TickerMode.getValuesNotifier(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (context.mounted && mode.value.enabled) {
+          ref.read(readingChromeProvider).travel = top;
+        }
+      });
     }
     final contentBottom = hasRail
         ? math.max(

@@ -520,7 +520,9 @@ nudged clear of active vertical hinges):
   The visible part of a moving bar intercepts touches over the rows it covers.
   Scrolling a split detail leaves the directory header in place. The Campus workspace keeps a
   fixed header across both panes. Inactive tabs temporarily offset their content by the collapsed
-  rows. Revealing the header restores the original offset unless the reader moved the list.
+  rows. If the category row changes height, a pinned filter stays visible and hidden rows
+  keep their offsets aligned with the new height. Revealing the header restores the original
+  offset unless the reader moved the list.
   Returning to the top or switching destinations shows the controls. Opening the account drawer
   preserves their position. Keyboard and modal interactions keep controls visible. Editors and
   scheduler grids use their own scrolling behavior.

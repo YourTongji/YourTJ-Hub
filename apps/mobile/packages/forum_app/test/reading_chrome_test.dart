@@ -59,6 +59,86 @@ class _DetachingPageState extends State<_DetachingPage> {
 }
 
 void main() {
+  testWidgets('measuring a second filter row synchronizes hidden root chrome', (
+    tester,
+  ) async {
+    final container = ProviderContainer(
+      overrides: [
+        accountLayoutProvider.overrideWith(
+          (_) async => LayoutPayload.fromJson(minimalLayoutJson()),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    Future<void> pumpRoot(double toolbarHeight) async {
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: gfThemeData(Brightness.light),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: RootSurface(
+              title: 'Feed',
+              toolbar: const SizedBox.shrink(),
+              toolbarHeight: toolbarHeight,
+              body: (_, _) => Consumer(
+                builder: (_, ref, _) => Text(
+                  'offset ${ref.watch(readingChromeProvider).collapsedHeader}',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+
+    await pumpRoot(48);
+    container.read(readingChromeProvider)
+      ..update(200, 200)
+      ..settle(200);
+    await tester.pumpAndSettle();
+    expect(find.text('offset 104.0'), findsOneWidget);
+    await pumpRoot(92);
+    expect(find.text('offset 148.0'), findsOneWidget);
+  });
+
+  test('hidden chrome realigns retained pages when filters arrive late', () {
+    final chrome = ReadingChrome()..travel = 104;
+    addTearDown(chrome.dispose);
+    chrome
+      ..update(200, 200)
+      ..settle(200);
+    expect(chrome.collapsedHeader, 104);
+    int changes = 0;
+    chrome.addListener(() => changes++);
+    chrome.travel = 148;
+    expect(chrome.collapsedHeader, 148);
+    expect(chrome.reveal.value.navigation, 0);
+    expect(changes, 1);
+    chrome.travel = 148;
+    expect(changes, 1);
+  });
+
+  test('filters stay pinned when a taller category row is measured', () {
+    final chrome = ReadingChrome()..travel = 104;
+    addTearDown(chrome.dispose);
+    chrome
+      ..begin()
+      ..update(68, 68)
+      ..settle(68);
+    expect(chrome.collapsedHeader, kToolbarHeight);
+    chrome.travel = 148;
+    expect(chrome.reveal.value.value * chrome.travel, closeTo(92, .001));
+    expect(chrome.reveal.value.navigation, 1);
+    expect(chrome.collapsedHeader, kToolbarHeight);
+    chrome.travel = kToolbarHeight;
+    expect(chrome.reveal.value.value, 1);
+    expect(chrome.collapsedHeader, 0);
+  });
+
   testWidgets('root title stays centered and only avoids an overlapping HUD', (
     tester,
   ) async {

@@ -33,7 +33,16 @@ class ReadingChrome extends ChangeNotifier {
   /// it to its header height so the header moves 1:1 with the content.
   double get travel => _travel;
   double _travel = 64;
-  set travel(double value) => _travel = math.max(48, value);
+  set travel(double value) {
+    final height = math.max(48.0, value);
+    if (_travel == height) return;
+    final current = _reveal.value;
+    // Preserve the resting row, not the fraction of the old toolbar that
+    // happened to be visible when e.g. a category request completed.
+    final pinned = _filterFraction < 1 && current.value == _filterFraction;
+    _travel = height;
+    _set(pinned ? _filterFraction : current.value, animate: false);
+  }
 
   /// A complete title can leave before the filters. Single-row headers have
   /// no intermediate resting position.
@@ -122,16 +131,16 @@ class ReadingChrome extends ChangeNotifier {
   void _set(double value, {required bool animate}) {
     final ChromeReveal current = _reveal.value;
     final navigation = (value / _filterFraction).clamp(0.0, 1.0);
-    if (current.value == value &&
-        current.navigation == navigation &&
-        current.animate == animate) {
-      return;
+    if (current.value != value ||
+        current.navigation != navigation ||
+        current.animate != animate) {
+      _reveal.value = ChromeReveal(
+        value,
+        navigation: navigation,
+        animate: animate,
+      );
     }
-    _reveal.value = ChromeReveal(
-      value,
-      navigation: navigation,
-      animate: animate,
-    );
+    // At zero reveal a resize changes only the retained pages' offset.
     final collapsed = hidden
         ? travel
         : value < 1 && value <= _filterFraction && _filterFraction < 1
