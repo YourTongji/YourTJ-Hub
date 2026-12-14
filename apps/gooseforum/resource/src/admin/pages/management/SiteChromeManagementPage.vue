@@ -951,7 +951,26 @@ onMounted(load)
   }
 }
 
-@media (max-height: 220px) and (min-width: 540px) {
+/* A medium touch sheet leaves the preview above it. WKWebView does not
+   expose the fold by default. Keep the dialog below the viewport midpoint
+   and release this constraint when the keyboard makes the viewport shallow. */
+@media (pointer: coarse) and (orientation: portrait) and (32rem <= width < 48rem) {
+  .site-layout-dialog {
+    top: auto;
+    bottom: 1rem;
+    translate: -50% 0;
+    max-height: 50dvh;
+    padding: 1rem;
+    gap: 0.75rem;
+  }
+
+  .site-layout-dialog form {
+    gap: 0.75rem;
+  }
+}
+
+@media (max-height: 220px) and (min-width: 540px),
+       (pointer: coarse) and (orientation: portrait) and (32rem <= width < 48rem) {
   .site-layout-dialog form label:has([data-slot="input"]) {
     grid-template-columns: minmax(0, 7rem) minmax(0, 1fr);
     align-items: center;

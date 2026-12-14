@@ -91,6 +91,43 @@ for (const engine of ['chromium', 'webkit']) {
     } finally { await page.close() }
   })
 
+  test(`${engine}: layout editor keeps touch dialogs on the lower panel and follows the keyboard`, async () => {
+    const page = await browsers[engine].newPage({ viewport: { width: 669, height: 735 }, hasTouch: true })
+    try {
+      await page.route('**/api/admin/site-chrome', route => route.fulfill({ json: { code: 0, result: {} } }))
+      await page.goto(`${origin}/assets/test/fixtures/browser/admin-translated-layout.html?kind=chrome&lang=en`)
+      const preview = page.locator('section:has(> header nav[aria-label="Header navigation preview"])')
+      const dialog = page.getByRole('dialog').last()
+      const checkPanel = async () => {
+        await dialog.waitFor()
+        await dialog.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)))
+        const box = await dialog.boundingBox()
+        // The lower panel extends 421.5 pt from the fold to the safe bottom.
+        const height = page.viewportSize().height
+        assert.ok(box.y >= height - 421.5 && box.y + box.height <= height, JSON.stringify({ height, box }))
+        assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+      }
+      await preview.locator('header button').first().tap()
+      await checkPanel()
+      await page.keyboard.press('Escape')
+      await dialog.waitFor({ state: 'hidden' })
+      await page.setViewportSize({ width: 669, height: 779 })
+      await preview.locator('header nav button').last().tap()
+      await checkPanel()
+      const title = dialog.locator('input').first()
+      await title.fill('Campus')
+      await page.setViewportSize({ width: 669, height: 205 })
+      await page.waitForFunction(() => {
+        const field = document.activeElement?.getBoundingClientRect()
+        return document.activeElement?.tagName === 'INPUT' && field.top >= 0 && field.bottom <= innerHeight
+      }, null, { timeout: 4000 })
+      assert.equal(await title.inputValue(), 'Campus')
+      await page.setViewportSize({ width: 669, height: 735 })
+      await checkPanel()
+      assert.equal(await title.inputValue(), 'Campus')
+    } finally { await page.close() }
+  })
+
   test(`${engine}: layout editor keeps long entries and their actions usable by touch`, async () => {
     const page = await browsers[engine].newPage({ viewport: { width: 320, height: 630 }, hasTouch: true })
     const item = { id: 'custom', type: 'link', label: 'Studierendenverwaltung'.repeat(5), url: '/test', enabled: true }
