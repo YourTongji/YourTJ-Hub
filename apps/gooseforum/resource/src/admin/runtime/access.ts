@@ -13,6 +13,7 @@ const adminPathPermissions: Record<string, AdminPermission> = {
   '/admin/users': AdminPermission.UserManager,
   '/admin/anonymous-identities': AdminPermission.RevealAnonymousIdentity,
   '/admin/feed-statistics': AdminPermission.Admin,
+  '/admin/inbox-mail': AdminPermission.PageManager,
   '/admin/agents': AdminPermission.Admin,
   '/admin/agent-comment-policy': AdminPermission.Admin,
   '/admin/roles': AdminPermission.RoleManager,
@@ -56,6 +57,7 @@ const adminEntryPaths = [
   '/admin/users',
   '/admin/anonymous-identities',
   '/admin/feed-statistics',
+  '/admin/inbox-mail',
   '/admin/agents',
   '/admin/agent-comment-policy',
   '/admin/posts',
@@ -107,6 +109,9 @@ export function hasAdminPermission(permission: AdminPermission) {
 }
 
 export function canVisitAdminPath(path: string) {
+  if (path === '/admin/inbox-mail') {
+    return hasAdminPermission(AdminPermission.PageManager) || hasAdminPermission(AdminPermission.SiteManager)
+  }
   if (path === '/admin/agents' && canManageAgents) return true
   if (path === '/admin/anonymous-identities') {
     return hasAdminPermission(AdminPermission.UserManager) && hasAdminPermission(AdminPermission.RevealAnonymousIdentity)

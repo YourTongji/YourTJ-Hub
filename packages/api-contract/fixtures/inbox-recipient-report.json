@@ -1,0 +1,33 @@
+{
+  "code": 0,
+  "result": {
+    "userId": 7,
+    "username": "demo",
+    "audience": "matches",
+    "evaluatedAt": "2026-01-02T03:04:05Z",
+    "deliveries": [
+      {
+        "id": 7201,
+        "runId": 91,
+        "versionId": 42,
+        "status": "delivered",
+        "source": "campaign",
+        "createdAt": "2026-01-02T03:04:05Z",
+        "isRead": true,
+        "readAt": "2026-01-02T03:04:05Z",
+        "archived": false,
+        "popupState": "dismissed",
+        "firstImpressionAt": "2026-01-02T03:04:05Z",
+        "claimState": "unclaimed",
+        "claims": [
+          {
+            "key": "gift",
+            "status": "failed",
+            "sourceKey": "inbox:7201:attachment:74",
+            "lastError": "grant_failed"
+          }
+        ]
+      }
+    ]
+  }
+}

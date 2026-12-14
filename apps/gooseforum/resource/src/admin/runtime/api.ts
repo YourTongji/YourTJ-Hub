@@ -114,7 +114,7 @@ async function getJson<T>(url: string, fallback: string): Promise<T> {
   return readApiResponse<T>(response, fallback)
 }
 
-async function postJson<T>(url: string, body?: unknown, fallback = adminText('k000l')): Promise<T> {
+export async function postJson<T>(url: string, body?: unknown, fallback = adminText('k000l')): Promise<T> {
   const response = await fetch(url, {
     method: 'POST',
     headers: {

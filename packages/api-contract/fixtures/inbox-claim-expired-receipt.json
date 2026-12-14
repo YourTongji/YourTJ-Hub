@@ -1,0 +1,32 @@
+{
+  "code": 0,
+  "result": {
+    "deliveryId": 7201,
+    "claimState": "partial",
+    "claimable": false,
+    "attachments": [
+      {
+        "id": 74,
+        "key": "welcome",
+        "kind": "badge",
+        "iconUrl": "/file/gift.png",
+        "name": "欢迎徽章",
+        "description": "欢迎加入",
+        "quantity": 1,
+        "status": "granted",
+        "deadline": "2025-01-02T03:04:05Z"
+      },
+      {
+        "id": 75,
+        "key": "second",
+        "kind": "badge",
+        "iconUrl": "/file/gift.png",
+        "name": "纪念徽章",
+        "description": "纪念活动",
+        "quantity": 1,
+        "status": "expired",
+        "deadline": "2025-01-02T03:04:05Z"
+      }
+    ]
+  }
+}

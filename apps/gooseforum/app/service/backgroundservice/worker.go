@@ -130,7 +130,7 @@ func processTask(workerCtx context.Context, typePrefix string, task *taskQueue.E
 	// （review C1）。
 	handlerErr := handler(ctx, &running)
 
-	if typePrefix == "agent-interaction." || typePrefix == "agent-webhook." {
+	if managedTask(typePrefix) {
 		cancel()
 		<-heartbeatDone
 		if handlerErr != nil {
@@ -252,11 +252,15 @@ func StartLeaseHeartbeat(ctx context.Context, cancel context.CancelFunc, id uint
 	return done
 }
 
-// RunManagedWorker is limited to Agent flows whose handlers atomically own
+func managedTask(prefix string) bool {
+	return prefix == "agent-interaction." || prefix == "agent-webhook." || prefix == taskQueue.InboxDispatchPrefix
+}
+
+// RunManagedWorker is limited to flows whose handlers atomically own
 // domain state and task completion/delay. Infrastructure failures receive a
 // persisted bounded retry; existing worker strategies remain unchanged.
 func RunManagedWorker(name, typePrefix string, handler TaskHandler) {
-	if typePrefix != "agent-interaction." && typePrefix != "agent-webhook." {
+	if !managedTask(typePrefix) {
 		panic("unsupported managed task prefix")
 	}
 	workers := 1
@@ -266,10 +270,10 @@ func RunManagedWorker(name, typePrefix string, handler TaskHandler) {
 	for i := range workers {
 		RunWorker(fmt.Sprintf("%s_%d", name, i), typePrefix, func(ctx context.Context, task *taskQueue.Entity) error {
 			err := handler(ctx, task)
-			// Webhook handlers atomically persist their delivery and task retry.
+			// Webhook and inbox handlers atomically persist delivery and task retry.
 			// On persistence failure retain the lease for crash recovery; a generic
 			// task-only terminal state would make the delivery impossible to replay.
-			if typePrefix == "agent-webhook." {
+			if typePrefix == "agent-webhook." || typePrefix == taskQueue.InboxDispatchPrefix {
 				return err
 			}
 			if err != nil {

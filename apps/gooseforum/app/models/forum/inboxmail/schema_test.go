@@ -7,7 +7,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// 新建库必须一次迁移出全部 7 张表；表名是后续 19 个子 issue 的共享契约。
+// 新建库必须一次迁移出全部 站内信表；表名是后续 19 个子 issue 的共享契约。
 func TestAllModelsMigrateOnSQLite(t *testing.T) {
 	tx := openTestDB(t)
 	for _, table := range []string{
@@ -18,6 +18,7 @@ func TestAllModelsMigrateOnSQLite(t *testing.T) {
 		"inbox_campaign_run",
 		"inbox_delivery",
 		"inbox_claim",
+		"inbox_popup_impression",
 	} {
 		if !tx.Migrator().HasTable(table) {
 			t.Fatalf("table %s missing after AutoMigrate", table)
@@ -29,6 +30,8 @@ func TestAllModelsMigrateOnSQLite(t *testing.T) {
 // 依赖这些索引；改索引名或列序会静默拖垮线上列表。
 func TestCoreListIndexesExist(t *testing.T) {
 	tx := openTestDB(t)
+	assertIndexColumns(t, tx, &PopupImpressionEntity{}, "idx_inbox_popup_window", []string{"user_id", "shown_at"})
+	assertIndexColumns(t, tx, &PopupImpressionEntity{}, "uniq_inbox_popup_session", []string{"user_id", "session_hash"})
 	assertIndexColumns(t, tx, &DeliveryEntity{}, "idx_inbox_delivery_user_id", []string{"user_id", "id"})
 	assertIndexColumns(t, tx, &DeliveryEntity{}, "idx_inbox_delivery_user_read_id", []string{"user_id", "is_read", "id"})
 	assertIndexColumns(t, tx, &DeliveryEntity{}, "idx_inbox_delivery_user_archived_id", []string{"user_id", "is_archived", "id"})

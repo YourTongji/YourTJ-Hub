@@ -95,7 +95,7 @@ func TestSchemaMigratesOnPostgreSQL(t *testing.T) {
 		"sticker_library_owners",
 		"user_stickers",
 		"xp_balances", "xp_entries", "xp_rule_sets", "xp_rule_publication_locks", "xp_reward_rules", "xp_daily_usage", "xp_daily_rule_usage",
-		// 站内信域（issue #770）：7 表。
+		// 站内信域（issue #770）：8 表。
 		"inbox_message",
 		"inbox_message_version",
 		"inbox_campaign",
@@ -103,6 +103,7 @@ func TestSchemaMigratesOnPostgreSQL(t *testing.T) {
 		"inbox_campaign_run",
 		"inbox_delivery",
 		"inbox_claim",
+		"inbox_popup_impression",
 		"moderation_appeals",
 	} {
 		if !db.Migrator().HasTable(table) {
@@ -333,7 +334,7 @@ func TestSchemaUpgradeCreatesNewTablesOnPostgreSQL(t *testing.T) {
 		"sticker_library_owners",
 		"user_stickers",
 		"xp_balances", "xp_entries", "xp_rule_sets", "xp_rule_publication_locks", "xp_reward_rules", "xp_daily_usage", "xp_daily_rule_usage",
-		// 站内信域（issue #770）：存量库升级也必须补齐 7 表。
+		// 站内信域（issue #770）：存量库升级也必须补齐 8 表。
 		"inbox_message",
 		"inbox_message_version",
 		"inbox_campaign",
@@ -341,6 +342,7 @@ func TestSchemaUpgradeCreatesNewTablesOnPostgreSQL(t *testing.T) {
 		"inbox_campaign_run",
 		"inbox_delivery",
 		"inbox_claim",
+		"inbox_popup_impression",
 		"moderation_appeals",
 	} {
 		if !db.Migrator().HasTable(table) {

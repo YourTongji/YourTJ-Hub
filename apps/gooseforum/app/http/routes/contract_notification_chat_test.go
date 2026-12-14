@@ -13,6 +13,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/chat/imUserChatConfigs"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/chat/messages"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/eventNotification"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pushDevice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pushSubscription"
@@ -118,6 +119,9 @@ func TestUnreadStatusHTTPContract(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		conn, router := setupNotificationChatContractTest(t)
 		user := createHTTPContractUser(t, conn, contractTestID())
+		if err := conn.AutoMigrate(inboxmail.AllModels()...); err != nil {
+			t.Fatal(err)
+		}
 		// 固定 id：响应含 latestUnreadId（最新未读通知 id），fixture 依赖确定值
 		// （unread-status-success.json latestUnreadId: 6001）。
 		createContractNotification(t, conn, 6001, user.Id, eventNotification.EventTypePostReply, false,

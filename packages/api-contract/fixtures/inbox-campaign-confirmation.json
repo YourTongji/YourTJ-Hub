@@ -1,0 +1,11 @@
+{
+  "code": 0,
+  "result": {
+    "token": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "expiresAt": "2099-09-12T03:09:05Z",
+    "estimatedRecipients": 34,
+    "maxRecipients": 40,
+    "attachments": 1,
+    "estimatedGrants": 34
+  }
+}

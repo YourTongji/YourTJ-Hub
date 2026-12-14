@@ -25,6 +25,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/decorationassetservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/fileusageservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/httpnotifyservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/inboxmailservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/nativepushservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/oidcservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/pkservice"
@@ -70,6 +71,12 @@ func Run() {
 
 func registerJobs() {
 	slog.Info("start cron")
+	if _, err := scheduler.AddFunc("* * * * *", upCmd(inboxmailservice.Monitor)); err != nil {
+		slog.Error("register inbox monitor failed")
+	}
+	if _, err := scheduler.AddFunc("*/5 * * * *", upCmd(inboxmailservice.Cleanup)); err != nil {
+		slog.Error("register inbox cleanup failed")
+	}
 	_, errAnonymous := scheduler.AddFunc("13 * * * *", upCmd(func() {
 		if err := anonymousidentityservice.Default(context.Background()).Cleanup(); err != nil {
 			slog.Warn("anonymous candidate cleanup failed", "err", err)

@@ -15,7 +15,7 @@ func TestClaimStatusPredicates(t *testing.T) {
 		{status: ClaimStatusGranted, success: true, retryable: false},
 		{status: ClaimStatusAlreadyOwned, success: true, retryable: false},
 		{status: ClaimStatusFailed, success: false, retryable: true},
-		{status: ClaimStatusExpired, success: false, retryable: true},
+		{status: ClaimStatusExpired, success: false, retryable: false},
 		{status: "", success: false, retryable: false},
 		{status: "unknown", success: false, retryable: false},
 	}
@@ -36,8 +36,7 @@ func TestClaimStatusPredicates(t *testing.T) {
 	}
 }
 
-// 每个已声明的状态必须恰好属于「成功」或「可重试」之一；将来新增状态（例如 #778
-// 的结算态）若忘了分类，这里会失败，避免它被两个扫描同时漏掉或重复处理。
+// 过期是独立终态。没有任何已知状态可以同时成功并可重试。
 func TestClaimStatusVocabularyIsClassified(t *testing.T) {
 	t.Parallel()
 	for _, status := range []string{
@@ -49,6 +48,12 @@ func TestClaimStatusVocabularyIsClassified(t *testing.T) {
 	} {
 		success := IsSuccessfulClaimStatus(status)
 		retryable := IsRetryableClaimStatus(status)
+		if status == ClaimStatusExpired {
+			if success || retryable {
+				t.Fatal("expired claims cannot grant again")
+			}
+			continue
+		}
 		if success == retryable {
 			t.Fatalf("status %q must be exactly one of successful/retryable (success=%v retryable=%v)", status, success, retryable)
 		}

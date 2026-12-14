@@ -60,7 +60,7 @@ func TestTriggerDedupeKeyIsCampaignScoped(t *testing.T) {
 func TestClaimSourceKeyFormat(t *testing.T) {
 	t.Parallel()
 	// 粒度与 #777 的统一规则一致：每个 (delivery, attachment) 一行领取事实。
-	if got := ClaimSourceKey(7, 3); got != "inbox:7:3" {
+	if got := ClaimSourceKey(7, 3); got != "inbox:7:attachment:3" {
 		t.Fatalf("ClaimSourceKey() = %q", got)
 	}
 }

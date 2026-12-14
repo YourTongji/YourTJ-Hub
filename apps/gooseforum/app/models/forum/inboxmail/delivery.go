@@ -16,6 +16,7 @@ const (
 // Delivery 来源：campaign 由 Campaign Run 批量物化，trigger 由事件 Trigger 产生。
 // dedupe_key 的命名空间与之一一对应。
 const (
+	DeliverySourceTest     = "test"
 	DeliverySourceCampaign = "campaign"
 	DeliverySourceTrigger  = "trigger"
 )
@@ -56,11 +57,11 @@ const (
 //   - (user_id, popup_state, id)：弹窗候选；
 //   - (campaign_id, status)：Campaign 维度统计与收件人排查。
 type DeliveryEntity struct {
-	Id               uint64 `gorm:"primaryKey;column:id;autoIncrement;not null;index:idx_inbox_delivery_user_id,priority:2;index:idx_inbox_delivery_user_read_id,priority:3;index:idx_inbox_delivery_user_archived_id,priority:3;index:idx_inbox_delivery_user_claim_id,priority:3;index:idx_inbox_delivery_user_popup_id,priority:3" json:"id"`
-	UserId           uint64 `gorm:"column:user_id;not null;default:0;index:idx_inbox_delivery_user_id,priority:1;index:idx_inbox_delivery_user_read_id,priority:1;index:idx_inbox_delivery_user_archived_id,priority:1;index:idx_inbox_delivery_user_claim_id,priority:1;index:idx_inbox_delivery_user_popup_id,priority:1" json:"userId"`
+	Id               uint64 `gorm:"primaryKey;column:id;autoIncrement;not null;index:idx_inbox_delivery_recipient,priority:3;index:idx_inbox_delivery_user_id,priority:2;index:idx_inbox_delivery_user_read_id,priority:3;index:idx_inbox_delivery_user_archived_id,priority:3;index:idx_inbox_delivery_user_claim_id,priority:3;index:idx_inbox_delivery_user_popup_id,priority:3" json:"id"`
+	UserId           uint64 `gorm:"column:user_id;not null;default:0;index:idx_inbox_delivery_recipient,priority:2;index:idx_inbox_delivery_user_id,priority:1;index:idx_inbox_delivery_user_read_id,priority:1;index:idx_inbox_delivery_user_archived_id,priority:1;index:idx_inbox_delivery_user_claim_id,priority:1;index:idx_inbox_delivery_user_popup_id,priority:1" json:"userId"`
 	MessageId        uint64 `gorm:"column:message_id;not null;default:0;index:idx_inbox_delivery_message" json:"messageId"`
 	MessageVersionId uint64 `gorm:"column:message_version_id;not null;default:0;index:idx_inbox_delivery_message_version" json:"messageVersionId"`
-	CampaignId       uint64 `gorm:"column:campaign_id;not null;default:0;index:idx_inbox_delivery_campaign_status,priority:1" json:"campaignId"` // trigger 投递同样写入真实 campaign_id（收件人排查 / 领取率统计）
+	CampaignId       uint64 `gorm:"column:campaign_id;not null;default:0;index:idx_inbox_delivery_recipient,priority:1;index:idx_inbox_delivery_campaign_status,priority:1" json:"campaignId"` // trigger 投递同样写入真实 campaign_id（收件人排查 / 领取率统计）
 	CampaignRunId    uint64 `gorm:"column:campaign_run_id;not null;default:0;index:idx_inbox_delivery_campaign_run" json:"campaignRunId"`
 	SourceType       string `gorm:"column:source_type;type:varchar(16);not null;default:'campaign'" json:"sourceType"`
 	TriggerEvent     string `gorm:"column:trigger_event;type:varchar(32);not null;default:''" json:"triggerEvent,omitempty"`
@@ -75,9 +76,17 @@ type DeliveryEntity struct {
 	ReadAt            *time.Time `gorm:"column:read_at;type:timestamp" json:"readAt,omitempty"`
 	IsArchived        bool       `gorm:"column:is_archived;type:boolean;not null;default:false;index:idx_inbox_delivery_user_archived_id,priority:2" json:"isArchived"`
 	ArchivedAt        *time.Time `gorm:"column:archived_at;type:timestamp" json:"archivedAt,omitempty"`
+	// First occurrences are bounded per letter. Changing the current popup
+	// decision must never erase a previous dismiss, snooze or impression.
+	FirstImpressionAt *time.Time `gorm:"column:first_impression_at" json:"-"`
+	FirstDismissedAt  *time.Time `gorm:"column:first_dismissed_at" json:"-"`
+	FirstSnoozedAt    *time.Time `gorm:"column:first_snoozed_at" json:"-"`
+	FirstCTAAt        *time.Time `gorm:"column:first_cta_at" json:"-"`
+	PopupCount        int        `gorm:"column:popup_count;not null;default:0" json:"-"`
 	PopupState        string     `gorm:"column:popup_state;type:varchar(16);not null;default:'pending';index:idx_inbox_delivery_user_popup_id,priority:2" json:"popupState"`
 	PopupSnoozeUntil  *time.Time `gorm:"column:popup_snooze_until;type:timestamp" json:"popupSnoozeUntil,omitempty"`
 	PopupDecidedAt    *time.Time `gorm:"column:popup_decided_at;type:timestamp" json:"popupDecidedAt,omitempty"`
+	ExpiresAt         *time.Time `gorm:"column:expires_at;index:idx_inbox_expired_delivery,where:user_id > 0 AND expires_at IS NOT NULL" json:"expiresAt,omitempty"` // nil uses the campaign deadline
 	ClaimState        string     `gorm:"column:claim_state;type:varchar(16);not null;default:'none';index:idx_inbox_delivery_user_claim_id,priority:2" json:"claimState"`
 	CreatedAt         time.Time  `gorm:"column:created_at;autoCreateTime;<-:create" json:"createdAt"`
 	UpdatedAt         time.Time  `gorm:"column:updated_at;autoUpdateTime" json:"updatedAt"`

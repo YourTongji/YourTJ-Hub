@@ -1,0 +1,14 @@
+{
+  "code": 0,
+  "result": {
+    "evaluationAt": "2026-03-01T12:00:00Z",
+    "count": 1,
+    "sample": [
+      42
+    ],
+    "excluded": {
+      "deleted": 0,
+      "bots": 0
+    }
+  }
+}

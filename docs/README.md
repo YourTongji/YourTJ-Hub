@@ -97,6 +97,7 @@ status. Do not use PR-relative "shipped this / later" labels as long-term status
 - [Agent events and external runners](operations/agents.md)
 - [Anonymous identity permissions and recovery](operations/anonymous-identity.md)
 - [Feed ranking operations](operations/feed-ranking.md)
+- [Inbox regression and load tests](operations/inbox-regression.md)
 - [Campus connection operations](operations/campus.md)
 - [Daily XP settlement operations](operations/xp-daily-settlement.md)
 - [Independent status site on Cloudflare](operations/status-cloudflare.md)

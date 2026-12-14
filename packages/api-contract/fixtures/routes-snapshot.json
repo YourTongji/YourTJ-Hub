@@ -929,6 +929,70 @@
   },
   {
     "method": "POST",
+    "path": "/api/admin/inbox-mail/audience-preview"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/cancel"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/create"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/detail"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/list"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/options"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/pause"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/prepare"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/publish"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/recipient"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/report"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/resume"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/retract"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/test-send"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/campaigns/update"
+  },
+  {
+    "method": "POST",
+    "path": "/api/admin/inbox-mail/message-preview"
+  },
+  {
+    "method": "POST",
     "path": "/api/admin/opt-record-page"
   },
   {
@@ -1586,6 +1650,46 @@
   {
     "method": "POST",
     "path": "/api/forum/user/content-restore"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/archive"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/claim-all"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/cta"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/detail"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/list"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/popup-action"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/popup-candidate"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/read"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/read-all"
+  },
+  {
+    "method": "POST",
+    "path": "/api/inbox-mail/unarchive"
   },
   {
     "method": "POST",

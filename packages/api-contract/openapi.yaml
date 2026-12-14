@@ -47,6 +47,8 @@ tags:
     description: User account and profile operations.
   - name: Agent
     description: Bot persona (Agent) public operations authenticated by an opaque bearer token.
+  - name: InboxMail
+    description: Authenticated official inbox for the current recipient.
   - name: Admin
     description: Admin console operations restricted to role-permission holders (Admin role is a superset).
   - name: Wiki
@@ -62,6 +64,58 @@ paths:
     $ref: ./paths/decorations.yaml#/myDecorations
   /api/user/decorations/equip:
     $ref: ./paths/decorations.yaml#/equipDecorations
+  /api/admin/inbox-mail/audience-preview:
+    $ref: ./paths/inbox-mail.yaml#/previewInboxAudience
+  /api/admin/inbox-mail/campaigns/create:
+    $ref: ./paths/inbox-mail.yaml#/createInboxCampaign
+  /api/admin/inbox-mail/campaigns/update:
+    $ref: ./paths/inbox-mail.yaml#/updateInboxCampaign
+  /api/admin/inbox-mail/campaigns/publish:
+    $ref: ./paths/inbox-mail.yaml#/publishInboxCampaign
+  /api/admin/inbox-mail/campaigns/pause:
+    $ref: ./paths/inbox-mail.yaml#/pauseInboxCampaign
+  /api/admin/inbox-mail/campaigns/resume:
+    $ref: ./paths/inbox-mail.yaml#/resumeInboxCampaign
+  /api/admin/inbox-mail/campaigns/cancel:
+    $ref: ./paths/inbox-mail.yaml#/cancelInboxCampaign
+  /api/admin/inbox-mail/campaigns/retract:
+    $ref: ./paths/inbox-mail.yaml#/retractInboxCampaign
+  /api/inbox-mail/list:
+    $ref: ./paths/inbox-mail.yaml#/listInboxMail
+  /api/inbox-mail/detail:
+    $ref: ./paths/inbox-mail.yaml#/getInboxMail
+  /api/inbox-mail/read:
+    $ref: ./paths/inbox-mail.yaml#/readInboxMail
+  /api/inbox-mail/read-all:
+    $ref: ./paths/inbox-mail.yaml#/readAllInboxMail
+  /api/inbox-mail/archive:
+    $ref: ./paths/inbox-mail.yaml#/archiveInboxMail
+  /api/inbox-mail/unarchive:
+    $ref: ./paths/inbox-mail.yaml#/unarchiveInboxMail
+  /api/inbox-mail/claim-all:
+    $ref: ./paths/inbox-mail.yaml#/claimAllInboxMail
+  /api/admin/inbox-mail/campaigns/list:
+    $ref: ./paths/inbox-mail.yaml#/listInboxCampaigns
+  /api/admin/inbox-mail/campaigns/detail:
+    $ref: ./paths/inbox-mail.yaml#/getInboxCampaign
+  /api/admin/inbox-mail/campaigns/options:
+    $ref: ./paths/inbox-mail.yaml#/getInboxEditorOptions
+  /api/admin/inbox-mail/campaigns/test-send:
+    $ref: ./paths/inbox-mail.yaml#/sendInboxTest
+  /api/admin/inbox-mail/campaigns/report:
+    $ref: ./paths/inbox-mail.yaml#/getInboxCampaignReport
+  /api/admin/inbox-mail/campaigns/recipient:
+    $ref: ./paths/inbox-mail.yaml#/getInboxRecipientReport
+  /api/inbox-mail/cta:
+    $ref: ./paths/inbox-mail.yaml#/recordInboxActionClick
+  /api/admin/inbox-mail/campaigns/prepare:
+    $ref: ./paths/inbox-mail.yaml#/prepareInboxCampaign
+  /api/inbox-mail/popup-candidate:
+    $ref: ./paths/inbox-mail.yaml#/findInboxPopup
+  /api/inbox-mail/popup-action:
+    $ref: ./paths/inbox-mail.yaml#/changeInboxPopup
+  /api/admin/inbox-mail/message-preview:
+    $ref: ./paths/inbox-mail.yaml#/previewInboxMessage
   /api/admin/decorations:
     $ref: ./paths/decorations.yaml#/listDecorations
   /api/admin/decoration-save:

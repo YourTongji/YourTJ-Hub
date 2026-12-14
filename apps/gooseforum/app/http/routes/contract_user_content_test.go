@@ -11,12 +11,15 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/campus"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/contentDeleteEvent"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/eventNotification"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/moderationLog"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/optRecord"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pk"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/reports"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/sticker"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userOAuth"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userPasskeys"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -31,6 +34,8 @@ func setupUserContentContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	if err := conn.AutoMigrate(
 		&contentDeleteEvent.Entity{},
 		&moderationLog.Entity{},
+		&userOAuth.Entity{}, &userPasskeys.CredentialEntity{}, &userPasskeys.ChallengeEntity{},
+		&inboxmail.DeliveryEntity{}, &inboxmail.ClaimEntity{}, &inboxmail.PopupImpressionEntity{},
 		&optRecord.Entity{},
 		&eventNotification.Entity{},
 		&reports.Entity{},

@@ -5337,6 +5337,17 @@ UnreadStatusResult:
   type: object
   required: [notifications, messages, moderationReports]
   properties:
+    inboxMail:
+      type: boolean
+      description: Unread official mail outside the archive. Omitted with unreadCount and claimable on older servers or when unavailable.
+    unreadCount:
+      type: integer
+      format: int64
+      minimum: 0
+      description: Number of visible unread official letters outside the archive.
+    claimable:
+      type: boolean
+      description: At least one non-archived letter still has an available attachment.
     badgeStyle:
       type: string
       enum: [number, dot]

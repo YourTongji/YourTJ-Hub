@@ -28,6 +28,7 @@ func Handlers() []cqrs.EventHandler {
 		cqrs.NewEventHandler("LLMSCategoryDeletedHandler", handleLLMSCategoryDeleted),
 		cqrs.NewEventHandler("UserSearchIndexUpdatedHandler", handleUserSearchIndexUpdated),
 		cqrs.NewEventHandler("UserSignUpSearchIndexHandler", handleUserSignUpSearchIndex),
+		cqrs.NewEventHandler("InboxMailUserSignUpHandler", handleInboxMailSignUp),
 		cqrs.NewEventHandler("CategorySearchIndexUpdatedHandler", handleCategorySearchIndexUpdated),
 		cqrs.NewEventHandler("CategorySearchIndexDeletedHandler", handleCategorySearchIndexDeleted),
 		cqrs.NewEventHandler("PointTopicPublishedHandler", handlePointTopicPublished),

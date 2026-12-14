@@ -50,15 +50,31 @@ func typeFamilyQuery(typePrefix string) (string, string) {
 	return "type LIKE ?", typePrefix + "%"
 }
 
+// OrderInboxByWait shares the same clock between the dispatch poll and its
+// lag monitor. Scheduled and retry tasks wait from their due date. A yielded
+// task waits from its last checkpoint, behind work already due, without making
+// a lone worker sleep. Keep equal timestamps stable across polling batches.
+func OrderInboxByWait(query *gorm.DB) *gorm.DB {
+	order := "COALESCE(task_queue.next_run_at, CASE WHEN task_queue.processed_at > task_queue.created_at THEN task_queue.processed_at ELSE task_queue.created_at END)"
+	if query.Name() == "sqlite" {
+		order = "COALESCE(julianday(task_queue.next_run_at),max(coalesce(julianday(task_queue.processed_at),0),julianday(task_queue.created_at)))"
+	}
+	return query.Order(order + " ASC,task_queue.id ASC")
+}
+
 // GetPendingTasksByType 获取指定类型前缀的待处理任务（按 type 前缀隔离 worker）。
 func GetPendingTasksByType(typePrefix string, limit int) (tasks []*Entity) {
 	query := builder()
 	if typePrefix != "" {
 		query = query.Where(typeFamilyQuery(typePrefix))
 	}
+	if typePrefix == InboxDispatchPrefix {
+		query = OrderInboxByWait(query)
+	} else {
+		query = query.Order("id asc")
+	}
 	query.Where(queryopt.In("status", []int{StatusPending, StatusRetrying})).
 		Where("next_run_at IS NULL OR next_run_at <= ?", time.Now()).
-		Order("id asc").
 		Limit(limit).
 		Find(&tasks)
 	return
@@ -217,8 +233,14 @@ func GetByID(id any) (entity Entity, err error) {
 // 都会调用一次，崩溃遗留任务在租约过期后即可被重新领取，
 // 避免任务在 Running 与终态之间永久不可见导致投影更新丢失。
 func RecoverStaleRunning(typePrefix string, staleAfter time.Duration) error {
+	return RecoverStaleRunningWithDB(db.Connect(), typePrefix, staleAfter)
+}
+
+// RecoverStaleRunningWithDB exercises the same stale-lease transition on an
+// isolated connection, matching ClaimTaskWithDB.
+func RecoverStaleRunningWithDB(conn *gorm.DB, typePrefix string, staleAfter time.Duration) error {
 	cutoff := time.Now().Add(-staleAfter)
-	return builder().
+	return conn.Table(tableName).
 		Where(typeFamilyQuery(typePrefix)).
 		Where("status = ?", StatusRunning).
 		Where("processed_at < ?", cutoff).

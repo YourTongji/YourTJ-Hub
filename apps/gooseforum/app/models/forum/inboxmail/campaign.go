@@ -8,6 +8,7 @@ import (
 // Campaign 生命周期（#773）：draft → scheduled → running → completed，
 // 允许 running/paused 之间切换，cancelled 与 failed 为终态。
 const (
+	CampaignStatusTest      = "test" // short-lived self-test, never an operational campaign
 	CampaignStatusDraft     = "draft"
 	CampaignStatusScheduled = "scheduled"
 	CampaignStatusRunning   = "running"
@@ -49,17 +50,44 @@ type AudienceSpec struct {
 type PresentationSpec struct {
 	PopupEnabled      bool            `json:"popupEnabled"`
 	PopupDelaySeconds int             `json:"popupDelaySeconds,omitempty"`
+	DailyLimit        int             `json:"dailyLimit,omitempty"`
+	MaxImpressions    int             `json:"maxImpressions,omitempty"`
+	SnoozeDays        int             `json:"snoozeDays,omitempty"`
 	Payload           json.RawMessage `json:"payload,omitempty"`
+}
+
+// TriggerSpec is evaluated on a trusted domain event, never a public emit API.
+type TriggerSpec struct {
+	Event         string           `json:"event"`
+	SchemaVersion int              `json:"schemaVersion"`
+	Filter        map[string]int64 `json:"filter,omitempty"`
 }
 
 // CampaignEntity 是管理端一次性/定时/事件投递任务，固定引用一个已发布
 // Message Version；受众、呈现、附件解耦存放，发布内容不可变。
 type CampaignEntity struct {
+	// One outstanding browser confirmation per campaign. Never serialize the
+	// digest, store the raw nonce or advance the authored revision on prepare.
+	ReviewDigest string       `gorm:"column:review_digest;type:varchar(64);not null;default:''" json:"-"`
+	ReviewUntil  *time.Time   `gorm:"column:review_until" json:"-"`
+	TriggerEvent string       `gorm:"column:trigger_event;type:varchar(64);not null;default:'';index:idx_inbox_trigger_status,priority:1" json:"-"`
+	Trigger      *TriggerSpec `gorm:"column:trigger_spec;type:json;serializer:json" json:"trigger,omitempty"`
+	// Revision fences stale admin actions. ConfigHash includes the draft text and
+	// ordered attachments as well as audience, schedule and delivery policy.
+	Revision            uint64           `gorm:"column:revision;not null;default:1" json:"revision"`
+	ConfigHash          string           `gorm:"column:config_hash;type:varchar(64);not null;default:''" json:"configHash"`
+	Category            string           `gorm:"column:category;type:varchar(64);not null;default:'general'" json:"category"`
+	Priority            int              `gorm:"column:priority;not null;default:0" json:"priority"`
+	StartsAt            *time.Time       `gorm:"column:starts_at" json:"startsAt,omitempty"`
+	EndsAt              *time.Time       `gorm:"column:ends_at" json:"endsAt,omitempty"`
+	ExpiresAt           *time.Time       `gorm:"column:expires_at" json:"expiresAt,omitempty"`
+	RetractedAt         *time.Time       `gorm:"column:retracted_at" json:"retractedAt,omitempty"`
+	DedupePolicy        string           `gorm:"column:dedupe_policy;type:varchar(32);not null;default:'campaign_version_user'" json:"dedupePolicy"`
 	Id                  uint64           `gorm:"primaryKey;column:id;autoIncrement;not null" json:"id"`
 	MessageId           uint64           `gorm:"column:message_id;not null;default:0;index:idx_inbox_campaign_message" json:"messageId"`
 	MessageVersionId    uint64           `gorm:"column:message_version_id;not null;default:0;index:idx_inbox_campaign_message_version" json:"messageVersionId"`
 	Name                string           `gorm:"column:name;type:varchar(128);not null;default:''" json:"name"`
-	Status              string           `gorm:"column:status;type:varchar(16);not null;default:'draft';index:idx_inbox_campaign_status_schedule,priority:1" json:"status"`
+	Status              string           `gorm:"column:status;type:varchar(16);not null;default:'draft';index:idx_inbox_campaign_status_schedule,priority:1;index:idx_inbox_trigger_status,priority:2" json:"status"`
 	ScheduleType        string           `gorm:"column:schedule_type;type:varchar(16);not null;default:'immediate'" json:"scheduleType"`
 	ScheduledAt         *time.Time       `gorm:"column:scheduled_at;type:timestamp;index:idx_inbox_campaign_status_schedule,priority:2" json:"scheduledAt,omitempty"`
 	Audience            AudienceSpec     `gorm:"column:audience;type:json;serializer:json" json:"audience"`
@@ -103,6 +131,9 @@ func (itself *CampaignAttachmentEntity) TableName() string {
 // 快速展示的物化聚合（真源始终是 inbox_delivery 行）。lease_token/lease_expires_at
 // 供 #774 Worker 的原子领取与崩溃回收使用（taskQueue 同款 fencing 语义）。
 type CampaignRunEntity struct {
+	EvaluationAt   *time.Time `gorm:"column:evaluation_at" json:"evaluationAt,omitempty"`
+	EstimatedCount int64      `gorm:"column:estimated_count;not null;default:0" json:"estimatedCount"`
+	TaskId         uint64     `gorm:"column:task_id;not null;default:0;index" json:"taskId"`
 	Id             uint64     `gorm:"primaryKey;column:id;autoIncrement;not null;index:idx_inbox_campaign_run_status,priority:2" json:"id"`
 	CampaignId     uint64     `gorm:"column:campaign_id;not null;default:0;uniqueIndex:uniq_inbox_campaign_run_no,priority:1" json:"campaignId"`
 	RunNo          int        `gorm:"column:run_no;not null;default:1;uniqueIndex:uniq_inbox_campaign_run_no,priority:2" json:"runNo"`
@@ -116,7 +147,7 @@ type CampaignRunEntity struct {
 	LeaseExpiresAt *time.Time `gorm:"column:lease_expires_at;type:timestamp" json:"-"`
 	LastError      string     `gorm:"column:last_error;type:varchar(512);not null;default:''" json:"lastError"`
 	StartedAt      *time.Time `gorm:"column:started_at;type:timestamp" json:"startedAt,omitempty"`
-	FinishedAt     *time.Time `gorm:"column:finished_at;type:timestamp" json:"finishedAt,omitempty"`
+	FinishedAt     *time.Time `gorm:"column:finished_at;type:timestamp;index:idx_inbox_run_retention,where:cursor <> '' AND finished_at IS NOT NULL" json:"finishedAt,omitempty"`
 	CreatedAt      time.Time  `gorm:"column:created_at;autoCreateTime;<-:create" json:"createdAt"`
 	UpdatedAt      time.Time  `gorm:"column:updated_at;autoUpdateTime" json:"updatedAt"`
 }

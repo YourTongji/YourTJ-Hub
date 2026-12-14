@@ -837,7 +837,7 @@ func SchemaModels() []any {
 		&dailyStats.Entity{},
 		&userActivities.Entity{},
 		// 站内信域（issue #770）：Message → Message Version → Campaign →
-		// Campaign Run → Delivery → Claim，共 7 表。清单与
+		// Campaign Run → Delivery → Claim，另含弹窗频控表。清单与
 		// inboxmail.AllModels() 保持一致（模型测试用后者迁移）。
 		&inboxmail.MessageEntity{},
 		&inboxmail.MessageVersionEntity{},
@@ -846,6 +846,7 @@ func SchemaModels() []any {
 		&inboxmail.CampaignRunEntity{},
 		&inboxmail.DeliveryEntity{},
 		&inboxmail.ClaimEntity{},
+		&inboxmail.PopupImpressionEntity{},
 	}...)
 }
 

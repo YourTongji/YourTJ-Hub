@@ -733,12 +733,122 @@ OpenAPI、TypeScript 和 Dart 镜像同步维护，路由覆盖包含此操作�
 
 ## 站内信领域模型（inboxmail）
 
-`Partial`: 数据模型与迁移已落地（issue #770），服务、Worker、Web/App 表面、管理端与 OpenAPI
-契约尚未交付，因此该域当前只被后端代码引用，对用户和管理员均不可见。
+`Partial`：已具备数据模型、迁移、消息发布与修订服务、管理员内容预览接口和 Web/App 正文组件。
+单次任务支持异步分批投递。管理端编辑和用户收件界面尚未接入。
 
-主模型固定为 `Message → Message Version → Campaign → Campaign Run → Delivery → Claim`，共七张表：
+`app/service/inboxmailservice` 的 `PublishMessage` 在同一事务中创建消息、写入草稿并冻结首版。
+`PublishRevision` 要求消息已有发布版本，每次修订写入新版本。调用方负责鉴权。
+`ReadVersion` 只按指定版本 ID 读取已发布内容。调用方须先验证投递归属。站内信编辑人员可通过
+`POST /api/admin/inbox-mail/message-preview` 预览最多 2 MiB 的请求，不写草稿、不投递、不发奖。
+预览和历史读取均保留 Markdown 源文，并通过帖子的 Goldmark 渲染链生成 `renderedHTML`。
+Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-message-preview.json)，按顺序在正文后
+渲染最多 64 个卡片。未知块或不兼容的版本降级为本地化提示，不转发未知载荷。内容 schema 1 接受以下结构化块。
+
+| 类型 | payload 字段 | 约束 |
+|---|---|---|
+| `badge_card` | `badgeCode` | 徽章代码 |
+| `reward_bundle` | `attachmentKeys` | 1 至 64 个不重复的附件键，引用本身不授予奖励 |
+| `action_card` | `label`、`url` | 纯文本标签和以单个斜杠开头的站内路径 |
+
+徽章代码和附件键限 1 至 64 个 ASCII 字母、数字、下划线、点、冒号或连字符。
+未知块、额外字段和重复字段均拒绝发布。重复字段在不同解析器中可能产生不同结果，
+参见 [RFC 8259 第 4 节](https://www.rfc-editor.org/rfc/rfc8259#section-4)。
+
+### 受众规则与预览
+
+`Current`：可写账号的站内信编辑人员通过 `POST /api/admin/inbox-mail/audience-preview` 提交最多 32 KiB
+的受众规则。服务端在同一只读事务计算 `evaluationAt`、人数和排除数。仅 Admin 可见至多 10 个升序样本 ID。
+排除数只统计匹配条件的候选人，先去除软删除账号，再默认去除机器人。仅过滤模式允许显式
+`includeBots: true`。`kind: all` 表示全体未删除真人，不隐含激活或未冻结条件。
+
+```json
+{"kind":"filter","payload":{"where":{"all":[
+  {"field":"auth.has_password","op":"eq","value":false},
+  {"field":"last_active","op":"within_days","value":30}
+]}}}
+```
+
+字段、逻辑数据源、隐私级别和运算符见 [AudienceFields](../../apps/gooseforum/app/service/inboxmailservice/audience.go)。
+`auth.has_password` 仅判断真人账号是否设置了非空本地凭据，不校验凭据有效性，不投影凭据。
+角色采用角色 ID，徽章按授予、撤销时间判断；无统计或积分行时计数为零，未知活跃时间不命中时间条件。
+`all` / `any` 组合最多三层、24 个叶子、合计 100 个 `in` 值。时间支持 RFC 3339 或相对评估时间的
+1 至 3650 天闭区间。禁止任意字段、脚本和客户端选列。
+
+`CompileAudience` 同时提供 `Preview`、`Count`、`Batch`，共用注册时间上界和相对时间基准。
+批量查询按主键推进，每次最多 1000 人，统计和积分按需连接，徽章走用户和代码的复合索引。
+评估时间不冻结账号状态，后续批次会读到新的状态；预览不是收件承诺。
+
+### Campaign 发布与控制
+
+`Current`：`POST /api/admin/inbox-mail/campaigns/{create,update,publish,pause,resume,cancel,retract}`
+需要具备相应权限的可写账号，Cookie 会话还需 CSRF 校验。创建与完整替换最多 2 MiB，状态命令最多 4 KiB。
+创建请求的 `requestId` 在同一操作者范围内幂等，相同键换配置返回 409。仅 `draft` 可编辑。替换需要
+`id` 和 `revision`，状态命令还需显式回传当前配置的 `confirmHash` 与 prepare 签发的 `token`，版本或摘要不符时刷新后再操作。
+
+发布事务将正文版本、受众、展示策略、定时与截止时间、优先级、分类、去重策略、限额及有序附件
+绑定到同一配置。摘要按规范化 JSON 取 SHA-256。普通投递按 Campaign、版本号和收件人去重。
+发布只估算人数，写入一个挂起的 Run 和一个 `inboxmail.dispatch.once` 出站任务，不在请求中展开投递。
+旧活动缺少配置摘要时，根据已存版本、附件和活动配置计算，下一次有审计的变更会同时保存该摘要。仍须核对非空摘要、修订号和确认凭证。草稿的定时或投递有效期在确认后已过，发布返回 409。
+重复发布返回已有状态。草稿重复提交、并发发布、队列插入失败回滚在 SQLite 或 PostgreSQL 上有回归测试。
+
+- `immediate` 不传定时值，`scheduled` 必须传将来的 `scheduledAt`。`startsAt` 是额外的最早时间。
+  时间按 RFC 3339 输入。队列截止时间与领取查询使用同一时区，SQLite 的受众时间比较统一换算为绝对时刻。
+- `scheduled` 在到期前不领取，`running` 表示活动中，终态为 `completed`、`cancelled` 或 `failed`。
+  `endsAt` 限制新增投递，`expiresAt` 限制收件人可见性，`maxRecipients=0` 表示不限人数。
+- `pause` 在批次边界使租约失效并挂起 Run，`resume` 复用原任务、原进度并保留未来的定时。
+  `cancel` 停止后续工作，已收信件仍然可见。`retract` 以 Campaign 的 `retracted_at` 一次性屏蔽历史信件，
+  不重写投递或领取记录，不追回已发奖励。
+
+### 单次任务的批量投递
+
+`Current`：服务启动迁移完成后通过 `backgroundservice.RunManagedWorker` 处理
+`inboxmail.dispatch.`。同一 Run 默认每批按升序主键读取 500 个候选人，最多连续处理四批后让出队列，
+单次数据库写入最多 100 行。事务之外不占用连接。插入以 `dedupe_key` 为冲突目标，不覆盖旧信件的已读、
+弹窗或领取状态。人数上限包括重放命中的既有投递。已过 `endsAt` 或已过期的活动停止新增投递。
+站内信队列按等待起点从早到晚选取到期任务，同一时刻按任务 ID 升序。调度与退避从到期时刻计，
+主动让出的任务从最近一次提交计，与积压监测共用排序。后续任务无需等待大活动全部发完，单个活动也无需额外等待。
+
+锁顺序为 Campaign、Run、队列，使用队列领取令牌作为写入凭证。首个提交的批次固定评估时间；
+`processed_count` 为已扫描候选人数，`delivered_count` 为本次新建，`skipped_count` 为已存在。
+投递、游标、计数和终态在同一事务提交。暂停、取消和撤回在批次之间使旧令牌失效，恢复从最近一次已提交的
+游标继续。领取后进程中断由现有心跳和超时回收机制处理。
+
+数据库错误回滚整批并按 5、10、20 秒间隔重试，第四次失败后停止自动重试。无效任务或配置直接终止。
+仅单次批量投递的数据库重试耗尽后，发布者可在失败后 30 天内、投递窗口关闭前通过原有的确认与恢复操作继续。
+准备和执行都检查同一 Run、任务与游标。任务已清理、已提交进度缺少游标、配置无效或活动已撤回都返回 409。
+恢复沿用原任务、评估时刻和人数上限，保留已提交计数，重置上次失败批次的计数、重试次数和错误分类。
+`failed_count` 只计终止批次中已选出的失败人数，无法确定人数时保留零，`last_error` 只记录分类。
+若连失败状态都不能写入，保留当前租约供超时回收，避免队列和活动被分别判定为不同终态。
+可在独立 PostgreSQL 测试库设置 `YOURTJ_TEST_PG_URL` 和 `YOURTJ_INBOX_STRESS=1`，
+执行 `go test ./app/service/inboxmailservice -run TestPostgreSQLDispatchPoolHeadroom -count=1 -v` 验证
+十万收件人和双连接池下的并发读取。
+
+### 事件触发投递
+
+`Current`：配置 `scheduleType: event` 时必须填写注册的 `trigger`，不传 `scheduledAt`。
+发布创建一个持续运行的 Run，不生成全站展开任务。触发器按事件名和运行状态索引匹配；
+每次只为事件所属的一个用户求值，并复用受众逻辑检查当前账号状态。管理员不能从 HTTP 发出事件。
+活动的 `estimatedRecipients` 是发布当时的受众人数，不能用来预测未来注册的人数。
+
+```json
+{"scheduleType":"event","trigger":{"event":"user.signup","schemaVersion":1},"audience":{"kind":"all"}}
+```
+
+注册流程已有的 `UserSignUpEvent` 只转交用户 ID，使用账号创建时间判断活动发布与开始时间，
+避免重放旧事件补发新活动。v1 内部载荷为 `{"userId":42}`。每个活动按
+`event_occurrence_user` 去重，注册事实键为 `first`。可选 `filter` 为精确匹配的数值字段。
+投递与 Run 计数同事务写入。暂停期间不投递，恢复不主动扫描历史事件；截止时间、撤回和人数上限
+在逐次处理时生效。当前注册事件本身沿用既有事件总线的可靠性语义。
+
+`Planned`：`user.level_up` 只预留 v1 协议和测试，示例为
+`{"userId":42,"fromLevel":1,"toLevel":2}`。目标等级对应事实键 `level-2`，再次到达同一级别
+不会重复发信。没有新增业务事件生产者、XP 变更或升级计算。
+
+### 持久化不变量
+
+主模型固定为 `Message → Message Version → Campaign → Campaign Run → Delivery → Claim`，包含七张业务表和一张短期频控表。
 `inbox_message`、`inbox_message_version`、`inbox_campaign`、`inbox_campaign_attachment`、
-`inbox_campaign_run`、`inbox_delivery`、`inbox_claim`（`app/models/forum/inboxmail`，注册于
+`inbox_campaign_run`、`inbox_delivery`、`inbox_claim`、`inbox_popup_impression`（`app/models/forum/inboxmail`，注册于
 `app/migration` 的 `SchemaModels`，PostgreSQL 与 SQLite 双方言建表）。
 
 硬性不变量：
@@ -755,7 +865,7 @@ OpenAPI、TypeScript 和 Dart 镜像同步维护，路由覆盖包含此操作�
   排查收件人与领取率统计。Worker 重试与事件重放不会重复发信；漏传 key 的零值 `''`
   在第一次写入就被 CHECK 拒绝，而不是到第二次才表现为「重复」并被幂等语义吞掉。
 - **领取双重幂等**：`inbox_claim` 同时受 `UNIQUE (delivery_id, attachment_id)` 与
-  `UNIQUE source_key`（`inbox:<delivery_id>:<attachment_id>`，`ClaimSourceKey`）保护，
+  `UNIQUE source_key`（`inbox:<delivery_id>:attachment:<attachment_id>`，`ClaimSourceKey`）保护，
   `source_key` 同样 NOT NULL + 非空 CHECK（`chk_inbox_claim_source_key`）。key 含
   `attachment_id`，因此同一投递的两个附件即使解析出同一个 handler key（附件唯一性只在
   `(campaign_id, attachment_key)` 粒度上成立）也能各自领取一行。用户已拥有该奖励时记为
@@ -769,16 +879,154 @@ OpenAPI、TypeScript 和 Dart 镜像同步维护，路由覆盖包含此操作�
   Snooze 不删除信件，三类指标各有独立分母。`claim_state` 是按 Delivery 物化的展示投影
   （`none` / `unclaimed` / `partial` / `claimed` / `expired`），逐 claim 的真源是
   `inbox_claim.status`（`pending` / `granted` / `already_owned` / `failed` / `expired`）；
-  领取流程用 `IsSuccessfulClaimStatus` 跳过成功项，#778 的重试扫描用
-  `IsRetryableClaimStatus`（`pending` / `failed` / `expired`）捞起未完成项。
+  领取流程跳过成功和已过期项。仅 `pending` 与 `failed` 可在有效期内重试。
 
 核心列表查询的索引：`(user_id, id)` 游标分页、`(user_id, is_read, id)` 未读、
 `(user_id, is_archived, id)` 归档、`(user_id, claim_state, id)` 待领取、
 `(user_id, popup_state, id)` 弹窗候选、`(campaign_id, status)` Campaign 维度统计。
 
-用户生命周期：`DeleteUserDataTx`（硬删该用户的投递与领取）与 `AnonymizeUserDataTx`
-（保留事实行、剥离身份并轮换唯一键）是预留的清理边界；接入账号关闭与保留期限策略由 #787 负责。
+用户注销与 `DeleteUserDataTx`（删除投递与领取）或 `AnonymizeUserDataTx`（保留事实、剥离身份、轮换唯一键）在同一事务执行。两个模式都会删除会话频控记录。
 该域不扩展 `event_notification` 或私信表，存量通知/私信的行与表结构不因升级改变。
+
+### 用户信箱与未读聚合
+
+`Current`：登录用户通过 `POST /api/inbox-mail/{list,detail,read,read-all,archive,unarchive}`
+操作自己的投递。所有请求拒绝未知字段，读取和写入都在 SQL 中限定会话用户、已投递且未撤回或过期的信件。
+越权与不存在的 ID 返回同一个 404。`list` 默认 20 条，上限 50 条，按投递 ID 倒序；
+`nextCursor` 非零时传给下一页的 `cursor` 作为开区间上界。`all/unread/claimable` 不含已归档信件，
+`archived` 只返回已归档信件。详情按固定版本渲染，预取不改变状态，正文实际可见后客户端调用 `read`。
+
+`read-all` 仅标记未归档的可见信件。重复操作不改首次时间戳，归档独立于已读和领取。
+`unread-status` 和初始页面增加可选的 `inboxMail`（存在未读）、`unreadCount`、`claimable`（有可领取附件）。
+三者均不含归档信件，使用同一时刻的最新数据库事实，跳过通知与私信的 TTL 缓存；
+查询失败时一起省略。`claimable` 按附件截止时间及领取终态过滤，客户端无需推测是否能领取。
+列表和详情均返回 `claimState`、`claimable`，有限期时另含 `expiresAt`。
+
+### 奖励附件与展示快照
+
+`Current`：`RewardHandler` 负责校验配置、冻结展示、估计发放上限、事务内授予与查询结果。
+只注册 `badge`；`points` 与 `inventory` 是预留名称。未知种类返回 400 与
+`params.reason=unsupportedReward`，不合法的奖励返回 `invalidReward`。
+发布事务重新读取手动授予名单对应的实时定义（含系统默认及数据库覆盖），拒绝无效、停用或自动授予的徽章，
+将真实名称、描述及图标写入附件快照。草稿配置哈希用于发布确认，展示快照不再随徽章定义变化。
+
+信件详情的 `attachments` 只包含冻结后的用户展示字段、数量、有效截止时间和领取状态，
+不返回 handler 配置、内部错误或领取凭据。徽章数量固定为 1。
+授予在同一数据库事务内复用 `user_badges` 唯一约束及手动授予语义。
+`metadata.sourceKey` 标记来源，来自其他渠道的有效持有记录按 `already_owned` 成功处理，
+同一来源的重试不会重复授予或恢复管理员后来撤销的徽章。
+
+### 一键领取与截止时间
+
+`Current`：`POST /api/inbox-mail/claim-all` 只接受 `deliveryId`。需要可写登录账号并消耗互动限流配额。
+不存在、非本人、试发、非成功投递、已撤回或已过期且从未领取时统一返回无详情的 403。
+投递或活动已过期时，只有本人可以凭投递 ID 重读已有的领取回执。已成功的项目保持原状态，其余项目按截止时间展示，不新增授予，不恢复信件可见性。
+新投递从活动复制可空的 `inbox_delivery.expires_at`；旧记录保持 NULL 并继续受活动约束。
+活动、投递、附件三者中最早的非空时间是排他截止点。归档、阅读与领取互不写入。
+
+按附件独立提交。每次先以共享锁防止活动在发奖时被撤回，再锁定当前用户的投递，重新检查归属与时间。
+事务内按投递、附件持久化领取事实，处理器以同一来源键授予。若处理器失败或执行中越过截止点，
+回滚保存点内的授予，记录 `failed` 或 `expired`。已提交的其他附件不受影响。
+后续附件事务失败时，重新锁定并确认归属、撤回状态，按已提交事实重读回执。若无任何提交或无法复核，返回错误。
+回执不包含失败事务内的临时结果。客户端可对仍可领取的项目重试。
+`granted` 和 `already_owned` 都是成功，重放时与 `expired` 一起跳过。内部扫描可见过期记录，
+并不赋予用户过期后重新领取的权限。
+
+返回 `claimState`、`claimable` 和权威的逐项结果。没有附件为 `none`，全成功为 `claimed`，
+有成功也有其他状态为 `partial`，全过期为 `expired`，其余为 `unclaimed`。
+成功与过期混合时 `partial` 也可能没有可重试项。客户端只在 `claimable` 为真时提供重试；
+HTTP 200 不能单独用作所有附件均已领取的判断。
+
+### 管理端发信向导
+
+`Current`：`/admin/inbox-mail` 是管理后台的发信入口。内容、受众、时间、展示、附件、
+预览与发布确认七步共用一份草稿。正文预览沿用站点的 Markdown 排版和主题，包含标题层级、列表标记、表格及链接。
+全新草稿的默认受众为当前管理员，服务器拒绝任意发送者字段。
+浏览器会话只记住最近步骤编号，正文和受众仅在明确保存、试发或进入发布确认时写到服务端草稿。
+已发布的内容、受众和奖励为只读。确认页再次读取服务端版本、修订号、配置哈希和最新受众预估。
+预估不锁定未来受众；没有配置人数上限时明确标出未设上限，避免将估算当成发奖上界。
+
+`POST /api/admin/inbox-mail/campaigns/{list,detail,options,test-send}` 与写入接口共用登录、
+可写账号和站内信编辑权限检查。列表使用 ID 倒序游标，默认 20 条、最多 50 条。
+`options` 只提供已审核的受众字段、可手动授予的徽章及固定官方身份。
+展示策略接受 `dailyLimit`（最多 2）、`maxImpressions`（最多 3）及 `snoozeDays`（1 或 7）；
+缺省沿用全局策略。建议提醒间隔不限制收件人选择。
+
+试发创建独立的 `test` 活动与私有投递。按编辑人、草稿、修订号、UTC 日期去重，24 小时后不可见。
+试发不计正式活动、不派发任务、不自动弹窗，附件只保留展示快照且返回 `dry_run`，
+不能通过领取接口发奖。前端回归使用 `resource/test/admin-inbox.browser.mjs`，只连接本地 Vite
+和模拟的 API。真实 HTTP 中间件和 SQL 事务由 Go 的 TestInboxCampaignAdminContract、
+TestInboxComposer 和 TestPostgreSQLInboxComposer 覆盖。
+
+### Inbox Mail：投递进度与排障（#784，Current）
+
+- 后台通过 `POST /api/admin/inbox-mail/campaigns/report` 刷新进度。仅 Admin 可读取完整报告（含互动指标、内部游标和故障原因）。SiteManager 仅获取最近 20 次执行的进度，不查询互动统计，拒绝非零游标，避免从小样本反推单人行为。Admin 每页最多 20 个 Run，按 ID 倒序，游标只影响运行记录。scanned、created、deduped、failed 与扫描游标取自已提交的批次检查点。运行中几个计数可能继续变化。失败只返回稳定原因码，不返回原始异常或租约。
+- 统计粒度是一封已投递的正式信，跨 Run 查询 Delivery，排除试发、拦截、取消、失败。重试不累加 Run 计数，多个成功的附件先按投递聚合。已读、首次弹窗曝光、有效操作卡片点击、有任一领取、全部领取和过期未领，以对应 Campaign 已投递信件数为分母。关闭和稍后提醒的分母是有过曝光的信件数。每个指标每封至多计一次。同一封可以既关闭过又稍后提醒过。
+- 领取成功包括已拥有。过期未领表示没有成功项，且整封或全部附件已到期，无需用户触发领取。没有附件、弹窗或操作卡片时省略对应指标。低于 5 封只显示总量与基数，省略比例。不提供细分、批量名单或导出。
+- `campaigns/recipient` 仅允许有权排障的管理员通过完整用户 ID 或用户名查询一人。受众说明复用当前时刻的编译器，只反映当前条件。历史结果看 Delivery；事件、时段和投递上限也会影响收件。仅管理端可查声明式来源键和脱敏失败原因，普通信箱不含这些字段。
+- `POST /api/inbox-mail/cta` 验证本人可见且含有效 action_card 的正式信件，只接受 deliveryId。只保留首次点击时间，不接受链接和任意事件载荷。首次曝光、关闭、延后和点击使用 Delivery 的可空字段，旧数据不推断历史行为。新索引按 Campaign、用户、投递 ID 服务精确定位。弹窗提交与跨端消费见 #786、#780、#782。
+
+### 站内信权限和操作审计（#785）
+
+`Current`：管理端从登录账号读取数据库角色。先做路由权限检查再解析 JSON，在锁定活动后重新核对角色、受众和奖励。未登录返回 401，角色不足返回 403。
+
+| 能力 | P0 站点权限 | 范围 |
+| --- | --- | --- |
+| InboxMailEditor | PageManager | 编写、预览与试发自己的草稿。可以拟定奖励，但不能发布。 |
+| InboxMailPublisher | SiteManager | 包含编辑能力，可接手普通草稿，查看最近 20 次运行各自的序号、状态和扫描、创建、去重、失败计数，发布、暂停、继续或终止无奖励活动。 |
+| InboxMailRewardPublisher | Admin | 包含发布能力，可管理奖励活动、撤回、排查单个收件人并使用受限字段。 |
+
+只有 Admin 可取得受众样本和使用凭据状态、积分、声望条件。其他角色的样本返回空数组。新增字段必须在 `audiencePrivacy` 明确审核键、来源及隐私级别，否则既不能列出也不能编译。官方身份固定为 `official`。自定义头像和发件人、手动重跑和放宽弹窗上限均未开放。
+
+对发布、暂停、恢复、终止和撤回，先向 `POST /api/admin/inbox-mail/campaigns/prepare` 提交 action、id、revision、confirmHash，核对服务端估计人数、硬上限、附件数量和预计发放量。确认后在对应动作请求中带上 token。确认准备请求使用站点互动限流规则，超过限额返回 429 与 Retry-After。每个活动只有一个有效确认，五分钟后到期。服务端仅保存绑定操作者、操作和配置的摘要及到期时间。重新核对、修改配置或成功执行会使旧确认失效。过时操作返回 409，需要刷新确认。已发布的相同请求可重取结果，不再创建任务。估算不冻结以后符合条件的人数。
+
+创建、修改和状态变更在同一事务写入 `opt_record`（系统目标，操作编号 15），记录操作者、时间、活动、版本、动作、修订、前后配置哈希与状态、撤回标记、受众估算和附件估算。草稿未发布时人数尚未计算。日志不包含正文、筛选条件、抽样名单和确认令牌。审计落库失败时连同版本、任务和配置一起回滚。撤回只取消可见性和后续领取，不改写已发奖励。
+
+`Planned`：独立授权上线时，在权限枚举末尾追加三项并按上表回填授权，核对有效角色和审计记录后切换 `ResolveOperator` 与后台路由映射。保留原有权限编号，撤掉过渡映射前先验证降权、失效与撤回场景。
+
+### 站内信跨端契约和弹窗频控（#786）
+
+`Current`  用户端投递 ID、附件 ID 和信箱游标取数据库有符号 64 位正整数，游标还允许 0。响应在 2⁵³−1 以内保持 JSON 数字，超过时使用十进制字符串。请求可使用规范的十进制字符串，大于安全整数上限的裸数字、前导零、小数、科学计数法和溢出均按解析错误处理。Web 原样回传 ID，Flutter 原生端通过 `inboxMailIdForJson` 编码。管理端仍按原有数值 ID 契约操作，录入超出安全整数范围时应拒绝提交。
+
+服务端空集合始终用 `[]`。旧数据返回缺省或 null 集合时，客户端按空集合读取。未知 block 不渲染原始 payload，未知领取状态展示为 unknown，是否可重试单独看 `claimable`。无候选返回 `{"available":false}`。客户端分支以 HTTP 状态、`messageCode` 和业务状态为准。典型错误包括 400 的 `common.request.parseFailed` 或 `common.request.invalidParams`、404 的 `page.notFound`、403 的 `permission.denied`。用户端不能提交 userId、计数或展示时间。
+
+1. Web/App 为每个界面会话生成 16 到 96 位随机标识（字母、数字、下划线或连字符），登出时轮换，最长 30 天。禁止使用设备号或登录令牌。调用 `POST /api/inbox-mail/popup-candidate` 只查询。候选限未读、未归档、未撤回、未过期且达到展示延时的正式投递，按优先级、投递时间、投递 ID 降序取一封。
+2. 客户端在编辑、登录、键盘打开或有其他模态时抑制展示。准备好展示时向 `POST /api/inbox-mail/popup-action` 提交 session、deliveryId 和 `impression`。服务端锁定收件人后复核排序、有效期和限额，接受一次才返回 `changed=true` 和 `state=shown`。请求重放或过期候选不能再次自动打开。展示与走完正文的 read 互相独立。
+3. 每会话最多一次，任意滚动 24 小时最多两次，单封最多三次。活动可进一步下调。满 24 小时时旧记录退出窗口。频控表只存用户、投递、会话摘要和接受时间，按用户和摘要唯一，生命周期清理时删除。单封累计数和首次互动时间另存在投递上，不随频控清理重置。
+4. `collapse` 收纳后可在当前会话手动展开，`dismiss` 结束本次呈现，`snooze_1d` / `snooze_7d` 表示自服务端接受起 24 / 168 小时后重新参与排序，`never_show` 永久屏蔽本封。只接受最近一次成功展示的会话操作。重试不延长休眠，旧操作不能解除屏蔽。以上操作均不修改已读、归档和奖励状态。
+
+`Partial`  浏览器和 App 的交互与安全展示时机分别由 #780、#782 落地。OpenAPI、路由快照与 `packages/api-contract/fixtures/inbox-*.json` 经契约检查校验。Go 路由测试、Web 的 `inbox-contract.test.ts` 和 Flutter 的 `inbox_mail_test.dart` 共用大整数、空集合、弹窗与错误样例。
+
+### 站内信运行监测和保留（#787）
+
+`Current`  服务沿用结构化日志和现有 `cron.enabled`。调度器开启时每个进程每分钟采样一次，每五分钟清理一次。采样和清理分别设 3 秒、4 秒超时，不占用 HTTP 请求执行流程。监控故障记录 `inbox.queue.unavailable`。四类清理各用独立事务和最多 1 秒预算，失败的类别单独回滚并记录 `inbox.cleanup.failed`，下一轮重试。记录失败阶段、错误分类和成功提交计数。关闭 cron 会停掉这两项工作，值班时应检查最近一次成功日志。
+
+| 日志事件 | 口径 | 排查方法 |
+|---|---|---|
+| `inbox.queue` | pending、retrying、running、failed 来自同一个数据库队列。worker_lag_seconds 从最早应运行时刻计，未来调度与退避不算积压，让出队列后从上次检查点重新计时 | 按 oldest_task / oldest_campaign / oldest_run 定位最早到期项，按 failed_task / failed_campaign / failed_run 定位最近失败项。多副本看同一库的单次快照，不累加副本 |
+| `inbox.dispatch.batch` | 每批记录 campaign_id、run_id、batch_us 和结果。committed 只统计本批创建与去重，rolled_back 的 failed 是本次尝试人数，无法确定时为零 | 查同批次后续提交与后台 Run 终态。不要把重试失败次数当作最终失败人数 |
+| `inbox.activity` | 每进程窗口内，按附件事务提交计数 granted、already_owned、failed、expired，重复返回的成功不再计数。popup 为候选，read 包括详情、已读和全部已读。记录调用数、HTTP 4xx/5xx、总微秒和最大微秒 | 总微秒除以调用数得到平均延迟。只统计进入路由的请求。进程重启会丢弃尚未输出的窗口，账务与分析以数据库为准 |
+| `inbox.cleanup` | 输出耗时、清理任务数、会话频控行数、移除的运行游标数和匿名投递数 | 每类每轮最多选择 500 行。持续触顶时核对保留期外积压和下轮日志 |
+
+日志采用固定字段，不收集正文、筛选条件、用户 ID、会话值、扫描游标、令牌或原始异常。普通发布者查看进度，单人排障限 Admin。无需新增对外监控 API。
+
+| 对象 | 保留与回收 |
+|---|---|
+| `inboxmail.dispatch.once` 队列 | 以 processed_at 为准，成功超过 7 天、失败超过 30 天可清理。只要仍有关联的非终态运行就保留，特别是暂停后用于恢复的成功任务。其他任务类型不受影响 |
+| 运行和活动 | 已完成、失败或取消的 Run 结束超过 30 天清空可能含收件人 ID 的游标。聚合计数、配置、消息版本和审计记录保留作追溯依据 |
+| 弹窗 | 会话频控摘要超过 30 天删除。单封累计次数和首次互动仍保留，不另存点击流 |
+| 投递和领取 | 无截止时间的信件按长期信箱保留。仅对活动已终止、单封过期超过 180 天、投影状态已知且无待处理、可重试或未知的领取记录时移除身份和触发事件标识，保留统计与审计事实。已过保留期且已无可领取项目的信件即使未打开或只部分领取也可匿名化。有效、无期限、活跃或暂停中的记录不清理 |
+| 账号注销 | delete 移除该账号的投递、领取和弹窗摘要。anonymize 清空收件人、触发事件标识和错误信息，轮换唯一键并删除弹窗摘要。投递写入前对收件账号加共享锁，注销拿到账号写锁后执行清理，避免重新写入已注销账号。此处不撤回已授予的徽章，不修改其他域的内容治理规则 |
+
+过期匿名化、注销匿名化与删除都在同一事务中，先锁定或修改投递，再按领取记录中的收件人及来源键匹配徽章。
+只移除对应徽章元数据中的 `sourceKey`，保留已授予或撤销的状态、其他元数据以及其他来源的奖励。
+完成后再轮换或删除领取键。任一步失败即回滚这一批，避免残留可反向关联账号的来源键。
+
+定期清理的天数均为当前实现选用的默认值。新任务类型、奖励状态或活动状态必须显式评估终态语义后再纳入清理。
+
+### 站内信跨端与故障回归（#788）
+
+`Current`  [验证范围、运行条件与压测结果](../operations/inbox-regression.md)覆盖两端状态同步、权限、并发领奖、进程退出恢复与投递期间的前台查询。
 
 ## Persistent anonymous personas
 
