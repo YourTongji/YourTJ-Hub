@@ -182,6 +182,27 @@ class _Harness {
   }
 }
 
+// The UI kit normally requests the platform font. Use the bundled Latin
+// face for both measurement and painting of the controls in these tests.
+ThemeData _loginTheme(bool deviceFonts) {
+  final theme = gfThemeData(Brightness.light);
+  if (!deviceFonts) return theme;
+  final type = theme.extension<GfTypography>()!;
+  final button = theme.outlinedButtonTheme.style!;
+  final label = button.textStyle!.resolve({})!;
+  return theme.copyWith(
+    extensions: [
+      ...theme.extensions.values,
+      type.copyWith(subhead: type.subhead.copyWith(fontFamily: 'Roboto')),
+    ],
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: button.copyWith(
+        textStyle: WidgetStatePropertyAll(label.copyWith(fontFamily: 'Roboto')),
+      ),
+    ),
+  );
+}
+
 Future<_Harness> _pumpLogin(
   WidgetTester tester, {
   Size size = const Size(390, 844),
@@ -231,7 +252,7 @@ Future<_Harness> _pumpLogin(
     UncontrolledProviderScope(
       container: container,
       child: MaterialApp(
-        theme: gfThemeData(Brightness.light),
+        theme: _loginTheme(deviceFonts),
         locale: locale,
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(
@@ -465,8 +486,7 @@ void main() {
     ) async {
       final h = await _pumpLogin(
         tester,
-        // Duo cover after the side inset. Both rows have to fit alongside
-        // the credentials above a keyboard on the wider 18 Pro too.
+        // Duo cover after the side inset.
         size: const Size(382, 634),
         locale: Locale(language),
         deviceFonts: true,
@@ -474,31 +494,77 @@ void main() {
       );
       for (final title in [
         h.l10n.loginModeRegister,
+        h.l10n.loginModeLogin,
         h.l10n.authMoreSignInMethods,
       ]) {
-        final label = find.text(title).first;
-        final context = tester.element(label);
-        final box = tester.renderObject<RenderBox>(label);
-        // System font styles use the square test fallback. Measure with the
-        // bundled Latin font at the control's actual size and text scale.
-        final painter = TextPainter(
-          text: TextSpan(
-            text: title,
-            style: DefaultTextStyle.of(
-              context,
-            ).style.copyWith(fontFamily: 'Roboto'),
-          ),
-          textScaler: MediaQuery.textScalerOf(context),
-          textDirection: TextDirection.ltr,
-        )..layout();
-        addTearDown(painter.dispose);
+        final box = tester.renderObject<RenderBox>(find.text(title).first);
         expect(
-          painter.width,
+          box.getMaxIntrinsicWidth(double.infinity),
           lessThanOrEqualTo(box.constraints.maxWidth),
           reason: title,
         );
       }
     });
+  }
+
+  testWidgets('German sign-in segments wrap between words at maximum size', (
+    tester,
+  ) async {
+    final h = await _pumpLogin(
+      tester,
+      size: const Size(402, 768),
+      locale: const Locale('de'),
+      deviceFonts: true,
+      textScale: 53 / 17,
+    );
+    for (final title in [h.l10n.loginModeRegister, h.l10n.loginModeLogin]) {
+      final box = tester.renderObject<RenderBox>(find.text(title).first);
+      expect(
+        box.getMinIntrinsicWidth(double.infinity),
+        lessThanOrEqualTo(box.constraints.maxWidth),
+        reason: title,
+      );
+    }
+  });
+
+  for (final language in ['en', 'de']) {
+    testWidgets(
+      'large $language sign-in options fit above the portrait keyboard',
+      (tester) async {
+        final h = await _pumpLogin(
+          tester,
+          // 18 Pro below the top inset and dev notice.
+          size: const Size(402, 768),
+          locale: Locale(language),
+          textScale: 33 / 17,
+          deviceFonts: true,
+        );
+        final selector = find.bySubtype<GfSegmented<dynamic>>();
+        final submit = find.widgetWithText(GfButton, h.l10n.authLoginTitle);
+        final fields = find.byType(EditableText);
+        for (final field in [fields.first, fields.at(1)]) {
+          await tester.tap(field);
+          tester.view.viewInsets = const FakeViewPadding(bottom: 328);
+          await tester.pumpAndSettle();
+          final visible = h.viewportRect;
+          expect(
+            tester.getTopLeft(selector).dy,
+            greaterThanOrEqualTo(visible.top),
+          );
+          expect(
+            tester.getBottomLeft(submit).dy,
+            lessThanOrEqualTo(visible.bottom),
+          );
+          expect(h.controlRect.bottom, lessThanOrEqualTo(visible.bottom + .5));
+          expect(h.control.hitTestable(), findsOneWidget);
+          expect(
+            tester.state<EditableTextState>(field).widget.focusNode.hasFocus,
+            isTrue,
+          );
+        }
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
   }
 
   testWidgets(

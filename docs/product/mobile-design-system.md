@@ -171,10 +171,14 @@ forms keep 8 points between fields and actions. During password confirmation, th
 registration form keeps both password fields, their rules and the actions together
 when they fit. It adds the email row if space permits and scrolls any preceding
 multiline hint out of view. Manual scrolling preserves focus and the user's position.
-At large text sizes the English sign-in options and German registration labels use
-short wording to leave room for the alternative providers above the keyboard.
-Above 2× text size, field labels float even when the field is empty. When the captcha no longer fits inline,
-the challenge stacks above the same input and preserves the current text selection.
+The login and registration segments use equal widths when both labels fit. If one
+needs more space, the pair can share spare width to keep both labels on one line.
+The layout measures both labels at the selected weight so the targets stay still
+when switching modes. When the pair needs more than the available width, it returns
+to equal widths and allows wrapping. The English sign-in options label stays short
+to leave room above the keyboard. Above 2× text size, field labels float even when
+the field is empty. When the captcha no longer fits inline, the challenge stacks
+above the same input and preserves the current text selection.
 A full-width status strip contributes no horizontal toolbar inset, even alongside a radial HUD.
 The portrait HUD fallback requires a taller-than-wide window. A rotated cover in the same width
 class uses its actual side inset and any intersecting system regions.

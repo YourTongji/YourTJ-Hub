@@ -1698,6 +1698,7 @@ class _LoginPageState extends ConsumerState<LoginPage>
     final shareModeRow = inlineModes && _mode == _AuthMode.login;
     final modes = GfSegmented<_AuthMode>(
       key: _modeSelectorKey,
+      fitLabelPair: true,
       segments: <(String, _AuthMode)>[
         (l10n.loginModeLogin, _AuthMode.login),
         (l10n.loginModeRegister, _AuthMode.register),

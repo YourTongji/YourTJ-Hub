@@ -104,7 +104,7 @@
   "authSessionSaveFailed": "Die neue Sitzung konnte nicht sicher gespeichert werden. Bitte erneut versuchen.",
   "loginWelcome": "Willkommen bei YourTJ",
   "loginModeLogin": "Login",
-  "loginModeRegister": "Beitreten",
+  "loginModeRegister": "Neues Konto",
   "loginModeForgot": "Passwort vergessen",
   "publishTitle": "Thema veröffentlichen",
   "publishEditTitle": "Thema bearbeiten",
