@@ -136,6 +136,9 @@ With the Duo partially open in tabletop posture, the fields stay on the upper di
 The lower region holds the sign-in alternatives while the keyboard is closed. Once the keyboard
 occupies it, the alternatives remain available by scrolling the form. A short upper pane can put
 password recovery beside the mode switch to keep the captcha and submit button together.
+In a short window, the back, language and appearance controls can stay beside a form
+at least 320 points wide. This keeps the login fields and submit action in place when the
+account keyboard has a taller suggestion bar than the password keyboard.
 The last field stays with the submit button when both fit above the keyboard.
 When the heading cannot fit with the controls, the form scrolls to the first complete row
 that fits with the focused input and submit button. Manual scrolling still reaches the heading.

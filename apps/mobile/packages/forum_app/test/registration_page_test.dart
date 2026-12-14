@@ -400,6 +400,94 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
 
+  for (final leading in [true, false]) {
+    testWidgets(
+      'Duo cover keeps sign-in visible when keyboards change (leading=$leading)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await pump(
+          tester,
+          register: false,
+          locale: const Locale('zh'),
+          width: 678,
+        );
+        // The dev strip reserves 44 points of the 466-point landscape cover.
+        await tester.binding.setSurfaceSize(const Size(678, 422));
+        final insets = FakeViewPadding(
+          left: leading ? 84 : 0,
+          right: leading ? 0 : 84,
+        );
+        final safe = FakeViewPadding(
+          left: insets.left,
+          right: insets.right,
+          bottom: 34,
+        );
+        tester.view
+          ..viewPadding = safe
+          ..padding = safe;
+        await tester.pumpAndSettle();
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(LoginPage)),
+        );
+        final submit = find.widgetWithText(GfButton, l10n.authLoginTitle);
+        final account = find.byType(GfInput).first;
+        final inputs = find.byType(EditableText);
+        final password = inputs.at(1);
+        final controls = [
+          for (final tooltip in [
+            l10n.commonBack,
+            l10n.settingsAppLanguage,
+            l10n.commonUseDarkTheme,
+          ])
+            find.byTooltip(tooltip),
+        ];
+        final initial = controls.map(tester.getRect).toList();
+        final before = tester.getRect(account);
+        final editor = tester.state<EditableTextState>(inputs.first);
+        final more = find.byKey(const Key('login-more-methods'));
+        expect(tester.getBottomRight(more).dy, lessThanOrEqualTo(422 - 34));
+        await tester.tap(inputs.first);
+        tester.view.padding = insets;
+        for (final keyboard in [230.0, 193.0]) {
+          if (keyboard == 193) await tester.tap(password);
+          tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+          await tester.pumpAndSettle();
+          expect(
+            tester.getBottomRight(submit).dy,
+            lessThanOrEqualTo(422 - keyboard),
+          );
+          final row = tester.getRect(account);
+          expect(row.left, before.left);
+          expect(row.width, before.width);
+          expect(row.top, greaterThanOrEqualTo(0));
+          expect(controls.map(tester.getRect), orderedEquals(initial));
+          for (final rect in initial) {
+            expect(rect.overlaps(row), isFalse);
+            expect(rect.left, greaterThanOrEqualTo(insets.left));
+            expect(rect.right, lessThanOrEqualTo(678 - insets.right));
+          }
+          expect(tester.state<EditableTextState>(inputs.first), same(editor));
+          if (keyboard == 230) {
+            expect(editor.widget.focusNode.hasFocus, isTrue);
+            await tester.enterText(inputs.first, 'campus');
+            await tester.pumpAndSettle();
+            expect(tester.getRect(account), row);
+          } else {
+            expect(
+              tester.widget<EditableText>(password).focusNode.hasFocus,
+              isTrue,
+            );
+            expect(editor.widget.controller.text, 'campus');
+          }
+          expect(tester.testTextInput.isVisible, isTrue);
+          expect(tester.takeException(), isNull);
+        }
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
+  }
+
   testWidgets(
     'short landscape keeps the complete sign-in button above the home indicator',
     (tester) async {

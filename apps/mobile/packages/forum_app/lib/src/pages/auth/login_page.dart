@@ -1278,9 +1278,6 @@ class _LoginPageState extends ConsumerState<LoginPage>
               final allowSplit = metrics.textScale <= 1.5;
               final isWidePosture = metrics.supportsSplitView && allowSplit;
 
-              // When the full card and both sets of controls fit across,
-              // keep the corners fixed as the keyboard rises. The extra
-              // row would clip the sign-in button even before focusing.
               const cardWidth = 520.0;
               final controlsWidth =
                   2 * GfControl.touch + GfSpace.sm + trailingRightOffset;
@@ -1296,12 +1293,15 @@ class _LoginPageState extends ConsumerState<LoginPage>
                   : 0.0;
               final methodsBelow = bottomPane > 0 && keyboardInset == 0;
               final formHeight = rootConstraints.maxHeight - bottomPane;
+              // Leave room for a phone-width form even on a short cover.
+              // Keeping the corners fixed lets the account and secure
+              // keyboards use different heights without moving the controls.
+              const minimumCardWidth = 320.0;
               final fixedCorners =
                   !isWidePosture &&
-                  (fold != null || formHeight < 360) &&
+                  (fold != null || formHeight < 440) &&
                   rootConstraints.maxWidth >=
-                      (fold != null ? 320 : cardWidth) +
-                          2 * (controlsWidth + GfSpace.sm);
+                      minimumCardWidth + 2 * (controlsWidth + GfSpace.sm);
               // Reclaim the top row under a tall keyboard even when the
               // card needs to get narrower to make room for the controls.
               final beside =
