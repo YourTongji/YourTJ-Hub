@@ -189,8 +189,8 @@ final class InboxMailChange {
   final int changed;
 }
 
-/// Already owned counts as success. A partial response can also have no
-/// remaining live attachments. Use claimable when offering another attempt.
+/// Already owned counts as success. An owner replay after expiry can return
+/// earlier grants alongside expired items. Use claimable to offer a retry.
 final class InboxClaimResult {
   InboxClaimResult.fromJson(Map<String, dynamic> json)
     : deliveryId = _mailId(json['deliveryId']),

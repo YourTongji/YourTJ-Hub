@@ -134,7 +134,7 @@ func newInboxScenario(t *testing.T) *inboxScenario {
 func (s *inboxScenario) verify(t *testing.T) {
 	t.Helper()
 	if s.arrived.Load() != 2 {
-		t.Fatal("expected two simultaneous claims")
+		t.Fatal("expected two claim requests at the HTTP barrier")
 	}
 	for i, p := range s.Pairs {
 		var d inboxmail.DeliveryEntity
@@ -236,7 +236,8 @@ func TestInboxCrossSession(t *testing.T) {
 }
 
 // Opt-in external client test uses only temporary local test sessions. The
-// same routes, server-side assertions and concurrency barrier run in Go CI.
+// default HTTP test coordinates requests on single-connection SQLite.
+// TestPostgreSQLInboxCrossSession separately observes concurrent SQL locks.
 func TestInboxBrowserAndDart(t *testing.T) {
 	if os.Getenv("YOURTJ_INBOX_CLIENTS") != "1" {
 		t.Skip("enable the local browser and Dart harness explicitly")

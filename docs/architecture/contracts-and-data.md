@@ -877,8 +877,7 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
   Snooze 不删除信件，三类指标各有独立分母。`claim_state` 是按 Delivery 物化的展示投影
   （`none` / `unclaimed` / `partial` / `claimed` / `expired`），逐 claim 的真源是
   `inbox_claim.status`（`pending` / `granted` / `already_owned` / `failed` / `expired`）；
-  领取流程用 `IsSuccessfulClaimStatus` 跳过成功项，#778 的重试扫描用
-  `IsRetryableClaimStatus`（`pending` / `failed` / `expired`）捞起未完成项。
+  领取流程跳过成功和已过期项。仅 `pending` 与 `failed` 可在有效期内重试。
 
 核心列表查询的索引：`(user_id, id)` 游标分页、`(user_id, is_read, id)` 未读、
 `(user_id, is_archived, id)` 归档、`(user_id, claim_state, id)` 待领取、
@@ -918,13 +917,16 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
 ### 一键领取与截止时间
 
 `Current`：`POST /api/inbox-mail/claim-all` 只接受 `deliveryId`。需要可写登录账号并消耗互动限流配额。
-不存在、非本人、非成功投递、已撤回、投递或活动已过期时统一返回无详情的 403。
+不存在、非本人、试发、非成功投递、已撤回或已过期且从未领取时统一返回无详情的 403。
+投递或活动已过期时，只有本人可以凭投递 ID 重读已有的领取回执。已成功的项目保持原状态，其余项目按截止时间展示，不新增授予，不恢复信件可见性。
 新投递从活动复制可空的 `inbox_delivery.expires_at`；旧记录保持 NULL 并继续受活动约束。
 活动、投递、附件三者中最早的非空时间是排他截止点。归档、阅读与领取互不写入。
 
 按附件独立提交。每次先以共享锁防止活动在发奖时被撤回，再锁定当前用户的投递，重新检查归属与时间。
 事务内按投递、附件持久化领取事实，处理器以同一来源键授予。若处理器失败或执行中越过截止点，
 回滚保存点内的授予，记录 `failed` 或 `expired`。已提交的其他附件不受影响。
+后续附件事务失败时，重新锁定并确认归属、撤回状态，按已提交事实重读回执。若无任何提交或无法复核，返回错误。
+回执不包含失败事务内的临时结果。客户端可对仍可领取的项目重试。
 `granted` 和 `already_owned` 都是成功，重放时与 `expired` 一起跳过。内部扫描可见过期记录，
 并不赋予用户过期后重新领取的权限。
 

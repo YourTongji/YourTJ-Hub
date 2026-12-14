@@ -108,6 +108,25 @@ func TestInboxMailboxHTTPContract(t *testing.T) {
 	call(token, "claim-all", body, 200, "inbox-claim-all")
 	call(token, "claim-all", body, 200, "inbox-claim-all")
 	checkSignals(1)
+	// Model a lost response where only the first grant committed before
+	// delivery expiry. Reading its receipt cannot grant the other attachment.
+	second := attachment
+	second.Id, second.AttachmentKey, second.Name, second.Description = 75, "second", "纪念徽章", "纪念活动"
+	if err := db.Create(&second).Error; err != nil {
+		t.Fatal(err)
+	}
+	past := time.Date(2025, 1, 2, 3, 4, 5, 0, time.UTC)
+	if err := db.Model(&d).Update("expires_at", past).Error; err != nil {
+		t.Fatal(err)
+	}
+	call(token, "claim-all", body, 200, "inbox-claim-expired-receipt")
+	call(outsider, "claim-all", body, 403, "inbox-claim-denied")
+	call(token, "detail", body, 404, "inbox-not-found")
+	if err := db.Model(&c).Update("retracted_at", past).Error; err != nil {
+		t.Fatal(err)
+	}
+	call(token, "claim-all", body, 403, "inbox-claim-denied")
+	checkSignals(0)
 }
 
 func TestInboxPopupHTTPContract(t *testing.T) {

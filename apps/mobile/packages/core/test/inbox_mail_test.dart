@@ -117,6 +117,15 @@ void main() {
   test(
     'claim-all distinguishes terminal grants and retryable partial results',
     () {
+      final replay = InboxClaimResult.fromJson(
+        mailFixture('inbox-claim-expired-receipt'),
+      );
+      expect(replay.claimState, 'partial');
+      expect(replay.claimable, isFalse);
+      expect(replay.attachments.map((row) => row.status), [
+        'granted',
+        'expired',
+      ]);
       final fixture = mailFixture('inbox-claim-all');
       final claimed = InboxClaimResult.fromJson(fixture);
       expect(claimed.deliveryId, 7201);

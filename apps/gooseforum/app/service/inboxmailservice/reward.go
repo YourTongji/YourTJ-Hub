@@ -100,7 +100,7 @@ func earlierDeadline(a, b *time.Time) *time.Time {
 	return a
 }
 
-// Only call after selecting the authenticated recipient's visible delivery.
+// Only for the authenticated owner's visible mail or a verified prior claim receipt.
 // Return the frozen display, never the grant payload, source key or errors.
 func attachmentViews(db *gorm.DB, userID, deliveryID, campaignID uint64, expires *time.Time, now time.Time) ([]AttachmentView, error) {
 	var rows []struct {

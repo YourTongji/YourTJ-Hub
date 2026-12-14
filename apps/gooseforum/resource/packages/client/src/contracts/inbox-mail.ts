@@ -130,6 +130,7 @@ export function readInboxPage(page: InboxMailPage) {
   }
 }
 
+/** A replay after expiry can report earlier grants. Only claimable authorizes offering a retry. */
 export function readInboxClaim(result: InboxClaimResult) {
   return {
     ...result, deliveryId: readInboxMailId(result.deliveryId),

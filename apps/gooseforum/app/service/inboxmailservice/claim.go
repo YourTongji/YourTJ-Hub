@@ -12,6 +12,7 @@ import (
 )
 
 var ErrMailForbidden = errors.New("delivery unavailable")
+var errDeliveryExpired = errors.New("inboxmail: claim window closed")
 
 type ClaimResult struct {
 	DeliveryID  MailID           `json:"deliveryId"`
@@ -67,21 +68,32 @@ func claimAll(db *gorm.DB, userID, id uint64, clock func() time.Time) (ClaimResu
 		}
 		return nil
 	})
+	if errors.Is(err, errDeliveryExpired) {
+		return s.committedReceipt(db, ErrMailForbidden)
+	}
 	if err != nil {
 		return ClaimResult{}, err
 	}
 	for _, a := range pending {
 		// Count a new outcome only after its delivery projection also commits.
+		var current ClaimResult
 		var outcome string
 		if err := s.locked(db, func(tx *gorm.DB, t claimTarget) error {
 			if err := t.settle(tx, a, s.clock); err != nil {
 				return err
 			}
 			outcome = t.settled
-			return t.result(tx, &out)
+			return t.result(tx, &current)
 		}); err != nil {
-			return ClaimResult{}, err
+			if errors.Is(err, ErrMailForbidden) || errors.Is(err, ErrInvalidReward) {
+				return ClaimResult{}, err
+			}
+			if errors.Is(err, errDeliveryExpired) {
+				err = ErrMailForbidden
+			}
+			return s.committedReceipt(db, err)
 		}
+		out = current
 		if outcome != "" {
 			observeClaim(outcome)
 		}
@@ -93,9 +105,43 @@ func (s claimScope) owned(db *gorm.DB) *gorm.DB {
 	return db.Model(&inboxmail.DeliveryEntity{}).Where("id=? AND user_id=? AND status=? AND source_type<>?", s.id, s.userID, inboxmail.DeliveryStatusDelivered, inboxmail.DeliverySourceTest)
 }
 
+// A previous item can have committed before the next transaction fails or
+// the delivery expires. Reacquire both locks and read a receipt from durable
+// facts only. Retraction, anonymization and owner changes still deny access.
+// If nothing settled, preserve the original failure instead of returning 200.
+func (s claimScope) committedReceipt(db *gorm.DB, cause error) (ClaimResult, error) {
+	var out ClaimResult
+	err := s.withOwner(db, func(tx *gorm.DB, t claimTarget) error {
+		var n int64
+		if err := tx.Model(&inboxmail.ClaimEntity{}).Where("delivery_id=? AND user_id=? AND campaign_id=? AND status IN ?", s.id, s.userID, s.campaignID,
+			[]string{inboxmail.ClaimStatusGranted, inboxmail.ClaimStatusAlreadyOwned, inboxmail.ClaimStatusExpired, inboxmail.ClaimStatusFailed}).Count(&n).Error; err != nil {
+			return err
+		}
+		if n == 0 {
+			return cause
+		}
+		var err error
+		out, err = t.project(tx)
+		return err
+	})
+	if err != nil {
+		return ClaimResult{}, err
+	}
+	return out, nil
+}
+
+func (s claimScope) locked(db *gorm.DB, fn func(*gorm.DB, claimTarget) error) error {
+	return s.withOwner(db, func(tx *gorm.DB, t claimTarget) error {
+		if t.expires != nil && !t.now.Before(*t.expires) {
+			return errDeliveryExpired
+		}
+		return fn(tx, t)
+	})
+}
+
 // Campaign SHARE fences retraction. Serialize only the recipient's delivery.
 // The access check and timestamp are repeated after waiting for both locks.
-func (s claimScope) locked(db *gorm.DB, fn func(*gorm.DB, claimTarget) error) error {
+func (s claimScope) withOwner(db *gorm.DB, fn func(*gorm.DB, claimTarget) error) error {
 	return db.Transaction(func(tx *gorm.DB) error {
 		var c inboxmail.CampaignEntity
 		err := tx.Clauses(clause.Locking{Strength: "SHARE"}).Select("id", "created_by", "expires_at").
@@ -116,9 +162,6 @@ func (s claimScope) locked(db *gorm.DB, fn func(*gorm.DB, claimTarget) error) er
 		}
 		now := s.clock().UTC()
 		deadline := earlierDeadline(d.ExpiresAt, c.ExpiresAt)
-		if deadline != nil && !now.Before(*deadline) {
-			return ErrMailForbidden
-		}
 		return fn(tx, claimTarget{delivery: d, expires: deadline, actorID: c.CreatedBy, now: now})
 	})
 }
@@ -129,20 +172,23 @@ func (t *claimTarget) settle(tx *gorm.DB, a inboxmail.CampaignAttachmentEntity, 
 		return ErrMailForbidden
 	}
 	key := inboxmail.ClaimSourceKey(d.Id, a.Id)
-	var row inboxmail.ClaimEntity
-	err := tx.Where("delivery_id=? AND attachment_id=? AND user_id=?", d.Id, a.Id, d.UserId).Take(&row).Error
-	switch {
-	case errors.Is(err, gorm.ErrRecordNotFound):
-		row = inboxmail.ClaimEntity{DeliveryId: d.Id, AttachmentId: a.Id, UserId: d.UserId, CampaignId: d.CampaignId,
-			Handler: a.Handler, SourceKey: key, Status: inboxmail.ClaimStatusPending, ClaimedAt: t.now}
-		if err := tx.Create(&row).Error; err != nil {
+	row := inboxmail.ClaimEntity{DeliveryId: d.Id, AttachmentId: a.Id, UserId: d.UserId, CampaignId: d.CampaignId,
+		Handler: a.Handler, SourceKey: key, Status: inboxmail.ClaimStatusPending, ClaimedAt: t.now}
+	inserted := tx.Clauses(clause.OnConflict{
+		Columns: []clause.Column{{Name: "delivery_id"}, {Name: "attachment_id"}}, DoNothing: true,
+	}).Create(&row)
+	if inserted.Error != nil {
+		return inserted.Error
+	}
+	if inserted.RowsAffected == 0 {
+		// A concurrent claimant may already have settled this exact item.
+		row = inboxmail.ClaimEntity{}
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("delivery_id=? AND attachment_id=? AND user_id=? AND campaign_id=?", d.Id, a.Id, d.UserId, d.CampaignId).Take(&row).Error; err != nil {
 			return err
 		}
-	case err != nil:
-		return err
-	case inboxmail.IsSuccessfulClaimStatus(row.Status) || row.Status == inboxmail.ClaimStatusExpired:
-		return nil
-	default:
+		if inboxmail.IsSuccessfulClaimStatus(row.Status) || row.Status == inboxmail.ClaimStatusExpired {
+			return nil
+		}
 		if !inboxmail.IsRetryableClaimStatus(row.Status) || row.SourceKey != key || row.Handler != a.Handler {
 			return ErrInvalidReward
 		}
@@ -162,6 +208,7 @@ func (t *claimTarget) settle(tx *gorm.DB, a inboxmail.CampaignAttachmentEntity, 
 			status, grantErr = h.Grant(tx, RewardGrant{UserID: d.UserId, DeliveryID: d.Id, AttachmentID: a.Id, ActorID: t.actorID, Name: a.Name, Payload: a.Payload})
 		}
 		finished := clock().UTC()
+		t.now = finished
 		expired := deadline != nil && !finished.Before(*deadline)
 		if expired || grantErr != nil || !inboxmail.IsSuccessfulClaimStatus(status) {
 			if err := tx.RollbackTo("grant_reward").Error; err != nil {
@@ -190,15 +237,24 @@ func (t *claimTarget) settle(tx *gorm.DB, a inboxmail.CampaignAttachmentEntity, 
 
 // Rebuild from committed claim facts plus the current item's changes. A mixed
 // granted/expired delivery is partial but cannot be retried without live items.
-func (t claimTarget) result(tx *gorm.DB, out *ClaimResult) error {
+func (t claimTarget) project(tx *gorm.DB) (ClaimResult, error) {
 	d := t.delivery
 	items, err := attachmentViews(tx, d.UserId, d.Id, d.CampaignId, t.expires, t.now)
 	if err != nil {
-		return err
+		return ClaimResult{}, err
 	}
 	state, available := claimSummary(items)
-	if state != d.ClaimState {
-		r := tx.Model(&inboxmail.DeliveryEntity{}).Where("id=? AND user_id=?", d.Id, d.UserId).Update("claim_state", state)
+	return ClaimResult{DeliveryID: MailID(d.Id), Attachments: items, ClaimState: state, Claimable: available}, nil
+}
+
+func (t claimTarget) result(tx *gorm.DB, out *ClaimResult) error {
+	d := t.delivery
+	projection, err := t.project(tx)
+	if err != nil {
+		return err
+	}
+	if projection.ClaimState != d.ClaimState {
+		r := tx.Model(&inboxmail.DeliveryEntity{}).Where("id=? AND user_id=?", d.Id, d.UserId).Update("claim_state", projection.ClaimState)
 		if r.Error != nil {
 			return r.Error
 		}
@@ -206,7 +262,7 @@ func (t claimTarget) result(tx *gorm.DB, out *ClaimResult) error {
 			return ErrMailForbidden
 		}
 	}
-	*out = ClaimResult{DeliveryID: MailID(d.Id), Attachments: items, ClaimState: state, Claimable: available}
+	*out = projection
 	return nil
 }
 

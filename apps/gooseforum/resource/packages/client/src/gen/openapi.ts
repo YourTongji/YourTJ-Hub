@@ -335,7 +335,7 @@ export interface paths {
         put?: never;
         /**
          * Claim the current recipient's available attachments
-         * @description Each attachment is settled independently. Inspect every returned status even on HTTP 200. Replays skip successful and expired items. A 403 covers unknown, foreign, expired and retracted deliveries without item details.
+         * @description Each attachment is settled independently. Inspect every returned status even on HTTP 200. Replays skip successful and expired items. If an item fails after a commit, the owner can receive the durable results, including unresolved items, when the server can recheck access. After the deadline, only a prior claim receipt can be read by its owner. No new grant can be made. A 403 covers unknown, foreign, retracted and expired deliveries without prior claims.
          */
         post: operations["claimAllInboxMail"];
         delete?: never;

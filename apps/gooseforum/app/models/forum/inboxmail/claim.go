@@ -4,10 +4,7 @@ import "time"
 
 // Claim 行状态：pending 已受理待 handler 执行；granted 奖励已发放；
 // already_owned 用户已拥有该奖励——成功终态，不得重复创建（徽章场景）；
-// failed 执行失败（达到重试上限或不可重试前的失败态）；expired 附件已过期且未成功
-// 领取。成功终态只有 granted / already_owned；failed / expired 不再自行变化，但仍需
-// #778 的扫描处理，因此用 IsSuccessfulClaimStatus / IsRetryableClaimStatus 分类，
-// 不再用含混的「终态」概念。
+// failed 可在有效期内由用户重试；expired 已过截止时间，永不再次授予。
 const (
 	ClaimStatusPending      = "pending"
 	ClaimStatusGranted      = "granted"
@@ -17,8 +14,6 @@ const (
 )
 
 // IsSuccessfulClaimStatus 报告 claim 是否已达成目的（granted / already_owned）。
-// 这是领取流程的「跳过，已完成」过滤器：成功项不得重复创建 claim 行。
-// failed / expired 也是不再自行变化的状态，但不属于成功，不能用本函数跳过。
 func IsSuccessfulClaimStatus(status string) bool {
 	switch status {
 	case ClaimStatusGranted, ClaimStatusAlreadyOwned:
@@ -28,14 +23,11 @@ func IsSuccessfulClaimStatus(status string) bool {
 	}
 }
 
-// IsRetryableClaimStatus 报告 #778 的重试扫描是否需要重新处理该 claim：
-// pending（尚未执行，继续跑）、failed（上次执行失败）、expired（附件过期而领取未完成，
-// 需由扫描决定补发还是最终失败）。expired 明确归入重试集合：过期只是附件的属性，
-// 不代表 claim 不可再推进。
-// granted / already_owned 是成功，永不重试；未知状态也不重试（宁可漏扫也不重复发奖）。
+// IsRetryableClaimStatus 仅表示状态允许重试，领取时还须校验身份、撤回状态与截止时间。
+// 过期或未知状态不可触发授予。
 func IsRetryableClaimStatus(status string) bool {
 	switch status {
-	case ClaimStatusPending, ClaimStatusFailed, ClaimStatusExpired:
+	case ClaimStatusPending, ClaimStatusFailed:
 		return true
 	default:
 		return false

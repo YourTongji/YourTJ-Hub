@@ -43,6 +43,13 @@ describe('inbox contract', () => {
     expect(result('publisher-progress').runs[0]).not.toHaveProperty('cursor')
   })
 
+  it('keeps prior grants visible without offering expired items again', () => {
+    const receipt = readInboxClaim(result('claim-expired-receipt'))
+    expect(receipt.claimState).toBe('partial')
+    expect(receipt.claimable).toBe(false)
+    expect(receipt.attachments.map(item => item.status)).toEqual(['granted', 'expired'])
+  })
+
   it('does not guess at future states or render raw payloads', () => {
     const data = result('claim-all')
     const known: InboxClaimResult = data
