@@ -359,6 +359,9 @@ class _ContentPageState extends ConsumerState<ContentPage> {
     final colors = GfTheme.colorsOf(context);
     final typography = GfTheme.typographyOf(context);
     return Scaffold(
+      // The appeal sheet owns the keyboard. Keep the list and its filters
+      // at their original height while the sheet is being edited.
+      resizeToAvoidBottomInset: false,
       appBar: GfAppBar(
         title: GfText(widget.deleted ? l10n.profileTrash : l10n.profileContent),
         actions: [

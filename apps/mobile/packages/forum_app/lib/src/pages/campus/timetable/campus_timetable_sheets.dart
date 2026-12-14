@@ -586,6 +586,7 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
   late final TimetableBlock? _block = widget.block;
   late final _title = TextEditingController(text: _block?.title ?? '');
   late final _place = TextEditingController(text: _block?.place ?? '');
+  final _placeFocus = FocusNode(debugLabel: 'timetable-block-place');
   late final _note = TextEditingController(text: _block?.note ?? '');
   late Set<int> _days = {
     ...(_block?.days ?? widget.range?.days ?? const <int>[]),
@@ -705,12 +706,15 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
   void dispose() {
     _title.dispose();
     _place.dispose();
+    _placeFocus.dispose();
     _note.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: _buildEditor);
+
+  Widget _buildEditor(BuildContext context, BoxConstraints bounds) {
     final l = AppLocalizations.of(context);
     final colors = GfTheme.colorsOf(context);
     final type = GfTheme.typographyOf(context);
@@ -725,34 +729,52 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
     };
     final whenOpen = _whenOpen || _days.isEmpty;
     final noteOpen = _noteOpen || _note.text.isNotEmpty;
+    // Move the pinned actions beside the form when a landscape keyboard
+    // would leave room for only the caret. Keep the scroll view mounted.
+    final beside =
+        !_saveFailed && bounds.maxWidth >= 500 && bounds.maxHeight < 240;
+
+    final title = _block == null ? l.timetableAddBlock : l.timetableEditBlock;
+    final cancel = GfButton(
+      label: l.commonCancel,
+      variant: GfButtonVariant.secondary,
+      expanded: !beside,
+      onPressed: _saving ? null : () => Navigator.of(context).pop(),
+    );
+    final save = GfButton(
+      label: l.timetableSaveBlock,
+      expanded: !beside,
+      loading: _saving,
+      onPressed: _valid && _changed && !_saving ? _save : null,
+    );
 
     return AbsorbPointer(
       absorbing: _saving,
-      child: Column(
+      child: Flex(
+        direction: beside ? Axis.horizontal : Axis.vertical,
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: beside
+            ? CrossAxisAlignment.center
+            : CrossAxisAlignment.stretch,
         children: [
           Flexible(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              padding: EdgeInsets.fromLTRB(20, beside ? 8 : 0, 20, 8),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: GfText(
-                          _block == null
-                              ? l.timetableAddBlock
-                              : l.timetableEditBlock,
-                          style: type.title3,
-                        ),
-                      ),
-                      if (_block != null) _DeleteAction(onDelete: _delete),
-                    ],
-                  ),
-                  SizedBox(height: _block == null ? 16 : 8),
+                  if (!beside || _block != null) ...[
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (!beside)
+                          Expanded(child: GfText(title, style: type.title3)),
+                        if (_block != null) _DeleteAction(onDelete: _delete),
+                      ],
+                    ),
+                    SizedBox(height: _block == null ? 16 : 8),
+                  ],
                   GfInput(
                     controller: _title,
                     labelText: l.timetableBlockTitle,
@@ -760,11 +782,15 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
                     autofocus: _block == null,
                     maxLength: 40,
                     textInputAction: TextInputAction.next,
+                    // Visual traversal can pick a pinned button when the next
+                    // field is below a short viewport.
+                    onEditingComplete: _placeFocus.requestFocus,
                     onChanged: (_) => setState(() {}),
                   ),
                   const SizedBox(height: 4),
                   GfInput(
                     controller: _place,
+                    focusNode: _placeFocus,
                     labelText: l.timetableBlockPlace,
                     hintText: l.timetableBlockPlaceHint,
                     maxLength: 40,
@@ -931,34 +957,50 @@ class _BlockEditorState extends ConsumerState<_BlockEditor> {
             ),
           ),
           if (_saveFailed) _memoError(context),
-          // Pinned so the keyboard or open sections never hide the choice:
-          // leave without changes, or keep them.
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: GfButton(
-                    label: l.commonCancel,
-                    variant: GfButtonVariant.secondary,
-                    expanded: true,
-                    onPressed: _saving
-                        ? null
-                        : () => Navigator.of(context).pop(),
+          if (beside)
+            // Let longer action labels use the available width while keeping
+            // at least 240 points for the fields. Don't spend a large-text
+            // keyboard viewport on a duplicate heading above the actions.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: 164,
+                maxWidth: bounds.maxWidth - 240,
+              ),
+              child: IntrinsicWidth(
+                child: SingleChildScrollView(
+                  primary: false,
+                  padding: const EdgeInsets.fromLTRB(0, 8, 20, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (MediaQuery.textScalerOf(context).scale(16) <= 20 &&
+                          bounds.maxHeight >= 146) ...[
+                        GfText(
+                          title,
+                          style: type.title3,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      cancel,
+                      const SizedBox(height: 8),
+                      save,
+                    ],
                   ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: GfButton(
-                    label: l.timetableSaveBlock,
-                    expanded: true,
-                    loading: _saving,
-                    onPressed: _valid && _changed && !_saving ? _save : null,
-                  ),
-                ),
-              ],
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+              child: Row(
+                children: [
+                  Expanded(child: cancel),
+                  const SizedBox(width: 12),
+                  Expanded(child: save),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );

@@ -284,23 +284,29 @@ class _MyCourseReviewsPageState extends ConsumerState<MyCourseReviewsPage> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      Row(
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          GfSymbol('star', size: 16, color: colors.warning),
-                          const SizedBox(width: 6),
-                          GfText(
-                            item.review.rating == null
-                                ? '—'
-                                : '${item.review.rating} / 5',
-                            style: type.small,
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              GfSymbol('star', size: 16, color: colors.warning),
+                              const SizedBox(width: 6),
+                              GfText(
+                                item.review.rating == null
+                                    ? '—'
+                                    : '${item.review.rating} / 5',
+                                style: type.small,
+                              ),
+                            ],
                           ),
-                          if (item.review.author.kind == 'anonymous') ...[
-                            const SizedBox(width: 12),
+                          if (item.review.author.kind == 'anonymous')
                             GfText(
                               CourseCopy(l10n).anonymousLabel,
                               style: type.caption,
                             ),
-                          ],
                         ],
                       ),
                       const SizedBox(height: 12),

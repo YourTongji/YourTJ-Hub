@@ -149,6 +149,14 @@ Future<T?> showGfBottomSheet<T>(
               ? media.viewInsets
               : EdgeInsets.zero;
 
+          // Give the editor the first 256dp above a landscape keyboard.
+          // Reduce the outer gap continuously, keeping the hinge and safe area.
+          final double margin = activeInsets.bottom == 0
+              ? GfSpace.xxl
+              : ((media.size.height - activeInsets.vertical - 256) / 2).clamp(
+                  GfSpace.sm,
+                  GfSpace.xxl,
+                );
           final Rect safeRect = GfOverlayAnchorGeometry.solveModalSafeRect(
             viewportSize: media.size,
             safeArea: media.viewPadding,
@@ -156,29 +164,33 @@ Future<T?> showGfBottomSheet<T>(
             hingeRect: metrics.hingeRect,
             placement: placement,
             preferredOrigin: anchorOrigin,
-            margin: 24,
+            margin: margin,
           );
 
           final double padLeft = math.max(24.0, safeRect.left);
-          final double padTop = math.max(24.0, safeRect.top);
+          final double padTop = math.max(margin, safeRect.top);
           final double padRight = math.max(
             24.0,
             media.size.width - safeRect.right,
           );
           final double padBottom = math.max(
-            24.0 + activeInsets.bottom,
+            margin + activeInsets.bottom,
             media.size.height - safeRect.bottom,
           );
 
           final Alignment cardAlignment = switch (placement) {
             GfOverlayPlacement.leading => Alignment.centerLeft,
             GfOverlayPlacement.trailing => Alignment.centerRight,
-            GfOverlayPlacement.auto || GfOverlayPlacement.center =>
-              Alignment.center,
+            GfOverlayPlacement.auto ||
+            GfOverlayPlacement.center => Alignment.center,
           };
 
+          // viewInsets already tracks the keyboard animation frame by frame.
+          // Tweening each new value would leave the actions behind the keys.
           return AnimatedPadding(
-            duration: GfMotion.duration(panelContext, GfMotion.content),
+            duration: keyboardAware
+                ? Duration.zero
+                : GfMotion.duration(panelContext, GfMotion.content),
             curve: GfMotion.enterCurve,
             padding: EdgeInsets.fromLTRB(padLeft, padTop, padRight, padBottom),
             child: LayoutBuilder(
@@ -217,51 +229,109 @@ Future<T?> showGfBottomSheet<T>(
   // branch Navigators. Present sheets on the app Navigator so the sheet and
   // its scrim own the complete viewport, including the shell chrome.
   return navigator.push<T>(
-    ModalBottomSheetRoute<T>(
+    _CompactSheetRoute<T>(
       sheetAnimationStyle: GfMotion.sheetStyle(context),
-      // Inherit the navigator's live theme instead of a snapshot of the caller.
-      // Appearance controls can therefore repaint their still-open sheet.
-      capturedThemes: null,
       isDismissible: barrierDismissible,
       enableDrag: enableDrag,
-      isScrollControlled: true,
-      constraints: const BoxConstraints(maxWidth: 640),
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      showDragHandle: false,
       modalBarrierColor: barrierColor,
       barrierLabel: localizations.scrimLabel,
       barrierOnTapHint: localizations.scrimOnTapHint(
         localizations.bottomSheetLabel,
       ),
-      builder: (BuildContext sheetContext) {
-        final double insets = keyboardAware
-            ? MediaQuery.viewInsetsOf(sheetContext).bottom
-            : 0;
-        final double availableHeight = math.max(
-          0.0,
-          MediaQuery.sizeOf(sheetContext).height - insets,
-        );
-        final double? panelHeight = height == null
-            ? null
-            : math.min(height, availableHeight);
-        return AnimatedPadding(
-          duration: GfMotion.duration(sheetContext, GfMotion.content),
-          curve: GfMotion.enterCurve,
-          padding: EdgeInsets.only(bottom: insets),
-          child: GfBottomSheet(
-            floating: false,
-            showDragHandle: showDragHandle ?? enableDrag,
-            height: panelHeight,
-            clarity: clarity,
-            tier: tier,
-            child: Builder(builder: builder),
-          ),
-        );
-      },
+      keyboardAware: keyboardAware,
+      placement: placement,
+      anchorOrigin: anchorOrigin,
+      builder: (_) => GfBottomSheet(
+        floating: false,
+        showDragHandle: showDragHandle ?? enableDrag,
+        height: height,
+        clarity: clarity,
+        tier: tier,
+        child: Builder(builder: builder),
+      ),
     ),
   );
+}
+
+// Constrain the route outside the Material sheet. Otherwise the space reserved
+// for the other pane absorbs barrier taps and participates in the drag gesture.
+class _CompactSheetRoute<T> extends ModalBottomSheetRoute<T> {
+  _CompactSheetRoute({
+    required super.builder,
+    required super.sheetAnimationStyle,
+    required super.isDismissible,
+    required super.enableDrag,
+    required super.modalBarrierColor,
+    required super.barrierLabel,
+    required super.barrierOnTapHint,
+    required this.keyboardAware,
+    required this.placement,
+    required this.anchorOrigin,
+  }) : super(
+         // Keep the navigator's live theme when appearance settings change.
+         capturedThemes: null,
+         isScrollControlled: true,
+         constraints: const BoxConstraints(maxWidth: 640),
+         useSafeArea: true,
+         backgroundColor: Colors.transparent,
+         elevation: 0,
+         showDragHandle: false,
+       );
+
+  final bool keyboardAware;
+  final GfOverlayPlacement placement;
+  final Offset? anchorOrigin;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) {
+    final page = super.buildPage(context, animation, secondaryAnimation);
+    final media = MediaQuery.of(context);
+    final metrics = FoldableLayoutMetrics.of(context);
+    final native = metrics.nativeWindow;
+    // DisplayFeatureSubScreen already handles Flutter display features.
+    final fold =
+        native != null &&
+            native.size == media.size &&
+            native.divisionRects.contains(metrics.hingeRect)
+        ? metrics.hingeRect
+        : null;
+    final insets = keyboardAware ? media.viewInsets : EdgeInsets.zero;
+    final safe = media.padding.copyWith(bottom: 0);
+    final pane = GfOverlayAnchorGeometry.solveModalSafeRect(
+      viewportSize: media.size,
+      safeArea: safe,
+      viewInsets: insets,
+      hingeRect: fold,
+      placement: placement,
+      preferredOrigin: metrics.hasHorizontalHinge && insets.bottom > 0
+          ? Offset.zero
+          : anchorOrigin,
+      margin: 0,
+    );
+
+    // The route's SafeArea still owns the top and sides. Measure upwards
+    // from the window bottom so an optional notice above the navigator
+    // isn't counted twice. Keep the editor mounted through fold changes.
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        math.max(0, pane.left - safe.left),
+        0,
+        math.max(0, media.size.width - safe.right - pane.right),
+        math.max(insets.bottom, media.size.height - pane.bottom),
+      ),
+      child: Align(
+        alignment: Alignment.bottomCenter,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: pane.height + safe.top),
+          child: page,
+        ),
+      ),
+    );
+  }
 }
 
 /// Title row for bottom sheets: a 20px title with optional description on

@@ -805,6 +805,9 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
     final String title = _detail.value?.name ?? l10n.entryCourses;
 
     final scaffold = Scaffold(
+      // All text entry lives on separate sheet routes. Resizing this reader
+      // behind them can collapse the split rail and move the review list.
+      resizeToAvoidBottomInset: false,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(56),
         child: ValueListenableBuilder<double>(
