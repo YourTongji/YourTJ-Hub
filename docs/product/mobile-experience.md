@@ -1179,7 +1179,9 @@ retain separate identities and detail links. Identity text wraps with enlarged t
   not fetch personal datasets in the unconnected state.
   The five school-content sections are Today, School
   timetable, Academic records, School notices and Calendars. A header gear opens Campus settings
-  for identity management and offline-data clearing; `/campus/explore` redirects to `/campus`. See [campus semantics](campus.md) for binding, privacy and provider limits.
+  for identity management and offline-data clearing. On a Duo in tabletop posture, the linked
+  identity and privacy notice precede the actions on the lower display. All content remains
+  scrollable. `/campus/explore` redirects to `/campus`. See [campus semantics](campus.md) for binding, privacy and provider limits.
 - `Current`: while the app stays in the foreground, Campus remembers its selected section,
   independent academic/notice search text and scroll positions, and selected timetable week when
   switching sections, bottom destinations or returning from a pushed page. Scroll restoration waits

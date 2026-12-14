@@ -109,6 +109,69 @@ void main() {
     expect(zh.schedulerWebTitle, isNot(contains('排课器')));
   });
 
+  for (final folded in [false, true]) {
+    testWidgets(
+      'campus identity actions clear the app bar and fold (folded=$folded)',
+      (tester) async {
+        const safe = FakeViewPadding(top: 82, bottom: 34);
+        const division = Rect.fromLTRB(0, 455.5, 669, 495.5);
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = const Size(669, 951)
+          ..padding = safe
+          ..viewPadding = safe;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          campusTestApp(
+            FakeCampusRepository(),
+            child: Builder(
+              builder: (context) => FoldableLayoutScope(
+                metrics: FoldableLayoutMetrics.fromContext(
+                  context,
+                  nativeWindow: GfNativeWindowSnapshot(
+                    size: MediaQuery.sizeOf(context),
+                    safeArea: MediaQuery.paddingOf(context),
+                    divisionRects: [if (folded) division],
+                  ),
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.only(top: 44),
+                  child: CampusSettingsPage(),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final l = AppLocalizations.of(
+          tester.element(find.byType(CampusConnection)),
+        );
+        final header = tester.getRect(find.text(l.campusConnection));
+        final bar = tester.getRect(find.byType(GfAppBar));
+        final binding = tester.getRect(find.text(testBinding.maskedId));
+        for (final label in [
+          l.campusReauthorize,
+          l.campusReplace,
+          l.campusUnbind,
+        ]) {
+          final button = find.widgetWithText(GfButton, label);
+          expect(button.hitTestable(), findsOneWidget);
+          if (folded) {
+            expect(
+              tester.getRect(button).top,
+              greaterThanOrEqualTo(division.bottom),
+            );
+          }
+        }
+        expect(header.top - bar.bottom, inInclusiveRange(12, 40));
+        expect(binding.bottom, lessThan(division.top));
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pumpAndSettle();
+      },
+    );
+  }
+
   testWidgets('campus settings hold identity connection and offline data', (
     tester,
   ) async {
