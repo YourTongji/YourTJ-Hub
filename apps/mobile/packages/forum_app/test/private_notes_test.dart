@@ -145,6 +145,53 @@ void main() {
       expect(find.text('alice'), findsOneWidget);
     },
   );
+  testWidgets('short private note keyboard shows the input and counter', (
+    tester,
+  ) async {
+    tester.view
+      ..devicePixelRatio = 1
+      ..physicalSize = const Size(678, 422)
+      ..viewPadding = const FakeViewPadding(right: 84, bottom: 34)
+      ..padding = const FakeViewPadding(right: 84, bottom: 34);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: app(
+          const PrivateNotesScope(
+            ownerId: 1,
+            notes: {2: note},
+            child: PrivateNoteButton(userId: 2, username: 'alice'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Edit note'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Name');
+    tester.view
+      ..padding = const FakeViewPadding(right: 84)
+      ..viewInsets = const FakeViewPadding(bottom: 230);
+    await tester.pumpAndSettle();
+    final input = find.byType(TextField);
+    final viewport = tester.getRect(
+      find
+          .ancestor(of: input, matching: find.byType(SingleChildScrollView))
+          .first,
+    );
+    expect(
+      tester.getTopLeft(find.byType(EditableText)).dy,
+      greaterThanOrEqualTo(viewport.top),
+    );
+    expect(
+      tester.getBottomRight(find.text('4/64')).dy,
+      lessThanOrEqualTo(viewport.bottom + .1),
+    );
+    expect(find.text('Save').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(input, findsNothing);
+  });
+
   testWidgets('private note keyboard Done saves the preserved draft', (
     tester,
   ) async {
@@ -167,7 +214,7 @@ void main() {
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(repo.saved, ['Renamed by keyboard']);
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(TextField), findsNothing);
   });
 
   testWidgets(
@@ -201,7 +248,7 @@ void main() {
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
       expect(repo.saved, ['']);
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(TextField), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );

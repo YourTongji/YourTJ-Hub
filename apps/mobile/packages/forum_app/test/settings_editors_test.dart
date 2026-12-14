@@ -13,6 +13,7 @@ import 'package:forum_app/src/pages/settings/account_closure_dialog.dart';
 import 'package:forum_app/src/pages/settings/password_edit_page.dart';
 import 'package:forum_app/src/pages/settings/profile_edit_dialog.dart';
 import 'package:forum_app/src/pages/settings/session_device_label.dart';
+import 'package:forum_app/src/pages/settings/username_edit_dialog.dart';
 import 'package:ui_kit/ui_kit.dart';
 import 'pages_behavior_test.dart' show settingsPayloadJson;
 import 'test_font_helpers.dart' show loadTestFonts;
@@ -82,6 +83,147 @@ Future<void> openProfileLinks(WidgetTester tester) async {
 }
 
 void main() {
+  for (final closure in [false, true]) {
+    testWidgets(
+      'short account dialog keeps the full field visible closure=$closure',
+      (tester) async {
+        const vertical = Rect.fromLTRB(455.5, 0, 495.5, 669);
+        const horizontal = Rect.fromLTRB(0, 455.5, 669, 495.5);
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = const Size(678, 422)
+          ..viewPadding = const FakeViewPadding(right: 84, bottom: 34)
+          ..padding = const FakeViewPadding(right: 84, bottom: 34);
+        addTearDown(tester.view.reset);
+        late BuildContext host;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: gfThemeData(Brightness.light),
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            builder: (context, child) {
+              final media = MediaQuery.of(context);
+              final folds = [
+                if (media.size == const Size(951, 669)) vertical,
+                if (media.size == const Size(669, 951)) horizontal,
+              ];
+              return FoldableLayoutScope(
+                metrics: FoldableLayoutMetrics.resolve(
+                  size: media.size,
+                  safeArea: media.viewPadding,
+                  nativeWindow: GfNativeWindowSnapshot(
+                    size: media.size,
+                    safeArea: media.viewPadding,
+                    divisionRects: folds,
+                  ),
+                ),
+                child: child!,
+              );
+            },
+            home: Builder(
+              builder: (context) {
+                host = context;
+                return const Scaffold();
+              },
+            ),
+          ),
+        );
+        unawaited(
+          showDialog<void>(
+            context: host,
+            builder: (_) => closure
+                ? const AccountClosureDialog()
+                : UsernameEditDialog(username: 'alice', onSave: (_) async {}),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final field = find.byType(TextField);
+        final initial = tester.getRect(
+          find
+              .ancestor(of: field, matching: find.byType(SingleChildScrollView))
+              .first,
+        );
+        expect(
+          tester.getBottomRight(field).dy,
+          lessThanOrEqualTo(initial.bottom + .1),
+        );
+        expect(field.hitTestable(), findsOneWidget);
+        await tester.tap(field);
+        await tester.pumpAndSettle();
+        // Simulate the Duo cover with its dev notice, and the shorter
+        // landscape password keyboard viewport on iPhone 18 Pro.
+        const cover = FakeViewPadding(right: 84);
+        const pro = FakeViewPadding(left: 62, right: 62);
+        for (final (size, insets, keyboard) in [
+          (const Size(678, 422), cover, closure ? 230.0 : 193.0),
+          if (closure) (const Size(874, 402), pro, 224.0),
+          (const Size(466, 634), cover, 265.0),
+          (const Size(466, 634), cover, 304.0),
+          (const Size(951, 669), cover, 0.0),
+          (const Size(951, 669), cover, 227.0),
+          (const Size(951, 669), const FakeViewPadding(left: 84), 227.0),
+          (const Size(669, 951), const FakeViewPadding(top: 82), 0.0),
+          (const Size(669, 951), const FakeViewPadding(top: 82), 495.5),
+        ]) {
+          tester.view
+            ..physicalSize = size
+            ..viewPadding = insets
+            ..padding = insets
+            ..viewInsets = FakeViewPadding(bottom: keyboard);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          final scroll = find
+              .ancestor(of: field, matching: find.byType(SingleChildScrollView))
+              .first;
+          final area = tester.getRect(scroll);
+          final edit = tester.getRect(find.byType(EditableText));
+          final dialog = tester.getRect(find.byType(GfAlertDialog));
+          if (size.width == 951 || size.width == 669) {
+            final fold = size.width == 951 ? vertical : horizontal;
+            expect(
+              dialog.overlaps(fold),
+              isFalse,
+              reason: '$dialog crosses $fold',
+            );
+            expect(dialog.bottom, lessThanOrEqualTo(size.height - keyboard));
+            expect(
+              tester
+                  .widget<EditableText>(find.byType(EditableText))
+                  .focusNode
+                  .hasFocus,
+              isTrue,
+            );
+          }
+          expect(edit.top, greaterThanOrEqualTo(area.top));
+          expect(edit.bottom, lessThanOrEqualTo(area.bottom));
+          if (closure) {
+            final warning = find.textContaining('注销不可撤销');
+            expect(
+              tester.getTopLeft(warning).dy,
+              greaterThanOrEqualTo(area.top - .1),
+            );
+            expect(
+              tester.getBottomRight(field).dy,
+              lessThanOrEqualTo(area.bottom + .1),
+            );
+            expect(
+              find.byType(GfDropdownButtonFormField<String>).hitTestable(),
+              findsOneWidget,
+            );
+          } else {
+            final title = find.text('用户名').first;
+            expect(tester.getTopLeft(title).dy, greaterThanOrEqualTo(area.top));
+          }
+          expect(find.text('取消').hitTestable(), findsOneWidget);
+        }
+        await tester.tap(find.text('取消'));
+        await tester.pumpAndSettle();
+        expect(field, findsNothing);
+      },
+    );
+  }
+
   SettingsUserPayload user() => SettingsUserPayload.fromJson(
     (settingsPayloadJson()['props'] as Map)['user'] as Map<String, dynamic>,
   );

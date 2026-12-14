@@ -644,6 +644,63 @@ void main() {
     matching: find.widgetWithText(GfButton, label),
   );
 
+  testWidgets('landscape keyboard keeps both email dialog fields in view', (
+    tester,
+  ) async {
+    await _mount(
+      tester,
+      signedIn: true,
+      section: 'account',
+      language: 'en',
+      viewport: const Size(874, 402),
+    );
+    tester.view
+      ..viewPadding = const FakeViewPadding(left: 62, right: 62, bottom: 20)
+      ..padding = const FakeViewPadding(left: 62, right: 62, bottom: 20);
+    await tester.pumpAndSettle();
+    final email = find.text('Email').first;
+    await tester.ensureVisible(email);
+    await tester.pumpAndSettle();
+    await tester.tap(email);
+    await tester.pumpAndSettle();
+    final field = input('New email');
+    tester.view.physicalSize = const Size(874, 358);
+    await tester.pumpAndSettle();
+    final initial = tester.getRect(
+      find
+          .ancestor(of: field, matching: find.byType(SingleChildScrollView))
+          .first,
+    );
+    expect(
+      tester.getBottomRight(input('Current password')).dy,
+      lessThanOrEqualTo(initial.bottom + .1),
+    );
+    await tester.enterText(field, 'next@example.com');
+    final editor = tester.state<EditableTextState>(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    );
+    tester.view
+      ..physicalSize = const Size(874, 402)
+      ..padding = const FakeViewPadding(left: 62, right: 62)
+      ..viewInsets = const FakeViewPadding(bottom: 224);
+    await tester.pumpAndSettle();
+    expect(editor.widget.focusNode.hasFocus, isTrue);
+    final area = tester.getRect(
+      find
+          .ancestor(of: field, matching: find.byType(SingleChildScrollView))
+          .first,
+    );
+    for (final f in [field, input('Current password')]) {
+      final rect = tester.getRect(f);
+      expect(rect.top, greaterThanOrEqualTo(area.top - .1));
+      expect(rect.bottom, lessThanOrEqualTo(area.bottom + .1));
+    }
+    expect(dialogAction('Save').hitTestable(), findsOneWidget);
+    await tester.tap(dialogAction('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(GfAlertDialog), findsNothing);
+  });
+
   testWidgets('email validation stays beside the entered address', (
     tester,
   ) async {

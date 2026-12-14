@@ -135,33 +135,26 @@ class PrivateNoteButton extends ConsumerWidget {
         child: GfText(AppLocalizations.of(context).commonRetry),
       );
     }
+    void edit() {
+      showGfAlertDialog<void>(
+        context,
+        barrierDismissible: true,
+        builder: (_) => _PrivateNoteDialog(
+          userId: userId,
+          initial: scope.notes[userId]?.note ?? '',
+        ),
+      );
+    }
+
     if (compact) {
       return GfIconButton(
         symbol: 'square-pen',
         tooltip: AppLocalizations.of(context).privateNoteEdit,
-        onPressed: !scope.ready
-            ? null
-            : () => showDialog<void>(
-                context: context,
-                animationStyle: GfMotion.dialogStyle(context),
-                builder: (_) => _PrivateNoteDialog(
-                  userId: userId,
-                  initial: scope.notes[userId]?.note ?? '',
-                ),
-              ),
+        onPressed: scope.ready ? edit : null,
       );
     }
     return TextButton(
-      onPressed: !scope.ready
-          ? null
-          : () => showDialog<void>(
-              context: context,
-              animationStyle: GfMotion.dialogStyle(context),
-              builder: (_) => _PrivateNoteDialog(
-                userId: userId,
-                initial: scope.notes[userId]?.note ?? '',
-              ),
-            ),
+      onPressed: scope.ready ? edit : null,
       child: GfText(AppLocalizations.of(context).privateNoteEdit),
     );
   }
@@ -218,8 +211,7 @@ class _PrivateNoteDialogState extends ConsumerState<_PrivateNoteDialog> {
     final l10n = AppLocalizations.of(context);
     return PopScope(
       canPop: !_busy,
-      child: AlertDialog(
-        scrollable: true,
+      child: GfAlertDialog(
         title: GfText(l10n.privateNoteLabel),
         content: Column(
           mainAxisSize: MainAxisSize.min,

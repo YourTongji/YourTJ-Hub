@@ -716,4 +716,155 @@ void main() {
       }
     },
   );
+
+  const passkeyPadding = FakeViewPadding(bottom: 34);
+  Future<void> pumpLargePasskeyPage(WidgetTester tester, double scale) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.view
+      ..physicalSize = const Size(455, 625)
+      ..viewPadding = passkeyPadding
+      ..padding = passkeyPadding;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(_FakeAuthRepo()),
+          userRepositoryProvider.overrideWithValue(_FakeUserRepo()),
+        ],
+        child: MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const PasskeySettingsPage(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('large passkey setup clears the bottom gesture area', (
+    tester,
+  ) async {
+    await pumpLargePasskeyPage(tester, 1.6);
+    final action = find.widgetWithText(GfButton, '添加通行密钥');
+    expect(find.text('尚未添加通行密钥。').hitTestable(), findsOneWidget);
+    expect(find.byType(GfEmpty), findsNothing);
+    for (final height in [625.0, 358.0]) {
+      tester.view.physicalSize = Size(455, height);
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -450));
+      await tester.pumpAndSettle();
+      expect(action.hitTestable(), findsOneWidget);
+      expect(
+        tester.getBottomRight(action).dy,
+        lessThanOrEqualTo(height - passkeyPadding.bottom - GfSpace.sm),
+        reason: 'Add must clear the home indicator at height $height',
+      );
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets(
+    'Passkey setup keeps the title and fields in view at large type',
+    (tester) async {
+      // One Duo pane below the dev notice, with the split keyboard open.
+      await pumpLargePasskeyPage(tester, 32 / 17);
+      final action = find.widgetWithText(GfButton, '添加通行密钥');
+      await tester.tap(action);
+      await tester.pumpAndSettle();
+      final dialog = find.byType(GfAlertDialog);
+      final title = find.descendant(of: dialog, matching: find.text('添加通行密钥'));
+      final fields = find.descendant(
+        of: dialog,
+        matching: find.byType(TextField),
+      );
+      final viewport = find
+          .ancestor(of: title, matching: find.byType(SingleChildScrollView))
+          .first;
+      expect(fields, findsNWidgets(2));
+      await tester.showKeyboard(fields.last);
+      tester.view
+        ..viewInsets = const FakeViewPadding(bottom: 227)
+        ..padding = FakeViewPadding.zero;
+      await tester.pumpAndSettle();
+      final visible = tester.getRect(viewport);
+      expect(
+        tester.getTopLeft(title).dy,
+        greaterThanOrEqualTo(visible.top - .5),
+      );
+      expect(
+        tester.getBottomRight(fields.last).dy,
+        lessThanOrEqualTo(visible.bottom + .5),
+      );
+      final next = find.widgetWithText(GfButton, '下一步');
+      expect(next.hitTestable(), findsOneWidget);
+      expect(tester.getBottomRight(next).dy, lessThanOrEqualTo(625 - 227));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'PasskeySettingsPage setup and keyboard dismissal fit a short window',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(_FakeAuthRepo()),
+            userRepositoryProvider.overrideWithValue(_FakeUserRepo()),
+          ],
+          child: MaterialApp(
+            theme: gfThemeData(Brightness.light),
+            locale: const Locale('zh'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const PasskeySettingsPage(),
+          ),
+        ),
+      );
+      final hint = find.byKey(const ValueKey('passkey-biometric-hint'));
+
+      // The DEV row is above these windows. A first-time user should see
+      // the whole add button without scrolling past an empty illustration.
+      for (final (size, padding) in const [
+        (Size(678, 422), FakeViewPadding(right: 84, bottom: 34)),
+        (Size(874, 358), FakeViewPadding(left: 62, right: 62, bottom: 20)),
+      ]) {
+        tester.view
+          ..physicalSize = size
+          ..viewPadding = padding
+          ..padding = padding;
+        await tester.pumpAndSettle();
+        final add = find.widgetWithText(GfButton, '添加通行密钥');
+        expect(tester.takeException(), isNull);
+        expect(hint.hitTestable(), findsOneWidget);
+        expect(find.text('尚未添加通行密钥。').hitTestable(), findsOneWidget);
+        expect(
+          tester.getBottomRight(add).dy,
+          lessThanOrEqualTo(size.height - padding.bottom),
+          reason: 'Passkey setup action is clipped in $size',
+        );
+        expect(add.hitTestable(), findsOneWidget);
+      }
+
+      await tester.tap(find.text('添加通行密钥'));
+      await tester.pumpAndSettle();
+      final password = find.byType(TextField).last;
+      await tester.showKeyboard(password);
+      tester.view
+        ..viewInsets = const FakeViewPadding(bottom: 224)
+        ..padding = const FakeViewPadding(left: 62, right: 62);
+      await tester.pumpAndSettle();
+      expect(password.hitTestable(), findsOneWidget);
+      expect(tester.getBottomRight(password).dy, lessThanOrEqualTo(134));
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(GfAlertDialog), findsNothing);
+    },
+  );
 }

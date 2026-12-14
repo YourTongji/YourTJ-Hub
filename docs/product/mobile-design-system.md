@@ -291,6 +291,23 @@ overlays across every platform use the unified Liquid Glass overlay family (`GfB
 `GfGlassSurface.regular`, lightweight non-blurring barrier scrims (`12%` light / `38%` dark) and
 `GfOverlayAnchorGeometry` 4-quadrant and hinge-safe positioning (keeping menus and modals clear of
 active `.division` / `FoldingFeature` creases, top-right radial HUDs and `466×678` cover keyboards).
+Alerts account for overlapping keyboard and system insets once. The dialog follows the keyboard
+without a second padding animation. It keeps at least 16 logical pixels at the sides, reduces
+vertical margins while the keyboard is visible and lets oversized groups of actions scroll
+separately. When the dialog has less than 360 logical
+pixels of height, it also reduces field spacing and shows two lines of report text at a time.
+Narrow dialogs keep actions below the fields. This leaves room for the privacy notice, text
+field and character count on the portrait Duo cover with the development notice visible.
+At widths of at least 464 logical pixels, short dialogs place actions beside the form so the
+first field is reachable even before typing. When the title fits above the actions, the fields
+use the entire other column. Account dialogs and private notes use the same keyboard clearance. The account
+closure warning and the privacy notice for message reports stay above their controls,
+which share one row in short wide alerts. Longer translations, larger text and validation
+errors remain scrollable without replacing the active editor. The heading gets a wider
+action column when the alert uses one. The passkey setup and course review link
+dialogs own their input state until the controls leave the tree. On short screens the
+empty passkey list uses an inline symbol beside its label to leave the add action
+visible below the account security guidance.
 All overlays automatically follow the user's 4-mode `Glass Clarity` setting and system accessibility
 fallbacks, while Material form primitives (dropdowns, radio rows, switches, sliders) remain intact;
 see [0136](../decisions/0136-unified-liquid-glass-overlay-surfaces.md).
