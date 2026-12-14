@@ -1933,6 +1933,7 @@ export default {
     unavailable: 'Privacy policy is not published yet.',
   },
   coursesPage: {
+    loadMoreFailed: 'Could not load more courses. Please try again in a moment.',
     title: 'Course Catalog',
     subtitle: 'Browse courses, instructors, and offerings.',
     emptyTitle: 'No courses yet',

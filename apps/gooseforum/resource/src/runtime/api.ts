@@ -2073,12 +2073,20 @@ export async function listCourses(input: ListCoursesInput = {}): Promise<CourseC
   if (input.sortBy) params.set('sortBy', input.sortBy)
   params.set('page', String(input.page ?? 1))
   params.set('size', String(input.size ?? 20))
-  const response = await feedFetch(`/api/forum/courses?${params.toString()}`, {
-    headers: {
-      Accept: 'application/json',
-    },
-  })
-  return readApiResponse<CourseCatalogPageResult>(response, t('common.loadFailed'))
+  let response: Response | undefined
+  try {
+    response = await feedFetch(`/api/forum/courses?${params.toString()}`, {
+      headers: { Accept: 'application/json' },
+    })
+    return await readApiResponse<CourseCatalogPageResult>(response, t('common.loadFailed'))
+  } catch (error) {
+    if (error instanceof ApiResponseError) throw error
+    const temporarilyUnavailable = response && [502, 503, 504].includes(response.status)
+    if ((!response && error instanceof TypeError) || temporarilyUnavailable) {
+      throw new Error(t('coursesPage.loadMoreFailed'), { cause: error })
+    }
+    throw error
+  }
 }
 
 export interface ReviewPage {

@@ -103,3 +103,47 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 700 
     }
   })
 }
+
+test('课程目录翻页断网后提示重试，并以同一筛选继续第二页', async () => {
+  const page = await browser.newPage({ locale: 'zh-CN', viewport: { width: 390, height: 844 } })
+  try {
+    const course = id => ({ id, primaryCode: 'TEST-' + id, name: '合成课程 ' + id, creditX10: 20, department: '甲院', ratingAvg: 4, reviewCount: 1, recentTerms: [] })
+    const payload = {
+      component: 'course.index', version: '1', url: '/courses?keyword=合成&lang=zh', meta: { locale: 'zh' },
+      layout: {
+        site: { name: '测试', brandType: 'text', brandText: '测试' }, viewer: { id: 0, isAuthenticated: false, adminPermissions: [] },
+        sidebar: { main: [], resources: [], groups: [], categories: [] }, footer: { links: [], primary: [] },
+        unread: {}, posting: {}, theme: { current: 'gf-light' },
+      },
+      props: { query: { keyword: '合成', page: 1, size: 1 }, courses: [course(1)],
+        pagination: { page: 1, hasNext: true }, departments: [], terms: [], campuses: [], bookmarkedCourseIDs: [] },
+    }
+    await page.addInitScript(() => { delete window.IntersectionObserver })
+    const requests = []
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url())
+      if (url.origin !== origin) return route.abort()
+      if (url.pathname === '/courses') return route.fulfill({ contentType: 'text/html', body:
+        `<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body><script type="application/json" id="goose-payload">${JSON.stringify(payload)}</script><div id="goose-app"></div><script type="module" src="/assets/src/site/main.ts"></script></body></html>` })
+      if (url.pathname === '/api/forum/courses') {
+        requests.push(url.search)
+        if (requests.length === 1) return route.abort('connectionreset')
+        return route.fulfill({ json: { code: 0, result: { list: [course(2)], page: 2, hasNext: false } } })
+      }
+      if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { code: 0, result: {} } })
+      return route.continue()
+    })
+    await page.goto(origin + payload.url)
+    await page.getByRole('button', { name: '加载更多', exact: true }).click()
+    const retry = page.getByRole('button', { name: '重试', exact: true })
+    await retry.waitFor()
+    assert.equal(await page.locator('footer .text-error').innerText(), '暂时无法加载更多课程，请稍后重试。')
+    await page.getByText('合成课程 1', { exact: true }).filter({ visible: true }).waitFor()
+    await retry.click()
+    await page.getByText('合成课程 2', { exact: true }).filter({ visible: true }).waitFor()
+    assert.equal(requests.length, 2)
+    assert.equal(requests[0], requests[1])
+    assert.equal(new URLSearchParams(requests[1]).get('page'), '2')
+    assert.equal(new URLSearchParams(requests[1]).get('keyword'), '合成')
+  } finally { await page.close() }
+})
