@@ -14,6 +14,7 @@ import 'package:forum_app/src/pages/topic/topic_page.dart';
 import 'package:forum_app/src/pages/topic/topic_side_actions.dart';
 import 'package:forum_app/src/providers.dart';
 import 'package:forum_app/src/theme/glass_preferences_provider.dart';
+import 'package:forum_app/src/widgets/status_views.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
@@ -237,18 +238,55 @@ void main() {
     );
   }
 
-  testWidgets('Duo topic reading viewport ends above floating actions', (
+  testWidgets('topic scrolls beside the pill and clears it at the last reply', (
     tester,
   ) async {
     await _pumpTopic(
       tester,
-      size: const Size(528, 590),
+      size: const Size(528, 390),
       padding: const EdgeInsets.only(bottom: 20),
     );
     final dock = tester.getRect(find.byType(GfFloatingControls));
-    final reader = tester.getRect(find.byKey(const Key('topic-replies-pane')));
-    expect(reader.bottom, lessThanOrEqualTo(dock.top));
-    expect(dock.top - reader.bottom, lessThanOrEqualTo(16));
+    final scroll = find.descendant(
+      of: find.byKey(const Key('topic-replies-pane')),
+      matching: find.byType(CustomScrollView),
+    );
+    final controller = tester.widget<CustomScrollView>(scroll).controller!;
+    expect(tester.getRect(scroll).bottom, 390);
+    expect(dock.bottom, lessThanOrEqualTo(390 - 20));
+    final edge = find.byWidgetPredicate(
+      (widget) =>
+          widget is GfScrollEdgeBlur &&
+          widget.edge == GfScrollEdgePosition.bottom,
+    );
+    expect(edge, findsOneWidget);
+    expect(tester.getRect(edge), const Rect.fromLTWH(0, 370, 528, 20));
+    expect(
+      find.descendant(of: edge, matching: find.byType(BackdropFilter)),
+      findsNothing,
+    );
+    await tester.dragFrom(dock.center, const Offset(0, -75));
+    await tester.pumpAndSettle();
+    expect(controller.offset, 0, reason: 'The pill intercepts its own touches');
+    final gutter = Offset(dock.left / 2, dock.center.dy);
+    await tester.dragFrom(gutter, const Offset(0, -75));
+    await tester.pumpAndSettle();
+    expect(controller.offset, greaterThan(0));
+    expect(tester.getRect(find.byType(GfFloatingControls)), dock);
+
+    controller.jumpTo(controller.position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    final lastReply = find.text('这是一条可长按的评论内容');
+    expect(lastReply.hitTestable(), findsOneWidget);
+    expect(tester.getRect(lastReply).bottom, lessThan(dock.top));
+    final footer = tester.getRect(find.byType(GfListFooter));
+    expect(dock.top - footer.bottom, inInclusiveRange(0, 16));
+    await tester.tap(find.text('1 / 2'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getRect(find.byType(GfPostPositionRail)).bottom,
+      lessThan(dock.top),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -396,18 +434,26 @@ void main() {
     );
     final input = find.byType(GfFloatingComposer);
     final reader = find.byKey(const Key('topic-replies-pane'));
-    final initialBottom = tester.getRect(reader).bottom;
-    expect(initialBottom, lessThanOrEqualTo(tester.getRect(input).top));
-    await tester.enterText(
-      find.descendant(of: input, matching: find.byType(EditableText)),
-      '一行\n两行\n三行',
+    final field = find.descendant(
+      of: input,
+      matching: find.byType(EditableText),
     );
+    expect(tester.getRect(reader).bottom, 678);
+    await tester.tap(field);
     await tester.pumpAndSettle();
-    expect(tester.getRect(reader).bottom, lessThan(initialBottom));
+    final oneLine = tester.getRect(reader).bottom;
+    expect(oneLine, lessThanOrEqualTo(tester.getRect(input).top));
+    await tester.enterText(field, '一行\n两行\n三行');
+    await tester.pumpAndSettle();
+    expect(tester.getRect(reader).bottom, lessThan(oneLine));
     expect(
       tester.getRect(reader).bottom,
       lessThanOrEqualTo(tester.getRect(input).top),
     );
+    tester.widget<EditableText>(field).focusNode.unfocus();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(reader).bottom, 678);
+    expect(tester.widget<EditableText>(field).controller.text, '一行\n两行\n三行');
     expect(tester.takeException(), isNull);
   });
 

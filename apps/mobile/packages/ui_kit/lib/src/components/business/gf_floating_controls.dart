@@ -212,6 +212,8 @@ class _ReplyControl extends StatelessWidget {
             constraints.maxWidth;
         return Tooltip(
           message: label,
+          // iOS combines the tooltip with the accessible name below.
+          excludeFromSemantics: true,
           child: Semantics(
             label: label,
             button: true,

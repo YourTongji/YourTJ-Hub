@@ -411,9 +411,8 @@ class _GfShellState extends ConsumerState<GfShell> with WidgetsBindingObserver {
     widget.navigationShell.goBranch(index);
   }
 
-  // The backdrop travels with the dock, including during a partial drag.
-  // Its painted bounds also block taps on covered feed actions. Keep the
-  // scrolling viewport unchanged so revealing the bar never moves a row.
+  // Fade only within the moving dock. Its touch shield is independent of
+  // the gradient, so even a partially visible dock protects covered rows.
   Widget _bottomChrome(Widget navigation) {
     final base = GfTheme.colorsOf(context).base100;
     return ReadingChromeSlide(
@@ -430,12 +429,15 @@ class _GfShellState extends ConsumerState<GfShell> with WidgetsBindingObserver {
             child: ExcludeSemantics(excluding: hidden, child: child),
           );
         },
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: base,
-            boxShadow: [BoxShadow(color: base, blurRadius: 8, spreadRadius: 3)],
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          child: GfScrollEdgeBlur(
+            edge: GfScrollEdgePosition.bottom,
+            // The glass dock already samples the backdrop. Only tint its edge.
+            clarity: GfGlassClarity.off,
+            baseColor: base,
+            child: navigation,
           ),
-          child: navigation,
         ),
       ),
     );

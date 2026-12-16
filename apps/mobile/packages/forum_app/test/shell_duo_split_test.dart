@@ -251,6 +251,22 @@ void main() {
       tester.view.physicalSize = const Size(669, 951);
       await tester.pumpAndSettle();
       expect(find.byType(GfFloatingTabDock), findsOneWidget);
+      final edge = find.ancestor(
+        of: find.byType(GfFloatingTabDock),
+        matching: find.byType(GfScrollEdgeBlur),
+      );
+      expect(edge, findsOneWidget);
+      final protection = tester.widget<GfScrollEdgeBlur>(edge);
+      expect(protection.edge, GfScrollEdgePosition.bottom);
+      expect(protection.style, GfScrollEdgeStyle.soft);
+      final dock = find.byType(GfFloatingTabDock);
+      final filters = find.byType(BackdropFilter);
+      expect(
+        find.descendant(of: edge, matching: filters).evaluate().length,
+        find.descendant(of: dock, matching: filters).evaluate().length,
+        reason: 'Only the dock needs a backdrop filter',
+      );
+      expect(tester.getRect(edge).top, tester.getRect(dock).top);
       expect(find.byType(GfSideThumbRail), findsNothing);
 
       // 4. DuoInnerLandscape (951x669): right-edge vertical GfSideThumbRail.
@@ -415,6 +431,11 @@ void main() {
       final controls = tester.getRect(find.byType(GfFloatingControls));
       final dock = tester.getRect(find.byKey(const Key('folded-dock')));
       expect(controls.bottom, lessThanOrEqualTo(dock.top));
+      final thread = find.descendant(
+        of: find.byKey(const Key('topic-replies-pane')),
+        matching: find.byType(CustomScrollView),
+      );
+      expect(tester.getRect(thread).bottom, dock.bottom);
       final retainedFeed = find.byType(GfTopicList, skipOffstage: false);
       expect(
         TickerMode.valuesOf(tester.element(retainedFeed)).enabled,
