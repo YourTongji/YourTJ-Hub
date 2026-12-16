@@ -995,7 +995,8 @@ validation; simulator/debug execution does not establish production frame-rate g
   view, then shows that title. Actions use Web's semantic tints and localized accessible labels;
   the like action includes its count. Reply actions use the comment-plus glyph rather than a
   return-arrow glyph. The reply heading has no decorative discussion icon.
-  Topic subscriptions use topic-specific labels; reply commands have no toggle semantics. The dock
+  Topic subscriptions use topic-specific labels. The reply command has no toggle state and
+  exposes its name once to screen readers, even when only its icon fits. The dock
   keeps the floor number at its natural width and switches to an accessible icon-only reply action
   when that action's label cannot fit, including long translations and enlarged text, reserving no
   room for that action when a locked topic or restricted category omits it; the number itself only

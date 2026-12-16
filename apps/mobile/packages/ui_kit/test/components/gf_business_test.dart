@@ -53,6 +53,37 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('reply action has one accessible name with or without text', (
+      tester,
+    ) async {
+      const label = 'Join discussion';
+      for (final width in [80.0, 360.0]) {
+        await tester.pumpWidget(
+          gfApp(
+            SizedBox(
+              width: width,
+              child: GfFloatingControls(
+                actions: const [],
+                onOpenReply: () {},
+                joinLabel: label,
+              ),
+            ),
+          ),
+        );
+        expect(find.text(label), width == 80 ? findsNothing : findsOneWidget);
+        expect(find.byTooltip(label), findsOneWidget);
+        expect(
+          tester.getSemantics(find.bySemanticsLabel(label)),
+          isSemantics(
+            label: label,
+            tooltip: '',
+            isButton: true,
+            hasTapAction: true,
+          ),
+        );
+      }
+    });
+
     testWidgets('localized dock fits narrow screens and large text', (
       tester,
     ) async {
