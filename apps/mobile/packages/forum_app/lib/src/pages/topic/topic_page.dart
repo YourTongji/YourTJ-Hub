@@ -62,6 +62,7 @@ class TopicPage extends ConsumerStatefulWidget {
     required this.topicId,
     this.initialPostNo,
     this.embedded = false,
+    this.bottomNavigationInset = 0,
     this.onBackOverride,
     this.onExpandFullScreen,
   });
@@ -72,6 +73,10 @@ class TopicPage extends ConsumerStatefulWidget {
   /// True when rendered inside a Home or Category Master-Detail split pane.
   /// Omits outer [ReadingPageWindow] and native side-pocket chrome.
   final bool embedded;
+
+  /// Extra clearance for the host's bottom navigation, excluding safe area.
+  final double bottomNavigationInset;
+
   final VoidCallback? onBackOverride;
   final VoidCallback? onExpandFullScreen;
 
@@ -2951,6 +2956,13 @@ class _TopicPageState extends ConsumerState<TopicPage>
                             },
                           ),
                         ),
+                        // Only the end of the thread clears the floating bar.
+                        // The rest of the list can scroll behind the glass.
+                        SliverToBoxAdapter(
+                          child: SizedBox(
+                            height: MediaQuery.paddingOf(context).bottom,
+                          ),
+                        ),
                       ],
                     ),
                   );
@@ -3194,6 +3206,8 @@ class _TopicPageState extends ConsumerState<TopicPage>
                   left: commentsLeft,
                   child: _ReplyWorkspace(
                     editing: _composerOpen,
+                    quickReplyFocused: _quickReplyFocus.hasFocus,
+                    navigationInset: widget.bottomNavigationInset,
                     composer: composer,
                     reader: Stack(
                       children: [
@@ -3208,7 +3222,6 @@ class _TopicPageState extends ConsumerState<TopicPage>
                             bottom: 8,
                             child: SafeArea(
                               top: false,
-                              bottom: false,
                               child: GfGlassSurface.regular(
                                 shape: GfGlassShape.superellipse,
                                 borderRadius: const BorderRadius.all(
@@ -4316,50 +4329,76 @@ class _ReplySaveStatus extends StatelessWidget {
   }
 }
 
-/// Reserve the entire measured dock, including mentions and the input
-/// accessory, before laying out the scroll view. Its editor can be narrower
-/// than the pane. Never let taps through either side to the thread below.
+/// Measure the controls in the replies pane only. While reading, extendBody
+/// exposes their exact height as bottom padding for the footer and floor
+/// picker. While writing, reserve the whole row, including the keyboard, so
+/// taps beside a narrow editor cannot reach the thread underneath.
 class _ReplyWorkspace extends StatelessWidget {
   const _ReplyWorkspace({
     required this.editing,
+    required this.quickReplyFocused,
+    required this.navigationInset,
     required this.reader,
     required this.composer,
   });
 
   final bool editing;
+  final bool quickReplyFocused;
+  final double navigationInset;
   final Widget reader;
   final Widget composer;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, pane) => Column(
-      children: [
-        Expanded(
-          child: LayoutBuilder(
-            // Keep the mounted scroll position even when the keyboard
-            // leaves too little space for a single readable row.
-            builder: (context, available) => Offstage(
-              offstage: available.maxHeight < kMinInteractiveDimension,
-              child: reader,
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final keyboard = media.viewInsets.bottom;
+    final floating = !editing && !quickReplyFocused && keyboard == 0;
+    return Scaffold(
+      primary: false,
+      resizeToAvoidBottomInset: false,
+      extendBody: floating,
+      body: LayoutBuilder(
+        // Keep the mounted scroll position even when the keyboard
+        // leaves too little space for a single readable row.
+        builder: (context, available) => Offstage(
+          offstage: available.maxHeight < kMinInteractiveDimension,
+          child: reader,
+        ),
+      ),
+      // The editor owns safe areas and the input accessory. Preserve the
+      // pane's insets instead of restoring viewPadding under the keyboard.
+      bottomNavigationBar: MediaQuery(
+        data: media,
+        child: Stack(
+          children: [
+            // Soften the system gesture area only. A shared navigation
+            // dock already protects this edge when the topic is embedded.
+            if (floating && navigationInset == 0 && media.padding.bottom > 0)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: GfScrollEdgeBlur(
+                  edge: GfScrollEdgePosition.bottom,
+                  clarity: GfGlassClarity.off,
+                  extent: media.padding.bottom,
+                ),
+              ),
+            Padding(
+              key: const Key('topic-composer-pane'),
+              padding: editing
+                  ? EdgeInsets.only(bottom: navigationInset)
+                  : EdgeInsets.fromLTRB(
+                      12,
+                      8,
+                      12,
+                      12 + keyboard + navigationInset,
+                    ),
+              child: composer,
             ),
-          ),
+          ],
         ),
-        ConstrainedBox(
-          key: const Key('topic-composer-pane'),
-          constraints: BoxConstraints(maxHeight: pane.maxHeight),
-          child: Padding(
-            padding: editing
-                ? EdgeInsets.zero
-                : EdgeInsets.fromLTRB(
-                    12,
-                    8,
-                    12,
-                    12 + MediaQuery.viewInsetsOf(context).bottom,
-                  ),
-            child: composer,
-          ),
-        ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }

@@ -1271,8 +1271,8 @@ class _HomePageState extends ConsumerState<HomePage>
                 userClarity: userClarity,
               );
 
-        // A folded reader is still inside the Home branch. TopicPage owns
-        // its safe-area padding, and the keyboard temporarily hides the dock.
+        // Folding keeps the topic inside Home. Lift only its controls above
+        // the shared dock. The thread can still scroll to the window edge.
         final dockInset =
             !useSplit &&
                 selectedId != null &&
@@ -1291,16 +1291,13 @@ class _HomePageState extends ConsumerState<HomePage>
           showDetailOnSinglePane: selectedId != null,
           detail: selectedId == null
               ? null
-              : Padding(
-                  padding: EdgeInsets.only(bottom: dockInset),
-                  child: TopicPage(
-                    key: _topicKeyFor(selectedId),
-                    topicId: selectedId,
-                    embedded: true,
-                    onBackOverride: () =>
-                        setState(() => _selectedTopicId = null),
-                    onExpandFullScreen: () => context.push('/p/$selectedId'),
-                  ),
+              : TopicPage(
+                  key: _topicKeyFor(selectedId),
+                  topicId: selectedId,
+                  embedded: true,
+                  bottomNavigationInset: dockInset,
+                  onBackOverride: () => setState(() => _selectedTopicId = null),
+                  onExpandFullScreen: () => context.push('/p/$selectedId'),
                 ),
           emptyDetail: const TopicSelectionPrompt(
             key: ValueKey('home-split-empty-detail'),

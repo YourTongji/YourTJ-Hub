@@ -172,9 +172,16 @@ quick-reply orb and long-press `showGfContextMenu` actions. Guests can tap Join 
 sign in. A reader with posting permission gets a baseline-aligned `GfFloatingComposer`.
 The focused field stays above the keyboard and keeps its draft and selection if folding or the
 keyboard hides the side controls. A verification request opens the full editor with that draft.
-The reader and floor picker end above the measured action row or multiline quick reply. The
-expanded editor can occupy the full comments pane. Folding combines both panes into one reading column up to
-`720` pixels while mapping relative scroll offsets and preserving the unsent reply draft; see
+While reading, the thread scrolls behind the floating actions or idle quick reply. Readers can
+start a scroll beside the controls. The list reserves the measured bar height at its end so the
+last reply and footer can scroll fully above the controls. The floor picker also clears the bar.
+The thread fades only in the bottom safe area behind the system gesture indicator. When Home
+shows a detail in one column above the shared navigation dock, the controls sit above the dock
+and the thread continues behind both. The dock provides the fade in that layout.
+When the quick reply has focus or the full editor opens, the reader ends above the input area.
+The expanded editor can occupy the full comments pane. Folding combines both panes into one
+reading column up to `720` pixels while mapping relative scroll offsets and preserving the unsent
+reply draft. See
 [0111](../decisions/0111-topic-content-and-comments-panes.md).
 
 `Current`: when a notification or floor deep link opens a reply window that omits floor 1, the App
@@ -389,8 +396,9 @@ The following presets apply when the display is flat.
   icon-only floating dock on compact windows: a 56-logical-pixel pill, centered within 20-pixel side
   margins and at most 330 pixels wide, so labels never add height or grow with text size. On iOS it
   floats over the home indicator; on Android it sits above the system navigation. Content scrolls
-  beneath a moving backdrop that shields the covered rows from taps. Each destination keeps
-  its localized name for screen readers. Unread marks are tucked into the top-trailing corner
+  beneath the dock and fades toward the bottom edge. The visible dock still blocks taps on
+  covered rows while moving. Each destination keeps its localized name for screen readers.
+  Unread marks are tucked into the top-trailing corner
   of the destination icon, as system tab bars place them: a dot, or a count capsule with tabular
   digits capped at `99+`. Instead of a coloured ring, each mark knocks a thin gap out of the icon
   behind it so it reads on glass and on the lens alike; it travels and magnifies with its icon,
