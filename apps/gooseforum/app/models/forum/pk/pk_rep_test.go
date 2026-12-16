@@ -21,13 +21,13 @@ func TestCleanupOldFetchLogsPhysicallyRemovesStaleRunningRow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateFetchLog: %v", err)
 	}
-	// 回拨 created_at 至 30 天前，使其落入清理窗口。
+	// 回拨创建和开始时间，模拟长期未活动的运行。
 	// 注意：created_at 带 `<-:create` 标签，gorm 会过滤对该列的 Update，
 	// 必须走原始 SQL 才能回拨（review P2 测试修正）。
 	past := time.Now().Add(-31 * 24 * time.Hour)
 	if err := conn.Exec(
-		"UPDATE "+fetchLogTableName+" SET created_at = ? WHERE id = ?",
-		past, created.Id,
+		"UPDATE "+fetchLogTableName+" SET created_at = ?, started_at = ? WHERE id = ?",
+		past, past, created.Id,
 	).Error; err != nil {
 		t.Fatalf("backdate created_at: %v", err)
 	}
@@ -48,5 +48,52 @@ func TestCleanupOldFetchLogsPhysicallyRemovesStaleRunningRow(t *testing.T) {
 	// running_key 唯一索引已释放：同一 calendar 可重新创建 running 日志。
 	if _, err := CreateFetchLog(calendarID); err != nil {
 		t.Fatalf("CreateFetchLog after cleanup: %v (running_key unique index still occupied?)", err)
+	}
+}
+
+// A reclaimed log keeps its old creation time but must survive cleanup both while
+// the fresh lease is active and after the resumed sync records its result.
+func TestCleanupOldFetchLogsKeepsRecentlyResumedRun(t *testing.T) {
+	conn := dbconnect.Connect()
+	if err := conn.AutoMigrate(&FetchLogEntity{}); err != nil {
+		t.Fatalf("migrate fetch log: %v", err)
+	}
+	const calendarID = uint64(982002)
+	run, err := CreateFetchLogForAudience(AudienceGraduate, calendarID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	past := time.Now().Add(-31 * 24 * time.Hour)
+	if err := conn.Exec(
+		"UPDATE "+fetchLogTableName+" SET created_at = ?, started_at = ?, finished_at = ?, status = ?, running_key = NULL WHERE id = ?",
+		past, past, past, FetchStatusFailed, run.Id,
+	).Error; err != nil {
+		t.Fatal(err)
+	}
+	claimed, err := ClaimFetchLog(run.Id, FetchStatusFailed, run.LeaseVersion)
+	if err != nil || !claimed {
+		t.Fatalf("claim resumed run: claimed=%t err=%v", claimed, err)
+	}
+	if err := CleanupOldFetchLogs(); err != nil {
+		t.Fatal(err)
+	}
+	resumed, ok := LatestFetchLogByAudienceCalendar(AudienceGraduate, calendarID)
+	if !ok || resumed.Id != run.Id || resumed.Status != FetchStatusRunning {
+		t.Fatalf("cleanup discarded active resumed run: ok=%t log=%+v", ok, resumed)
+	}
+
+	now := time.Now()
+	resumed.Status = FetchStatusCompleted
+	resumed.FinishedAt = &now
+	resumed.RowsWritten = 7
+	if err := SaveFetchLog(&resumed); err != nil {
+		t.Fatal(err)
+	}
+	if err := CleanupOldFetchLogs(); err != nil {
+		t.Fatal(err)
+	}
+	completed, ok := LatestFetchLogByAudienceCalendar(AudienceGraduate, calendarID)
+	if !ok || completed.Status != FetchStatusCompleted || completed.RowsWritten != 7 {
+		t.Fatalf("cleanup discarded completed resumed run: ok=%t log=%+v", ok, completed)
 	}
 }
