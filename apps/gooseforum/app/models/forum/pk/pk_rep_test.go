@@ -97,3 +97,53 @@ func TestCleanupOldFetchLogsKeepsRecentlyResumedRun(t *testing.T) {
 		t.Fatalf("cleanup discarded completed resumed run: ok=%t log=%+v", ok, completed)
 	}
 }
+
+func TestCleanupOldFetchLogsTerminalRows(t *testing.T) {
+	conn := dbconnect.Connect()
+	if err := conn.AutoMigrate(&FetchLogEntity{}); err != nil {
+		t.Fatal(err)
+	}
+
+	now := time.Now()
+	old := now.Add(-31 * 24 * time.Hour)
+	recent := now.Add(-24 * time.Hour)
+	for _, tc := range []struct {
+		name       string
+		finishedAt time.Time
+		wantCount  int64
+	}{
+		{name: "recent finish is retained", finishedAt: recent, wantCount: 1},
+		{name: "stale finish is physically deleted", finishedAt: old, wantCount: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Seed the completed row directly so claiming a lease cannot refresh StartedAt.
+			row := FetchLogEntity{
+				Audience:   string(AudienceGraduate),
+				CalendarId: 982003,
+				Status:     FetchStatusCompleted,
+				CreatedAt:  old,
+				StartedAt:  &old,
+				FinishedAt: &tc.finishedAt,
+			}
+			if err := conn.Create(&row).Error; err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() {
+				if err := conn.Unscoped().Delete(&row).Error; err != nil {
+					t.Errorf("remove test row: %v", err)
+				}
+			})
+
+			if err := CleanupOldFetchLogs(); err != nil {
+				t.Fatal(err)
+			}
+			var count int64
+			if err := conn.Unscoped().Model(&FetchLogEntity{}).Where("id = ?", row.Id).Count(&count).Error; err != nil {
+				t.Fatal(err)
+			}
+			if count != tc.wantCount {
+				t.Fatalf("rows after cleanup = %d, want %d", count, tc.wantCount)
+			}
+		})
+	}
+}
