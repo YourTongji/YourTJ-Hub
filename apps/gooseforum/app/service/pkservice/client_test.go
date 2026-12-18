@@ -301,14 +301,14 @@ func TestGraduateFetchPageUsesEnquiryOfCoursesAndBothTrainingLevels(t *testing.T
 		}
 		levels = append(levels, payload.Condition.TrainingLevel)
 
-		list := []CourseRaw{rawCourse(1, "M001")}
+		list := []int{1}
 		total := 1
 		if payload.Condition.TrainingLevel == "6" {
-			list = append(list, rawCourse(2, "P002"))
+			list = append(list, 2)
 			total = 2
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(pageResponse(total, list)))
+		writeGraduatePage(t, w, total, list)
 	}))
 	t.Cleanup(srv.Close)
 

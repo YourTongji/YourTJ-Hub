@@ -161,6 +161,13 @@ func syncOneCalendar(ctx context.Context, client *onesystemClient, cookie string
 		}
 	}
 
+	// Older graduate imports advanced the cursor even when every class lacked
+	// the undergraduate ID. Replay from page one under the same lease; the
+	// first valid page must arrive before any stored classes are replaced.
+	if audience == AudienceGraduate && log.RowsWritten == 0 {
+		resume = false
+	}
+
 	startPage := 1
 	if resume {
 		startPage = log.LastCommittedPage + 1
@@ -175,6 +182,7 @@ func syncOneCalendar(ctx context.Context, client *onesystemClient, cookie string
 		// graduateSeen 的生命周期必须覆盖一个学期的所有分页，防止同一教学班在
 		// 硕士/博士两次查询或不同页面中重复计入；下一个学期重新开始去重。
 		client.graduateSeen = make(map[uint64]struct{})
+		client.graduateTotals = nil
 		if resume {
 			written, err := pk.ListCourseDetailsByAudienceCalendar(audience, calendarId)
 			if err != nil {
@@ -192,11 +200,16 @@ func syncOneCalendar(ctx context.Context, client *onesystemClient, cookie string
 		return result, markFailed(log, err)
 	}
 
+	if audience == AudienceGraduate && startPage == 1 && len(first.Data.List) == 0 {
+		return result, markFailed(log, errors.New("研究生课程查询首批未返回教学班，已保留原有学期数据"))
+	}
+
 	// cookie 有效后才清空：全新同步，或续跑且上一轮仅删未写（lastCommittedPage==0 且无写入）时补删。
 	if !resume || (log.LastCommittedPage == 0 && log.RowsWritten == 0) {
 		if err := deleteCalendarDataForAudience(log, audience, calendarId); err != nil {
 			return result, markFailed(log, err)
 		}
+		log.LastCommittedPage = 0
 	}
 
 	result.pages++
