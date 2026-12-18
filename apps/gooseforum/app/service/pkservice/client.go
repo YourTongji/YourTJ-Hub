@@ -67,16 +67,19 @@ type TeacherRaw struct {
 	TeacherName string  `json:"teacherName"`
 }
 
-type manualArrangePage struct {
+type onesystemPage[T any] struct {
 	Code onesystemCode `json:"code"` // 0 或 200=成功；其他=业务/鉴权失败（一系统 HTTP 200 信封，真实成功码为 200）
 	Msg  string        `json:"msg"`
 	Data struct {
-		Total_ int         `json:"total_"`
-		List   []CourseRaw `json:"list"`
+		Total_ int `json:"total_"`
+		List   []T `json:"list"`
 	} `json:"data"`
 	// PageCount 是研究生双层查询合并后的真实最大页数；本科沿用 Data.Total_ 计算。
 	PageCount int `json:"-"`
 }
+
+// coursePage contains rows normalized for the common batch writer.
+type coursePage = onesystemPage[CourseRaw]
 
 // onesystemCode 解析一系统响应信封的 code 字段：0 或 200 表示成功，其他表示业务/鉴权失败。
 // 对照 serverless 上游（courseSync.ts code===200、sync.ts 仅检查 HTTP res.ok），
@@ -116,6 +119,7 @@ type onesystemClient struct {
 	audience             Audience
 	graduateEndpointPath string
 	graduateSeen         map[uint64]struct{}
+	graduateTotals       map[string]int
 	httpClient           *http.Client
 	maxAttempts          int
 	backoff              func(attempt int) time.Duration
@@ -159,14 +163,14 @@ func backoffDuration(attempt int) time.Duration {
 
 // fetchPage 抓取一页。研究生上游需要分别查询硕士（4）和博士（6），再合并去重；
 // 非可重试 HTTP 状态返回带状态码与响应体摘要的错误（AC2）。
-func (c *onesystemClient) fetchPage(ctx context.Context, credential string, calendarId, pageNum, pageSize int) (*manualArrangePage, error) {
+func (c *onesystemClient) fetchPage(ctx context.Context, credential string, calendarId, pageNum, pageSize int) (*coursePage, error) {
 	if c.audience == AudienceGraduate {
 		return c.fetchGraduatePage(ctx, credential, calendarId, pageNum, pageSize)
 	}
 	return c.fetchUndergraduatePage(ctx, credential, calendarId, pageNum, pageSize)
 }
 
-func (c *onesystemClient) fetchUndergraduatePage(ctx context.Context, cookie string, calendarId, pageNum, pageSize int) (*manualArrangePage, error) {
+func (c *onesystemClient) fetchUndergraduatePage(ctx context.Context, cookie string, calendarId, pageNum, pageSize int) (*coursePage, error) {
 	payload := map[string]any{
 		"condition": map[string]any{
 			"trainingLevel":     "",
@@ -191,12 +195,19 @@ func (c *onesystemClient) fetchUndergraduatePage(ctx context.Context, cookie str
 // fetchGraduatePage 查询 allArrangementCourses 的研究生培养层次。接口的 trainingLevel
 // 不是可省略的全量开关，因此硕士/博士各请求一次；同一教学班可能同时出现在两层结果中，
 // 按上游教学班 ID 去重，避免 rowsWritten 和后续关联重复计数。
-func (c *onesystemClient) fetchGraduatePage(ctx context.Context, token string, calendarId, pageNum, pageSize int) (*manualArrangePage, error) {
+func (c *onesystemClient) fetchGraduatePage(ctx context.Context, token string, calendarId, pageNum, pageSize int) (*coursePage, error) {
 	if c.graduateSeen == nil {
 		c.graduateSeen = make(map[uint64]struct{})
 	}
-	merged := &manualArrangePage{}
+	if c.graduateTotals == nil {
+		c.graduateTotals = make(map[string]int)
+	}
+	merged := &coursePage{}
 	for _, level := range []string{"4", "6"} {
+		if total, known := c.graduateTotals[level]; known && pageNum > 1 && (pageNum-1)*pageSize >= total {
+			merged.Data.Total_ += total
+			continue
+		}
 		payload := map[string]any{
 			"condition": map[string]any{
 				"calendarId":     strconv.Itoa(calendarId),
@@ -222,6 +233,7 @@ func (c *onesystemClient) fetchGraduatePage(ctx context.Context, token string, c
 		if err != nil {
 			return nil, err
 		}
+		c.graduateTotals[level] = page.Data.Total_
 		pages := 1
 		if page.Data.Total_ > 0 {
 			pages = (page.Data.Total_ + pageSize - 1) / pageSize
@@ -230,12 +242,14 @@ func (c *onesystemClient) fetchGraduatePage(ctx context.Context, token string, c
 			merged.PageCount = pages
 		}
 		merged.Data.Total_ += page.Data.Total_
-		merged.Data.List = appendUniqueCourses(merged.Data.List, page.Data.List, c.graduateSeen)
+		if pageNum <= pages {
+			merged.Data.List = appendGraduateCourses(merged.Data.List, page.Data.List, c.graduateSeen)
+		}
 	}
 	return merged, nil
 }
 
-func (c *onesystemClient) fetchWithRetry(ctx context.Context, credential string, body []byte) (*manualArrangePage, error) {
+func (c *onesystemClient) fetchWithRetry(ctx context.Context, credential string, body []byte) (*coursePage, error) {
 	var lastErr error
 	attempts := 0
 	for attempt := 1; attempt <= c.maxAttempts; attempt++ {
@@ -253,13 +267,9 @@ func (c *onesystemClient) fetchWithRetry(ctx context.Context, credential string,
 	return nil, fmt.Errorf("一系统请求失败（尝试 %d 次后失败）: %w", attempts, lastErr)
 }
 
-func appendUniqueCourses(dst []CourseRaw, src []CourseRaw, seen map[uint64]struct{}) []CourseRaw {
+func appendGraduateCourses(dst []CourseRaw, src []CourseRaw, seen map[uint64]struct{}) []CourseRaw {
 	for _, course := range src {
-		if course.Id == nil {
-			dst = append(dst, course)
-			continue
-		}
-		id := *course.Id
+		id := *course.Id // validated by decodeCoursePage before merging levels
 		if _, ok := seen[id]; ok {
 			continue
 		}
@@ -270,7 +280,7 @@ func appendUniqueCourses(dst []CourseRaw, src []CourseRaw, seen map[uint64]struc
 }
 
 // tryFetch 执行单次 POST；返回 (page, 是否可重试, 错误)。
-func (c *onesystemClient) tryFetch(ctx context.Context, credential string, body []byte) (*manualArrangePage, bool, error) {
+func (c *onesystemClient) tryFetch(ctx context.Context, credential string, body []byte) (*coursePage, bool, error) {
 	requestURL := c.baseURL
 	if c.graduateEndpointPath != "" {
 		requestURL = strings.TrimRight(requestURL, "/") + c.graduateEndpointPath
@@ -302,8 +312,8 @@ func (c *onesystemClient) tryFetch(ctx context.Context, credential string, body 
 		return nil, false, fmt.Errorf("读取响应失败: %w", readErr)
 	}
 	if resp.StatusCode == http.StatusOK {
-		var page manualArrangePage
-		if err := json.Unmarshal(respBody, &page); err != nil {
+		page, err := decodeCoursePage(respBody, c.audience)
+		if err != nil {
 			return nil, false, fmt.Errorf("一系统返回无法解析: %w", err)
 		}
 		if code := int64(page.Code); code != 0 && code != 200 {
@@ -318,7 +328,7 @@ func (c *onesystemClient) tryFetch(ctx context.Context, credential string, body 
 			}
 			return nil, false, fmt.Errorf("一系统返回业务失败: code=%d %s", code, hint)
 		}
-		return &page, false, nil
+		return page, false, nil
 	}
 	hint := redactCredentials(strings.TrimSpace(string(respBody)))
 	if len(hint) > 200 {

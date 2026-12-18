@@ -195,7 +195,7 @@ func TestValidateCredentialGraduatePath(t *testing.T) {
 			t.Errorf("calendarId = %q, want 121", payload.Condition.CalendarID)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(pageResponse(1, []CourseRaw{rawCourse(1, "M001")})))
+		writeGraduatePage(t, w, 1, []int{1})
 	}))
 	t.Cleanup(srv.Close)
 	t.Cleanup(overrideValidateClientBuilder(t, srv))

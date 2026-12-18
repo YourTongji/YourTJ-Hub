@@ -882,6 +882,12 @@ CLI 同步（运维 cron 等自动化场景）：
 本科同步继续使用一系统 `manualArrange/page?profile` 接口和 Cookie header；研究生同步
 使用 `EnquiryOfCourses` 页面的 `allArrangementCourses` 接口，通过 `X-Token` 查询
 `trainingLevel=4`（硕士）与 `trainingLevel=6`（博士），合并结果并按教学班 ID 去重。
+研究生响应用 `teachClassId` 作为教学班 ID（本科用 `id`）；任一行的 `teachClassId` 缺失或
+不在有效数值范围内时整页判为失败。当前映射只写入教学班、课程、学分、校区、学院与学期
+字段，不消费教师与排课字段（如 `teacherName`、`timeTableList`），不生成教师或时间片
+记录。研究生不派生 `newCode`，有效班号回退 `teachClassCode`（`code`）；`newCourseCode`
+原样入库。从第 1 页开始抓取且第 1 页返回为空时同步标记 `failed` 并保留原学期数据，不
+执行清空；若上游确实清空某学期，需管理员确认来源后处理。
 - 运维 cron（每日，选课季加频；**推荐在管理端「定时同步」开启进程内 cron，无需外部 crontab**）：
 
   ```bash
@@ -894,8 +900,10 @@ CLI 同步（运维 cron 等自动化场景）：
 可在 `config.toml` 设置 `[cron].enabled = false`；该开关会同时停用应用内 scheduler
 （含排课定时同步与 wiki 定时同步），不会停用 task queue worker 或手动 CLI。
 
-- 行为保证：同一受众、同一学期重复执行先清空再全量重写（幂等，不翻倍）；同步中断后重跑从失败批次
-  续跑（`pk_fetch_log` 游标），不回滚已成功批次；Cookie 失效时报 HTTP 状态与提示并标记
+- 行为保证：同一受众、同一学期重复执行先清空再全量重写（幂等，不翻倍；研究生首批为空时
+  除外，见上）；同步中断后重跑从失败批次续跑（`pk_fetch_log` 游标），不回滚已成功批次；
+  研究生历史零写入（`rows_written=0`）的 failed 或过期 running 日志重跑时从第 1 页重新
+  抓取，收到有效首页后才替换旧数据；Cookie 失效时报 HTTP 状态与提示并标记
   fetchlog `failed`，且不删除存量数据；无效 Cookie 不会破坏已同步数据。
 - 失败告警（issue #855）：同步标记 `failed`（典型为凭证失效）后，向所有具 SiteManager
   权限（含 Admin 角色）的活跃用户发送站内系统通知（标题「一系统排课同步失败」，正文含

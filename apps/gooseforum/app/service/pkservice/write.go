@@ -131,7 +131,12 @@ func writeBatchTxInnerForAudience(tx *gorm.DB, audience pk.Audience, calendarId 
 			majorNamesByClass[pk.ScopeID(audience, teachingClassId)] = classMajorNames
 		}
 
-		newCourseCode, newCode := computeNewCode(course.NewCourseCode, course.Code, course.CourseCode)
+		newCourseCode := strings.TrimSpace(course.NewCourseCode)
+		var newCode string
+		if audience == AudienceUndergraduate {
+			// Only manualArrange defines the legacy class-code suffix conversion.
+			_, newCode = computeNewCode(newCourseCode, course.Code, course.CourseCode)
+		}
 		var credit *float64
 		if course.Credits != nil {
 			credit = course.Credits

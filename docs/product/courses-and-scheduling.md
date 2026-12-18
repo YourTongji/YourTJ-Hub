@@ -146,6 +146,7 @@ Flutter 提供 CSV／PNG；有冲突时导出前提示，PNG 使用独立海报�
 离线导入验证 manifest、校验和与授权引用，支持 dry-run、隔离失败记录及幂等重试。
 
 当前公开课程编号使用 `newCourseCode`／`newCode`；源编号只作沿革证据和历史方案兼容。
+研究生不派生 `newCode`，有效班号回退 `teachClassCode`。
 教学班权威来源为一系统物化；教师变更保留教学班 ID 与评价，旧数据包兼容复用已有记录。
 活动或抓取不完整的学期不能物化。凭据来源、定时任务、失败通知、重建和补跑命令统一见
 [课程同步运维](../operations/deployment.md)，搜索索引修复见[契约与数据](../architecture/contracts-and-data.md#managed-search-reconciliation)。
