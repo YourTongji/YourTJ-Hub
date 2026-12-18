@@ -935,9 +935,33 @@ export function useScheduleStore() {
     }
   }
 
-  /** Replace only plan content; week, active selection and major stay device-local. */
+  /** Replace only plan content; week, active selection and major stay device-local.
+   *  Preserves clickedCourseInfo when the same active plan still contains that course so
+   *  background cloud sync does not blank out an open class-picker modal, and avoids
+   *  bumping remoteRevision (which remounts ScheduleMajorSelector). */
   function applyPlanItems(plans: PkPlan[]): void {
-    applyRemoteSnapshot({ ...snapshotForSync(), plans })
+    applyingRemote = true
+    try {
+      const sanitized = ensureArray<unknown>(plans).map(sanitizePlan)
+      state.plans = sanitized.length > 0 ? sanitized : [createEmptyPlan()]
+      const prevActiveId = state.activePlanId
+      state.activePlanId = state.plans.some((plan) => plan.id === prevActiveId)
+        ? prevActiveId
+        : state.plans[0].id
+      const clickedCode = state.clickedCourseInfo.courseCode
+      if (clickedCode) {
+        const stillInActivePlan =
+          state.activePlanId === prevActiveId &&
+          activePlan().stagedCourses.some((course) => course.courseCode === clickedCode)
+        if (!stillInActivePlan) {
+          state.clickedCourseInfo = { courseCode: '', courseName: '', teacherCode: '', teacherName: '' }
+        }
+      }
+      syncActiveView()
+      solidify()
+    } finally {
+      applyingRemote = false
+    }
   }
 
   /** 记录服务端权威同步时钟（PUT 成功 / 整包采用云端后调用）。 */

@@ -174,7 +174,9 @@ export function createScheduleSyncController(deps: { transport: PkSyncTransport 
       ]
       return
     }
-    apply(id, result.plan)
+    if (schedulePlanKey(own) !== schedulePlanKey(result.plan)) {
+      apply(id, result.plan)
+    }
     if (remote) bases[id] = copy(remote)
     else if (!result.plan) delete bases[id]
   }
