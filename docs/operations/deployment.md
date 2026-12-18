@@ -883,9 +883,11 @@ CLI 同步（运维 cron 等自动化场景）：
 使用 `EnquiryOfCourses` 页面的 `allArrangementCourses` 接口，通过 `X-Token` 查询
 `trainingLevel=4`（硕士）与 `trainingLevel=6`（博士），合并结果并按教学班 ID 去重。
 研究生响应用 `teachClassId` 作为教学班 ID（本科用 `id`）；任一行的 `teachClassId` 缺失或
-不在有效数值范围内时整页判为失败。该来源没有稳定的教师 ID 或排课数据，同步不把
-`teacherName` 等展示文本写成教师或时间片记录。研究生首批返回为空时同步标记 `failed`
-并保留原学期数据，不执行清空；若上游确实清空某学期，需管理员确认来源后处理。
+不在有效数值范围内时整页判为失败。当前映射只写入教学班、课程、学分、校区、学院与学期
+字段，不消费教师与排课字段（如 `teacherName`、`timeTableList`），不生成教师或时间片
+记录。研究生不派生 `newCode`，有效班号回退 `teachClassCode`（`code`）；`newCourseCode`
+原样入库。从第 1 页开始抓取且第 1 页返回为空时同步标记 `failed` 并保留原学期数据，不
+执行清空；若上游确实清空某学期，需管理员确认来源后处理。
 - 运维 cron（每日，选课季加频；**推荐在管理端「定时同步」开启进程内 cron，无需外部 crontab**）：
 
   ```bash
