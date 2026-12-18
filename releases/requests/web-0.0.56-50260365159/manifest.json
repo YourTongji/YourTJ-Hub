@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 4,
+  "candidateId": "web-0.0.56-50260365159",
+  "sourceSha": "30bbdd8a1518d969a09f656b0287f860d0ddba46",
+  "rcRun": null,
+  "displayBuild": "202612180004",
+  "iosBuildNumber": null,
+  "product": "web",
+  "version": "0.0.56",
+  "tag": "v0.0.56",
+  "buildNumber": null,
+  "channels": [
+    "web"
+  ],
+  "operation": "release",
+  "existingRelease": null,
+  "baselines": {
+    "web": {
+      "tag": "v0.0.55",
+      "sourceSha": "50ea3fba4c274d3e499ed45c3abedb64efc251b3",
+      "deploymentId": 8232603129
+    }
+  },
+  "notes": {
+    "web": "web.zh-CN.md"
+  },
+  "serverRequirement": null,
+  "requiredDisclosures": []
+}

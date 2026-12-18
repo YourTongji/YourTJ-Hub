@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "sourceSha": "30bbdd8a1518d969a09f656b0287f860d0ddba46",
+  "inventories": {
+    "web": [
+      ".github/workflows/ci-mobile-harmony.yml",
+      ".github/workflows/release-harmony.yml",
+      "apps/gooseforum/go.mod",
+      "apps/gooseforum/go.sum",
+      "apps/gooseforum/resource/src/site/composables/useScheduleStore.ts",
+      "apps/gooseforum/resource/src/site/composables/useScheduleSync.ts",
+      "apps/gooseforum/resource/test/useScheduleStore.test.ts",
+      "apps/gooseforum/resource/test/useScheduleSync.test.ts",
+      "docs/development/dependency-scanning.md",
+      "docs/development/local-development.md",
+      "releases/requests/mobile-1.0.23-132/changelog.json",
+      "releases/requests/mobile-1.0.23-132/evidence.json",
+      "releases/requests/mobile-1.0.23-132/ios.zh-Hans.txt",
+      "releases/requests/mobile-1.0.23-132/manifest.json",
+      "releases/requests/mobile-1.0.23-132/testflight.en-US.txt",
+      "releases/requests/mobile-1.0.24-133/android.zh-CN.md",
+      "releases/requests/mobile-1.0.24-133/changelog.json",
+      "releases/requests/mobile-1.0.24-133/evidence.json",
+      "releases/requests/mobile-1.0.24-133/manifest.json",
+      "releases/requests/mobile-1.0.24-135/changelog.json",
+      "releases/requests/mobile-1.0.24-135/evidence.json",
+      "releases/requests/mobile-1.0.24-135/harmony.zh-CN.md",
+      "releases/requests/mobile-1.0.24-135/manifest.json",
+      "releases/requests/web-0.0.55-46923470484/evidence.json",
+      "releases/requests/web-0.0.55-46923470484/manifest.json",
+      "releases/requests/web-0.0.55-46923470484/operators.zh-CN.md",
+      "releases/requests/web-0.0.55-46923470484/web.zh-CN.md"
+    ],
+    "operators": [
+      ".github/workflows/ci-mobile-harmony.yml",
+      ".github/workflows/release-harmony.yml",
+      "apps/gooseforum/go.mod",
+      "apps/gooseforum/go.sum",
+      "apps/gooseforum/resource/src/site/composables/useScheduleStore.ts",
+      "apps/gooseforum/resource/src/site/composables/useScheduleSync.ts",
+      "apps/gooseforum/resource/test/useScheduleStore.test.ts",
+      "apps/gooseforum/resource/test/useScheduleSync.test.ts",
+      "docs/development/dependency-scanning.md",
+      "docs/development/local-development.md",
+      "releases/requests/mobile-1.0.23-132/changelog.json",
+      "releases/requests/mobile-1.0.23-132/evidence.json",
+      "releases/requests/mobile-1.0.23-132/ios.zh-Hans.txt",
+      "releases/requests/mobile-1.0.23-132/manifest.json",
+      "releases/requests/mobile-1.0.23-132/testflight.en-US.txt",
+      "releases/requests/mobile-1.0.24-133/android.zh-CN.md",
+      "releases/requests/mobile-1.0.24-133/changelog.json",
+      "releases/requests/mobile-1.0.24-133/evidence.json",
+      "releases/requests/mobile-1.0.24-133/manifest.json",
+      "releases/requests/mobile-1.0.24-135/changelog.json",
+      "releases/requests/mobile-1.0.24-135/evidence.json",
+      "releases/requests/mobile-1.0.24-135/harmony.zh-CN.md",
+      "releases/requests/mobile-1.0.24-135/manifest.json",
+      "releases/requests/web-0.0.55-46923470484/evidence.json",
+      "releases/requests/web-0.0.55-46923470484/manifest.json",
+      "releases/requests/web-0.0.55-46923470484/operators.zh-CN.md",
+      "releases/requests/web-0.0.55-46923470484/web.zh-CN.md"
+    ]
+  },
+  "commits": [
+    "00c2085d4b330edb566d885476b8290f8d2263cc Merge pull request #1759 from YourTongji/codex/release/mobile-1.0.23-132",
+    "1a088592c1fba6b131ee2188587ec339f104124a Merge pull request #1760 from YourTongji/codex/release/mobile-1.0.24-133",
+    "30bbdd8a1518d969a09f656b0287f860d0ddba46 Merge pull request #1857 from YourTongji/hotfix/issue-1856-schedule-modal-reset",
+    "967839fb7eda6e9314c3c3d8cd9118f236e231ed Merge pull request #1756 from YourTongji/codex/release/web-0.0.55-46923470484",
+    "bc25f19213f1d0d5a0d1a8be97616935e2682a3c Merge pull request #1772 from YourTongji/codex/release/mobile-1.0.24-135",
+    "c4bb19773ff999ae9d1689ce28b7226c2bd9910e Merge pull request #1771 from YourTongji/fix/harmony-flutter-storage-main"
+  ],
+  "pullRequests": [
+    {
+      "number": 1857,
+      "title": "fix(schedule): preserve open class picker during cloud sync reconciliation",
+      "url": "https://github.com/YourTongji/YourTJ-Hub/pull/1857",
+      "branch": "YourTongji/hotfix/issue-1856-schedule-modal-reset",
+      "body": "## Summary / 摘要\n\nRefs #1856。基于生产 `main`（`bc25f1921`，当前线上 Web `v0.0.55`）建立 hotfix：\n1. 修复排课器（`/schedule`）中打开候选课程「选择教学班」弹窗并停留片刻后，后台云同步对账无条件清空 `clickedCourseInfo` 导致弹窗变为空态「尚未选择课程」的缺陷，同时避免无变更对账或仅替换方案内容时无故销毁重建专业选择器组件。\n2. 同步回补 `dev`（#1766 / `10aa5a658`）中已验证的 Go 1.26.12 与 `golang.org/x/net v0.64.0` / `golang.org/x/crypto v0.60.0` 最小安全升级（不带入 `dev` 其他无关业务改动），消除 `main` 基线在 `ci-backend-govulncheck` 中的 5 个标准库 / `x/net` 可达漏洞（`GO-2026-7052`、`GO-2026-7051`、`GO-2026-7049`、`GO-2026-7039`、`GO-2026-7037`）。\n\n## Background & research / 背景与调研\n\n- **现状与证据**：在 `/schedule` 点击候选课程打开「选择教学班」弹窗后，若进页首次 `GET /api/pk/plan-items` 延迟返回、停留超 30 秒切窗回焦触发 `onFocus()`，或防抖同步/409 对账完成，弹窗保持打开但标题退回「选择教学班」、主体变成「尚未选择课程」。\n- **根因**（见 #1856）：\n  1. `apps/gooseforum/resource/src/site/composables/useScheduleSync.ts` 中 `reconcileItem()` 无论本地与合并结果是否一致，均无条件调用 `apply()` → `store.applyPlanItems(plans)`。\n  2. `apps/gooseforum/resource/src/site/composables/useScheduleStore.ts` 中 `applyPlanItems()` 直接委托 `applyRemoteSnapshot()`，无条件将 `state.clickedCourseInfo` 清空为空对象，并自增 `state.remoteRevision`（触发 `ScheduleConfigSection.vue` 中 `<ScheduleMajorSelector :key=\"store.state.remoteRevision ?? 0\">` 整组件重建，额外重发字典请求）。\n- **外部调研**：明确的前端状态同步缺陷修复与 Go 工具链安全小版本回补，无需外部产品调研。\n\n## Target users & user stories / 目标用户与用户故事\n\n- `US-1`（同 #1856）：作为已登录并使用 Web 排课器选课的学生，在打开「选择教学班」弹窗查看教师与课评并决策期间，希望后台云同步不会打断并清空当前课程弹窗，从而连贯完成教学班选择。\n- 仅影响 Web 端已登录用户（未登录用户不启用 `useScheduleSync`）；不影响移动端或后端业务接口。\n\n## Behavior change / 行为变更\n\n- **`useScheduleStore.applyPlanItems(plans)`**：\n  - 旧行为：复用 `applyRemoteSnapshot`，每次调用均清空 `state.clickedCourseInfo`、重置 `flags.majorNotChanged` 并自增 `state.remoteRevision`。\n  - 新行为：按既有注释语义仅替换 `plans`（`majorSelected` / `weekView` / `remoteRevision` 保持设备本地不变）；当 `activePlanId` 未切换且当前 `clickedCourseInfo.courseCode` 仍存在于激活方案的 `stagedCourses` 中时，保留 `clickedCourseInfo`；仅当激活方案变化或该课程确实被远端移除时才清空，避免残留悬空引用。`applyingRemote` 守卫保留，不触发回灌上传。\n- **`useScheduleSync.reconcileItem(id, remote)`**：\n  - 旧行为：无论合并结果与本地是否相同，均调用 `apply(id, result.plan)`。\n  - 新行为：先比较 `schedulePlanKey(own) !== schedulePlanKey(result.plan)`，内容无变化时跳过 `apply()`（仍正常推进 `bases[id]` 版本或清理已删除 base）。\n- **Go 安全补丁回补（`26d46958b`，源自 `dev` 提交 `10aa5a658`）**：\n  - `apps/gooseforum/go.mod` & `go.sum`：`go 1.26.11 → 1.26.12`、`golang.org/x/net v0.63.0 → v0.64.0`、`golang.org/x/crypto v0.59.0 → v0.60.0`。\n  - `docs/development/dependency-scanning.md` & `docs/development/local-development.md`：同步工具链下限版本号。\n- **范围与兼容性**：不改变 HTTP/OpenAPI 契约、数据库 schema、`localStorage` 结构、完整快照入口 `applyRemoteSnapshot` 行为及移动端逻辑；完全向后兼容，可安全回滚。\n\n## Visual change declaration / 视觉变更声明表\n\n| 呈现面 | 变更类别 | 特性 delta（旧 → 新；范围来源） | 移除/弱化元素 |\n|---|---|---|---|\n| 排课器「选择教学班」弹窗（`/schedule` → 点击左侧候选课程，已登录用户） | 其他 | 后台云同步对账返回后：弹窗顶栏退回「选择教学班」且主体变为空态「尚未选择课程」 → 若当前课程仍在激活方案中，弹窗保持原课程标题与教学班列表（仅当课程被远端移除或激活方案被删除时才清空）；范围来源：#1856 AC-1、AC-3 | 无 |\n| 排课器专业选择器（`/schedule` 左栏顶部 `ScheduleMajorSelector`，已登录用户） | 其他 | 仅同步方案内容（`applyPlanItems`）或无变更对账后：因 `remoteRevision` 自增导致组件销毁重建 → 保持挂载不重建；范围来源：#1856 AC-2 | 无 |\n\n## Acceptance criteria & results / 验收标准与结果\n\n| AC / 关联故事或场景 | 验收标准 | 结果 | 证据（测试/人工操作/产物） |\n|---|---|---|---|\n| `AC-1 → US-1` | 打开候选课程「选择教学班」弹窗期间，云同步执行 `applyPlanItems`（含内容未变及同方案更新且该课仍在）后，`clickedCourseInfo` 保持不变，弹窗继续显示该课程与最新教学班列表 | 通过（单测） | `useScheduleStore.test.ts` 与 `useScheduleSync.test.ts` 先红后绿通过 |\n| `AC-2 → US-1` | 远程对账返回与本地一致的方案内容时，`reconcileItem` 不触发多余 `apply`，`remoteRevision` 不自增、`stagedCourses` 引用不被无故替换 | 通过（单测） | `useScheduleSync.test.ts` 断言 `onFocus()` 拉取后 `remoteRevision` 不变且 `stagedCourses` 引用保持原对象 |\n| `AC-3 → US-1` | 远程同步移除当前查看的候选课程或删除激活方案时，`clickedCourseInfo` 被安全清空 | 通过（单测） | `useScheduleStore.test.ts` 与 `useScheduleSync.test.ts` 对应删除用例通过 |\n| `AC-4` | 既有全包快照、多方案对账与冲突解决测试保持通过；修复附先红后绿证据；Go 安全扫描通过 | 本地单测通过；CI 进行中 | 修复前新增 2 项回归用例均失败，修复后 61/61 聚焦用例与 251 文件 / 2,244 全量前端用例通过；`26d46958b` 回补 Go 1.26.12 + `x/net v0.64.0` 后由 CI `govulncheck` + `backend` + `frontend` 联合验证 |\n\n## Verification / 验证\n\n- **先红后绿证据**：\n  - 修复前运行 `cd apps/gooseforum/resource && pnpm exec vitest run test/useScheduleStore.test.ts test/useScheduleSync.test.ts`：2 failed / 59 passed（新增两项保留 `clickedCourseInfo` 用例均因收到空字符串 `\"\"` 失败）。\n  - 修复后重跑同命令：2 files / 61 tests 全部通过。\n- **本地验证命令**（独立 hotfix worktree；本地子集不等同于 CI 通过）：\n  - [x] `git diff --check` — 通过（最新提交 `26d46958b`）\n  - [x] `node scripts/run-gates.mjs` — 通过（5/5 governance gates，最新提交 `26d46958b`）\n  - [x] `cd apps/gooseforum/resource && pnpm typecheck` — 通过（`6d3172b01`，后续 `26d46958b` 未改前端文件）\n  - [x] `cd apps/gooseforum/resource && pnpm check` — 通过（3830 i18n keys × 4 locales、1104 mobile mirror messages、525 files line-clamp 均 OK）\n  - [x] `cd apps/gooseforum/resource && pnpm test` — 通过（`ui_kit` 27/27、`@gooseforum/client` 9/9、Vitest 251 files / 2244 tests）\n  - [x] `cd apps/gooseforum/resource && pnpm build` — 通过（Vite 生产构建 2.74s）\n- **未在本地运行的项**：Go 1.26.12 `govulncheck`、后端 PG 矩阵与 Playwright 浏览器套件交由本 PR 最新提交 `26d46958b` 的 GitHub Actions CI 执行。\n\n## Docs & contract impact / 文档与契约影响\n\n- 无 OpenAPI 契约、数据库模型/迁移、i18n 键、Design Token 或移动端镜像变化。\n- 更新 `apps/gooseforum/resource/src/site/composables/useScheduleStore.ts` 中 `applyPlanItems` 注释，并同步 `docs/development/dependency-scanning.md` 与 `docs/development/local-development.md` 的 Go 1.26.12 版本说明。\n\n## Known gaps / 已知缺口\n\n- 本 PR 为面向 `main` 的紧急 hotfix：\n  1. 合入 `main` 后需按 `docs/operations/releases.md` 走 Web RC / Confirm 流程上线。\n  2. 合入 `main` 后需按 `docs/decisions/0099-shared-dev-release-cycles.md` 将排课器修复回流（backflow PR）至 `dev`（Go 1.26.12 部分 `dev` 已有）后再关闭 #1856。\n- 最新提交 `26d46958b` 的完整 GitHub Actions CI 结果待运行完成确认。\n\n## Supplementary materials / 补充材料\n\n- 关联 Issue：#1856\n- 回补来源（Go 1.26.12 + `x/net v0.64.0`）：#1766（`10aa5a658`）\n- 生产 Web 基线：`releases/requests/web-0.0.55-46923470484/manifest.json`（`main` 当前基线 `bc25f1921`）\n"
+    }
+  ],
+  "uncertainties": [],
+  "evidence": [
+    {
+      "id": "d4eb336e033a376da4c69fc0",
+      "channels": [
+        "web"
+      ],
+      "title": "apps/gooseforum/go.mod",
+      "paths": [
+        "apps/gooseforum/go.mod"
+      ],
+      "detail": "diff --git a/apps/gooseforum/go.mod b/apps/gooseforum/go.mod\nindex 6ece78719..35c94b468 100644\n--- a/apps/gooseforum/go.mod\n+++ b/apps/gooseforum/go.mod\n@@ -1,8 +1,8 @@\n module github.com/YourTongji/YourTJ-Hub/apps/gooseforum\n \n-go 1.26.11\n+go 1.26.12\n \n require (\n \tgithub.com/Masterminds/sprig/v3 v3.3.0\n \tgithub.com/SherClockHolmes/webpush-go v1.4.1-0.20260422052225-76cc00f5ac2d\n \tgithub.com/ThreeDotsLabs/watermill v1.5.3\n@@ -47,11 +47,11 @@ require (\n \tgithub.com/zitadel/oidc/v3 v3.52.0\n \tgo.uber.org/zap v1.28.0\n \tgo.uber.org/zap/exp v0.3.0\n \tgo.yaml.in/yaml/v3 v3.0.6\n \tgolang.org/x/image v0.48.0\n-\tgolang.org/x/net v0.63.0\n+\tgolang.org/x/net v0.64.0\n \tgolang.org/x/oauth2 v0.38.0\n \tgolang.org/x/sync v0.25.0\n \tgolang.org/x/text v0.44.0\n \tgopkg.in/natefinch/lumberjack.v2 v2.2.1\n \tgorm.io/driver/postgres v1.6.3\n@@ -146,11 +146,11 @@ require (\n \tgo.opentelemetry.io/otel/log v1.47.0 // indirect\n \tgo.opentelemetry.io/otel/metric v1.47.0 // indirect\n \tgo.opentelemetry.io/otel/trace v1.47.0 // indirect\n \tgo.uber.org/multierr v1.11.0 // indirect\n \tgolang.org/x/arch v0.29.0 // indirect\n-\tgolang.org/x/crypto v0.59.0 // indirect\n+\tgolang.org/x/crypto v0.60.0 // indirect\n \tgolang.org/x/sys v0.50.0 // indirect\n \tgolang.org/x/time v0.15.0 // indirect\n \tgoogle.golang.org/protobuf v1.36.12 // indirect\n \tgopkg.in/ini.v1 v1.67.3 // indirect\n \tmodernc.org/libc v1.73.4 // indirect"
+    },
+    {
+      "id": "20cc005db0f4260b8b534cb2",
+      "channels": [
+        "web"
+      ],
+      "title": "apps/gooseforum/go.sum",
+      "paths": [
+        "apps/gooseforum/go.sum"
+      ],
+      "detail": "diff --git a/apps/gooseforum/go.sum b/apps/gooseforum/go.sum\nindex 29b7204c4..fa81a031d 100644\n--- a/apps/gooseforum/go.sum\n+++ b/apps/gooseforum/go.sum\n@@ -350,10 +350,12 @@ golang.org/x/crypto v0.13.0/go.mod h1:y6Z2r+Rw4iayiXXAIxJIDAJ1zMW4yaTpebo8fPOliY\n golang.org/x/crypto v0.19.0/go.mod h1:Iy9bg/ha4yyC70EfRS8jz+B6ybOBKMaSxLj6P6oBDfU=\n golang.org/x/crypto v0.23.0/go.mod h1:CKFgDieR+mRhux2Lsu27y0fO304Db0wZe70UKqHu0v8=\n golang.org/x/crypto v0.31.0/go.mod h1:kDsLvtWBEx7MV9tJOj9bnXsPbxwJQ6csT/x4KIN4Ssk=\n golang.org/x/crypto v0.59.0 h1:xS2jhqYbzNrpvkWP2YTDf4TJwBy3ykR03i8vFDxEc7c=\n golang.org/x/crypto v0.59.0/go.mod h1:veDyUwATGs3c+vN3VfTbzViMGXeTBk3WyhBOkn+F/4U=\n+golang.org/x/crypto v0.60.0 h1:ZZMKc4TJTB73XU6H3cfAlI5bOWTnn47DUwAop52Vv/I=\n+golang.org/x/crypto v0.60.0/go.mod h1:NhOHI5RBk/SM9yMD4GtHS6kNo+dnvAWYDXffMinM6+U=\n golang.org/x/image v0.23.0/go.mod h1:wJJBTdLfCCf3tiHa1fNxpZmUI4mmoZvwMCPP0ddoNKY=\n golang.org/x/image v0.48.0 h1:1AvuPcuoOTJpA7s4VZ5umrb90T3So0rkB/bSGmxkxik=\n golang.org/x/image v0.48.0/go.mod h1:mmtg64iqJKGqEgy+r13dfybl85tmxUd2lMnmaiSdWYY=\n golang.org/x/mod v0.2.0/go.mod h1:s0Qsj1ACt9ePp/hMypM3fl4fZqREWJwdYDEqhRiZZUA=\n golang.org/x/mod v0.3.0/go.mod h1:s0Qsj1ACt9ePp/hMypM3fl4fZqREWJwdYDEqhRiZZUA=\n@@ -376,10 +378,12 @@ golang.org/x/net v0.10.0/go.mod h1:0qNGK6F8kojg2nk9dLZ2mShWaEBan6FAoqfSigmmuDg=\n golang.org/x/net v0.15.0/go.mod h1:idbUs1IY1+zTqbi8yxTbhexhEEk5ur9LInksu6HrEpk=\n golang.org/x/net v0.21.0/go.mod h1:bIjVDfnllIU7BJ2DNgfnXvpSvtn8VRwhlsaeUTyUS44=\n golang.org/x/net v0.25.0/go.mod h1:JkAGAh7GEvH74S6FOH42FLoXpXbE/aqXSrIQjXgsiwM=\n golang.org/x/net v0.63.0 h1:HCoTmNh9EpD1PpK8gBNFY4gcTY4N+KQEO8ylfIKqFJ0=\n golang.org/x/net v0.63.0/go.mod h1:15JLg3IX1bLjHK264EZQEbIpTiR/KVLuo9CTRWd0pig=\n+golang.org/x/net v0.64.0 h1:53ifrhEzp+ONK30skBCpjs0ucZyn/eIpWUhqQQjrFNM=\n+golang.org/x/net v0.64.0/go.mod h1:gOcQcV4PHo2QhD63hJ2d6hB5KrznRWNqYXmFsfIVSWc=\n golang.org/x/oauth2 v0.38.0 h1:uW7XQbcu1eoiQS7uMJvLOjPMl04bTbmY1VeRPxvbspI=\n golang.org/x/oauth2 v0.38.0/go.mod h1:IxwZNxUULJmpBFf9K/9NTMSIfZZuvuTy1gGxhigP/58=\n golang.org/x/sync v0.0.0-20190423024810-112230192c58/go.mod h1:RxMgew5VJxzue5/jJTE5uejpjVlOe/izrB70Jof72aM=\n golang.org/x/sync v0.0.0-20190911185100-cd5d95a43a6e/go.mod h1:RxMgew5VJxzue5/jJTE5uejpjVlOe/izrB70Jof72aM=\n golang.org/x/sync v0.0.0-20201020160332-67f06af15bc9/go.mod h1:RxMgew5VJxzue5/jJTE5uejpjVlOe/izrB70Jof72aM="
+    },
+    {
+      "id": "f7aefb7bfe1a7aa91eed116f",
+      "channels": [
+        "web"
+      ],
+      "title": "apps/gooseforum/resource/src/site/composables/useScheduleStore.ts",
+      "paths": [
+        "apps/gooseforum/resource/src/site/composables/useScheduleStore.ts"
+      ],
+      "detail": "diff --git a/apps/gooseforum/resource/src/site/composables/useScheduleStore.ts b/apps/gooseforum/resource/src/site/composables/useScheduleStore.ts\nindex 11b20c71f..40d1ff685 100644\n--- a/apps/gooseforum/resource/src/site/composables/useScheduleStore.ts\n+++ b/apps/gooseforum/resource/src/site/composables/useScheduleStore.ts\n@@ -931,13 +931,37 @@ export function useScheduleStore() {\n     } finally {\n       applyingRemote = false\n     }\n   }\n \n-  /** Replace only plan content; week, active selection and major stay device-local. */\n+  /** Replace only plan content; week, active selection and major stay device-local.\n+   *  Preserves clickedCourseInfo when the same active plan still contains that course so\n+   *  background cloud sync does not blank out an open class-picker modal, and avoids\n+   *  bumping remoteRevision (which remounts ScheduleMajorSelector). */\n   function applyPlanItems(plans: PkPlan[]): void {\n-    applyRemoteSnapshot({ ...snapshotForSync(), plans })\n+    applyingRemote = true\n+    try {\n+      const sanitized = ensureArray<unknown>(plans).map(sanitizePlan)\n+      state.plans = sanitized.length > 0 ? sanitized : [createEmptyPlan()]\n+      const prevActiveId = state.activePlanId\n+      state.activePlanId = state.plans.some((plan) => plan.id === prevActiveId)\n+        ? prevActiveId\n+        : state.plans[0].id\n+      const clickedCode = state.clickedCourseInfo.courseCode\n+      if (clickedCode) {\n+        const stillInActivePlan =\n+          state.activePlanId === prevActiveId &&\n+          activePlan().stagedCourses.some((course) => course.courseCode === clickedCode)\n+        if (!stillInActivePlan) {\n+          state.clickedCourseInfo = { courseCode: '', courseName: '', teacherCode: '', teacherName: '' }\n+        }\n+      }\n+      syncActiveView()\n+      solidify()\n+    } finally {\n+      applyingRemote = false\n+    }\n   }\n \n   /** 记录服务端权威同步时钟（PUT 成功 / 整包采用云端后调用）。 */\n   function markSynced(updatedAt: string): boolean {\n     const snapshot = snapshotForSync()"
+    },
+    {
+      "id": "239dc4e731e4ccfcb6f5a195",
+      "channels": [
+        "web"
+      ],
+      "title": "apps/gooseforum/resource/src/site/composables/useScheduleSync.ts",
+      "paths": [
+        "apps/gooseforum/resource/src/site/composables/useScheduleSync.ts"
+      ],
+      "detail": "diff --git a/apps/gooseforum/resource/src/site/composables/useScheduleSync.ts b/apps/gooseforum/resource/src/site/composables/useScheduleSync.ts\nindex 568b7d74b..5ad2a233d 100644\n--- a/apps/gooseforum/resource/src/site/composables/useScheduleSync.ts\n+++ b/apps/gooseforum/resource/src/site/composables/useScheduleSync.ts\n@@ -172,11 +172,13 @@ export function createScheduleSyncController(deps: { transport: PkSyncTransport\n         ...conflicts.value,\n         { id, base: copy(base), local: copy(own), remote: copy(remote), fields: result.conflicts },\n       ]\n       return\n     }\n-    apply(id, result.plan)\n+    if (schedulePlanKey(own) !== schedulePlanKey(result.plan)) {\n+      apply(id, result.plan)\n+    }\n     if (remote) bases[id] = copy(remote)\n     else if (!result.plan) delete bases[id]\n   }\n   function archive(id: string, plan: PkPlan): boolean {\n     drafts.value = { ...drafts.value, [id]: copy(plan) }"
+    },
+    {
+      "id": "1d7f28da3fc6341c72f783ba",
+      "channels": [
+        "web"
+      ],
+      "title": "apps/gooseforum/resource/test/useScheduleStore.test.ts",
+      "paths": [
+        "apps/gooseforum/resource/test/useScheduleStore.test.ts"
+      ],
+      "detail": "diff --git a/apps/gooseforum/resource/test/useScheduleStore.test.ts b/apps/gooseforum/resource/test/useScheduleStore.test.ts\nindex 4abf5fa5f..39d24d791 100644\n--- a/apps/gooseforum/resource/test/useScheduleStore.test.ts\n+++ b/apps/gooseforum/resource/test/useScheduleStore.test.ts\n@@ -630,10 +630,58 @@ describe('useScheduleStore（v2 多方案 + 容忍式冲突）', () => {\n \n   test('getCourseBaseCode 兼容两种班号格式', () => {\n     expect(getCourseBaseCode('122004.01')).toBe('122004')\n     expect(getCourseBaseCode('12200401')).toBe('122004')\n   })\n+\n+  test('applyPlanItems 保留激活方案中仍存在课程的 clickedCourseInfo 且不自增 remoteRevision', () => {\n+    const store = useScheduleStore()\n+    const plan = store.state.plans[0]\n+    store.pushStagedCourse(makeStaged('122004', [makeDetail('122004.01', 1, [3], [1, 8])]))\n+    store.setClickedCourseInfo({ courseCode: '122004', courseName: '高数' })\n+    const prevRevision = store.state.remoteRevision ?? 0\n+\n+    // 云端下发同一方案更新（课程仍在激活方案中，例如另一门课新增或同课状态更新）。\n+    const updatedPlan = {\n+      ...JSON.parse(JSON.stringify(plan)),\n+      stagedCourses: [\n+        makeStaged('122004', [{ ...makeDetail('122004.01', 1, [3], [1, 8]), status: 1 }]),\n+        makeStaged('122005', [makeDetail('122005.01', 2, [5], [1, 8])]),\n+      ],\n+    }\n+    store.applyPlanItems([updatedPlan])\n+\n+    expect(store.state.clickedCourseInfo).toEqual({ courseCode: '122004', courseName: '高数' })\n+    expect(store.state.remoteRevision ?? 0).toBe(prevRevision)\n+    expect(store.state.commonLists.stagedCourses.map((c) => c.courseCode)).toEqual([\n+      '122004',\n+      '122005',\n+    ])\n+  })\n+\n+  test('applyPlanItems 在当前课程被移除或激活方案被删除时清空 clickedCourseInfo', () => {\n+    const store = useScheduleStore()\n+    const plan = store.state.plans[0]\n+    store.pushStagedCourse(makeStaged('122004', [makeDetail('122004.01', 1, [3], [1, 8])]))\n+    store.setClickedCourseInfo({ courseCode: '122004', courseName: '高数' })\n+\n+    // 同一方案中移除了正在查看的课程 → 清空悬空上下文。\n+    store.applyPlanItems([{ ...JSON.parse(JSON.stringify(plan)), stagedCourses: [] }])\n+    expect(store.state.clickedCourseInfo.courseCode).toBe('')\n+\n+    // 激活方案本身被远端删除并回退到另一方案 → 即使另一方案含同课号也应清空。\n+    const otherPlan = {\n+      ...JSON.parse(JSON.stringify(plan)),\n+      id: 'plan_other',\n+      stagedCourses: [makeStaged('122004', [makeDetail('122004.01', 1, [3], [1, 8])])],\n+    }\n+    store.pushStagedCourse(makeStaged('122004', [makeDetail('122004.01', 1, [3], [1, 8])]))\n+    store.setClickedCourseInfo({ courseCode: '122004', courseName: '高数' })\n+    store.applyPlanItems([otherPlan])\n+    expect(store.state.activePlanId).toBe('plan_other')\n+    expect(store.state.clickedCourseInfo.courseCode).toBe('')\n+  })\n })\n \n describe('周次工具', () => {\n   test('currentWeekForDate 计算与边界', () => {\n     // 2025-09-08 是周一。"
+    },
+    {
+      "id": "5e389700fa8ffe386985acb5",
+      "channels": [
+        "web"
+      ],
+      "title": "apps/gooseforum/resource/test/useScheduleSync.test.ts",
+      "paths": [
+        "apps/gooseforum/resource/test/useScheduleSync.test.ts"
+      ],
+      "detail": "diff --git a/apps/gooseforum/resource/test/useScheduleSync.test.ts b/apps/gooseforum/resource/test/useScheduleSync.test.ts\nindex 45dc42fb5..1e9deef33 100644\n--- a/apps/gooseforum/resource/test/useScheduleSync.test.ts\n+++ b/apps/gooseforum/resource/test/useScheduleSync.test.ts\n@@ -359,10 +359,76 @@ describe('per-plan sync state machine', () => {\n     store.renamePlan('p', 'Local')\n     await vi.advanceTimersByTimeAsync(3000)\n     expect(controller.mergeBlocked.value).toBe(true)\n     expect(controller.mergeBlockedReason.value).toBe('capacity')\n   })\n+  test('reconciliation preserves clickedCourseInfo and skips redundant apply when plan is unchanged', async () => {\n+    const coursePlan = plan('p', 'Plan')\n+    coursePlan.stagedCourses = [\n+      {\n+        courseCode: '122004',\n+        courseName: '高数',\n+        courseNameReserved: '高数',\n+        credit: 4,\n+        courseType: '必',\n+        courseNature: [],\n+        teacher: [],\n+        status: 0,\n+        courseDetail: [],\n+      },\n+    ]\n+    const t = setup([item(coursePlan, 1)])\n+    await controller.syncOnPageEnter()\n+\n+    // 用户点开候选课程「选择教学班」弹窗后，停留超过 30 秒切回触发 onFocus 拉取。\n+    store.setClickedCourseInfo({ courseCode: '122004', courseName: '高数' })\n+    const prevRevision = store.state.remoteRevision ?? 0\n+    const initialStagedRef = store.state.plans[0].stagedCourses\n+\n+    await vi.advanceTimersByTimeAsync(30000)\n+    await controller.onFocus()\n+    expect(t.list).toHaveBeenCalledTimes(2)\n+    expect(store.state.clickedCourseInfo).toEqual({ courseCode: '122004', courseName: '高数' })\n+    expect(store.state.remoteRevision ?? 0).toBe(prevRevision)\n+    // 内容无变化时跳过 apply，不无故替换数组引用。\n+    expect(store.state.plans[0].stagedCourses).toBe(initialStagedRef)\n+\n+    // 若远端同步实际更新了其他字段（但该课程仍在方案中），弹窗选中课程仍保留。\n+    const updatedRemote = structuredClone(coursePlan)\n+    updatedRemote.name = 'Renamed remotely'\n+    t.list.mockResolvedValue([item(updatedRemote, 2)])\n+    await vi.advanceTimersByTimeAsync(30000)\n+    await controller.onFocus()\n+    expect(store.state.plans[0].name).toBe('Renamed remotely')\n+    expect(store.state.clickedCourseInfo).toEqual({ courseCode: '122004', courseName: '高数' })\n+    expect(store.state.remoteRevision ?? 0).toBe(prevRevision)\n+  })\n+  test('reconciliation clears clickedCourseInfo when remote removes the open course', async () => {\n+    const coursePlan = plan('p', 'Plan')\n+    coursePlan.stagedCourses = [\n+      {\n+        courseCode: '122004',\n+        courseName: '高数',\n+        courseNameReserved: '高数',\n+        credit: 4,\n+        courseType: '必',\n+        courseNature: [],\n+        teacher: [],\n+        status: 0,\n+        courseDetail: [],\n+      },\n+    ]\n+    const t = setup([item(coursePlan, 1)])\n+    await controller.syncOnPageEnter()\n+    store.setClickedCourseInfo({ courseCode: '122004', courseName: '高数' })\n+\n+    const removedRemote = plan('p', 'Plan')\n+    t.list.mockResolvedValue([item(removedRemote, 2)])\n+    await vi.advanceTimersByTimeAsync(30000)\n+    await controller.onFocus()\n+    expect(store.state.clickedCourseInfo.courseCode).toBe('')\n+  })\n })\n test('a recovery draft must persist before its last visible local copy is removed', async () => {\n   const t = setup()\n   await controller.syncOnPageEnter()\n   store.renamePlan('p', 'Unsaved')"
+    }
+  ],
+  "evidencePullRequests": {
+    "d4eb336e033a376da4c69fc0": [
+      1857
+    ],
+    "20cc005db0f4260b8b534cb2": [
+      1857
+    ],
+    "f7aefb7bfe1a7aa91eed116f": [
+      1857
+    ],
+    "239dc4e731e4ccfcb6f5a195": [
+      1857
+    ],
+    "1d7f28da3fc6341c72f783ba": [
+      1857
+    ],
+    "5e389700fa8ffe386985acb5": [
+      1857
+    ]
+  }
+}
