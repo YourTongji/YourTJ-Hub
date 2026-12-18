@@ -568,7 +568,9 @@ a fresh copy for up to 24 hours; subsequent reads enforce the current reference 
 
 Other public images use the tiered media policy: active official stickers and `stickers/market/`
 assets use `public, max-age=86400`; published topic/reply/chat/cover images and legacy untracked
-images use `public, max-age=300` with the same `ETag` revalidation. Errors, orphan uploads,
+images use `public, max-age=300` with the same `ETag` revalidation. A time-limited public
+post image uses the shorter of 300 seconds and the remaining lifetime of its last active public
+reference on both initial and conditional reads. Errors, orphan uploads,
 pending/private previews and non-image attachments keep `private, no-store` / `no-store` without an
 `ETag`. See the [media cache decision](../decisions/0134-tiered-public-media-caching.md) and the
 [object storage policy](../operations/object-storage.md#image-read-authorization-and-cache-policy).

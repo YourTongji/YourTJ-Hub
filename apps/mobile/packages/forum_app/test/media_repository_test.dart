@@ -6,6 +6,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forum_app/src/storage/media_repository.dart';
 
+import 'temp_directory_helpers.dart';
+
 class _Http implements HttpClientAdapter {
   final requests = <RequestOptions>[];
   Future<ResponseBody> Function(RequestOptions)? handle;
@@ -45,6 +47,20 @@ class _CountingDirectory implements Directory {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+// A cache cleaner may remove a temporary file after Directory.list saw it.
+class _VanishingDirectory extends _CountingDirectory {
+  _VanishingDirectory(super.directory);
+
+  @override
+  Stream<FileSystemEntity> list({
+    bool recursive = false,
+    bool followLinks = true,
+  }) async* {
+    yield File('$path/interrupted.tmp');
+    yield* super.list(recursive: recursive, followLinks: followLinks);
+  }
+}
+
 ResponseBody response({
   String cache = 'public, max-age=60',
   List<int> bytes = const [1, 2, 3],
@@ -80,10 +96,159 @@ void main() {
   });
   tearDown(() async {
     cache.dispose();
-    await dir.delete(recursive: true);
+    await deleteTempDirectory(dir);
   });
   Future<Uint8List> load({String url = _url, String scope = 'site:42:zh'}) =>
       cache.load(url, scopeKey: scope, apiOrigin: _origin);
+  group('public post images (#1709)', () {
+    const post = '$_origin/file/img/2026/11/25/post.gif';
+    const etag = '"f-17-3-42"';
+
+    test(
+      'a vanished temporary file cannot prevent a public cache hit',
+      () async {
+        cache.dispose();
+        cache = MediaRepository(
+          directory: () async => _VanishingDirectory(dir),
+          dio: dio,
+          now: () => now,
+        );
+        await load(url: post);
+        expect(await cache.usageBytes(), greaterThan(0));
+        expect(await load(url: post), [1, 2, 3]);
+        expect(http.requests, hasLength(1));
+        await cache.clear();
+        expect(await cache.readCachedBytes(post, apiOrigin: _origin), isNull);
+      },
+    );
+
+    Object? identity() =>
+        cache.decodedIdentity(post, scopeKey: 'site:42:zh', apiOrigin: _origin);
+
+    test(
+      'survives restart, revalidates anonymously and forgets a withdrawn post',
+      () async {
+        http.handle = (_) async => response(
+          cache: 'public, max-age=300',
+          extra: {
+            'age': ['290'],
+            'etag': [etag],
+            'vary': ['Accept-Encoding'],
+          },
+        );
+        expect(await load(url: post), [1, 2, 3]);
+        cache.dispose();
+        cache = MediaRepository(
+          directory: () async => dir,
+          dio: dio,
+          now: () => now,
+        );
+        now = now.add(const Duration(seconds: 9));
+        expect(await load(url: post, scope: 'site:guest:zh'), [1, 2, 3]);
+        expect(http.requests, hasLength(1));
+        expect(identity(), isNotNull);
+
+        now = now.add(const Duration(seconds: 1));
+        expect(identity(), isNull);
+        expect(await cache.readCachedBytes(post, apiOrigin: _origin), isNull);
+        http.handle = (_) async => response(
+          status: 304,
+          cache: 'public, max-age=4',
+          bytes: [],
+          extra: {
+            'etag': [etag],
+          },
+        );
+        expect(await load(url: post), [1, 2, 3]);
+        expect(http.requests.last.headers['If-None-Match'], etag);
+        now = now.add(const Duration(seconds: 3));
+        expect(await load(url: post), [1, 2, 3]);
+        expect(http.requests, hasLength(2));
+        now = now.add(const Duration(seconds: 1));
+        http.handle = (_) async =>
+            response(status: 404, cache: 'private, no-store');
+        await expectLater(load(url: post), throwsStateError);
+        expect(http.requests.last.headers['If-None-Match'], etag);
+        expect(http.requests, hasLength(3));
+        for (final request in http.requests) {
+          expect(request.headers, isNot(contains('Authorization')));
+        }
+        expect(identity(), isNull);
+        expect(await cache.usageBytes(), 0);
+        await expectLater(load(url: post), throwsStateError);
+        expect(http.requests.last.headers, isNot(contains('If-None-Match')));
+      },
+    );
+
+    test(
+      'a slow download does not reset the remaining decoded memory lifetime',
+      () async {
+        cache.dispose();
+        var sentHeaders = false;
+        final receivedHeaders = Completer<void>();
+        cache = MediaRepository(
+          directory: () async => dir,
+          dio: dio,
+          now: () {
+            if (sentHeaders && !receivedHeaders.isCompleted) {
+              receivedHeaders.complete();
+            }
+            return now;
+          },
+          budgetBytes: 1,
+        );
+        Stream<Uint8List> body() async* {
+          // Dio may start listening to the stream before returning its headers.
+          await receivedHeaders.future;
+          now = now.add(const Duration(seconds: 4));
+          yield Uint8List.fromList([1, 2, 3]);
+        }
+
+        http.handle = (_) async {
+          sentHeaders = true;
+          return ResponseBody(
+            body(),
+            200,
+            headers: {
+              'content-type': ['image/gif'],
+              'cache-control': ['public, max-age=300'],
+              'age': ['295'],
+            },
+          );
+        };
+        await load(url: post);
+        expect(await cache.usageBytes(), 0);
+        expect(identity(), isNotNull);
+        now = now.add(const Duration(seconds: 1));
+        expect(identity(), isNull);
+      },
+    );
+
+    test(
+      'a disk read crossing the deadline cannot return fresh bytes',
+      () async {
+        cache.dispose();
+        var expireDuringRead = false;
+        cache = MediaRepository(
+          directory: () async => dir,
+          dio: dio,
+          now: () {
+            if (expireDuringRead) {
+              expireDuringRead = false;
+              scheduleMicrotask(
+                () => now = now.add(const Duration(minutes: 1)),
+              );
+            }
+            return now;
+          },
+        );
+        await load(url: post);
+        expireDuringRead = true;
+        expect(await cache.readCachedBytes(post, apiOrigin: _origin), isNull);
+      },
+    );
+  });
+
   group('pending upload previews (issue #975)', () {
     const upload = '$_origin/file/img/2026/10/02/pending.png';
     var tokenReads = 0;

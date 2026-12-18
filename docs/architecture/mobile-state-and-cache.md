@@ -191,8 +191,10 @@ Picker bytes and uploads whose URL has not yet returned remain outside this reco
 `Current`: fresh public media and eligible memory-only images can reuse a matching Flutter decoded
 frame synchronously without reading compressed bytes or rewriting the disk index; disk hit access
 timestamps flush lazily instead of rewriting `index.json` on every read. The repository checks HTTP
-expiry on every new resolution; an expired or missing identity follows the normal fetch/revalidation
-path. Decoded keys include origin/session epoch, origin policy, generation and decode dimensions.
+expiry on every new resolution and again after reading bytes from disk. Both the disk and decoded
+cache count down from receipt of the response headers, accounting for `Age` and `Date`. Downloading
+the body does not restart the clock. An expired or missing identity follows the normal fetch or
+revalidation path. Decoded keys include origin/session epoch, origin policy, generation and decode dimensions.
 Cache clearing, session epoch changes and memory pressure remove decoded frames and clear the
 network SVG cache. The SVG cache limits reusable entries to 64, with 64 KiB of source and 256 KiB
 of parsed data per entry. Only public responses that permit reuse enter the decoded cache.

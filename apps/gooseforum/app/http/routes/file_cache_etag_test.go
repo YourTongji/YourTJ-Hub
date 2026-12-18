@@ -1,9 +1,11 @@
 package routes
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/fileUsage"
@@ -86,6 +88,65 @@ func TestFileImageETagAndNotModified(t *testing.T) {
 	revoked := getImageWithHeaders(router, image, "", map[string]string{"If-None-Match": etag})
 	if revoked.Code != http.StatusNotFound || revoked.Header().Get("Cache-Control") != "private, no-store" || revoked.Header().Get("ETag") != "" {
 		t.Fatalf("withdrawn revalidation: status=%d cache=%q etag=%q", revoked.Code, revoked.Header().Get("Cache-Control"), revoked.Header().Get("ETag"))
+	}
+}
+
+func TestPostImageCacheEndsWithLastPublicReference(t *testing.T) {
+	conn, router, _ := setupAIModerationContractTest(t, nil)
+	owner := createHTTPContractUser(t, conn, contractTestID())
+	image, name := saveContractImage(t, owner.Id)
+	t.Cleanup(func() { conn.Where("file_name = ?", name).Delete(&fileUsage.Entity{}) })
+	if err := fileusageservice.AddUploadOwner(owner.Id, name); err != nil {
+		t.Fatal(err)
+	}
+	add := func(target, status string, expires *time.Time) *fileUsage.Entity {
+		t.Helper()
+		ref := &fileUsage.Entity{
+			FileName: name, TargetType: target, TargetId: contractTestID(), UserId: owner.Id,
+			UsageType: fileUsage.UsageInlineImage, Status: status, ExpiresAt: expires,
+		}
+		if err := conn.Create(ref).Error; err != nil {
+			t.Fatal(err)
+		}
+		return ref
+	}
+	short := time.Now().Add(30 * time.Second)
+	long := short.Add(time.Minute)
+	expired := time.Now().Add(-time.Hour)
+	add(fileUsage.TargetPost, fileUsage.UsageStatusPending, nil)
+	add(fileUsage.TargetPost, fileUsage.UsageStatusRecovering, nil)
+	add(fileUsage.TargetPost, fileUsage.UsageStatusActive, &expired)
+	post := add(fileUsage.TargetPost, fileUsage.UsageStatusActive, &long)
+	topic := add(fileUsage.TargetTopic, fileUsage.UsageStatusActive, &short)
+	check := func(etag string, want int, until time.Time) string {
+		t.Helper()
+		latest := int(time.Until(until) / time.Second)
+		rec := getImageWithHeaders(router, image, "", map[string]string{"If-None-Match": etag})
+		cache := rec.Header().Get("Cache-Control")
+		var ttl int
+		if _, err := fmt.Sscanf(cache, "public, max-age=%d", &ttl); err != nil ||
+			ttl < int(time.Until(until)/time.Second) || ttl > latest || rec.Code != want ||
+			rec.Header().Get("ETag") == "" {
+			t.Fatalf("status=%d cache=%q etag=%q, want %d bounded by %s", rec.Code, cache, rec.Header().Get("ETag"), want, until)
+		}
+		return rec.Header().Get("ETag")
+	}
+	etag := check("", http.StatusOK, long)
+	if err := conn.Model(post).Update("status", fileUsage.UsageStatusRecovering).Error; err != nil {
+		t.Fatal(err)
+	}
+	check(etag, http.StatusNotModified, short)
+	if err := conn.Model(topic).Update("expires_at", expired).Error; err != nil {
+		t.Fatal(err)
+	}
+	denied := getImageWithHeaders(router, image, "", map[string]string{"If-None-Match": etag})
+	if denied.Code != http.StatusNotFound || denied.Header().Get("ETag") != "" || denied.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatalf("expired reference: %d %v", denied.Code, denied.Header())
+	}
+	add(fileUsage.TargetTopic, fileUsage.UsageStatusActive, nil)
+	add(fileUsage.TargetPost, fileUsage.UsageStatusActive, &short)
+	if rec := getImage(router, image, ""); rec.Code != http.StatusOK || rec.Header().Get("Cache-Control") != "public, max-age=300" {
+		t.Fatalf("permanent reference: %d %v", rec.Code, rec.Header())
 	}
 }
 
