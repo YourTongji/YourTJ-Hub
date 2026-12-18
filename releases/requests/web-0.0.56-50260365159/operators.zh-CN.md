@@ -1,1 +1,4 @@
-[DRAFT: human review required — complete from evidence.json]
+## 部署核对
+
+- 本次仅发布 Web 单渠道 hotfix（`v0.0.56`），无数据库 schema 迁移、无 `config.toml` 新增配置项，也不涉及移动端发版。
+- 按生产工作流执行 PostgreSQL 备份、镜像切换与部署后健康检查；上线后可在 `/schedule` 核验打开候选课程「选择教学班」弹窗并触发后台云同步后状态保持正常。
