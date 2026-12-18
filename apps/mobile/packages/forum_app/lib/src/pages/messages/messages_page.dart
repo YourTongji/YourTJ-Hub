@@ -1048,11 +1048,23 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
   }
 
   void _draftChanged() {
-    if (!_restoringDraft) _drafts.update(widget.conv, _input.value);
+    // Keep the last committed draft while the iOS keyboard owns marked
+    // text. Restoring it as ordinary letters on re-entry corrupts the first send.
+    if (_restoringDraft || GfChatInput.hasIOSMarkedText(_input.value)) return;
+    // Focusing an empty field changes its selection. Do not register that
+    // as a deletion while a saved draft is still loading.
+    if (_input.text.isEmpty && _drafts.forPeer(widget.conv.peerId) == null) {
+      return;
+    }
+    _drafts.update(widget.conv, _input.value);
   }
 
   void _restoreDraft() {
-    if (!mounted || !_drafts.current) return;
+    if (!mounted ||
+        !_drafts.current ||
+        GfChatInput.hasIOSMarkedText(_input.value)) {
+      return;
+    }
     final value =
         _drafts.forPeer(widget.conv.peerId)?.value ?? TextEditingValue.empty;
     if (_input.text == value.text && _input.selection == value.selection) {
@@ -1890,7 +1902,11 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
   }
 
   Future<void> _send(String value) async {
-    if (!_historyReady || _attachingImage) return;
+    if (!_historyReady ||
+        _attachingImage ||
+        GfChatInput.hasIOSMarkedText(_input.value)) {
+      return;
+    }
     final text = value.trim();
     if (text.isEmpty) return;
     final outbox = ref.read(chatOutboxProvider(widget.conv.peerId));

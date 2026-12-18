@@ -781,6 +781,11 @@ The following presets apply when the display is flat.
   unless the user kept typing (whitespace included) while the request was in flight, or a newer
   message was already acknowledged; the restored draft therefore still clears on acknowledgement and
   a re-send reuses its outbox bubble and client message ID instead of delivering the content twice.
+  On iOS the keyboard owns text in a live marked range. The send button and hardware send shortcuts
+  wait for candidate selection. The last committed draft is preserved during composition, and a
+  delayed restore cannot replace the live input. Committing the candidate enables manual sending
+  without sending automatically. Focusing an empty field before loading completes does not erase a
+  saved draft. Existing saved drafts are not rewritten or filtered.
   Saving debounces for 500 ms and flushes on leaving or app inactivity;
   failures keep the current text in session memory with visible retry. No message is sent by autosave.
   Signing out hides drafts and invalidates pending saves; the same account/site can restore them on

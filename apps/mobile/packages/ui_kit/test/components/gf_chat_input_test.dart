@@ -7,6 +7,81 @@ import '../helpers.dart';
 
 void main() {
   testWidgets(
+    'iOS waits for marked text to commit, including shortcuts and a stale tap',
+    (tester) async {
+      final controller = TextEditingController(text: '你好');
+      addTearDown(controller.dispose);
+      final sent = <String>[];
+      await tester.pumpWidget(
+        gfApp(GfChatInput(controller: controller, onSend: sent.add)),
+      );
+      await tester.showKeyboard(find.byType(TextField));
+      await tester.pump();
+      final send = find.byKey(const Key('chat-send'));
+      final before = tester.widget<IconButton>(send).onPressed!;
+      const marked = TextEditingValue(
+        text: '你好pengyou',
+        selection: TextSelection.collapsed(offset: 9),
+        composing: TextRange(start: 2, end: 9),
+      );
+      tester.testTextInput.updateEditingValue(marked);
+      before();
+      await tester.pump();
+      expect(sent, isEmpty);
+      expect(tester.widget<IconButton>(send).onPressed, isNull);
+      for (final modifier in [
+        LogicalKeyboardKey.metaLeft,
+        LogicalKeyboardKey.controlLeft,
+      ]) {
+        await tester.sendKeyDownEvent(modifier);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.sendKeyUpEvent(modifier);
+        await tester.pump();
+        expect(sent, isEmpty);
+        expect(controller.value, marked);
+      }
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '你好朋友',
+          selection: TextSelection.collapsed(offset: 4),
+        ),
+      );
+      await tester.pump();
+      expect(sent, isEmpty, reason: 'committing a candidate never auto-sends');
+      await tester.tap(send);
+      await tester.pump();
+      expect(sent, ['你好朋友']);
+      expect(controller.text, isEmpty);
+      await tester.enterText(find.byType(TextField), 'hello 123');
+      await tester.pump();
+      await tester.tap(send);
+      expect(sent, ['你好朋友', 'hello 123']);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
+    'Android predictive composing text remains sendable',
+    (tester) async {
+      final sent = <String>[];
+      final controller = TextEditingController.fromValue(
+        const TextEditingValue(
+          text: 'hello',
+          selection: TextSelection.collapsed(offset: 5),
+          composing: TextRange(start: 0, end: 5),
+        ),
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        gfApp(GfChatInput(controller: controller, onSend: sent.add)),
+      );
+      await tester.tap(find.byKey(const Key('chat-send')));
+      expect(sent, ['hello']);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
     'external reply focus closes accessories and stays caller owned',
     (tester) async {
       final focus = FocusNode();
