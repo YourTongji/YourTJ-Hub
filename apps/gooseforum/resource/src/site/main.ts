@@ -86,7 +86,14 @@ app.directive('math-render', mathRenderDirective)
 app.directive('code-copy', codeCopyDirective)
 app.directive('content-enhancements', contentEnhancementsDirective)
 await router.isReady()
+// Preserve keyboard navigation if a reader tabbed into the initial HTML
+// while the page modules were still loading.
+const focusedLink = document.activeElement?.closest<HTMLAnchorElement>('[data-initial-home] a[href]')?.href
 app.mount('#goose-app')
+if (focusedLink) {
+  const links = document.querySelectorAll<HTMLAnchorElement>('#goose-app a[href]')
+  Array.from(links).find(link => link.href === focusedLink && link.getClientRects().length)?.focus({ preventScroll: true })
+}
 
 if (isReloadNavigation && typeof window !== 'undefined' && !window.location.hash) {
   requestAnimationFrame(() => {

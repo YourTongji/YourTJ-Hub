@@ -40,6 +40,7 @@ var templateFuncMap = template.FuncMap{
 	// topicListDescription renders the crawler list excerpt; resolvable public
 	// stickers become images. Usage: {{ topicListDescription .Description }}.
 	"topicListDescription": topicListDescription,
+	"initialHomeTopics":    initialHomeTopics,
 }
 
 // topicListDescription 渲染爬虫列表摘要：小字视图不展开贴纸图片，可解析的公开
@@ -52,7 +53,10 @@ func topicListDescription(description string) string {
 // [名字]：可解析的公开贴纸保留名字，其余省略，绝不露出 [:sticker:…] 原文。
 func stickerLabelText(description string) string {
 	segments := markdown2html.SplitStickerTokens(description)
-	urls := publicCrawlerStickerURLs(segments)
+	return joinStickerLabel(segments, publicCrawlerStickerURLs(segments))
+}
+
+func joinStickerLabel(segments []markdown2html.StickerTokenSegment, urls map[string]string) string {
 	var builder strings.Builder
 	for _, segment := range segments {
 		if segment.Name == "" {

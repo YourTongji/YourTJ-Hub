@@ -223,7 +223,17 @@ export default defineConfig({
     // （issue #461）。必须保持 0，让所有 ?url 运行时资产落成 /assets 同源文件；dev server 恒不内联，
     // 此约束只在生产构建生效。
     assetsInlineLimit: 0,
-    rollupOptions: {
+    rolldownOptions: {
+      // Group only icons and UI primitives already reachable from an entry.
+      // Leave route-only modules lazy and avoid pulling in their dependencies.
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'shell-icons', test: /[\\/]@lucide[\\/]vue[\\/]/, tags: ['$initial'], includeDependenciesRecursively: false },
+            { name: 'shell-primitives', test: /[\\/]reka-ui[\\/]/, tags: ['$initial'], includeDependenciesRecursively: false },
+          ],
+        },
+      },
       input: {
         site: 'src/site/main.ts',
         admin: 'src/admin/main.ts',

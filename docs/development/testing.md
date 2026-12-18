@@ -33,7 +33,7 @@ cd apps/gooseforum/resource && pnpm typecheck && pnpm test && pnpm check && pnpm
 # during happy-dom setup → false failures; ≥5 injects happy-dom's (Node versions: local-development.md).
 
 # Browser regressions: Go from apps/gooseforum/go.mod must be on PATH.
-# Build current production assets before each run; the initial-assets suite uses the real Go head.
+# Build current production assets before each run. The initial-assets suite uses the Go home template.
 # Install Chromium once; Linux CI adds --with-deps.
 cd apps/gooseforum/resource && pnpm build && pnpm exec playwright install chromium && pnpm test:browser
 
@@ -201,8 +201,14 @@ while required-check settings migrate. Docs/governance and current govulncheck r
   which checks the public component registry against Go, including order and exclusion of `admin.shell`.
   Browser regressions live in `resource/test/*.browser.mjs`. Most render production Vue components
   and CSS through Vite and stub API responses. The initial-assets suite instead uses the current
-  production build plus an HTML head exported by Go; it requires the module's Go toolchain and a fresh
-  `pnpm build` before invocation so a missing or stale dist is never treated as current source evidence.
+  production build and the home document rendered by Go. It requires the module's Go toolchain and a
+  fresh `pnpm build`. The test checks resource discovery, readable links while the entry module is
+  held, focus at mount, a single interactive list, and the separate no-script path. Each loopback
+  asset has 80 ms of added latency. To measure normal loads, set `YOURTJ_HOME_TIMING_RUNS=3` and
+  `YOURTJ_TEST_ARTIFACTS` to an output directory and run `node --test test/initial-assets.browser.mjs`
+  in `resource`. Compare positive run numbers in `home-paint.json` across the two versions of the
+  same document. Run zero holds the script for assertions. The reported LCP, first contentful paint,
+  first visible topic and layout shifts are local diagnostics. Avoid treating them as field data.
   These suites are separate from happy-dom component tests.
   The campus-map suite uses a separate temporary Vite `cacheDir` and removes it after closing its
   server, because its dependency optimizer differs from the other suites. The Node runner caps concurrent suites at two because each suite starts its own Vite server
