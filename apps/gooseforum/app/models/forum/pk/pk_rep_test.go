@@ -21,6 +21,11 @@ func TestCleanupOldFetchLogsPhysicallyRemovesStaleRunningRow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateFetchLog: %v", err)
 	}
+	t.Cleanup(func() {
+		if err := conn.Unscoped().Delete(&FetchLogEntity{Id: created.Id}).Error; err != nil {
+			t.Errorf("remove test row: %v", err)
+		}
+	})
 	// 回拨创建和开始时间，模拟长期未活动的运行。
 	// 注意：created_at 带 `<-:create` 标签，gorm 会过滤对该列的 Update，
 	// 必须走原始 SQL 才能回拨（review P2 测试修正）。
@@ -46,9 +51,15 @@ func TestCleanupOldFetchLogsPhysicallyRemovesStaleRunningRow(t *testing.T) {
 	}
 
 	// running_key 唯一索引已释放：同一 calendar 可重新创建 running 日志。
-	if _, err := CreateFetchLog(calendarID); err != nil {
+	recreated, err := CreateFetchLog(calendarID)
+	if err != nil {
 		t.Fatalf("CreateFetchLog after cleanup: %v (running_key unique index still occupied?)", err)
 	}
+	t.Cleanup(func() {
+		if err := conn.Unscoped().Delete(&FetchLogEntity{Id: recreated.Id}).Error; err != nil {
+			t.Errorf("remove test row: %v", err)
+		}
+	})
 }
 
 // A reclaimed log keeps its old creation time but must survive cleanup both while
@@ -63,6 +74,11 @@ func TestCleanupOldFetchLogsKeepsRecentlyResumedRun(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() {
+		if err := conn.Unscoped().Delete(&FetchLogEntity{Id: run.Id}).Error; err != nil {
+			t.Errorf("remove test row: %v", err)
+		}
+	})
 	past := time.Now().Add(-31 * 24 * time.Hour)
 	if err := conn.Exec(
 		"UPDATE "+fetchLogTableName+" SET created_at = ?, started_at = ?, finished_at = ?, status = ?, running_key = NULL WHERE id = ?",
