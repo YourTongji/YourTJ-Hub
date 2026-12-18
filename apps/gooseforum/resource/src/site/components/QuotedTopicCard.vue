@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import QuestionBadge from '@/site/components/QuestionBadge.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { EyeOff, X } from '@lucide/vue'
@@ -85,6 +86,7 @@ const author = computed(() => props.quotedTopic.author)
           <UserNickname :style-definition="author.decoration?.nicknameStyle">{{ userDisplayName(author.id, author.username, author.nickname) }}</UserNickname>
         </span>
         <PersonaTag v-if="author?.publicUid" />
+        <QuestionBadge v-if="quotedTopic.contentType === 1 && quotedTopic.solved" solved />
         <template v-if="quotedTopic.createdAt">
           <span class="text-base-content/40" aria-hidden="true">·</span>
           <time class="shrink-0 text-base-content/55">{{ timeAgo(quotedTopic.createdAt) }}</time>

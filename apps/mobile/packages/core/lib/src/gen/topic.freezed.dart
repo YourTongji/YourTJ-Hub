@@ -1530,6 +1530,7 @@ mixin _$QuotedTopicPayload {
   List<String>? get images => throw _privateConstructorUsedError;
   String? get createdAt => throw _privateConstructorUsedError;
   int? get contentType => throw _privateConstructorUsedError;
+  bool get solved => throw _privateConstructorUsedError;
   bool get unavailable => throw _privateConstructorUsedError;
 
   /// Serializes this QuotedTopicPayload to a JSON map.
@@ -1558,6 +1559,7 @@ abstract class $QuotedTopicPayloadCopyWith<$Res> {
     List<String>? images,
     String? createdAt,
     int? contentType,
+    bool solved,
     bool unavailable,
   });
 
@@ -1587,6 +1589,7 @@ class _$QuotedTopicPayloadCopyWithImpl<$Res, $Val extends QuotedTopicPayload>
     Object? images = freezed,
     Object? createdAt = freezed,
     Object? contentType = freezed,
+    Object? solved = null,
     Object? unavailable = null,
   }) {
     return _then(
@@ -1623,6 +1626,10 @@ class _$QuotedTopicPayloadCopyWithImpl<$Res, $Val extends QuotedTopicPayload>
                 ? _value.contentType
                 : contentType // ignore: cast_nullable_to_non_nullable
                       as int?,
+            solved: null == solved
+                ? _value.solved
+                : solved // ignore: cast_nullable_to_non_nullable
+                      as bool,
             unavailable: null == unavailable
                 ? _value.unavailable
                 : unavailable // ignore: cast_nullable_to_non_nullable
@@ -1665,6 +1672,7 @@ abstract class _$$QuotedTopicPayloadImplCopyWith<$Res>
     List<String>? images,
     String? createdAt,
     int? contentType,
+    bool solved,
     bool unavailable,
   });
 
@@ -1694,6 +1702,7 @@ class __$$QuotedTopicPayloadImplCopyWithImpl<$Res>
     Object? images = freezed,
     Object? createdAt = freezed,
     Object? contentType = freezed,
+    Object? solved = null,
     Object? unavailable = null,
   }) {
     return _then(
@@ -1730,6 +1739,10 @@ class __$$QuotedTopicPayloadImplCopyWithImpl<$Res>
             ? _value.contentType
             : contentType // ignore: cast_nullable_to_non_nullable
                   as int?,
+        solved: null == solved
+            ? _value.solved
+            : solved // ignore: cast_nullable_to_non_nullable
+                  as bool,
         unavailable: null == unavailable
             ? _value.unavailable
             : unavailable // ignore: cast_nullable_to_non_nullable
@@ -1751,6 +1764,7 @@ class _$QuotedTopicPayloadImpl implements _QuotedTopicPayload {
     final List<String>? images,
     this.createdAt,
     this.contentType,
+    this.solved = false,
     this.unavailable = false,
   }) : _images = images;
 
@@ -1783,11 +1797,14 @@ class _$QuotedTopicPayloadImpl implements _QuotedTopicPayload {
   final int? contentType;
   @override
   @JsonKey()
+  final bool solved;
+  @override
+  @JsonKey()
   final bool unavailable;
 
   @override
   String toString() {
-    return 'QuotedTopicPayload(id: $id, title: $title, description: $description, url: $url, author: $author, images: $images, createdAt: $createdAt, contentType: $contentType, unavailable: $unavailable)';
+    return 'QuotedTopicPayload(id: $id, title: $title, description: $description, url: $url, author: $author, images: $images, createdAt: $createdAt, contentType: $contentType, solved: $solved, unavailable: $unavailable)';
   }
 
   @override
@@ -1806,6 +1823,7 @@ class _$QuotedTopicPayloadImpl implements _QuotedTopicPayload {
                 other.createdAt == createdAt) &&
             (identical(other.contentType, contentType) ||
                 other.contentType == contentType) &&
+            (identical(other.solved, solved) || other.solved == solved) &&
             (identical(other.unavailable, unavailable) ||
                 other.unavailable == unavailable));
   }
@@ -1822,6 +1840,7 @@ class _$QuotedTopicPayloadImpl implements _QuotedTopicPayload {
     const DeepCollectionEquality().hash(_images),
     createdAt,
     contentType,
+    solved,
     unavailable,
   );
 
@@ -1852,6 +1871,7 @@ abstract class _QuotedTopicPayload implements QuotedTopicPayload {
     final List<String>? images,
     final String? createdAt,
     final int? contentType,
+    final bool solved,
     final bool unavailable,
   }) = _$QuotedTopicPayloadImpl;
 
@@ -1874,6 +1894,8 @@ abstract class _QuotedTopicPayload implements QuotedTopicPayload {
   String? get createdAt;
   @override
   int? get contentType;
+  @override
+  bool get solved;
   @override
   bool get unavailable;
 
@@ -1898,6 +1920,7 @@ mixin _$TopicPayload {
   String get title => throw _privateConstructorUsedError;
   String get description => throw _privateConstructorUsedError;
   int get contentType => throw _privateConstructorUsedError;
+  bool get solved => throw _privateConstructorUsedError;
   String? get firstImageUrl => throw _privateConstructorUsedError;
   List<String>? get images => throw _privateConstructorUsedError;
   List<TopicImageMetadataPayload>? get imageMetadata =>
@@ -1947,6 +1970,7 @@ abstract class $TopicPayloadCopyWith<$Res> {
     String title,
     String description,
     int contentType,
+    bool solved,
     String? firstImageUrl,
     List<String>? images,
     List<TopicImageMetadataPayload>? imageMetadata,
@@ -1995,6 +2019,7 @@ class _$TopicPayloadCopyWithImpl<$Res, $Val extends TopicPayload>
     Object? title = null,
     Object? description = null,
     Object? contentType = null,
+    Object? solved = null,
     Object? firstImageUrl = freezed,
     Object? images = freezed,
     Object? imageMetadata = freezed,
@@ -2046,6 +2071,10 @@ class _$TopicPayloadCopyWithImpl<$Res, $Val extends TopicPayload>
                 ? _value.contentType
                 : contentType // ignore: cast_nullable_to_non_nullable
                       as int,
+            solved: null == solved
+                ? _value.solved
+                : solved // ignore: cast_nullable_to_non_nullable
+                      as bool,
             firstImageUrl: freezed == firstImageUrl
                 ? _value.firstImageUrl
                 : firstImageUrl // ignore: cast_nullable_to_non_nullable
@@ -2173,6 +2202,7 @@ abstract class _$$TopicPayloadImplCopyWith<$Res>
     String title,
     String description,
     int contentType,
+    bool solved,
     String? firstImageUrl,
     List<String>? images,
     List<TopicImageMetadataPayload>? imageMetadata,
@@ -2222,6 +2252,7 @@ class __$$TopicPayloadImplCopyWithImpl<$Res>
     Object? title = null,
     Object? description = null,
     Object? contentType = null,
+    Object? solved = null,
     Object? firstImageUrl = freezed,
     Object? images = freezed,
     Object? imageMetadata = freezed,
@@ -2273,6 +2304,10 @@ class __$$TopicPayloadImplCopyWithImpl<$Res>
             ? _value.contentType
             : contentType // ignore: cast_nullable_to_non_nullable
                   as int,
+        solved: null == solved
+            ? _value.solved
+            : solved // ignore: cast_nullable_to_non_nullable
+                  as bool,
         firstImageUrl: freezed == firstImageUrl
             ? _value.firstImageUrl
             : firstImageUrl // ignore: cast_nullable_to_non_nullable
@@ -2369,6 +2404,7 @@ class _$TopicPayloadImpl implements _TopicPayload {
     required this.title,
     required this.description,
     this.contentType = 3,
+    this.solved = false,
     this.firstImageUrl,
     final List<String>? images,
     final List<TopicImageMetadataPayload>? imageMetadata,
@@ -2412,6 +2448,9 @@ class _$TopicPayloadImpl implements _TopicPayload {
   @override
   @JsonKey()
   final int contentType;
+  @override
+  @JsonKey()
+  final bool solved;
   @override
   final String? firstImageUrl;
   final List<String>? _images;
@@ -2486,7 +2525,7 @@ class _$TopicPayloadImpl implements _TopicPayload {
 
   @override
   String toString() {
-    return 'TopicPayload(feedTrace: $feedTrace, feedPosition: $feedPosition, feedReason: $feedReason, id: $id, title: $title, description: $description, contentType: $contentType, firstImageUrl: $firstImageUrl, images: $images, imageMetadata: $imageMetadata, url: $url, author: $author, participants: $participants, categories: $categories, replyCount: $replyCount, viewCount: $viewCount, likeCount: $likeCount, repostCount: $repostCount, pinWeight: $pinWeight, processStatus: $processStatus, activityText: $activityText, lastUpdateTime: $lastUpdateTime, unseen: $unseen, liked: $liked, bookmarked: $bookmarked, reposted: $reposted, quotedTopic: $quotedTopic)';
+    return 'TopicPayload(feedTrace: $feedTrace, feedPosition: $feedPosition, feedReason: $feedReason, id: $id, title: $title, description: $description, contentType: $contentType, solved: $solved, firstImageUrl: $firstImageUrl, images: $images, imageMetadata: $imageMetadata, url: $url, author: $author, participants: $participants, categories: $categories, replyCount: $replyCount, viewCount: $viewCount, likeCount: $likeCount, repostCount: $repostCount, pinWeight: $pinWeight, processStatus: $processStatus, activityText: $activityText, lastUpdateTime: $lastUpdateTime, unseen: $unseen, liked: $liked, bookmarked: $bookmarked, reposted: $reposted, quotedTopic: $quotedTopic)';
   }
 
   @override
@@ -2506,6 +2545,7 @@ class _$TopicPayloadImpl implements _TopicPayload {
                 other.description == description) &&
             (identical(other.contentType, contentType) ||
                 other.contentType == contentType) &&
+            (identical(other.solved, solved) || other.solved == solved) &&
             (identical(other.firstImageUrl, firstImageUrl) ||
                 other.firstImageUrl == firstImageUrl) &&
             const DeepCollectionEquality().equals(other._images, _images) &&
@@ -2560,6 +2600,7 @@ class _$TopicPayloadImpl implements _TopicPayload {
     title,
     description,
     contentType,
+    solved,
     firstImageUrl,
     const DeepCollectionEquality().hash(_images),
     const DeepCollectionEquality().hash(_imageMetadata),
@@ -2605,6 +2646,7 @@ abstract class _TopicPayload implements TopicPayload {
     required final String title,
     required final String description,
     final int contentType,
+    final bool solved,
     final String? firstImageUrl,
     final List<String>? images,
     final List<TopicImageMetadataPayload>? imageMetadata,
@@ -2644,6 +2686,8 @@ abstract class _TopicPayload implements TopicPayload {
   String get description;
   @override
   int get contentType;
+  @override
+  bool get solved;
   @override
   String? get firstImageUrl;
   @override
@@ -2704,6 +2748,7 @@ mixin _$TopicDetailPayload {
   String get title => throw _privateConstructorUsedError;
   String get description => throw _privateConstructorUsedError;
   int get contentType => throw _privateConstructorUsedError;
+  bool get solved => throw _privateConstructorUsedError;
   String? get firstImageUrl => throw _privateConstructorUsedError;
   List<String>? get images => throw _privateConstructorUsedError;
   String get url => throw _privateConstructorUsedError;
@@ -2751,6 +2796,7 @@ abstract class $TopicDetailPayloadCopyWith<$Res> {
     String title,
     String description,
     int contentType,
+    bool solved,
     String? firstImageUrl,
     List<String>? images,
     String url,
@@ -2799,6 +2845,7 @@ class _$TopicDetailPayloadCopyWithImpl<$Res, $Val extends TopicDetailPayload>
     Object? title = null,
     Object? description = null,
     Object? contentType = null,
+    Object? solved = null,
     Object? firstImageUrl = freezed,
     Object? images = freezed,
     Object? url = null,
@@ -2844,6 +2891,10 @@ class _$TopicDetailPayloadCopyWithImpl<$Res, $Val extends TopicDetailPayload>
                 ? _value.contentType
                 : contentType // ignore: cast_nullable_to_non_nullable
                       as int,
+            solved: null == solved
+                ? _value.solved
+                : solved // ignore: cast_nullable_to_non_nullable
+                      as bool,
             firstImageUrl: freezed == firstImageUrl
                 ? _value.firstImageUrl
                 : firstImageUrl // ignore: cast_nullable_to_non_nullable
@@ -2977,6 +3028,7 @@ abstract class _$$TopicDetailPayloadImplCopyWith<$Res>
     String title,
     String description,
     int contentType,
+    bool solved,
     String? firstImageUrl,
     List<String>? images,
     String url,
@@ -3026,6 +3078,7 @@ class __$$TopicDetailPayloadImplCopyWithImpl<$Res>
     Object? title = null,
     Object? description = null,
     Object? contentType = null,
+    Object? solved = null,
     Object? firstImageUrl = freezed,
     Object? images = freezed,
     Object? url = null,
@@ -3071,6 +3124,10 @@ class __$$TopicDetailPayloadImplCopyWithImpl<$Res>
             ? _value.contentType
             : contentType // ignore: cast_nullable_to_non_nullable
                   as int,
+        solved: null == solved
+            ? _value.solved
+            : solved // ignore: cast_nullable_to_non_nullable
+                  as bool,
         firstImageUrl: freezed == firstImageUrl
             ? _value.firstImageUrl
             : firstImageUrl // ignore: cast_nullable_to_non_nullable
@@ -3173,6 +3230,7 @@ class _$TopicDetailPayloadImpl implements _TopicDetailPayload {
     required this.title,
     required this.description,
     this.contentType = 3,
+    this.solved = false,
     this.firstImageUrl,
     final List<String>? images,
     required this.url,
@@ -3214,6 +3272,9 @@ class _$TopicDetailPayloadImpl implements _TopicDetailPayload {
   @override
   @JsonKey()
   final int contentType;
+  @override
+  @JsonKey()
+  final bool solved;
   @override
   final String? firstImageUrl;
   final List<String>? _images;
@@ -3285,7 +3346,7 @@ class _$TopicDetailPayloadImpl implements _TopicDetailPayload {
 
   @override
   String toString() {
-    return 'TopicDetailPayload(agentRepliesDisabled: $agentRepliesDisabled, id: $id, title: $title, description: $description, contentType: $contentType, firstImageUrl: $firstImageUrl, images: $images, url: $url, topicStatus: $topicStatus, processStatus: $processStatus, authorDeleted: $authorDeleted, moderatorRemoved: $moderatorRemoved, author: $author, participants: $participants, categories: $categories, replyCount: $replyCount, maxPostNo: $maxPostNo, viewCount: $viewCount, likeCount: $likeCount, repostCount: $repostCount, isLiked: $isLiked, isBookmarked: $isBookmarked, isWatched: $isWatched, isReposted: $isReposted, quotedTopic: $quotedTopic, createdAt: $createdAt, updatedAt: $updatedAt)';
+    return 'TopicDetailPayload(agentRepliesDisabled: $agentRepliesDisabled, id: $id, title: $title, description: $description, contentType: $contentType, solved: $solved, firstImageUrl: $firstImageUrl, images: $images, url: $url, topicStatus: $topicStatus, processStatus: $processStatus, authorDeleted: $authorDeleted, moderatorRemoved: $moderatorRemoved, author: $author, participants: $participants, categories: $categories, replyCount: $replyCount, maxPostNo: $maxPostNo, viewCount: $viewCount, likeCount: $likeCount, repostCount: $repostCount, isLiked: $isLiked, isBookmarked: $isBookmarked, isWatched: $isWatched, isReposted: $isReposted, quotedTopic: $quotedTopic, createdAt: $createdAt, updatedAt: $updatedAt)';
   }
 
   @override
@@ -3301,6 +3362,7 @@ class _$TopicDetailPayloadImpl implements _TopicDetailPayload {
                 other.description == description) &&
             (identical(other.contentType, contentType) ||
                 other.contentType == contentType) &&
+            (identical(other.solved, solved) || other.solved == solved) &&
             (identical(other.firstImageUrl, firstImageUrl) ||
                 other.firstImageUrl == firstImageUrl) &&
             const DeepCollectionEquality().equals(other._images, _images) &&
@@ -3356,6 +3418,7 @@ class _$TopicDetailPayloadImpl implements _TopicDetailPayload {
     title,
     description,
     contentType,
+    solved,
     firstImageUrl,
     const DeepCollectionEquality().hash(_images),
     url,
@@ -3404,6 +3467,7 @@ abstract class _TopicDetailPayload implements TopicDetailPayload {
     required final String title,
     required final String description,
     final int contentType,
+    final bool solved,
     final String? firstImageUrl,
     final List<String>? images,
     required final String url,
@@ -3441,6 +3505,8 @@ abstract class _TopicDetailPayload implements TopicDetailPayload {
   String get description;
   @override
   int get contentType;
+  @override
+  bool get solved;
   @override
   String? get firstImageUrl;
   @override
@@ -5207,6 +5273,7 @@ TopicDetailPermissions _$TopicDetailPermissionsFromJson(
 /// @nodoc
 mixin _$TopicDetailPermissions {
   bool get canManageAgentReplies => throw _privateConstructorUsedError;
+  bool get canSetSolved => throw _privateConstructorUsedError;
   bool get isOwnTopic => throw _privateConstructorUsedError;
   bool get canPost => throw _privateConstructorUsedError;
   bool get canModerateTopic => throw _privateConstructorUsedError;
@@ -5230,6 +5297,7 @@ abstract class $TopicDetailPermissionsCopyWith<$Res> {
   @useResult
   $Res call({
     bool canManageAgentReplies,
+    bool canSetSolved,
     bool isOwnTopic,
     bool canPost,
     bool canModerateTopic,
@@ -5255,6 +5323,7 @@ class _$TopicDetailPermissionsCopyWithImpl<
   @override
   $Res call({
     Object? canManageAgentReplies = null,
+    Object? canSetSolved = null,
     Object? isOwnTopic = null,
     Object? canPost = null,
     Object? canModerateTopic = null,
@@ -5264,6 +5333,10 @@ class _$TopicDetailPermissionsCopyWithImpl<
             canManageAgentReplies: null == canManageAgentReplies
                 ? _value.canManageAgentReplies
                 : canManageAgentReplies // ignore: cast_nullable_to_non_nullable
+                      as bool,
+            canSetSolved: null == canSetSolved
+                ? _value.canSetSolved
+                : canSetSolved // ignore: cast_nullable_to_non_nullable
                       as bool,
             isOwnTopic: null == isOwnTopic
                 ? _value.isOwnTopic
@@ -5294,6 +5367,7 @@ abstract class _$$TopicDetailPermissionsImplCopyWith<$Res>
   @useResult
   $Res call({
     bool canManageAgentReplies,
+    bool canSetSolved,
     bool isOwnTopic,
     bool canPost,
     bool canModerateTopic,
@@ -5316,6 +5390,7 @@ class __$$TopicDetailPermissionsImplCopyWithImpl<$Res>
   @override
   $Res call({
     Object? canManageAgentReplies = null,
+    Object? canSetSolved = null,
     Object? isOwnTopic = null,
     Object? canPost = null,
     Object? canModerateTopic = null,
@@ -5325,6 +5400,10 @@ class __$$TopicDetailPermissionsImplCopyWithImpl<$Res>
         canManageAgentReplies: null == canManageAgentReplies
             ? _value.canManageAgentReplies
             : canManageAgentReplies // ignore: cast_nullable_to_non_nullable
+                  as bool,
+        canSetSolved: null == canSetSolved
+            ? _value.canSetSolved
+            : canSetSolved // ignore: cast_nullable_to_non_nullable
                   as bool,
         isOwnTopic: null == isOwnTopic
             ? _value.isOwnTopic
@@ -5348,6 +5427,7 @@ class __$$TopicDetailPermissionsImplCopyWithImpl<$Res>
 class _$TopicDetailPermissionsImpl implements _TopicDetailPermissions {
   const _$TopicDetailPermissionsImpl({
     this.canManageAgentReplies = false,
+    this.canSetSolved = false,
     required this.isOwnTopic,
     required this.canPost,
     required this.canModerateTopic,
@@ -5360,6 +5440,9 @@ class _$TopicDetailPermissionsImpl implements _TopicDetailPermissions {
   @JsonKey()
   final bool canManageAgentReplies;
   @override
+  @JsonKey()
+  final bool canSetSolved;
+  @override
   final bool isOwnTopic;
   @override
   final bool canPost;
@@ -5368,7 +5451,7 @@ class _$TopicDetailPermissionsImpl implements _TopicDetailPermissions {
 
   @override
   String toString() {
-    return 'TopicDetailPermissions(canManageAgentReplies: $canManageAgentReplies, isOwnTopic: $isOwnTopic, canPost: $canPost, canModerateTopic: $canModerateTopic)';
+    return 'TopicDetailPermissions(canManageAgentReplies: $canManageAgentReplies, canSetSolved: $canSetSolved, isOwnTopic: $isOwnTopic, canPost: $canPost, canModerateTopic: $canModerateTopic)';
   }
 
   @override
@@ -5378,6 +5461,8 @@ class _$TopicDetailPermissionsImpl implements _TopicDetailPermissions {
             other is _$TopicDetailPermissionsImpl &&
             (identical(other.canManageAgentReplies, canManageAgentReplies) ||
                 other.canManageAgentReplies == canManageAgentReplies) &&
+            (identical(other.canSetSolved, canSetSolved) ||
+                other.canSetSolved == canSetSolved) &&
             (identical(other.isOwnTopic, isOwnTopic) ||
                 other.isOwnTopic == isOwnTopic) &&
             (identical(other.canPost, canPost) || other.canPost == canPost) &&
@@ -5390,6 +5475,7 @@ class _$TopicDetailPermissionsImpl implements _TopicDetailPermissions {
   int get hashCode => Object.hash(
     runtimeType,
     canManageAgentReplies,
+    canSetSolved,
     isOwnTopic,
     canPost,
     canModerateTopic,
@@ -5416,6 +5502,7 @@ class _$TopicDetailPermissionsImpl implements _TopicDetailPermissions {
 abstract class _TopicDetailPermissions implements TopicDetailPermissions {
   const factory _TopicDetailPermissions({
     final bool canManageAgentReplies,
+    final bool canSetSolved,
     required final bool isOwnTopic,
     required final bool canPost,
     required final bool canModerateTopic,
@@ -5426,6 +5513,8 @@ abstract class _TopicDetailPermissions implements TopicDetailPermissions {
 
   @override
   bool get canManageAgentReplies;
+  @override
+  bool get canSetSolved;
   @override
   bool get isOwnTopic;
   @override

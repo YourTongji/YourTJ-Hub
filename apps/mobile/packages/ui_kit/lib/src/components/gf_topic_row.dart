@@ -46,7 +46,7 @@ class GfTopicContext {
   }
 }
 
-enum GfTopicContentType { question, moment, article }
+enum GfTopicContentType { question, solvedQuestion, moment, article }
 
 /// Above this scale the compact title and excerpt can each wrap.
 const double _enlargedTextScaleCeiling = 1.5;
@@ -272,6 +272,10 @@ class GfTopicRow extends StatelessWidget {
     final (symbol, color) = switch (contentType!) {
       GfTopicContentType.question => (
         'circle-help',
+        dark ? colors.success : const Color(0xFF047857),
+      ),
+      GfTopicContentType.solvedQuestion => (
+        'circle-check',
         dark ? colors.success : const Color(0xFF047857),
       ),
       GfTopicContentType.moment => (

@@ -18,7 +18,7 @@ const (
 	topicListCacheTTL  = 5 * time.Second
 )
 
-var topicListSorts = [...]string{"latest", "hot", "popular", "new"}
+var topicListSorts = [...]string{"latest", "hot", "popular", "new", topics.SortUnsolved, topics.SortSolved}
 
 type TopicSimpleVoPage struct {
 	Topics  []*vo.TopicsSimpleVo
@@ -83,7 +83,7 @@ func normalizeTopicPage(page int) int {
 
 func normalizeTopicSort(sort string) string {
 	switch sort {
-	case "hot", "popular", "new":
+	case "hot", "popular", "new", topics.SortUnsolved, topics.SortSolved:
 		return sort
 	default:
 		return "latest"

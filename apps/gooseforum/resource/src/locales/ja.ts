@@ -255,6 +255,13 @@ export default {
     log: "{action} · 配信 #{campaignId} · 版 #{versionId} · 更新 {revision} · 推定 {estimatedRecipients} 人、バッジ {estimatedGrants} 個",
     hashes: "設定ハッシュ（変更前 → 変更後）",
   },
+  questionStatus: {
+    solved: "解決済み",
+    unsolved: "未解決",
+    markSolved: "解決済みにする",
+    reopen: "未解決に戻す",
+    failed: "解決状況を更新できませんでした。もう一度お試しください。",
+  },
   inboxMail: {
     badge: "バッジ",
     rewards: "添付された報酬",

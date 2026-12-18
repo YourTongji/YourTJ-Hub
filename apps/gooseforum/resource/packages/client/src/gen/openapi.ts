@@ -2163,6 +2163,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/forum/topics/solution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark your question solved or reopen it
+         * @description Only the owner of a published, visible forum question can set this flag.
+         *     The first transition to solved requires a visible, approved reply from a
+         *     different account. Reopening remains possible after that reply is removed.
+         *     Repeated writes of the current state succeed. The response result is true
+         *     for a successful write, including when solved was set to false.
+         *     Missing or invalid fields return common.request.invalidParams. Unsupported
+         *     topics, non-owners and questions without an eligible reply return
+         *     topic.operationDenied. Missing topics return topic.notFound.
+         */
+        post: operations["setTopicSolution"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/forum/topics/agent-replies": {
         parameters: {
             query?: never;
@@ -15591,6 +15618,8 @@ export interface components {
             color: string;
         };
         QuotedTopicPayload: {
+            /** @description True for a resolved question. Omitted if unavailable. */
+            solved?: boolean;
             /** Format: uint64 */
             id: number;
             title?: string;
@@ -15607,6 +15636,11 @@ export interface components {
             feedTrace?: string;
             feedPosition?: number;
             feedReason?: string;
+            /**
+             * @description True only for resolved forum questions.
+             * @default false
+             */
+            solved: boolean;
             contentType?: number;
             /** Format: uint64 */
             id: number;
@@ -17174,6 +17208,12 @@ export interface components {
         PasskeyCredentialRevokeRequest: {
             proof: string;
             credentialId: string;
+        };
+        SetTopicSolutionRequest: {
+            /** Format: uint64 */
+            topicId: number;
+            /** @description Desired question state. False explicitly reopens a solved question. */
+            solved: boolean;
         };
         UpdateTopicAgentRepliesRequest: {
             /** Format: uint64 */
@@ -23562,6 +23602,58 @@ export interface operations {
                 };
             };
             /** @description Topic-writing rate limit exceeded. */
+            429: {
+                headers: {
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimitedFailure"];
+                };
+            };
+        };
+    };
+    setTopicSolution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTopicSolutionRequest"];
+            };
+        };
+        responses: {
+            /** @description Status applied (or already in the target state), or a legacy business failure envelope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InteractionResponse"];
+                };
+            };
+            /** @description Missing, invalid, expired, or revoked access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Authenticated account is frozen or its account information cannot be resolved. A cross-site cookie-authenticated request (missing or mismatched Origin/Referer) is rejected by the CSRF gate before the handler with HTTP 403 `auth.csrf.rejected`; the session cookie is not cleared (issue #406). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Interaction rate limit (action `interact`) exceeded. */
             429: {
                 headers: {
                     "Retry-After": number;

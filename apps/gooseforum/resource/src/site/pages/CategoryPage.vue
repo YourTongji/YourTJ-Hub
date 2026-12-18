@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isQuestionList, useQuestionUpdates } from '@/site/utils/question-resolution'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Plus, UsersRound } from '@lucide/vue'
@@ -17,6 +18,7 @@ const page = defineProps<{
 const { t } = useI18n()
 
 const topics = ref<TopicPayload[]>([])
+useQuestionUpdates(topics, () => page.props.sort)
 const pagination = ref<CategoryPageProps['pagination']>(page.props.pagination)
 const loadingMore = ref(false)
 const loadError = ref('')
@@ -39,6 +41,11 @@ watch(
 watch(
   () => page.props.topics,
   (incoming) => {
+    if (isQuestionList(page.props.sort)) {
+      topics.value = [...incoming]
+      pagination.value = page.props.pagination
+      return
+    }
     const unseenByID = new Map(incoming.map((topic) => [topic.id, topic.unseen]))
     topics.value = topics.value.map((topic) =>
       unseenByID.has(topic.id) ? { ...topic, unseen: unseenByID.get(topic.id) } : topic,
@@ -49,14 +56,17 @@ watch(
 async function loadMore() {
   if (loadingMore.value || !pagination.value.hasNext || !pagination.value.nextUrl) return
 
+  const requestedUrl = page.pageUrl
+  const requestedNext = pagination.value.nextUrl
   loadingMore.value = true
   loadError.value = ''
   try {
     const payload = (await fetchPage(new URL(pagination.value.nextUrl, window.location.origin))) as PagePayload<CategoryPageProps>
+    if (requestedUrl !== page.pageUrl || requestedNext !== pagination.value.nextUrl || payload.props.sort !== page.props.sort) return
     topics.value = mergeTopics(topics.value, payload.props.topics)
     pagination.value = payload.props.pagination
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : t('common.loadFailed')
+    if (requestedUrl === page.pageUrl) loadError.value = error instanceof Error ? error.message : t('common.loadFailed')
   } finally {
     loadingMore.value = false
   }
@@ -68,6 +78,8 @@ function mergeTopics(current: TopicPayload[], incoming: TopicPayload[]) {
 }
 
 function sortTabLabel(key: string, fallback?: string) {
+  if (key === 'solved') return t('questionStatus.solved')
+  if (key === 'unsolved') return t('questionStatus.unsolved')
   if (key === 'latest') return t('topicList.tabs.latestReplies')
   if (key === 'new') return t('topicList.tabs.latestPublished')
   if (key === 'hot') return t('topicList.tabs.hot')
@@ -113,12 +125,13 @@ onBeforeUnmount(() => {
       <section class="gf-card overflow-hidden">
         <div class="gf-home-topic-toolbar">
           <div class="gf-home-topic-tools">
-            <div class="gf-home-topic-tabs">
+            <div class="gf-home-topic-tabs flex-wrap gap-1 max-sm:grid max-sm:grid-cols-2">
               <a
                 v-for="tab in page.props.tabs"
                 :key="tab.key"
                 :href="tab.url"
-                class="gf-tab"
+                class="gf-tab max-sm:h-auto max-sm:min-h-8 max-sm:justify-center max-sm:px-1 max-sm:text-center"
+                :aria-current="tab.active ? 'page' : undefined"
                 :class="tab.active ? 'gf-tab-active' : 'gf-tab-idle'"
               >
                 {{ sortTabLabel(tab.key, tab.label) }}

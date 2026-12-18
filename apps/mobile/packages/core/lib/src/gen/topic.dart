@@ -183,6 +183,7 @@ abstract class QuotedTopicPayload with _$QuotedTopicPayload {
     List<String>? images,
     String? createdAt,
     int? contentType,
+    @Default(false) bool solved,
     @Default(false) bool unavailable,
   }) = _QuotedTopicPayload;
 
@@ -200,6 +201,7 @@ abstract class TopicPayload with _$TopicPayload {
     required String title,
     required String description,
     @Default(3) int contentType,
+    @Default(false) bool solved,
     String? firstImageUrl,
     List<String>? images,
     List<TopicImageMetadataPayload>? imageMetadata,
@@ -235,6 +237,7 @@ abstract class TopicDetailPayload with _$TopicDetailPayload {
     required String title,
     required String description,
     @Default(3) int contentType,
+    @Default(false) bool solved,
     String? firstImageUrl,
     List<String>? images,
     required String url,
@@ -349,6 +352,7 @@ abstract class TopicDetailProps with _$TopicDetailProps {
 abstract class TopicDetailPermissions with _$TopicDetailPermissions {
   const factory TopicDetailPermissions({
     @Default(false) bool canManageAgentReplies,
+    @Default(false) bool canSetSolved,
     required bool isOwnTopic,
     required bool canPost,
     required bool canModerateTopic,

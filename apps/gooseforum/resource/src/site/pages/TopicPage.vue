@@ -1,13 +1,15 @@
 <script setup lang="ts">
+import QuestionBadge from '@/site/components/QuestionBadge.vue'
 import UserNickname from '@/site/components/UserNickname.vue'
 import { authorURL } from '@/runtime/anonymous-identity'
 import { useContentUpdates } from '@/runtime/content-updates'
+import QuestionSolution from '@/site/components/QuestionSolution.vue'
 import AgentReplySetting from '@/site/components/AgentReplySetting.vue'
 import PersonaTag from '@/site/components/PersonaTag.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { userDisplayName } from '@/runtime/private-notes'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { BookOpen, Clock, Eye, FileText, Heart, HelpCircle, MessageSquare, Repeat2, Sparkles } from '@lucide/vue'
+import { BookOpen, Clock, Eye, FileText, Heart, MessageSquare, Repeat2, Sparkles } from '@lucide/vue'
 import { formatDateTime, formatNumber } from '@/runtime/format'
 import { useShellState } from '@/runtime/shell-state'
 import { showUserCard } from '@/runtime/user-card-events'
@@ -249,10 +251,7 @@ function handleRepostState(state: { repostCount: number; isReposted: boolean }) 
         </a>
         <PersonaTag v-if="view.topic.author.publicUid" :own="view.permissions.isOwnTopic" />
         <!-- Content type badge -->
-        <span v-if="view.topic.contentType === 1" class="inline-flex items-center gap-1.5 rounded-full bg-success/20 px-2 py-0.5 text-[12px] font-semibold text-success">
-          <HelpCircle class="h-3.5 w-3.5" />
-          {{ t('publish.contentTypes.question') }}
-        </span>
+        <QuestionBadge v-if="view.topic.contentType === 1" :solved="view.topic.solved" />
         <span v-else-if="view.topic.contentType === 2" class="inline-flex items-center gap-1.5 rounded-full bg-purple-500/20 px-2 py-0.5 text-[12px] font-semibold text-purple-500">
           <Sparkles class="h-3.5 w-3.5" />
           {{ t('publish.contentTypes.thought') }}
@@ -306,10 +305,7 @@ function handleRepostState(state: { repostCount: number; isReposted: boolean }) 
               <span class="truncate"><UserNickname :style-definition="view.topic.author.decoration?.nicknameStyle">{{ authorDisplayName(view.topic.author) }}</UserNickname></span>
             </a>
             <PersonaTag v-if="view.topic.author.publicUid" :own="view.permissions.isOwnTopic" />
-            <span v-if="view.topic.contentType === 1" class="inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-semibold text-success">
-              <HelpCircle class="h-3 w-3" />
-              {{ t('publish.contentTypes.question') }}
-            </span>
+            <QuestionBadge v-if="view.topic.contentType === 1" :solved="view.topic.solved" />
             <span v-else-if="view.topic.contentType === 2" class="inline-flex items-center gap-1 rounded-full bg-purple-500/15 px-2 py-0.5 text-[11px] font-semibold text-purple-600 dark:text-purple-400">
               <Sparkles class="h-3 w-3" />
               {{ t('publish.contentTypes.thought') }}
@@ -358,6 +354,14 @@ function handleRepostState(state: { repostCount: number; isReposted: boolean }) 
           </div>
         </div>
       </div>
+      <QuestionSolution
+        v-if="view.topic.contentType === 1"
+        :key="view.topic.id"
+        :topic-id="view.topic.id"
+        :solved="view.topic.solved"
+        :can-set-solved="view.permissions.canSetSolved"
+        @changed="view.topic.solved = $event"
+      />
     </header>
 
     <AgentReplySetting
@@ -373,6 +377,7 @@ function handleRepostState(state: { repostCount: number; isReposted: boolean }) 
       :topic-title="topicDisplayTitle"
       :topic-edit-title="view.topic.title"
       :content-type="view.topic.contentType"
+      :solved="view.topic.solved"
       :topic-images="topicImages"
       :categories="view.topic.categories"
       :initial-post-stream="view.postStream"

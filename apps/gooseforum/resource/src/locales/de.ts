@@ -255,6 +255,13 @@ export default {
     log: "{action} · Kampagne #{campaignId} · Version #{versionId} · Stand {revision} · Schätzung {estimatedRecipients} Empfänger und {estimatedGrants} Abzeichen",
     hashes: "Konfigurationshashes (vorher → nachher)",
   },
+  questionStatus: {
+    solved: "Gelöst",
+    unsolved: "Offen",
+    markSolved: "Als gelöst markieren",
+    reopen: "Frage wieder öffnen",
+    failed: "Status konnte nicht geändert werden. Bitte erneut versuchen.",
+  },
   inboxMail: {
     badge: "Abzeichen",
     rewards: "Beigefügte Belohnungen",

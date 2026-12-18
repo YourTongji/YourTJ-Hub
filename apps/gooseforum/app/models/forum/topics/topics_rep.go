@@ -347,6 +347,17 @@ func CantWriteNew(userId uint64, maxCount int64) bool {
 	return count >= maxCount
 }
 
+const (
+	// Keep aligned with posts.ContentTypeQuestion without a package cycle.
+	questionContentType int8 = 1
+	SortSolved               = "solved"
+	SortUnsolved             = "unsolved"
+)
+
+func IsQuestionSort(sort string) bool {
+	return sort == SortSolved || sort == SortUnsolved
+}
+
 type PageQuery struct {
 	Page, PageSize int
 	Search         string
@@ -416,7 +427,9 @@ func Page(q PageQuery) struct {
 		b.Where(queryopt.Eq("visibility_status", VisibilityActive))
 		// 且首楼仍可见（与 GetPublishedForExport/GetPublishedBeforeID 口径一致）：首楼被
 		// 删除/擦除后主题无正文，继续展示会产生「有标题无正文」的孤儿条目（issue #492）。
-		b.Where(FirstPostVisiblePredicate(tableName))
+		if !IsQuestionSort(q.Sort) {
+			b.Where(FirstPostVisiblePredicate(tableName))
+		}
 	}
 	if q.CategoryId != 0 {
 		b.Where(
@@ -424,6 +437,15 @@ func Page(q PageQuery) struct {
 			q.CategoryId,
 			1,
 		)
+	}
+	if IsQuestionSort(q.Sort) {
+		// The first post is authoritative for the content type. Filter before
+		// LIMIT/OFFSET so articles and wiki projections never consume slots.
+		b.Where("topic_type = ? AND solved = ? AND retention_status <> ?", TopicTypeForum, q.Sort == SortSolved, RetentionPurged).
+			Where(`(SELECT p.content_type FROM posts p WHERE p.id = topics.first_post_id AND p.topic_id = topics.id
+				AND p.post_no = 1 AND p.deleted_at IS NULL AND p.process_status = ?
+				AND p.visibility_status = ? AND p.retention_status <> ?) = ?`,
+				ProcessStatusNormal, VisibilityActive, RetentionPurged, questionContentType)
 	}
 	applyPageSort(b, q.Sort)
 	b.Limit(queryLimit).Offset(q.PageSize * q.Page).Find(&list)
@@ -751,6 +773,8 @@ func applyPageSort(b *gorm.DB, sort string) {
 		return
 	}
 	switch sort {
+	case SortSolved, SortUnsolved:
+		b.Order(queryopt.Desc("updated_at")).Order(queryopt.Desc("id"))
 	case "hot":
 		b.Order(queryopt.Desc("reply_count")).Order(queryopt.Desc("id"))
 	case "popular":
@@ -931,4 +955,10 @@ func GetPushSource(id uint64) (Entity, error) {
 		Where(FirstPostVisiblePredicate(tableName)).
 		First(&topic).Error
 	return topic, err
+}
+
+// SetSolvedTx requires the topic write lock. Resolving a question is not a
+// new reply or edit and must not move the thread up the activity list.
+func SetSolvedTx(tx *gorm.DB, id uint64, solved bool) error {
+	return tx.Table(tableName).Where("id = ?", id).UpdateColumn("solved", solved).Error
 }

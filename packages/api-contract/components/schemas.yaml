@@ -669,6 +669,19 @@ OidcExchangeSuccess:
         result:
           $ref: '#/OidcExchangeResult'
 
+SetTopicSolutionRequest:
+  type: object
+  required: [topicId, solved]
+  properties:
+    topicId:
+      type: integer
+      format: uint64
+      minimum: 1
+    solved:
+      type: boolean
+      description: Desired question state. False explicitly reopens a solved question.
+  additionalProperties: false
+
 UpdateTopicAgentRepliesRequest:
   type: object
   required: [topicId, agentRepliesDisabled]
@@ -1233,6 +1246,9 @@ QuotedTopicPayload:
   type: object
   required: [id]
   properties:
+    solved:
+      type: boolean
+      description: True for a resolved question. Omitted if unavailable.
     id:
       type: integer
       format: uint64
@@ -1264,6 +1280,7 @@ TopicPayload:
     feedTrace: { type: string, maxLength: 2048 }
     feedPosition: { type: integer, minimum: 0, maximum: 19 }
     feedReason: { type: string }
+    solved: { type: boolean, default: false, description: True only for resolved forum questions. }
     contentType: { type: integer }
     id:
       type: integer

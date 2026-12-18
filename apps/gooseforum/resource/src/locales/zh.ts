@@ -255,6 +255,13 @@ export default {
     log: "{action} · 站内信 #{campaignId} · 版本 #{versionId} · 修订 {revision} · 预计 {estimatedRecipients} 人 / {estimatedGrants} 枚徽章",
     hashes: "配置哈希（变更前 → 变更后）",
   },
+  questionStatus: {
+    solved: "已解决",
+    unsolved: "未解决",
+    markSolved: "标为已解决",
+    reopen: "标为未解决",
+    failed: "未能更新解决状态，请重试",
+  },
   inboxMail: {
     badge: "徽章",
     rewards: "随信奖励",

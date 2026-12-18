@@ -10,6 +10,7 @@
         {{if .Payload.Props.Topic.Title}}<h1>{{.Payload.Props.Topic.Title}}</h1>{{end}}
         {{with topicListDescription .Payload.Props.Topic.Description}}<p class="gf-crawler-topic-summary">{{.}}</p>{{end}}
         <p class="gf-crawler-post-meta">
+            {{if .Payload.Props.Topic.Solved}}<strong>{{ t .Lang "questionSolved" }}</strong>{{end}}
             {{if .Payload.Props.Topic.Categories}}
             {{range .Payload.Props.Topic.Categories}}
             <a href="{{.URL}}" rel="tag">{{.Name}}</a>

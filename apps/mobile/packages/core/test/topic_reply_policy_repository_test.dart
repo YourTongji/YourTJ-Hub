@@ -6,6 +6,48 @@ import 'push_repository_test.dart' show Tokens;
 
 void main() {
   test(
+    'question state defaults safely and explicit reopening sends false',
+    () async {
+      final requests = <RequestOptions>[];
+      final dio = Dio();
+      addTearDown(dio.close);
+      dio.httpClientAdapter = MockAdapter((request) async {
+        requests.add(request);
+        return ResponseData(200, {'code': 0, 'result': true});
+      });
+      final repo = TopicRepository(
+        GfApiClient(dio: dio, tokenStorage: Tokens()),
+      );
+      for (final solved in [true, false]) {
+        await repo.setTopicSolution(topicId: 42, solved: solved);
+        expect(requests.last.path, '/api/forum/topics/solution');
+        expect(requests.last.data, {'topicId': 42, 'solved': solved});
+      }
+      const permissions = {
+        'isOwnTopic': true,
+        'canPost': true,
+        'canModerateTopic': false,
+      };
+      expect(
+        TopicDetailPermissions.fromJson(permissions).canSetSolved,
+        isFalse,
+      );
+      expect(
+        TopicDetailPermissions.fromJson({
+          ...permissions,
+          'canSetSolved': true,
+        }).canSetSolved,
+        isTrue,
+      );
+      expect(QuotedTopicPayload.fromJson({'id': 42}).solved, isFalse);
+      expect(
+        QuotedTopicPayload.fromJson({'id': 42, 'solved': true}).solved,
+        isTrue,
+      );
+    },
+  );
+
+  test(
     'new topics include reply policy, edits omit it, and explicit updates send false',
     () async {
       final requests = <Map<String, dynamic>>[];

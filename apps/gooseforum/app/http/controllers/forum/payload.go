@@ -59,6 +59,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/profileprivacyservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/searchservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/themeservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/topicpolicyservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/topicunseenservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/unreadservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/urlconfig"
@@ -328,6 +329,7 @@ type AnnouncementItemPayload struct {
 }
 
 type QuotedTopicPayload struct {
+	Solved      bool                `json:"solved,omitempty"`
 	ID          uint64              `json:"id"`
 	Title       string              `json:"title,omitempty"`
 	Description string              `json:"description,omitempty"`
@@ -340,6 +342,7 @@ type QuotedTopicPayload struct {
 }
 
 type TopicPayload struct {
+	Solved         bool                     `json:"solved"`
 	FeedTrace      string                   `json:"feedTrace,omitempty"`
 	FeedPosition   *int                     `json:"feedPosition,omitempty"`
 	FeedReason     string                   `json:"feedReason,omitempty"`
@@ -397,6 +400,7 @@ type TopicDetailProps struct {
 }
 
 type TopicDetailPayload struct {
+	Solved               bool                   `json:"solved"`
 	AgentRepliesDisabled bool                   `json:"agentRepliesDisabled"`
 	ID                   uint64                 `json:"id"`
 	Title                string                 `json:"title"`
@@ -498,6 +502,7 @@ type PostWindowPayload struct {
 }
 
 type TopicPermissions struct {
+	CanSetSolved          bool `json:"canSetSolved"`
 	CanManageAgentReplies bool `json:"canManageAgentReplies"`
 	IsOwnTopic            bool `json:"isOwnTopic"`
 	CanPost               bool `json:"canPost"`
@@ -1210,6 +1215,8 @@ func buildHomeTabs(sort string, userID uint64, lang string) []TabPayload {
 	return append(tabs,
 		TabPayload{Key: "hot", URL: "/?sort=hot", Active: sort == "hot"},
 		TabPayload{Key: "popular", Label: dailyTabLabel(lang), URL: "/?sort=popular", Active: sort == "popular"},
+		TabPayload{Key: topics.SortUnsolved, URL: buildHomePageURL(topics.SortUnsolved, 1), Active: sort == topics.SortUnsolved},
+		TabPayload{Key: topics.SortSolved, URL: buildHomePageURL(topics.SortSolved, 1), Active: sort == topics.SortSolved},
 	)
 }
 
@@ -1324,6 +1331,7 @@ func buildTopicPayloadsContext(ctx context.Context, topics []*vo.TopicsSimpleVo)
 			ActivityText:   topic.LastUpdateTime,
 			LastUpdateTime: topic.LastUpdateTime,
 			ContentType:    topic.ContentType,
+			Solved:         topic.Solved,
 		})
 	}
 	byTopic := map[uint64][]TopicAuthorPayload{}
@@ -1493,6 +1501,7 @@ func buildTopicDetailProps(c *gin.Context, topic *topics.Entity, firstPost *post
 		),
 		HotTopics: buildTopicHotTopics(currentUserID, topic.Id),
 		Permissions: TopicPermissions{
+			CanSetSolved:          topicpolicyservice.CanSetSolved(c.Request.Context(), currentUserID, topic, firstPost),
 			CanManageAgentReplies: currentUserID != 0 && currentUserID == topic.UserId && topic.TopicType == topics.TopicTypeForum && topic.VisibilityStatus == topics.VisibilityActive,
 			IsOwnTopic:            currentUserID == topic.UserId,
 			// 待审话题只有作者与审核员能看到：通过前不开放回复（回复接口同样拒绝）。
@@ -1924,6 +1933,7 @@ func buildTopicDetailPayload(c *gin.Context, topic *topics.Entity, firstPost *po
 		CreatedAt:    createdAt.Format(time.RFC3339),
 		UpdatedAt:    updatedAt.Format(time.RFC3339),
 		ContentType:  resolveTopicContentType(firstPost.ContentType),
+		Solved:       topic.Solved && topic.TopicType == topics.TopicTypeForum && firstPost.ContentType == posts.ContentTypeQuestion,
 	}
 }
 
@@ -2670,6 +2680,7 @@ func buildQuotedTopicPayloadsContext(ctx context.Context, quoteIDs []uint64) map
 			Images:      gallery,
 			CreatedAt:   quoted.CreatedAt.Format(time.RFC3339),
 			ContentType: contentType,
+			Solved:      quoted.Solved && contentType == posts.ContentTypeQuestion,
 		}
 	}
 	return out
@@ -3374,6 +3385,8 @@ func buildCategoryTabs(category *category.Entity, sort string) []TabPayload {
 	return []TabPayload{
 		{Key: "latest", URL: categorySortURL(category, "latest"), Active: sort == "" || sort == "latest"},
 		{Key: "new", URL: categorySortURL(category, "new"), Active: sort == "new"},
+		{Key: topics.SortUnsolved, URL: categorySortURL(category, topics.SortUnsolved), Active: sort == topics.SortUnsolved},
+		{Key: topics.SortSolved, URL: categorySortURL(category, topics.SortSolved), Active: sort == topics.SortSolved},
 	}
 }
 

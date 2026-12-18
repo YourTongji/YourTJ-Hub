@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isQuestionList, useQuestionUpdates } from '@/site/utils/question-resolution'
 import { confirmPendingSeen, feedAccount, observeFeedRows, seenConfirmationLost } from "@/runtime/feed-telemetry"
 import { refreshForYou, reconcileForYou, reconcileRegularTopics } from '@/runtime/feed-session-api'
 import { activeForYouSession, forYouSessionLost, captureFeedAnchor, restoreFeedAnchor, updateForYouSession } from '@/runtime/for-you-sessions'
@@ -40,6 +41,7 @@ let sessionAbort = new AbortController()
 let reconcileRunning = false
 let reconcileQueued = false
 let reconcileTimer: ReturnType<typeof setTimeout> | undefined
+useQuestionUpdates(topics, () => page.props.sort)
 const pagination = ref<HomeProps['pagination']>(page.props.pagination)
 const announcement = ref<HomeProps['announcement']>(page.props.announcement)
 const requiresEmailVerification = ref(page.layout.viewer.requiresEmailVerification)
@@ -222,6 +224,7 @@ watch(
       && loadedFeedIdentity === nextFeedIdentity
       && !isForYouFeed.value
       && page.props.sort !== 'following'
+      && !isQuestionList(page.props.sort)
       && topics.value.length > 0
     feedWasDeactivated = false
     loadedFeedIdentity = nextFeedIdentity
@@ -425,7 +428,7 @@ async function refreshFirstPage(mode: 'prepend' | 'replace' | 'reconcile') {
     if (revision !== feedRevision || feedSwitchInProgress.value) return
     // Following refreshes replace retained rows so unfollowed authors disappear.
     const accountChanged = payload.layout.viewer.id !== loadedFeedOwner || payload.layout.viewer.id !== requestOwner || feedAccount() !== requestOwner
-    if (accountChanged || mode === 'replace' || page.props.sort === 'following') {
+    if (accountChanged || mode === 'replace' || page.props.sort === 'following' || isQuestionList(page.props.sort)) {
       topics.value = [...payload.props.topics]
       pagination.value = payload.props.pagination
       seenProofs.value = payload.props.seenProofs ?? []
@@ -573,6 +576,8 @@ function mergeTopics(current: TopicPayload[], incoming: TopicPayload[]) {
 }
 
 function sortTabLabel(key: string, fallback?: string) {
+  if (key === 'solved') return t('questionStatus.solved')
+  if (key === 'unsolved') return t('questionStatus.unsolved')
   if (key === 'latest') return t('topicList.tabs.latest')
   if (key === 'for_you') return t('topicList.tabs.forYou')
   if (key === 'following') return t('topicList.tabs.following')
@@ -909,12 +914,12 @@ onBeforeUnmount(() => {
           class="gf-home-topic-toolbar"
           :class="feedMode === 'card' ? 'gf-home-topic-toolbar-card' : ''"
         >
-          <div class="gf-home-topic-tabs">
+          <div class="gf-home-topic-tabs flex-wrap gap-1">
             <a
               v-for="tab in sortTabs"
               :key="tab.key"
               :href="tab.url"
-              class="gf-tab"
+              class="gf-tab max-sm:px-2"
               :class="tab.isActive ? 'gf-tab-active' : 'gf-tab-idle'"
               :aria-current="tab.isActive ? 'page' : undefined"
             >

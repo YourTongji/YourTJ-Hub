@@ -255,6 +255,13 @@ export default {
     log: "{action} · Campaign #{campaignId} · Version #{versionId} · Revision {revision} · Estimate of {estimatedRecipients} recipients and {estimatedGrants} badges",
     hashes: "Configuration hashes (before → after)",
   },
+  questionStatus: {
+    solved: "Solved",
+    unsolved: "Unsolved",
+    markSolved: "Mark as solved",
+    reopen: "Reopen question",
+    failed: "Couldn’t update the question. Try again.",
+  },
   inboxMail: {
     badge: "Badge",
     rewards: "Enclosed rewards",

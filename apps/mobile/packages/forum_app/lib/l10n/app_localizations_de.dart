@@ -1117,6 +1117,22 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get questionSolved => 'Gelöst';
+
+  @override
+  String get questionUnsolved => 'Offen';
+
+  @override
+  String get questionMarkSolved => 'Als gelöst markieren';
+
+  @override
+  String get questionReopen => 'Frage wieder öffnen';
+
+  @override
+  String get questionFailed =>
+      'Status konnte nicht geändert werden. Bitte erneut versuchen.';
+
+  @override
   String get sortLatest => 'Neueste';
 
   @override

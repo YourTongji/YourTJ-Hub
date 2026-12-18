@@ -26,13 +26,14 @@ export interface PostStreamTopicActions {
 </script>
 
 <script setup lang="ts">
+import QuestionBadge from '@/site/components/QuestionBadge.vue'
 import { useWriteRecovery } from '@/site/composables/useWriteRecovery'
 import UserNickname from '@/site/components/UserNickname.vue'
 import PersonaTag from './PersonaTag.vue'
 import { authorURL, authorKey } from '@/runtime/anonymous-identity'
 import { userDisplayName } from '@/runtime/private-notes'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, Teleport, useSlots, watch, type ComponentPublicInstance } from 'vue'
-import { AlertTriangle, Ban, Bell, BookOpen, Bookmark, ChevronsUp, Clock, CornerDownLeft, Flag, Heart, HelpCircle, History, Loader2, PencilLine, RotateCcw, Share2, Sparkles, Trash2, X } from '@lucide/vue'
+import { AlertTriangle, Ban, Bell, BookOpen, Bookmark, ChevronsUp, Clock, CornerDownLeft, Flag, Heart, History, Loader2, PencilLine, RotateCcw, Share2, Sparkles, Trash2, X } from '@lucide/vue'
 import { showModerationBlocked } from '@/runtime/moderation-blocked'
 import { ApiResponseError, bookmarkTopic, deletePost, deleteTopic, getPostRevisions, getPostWindow, likeTopic, repostTopic, createPost, sensitiveWordsFromError, submitReport, updateModerationTopicStatus, updateModerationPostStatus, updatePost, watchTopic, likePost, bookmarkPost, reportContentEvent, type PostRevisionResult, pendingReviewMessage } from '@/runtime/api'
 import { formatDateTime, formatNumber } from '@/runtime/format'
@@ -71,6 +72,7 @@ const props = withDefaults(defineProps<{
    */
   topicEditTitle?: string
   contentType?: 0 | 1 | 2 | 3
+  solved?: boolean
   topicImages?: string[]
   categories?: Array<{ id: number; name?: string }>
   initialPostStream: PostWindowPayload
@@ -2220,13 +2222,7 @@ defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
                   </a>
                   <span v-else class="min-w-0 truncate font-semibold text-sm text-base-content/55">{{ t('topic.authorAnonymous') }}</span>
                   <PersonaTag v-if="post.author.publicUid" :own="post.isOwnPost" />
-                  <span
-                    v-if="props.contentType === 1"
-                    class="shrink-0 inline-flex items-center gap-0.5 rounded-full bg-success/15 px-1.5 py-0.2 text-[10px] font-semibold text-success"
-                  >
-                    <HelpCircle class="h-2.5 w-2.5" />
-                    {{ t('publish.contentTypes.question') }}
-                  </span>
+                  <QuestionBadge v-if="props.contentType === 1" :solved="props.solved" />
                   <span
                     v-else-if="props.contentType === 2"
                     class="shrink-0 inline-flex items-center gap-0.5 rounded-full bg-purple-500/15 px-1.5 py-0.2 text-[10px] font-semibold text-purple-600 dark:text-purple-400"
@@ -2411,13 +2407,7 @@ defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
 
                 <!-- 首楼内容类型徽章：只显示唯一且明确的类型徽章，未配置时回退为“正文” -->
                 <template v-if="isFirstPost(post)">
-                  <span
-                    v-if="props.contentType === 1"
-                    class="shrink-0 self-center inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-semibold text-success"
-                  >
-                    <HelpCircle class="h-3 w-3" />
-                    {{ t('publish.contentTypes.question') }}
-                  </span>
+                  <QuestionBadge v-if="props.contentType === 1" :solved="props.solved" />
                   <span
                     v-else-if="props.contentType === 2"
                     class="shrink-0 self-center inline-flex items-center gap-1 rounded-full bg-purple-500/15 px-2 py-0.5 text-[11px] font-semibold text-purple-600 dark:text-purple-400"

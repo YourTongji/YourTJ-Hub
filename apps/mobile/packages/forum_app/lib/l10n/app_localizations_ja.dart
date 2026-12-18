@@ -1089,6 +1089,21 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get questionSolved => '解決済み';
+
+  @override
+  String get questionUnsolved => '未解決';
+
+  @override
+  String get questionMarkSolved => '解決済みにする';
+
+  @override
+  String get questionReopen => '未解決に戻す';
+
+  @override
+  String get questionFailed => '解決状況を更新できませんでした。もう一度お試しください。';
+
+  @override
   String get sortLatest => '最新';
 
   @override

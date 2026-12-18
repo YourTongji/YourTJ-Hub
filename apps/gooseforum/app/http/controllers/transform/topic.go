@@ -147,6 +147,7 @@ func topicsWithUser2VoContext(ctx context.Context, data []*topics.Entity, catego
 			LastPostId:     t.LastPostId,
 			LastPostedAt:   timeValue(t.LastPostedAt),
 			ContentType:    contentType,
+			Solved:         contentType == posts.ContentTypeQuestion && t.TopicType == topics.TopicTypeForum && t.Solved,
 		})
 	}
 	return res
