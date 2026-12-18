@@ -361,6 +361,72 @@ describe('per-plan sync state machine', () => {
     expect(controller.mergeBlocked.value).toBe(true)
     expect(controller.mergeBlockedReason.value).toBe('capacity')
   })
+  test('reconciliation preserves clickedCourseInfo and skips redundant apply when plan is unchanged', async () => {
+    const coursePlan = plan('p', 'Plan')
+    coursePlan.stagedCourses = [
+      {
+        courseCode: '122004',
+        courseName: '高数',
+        courseNameReserved: '高数',
+        credit: 4,
+        courseType: '必',
+        courseNature: [],
+        teacher: [],
+        status: 0,
+        courseDetail: [],
+      },
+    ]
+    const t = setup([item(coursePlan, 1)])
+    await controller.syncOnPageEnter()
+
+    // 用户点开候选课程「选择教学班」弹窗后，停留超过 30 秒切回触发 onFocus 拉取。
+    store.setClickedCourseInfo({ courseCode: '122004', courseName: '高数' })
+    const prevRevision = store.state.remoteRevision ?? 0
+    const initialStagedRef = store.state.plans[0].stagedCourses
+
+    await vi.advanceTimersByTimeAsync(30000)
+    await controller.onFocus()
+    expect(t.list).toHaveBeenCalledTimes(2)
+    expect(store.state.clickedCourseInfo).toEqual({ courseCode: '122004', courseName: '高数' })
+    expect(store.state.remoteRevision ?? 0).toBe(prevRevision)
+    // 内容无变化时跳过 apply，不无故替换数组引用。
+    expect(store.state.plans[0].stagedCourses).toBe(initialStagedRef)
+
+    // 若远端同步实际更新了其他字段（但该课程仍在方案中），弹窗选中课程仍保留。
+    const updatedRemote = structuredClone(coursePlan)
+    updatedRemote.name = 'Renamed remotely'
+    t.list.mockResolvedValue([item(updatedRemote, 2)])
+    await vi.advanceTimersByTimeAsync(30000)
+    await controller.onFocus()
+    expect(store.state.plans[0].name).toBe('Renamed remotely')
+    expect(store.state.clickedCourseInfo).toEqual({ courseCode: '122004', courseName: '高数' })
+    expect(store.state.remoteRevision ?? 0).toBe(prevRevision)
+  })
+  test('reconciliation clears clickedCourseInfo when remote removes the open course', async () => {
+    const coursePlan = plan('p', 'Plan')
+    coursePlan.stagedCourses = [
+      {
+        courseCode: '122004',
+        courseName: '高数',
+        courseNameReserved: '高数',
+        credit: 4,
+        courseType: '必',
+        courseNature: [],
+        teacher: [],
+        status: 0,
+        courseDetail: [],
+      },
+    ]
+    const t = setup([item(coursePlan, 1)])
+    await controller.syncOnPageEnter()
+    store.setClickedCourseInfo({ courseCode: '122004', courseName: '高数' })
+
+    const removedRemote = plan('p', 'Plan')
+    t.list.mockResolvedValue([item(removedRemote, 2)])
+    await vi.advanceTimersByTimeAsync(30000)
+    await controller.onFocus()
+    expect(store.state.clickedCourseInfo.courseCode).toBe('')
+  })
 })
 test('a recovery draft must persist before its last visible local copy is removed', async () => {
   const t = setup()

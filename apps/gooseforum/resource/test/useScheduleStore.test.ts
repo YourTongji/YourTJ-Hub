@@ -640,6 +640,54 @@ describe('useScheduleStore（v2 多方案 + 容忍式冲突）', () => {
     expect(getCourseBaseCode('122004.01')).toBe('122004')
     expect(getCourseBaseCode('12200401')).toBe('122004')
   })
+
+  test('applyPlanItems 保留激活方案中仍存在课程的 clickedCourseInfo 且不自增 remoteRevision', () => {
+    const store = useScheduleStore()
+    const plan = store.state.plans[0]
+    store.pushStagedCourse(makeStaged('122004', [makeDetail('122004.01', 1, [3], [1, 8])]))
+    store.setClickedCourseInfo({ courseCode: '122004', courseName: '高数' })
+    const prevRevision = store.state.remoteRevision ?? 0
+
+    // 云端下发同一方案更新（课程仍在激活方案中，例如另一门课新增或同课状态更新）。
+    const updatedPlan = {
+      ...JSON.parse(JSON.stringify(plan)),
+      stagedCourses: [
+        makeStaged('122004', [{ ...makeDetail('122004.01', 1, [3], [1, 8]), status: 1 }]),
+        makeStaged('122005', [makeDetail('122005.01', 2, [5], [1, 8])]),
+      ],
+    }
+    store.applyPlanItems([updatedPlan])
+
+    expect(store.state.clickedCourseInfo).toEqual({ courseCode: '122004', courseName: '高数' })
+    expect(store.state.remoteRevision ?? 0).toBe(prevRevision)
+    expect(store.state.commonLists.stagedCourses.map((c) => c.courseCode)).toEqual([
+      '122004',
+      '122005',
+    ])
+  })
+
+  test('applyPlanItems 在当前课程被移除或激活方案被删除时清空 clickedCourseInfo', () => {
+    const store = useScheduleStore()
+    const plan = store.state.plans[0]
+    store.pushStagedCourse(makeStaged('122004', [makeDetail('122004.01', 1, [3], [1, 8])]))
+    store.setClickedCourseInfo({ courseCode: '122004', courseName: '高数' })
+
+    // 同一方案中移除了正在查看的课程 → 清空悬空上下文。
+    store.applyPlanItems([{ ...JSON.parse(JSON.stringify(plan)), stagedCourses: [] }])
+    expect(store.state.clickedCourseInfo.courseCode).toBe('')
+
+    // 激活方案本身被远端删除并回退到另一方案 → 即使另一方案含同课号也应清空。
+    const otherPlan = {
+      ...JSON.parse(JSON.stringify(plan)),
+      id: 'plan_other',
+      stagedCourses: [makeStaged('122004', [makeDetail('122004.01', 1, [3], [1, 8])])],
+    }
+    store.pushStagedCourse(makeStaged('122004', [makeDetail('122004.01', 1, [3], [1, 8])]))
+    store.setClickedCourseInfo({ courseCode: '122004', courseName: '高数' })
+    store.applyPlanItems([otherPlan])
+    expect(store.state.activePlanId).toBe('plan_other')
+    expect(store.state.clickedCourseInfo.courseCode).toBe('')
+  })
 })
 
 describe('周次工具', () => {
