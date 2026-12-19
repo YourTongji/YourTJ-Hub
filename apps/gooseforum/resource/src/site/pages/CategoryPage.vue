@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isQuestionList, useQuestionUpdates } from '@/site/utils/question-resolution'
+import { isQuestionList, restartQuestions, useQuestionUpdates } from '@/site/utils/question-resolution'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Plus, UsersRound } from '@lucide/vue'
@@ -18,18 +18,27 @@ const page = defineProps<{
 const { t } = useI18n()
 
 const topics = ref<TopicPayload[]>([])
-useQuestionUpdates(topics, () => page.props.sort)
 const pagination = ref<CategoryPageProps['pagination']>(page.props.pagination)
 const loadingMore = ref(false)
 const loadError = ref('')
 const loadMoreSentinel = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | undefined
+let revision = 0
+let active = true
+useQuestionUpdates(topics, () => page.props.sort, () => {
+  revision++
+  loadingMore.value = false
+  pagination.value = restartQuestions(page.pageUrl)
+  if (active) void loadMore()
+})
 
 const hasTopics = computed(() => topics.value.length > 0)
 
 watch(
   () => page.pageUrl,
   () => {
+    revision++
+    loadingMore.value = false
     topics.value = [...page.props.topics]
     pagination.value = page.props.pagination
     loadError.value = ''
@@ -42,6 +51,8 @@ watch(
   () => page.props.topics,
   (incoming) => {
     if (isQuestionList(page.props.sort)) {
+      revision++
+      loadingMore.value = false
       topics.value = [...incoming]
       pagination.value = page.props.pagination
       return
@@ -56,19 +67,19 @@ watch(
 async function loadMore() {
   if (loadingMore.value || !pagination.value.hasNext || !pagination.value.nextUrl) return
 
-  const requestedUrl = page.pageUrl
-  const requestedNext = pagination.value.nextUrl
+  const requestedRevision = revision
+  const replace = isQuestionList(page.props.sort) && pagination.value.nextPage === 1
   loadingMore.value = true
   loadError.value = ''
   try {
     const payload = (await fetchPage(new URL(pagination.value.nextUrl, window.location.origin))) as PagePayload<CategoryPageProps>
-    if (requestedUrl !== page.pageUrl || requestedNext !== pagination.value.nextUrl || payload.props.sort !== page.props.sort) return
-    topics.value = mergeTopics(topics.value, payload.props.topics)
+    if (requestedRevision !== revision || payload.props.sort !== page.props.sort) return
+    topics.value = replace ? [...payload.props.topics] : mergeTopics(topics.value, payload.props.topics)
     pagination.value = payload.props.pagination
   } catch (error) {
-    if (requestedUrl === page.pageUrl) loadError.value = error instanceof Error ? error.message : t('common.loadFailed')
+    if (requestedRevision === revision) loadError.value = error instanceof Error ? error.message : t('common.loadFailed')
   } finally {
-    loadingMore.value = false
+    if (requestedRevision === revision) loadingMore.value = false
   }
 }
 
@@ -101,9 +112,14 @@ function observeSentinel() {
 
 onMounted(observeSentinel)
 onActivated(() => {
+  active = true
+  if (pagination.value.nextPage === 1 && isQuestionList(page.props.sort)) void loadMore()
   void nextTick(observeSentinel)
 })
 onDeactivated(() => {
+  active = false
+  revision++
+  loadingMore.value = false
   observer?.disconnect()
 })
 

@@ -212,6 +212,11 @@
       }
     }
   },
+  "questionSolved": "已解决",
+  "questionUnsolved": "未解决",
+  "questionMarkSolved": "标为已解决",
+  "questionReopen": "标为未解决",
+  "questionFailed": "未能更新解决状态，请重试",
   "topicTitle": "话题",
   "topicSelectionPrompt": "选择一个话题，查看正文和回复",
   "topicReply": "回复",
@@ -586,11 +591,6 @@
   },
   "topicJumpToFloor": "跳转楼层",
   "topicFloorSelected": "已跳转到 {floor} 楼",
-  "questionSolved": "已解决",
-  "questionUnsolved": "未解决",
-  "questionMarkSolved": "标为已解决",
-  "questionReopen": "标为未解决",
-  "questionFailed": "未能更新解决状态，请重试",
   "sortLatest": "最新",
   "sortHot": "热门",
   "sortPopular": "流行",

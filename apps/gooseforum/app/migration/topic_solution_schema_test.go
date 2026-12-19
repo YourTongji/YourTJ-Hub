@@ -4,6 +4,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
 	"github.com/glebarez/sqlite"
 	"gorm.io/driver/postgres"
@@ -36,13 +37,17 @@ func assertTopicSolutionUpgrade(t *testing.T, db *gorm.DB) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer raw.Close()
+	t.Cleanup(func() {
+		if err := raw.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	tx := db.Begin()
 	if tx.Error != nil {
 		t.Fatal(tx.Error)
 	}
 	defer tx.Rollback()
-	if tx.Dialector.Name() == "postgres" {
+	if tx.Name() == "postgres" {
 		if err := tx.Exec("CREATE SCHEMA question_upgrade_test").Error; err != nil {
 			t.Fatal(err)
 		}
@@ -53,7 +58,10 @@ func assertTopicSolutionUpgrade(t *testing.T, db *gorm.DB) {
 	if err := upgradeTopicSolution(tx); err != nil {
 		t.Fatal(err)
 	}
-	if err := tx.AutoMigrate(&topics.Entity{}); err != nil {
+	if err := tx.AutoMigrate(&topics.Entity{}, &posts.Entity{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Migrator().DropIndex(&posts.Entity{}, "idx_posts_questions"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Migrator().DropIndex(&topics.Entity{}, "idx_topics_solution"); err != nil {
@@ -69,8 +77,11 @@ func assertTopicSolutionUpgrade(t *testing.T, db *gorm.DB) {
 		if err := upgradeTopicSolution(tx); err != nil {
 			t.Fatal(err)
 		}
-		if err := tx.AutoMigrate(&topics.Entity{}); err != nil {
+		if err := tx.AutoMigrate(&topics.Entity{}, &posts.Entity{}); err != nil {
 			t.Fatal(err)
+		}
+		if !tx.Migrator().HasIndex(&posts.Entity{}, "idx_posts_questions") {
+			t.Fatal("missing question first-post index")
 		}
 		if !tx.Migrator().HasIndex(&topics.Entity{}, "idx_topics_solution") {
 			t.Fatal("missing solution index")

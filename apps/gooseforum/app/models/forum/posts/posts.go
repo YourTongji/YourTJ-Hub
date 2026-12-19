@@ -48,8 +48,8 @@ type Entity struct {
 	// Revision pointers fence asynchronous outcomes; zero denotes legacy content.
 	LatestRevisionId    uint64    `gorm:"column:latest_revision_id;not null;default:0;index;" json:"-"`
 	PublishedRevisionId uint64    `gorm:"column:published_revision_id;not null;default:0;" json:"-"`
-	Id                  uint64    `gorm:"primaryKey;column:id;autoIncrement;not null;index:idx_posts_topic_public,priority:4;index:idx_posts_topic_id,priority:2;" json:"id"`
-	TopicId             uint64    `gorm:"column:topic_id;not null;default:0;index:idx_posts_topic_created,priority:1;uniqueIndex:idx_posts_topic_no,priority:1;index:idx_posts_topic_id,priority:1;index:idx_posts_topic_process,priority:1;index:idx_posts_topic_public,priority:1;" json:"topicId"`
+	Id                  uint64    `gorm:"primaryKey;column:id;autoIncrement;not null;index:idx_posts_topic_public,priority:4;index:idx_posts_topic_id,priority:2;index:idx_posts_questions,priority:2;" json:"id"`
+	TopicId             uint64    `gorm:"column:topic_id;not null;default:0;index:idx_posts_topic_created,priority:1;uniqueIndex:idx_posts_topic_no,priority:1;index:idx_posts_topic_id,priority:1;index:idx_posts_topic_process,priority:1;index:idx_posts_topic_public,priority:1;index:idx_posts_questions,priority:1,where:post_no = 1 AND content_type = 1 AND deleted_at IS NULL;" json:"topicId"`
 	PostNo              uint64    `gorm:"column:post_no;not null;default:0;uniqueIndex:idx_posts_topic_no,priority:2;" json:"postNo"`
 	UserId              uint64    `gorm:"column:user_id;not null;default:0;index;index:idx_posts_actor_topics,priority:1;index:idx_posts_topic_public,priority:3;" json:"userId"`
 	ReplyToPostId       uint64    `gorm:"column:reply_to_post_id;not null;default:0;" json:"replyToPostId"`

@@ -912,6 +912,36 @@ abstract class AppLocalizations {
   /// **'Replying to {name}'**
   String topicReplyTarget(String name);
 
+  /// No description provided for @questionSolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Solved'**
+  String get questionSolved;
+
+  /// No description provided for @questionUnsolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsolved'**
+  String get questionUnsolved;
+
+  /// No description provided for @questionMarkSolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as solved'**
+  String get questionMarkSolved;
+
+  /// No description provided for @questionReopen.
+  ///
+  /// In en, this message translates to:
+  /// **'Reopen question'**
+  String get questionReopen;
+
+  /// No description provided for @questionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t update the question. Try again.'**
+  String get questionFailed;
+
   /// No description provided for @topicTitle.
   ///
   /// In en, this message translates to:
@@ -2087,36 +2117,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Jumped to floor {floor}'**
   String topicFloorSelected(Object floor);
-
-  /// No description provided for @questionSolved.
-  ///
-  /// In en, this message translates to:
-  /// **'Solved'**
-  String get questionSolved;
-
-  /// No description provided for @questionUnsolved.
-  ///
-  /// In en, this message translates to:
-  /// **'Unsolved'**
-  String get questionUnsolved;
-
-  /// No description provided for @questionMarkSolved.
-  ///
-  /// In en, this message translates to:
-  /// **'Mark as solved'**
-  String get questionMarkSolved;
-
-  /// No description provided for @questionReopen.
-  ///
-  /// In en, this message translates to:
-  /// **'Reopen question'**
-  String get questionReopen;
-
-  /// No description provided for @questionFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn’t update the question. Try again.'**
-  String get questionFailed;
 
   /// No description provided for @sortLatest.
   ///

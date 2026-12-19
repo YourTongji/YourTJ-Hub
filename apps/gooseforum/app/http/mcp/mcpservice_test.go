@@ -777,14 +777,16 @@ func TestSchemaSortEnum(t *testing.T) {
 
 	// An out-of-enum value must be rejected by schema validation before the
 	// handler runs.
-	res, err = cs.CallTool(context.Background(), &mcp.CallToolParams{
-		Name:      "list_topics",
-		Arguments: map[string]any{"page": 1, "pageSize": 10, "sort": "bogus"},
-	})
-	if err != nil {
-		t.Fatalf("call list_topics sort=bogus: %v", err)
-	}
-	if !res.IsError {
-		t.Fatalf("list_topics sort=bogus succeeded; want schema enum rejection: %+v", res.Content)
+	for _, sort := range []string{"bogus", "solved", "unsolved"} {
+		res, err = cs.CallTool(context.Background(), &mcp.CallToolParams{
+			Name:      "list_topics",
+			Arguments: map[string]any{"page": 1, "pageSize": 10, "sort": sort},
+		})
+		if err != nil {
+			t.Fatalf("call list_topics sort=%s: %v", sort, err)
+		}
+		if !res.IsError {
+			t.Fatalf("list_topics sort=%s succeeded; want schema enum rejection: %+v", sort, res.Content)
+		}
 	}
 }

@@ -459,6 +459,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get questionSolved => 'Solved';
+
+  @override
+  String get questionUnsolved => 'Unsolved';
+
+  @override
+  String get questionMarkSolved => 'Mark as solved';
+
+  @override
+  String get questionReopen => 'Reopen question';
+
+  @override
+  String get questionFailed => 'Couldn’t update the question. Try again.';
+
+  @override
   String get topicTitle => 'Topic';
 
   @override
@@ -1105,21 +1120,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String topicFloorSelected(Object floor) {
     return 'Jumped to floor $floor';
   }
-
-  @override
-  String get questionSolved => 'Solved';
-
-  @override
-  String get questionUnsolved => 'Unsolved';
-
-  @override
-  String get questionMarkSolved => 'Mark as solved';
-
-  @override
-  String get questionReopen => 'Reopen question';
-
-  @override
-  String get questionFailed => 'Couldn’t update the question. Try again.';
 
   @override
   String get sortLatest => 'Latest';

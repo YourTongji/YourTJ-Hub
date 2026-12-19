@@ -15,6 +15,24 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/hotdataserve"
 )
 
+func TestAgentTopicSortContract(t *testing.T) {
+	conn := setupAgentForumTestDB(t)
+	_, token := createAgentForumAgent(t, conn, "question-sort-agent")
+	router := agentForumRouter()
+	for _, sort := range []string{"solved", "unsolved", "unsupported"} {
+		rec, result := agentRequest(t, router, http.MethodGet, "/api/v1/agent/topics?sort="+sort, "", token)
+		if rec.Code != http.StatusBadRequest || result.MessageCode != "common.request.parseFailed" {
+			t.Fatalf("undeclared Agent sort %q: status %d, message %q", sort, rec.Code, result.MessageCode)
+		}
+	}
+	for _, sort := range []string{"", "latest", "hot", "popular", "new"} {
+		rec, result := agentRequest(t, router, http.MethodGet, "/api/v1/agent/topics?sort="+sort, "", token)
+		if rec.Code != http.StatusOK || result.Code != 0 {
+			t.Fatalf("declared Agent sort %q: %s", sort, rec.Body)
+		}
+	}
+}
+
 func TestQuestionResolutionHTTP(t *testing.T) {
 	setupHTTPContractTest(t)
 	conn := setupAgentForumTestDB(t)
@@ -258,5 +276,51 @@ func TestQuestionResolutionCategoryPagination(t *testing.T) {
 			t.Fatalf("next=%s", props.Pagination.NextURL)
 		}
 		path = props.Pagination.NextURL
+	}
+}
+
+func TestQuestionResolutionFirstPostIdentity(t *testing.T) {
+	setupHTTPContractTest(t)
+	conn := setupAgentForumTestDB(t)
+	owner := createHTTPContractUser(t, conn, contractTestID())
+	for _, sort := range []string{topics.SortUnsolved, topics.SortSolved} {
+		validID := contractTestID()
+		for i := 0; i < 7; i++ {
+			id := contractTestID()
+			if i == 0 {
+				id = validID
+			}
+			createContractPublishedTopic(t, conn, id, id+1, owner.Id)
+			values := map[string]any{"content_type": posts.ContentTypeQuestion}
+			switch i {
+			case 1:
+				// Both IDs occur in the question index, but not as this pair.
+				if err := conn.Table("topics").Where("id = ?", id).Update("first_post_id", validID+1).Error; err != nil {
+					t.Fatal(err)
+				}
+			case 2:
+				values["post_no"] = 2
+			case 3:
+				values["deleted_at"] = contractInteractionTime
+			case 4:
+				values["process_status"] = posts.ProcessStatusPending
+			case 5:
+				values["retention_status"] = posts.RetentionPurged
+			case 6:
+				values["visibility_status"] = posts.VisibilityUserDeleted
+			}
+			if err := conn.Table("posts").Where("id = ?", id+1).Updates(values).Error; err != nil {
+				t.Fatal(err)
+			}
+			if sort == topics.SortSolved {
+				if err := topics.SetSolvedTx(conn, id, true); err != nil {
+					t.Fatal(err)
+				}
+			}
+		}
+		page := topics.Page(topics.PageQuery{FilterStatus: true, UserId: owner.Id, Page: 1, PageSize: 1, Sort: sort})
+		if len(page.Data) != 1 || page.Data[0].Id != validID || page.HasNext {
+			t.Fatalf("%s: only the matching, visible first post should qualify", sort)
+		}
 	}
 }

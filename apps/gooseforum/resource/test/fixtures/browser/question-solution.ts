@@ -1,4 +1,6 @@
 import { h, ref } from 'vue'
+import HomePage from '../../../src/site/pages/HomePage.vue'
+import { resetFeedAccount } from '../../../src/runtime/feed-telemetry'
 import { createBrowserApp } from './create-app'
 import type { CategoryPageProps, LayoutPayload, TopicPayload } from '@gooseforum/client'
 import CategoryPage from '../../../src/site/pages/CategoryPage.vue'
@@ -14,20 +16,31 @@ const question: TopicPayload = {
   url: '/p/post/42', replyCount: 3, viewCount: 28, activityText: '', lastUpdateTime: new Date().toISOString(),
   processStatus: 0, contentType: 1, pinWeight: 0,
 }
-const sort = new URLSearchParams(location.search).get('sort') || 'latest'
+const params = new URLSearchParams(location.search)
+const sort = params.get('sort') || 'latest'
+const list = params.get('list')
+const pageUrl = list === 'home' ? '/?sort=' + sort : '/c/life/7/l/' + sort
+const layout = { viewer: { id: 8, isAuthenticated: true, requiresEmailVerification: false } } as LayoutPayload
+resetFeedAccount(layout.viewer.id)
+question.solved = sort === 'solved'
 const props: CategoryPageProps = {
   category: { id: 7, name: '校园生活', description: '', icon: '', color: '#3b82f6', url: '/c/life/7' },
   sort,
   tabs: ['latest', 'new', 'unsolved', 'solved'].map(key => ({
     key, active: key === sort, url: `/c/life/7/l/${key}`,
   })),
-  topics: [question],
-  pagination: { page: 1, nextPage: 0, hasNext: false, nextUrl: '' },
+  topics: list ? Array.from({ length: 20 }, (_, i) => ({ ...question, id: 42 + i, url: '/p/post/' + (42 + i) })) : [question],
+  pagination: list
+    ? { page: 1, nextPage: 2, hasNext: true, nextUrl: pageUrl + (list === 'home' ? '&' : '?') + 'page=2' }
+    : { page: 1, nextPage: 0, hasNext: false, nextUrl: '' },
 }
 createBrowserApp({ setup() {
-  const solved = ref(false)
+  const solved = ref(question.solved)
+  const homeProps = { ...props, announcement: { enabled: false, html: '', items: [] } }
   return () => h('main', { class: 'mx-auto max-w-4xl p-3' }, [
-    h(CategoryPage, { props, layout: {} as LayoutPayload, pageUrl: '/c/life/7/l/' + sort }),
+    list === 'home'
+      ? h(HomePage, { props: homeProps, layout, pageUrl })
+      : h(CategoryPage, { props, layout, pageUrl }),
     h('section', { id: 'author', class: 'gf-card p-4' }, [
       h(TopicFeedMeta, { topic: { ...question, solved: solved.value } }),
       h(QuestionSolution, {

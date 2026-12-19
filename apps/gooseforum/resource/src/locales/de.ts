@@ -255,13 +255,6 @@ export default {
     log: "{action} · Kampagne #{campaignId} · Version #{versionId} · Stand {revision} · Schätzung {estimatedRecipients} Empfänger und {estimatedGrants} Abzeichen",
     hashes: "Konfigurationshashes (vorher → nachher)",
   },
-  questionStatus: {
-    solved: "Gelöst",
-    unsolved: "Offen",
-    markSolved: "Als gelöst markieren",
-    reopen: "Frage wieder öffnen",
-    failed: "Status konnte nicht geändert werden. Bitte erneut versuchen.",
-  },
   inboxMail: {
     badge: "Abzeichen",
     rewards: "Beigefügte Belohnungen",
@@ -3142,6 +3135,13 @@ export default {
     view: 'Inhalt ansehen',
     edit: 'Bearbeiten',
     reasonLabel: 'Begründung der Prüfung',
+  },
+  questionStatus: {
+    solved: "Gelöst",
+    unsolved: "Offen",
+    markSolved: "Als gelöst markieren",
+    reopen: "Frage wieder öffnen",
+    failed: "Status konnte nicht geändert werden. Bitte erneut versuchen.",
   },
   topic: {
     body: 'Inhalt',

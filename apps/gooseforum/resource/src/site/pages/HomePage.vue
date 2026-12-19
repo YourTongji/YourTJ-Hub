@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { isQuestionList, useQuestionUpdates } from '@/site/utils/question-resolution'
+import { isQuestionList, restartQuestions, useQuestionUpdates } from '@/site/utils/question-resolution'
 import { confirmPendingSeen, feedAccount, observeFeedRows, seenConfirmationLost } from "@/runtime/feed-telemetry"
 import { refreshForYou, reconcileForYou, reconcileRegularTopics } from '@/runtime/feed-session-api'
 import { activeForYouSession, forYouSessionLost, captureFeedAnchor, restoreFeedAnchor, updateForYouSession } from '@/runtime/for-you-sessions'
@@ -41,7 +41,6 @@ let sessionAbort = new AbortController()
 let reconcileRunning = false
 let reconcileQueued = false
 let reconcileTimer: ReturnType<typeof setTimeout> | undefined
-useQuestionUpdates(topics, () => page.props.sort)
 const pagination = ref<HomeProps['pagination']>(page.props.pagination)
 const announcement = ref<HomeProps['announcement']>(page.props.announcement)
 const requiresEmailVerification = ref(page.layout.viewer.requiresEmailVerification)
@@ -76,7 +75,20 @@ let loadedFeedOwner: number | undefined = page.layout.viewer.id
 let stopFeedObserver: (() => void) | undefined
 const feedRoot = ref<HTMLElement | null>(null)
 function observeFeed() { stopFeedObserver?.(); if (feedRoot.value) stopFeedObserver = observeFeedRows(feedRoot.value, () => topics.value, () => seenProofs.value) }
-onActivated(() => { sessionActive = true; void nextTick(observeFeed); scheduleReconcile() })
+useQuestionUpdates(topics, () => page.props.sort, () => {
+  feedRevision++
+  loadingMore.value = false
+  refreshing.value = false
+  checkingForNew.value = false
+  pagination.value = restartQuestions(page.pageUrl)
+  if (sessionActive) void loadMore()
+})
+onActivated(() => {
+  sessionActive = true
+  if (pagination.value.nextPage === 1 && isQuestionList(page.props.sort)) void loadMore()
+  void nextTick(observeFeed)
+  scheduleReconcile()
+})
 onMounted(() => void nextTick(observeFeed))
 onDeactivated(() => {
   feedWasDeactivated = true
@@ -529,6 +541,10 @@ function stopRefreshPollTimer() {
 
 async function loadMore() {
   if (pendingHomeFeedUrl.value || failedHomeFeedUrl.value || loadingMore.value || refreshing.value || cursorExpired.value || forYouSessionLost.value || !pagination.value.hasNext || !pagination.value.nextUrl) return
+  if (isQuestionList(page.props.sort) && pagination.value.nextPage === 1) {
+    await refreshFirstPage('replace')
+    return
+  }
   if (feedAccount() !== loadedFeedOwner) {
     clearAccountFeed()
     await refreshFirstPage('replace')

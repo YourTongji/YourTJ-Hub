@@ -376,7 +376,11 @@ func TestUpgradePkAudienceSchemaRollsBackBeforeRetry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer raw.Close()
+	t.Cleanup(func() {
+		if err := raw.Close(); err != nil {
+			t.Error(err)
+		}
+	})
 	if err := conn.Exec("CREATE TABLE pk_major (id INTEGER PRIMARY KEY, code TEXT, grade INTEGER, name TEXT)").Error; err != nil {
 		t.Fatal(err)
 	}

@@ -348,10 +348,8 @@ func CantWriteNew(userId uint64, maxCount int64) bool {
 }
 
 const (
-	// Keep aligned with posts.ContentTypeQuestion without a package cycle.
-	questionContentType int8 = 1
-	SortSolved               = "solved"
-	SortUnsolved             = "unsolved"
+	SortSolved   = "solved"
+	SortUnsolved = "unsolved"
 )
 
 func IsQuestionSort(sort string) bool {
@@ -439,13 +437,20 @@ func Page(q PageQuery) struct {
 		)
 	}
 	if IsQuestionSort(q.Sort) {
-		// The first post is authoritative for the content type. Filter before
-		// LIMIT/OFFSET so articles and wiki projections never consume slots.
+		// A literal posts.ContentTypeQuestion (1) lets both databases match
+		// idx_posts_questions even with a generic prepared plan.
+		const first = `p.post_no = 1 AND p.content_type = 1 AND p.deleted_at IS NULL
+			AND p.process_status = ? AND p.visibility_status = ? AND p.retention_status <> ?`
+		// Almost every non-question is also unsolved. Start with question
+		// first posts, matching both IDs so a stale pointer cannot qualify.
+		predicate := `(topics.id, topics.first_post_id) IN (SELECT p.topic_id, p.id FROM posts p WHERE ` + first + `)`
+		if q.Sort == SortSolved {
+			// For the small solved set, walk the ordered solution index and
+			// check only the candidate rows needed to fill the requested page.
+			predicate = `(SELECT 1 FROM posts p WHERE p.id = topics.first_post_id AND p.topic_id = topics.id AND ` + first + `) = 1`
+		}
 		b.Where("topic_type = ? AND solved = ? AND retention_status <> ?", TopicTypeForum, q.Sort == SortSolved, RetentionPurged).
-			Where(`(SELECT p.content_type FROM posts p WHERE p.id = topics.first_post_id AND p.topic_id = topics.id
-				AND p.post_no = 1 AND p.deleted_at IS NULL AND p.process_status = ?
-				AND p.visibility_status = ? AND p.retention_status <> ?) = ?`,
-				ProcessStatusNormal, VisibilityActive, RetentionPurged, questionContentType)
+			Where(predicate, ProcessStatusNormal, VisibilityActive, RetentionPurged)
 	}
 	applyPageSort(b, q.Sort)
 	b.Limit(queryLimit).Offset(q.PageSize * q.Page).Find(&list)
