@@ -44,10 +44,11 @@
 <body class="bg-base-200 text-base-content antialiased">
     <script id="goose-payload" type="application/json">{{json .Payload}}</script>
 
-    <div id="goose-app" aria-live="polite"></div>
+    <div id="goose-app" aria-live="polite">{{block "initial" .}}{{end}}</div>
 
     <noscript>
         <style data-goose-crawler-style>
+            #goose-app [data-initial-home] { display: none; }
             noscript main { max-width: 1180px; margin: 0 auto; padding: 32px 24px; color: #6b7280; font: 16px/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
             noscript h1 { margin: 0 0 28px; color: #111827; font-size: 28px; line-height: 1.25; }
             noscript a { color: #0284c7; text-decoration: underline; text-underline-offset: 2px; }
