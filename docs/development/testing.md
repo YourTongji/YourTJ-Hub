@@ -203,13 +203,16 @@ while required-check settings migrate. Docs/governance and current govulncheck r
   and CSS through Vite and stub API responses. The initial-assets suite instead uses the current
   production build and the home document rendered by Go. It requires the module's Go toolchain and a
   fresh `pnpm build`. The test checks resource discovery, readable links while the entry module is
-  held, focus at mount, a single interactive list, and the separate no-script path. Each loopback
-  asset has 80 ms of added latency. To measure normal loads, set `YOURTJ_HOME_TIMING_RUNS=3` and
+  held, formatted timestamps, focus at mount, a single interactive list, and the separate no-script
+  path. Each loopback asset has 80 ms of added latency. To measure normal loads, set `YOURTJ_HOME_TIMING_RUNS=3` and
   `YOURTJ_TEST_ARTIFACTS` to an output directory and run `node --test test/initial-assets.browser.mjs`
   in `resource`. Compare positive run numbers in `home-paint.json` across the two versions of the
   same document. Run zero holds the script for assertions. The reported LCP, first contentful paint,
   first visible topic and layout shifts are local diagnostics. Avoid treating them as field data.
-  These suites are separate from happy-dom component tests.
+  The initial-module-graph suite compares two in-memory Vite production builds of the same sources
+  with and without shell grouping. It follows static imports for the site, home and admin entries,
+  compares Lucide and Reka module IDs, and checks that home requests fewer scripts without
+  increasing the sum of their gzip sizes. These suites are separate from happy-dom component tests.
   The campus-map suite uses a separate temporary Vite `cacheDir` and removes it after closing its
   server, because its dependency optimizer differs from the other suites. The Node runner caps concurrent suites at two because each suite starts its own Vite server
   and Chromium, and the map uses software WebGL rendering in CI. This bounds process/memory and

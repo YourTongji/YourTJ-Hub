@@ -38,7 +38,7 @@ var templateFuncMap = template.FuncMap{
 	// {{ topicListLabel .Title .Description }}.
 	"topicListLabel": topicListLabel,
 	// topicListDescription renders the crawler list excerpt; resolvable public
-	// stickers become images. Usage: {{ topicListDescription .Description }}.
+	// stickers become [name] labels. Usage: {{ topicListDescription .Description }}.
 	"topicListDescription": topicListDescription,
 	"initialHomeTopics":    initialHomeTopics,
 }

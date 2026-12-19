@@ -20,7 +20,7 @@ const fixture = {
   props:{sort:'latest',actualSort:'latest',tabs:[{key:'latest',active:true,url:'/?sort=latest'}],
     topics:Array.from({length:17},(_,i)=>({id:i+1,title:`Synthetic campus topic ${i+1}`,description:'Readable campus topic description. '.repeat(4),
       url:`/p/post/${i+1}`,author:{id:100+i,username:'fixture',avatarUrl:''},participants:[],categories:[],replyCount:2,likeCount:0,viewCount:1,
-      activityText:'now',lastUpdateTime:'2026-10-30T00:00:00Z',pinWeight:0,processStatus:0,contentType:0,liked:false,bookmarked:false})),
+      activityText:'2020-10-30T09:11:42+08:00',lastUpdateTime:'2020-10-30T09:11:42+08:00',pinWeight:0,processStatus:0,contentType:0,liked:false,bookmarked:false})),
     pagination:{page:1,hasNext:false,nextUrl:''},announcement:{enabled:false,html:'',items:[]}},
 }
 
@@ -39,6 +39,7 @@ test('initial document discovers the real Vite graph without refetching topics',
     const preloadPaths=[...head.matchAll(/rel="modulepreload" href="([^"]+)"/g)].map(m=>m[1])
     assert.ok(preloadPaths.some(path=>/HomePage/.test(path)))
     assert.equal(preloadPaths.filter(path=>path.includes('shell-icons-')).length,1)
+    assert.equal(preloadPaths.filter(path=>path.includes('site-icons-')).length,1)
     assert.equal(preloadPaths.filter(path=>path.includes('shell-primitives-')).length,1)
     const script=head.match(/type="module" src="([^"]+)"/)[1]
     server=createServer(async (request,response)=>{
@@ -92,6 +93,7 @@ test('initial document discovers the real Vite graph without refetching topics',
       results.push({run,hints,entry,home,lcp:metrics.lcp,dcl:metrics.dcl,rendered:metrics.rendered,api})
       await context.close()
     }
+    await checkInitialFocus(browser, origin, script)
     const timings = await measureInitialHome(browser, origin, script)
     if(process.env.YOURTJ_TEST_ARTIFACTS) {
       await mkdir(process.env.YOURTJ_TEST_ARTIFACTS,{recursive:true})
@@ -105,6 +107,39 @@ test('initial document discovers the real Vite graph without refetching topics',
     await rm(directory,{recursive:true,force:true})
   }
 })
+
+// A different personalized layout can remove the link the reader focused.
+// Restore an equivalent brand link, but do not jump to a different topic.
+async function checkInitialFocus(browser, origin, script) {
+  for (const brand of [true, false]) {
+    const page = await browser.newPage({ serviceWorkers: 'block' })
+    const errors = []
+    let release
+    const hold = new Promise(resolve => { release = resolve })
+    try {
+      page.on('pageerror', error => errors.push(error.message))
+      await page.route('**/*', async route => {
+        const url = new URL(route.request().url())
+        if (url.origin !== origin) return route.abort()
+        if (url.pathname === script) await hold
+        return route.continue()
+      })
+      await page.goto(origin + '/?paint=1', { waitUntil: 'commit' })
+      const preview = page.locator('[data-initial-home]')
+      const link = brand ? preview.locator('header a') : preview.locator('article a').first()
+      if (!brand) await link.evaluate(el => { el.href = '/p/post/99999' })
+      await link.focus()
+      assert.ok(await link.evaluate(el => document.activeElement === el))
+      release()
+      await page.locator('[data-feed-view]:visible a[href="/p/post/1"]').first().waitFor()
+      assert.equal(await page.evaluate(() => document.activeElement.getAttribute('href')), brand ? '/' : null)
+      assert.deepEqual(errors, [])
+    } finally {
+      release()
+      await page.close()
+    }
+  }
+}
 
 // Compare the same rendered document with and without its initial rows.
 // The first pass holds the entry script to check ordering and keyboard focus.
@@ -151,6 +186,9 @@ async function measureInitialHome(browser, origin, script) {
         if (run === 0 && initial) {
           await preview.locator('a[href="/p/post/1"]').waitFor()
           assert.equal(await preview.locator('article').count(), 12)
+          const text = await preview.locator('article').first().innerText()
+          assert.match(text, /2020-10-30/)
+          assert.doesNotMatch(text, /T09:11:42/)
           assert.ok(await preview.getByText('Synthetic campus topic 1', { exact: true }).isVisible())
           assert.ok(await preview.evaluate(el => el.scrollWidth <= innerWidth))
           if (images) await page.screenshot({ path: resolve(images, `home-initial-${width}.png`) })

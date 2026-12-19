@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/resource"
 )
@@ -25,8 +26,15 @@ func renderInitialHome(t *testing.T, props HomeProps) string {
 		t.Fatal("no app root")
 	}
 	visible, crawler, ok := strings.Cut(rest, "<noscript>")
-	if !ok || !strings.Contains(crawler, "gf-crawler-topic-list") {
+	if !ok {
 		t.Fatal("missing non-script fallback")
+	}
+	fallback, _, closed := strings.Cut(crawler, "</noscript>")
+	if !closed || strings.Count(fallback, `<li class="gf-crawler-topic-row">`) != len(props.Topics) {
+		t.Fatal("non-script fallback must render every topic")
+	}
+	if len(props.Topics) > 0 && !strings.Contains(fallback, `<ol class="gf-crawler-topic-items">`) {
+		t.Fatal("missing non-script topic list")
 	}
 	return visible
 }
@@ -34,16 +42,16 @@ func renderInitialHome(t *testing.T, props HomeProps) string {
 func TestInitialHomeUsesOnlyProjectedText(t *testing.T) {
 	topics := []TopicPayload{
 		{ID: 1, URL: "/p/post/1", Title: "A <script>bad()</script>", Description: "A <b>summary</b> [:sticker:u_hidden:]", FeedTrace: "secret-tracking-value", Author: TopicAuthorPayload{Username: "private-author"}},
-		{ID: 2, URL: "/p/post/2", Description: "Untitled & short"},
+		{ID: 2, URL: "/p/post/2", Description: "Untitled & short", LastUpdateTime: "2020-10-30T09:11:42+08:00", ActivityText: "2020-10-30T09:11:42+08:00"},
 		{ID: 3, URL: "javascript:bad()", Description: "[:sticker:unresolved:]"},
 	}
 	initial := renderInitialHome(t, HomeProps{Topics: topics, Sort: "latest"})
-	for _, str := range []string{`data-initial-home`, `href="/p/post/1"`, "A &lt;script&gt;bad()&lt;/script&gt;", "A &lt;b&gt;summary&lt;/b&gt;", "Untitled &amp; short", "(｀・ω・´)"} {
+	for _, str := range []string{`data-initial-home`, `href="/p/post/1"`, "A &lt;script&gt;bad()&lt;/script&gt;", "A &lt;b&gt;summary&lt;/b&gt;", "Untitled &amp; short", "(｀・ω・´)", ">2020-10-30<"} {
 		if !strings.Contains(initial, str) {
 			t.Errorf("missing %q", str)
 		}
 	}
-	for _, str := range []string{"javascript:", "<script", "private-author", "secret-tracking-value", "[:sticker:", "u_hidden", "data-feed-id"} {
+	for _, str := range []string{"javascript:", "<script", "private-author", "secret-tracking-value", "[:sticker:", "u_hidden", "data-feed-id", "2020-10-30T09:11:42"} {
 		if strings.Contains(initial, str) {
 			t.Fatalf("unexpected text %q", str)
 		}
@@ -53,6 +61,31 @@ func TestInitialHomeUsesOnlyProjectedText(t *testing.T) {
 	}
 	if strings.Contains(renderInitialHome(t, HomeProps{}), "data-initial-home") {
 		t.Fatal("empty feed invented a list")
+	}
+}
+
+func TestInitialHomeActivity(t *testing.T) {
+	now := time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		lang string
+		age  time.Duration
+		want string
+	}{
+		{"en", -time.Second, "just now"},
+		{"zh", 59 * time.Second, "刚刚"},
+		{"ja", time.Minute, "1 分前"},
+		{"de", time.Hour, "vor 1 Std."},
+		{"en", 24 * time.Hour, "1 day ago"},
+		{"en", 6 * 24 * time.Hour, "6 days ago"},
+		{"zh", 7 * 24 * time.Hour, "2026-12-12"},
+	} {
+		value := now.Add(-tc.age).Format(time.RFC3339)
+		if got := initialHomeActivity(tc.lang, value, now); got != tc.want {
+			t.Errorf("%s age %s: got %q, want %q", tc.lang, tc.age, got, tc.want)
+		}
+	}
+	if initialHomeActivity("en", "malformed", now) != "" {
+		t.Fatal("invalid time should be omitted")
 	}
 }
 

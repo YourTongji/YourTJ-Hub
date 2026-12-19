@@ -20,7 +20,7 @@
 
 {{/* Replaced by createApp().mount. The noscript list remains complete. */}}
 {{define "initial"}}
-{{with initialHomeTopics .Payload.Props.Sort .Payload.Props.Topics}}
+{{with initialHomeTopics .Lang .Payload.Props.Sort .Payload.Props.Topics}}
 <div data-initial-home>
     <header class="border-b border-line bg-base-100">
         <div class="mx-auto flex h-14 max-w-[1600px] items-center px-3 sm:h-16 sm:px-5 lg:px-8">

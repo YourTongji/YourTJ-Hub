@@ -200,6 +200,39 @@ function twemojiNodeTransform(node: any, context: any) {
   }
 }
 
+// $initial spans both entries. Merge icons only within their existing set
+// of consumers. New icons keep Rolldown's default split until the entry-graph
+// test confirms they can share a group without increasing either payload.
+const sharedIcons = new Set([
+  'activity', 'book-open', 'check', 'external-link', 'file-text', 'heart',
+  'languages', 'link', 'monitor', 'moon', 'search', 'shield', 'sparkles', 'sun', 'x',
+])
+const siteIcons = new Set([
+  'arrow-right', 'badge-check', 'ban', 'bell', 'calendar-range', 'chevron-down',
+  'circle-question-mark', 'copy', 'eye-off', 'flame', 'graduation-cap', 'hand',
+  'inbox', 'info', 'library', 'log-out', 'map', 'menu', 'message-circle', 'octagon-x',
+  'palette', 'plus', 'scale', 'school', 'settings', 'shield-alert', 'square-pen',
+  'trending-up', 'triangle-alert', 'user-round',
+])
+
+function shellIconGroup(id: string) {
+  const path = id.replaceAll('\\', '/').split('/@lucide/vue/dist/esm/')[1]
+  if (!path) return null
+  if (!path.startsWith('icons/')) return 'shell-icons'
+  const icon = path.slice(6).replace(/\.mjs$/, '')
+  if (sharedIcons.has(icon)) return 'shell-icons'
+  if (siteIcons.has(icon)) return 'site-icons'
+  return null
+}
+
+function sharedPrimitive(id: string) {
+  const path = id.replaceAll('\\', '/').split('/reka-ui/dist/')[1]
+  // PopoverArrow belongs to the site, useGraceArea to admin tooltips.
+  if (!path || path === 'Popover/PopoverArrow.js' || path === 'shared/useGraceArea.js') return false
+  return path === 'component/Arrow.js'
+    || /^(ConfigProvider|DismissableLayer|FocusScope|Popover|Popper|Presence|Primitive|Teleport|shared)\//.test(path)
+}
+
 export default defineConfig({
   base: '/assets/',
   publicDir: twemojiPublicPath,
@@ -224,13 +257,21 @@ export default defineConfig({
     // 此约束只在生产构建生效。
     assetsInlineLimit: 0,
     rolldownOptions: {
-      // Group only icons and UI primitives already reachable from an entry.
-      // Leave route-only modules lazy and avoid pulling in their dependencies.
       output: {
         codeSplitting: {
           groups: [
-            { name: 'shell-icons', test: /[\\/]@lucide[\\/]vue[\\/]/, tags: ['$initial'], includeDependenciesRecursively: false },
-            { name: 'shell-primitives', test: /[\\/]reka-ui[\\/]/, tags: ['$initial'], includeDependenciesRecursively: false },
+            {
+              name: shellIconGroup,
+              test: /[\\/]@lucide[\\/]vue[\\/]/,
+              tags: ['$initial'],
+              includeDependenciesRecursively: false,
+            },
+            {
+              name: 'shell-primitives',
+              test: sharedPrimitive,
+              tags: ['$initial'],
+              includeDependenciesRecursively: false,
+            },
           ],
         },
       },

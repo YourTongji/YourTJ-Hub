@@ -2,7 +2,9 @@ package forum
 
 import (
 	"strings"
+	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/i18n"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/markdown2html"
 )
 
@@ -14,8 +16,33 @@ type initialHomeTopic struct {
 	Pinned                        bool
 }
 
-func initialHomeTopics(sort string, topics []TopicPayload) []initialHomeTopic {
+// Match the SPA's relative time windows. Older dates keep the offset of
+// the published timestamp until the browser can apply its own time zone.
+func initialHomeActivity(lang, value string, now time.Time) string {
+	updated, err := time.Parse(time.RFC3339, value)
+	if err != nil {
+		return ""
+	}
+	age := now.Sub(updated)
+	switch {
+	case age < time.Minute:
+		return i18n.T(lang, "time.justNow")
+	case age < time.Hour:
+		return i18n.T(lang, "time.minuteAgo", "count", int(age/time.Minute))
+	case age < 24*time.Hour:
+		return i18n.T(lang, "time.hourAgo", "count", int(age/time.Hour))
+	case age < 48*time.Hour:
+		return i18n.T(lang, "time.oneDayAgo")
+	case age < 7*24*time.Hour:
+		return i18n.T(lang, "time.dayAgo", "count", int(age/(24*time.Hour)))
+	default:
+		return updated.Format(time.DateOnly)
+	}
+}
+
+func initialHomeTopics(lang, sort string, topics []TopicPayload) []initialHomeTopic {
 	const limit = 12
+	now := time.Now()
 	rows := make([]initialHomeTopic, 0, min(limit, len(topics)))
 	add := func(topic TopicPayload, pinned bool) {
 		// Do not resolve stickers or fetch images again for transient HTML.
@@ -28,8 +55,9 @@ func initialHomeTopics(sort string, topics []TopicPayload) []initialHomeTopic {
 			label = topicListLabel("", "")
 		}
 		rows = append(rows, initialHomeTopic{
-			Label: label, Excerpt: text, URL: topic.URL, Activity: topic.ActivityText,
-			Replies: topic.ReplyCount, Views: topic.ViewCount, Pinned: pinned,
+			Label: label, Excerpt: text, URL: topic.URL,
+			Activity: initialHomeActivity(lang, topic.LastUpdateTime, now),
+			Replies:  topic.ReplyCount, Views: topic.ViewCount, Pinned: pinned,
 		})
 	}
 	// Match TopicList's collapsed pin strip, without changing the feed order.
