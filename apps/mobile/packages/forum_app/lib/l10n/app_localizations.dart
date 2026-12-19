@@ -2430,6 +2430,48 @@ abstract class AppLocalizations {
   /// **'{range} weeks'**
   String scheduleWeeksN(String range);
 
+  /// No description provided for @scheduleSlotNature.
+  ///
+  /// In en, this message translates to:
+  /// **'Course type'**
+  String get scheduleSlotNature;
+
+  /// No description provided for @scheduleSlotSite.
+  ///
+  /// In en, this message translates to:
+  /// **'All campuses'**
+  String get scheduleSlotSite;
+
+  /// No description provided for @scheduleSlotPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'Curriculum'**
+  String get scheduleSlotPlan;
+
+  /// No description provided for @scheduleSlotNoPlan.
+  ///
+  /// In en, this message translates to:
+  /// **'No curriculum'**
+  String get scheduleSlotNoPlan;
+
+  /// No description provided for @scheduleSlotIn.
+  ///
+  /// In en, this message translates to:
+  /// **'In plan'**
+  String get scheduleSlotIn;
+
+  /// No description provided for @scheduleSlotOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside plan'**
+  String get scheduleSlotOut;
+
+  /// No description provided for @scheduleSlotReset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get scheduleSlotReset;
+
   /// No description provided for @scheduleDayMon.
   ///
   /// In en, this message translates to:

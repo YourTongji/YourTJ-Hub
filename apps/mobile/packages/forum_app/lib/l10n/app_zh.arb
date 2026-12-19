@@ -695,6 +695,13 @@
       }
     }
   },
+  "scheduleSlotNature": "课程类型",
+  "scheduleSlotSite": "全部校区",
+  "scheduleSlotPlan": "培养方案",
+  "scheduleSlotNoPlan": "方案未加载",
+  "scheduleSlotIn": "方案内",
+  "scheduleSlotOut": "方案外",
+  "scheduleSlotReset": "重置",
   "scheduleDayMon": "周一",
   "scheduleDayTue": "周二",
   "scheduleDayWed": "周三",

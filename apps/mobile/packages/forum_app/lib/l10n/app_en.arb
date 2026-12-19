@@ -724,6 +724,13 @@
       }
     }
   },
+  "scheduleSlotNature": "Course type",
+  "scheduleSlotSite": "All campuses",
+  "scheduleSlotPlan": "Curriculum",
+  "scheduleSlotNoPlan": "No curriculum",
+  "scheduleSlotIn": "In plan",
+  "scheduleSlotOut": "Outside plan",
+  "scheduleSlotReset": "Reset",
   "scheduleDayMon": "Mon",
   "scheduleDayTue": "Tue",
   "scheduleDayWed": "Wed",

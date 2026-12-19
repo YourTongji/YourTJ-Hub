@@ -1274,6 +1274,27 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get scheduleSlotNature => '科目区分';
+
+  @override
+  String get scheduleSlotSite => '全キャンパス';
+
+  @override
+  String get scheduleSlotPlan => '履修計画';
+
+  @override
+  String get scheduleSlotNoPlan => '計画未取得';
+
+  @override
+  String get scheduleSlotIn => '計画内';
+
+  @override
+  String get scheduleSlotOut => '計画外';
+
+  @override
+  String get scheduleSlotReset => 'リセット';
+
+  @override
   String get scheduleDayMon => '月';
 
   @override
