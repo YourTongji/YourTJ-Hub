@@ -1271,6 +1271,27 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get scheduleSlotNature => '课程类型';
+
+  @override
+  String get scheduleSlotSite => '全部校区';
+
+  @override
+  String get scheduleSlotPlan => '培养方案';
+
+  @override
+  String get scheduleSlotNoPlan => '方案未加载';
+
+  @override
+  String get scheduleSlotIn => '方案内';
+
+  @override
+  String get scheduleSlotOut => '方案外';
+
+  @override
+  String get scheduleSlotReset => '重置';
+
+  @override
   String get scheduleDayMon => '周一';
 
   @override

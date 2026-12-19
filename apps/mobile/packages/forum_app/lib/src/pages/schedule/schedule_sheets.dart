@@ -348,7 +348,7 @@ class _ClassRow extends StatelessWidget {
 }
 
 /// 空格选课 sheet（该时段全校课程）。
-class ScheduleCellPickerSheet extends ConsumerWidget {
+class ScheduleCellPickerSheet extends ConsumerStatefulWidget {
   const ScheduleCellPickerSheet({
     super.key,
     required this.day,
@@ -361,7 +361,93 @@ class ScheduleCellPickerSheet extends ConsumerWidget {
   final PkCoursesByTimeResult result;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ScheduleCellPickerSheet> createState() => _SlotState();
+}
+
+class _SlotState extends ConsumerState<ScheduleCellPickerSheet> {
+  String nature = '';
+  String campus = '';
+  String scope = '';
+  Set<String> planned = {};
+  int get day => widget.day;
+  int get section => widget.section;
+  PkCoursesByTimeResult get result => widget.result;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPlan();
+  }
+
+  Future<void> _loadPlan() async {
+    final major = ref.read(scheduleStoreProvider).majorSelected;
+    if (major.major == null || major.grade == null || major.calendarId == null) {
+      return;
+    }
+    try {
+      final rows = await ref
+          .read(pkRepositoryProvider)
+          .coursesByMajor(
+            grade: major.grade!,
+            code: major.major!,
+            calendarId: major.calendarId!,
+          );
+      if (mounted) {
+        setState(() => planned = rows.map((e) => e.courseCode).toSet());
+      }
+    } catch (_) {
+      // Unavailable plan data must not mark every course as outside the plan.
+    }
+  }
+
+  Widget _filter(
+    String title,
+    String value,
+    Iterable<String> values,
+    ValueChanged<String> select,
+  ) {
+    final options = values.where((v) => v.isNotEmpty).toSet();
+    return PopupMenuButton<String>(
+      enabled: options.isNotEmpty,
+      initialValue: value,
+      onSelected: (v) => setState(() => select(v)),
+      itemBuilder: (_) => [
+        for (final v in ['', ...options])
+          CheckedPopupMenuItem<String>(
+            value: v,
+            checked: value == v,
+            child: GfText(v.isEmpty ? title : v),
+          ),
+      ],
+      child: Chip(
+        side: BorderSide.none,
+        backgroundColor: value.isEmpty
+            ? null
+            : Theme.of(context).colorScheme.primaryContainer,
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GfText(value.isEmpty ? title : value),
+            if (options.isNotEmpty) const GfSymbol('chevron-down', size: 15),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final courses = result.courses
+        .where(
+          (c) =>
+              (nature.isEmpty || c.courseNature.contains(nature)) &&
+              (campus.isEmpty || c.campus.contains(campus)) &&
+              (scope.isEmpty ||
+                  planned.contains(c.courseCode) ==
+                      (scope == l.scheduleSlotIn)),
+        )
+        .toList();
     final AppLocalizations l10n = AppLocalizations.of(context);
     final GfColors colors = GfTheme.colorsOf(context);
     final List<String> days = <String>[
@@ -389,6 +475,42 @@ class ScheduleCellPickerSheet extends ConsumerWidget {
               style: GfTheme.typographyOf(context).title3,
             ),
           ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              children: [
+                _filter(
+                  l.scheduleSlotNature,
+                  nature,
+                  result.courses.expand((c) => c.courseNature),
+                  (v) => nature = v,
+                ),
+                const SizedBox(width: 6),
+                _filter(
+                  l.scheduleSlotSite,
+                  campus,
+                  result.courses.expand((c) => c.campus),
+                  (v) => campus = v,
+                ),
+                const SizedBox(width: 6),
+                _filter(
+                  planned.isEmpty ? l.scheduleSlotNoPlan : l.scheduleSlotPlan,
+                  scope,
+                  planned.isEmpty
+                      ? const <String>[]
+                      : [l.scheduleSlotIn, l.scheduleSlotOut],
+                  (v) => scope = v,
+                ),
+                TextButton(
+                  onPressed: () => setState(() {
+                    nature = campus = scope = '';
+                  }),
+                  child: GfText(l.scheduleSlotReset),
+                ),
+              ],
+            ),
+          ),
           if (!result.auxiliaryReady)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
@@ -398,7 +520,7 @@ class ScheduleCellPickerSheet extends ConsumerWidget {
             child: ListView(
               shrinkWrap: true,
               children: <Widget>[
-                if (result.courses.isEmpty)
+                if (courses.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 28),
                     child: Center(
@@ -408,7 +530,7 @@ class ScheduleCellPickerSheet extends ConsumerWidget {
                       ),
                     ),
                   ),
-                for (final PkSearchCourseItem course in result.courses)
+                for (final PkSearchCourseItem course in courses)
                   _CellCourseRow(
                     course: course,
                     onTap: () => _pick(context, ref, state, notifier, course),
@@ -455,13 +577,15 @@ class ScheduleCellPickerSheet extends ConsumerWidget {
         (PkArrangementInfo a) =>
             a.occupyDay == day && (a.occupyTime ?? <int>[]).contains(section),
       );
-      if (hit) {
+      if (hit && (campus.isEmpty || brief.campus.split('、').contains(campus))) {
         target = brief;
         break;
       }
     }
-    target ??= briefs.isNotEmpty ? briefs.first : null;
-    if (target == null) return;
+    if (target == null) {
+      showGfToast(context, AppLocalizations.of(context).commonEmpty);
+      return;
+    }
     final StageCourseResult addResult = notifier.selectClass(
       detailFromBrief(target),
       course.courseName,
@@ -798,7 +922,10 @@ class _ScheduleReviewBriefPanelState
               key: const Key('planner-course-details-link'),
               onPressed: () {
                 final Iterable<PkReviewBriefClass> matches = brief.classes
-                    .where((PkReviewBriefClass c) => c.classCode == widget.course.code);
+                    .where(
+                      (PkReviewBriefClass c) =>
+                          c.classCode == widget.course.code,
+                    );
                 final int? offering = matches.isEmpty
                     ? null
                     : matches.first.offeringId;

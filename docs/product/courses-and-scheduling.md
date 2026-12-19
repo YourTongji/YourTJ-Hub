@@ -164,3 +164,7 @@ Web、API 与 Flutter 课程／排课页面为 `Current`；移动端已通过 Ap
 `Current`: Web scheduler save/sync feedback is shown immediately on the current
 page. Guests saving to the cloud receive a sign-in explanation while their local
 plan remains available. Navigation-only queued notices retain their existing flow.
+
+## 空白时段选课
+
+网页与 Flutter 的空格选课从全校课程中按课程性质、校区和培养方案交叉筛选。方案内按所选学期、年级和专业的 courses-by-major 基础课号判断，不能代替个人学分审核。未加载方案时保留类型和校区筛选，禁用方案内外判断。重置不改变已排课程。校区以课程汇总信息初筛，选班时检查教学班校区。

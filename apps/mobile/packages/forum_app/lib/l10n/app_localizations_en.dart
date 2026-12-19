@@ -1294,6 +1294,27 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get scheduleSlotNature => 'Course type';
+
+  @override
+  String get scheduleSlotSite => 'All campuses';
+
+  @override
+  String get scheduleSlotPlan => 'Curriculum';
+
+  @override
+  String get scheduleSlotNoPlan => 'No curriculum';
+
+  @override
+  String get scheduleSlotIn => 'In plan';
+
+  @override
+  String get scheduleSlotOut => 'Outside plan';
+
+  @override
+  String get scheduleSlotReset => 'Reset';
+
+  @override
   String get scheduleDayMon => 'Mon';
 
   @override

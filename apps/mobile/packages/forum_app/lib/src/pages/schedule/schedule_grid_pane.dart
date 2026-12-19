@@ -192,7 +192,11 @@ class ScheduleGridPane extends ConsumerWidget {
           .coursesByTime(
             calendarId: state.majorSelected.calendarId!,
             day: day,
-            section: section,
+            // P10 groups period 10 with 11–12.
+            section: section == 10
+                ? 6
+                : getRowSection(section, state.majorSelected.calendarId!),
+            includeAll: true,
           );
     } catch (e) {
       if (context.mounted) {
