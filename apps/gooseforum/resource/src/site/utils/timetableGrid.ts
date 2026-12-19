@@ -11,7 +11,7 @@ type Translate = (key: string, params?: Record<string, unknown>) => string
 export interface RowMetrics {
   /** 单行基准高度（px）。 */
   baseH: number
-  /** 单元格上下 padding 合计（px）。 */
+  /** 单元格上下内边距与折叠边框合计（px）。 */
   padV: number
   /** 多门课叠放时单张紧凑卡片的估算高度（px）。 */
   multiCardH: number
@@ -19,10 +19,11 @@ export interface RowMetrics {
 
 /** 交互网格（ScheduleTimeTable）的行高度量。 */
 export function interactiveRowMetrics(isMobile: boolean): RowMetrics {
-  // 每张叠放（紧凑模式）卡片的现实最小高度估算，含边框、paddings 和单行课名+教室+周次
-  // 移动端：p-1(4px*2)=8 + 课名12 + 教室10 + 周次10 + gap(2*4)=8 ≈ 58px
-  // 桌面端：p-1.5(6px*2)=12 + 课名14 + 教室11 + 周次11 + gap(2*4)=8 ≈ 72px
-  return isMobile ? { baseH: 52, padV: 4, multiCardH: 58 } : { baseH: 58, padV: 8, multiCardH: 72 }
+  const baseH = isMobile ? 52 : 58
+  // 上下内边距加折叠边框，跨节单元格也只扣一次。
+  const padV = isMobile ? 5 : 9
+  // 叠放与单节使用相同的紧凑卡片。两节放两张时，共用的内边距足够容纳 4px 间距。
+  return { baseH, padV, multiCardH: baseH - padV }
 }
 
 /** 导出海报（ScheduleExportDialog）的行高度量：画幅固定 1140px，行高更舒展。 */
@@ -37,8 +38,7 @@ export interface GridLayout {
 
 /**
  * 动态计算每行的基准与扩展高度：
- * 统筹整网格所有单元格的最小空间需求，当同行存在单双周多门课纵向堆叠时，
- * 该节次行会自动增高；同行单门课自动均分撑满扩展后的行高，消除下半截留白。
+ * 只有叠放卡片与间距超出原有节次高度时才扩展对应行，同行单门课随之撑满。
  *
  * 排序策略：相同 span 内，多门课格子优先处理，确保行高先被真实内容需求撑高，
  * 再处理单门课——单门课无需拉升行高，但可以感知到已被多门课拉升的行高并正确计算 minHeight。

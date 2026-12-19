@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // 自定义占位事件弹窗（v2）：管理当前方案的「有事」类灰色占位块。
-// 字段：标签（默认「有事」）+ 星期 + 节次多选 + 周次；参与冲突派生（custom: 伪课号）。
+// 字段：标签（默认「有事」）+ 星期、节次、周次均可多选；参与冲突派生（custom: 伪课号）。
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Trash2, X } from '@lucide/vue'
@@ -36,12 +36,16 @@ const events = computed<PkCustomEvent[]>(
 )
 
 // ---- 新建表单 ----
-const form = ref({
-  label: '',
-  day: 0,
-  sections: new Set<number>(),
-  weeks: new Set<number>(),
-})
+function emptyForm() {
+  return {
+    label: '',
+    days: new Set<number>(),
+    sections: new Set<number>(),
+    weeks: new Set<number>(),
+  }
+}
+
+const form = ref(emptyForm())
 
 watch(
   () => props.open,
@@ -52,43 +56,28 @@ watch(
 )
 
 function resetForm() {
-  form.value = {
-    label: '',
-    day: 0,
-    sections: new Set<number>(),
-    weeks: new Set<number>(),
-  }
+  form.value = emptyForm()
 }
 
-function toggleSection(section: number) {
-  const next = new Set(form.value.sections)
-  if (next.has(section)) next.delete(section)
-  else next.add(section)
-  form.value.sections = next
-}
-
-function toggleWeek(week: number) {
-  const next = new Set(form.value.weeks)
-  if (next.has(week)) next.delete(week)
-  else next.add(week)
-  form.value.weeks = next
+function toggle(values: Set<number>, value: number) {
+  if (values.has(value)) values.delete(value)
+  else values.add(value)
 }
 
 function addEvent() {
-  const created = store.addCustomEvent({
-    label: form.value.label.trim() || t('schedule.customEventDefaultLabel'),
-    day: form.value.day,
-    sections: [...form.value.sections],
-    weeks: [...form.value.weeks],
-  })
-  if (created) resetForm()
+  const { label, days, sections, weeks } = form.value
+  const created = store.addCustomEvents([...days].sort((a, b) => a - b).map(day => ({
+    label: label.trim() || t('schedule.customEventDefaultLabel'),
+    day,
+    sections: [...sections],
+    weeks: [...weeks],
+  })))
+  if (created.length) resetForm()
 }
 
 function eventSummary(event: PkCustomEvent): string {
   const weekday = t(`schedule.weekdays.${WEEKDAY_KEYS[event.day - 1]}`)
-  const sections = event.sections.length === 1
-    ? `${event.sections[0]}`
-    : `${event.sections[0]}-${event.sections[event.sections.length - 1]}`
+  const sections = formatWeeksText(event.sections)
   return `${weekday} ${t('schedule.sectionsN', { range: sections })} · ${t('schedule.weeksN', { range: formatWeeksText(event.weeks) || '-' })}`
 }
 </script>
@@ -153,9 +142,9 @@ function eventSummary(event: PkCustomEvent): string {
                     :key="day"
                     type="button"
                     class="gf-button gf-button-sm"
-                    :class="form.day === index + 1 ? 'gf-button-primary' : 'gf-button-outline'"
-                    :aria-pressed="form.day === index + 1"
-                    @click="form.day = index + 1"
+                    :class="form.days.has(index + 1) ? 'gf-button-primary' : 'gf-button-outline'"
+                    :aria-pressed="form.days.has(index + 1)"
+                    @click="toggle(form.days, index + 1)"
                   >
                     {{ t(`schedule.weekdays.${day}`) }}
                   </button>
@@ -171,7 +160,7 @@ function eventSummary(event: PkCustomEvent): string {
                     class="gf-button gf-button-sm h-7 min-w-7 px-1.5"
                     :class="form.sections.has(section) ? 'gf-button-primary' : 'gf-button-outline'"
                     :aria-pressed="form.sections.has(section)"
-                    @click="toggleSection(section)"
+                    @click="toggle(form.sections, section)"
                   >
                     {{ section }}
                   </button>
@@ -187,7 +176,7 @@ function eventSummary(event: PkCustomEvent): string {
                     class="gf-button gf-button-sm h-7 min-w-7 px-1.5"
                     :class="form.weeks.has(week) ? 'gf-button-primary' : 'gf-button-outline'"
                     :aria-pressed="form.weeks.has(week)"
-                    @click="toggleWeek(week)"
+                    @click="toggle(form.weeks, week)"
                   >
                     {{ week }}
                   </button>
@@ -196,7 +185,7 @@ function eventSummary(event: PkCustomEvent): string {
               <button
                 type="button"
                 class="gf-button gf-button-md gf-button-primary w-full"
-                :disabled="form.day < 1 || form.sections.size === 0 || form.weeks.size === 0"
+                :disabled="form.days.size === 0 || form.sections.size === 0 || form.weeks.size === 0"
                 @click="addEvent"
               >
                 {{ t('schedule.customEventAdd') }}

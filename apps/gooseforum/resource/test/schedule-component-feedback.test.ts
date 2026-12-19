@@ -55,7 +55,7 @@ test.each([false, true])('query link clipboard feedback is immediate (failure=%s
 test.each(['copy-success', 'copy-failure', 'download-failure'])('image export feedback is immediate: %s', async scenario => {
  vi.mocked(toPng).mockResolvedValue('data:image/png;base64,AA==')
  if (scenario !== 'copy-success') vi.mocked(toPng).mockRejectedValue(new Error('render failed'))
- const wrapper = mount(ScheduleExportDialog, { props: { open: true, cellCourses: [], cellSpans: [], occupiedGrid: [], activeCalendar: null, activePlanName: '测试', weekViewLabel: '', exportSummaryText: '' }, global: { plugins: [i18n], stubs } })
+ const wrapper = mount(ScheduleExportDialog, { props: { open: true, cellCourses: [], cellSpans: [], occupiedGrid: [], activeCalendar: null, activePlanName: '测试', weekViewLabel: '', academicText: '', exportSummaryText: '', dateRange: '' }, global: { plugins: [i18n], stubs } })
  try {
   await flushPromises()
   const label = String(i18n.global.t(scenario === 'download-failure' ? 'schedule.exportDownload' : 'schedule.exportCopy'))

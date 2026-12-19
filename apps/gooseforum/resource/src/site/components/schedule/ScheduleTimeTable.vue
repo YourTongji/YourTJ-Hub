@@ -9,24 +9,18 @@
 // - 冲突标注：deriveConflicts 统一判据（同天+同节+周次交集），⚠ 角标。
 // - 自定义占位（custom: 伪课号）渲染为灰块，不进课程详情；导出 PNG（html-to-image）。
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import SectionHeader from '@/site/components/SectionHeader.vue'
 import { useI18n } from 'vue-i18n'
-import { AlertCircle, AlertTriangle, BookOpen, CalendarCog, Clock, Download, Info, MapPin, User } from '@lucide/vue'
-import {
-  HoverCardArrow,
-  HoverCardContent,
-  HoverCardPortal,
-  HoverCardRoot,
-  HoverCardTrigger,
-} from 'reka-ui'
+import { AlertTriangle, BookOpen, CalendarCog, Clock, Download, Info, MapPin, User } from '@lucide/vue'
+import SchedulePlanBadge from './SchedulePlanBadge.vue'
 import ScheduleTimeGrid from './ScheduleTimeGrid.vue'
 import EmptyState from '@/site/components/EmptyState.vue'
 import SiteSelect from '@/site/components/SiteSelect.vue'
 import ScheduleConflictWarningDialog from '@/site/components/schedule/ScheduleConflictWarningDialog.vue'
-import ScheduleExternalToolsTip from '@/site/components/schedule/ScheduleExternalToolsTip.vue'
 import ScheduleModalLoading from '@/site/components/schedule/ScheduleModalLoading.vue'
-import { useScheduleStore } from '@/site/composables/useScheduleStore'
+import { COURSE_STATUS, useScheduleStore } from '@/site/composables/useScheduleStore'
 import {
-  currentWeekForDate,
+  formatWeekDateRange,
   formatWeeksText,
   MAX_WEEK,
 } from '@/site/utils/pkArrange'
@@ -59,7 +53,6 @@ const emit = defineEmits<{
   openDetail: [course: PkCourseOnTable]
   cellClick: [day: number, section: number]
   customize: []
-  openPicker: []
 }>()
 
 // ---- 移动端长按检测 ----
@@ -111,17 +104,6 @@ const activeCalendar = computed(
   () => store.state.calendars.find((cal) => cal.calendarId === store.state.majorSelected.calendarId) ?? null,
 )
 
-/** 由学期起始日期定位的当前周（学期外/无日期为 null，「当前周次」开关禁用）。 */
-const currentWeek = computed(() => {
-  const cal = activeCalendar.value
-  if (!cal?.startDate) return null
-  // endDate 之后（学期已结束）返回 null：开关禁用，不停留在最后一周。
-  return currentWeekForDate(cal.startDate, new Date(), cal.endDate ?? undefined)
-})
-
-/** 「当前周次」开关可用性：需要学期起始日期且今天在学期内。 */
-const canUseCurrentWeek = computed(() => currentWeek.value !== null)
-
 /** 周次下拉选项：全部周次（哨兵 all，reka-ui SelectItem 禁空串 value）+ 第 1..16 周。 */
 const weekOptions = computed(() => [
   { value: WEEK_ALL, label: t('schedule.weekAll') },
@@ -138,18 +120,7 @@ const weekValue = computed({
   },
 })
 
-/** 「当前周次」开关：勾选定位当前周，取消回到全部周次。 */
-function toggleCurrentWeek(event: Event) {
-  const checked = event.target instanceof HTMLInputElement && event.target.checked
-  store.setWeekView({ week: checked ? currentWeek.value : null, useCurrent: checked })
-}
-
-/** 学期日期条文本（有任一端日期时展示）。 */
-const semesterDateText = computed(() => {
-  const cal = activeCalendar.value
-  if (!cal?.startDate && !cal?.endDate) return ''
-  return [cal.startDate, cal.endDate].filter(Boolean).join(' ~ ')
-})
+const previewDateText = computed(() => formatWeekDateRange(activeCalendar.value, store.state.weekView.week))
 
 // ---- 冲突派生（与占用表同判据）----
 const conflicts = computed(() => deriveConflicts(store.state.occupied))
@@ -282,8 +253,14 @@ function updateTimeTable() {
   occupiedGrid.value = grid.occupiedGrid
 }
 
-/** 课表是否已有课程（决定渲染网格还是空态引导，issue #229）。 */
-const hasCourses = computed(() => cellCourses.value.some((row) => row.some((cell) => cell.length > 0)))
+// 按整个方案判断，保证切到无课的一周时仍能通过表头切换周次。
+const hasSchedule = computed(() => store.state.timeTableData.length > 0)
+
+const hasPendingCourses = computed(() =>
+  store.state.commonLists.stagedCourses.some(
+    course => course.status === COURSE_STATUS.UNSELECTED && course.courseDetail.length > 0,
+  ),
+)
 
 const sectionTimes = computed(() => sectionTimesFor(store.readTimeTableRows(), store.state.sectionTimeOverrides))
 
@@ -295,9 +272,12 @@ function cellOccupiedForView(dayIndex: number, rowIndex: number): boolean {
   return items.some((item) => (item.occupyWeek ?? []).includes(week))
 }
 
+function canPickCell(dayIndex: number, rowIndex: number): boolean {
+  return store.isMajorSelected() && !cellOccupiedForView(dayIndex, rowIndex)
+}
+
 function handleCellClick(dayIndex: number, rowIndex: number) {
-  if (!store.isMajorSelected()) return
-  if (cellOccupiedForView(dayIndex, rowIndex)) return
+  if (!canPickCell(dayIndex, rowIndex)) return
   emit('cellClick', dayIndex + 1, rowIndex + 1)
 }
 
@@ -327,13 +307,22 @@ const weekViewLabel = computed(() => {
   return t('schedule.weekN', { n: store.state.weekView.week })
 })
 
-const exportSummaryText = computed(() => {
+const previewTitleParts = computed(() => [
+  activeCalendar.value?.calendarName || t('schedule.timetable'),
+  majorDisplayName.value || t('schedule.unselectedMajor'),
+])
+
+const previewSummaryText = computed(() => {
   const stats = store.stats()
-  const parts: string[] = []
-  if (majorDisplayName.value) parts.push(majorDisplayName.value)
-  parts.push(t('schedule.courseCountAndCredits', { count: stats.courseCount, credits: stats.totalCredit }))
-  if (semesterDateText.value) parts.push(semesterDateText.value)
-  return parts.join(' · ')
+  return t('schedule.courseCountAndCredits', { count: stats.courseCount, credits: stats.totalCredit })
+})
+
+const exportAcademicText = computed(() => {
+  const [term, major] = previewTitleParts.value
+  const { grade } = store.state.majorSelected
+  // 部分校历返回的专业名未包含年级，导出时仅为这类名称补上年级。
+  const prefix = grade && majorDisplayName.value && !major.startsWith(String(grade)) ? `${grade} ` : ''
+  return `${term} · ${prefix}${major}`
 })
 
 const exportDateText = computed(() => {
@@ -383,184 +372,103 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="min-w-0">
-    <!-- 工具条：周次控制 + 学期日期 + 误差提示 + 自定义 + 导出图片 -->
-    <!-- 移动端（<md）结构化拆为两行平衡重心；桌面端（md+）通过 md:contents 扁平展开为原有单行，零视觉回归 -->
-    <div class="mb-2 flex flex-col gap-1.5 md:flex-row md:items-center md:gap-2">
-      <!-- 组 1：视图控制与辅助提示（移动端首行平衡展示，桌面端居左） -->
-      <div class="flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar py-0.5 md:contents">
-        <div class="flex items-center gap-1.5 shrink-0 md:shrink">
-          <label
-            class="flex items-center gap-1.5 text-[12px] text-base-content/70 select-none"
-            :title="canUseCurrentWeek ? undefined : t('schedule.currentWeekDisabled')"
+  <div
+    class="gf-panel min-h-0 min-w-0 rounded-2xl border border-line/70 lg:grid lg:grid-cols-1"
+    :class="hasSchedule ? 'lg:grid-rows-[auto_auto_minmax(0,1fr)]' : 'lg:grid-rows-[auto_minmax(0,1fr)]'"
+  >
+    <SectionHeader :title="t('schedule.previewTitle')" class="@container/preview min-h-12 flex-wrap gap-y-1 py-1.5! [&_h2]:text-base">
+      <template v-if="hasSchedule" #badge>
+        <SchedulePlanBadge
+          :name="activePlanName"
+          :title="activePlanName"
+          class="max-w-20 @min-[28rem]/preview:max-w-36"
+        />
+      </template>
+      <template #actions>
+        <div class="flex items-center gap-1.5 @min-[25rem]/preview:gap-2">
+          <button
+            type="button"
+            class="gf-button gf-button-sm gf-button-outline transition-transform active:scale-[0.96] px-1.5 @min-[20rem]/preview:px-2.5 @min-[25rem]/preview:px-3"
+            @click="emit('customize')"
           >
-            <input
-              type="checkbox"
-              class="checkbox checkbox-sm"
-              :disabled="!canUseCurrentWeek"
-              :checked="store.state.weekView.useCurrent"
-              @change="toggleCurrentWeek"
-            />
-            {{ t('schedule.currentWeek') }}
-          </label>
-          <div class="w-24 sm:w-28 shrink-0">
+            <CalendarCog class="h-3.5 w-3.5" />
+            <span class="@min-[25rem]/preview:hidden">{{ t('schedule.customizeShort') }}</span>
+            <span class="hidden @min-[25rem]/preview:inline">{{ t('schedule.customize') }}</span>
+          </button>
+          <button
+            type="button"
+            class="gf-button gf-button-sm gf-button-primary transition-transform active:scale-[0.96] px-1.5 @min-[20rem]/preview:px-2.5 @min-[25rem]/preview:px-3"
+            @click="handleExportClick"
+          >
+            <Download class="h-3.5 w-3.5" />
+            <span class="@min-[25rem]/preview:hidden">{{ t('schedule.export') }}</span>
+            <span class="hidden @min-[25rem]/preview:inline">{{ t('schedule.exportImage') }}</span>
+          </button>
+        </div>
+      </template>
+    </SectionHeader>
+    <div
+      v-if="hasSchedule"
+      class="flex flex-wrap items-center justify-end gap-x-3 border-b border-line/60 px-4 sm:px-6"
+      :class="previewDateText ? 'gap-y-1 py-[7px] lg:py-2.5' : 'gap-y-2 py-3'"
+    >
+      <div class="flex min-w-0 max-w-full flex-[1_0_14rem] flex-col self-stretch">
+        <h3 class="flex-1 content-center text-sm font-semibold text-base-content [overflow-wrap:anywhere]">
+          <template v-for="(part, index) in previewTitleParts" :key="index">
+            <span v-if="index" class="mx-2" aria-hidden="true">·</span>
+            <span>{{ part }}</span>
+          </template>
+        </h3>
+        <p class="mt-0.5 text-xs text-base-content/65" :class="previewDateText && 'lg:mt-1'">
+          {{ previewSummaryText }}
+        </p>
+      </div>
+      <div class="flex flex-col items-end gap-0.5 text-xs lg:gap-1">
+        <div class="flex items-center gap-2">
+          <span class="text-base-content/70">{{ t('schedule.weekView') }}</span>
+          <div class="w-24">
             <SiteSelect
               v-model="weekValue"
               :options="weekOptions"
               :label="t('schedule.weekView')"
-              :aria-label="t('schedule.weekView')"
+              class="h-8 gap-1 rounded-lg px-2 text-xs"
             />
           </div>
-          <span v-if="semesterDateText" class="hidden text-[11px] text-base-content/55 sm:inline">{{ semesterDateText }}</span>
         </div>
-
-        <!-- 辅助提示胶囊组（专业课识别提示 + 外部工具气泡） -->
-        <div class="flex items-center gap-1.5 shrink-0 md:contents">
-          <!-- 专业课识别误差提示（精巧 Hover Tip） -->
-          <HoverCardRoot :open-delay="100" :close-delay="150">
-            <HoverCardTrigger as-child>
-              <button
-                type="button"
-                class="group inline-flex items-center gap-1.5 rounded-full border border-warning/30 bg-warning/10 px-2.5 py-1 text-[11px] font-medium text-warning hover:bg-warning/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warning/50 transition-colors cursor-help active:scale-[0.96]"
-                :aria-label="t('schedule.academicInfoNotice')"
-              >
-                <AlertCircle class="h-3.5 w-3.5 shrink-0 text-warning transition-transform duration-150 group-hover:scale-110" />
-                <span class="text-[11px] font-semibold">{{ t('schedule.academicInfoBadge') }}</span>
-              </button>
-            </HoverCardTrigger>
-            <HoverCardPortal>
-              <HoverCardContent
-                side="bottom"
-                align="start"
-                :side-offset="8"
-                :collision-padding="16"
-                class="z-[2200] w-[min(320px,calc(100vw-2rem))] rounded-2xl border border-line/80 bg-base-100 p-4 shadow-2xl backdrop-blur-xl outline-none text-xs text-base-content"
-              >
-                <div class="flex items-start gap-3">
-                  <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-warning/15 text-warning shadow-xs">
-                    <AlertCircle class="h-4.5 w-4.5" />
-                  </div>
-                  <div class="min-w-0 flex-1 space-y-1">
-                    <h4 class="text-xs font-bold text-base-content leading-snug">
-                      {{ t('schedule.academicInfoNotice') }}
-                    </h4>
-                    <p class="text-[11px] leading-relaxed text-base-content/75">
-                      {{ t('schedule.academicInfoTooltip') }}
-                    </p>
-                  </div>
-                </div>
-                <HoverCardArrow class="fill-base-100 stroke-line/80" />
-              </HoverCardContent>
-            </HoverCardPortal>
-          </HoverCardRoot>
-
-          <!-- 外部选课神器气泡（小且醒目的 Popover 气泡） -->
-          <ScheduleExternalToolsTip />
-        </div>
+        <p v-if="previewDateText" class="whitespace-nowrap text-base-content/65 tabular-nums" aria-live="polite">
+          {{ previewDateText }}
+        </p>
       </div>
-
-      <!-- 桌面端弹性推挤占位 -->
-      <span class="hidden md:block md:flex-1"></span>
-
-      <!-- 组 2：交互操作与指引（移动端次行左右平衡，桌面端按钮靠右） -->
-      <div class="flex items-center justify-between gap-2 pt-0.5 md:pt-0 md:contents">
-        <!-- 移动端长按手势引导（左侧，以精巧信息胶囊呼应右侧操作按钮，平衡视觉重心，完全呈现不打点截断） -->
-        <div v-if="isMobile" class="min-w-0 flex-1 flex items-center md:hidden">
-          <div
-            class="inline-flex items-center gap-1.5 rounded-lg bg-base-200/80 border border-line/60 px-2 py-1 text-[10.5px] font-medium text-base-content/70 select-none shrink-0"
-            :title="t('schedule.longPressHint')"
-          >
-            <Info class="h-3 w-3 shrink-0 text-primary/80" />
-            <span class="whitespace-nowrap">{{ t('schedule.longPressHint') }}</span>
-          </div>
-        </div>
-
-        <!-- 操作按钮组（移动端紧凑文案释放横向空间，桌面端完整文案） -->
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 md:contents">
-          <button
-            type="button"
-            class="gf-button gf-button-sm gf-button-outline transition-transform active:scale-[0.96] px-2.5 sm:px-3"
-            @click="emit('customize')"
-          >
-            <CalendarCog class="h-3.5 w-3.5" />
-            <span class="sm:hidden">{{ t('schedule.customizeShort') }}</span>
-            <span class="hidden sm:inline">{{ t('schedule.customize') }}</span>
-          </button>
-          <button
-            type="button"
-            class="gf-button gf-button-sm gf-button-primary transition-transform active:scale-[0.96] px-2.5 sm:px-3"
-            @click="handleExportClick"
-          >
-            <Download class="h-3.5 w-3.5" />
-            <span class="sm:hidden">{{ t('schedule.export') }}</span>
-            <span class="hidden sm:inline">{{ t('schedule.exportImage') }}</span>
-          </button>
-        </div>
+      <div v-if="isMobile" class="flex w-full items-center gap-1.5 text-xs text-base-content/65">
+        <Info class="h-3 w-3 shrink-0 text-primary/80" />
+        {{ t('schedule.longPressHint') }}
       </div>
     </div>
 
     <div
-      class="overflow-x-auto rounded-2xl border border-line/70 bg-base-100 shadow-sm"
+      class="overflow-x-auto rounded-b-2xl"
+      :class="hasSchedule && 'lg:grid lg:grid-cols-1 lg:grid-rows-[1fr_auto]'"
     >
-      <!-- 课表抬头横幅（包含学期、方案名、专业、周次模式与统计，在有课程时展现） -->
-      <div v-if="hasCourses" class="border-b border-line/60 bg-base-100 px-4 py-3 sm:px-6">
-        <div class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
-          <div class="min-w-0">
-            <h2 class="text-base font-bold text-base-content sm:text-lg tracking-tight">
-              {{ activeCalendar?.calendarName || t('schedule.timetable') }}
-            </h2>
-            <p v-if="exportSummaryText" class="mt-0.5 text-xs text-base-content/65">
-              {{ exportSummaryText }}
-            </p>
-          </div>
-          <div class="flex items-center gap-2 text-xs">
-            <span class="rounded-lg bg-base-200/80 px-2.5 py-1 font-semibold text-base-content/80 border border-line/50">
-              {{ activePlanName }}
-            </span>
-            <span class="rounded-lg bg-primary/10 px-2.5 py-1 font-semibold text-primary border border-primary/20">
-              {{ weekViewLabel }}
-            </span>
-          </div>
-        </div>
-      </div>
-
       <EmptyState
-        v-if="cellCourses.length > 0 && !hasCourses"
-        class="border-b border-line/60 py-10"
+        v-if="cellCourses.length > 0 && !hasSchedule"
+        class="py-10 whitespace-pre-line lg:h-full"
         :icon="BookOpen"
-        :title="t('schedule.timetableEmptyTitle')"
-        :description="t('schedule.timetableEmptyHint')"
-      >
-        <div class="flex items-center justify-center gap-2">
-          <button
-            type="button"
-            class="gf-button gf-button-sm gf-button-primary shadow-sm transition-transform active:scale-[0.96]"
-            @click="emit('openPicker')"
-          >
-            <BookOpen class="h-3.5 w-3.5" />
-            {{ t('schedule.emptyTimetableAction') }}
-          </button>
-          <button
-            type="button"
-            class="gf-button gf-button-sm gf-button-outline transition-transform active:scale-[0.96]"
-            @click="emit('customize')"
-          >
-            <CalendarCog class="h-3.5 w-3.5" />
-            {{ t('schedule.customize') }}
-          </button>
-        </div>
-      </EmptyState>
+        :title="hasPendingCourses ? t('schedule.awaitingClass') : t('schedule.timetableEmptyTitle')"
+        :description="hasPendingCourses ? t('schedule.awaitingClassHint') : t('schedule.timetableEmptyHint')"
+      />
       <EmptyState
         v-else-if="cellCourses.length === 0"
-        class="py-10"
+        class="py-10 lg:h-full"
         :icon="BookOpen"
         :title="t('schedule.selectMajorFirst')"
       />
       <ScheduleTimeGrid
-        v-if="hasCourses || cellCourses.length === 0"
+        v-if="hasSchedule || cellCourses.length === 0"
         :grid="{ cellCourses, cellSpans, occupiedGrid }"
         :section-times="sectionTimes"
         :is-mobile="isMobile"
+        :can-pick-cell="canPickCell"
+        :calendar-id="store.state.majorSelected.calendarId"
         :is-conflicted="isConflicted"
         :course-label="courseAriaLabel"
         @cell-click="handleCellClick"
@@ -573,7 +481,7 @@ onBeforeUnmount(() => {
       />
 
       <!-- 课表导出底部水印 -->
-      <div v-if="hasCourses" class="border-t border-line/50 bg-base-200/20 px-4 py-2 flex items-center justify-between text-[11px] text-base-content/45 sm:px-6">
+      <div v-if="hasSchedule" class="border-t border-line/50 bg-base-200/20 px-4 py-2 flex items-center justify-between text-[11px] text-base-content/45 sm:px-6">
         <span>YourTJ Hub · {{ t('schedule.exportWatermark') }}</span>
         <span v-if="exportDateText">{{ exportDateText }}</span>
       </div>
@@ -683,7 +591,9 @@ onBeforeUnmount(() => {
       :active-calendar="activeCalendar"
       :active-plan-name="activePlanName"
       :week-view-label="weekViewLabel"
-      :export-summary-text="exportSummaryText"
+      :academic-text="exportAcademicText"
+      :export-summary-text="previewSummaryText"
+      :date-range="previewDateText"
       @close="showExportDialog = false"
     />
   </div>

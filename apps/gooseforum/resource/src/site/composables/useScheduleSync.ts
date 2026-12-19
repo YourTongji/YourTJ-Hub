@@ -388,8 +388,9 @@ export function createScheduleSyncController(deps: { transport: PkSyncTransport 
     mergeBlocked.value = false
     mergeBlockedReason.value = null
     persist()
-    await run(!reconciled)
-    return !isDirty() && !conflicts.value.length
+    // 手动同步也要读取其他设备的新版本，即使本地没有待上传的修改。
+    const result = await run(true)
+    return result === 'merged'
   }
   async function resolveConflict(id: string, choices: Record<string, 'local' | 'remote'>) {
     const conflict = conflicts.value.find((c) => c.id === id)

@@ -67,6 +67,16 @@ describe('per-plan sync state machine', () => {
     expect(t.put).not.toHaveBeenCalled()
     expect(controller.isDirty()).toBe(false)
   })
+  test('manual sync reads remote changes even after the first sync and reports a failed read', async () => {
+    const t = setup()
+    await controller.syncOnPageEnter()
+    t.list.mockResolvedValueOnce([item(plan('p', 'Remote'), 2)])
+    expect(await controller.saveNow()).toBe(true)
+    expect(store.state.plans[0].name).toBe('Remote')
+    expect(t.put).not.toHaveBeenCalled()
+    t.list.mockRejectedValueOnce(new Error('offline'))
+    expect(await controller.saveNow()).toBe(false)
+  })
   test('only uploads the changed plan and persists its base', async () => {
     const t = setup([item(), item(plan('q'))])
     await controller.syncOnPageEnter()

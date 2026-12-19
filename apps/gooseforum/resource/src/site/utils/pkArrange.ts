@@ -4,6 +4,8 @@
 // 把周次数组转成位掩码做 O(1) 交集；文本解析器作为后端只返回
 // arrangeInfoText（原始文本）时的降级手段。
 
+import type { PkCalendar } from '../types/pk'
+
 /** 周次位掩码：bit i 置位 = 第 i+1 周上课。周次范围 [1,16]。 */
 export type WeekMask = number
 
@@ -203,8 +205,28 @@ export function clusterBySections<T extends { occupyTime: number[] }>(courses: T
   return clusters
 }
 
+/** 按校历起始日连续计周。仅计算日历日期，使用 UTC 避免时区和夏令时偏移。 */
+export function formatWeekDateRange(
+  calendar: Pick<PkCalendar, 'startDate' | 'endDate'> | null,
+  week: number | null,
+): string {
+  if (!calendar) return ''
+  const { startDate, endDate } = calendar
+  if (week === null) return [startDate, endDate].filter(Boolean).join(' ~ ')
+  if (!startDate || !Number.isInteger(week) || week < 1 || week > MAX_WEEK) return ''
+
+  const date = new Date(`${startDate}T00:00:00Z`)
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== startDate) return ''
+  date.setUTCDate(date.getUTCDate() + (week - 1) * 7)
+  const first = date.toISOString().slice(0, 10)
+  if (endDate && first > endDate) return ''
+  date.setUTCDate(date.getUTCDate() + 6)
+  const last = date.toISOString().slice(0, 10)
+  return `${first} ~ ${endDate && endDate < last ? endDate : last}`
+}
+
 /** 由学期起始日期计算「今天」是第几周（1-based）；学期外/日期非法返回 null。
- * 周一为一周之始：起始日非周一时，第一周延伸至首个周日。
+ * 从校历起始日开始，每七天为一周。
  * endDate（可选）为学期最后一天：当天仍属学期内，之后返回 null；
  * 超出 MAX_WEEK 支持范围同样返回 null（不夹取，避免学期结束后停留在最后一周）。 */
 export function currentWeekForDate(startDate: string, today: Date = new Date(), endDate?: string): number | null {

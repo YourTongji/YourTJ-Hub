@@ -395,7 +395,7 @@ function teacherText(detail: PkCourseDetail): string {
 }
 
 /** 格式化教学时间段胶囊信息。 */
-function formatArrSlot(arr: PkArrangement): { day: string; sections: string; weeks: string; room: string } {
+function formatArrSlot(arr: PkArrangement) {
   const weekday = WEEKDAY_KEYS[arr.occupyDay - 1]
   const day = weekday ? t(`schedule.weekdays.${weekday}`) : (arr.occupyDay ? `周${arr.occupyDay}` : '')
   const sections = arr.occupyTime && arr.occupyTime.length > 0
@@ -404,8 +404,13 @@ function formatArrSlot(arr: PkArrangement): { day: string; sections: string; wee
   const weeks = arr.occupyWeek && arr.occupyWeek.length > 0
     ? (arr.occupyWeek.length === 1 ? `${arr.occupyWeek[0]}周` : `${arr.occupyWeek[0]}-${arr.occupyWeek[arr.occupyWeek.length - 1]}周`)
     : ''
-  const room = arr.occupyRoom || ''
-  return { day, sections, weeks, room }
+  return { day, sections, weeks }
+}
+
+function classLocation(campus: string, room: string): string {
+  const site = campus?.trim()
+  const location = room?.trim() || ''
+  return site && !location.includes(site) ? [site, location].filter(Boolean).join(' ') : location
 }
 
 /** 判断具体教学班是否已加入课表（暂存 status=1、已选 status=2 或精确班级课号已在课表中）。 */
@@ -481,6 +486,7 @@ function tryStage(detail: PkCourseDetail, event?: MouseEvent) {
 </script>
 
 <template>
+  <slot name="header" :course="currentCourse" :rating="brief?.ratingAvg" />
   <div v-if="!currentCourse" class="p-6">
     <EmptyState
       :icon="BookOpen"
@@ -491,54 +497,9 @@ function tryStage(detail: PkCourseDetail, event?: MouseEvent) {
 
   <div
     v-else
-    class="relative flex h-full min-h-0 w-full overflow-hidden"
+    class="relative flex min-h-0 w-full flex-1 overflow-hidden"
   >
-    <!-- 左栏 / 主内容区：课程信息 + 教学班卡片列表（充裕呼吸感与负空间，确立独立滚动容器） -->
     <div class="flex-1 min-w-0 h-full overflow-y-auto overscroll-contain p-4 sm:p-5">
-      <!-- 课程元信息概览条 -->
-      <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line/60 bg-base-200/40 p-3">
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h3 class="truncate text-sm font-bold text-base-content">
-              {{ currentCourse.courseNameReserved }}
-            </h3>
-            <span class="rounded bg-base-200 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-base-content/70">
-              {{ currentCourse.courseCode }}
-            </span>
-          </div>
-          <p class="mt-0.5 text-xs text-base-content/60">
-            {{ t('schedule.credit', { credit: currentCourse.credit }) }}
-            <template v-if="currentCourse.courseType"> · {{ currentCourse.courseType }}</template>
-            · {{ t('schedule.classCount', { count: currentCourse.courseDetail.length }) }}
-          </p>
-        </div>
-
-        <!-- 顶栏快捷课评入口（若浮动面板未展开，显式提供开启按钮） -->
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            class="inline-flex items-center gap-1.5 rounded-lg border border-line/70 bg-base-100 px-2.5 py-1 text-xs font-medium text-base-content/80 shadow-xs transition hover:bg-base-200 active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-primary"
-            :class="{ 'border-primary/45 bg-primary/10 text-primary font-semibold': isReviewOpen }"
-            @click="isReviewOpen = !isReviewOpen"
-          >
-            <Star class="h-3.5 w-3.5" :class="isReviewOpen ? 'fill-warning text-warning' : 'text-base-content/50'" />
-            <span v-if="brief?.ratingAvg != null" class="font-bold tabular-nums text-amber-500">
-              {{ brief.ratingAvg.toFixed(1) }}
-            </span>
-            <span>{{ isReviewOpen ? t('schedule.hideReviews') : t('schedule.reviews') }}</span>
-          </button>
-          <!-- 语义链接保持测试兼容与直接跳详情页 -->
-          <a
-            :href="reviewHref"
-            class="sr-only"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {{ t('schedule.reviews') }}
-          </a>
-        </div>
-      </div>
-
       <!-- 教学班卡片列表 -->
       <div v-if="orderedCourseDetails.length" class="space-y-3">
         <div
@@ -662,17 +623,17 @@ function tryStage(detail: PkCourseDetail, event?: MouseEvent) {
             </span>
           </div>
 
-          <!-- 教师与授课校区/语言信息 -->
-          <div class="relative z-10 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-base-content/70">
+          <!-- 没有排课时段时，保留独立的校区信息。 -->
+          <div class="relative z-10 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-base-content/70 empty:hidden">
             <span v-if="teacherText(detail)" class="flex items-center gap-1 font-medium text-base-content/90">
               <Users class="h-3.5 w-3.5 text-base-content/45 shrink-0" />
               {{ t('schedule.teacherWith', { value: teacherText(detail) }) }}
             </span>
-            <span class="flex items-center gap-1 text-base-content/60">
+            <span v-if="!detail.arrangementInfo.length && detail.campus" class="flex items-center gap-1 text-base-content/60">
               <MapPin class="h-3.5 w-3.5 text-base-content/40 shrink-0" />
               {{ detail.campus }}
             </span>
-            <span class="text-base-content/60">
+            <span v-if="detail.teachingLanguage" class="text-base-content/60">
               {{ detail.teachingLanguage }}
             </span>
           </div>
@@ -706,12 +667,12 @@ function tryStage(detail: PkCourseDetail, event?: MouseEvent) {
                 {{ formatArrSlot(arr).weeks }}
               </span>
               <span
-                v-if="formatArrSlot(arr).room"
+                v-if="detail.campus || arr.occupyRoom"
                 :class="!isClassAdded(detail) && isArrSlotConflicted(arr, detail.code)
                   ? 'text-error/80'
                   : 'text-base-content/65'"
               >
-                {{ formatArrSlot(arr).room }}
+                {{ classLocation(detail.campus, arr.occupyRoom) }}
               </span>
             </div>
           </div>

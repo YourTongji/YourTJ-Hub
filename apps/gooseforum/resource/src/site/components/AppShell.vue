@@ -1038,7 +1038,7 @@ async function loadUserCard() {
     >
       <aside
         id="goose-shell-sidebar"
-        class="gf-shell-sidebar gf-scrollbar-none sticky top-16 -my-3 hidden h-[calc(100vh-4rem)] overflow-y-auto self-start lg:block"
+        class="gf-shell-sidebar gf-scrollbar-none sticky top-[calc(4rem+1px)] -my-3 hidden h-[calc(100vh-4rem-1px)] overflow-y-auto self-start lg:block"
         :class="{ 'gf-shell-sidebar--collapsed': sidebarCollapsed }"
         :inert="sidebarCollapsed ? true : undefined"
         :aria-hidden="sidebarCollapsed ? 'true' : undefined"

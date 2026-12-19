@@ -455,6 +455,23 @@ describe('useScheduleStore（v2 多方案 + 容忍式冲突）', () => {
     expect(store.state.timeTableData).toEqual([])
   })
 
+  test('多日占位分别参与冲突检查，移除其中一天不影响其他天', () => {
+    const store = useScheduleStore()
+    const detail = makeDetail('122004.01', 5, [3], [1, 8])
+    store.setClickedCourseInfo({ courseCode: '122004', courseName: '高数' })
+    store.pushStagedCourse(makeStaged('122004', [detail]))
+    store.stageCourse(detail)
+    const slots = { label: '有事', sections: [3, 5], weeks: [2, 4] }
+    const [mon, fri] = store.addCustomEvents([{ ...slots, day: 1 }, { ...slots, day: 5 }])
+    expect(fri.id).not.toBe(mon.id)
+    expect(store.stats().conflictCount).toBe(1)
+    expect(store.state.occupied[4][4]).toHaveLength(1)
+    store.removeCustomEvent(fri.id)
+    expect(store.stats().conflictCount).toBe(0)
+    expect(store.state.occupied[4][0]).toHaveLength(1)
+    expect(store.state.occupied[4][4]).toHaveLength(0)
+  })
+
   test('自定义占位事件：增删参与冲突派生', () => {
     const store = useScheduleStore()
     store.setClickedCourseInfo({ courseCode: '122004', courseName: '高数' })

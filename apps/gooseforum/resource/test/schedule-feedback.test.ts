@@ -5,6 +5,7 @@ import SchedulePage from '../src/site/pages/SchedulePage.vue'
 import { i18n, setLocale } from '../src/runtime/i18n'
 import { hydrateFlashMessages, useFlashMessages } from '../src/runtime/flash-message'
 import { scheduleSync } from '../src/site/composables/useScheduleSync'
+import { syncPkCourseInfo } from '../src/runtime/pk-api'
 import type { LayoutPayload } from '@gooseforum/client'
 vi.mock('../src/runtime/pk-api', () => ({ getPkLatestUpdate: async () => ({}), syncPkCourseInfo: vi.fn() }))
 vi.mock('../src/site/composables/useScheduleSync', async original => ({ ...await original<typeof import('../src/site/composables/useScheduleSync')>(), startScheduleSync: vi.fn(), stopScheduleSync: vi.fn() }))
@@ -18,32 +19,34 @@ afterEach(() => { vi.restoreAllMocks(); const flash = useFlashMessages(); flash.
 test.each([false, true])('saving gives immediate feedback on the current document (success=%s)', async success => {
  vi.spyOn(scheduleSync, 'needsOwnerConfirmation').mockReturnValue(false)
  vi.spyOn(scheduleSync, 'saveNow').mockResolvedValue(success)
- vi.spyOn(scheduleSync, 'syncOnPageEnter').mockResolvedValue(undefined)
+ vi.spyOn(scheduleSync, 'syncOnPageEnter').mockResolvedValue('merged')
  const wrapper = shallowMount(SchedulePage, { props: { layout: { viewer: { id:42, isAuthenticated:true } } as LayoutPayload, props: {} }, global: { plugins:[i18n], stubs: { PageHeader: { template:'<div><slot name="actions" /></div>' } } } })
  try {
   await flushPromises()
   await wrapper.get('button.gf-button-primary').trigger('click')
   await flushPromises()
-  expect(useFlashMessages().messages.value.at(-1)?.type).toBe(success ? 'success':'error')
+  expect(scheduleSync.saveNow).toHaveBeenCalledTimes(1)
+  expect(syncPkCourseInfo).not.toHaveBeenCalled()
+  const message = useFlashMessages().messages.value.at(-1)
+  expect(message?.type).toBe(success ? 'success':'error')
+  expect(message?.message).toBe(i18n.global.t(success ? 'schedule.syncSaved' : 'schedule.syncFailed'))
   expect(sessionStorage.getItem('goose:flash-messages')).toBeNull()
  } finally { wrapper.unmount() }
 })
 
-test('sync failure reports immediately without queueing for reload', async () => {
- await setLocale('zh')
- hydrateFlashMessages()
- vi.spyOn(scheduleSync, 'syncOnPageEnter').mockResolvedValue('failed')
+test('更新课程不会主动同步个人方案，空列表不会误报更新成功', async () => {
+ const reconcile = vi.spyOn(scheduleSync, 'syncOnPageEnter').mockResolvedValue('merged')
+ const save = vi.spyOn(scheduleSync, 'saveNow')
  const wrapper = shallowMount(SchedulePage, { props: { layout: { viewer: { id:42, isAuthenticated:true } } as LayoutPayload, props: {} }, global: { plugins:[i18n], stubs: { PageHeader: { template:'<div><slot name="actions" /></div>' } } } })
  try {
   await flushPromises()
-  const sync = wrapper.findAll('button.gf-button-outline')[0]
-  expect(sync).toBeDefined()
-  await sync!.trigger('click')
+  reconcile.mockClear()
+  await wrapper.get('button.gf-button-outline').trigger('click')
   await flushPromises()
-  const latest = useFlashMessages().messages.value.at(-1)
-  expect(latest?.message).toBe(String(i18n.global.t('schedule.syncFailed')))
-  expect(latest?.type).toBe('error')
-  expect(sessionStorage.getItem('goose:flash-messages')).toBeNull()
+  expect(reconcile).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
+  expect(syncPkCourseInfo).not.toHaveBeenCalled()
+  expect(useFlashMessages().messages.value.at(-1)?.type).toBe('info')
  } finally { wrapper.unmount() }
 })
 

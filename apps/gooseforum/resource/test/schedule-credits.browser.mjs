@@ -18,7 +18,7 @@ before(async () => {
 after(async () => { await browser?.close(); await server?.close() })
 
 for (const [lang, width] of [['zh', 390], ['de', 320], ['en', 1280], ['ja', 360]]) {
-  test(`plan credits stay within the statistics card at ${width}px in ${lang}`, async () => {
+  test(`plan credits and their popover stay within the viewport at ${width}px in ${lang}`, async () => {
     const page = await browser.newPage({ viewport: { width, height: 900 } })
     try {
       await page.route('**/api/**', route => route.fulfill({ json: { code: 0, data: [] } }))
@@ -40,19 +40,25 @@ for (const [lang, width] of [['zh', 390], ['de', 320], ['en', 1280], ['ja', 360]
           })
         }
       }, width < 400)
-      const details = page.locator('details').filter({ has: page.locator('dl') })
-      await details.locator('summary').focus()
+      const card = page.locator('.gf-panel').filter({ has: page.getByText('11.25', { exact: true }) })
+      const trigger = card.getByRole('button')
+      await trigger.focus()
       await page.keyboard.press('Enter')
+      const details = page.getByRole('dialog').filter({ has: page.locator('dl') })
       await details.locator('dd').first().waitFor()
       assert.deepEqual(await details.locator('dd').allTextContents(), ['0.25', '1.25', '2.25', '3.25', '4.25'])
-      const card = details.locator('..')
-      assert.ok((await card.innerText()).includes('11.25'))
-      assert.ok(await card.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth))
+      for (const region of [card, details]) {
+        assert.ok(await region.evaluate(el => {
+          const rect = el.getBoundingClientRect()
+          return el.scrollWidth <= el.clientWidth && rect.left >= 0 && rect.right <= innerWidth
+        }))
+      }
       if (process.env.YOURTJ_SCREENSHOT_DIR) {
         await card.screenshot({ path: join(process.env.YOURTJ_SCREENSHOT_DIR, `plan-${lang}.png`) })
       }
-      await details.locator('summary').click()
-      assert.equal(await details.locator('dl').isVisible(), false)
+      await trigger.click()
+      await details.waitFor({ state: 'hidden' })
+      assert.equal(await trigger.getAttribute('aria-expanded'), 'false')
     } finally { await page.close() }
   })
 }

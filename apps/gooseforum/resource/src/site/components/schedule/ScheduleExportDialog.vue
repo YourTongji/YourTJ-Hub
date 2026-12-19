@@ -4,7 +4,7 @@
 // - 移植 Jakub Antalik 的 img-fx (https://github.com/Jakubantalik/img-fx) 像素马赛克流光与对角粒子消融显现动效；
 // - 课表下方独立悬浮交互按钮坞（关闭、复制、下载）；
 // - 固定 1140px 高清画幅，双向动态等比缩放自适应任何屏幕尺寸，杜绝视口容器切割与内容截断；
-// - 品牌标识与主标题在水平对位轴上严密对称平衡，彻底杜绝 AI slop 模板感。
+// - 署名与生成时间随课表一起导出。
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toPng } from 'html-to-image'
@@ -17,6 +17,7 @@ import {
   DialogRoot,
   DialogTitle,
 } from 'reka-ui'
+import SchedulePlanBadge from './SchedulePlanBadge.vue'
 import logoUrl from '@/site/assets/logo.svg?url'
 import { useFlashMessages } from '@/runtime/flash-message'
 import { useScheduleStore } from '@/site/composables/useScheduleStore'
@@ -52,7 +53,9 @@ const props = defineProps<{
   activeCalendar: PkCalendar | null
   activePlanName: string
   weekViewLabel: string
+  academicText: string
   exportSummaryText: string
+  dateRange: string
 }>()
 
 const emit = defineEmits<{
@@ -410,50 +413,26 @@ async function handleCopy() {
               <div class="pointer-events-none absolute left-3 bottom-3 font-mono text-[11px] font-bold text-slate-300 select-none">＋</div>
               <div class="pointer-events-none absolute right-3 bottom-3 font-mono text-[11px] font-bold text-slate-300 select-none">＋</div>
 
-              <!-- 海报顶部横幅：双层水平轴对称结构，实现品牌标识与各布局要素的完美重心平衡 (/better-layout & /better-ui) -->
-              <header class="border-b border-slate-200/90 pb-3.5 space-y-2.5">
-                <!-- 顶层主轴：左侧标题与学期，右侧品牌标识徽标，顶边缘基线完美对齐 -->
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-3">
-                    <h1 class="text-2xl font-black text-slate-950 tracking-tight leading-none">
-                      {{ t('schedule.timetable') }}
-                    </h1>
-                    <span
-                      v-if="activeCalendar?.calendarName"
-                      class="inline-flex items-center whitespace-nowrap rounded-lg bg-slate-100/90 border border-slate-200/90 px-2.5 py-1 font-mono text-xs font-bold text-slate-700"
-                    >
-                      {{ activeCalendar.calendarName }}
-                    </span>
+              <header class="border-b border-slate-200/90 pb-3.5">
+                <div class="flex items-center justify-between gap-6 text-2xl font-black leading-7 text-slate-950">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <h1 class="shrink-0 tracking-tight">{{ t('schedule.previewTitle') }}</h1>
+                    <SchedulePlanBadge :name="activePlanName" class="shrink!" />
                   </div>
-
-                  <!-- 品牌标识：作为第一行顶层右侧锚点，与主标题形成水平对位呼应，消除孤立浮空感 -->
-                  <div class="flex shrink-0 items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-3 py-1.5 shadow-2xs">
-                    <img :src="logoUrl" alt="YourTJ Logo" class="h-4 w-4 object-contain shrink-0" />
-                    <span class="text-xs font-bold text-slate-800 tracking-tight whitespace-nowrap">
-                      {{ t('schedule.exportBrandTag') }}
+                  <div class="flex shrink-0 items-center gap-2 tracking-tight">
+                    <span class="flex h-7 w-7 items-center justify-center rounded-full bg-slate-100 text-slate-500">
+                      <User class="h-5 w-5" aria-hidden="true" />
                     </span>
+                    <span>{{ t('schedule.exportGuestName') }}</span>
                   </div>
                 </div>
-
-                <!-- 次层信息轴：左侧方案、周次与汇总统计，右侧生成时间戳，底边缘基线对齐 -->
-                <div class="flex items-center justify-between text-xs">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="inline-flex items-center whitespace-nowrap rounded-lg bg-slate-100 border border-slate-300/80 px-2.5 py-1 font-bold text-slate-800">
-                      {{ activePlanName }}
-                    </span>
-                    <span class="inline-flex items-center whitespace-nowrap rounded-lg bg-primary/10 border border-primary/30 px-2.5 py-1 font-bold text-primary">
-                      {{ weekViewLabel }}
-                    </span>
-                    <span v-if="exportSummaryText" class="inline-flex items-center whitespace-nowrap text-slate-700 font-bold pl-1">
-                      {{ exportSummaryText }}
-                    </span>
-                  </div>
-
-                  <!-- 时间戳：作为次层右侧锚点，平衡右下方视觉重心 -->
-                  <div class="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-slate-500 tabular-nums">
-                    <Clock class="h-3.5 w-3.5 text-slate-400 stroke-[2]" />
-                    <span>{{ exportTimestamp }}</span>
-                  </div>
+                <div class="mt-2 flex items-baseline justify-between gap-6 text-sm font-semibold text-slate-800">
+                  <p class="min-w-0 [overflow-wrap:anywhere]">{{ academicText }}</p>
+                  <p class="shrink-0">{{ weekViewLabel }}</p>
+                </div>
+                <div class="mt-1 flex items-baseline justify-between gap-6 text-xs font-medium text-slate-600">
+                  <p>{{ exportSummaryText }}</p>
+                  <p v-if="dateRange" class="shrink-0">{{ dateRange }}</p>
                 </div>
               </header>
 
@@ -588,6 +567,22 @@ async function handleCopy() {
                   </tbody>
                 </table>
               </div>
+
+              <footer class="mt-3.5 flex items-center justify-between">
+                <div class="flex shrink-0 items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-3 py-1.5 shadow-2xs">
+                  <img :src="logoUrl" alt="YourTJ Logo" class="h-4 w-4 object-contain shrink-0" />
+                  <span class="text-xs font-semibold text-slate-800 tracking-tight whitespace-nowrap">
+                    {{ t('schedule.exportBrandTag') }}
+                  </span>
+                </div>
+                <time
+                  :datetime="exportTimestamp.replaceAll('.', '-').replace(' ', 'T')"
+                  class="flex items-center gap-1.5 font-mono text-xs font-semibold text-slate-500 tabular-nums"
+                >
+                  <Clock class="h-3.5 w-3.5 text-slate-400 stroke-[2]" aria-hidden="true" />
+                  <span>{{ exportTimestamp }}</span>
+                </time>
+              </footer>
             </div>
           </div>
         </div>

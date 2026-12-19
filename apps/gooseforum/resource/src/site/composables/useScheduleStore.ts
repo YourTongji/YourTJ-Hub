@@ -299,6 +299,7 @@ function sanitizeMajorSelected(value: unknown): PkMajorSelection {
 
 function sanitizeStagedCourse(raw: unknown): PkStagedCourse {
   const input = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const status = typeof input.status === 'number' ? input.status : COURSE_STATUS.UNSELECTED
   return {
     courseCode: typeof input.courseCode === 'string' ? input.courseCode : '',
     courseName: typeof input.courseName === 'string' ? input.courseName : '',
@@ -306,8 +307,9 @@ function sanitizeStagedCourse(raw: unknown): PkStagedCourse {
     credit: normalizeCredit(input.credit),
     courseType: typeof input.courseType === 'string' ? input.courseType : '',
     courseNature: normalizeStringList(input.courseNature),
-    teacher: sanitizeTeachers(input.teacher),
-    status: typeof input.status === 'number' ? input.status : 0,
+    // 旧方案清除教学班后可能仍带有上次选班的教师。
+    teacher: status === COURSE_STATUS.UNSELECTED ? [] : sanitizeTeachers(input.teacher),
+    status,
     courseDetail: sanitizeCourseDetail(input.courseDetail),
   }
 }
@@ -666,6 +668,7 @@ export function useScheduleStore() {
     plan.selectedCourses = plan.selectedCourses.filter((code) => !isClassOfCourse(code, courseCode))
     state.commonLists.selectedCourses = plan.selectedCourses
     course.status = COURSE_STATUS.UNSELECTED
+    course.teacher = []
     syncActiveView()
   }
 
@@ -797,14 +800,19 @@ export function useScheduleStore() {
 
   // ---- 自定义占位事件 ----
 
-  function addCustomEvent(input: { label: string; day: number; sections: number[]; weeks: number[] }): PkCustomEvent | null {
-    const event = sanitizeCustomEvent(input)
-    if (event.day < 1 || event.sections.length === 0 || event.weeks.length === 0) return null
+  // 多个星期分别保存为单日占位，只重算一次课表并持久化一次。
+  function addCustomEvents(inputs: Omit<PkCustomEvent, 'id'>[]): PkCustomEvent[] {
+    const events = inputs.map(sanitizeCustomEvent)
+    if (!events.length || events.some(event => !event.day || !event.sections.length || !event.weeks.length)) return []
     const plan = activePlan()
-    plan.customEvents = [...plan.customEvents, event]
+    plan.customEvents = [...plan.customEvents, ...events]
     syncActiveView()
     solidify()
-    return event
+    return events
+  }
+
+  function addCustomEvent(input: Omit<PkCustomEvent, 'id'>): PkCustomEvent | null {
+    return addCustomEvents([input])[0] ?? null
   }
 
   function updateCustomEvent(id: string, patch: Partial<Omit<PkCustomEvent, 'id'>>): boolean {
@@ -1117,6 +1125,7 @@ export function useScheduleStore() {
     renamePlan,
     duplicatePlan,
     addCustomEvent,
+    addCustomEvents,
     updateCustomEvent,
     removeCustomEvent,
     setWeekView,

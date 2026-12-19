@@ -70,7 +70,7 @@ describe('ScheduleMajorSelector 初始化加载', () => {
   })
 
   test('无已存选择时：默认学期加载年级并写回 store，选年级可加载专业', async () => {
-    // 回归（PR #323 review P1）：restoreSelection 期间 isRestoring 抑制 watch，
+    // 回归（PR #323 review P1）：自动恢复不会触发用户选择事件，
     // 必须把最终学期写回 store；否则选年级时 calendarId 为 undefined，专业永远加载不出。
     getPkGrades.mockResolvedValue([2025, 2024])
     getPkMajors.mockResolvedValue([{ code: '00301', name: '2025(00301 数学类)' }])
@@ -90,7 +90,7 @@ describe('ScheduleMajorSelector 初始化加载', () => {
     expect(optionTexts).toContain('2025')
     expect(optionTexts).toContain('2024')
 
-    // 用户选择年级 2025 → watch 触发 → 用已写回的 calendarId 加载专业。
+    // 用户选择年级 2025 后，用已写回的 calendarId 加载专业。
     const option = options.find((o) => o.textContent === '2025')
     await selectOption(wrapper, option!)
     expect(getPkMajors).toHaveBeenCalledWith(2025, 121)
@@ -164,7 +164,7 @@ describe('ScheduleMajorSelector 初始化加载', () => {
   })
 
   test('localStorage 学期已不存在时清空旧学期已选课程', async () => {
-    // P1：替换失效学期时清掉旧学期课程缓存（对齐学期变更 watch 语义）。
+    // P1：替换失效学期时清掉旧学期课程缓存（对齐手动切换学期的行为）。
     const store = useScheduleStore()
     store.pushStagedCourse({
       courseCode: '122004',
@@ -241,6 +241,62 @@ describe('ScheduleMajorSelector 快速清除与整体清空', () => {
     document.body.innerHTML = ''
   })
 
+  test('切换年级立即清空专业，同代码的选项返回后也不自动选中', async () => {
+    setStoredSelection({ calendarId: 121, grade: 2025, major: '00301' })
+    mounted = mount(ScheduleMajorSelector, { global: { plugins: [i18n] } })
+    await flushPromises()
+    const input = mounted.get<HTMLInputElement>('[data-testid="schedule-major-combobox-input"]')
+    expect(input.element.value).toContain('数学类')
+    let finish!: (value: { code: string; name: string }[]) => void
+    getPkMajors.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const grades = await openCombobox(mounted, 1)
+    await selectOption(mounted, grades.find(o => o.textContent === '2024')!)
+    expect(input.element.value).toBe('')
+    expect(mounted.find(`button[aria-label="${i18n.global.t('schedule.clearMajor')}"]`).exists()).toBe(false)
+    expect(useScheduleStore().state.majorSelected).toMatchObject({ calendarId: 121, grade: 2024, major: undefined, majorName: undefined })
+    finish([{ code: '00301', name: '2024(00301 数学类)' }])
+    await flushPromises()
+    expect(input.element.value).toBe('')
+    expect(input.element.disabled).toBe(false)
+  })
+
+  test('切换学期立即清空年级和专业，旧学期的年级请求不能覆盖新选项', async () => {
+    setStoredSelection({ calendarId: 121, grade: 2025, major: '00301' })
+    mounted = mount(ScheduleMajorSelector, { global: { plugins: [i18n] } })
+    await flushPromises()
+    let finish!: (value: number[]) => void
+    getPkGrades.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    const terms = await openCombobox(mounted, 0)
+    await selectOption(mounted, terms.find(o => o.textContent?.includes('第1学期'))!)
+    const [, grade, major] = comboboxes(mounted)
+    expect(grade.text()).toContain(i18n.global.t('schedule.selectPlaceholder'))
+    expect((major.element as HTMLInputElement).value).toBe('')
+    expect((major.element as HTMLInputElement).disabled).toBe(true)
+    expect(useScheduleStore().state.majorSelected).toMatchObject({ calendarId: 120, grade: undefined, major: undefined, majorName: undefined })
+    const nextTerms = await openCombobox(mounted, 0)
+    await selectOption(mounted, nextTerms.find(o => o.textContent?.includes('第2学期'))!)
+    finish([2023])
+    await flushPromises()
+    expect((await openCombobox(mounted, 1)).map(o => o.textContent)).toEqual(['2025', '2024'])
+  })
+
+  test('恢复专业期间改选年级，迟到的旧专业不能回填', async () => {
+    setStoredSelection({ calendarId: 121, grade: 2025, major: '00301' })
+    let finish!: (value: { code: string; name: string }[]) => void
+    getPkMajors.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    mounted = mount(ScheduleMajorSelector, { global: { plugins: [i18n] } })
+    await flushPromises()
+    expect(getPkMajors).toHaveBeenCalledWith(2025, 121)
+    const grades = await openCombobox(mounted, 1)
+    await selectOption(mounted, grades.find(o => o.textContent === '2024')!)
+    expect(getPkMajors).toHaveBeenCalledWith(2024, 121)
+    finish([{ code: '00301', name: '旧专业' }])
+    await flushPromises()
+    const input = mounted.get<HTMLInputElement>('[data-testid="schedule-major-combobox-input"]')
+    expect(input.element.value).toBe('')
+    expect(useScheduleStore().state.majorSelected).toMatchObject({ grade: 2024, major: undefined })
+  })
+
   test('点击专业清除按钮清空已选专业，并更新 store', async () => {
     setStoredSelection({ calendarId: 121, grade: 2025, major: '00301' })
     mounted = mount(ScheduleMajorSelector, { global: { plugins: [i18n] } })
@@ -250,27 +306,9 @@ describe('ScheduleMajorSelector 快速清除与整体清空', () => {
     const store = useScheduleStore()
     expect(store.state.majorSelected.major).toBe('00301')
 
-    const clearMajorBtn = wrapper.find(`button[aria-label="${i18n.global.t('schedule.clearMajor')}"]`)
-    expect(clearMajorBtn.exists()).toBe(true)
-    await clearMajorBtn.trigger('click')
-    await flushPromises()
-
-    expect(store.state.majorSelected.major).toBeUndefined()
-    expect((comboboxes(wrapper)[2].element as HTMLInputElement).value).toBe('')
-  })
-
-  test('点击专业输入框内部的 X 按钮清空已选专业', async () => {
-    setStoredSelection({ calendarId: 121, grade: 2025, major: '00301' })
-    mounted = mount(ScheduleMajorSelector, { global: { plugins: [i18n] } })
-    const wrapper = mounted
-    await flushPromises()
-
-    const store = useScheduleStore()
-    expect(store.state.majorSelected.major).toBe('00301')
-
     const clearMajorBtns = wrapper.findAll(`button[aria-label="${i18n.global.t('schedule.clearMajor')}"]`)
-    expect(clearMajorBtns.length).toBeGreaterThanOrEqual(2)
-    await clearMajorBtns[1].trigger('click')
+    expect(clearMajorBtns).toHaveLength(1)
+    await clearMajorBtns[0]!.trigger('click')
     await flushPromises()
 
     expect(store.state.majorSelected.major).toBeUndefined()
@@ -320,8 +358,16 @@ describe('ScheduleMajorSelector 快速清除与整体清空', () => {
     expect(store.state.majorSelected.grade).toBeUndefined()
     expect(store.state.majorSelected.major).toBeUndefined()
     expect(comboboxes(wrapper)[0].text()).toContain(i18n.global.t('schedule.selectPlaceholder'))
-    expect(comboboxes(wrapper)[1].text()).toContain(i18n.global.t('schedule.selectPlaceholder'))
+    const grade = comboboxes(wrapper)[1]
+    expect((grade.element as HTMLButtonElement).disabled).toBe(true)
+    expect(grade.text()).toContain(i18n.global.t('schedule.selectCalendarFirst'))
     expect((comboboxes(wrapper)[2].element as HTMLInputElement).value).toBe('')
+
+    const terms = await openCombobox(wrapper, 0)
+    await selectOption(wrapper, terms[0])
+    expect((grade.element as HTMLButtonElement).disabled).toBe(false)
+    expect(grade.text()).toContain(i18n.global.t('schedule.selectPlaceholder'))
+    expect(await openCombobox(wrapper, 1)).toHaveLength(2)
   })
 
   test('专业代码查询提示徽章展示高对比度文案并支持 Hover 与 Click 打开指南 Popover', async () => {
@@ -339,8 +385,13 @@ describe('ScheduleMajorSelector 快速清除与整体清空', () => {
     expect(trigger.classes()).toContain('border-primary/30')
     expect(trigger.classes()).toContain('cursor-help')
 
-    // 触发 hover (mouseenter)
+    // 上层菜单消失后鼠标未移动，不应自动打开指南。
     await trigger.trigger('mouseenter')
+    vi.advanceTimersByTime(150)
+    await flushPromises()
+    expect(document.body.textContent).not.toContain(i18n.global.t('schedule.majorCodeGuideTitle'))
+
+    await trigger.trigger('mousemove')
     vi.advanceTimersByTime(150)
     await flushPromises()
 
@@ -357,75 +408,6 @@ describe('ScheduleMajorSelector 快速清除与整体清空', () => {
     expect(document.body.textContent).toContain(i18n.global.t('schedule.majorCodeGuideTitle'))
 
     vi.useRealTimers()
-  })
-})
-
-describe('ScheduleMajorSelector 配置就绪主动提示与收起交互', () => {
-  let mounted: VueWrapper | null = null
-
-  beforeEach(() => {
-    vi.resetAllMocks()
-    localStorage.clear()
-    setStoredSelection({})
-    getPkCalendars.mockResolvedValue([
-      { calendarId: 121, calendarName: '2025-2026学年第2学期' },
-    ])
-    getPkGrades.mockResolvedValue([2024])
-    getPkMajors.mockResolvedValue([{ code: '080901', name: '计算机科学与技术' }])
-    mounted = null
-  })
-
-  afterEach(() => {
-    mounted?.unmount()
-    mounted = null
-    document.body.innerHTML = ''
-  })
-
-  test('collapsible 模式下未完成所有配置时：展示常规收起配置按钮，无就绪卡片', async () => {
-    setStoredSelection({ calendarId: 121, grade: 2024, major: undefined })
-    mounted = mount(ScheduleMajorSelector, {
-      props: { collapsible: true },
-      global: { plugins: [i18n] },
-    })
-    await flushPromises()
-
-    // 不显示就绪高亮卡片
-    expect(mounted.find('[data-testid="schedule-config-ready-card"]').exists()).toBe(false)
-
-    // 显示普通收起按钮
-    const collapseBtn = mounted.findAll('button').find((b) => b.text().trim() === i18n.global.t('schedule.collapseSettings'))
-    expect(collapseBtn).toBeDefined()
-
-    await collapseBtn!.trigger('click')
-    await flushPromises()
-    expect(mounted.emitted('toggle-collapse')).toHaveLength(1)
-  })
-
-  test('collapsible 模式下完成所有配置时：展示高醒目度就绪卡片，点击收起进入选课触发折叠', async () => {
-    setStoredSelection({ calendarId: 121, grade: 2024, major: '080901' })
-    mounted = mount(ScheduleMajorSelector, {
-      props: { collapsible: true },
-      global: { plugins: [i18n] },
-    })
-    await flushPromises()
-
-    // 显示就绪高亮卡片且带有无障碍属性
-    const readyCard = mounted.find('[data-testid="schedule-config-ready-card"]')
-    expect(readyCard.exists()).toBe(true)
-    expect(readyCard.attributes('role')).toBe('status')
-    expect(readyCard.attributes('aria-live')).toBe('polite')
-    expect(readyCard.text()).toContain(i18n.global.t('schedule.configReadyTitle'))
-    expect(readyCard.text()).toContain(i18n.global.t('schedule.configReadyDesc'))
-    expect(readyCard.text()).toContain(i18n.global.t('schedule.readyToPick'))
-
-    // 包含高醒目度收起按钮
-    const doneBtn = readyCard.find('button.gf-button-primary')
-    expect(doneBtn.exists()).toBe(true)
-    expect(doneBtn.text()).toContain(i18n.global.t('schedule.collapseSettingsDone'))
-
-    await doneBtn.trigger('click')
-    await flushPromises()
-    expect(mounted.emitted('toggle-collapse')).toHaveLength(1)
   })
 })
 

@@ -16,6 +16,9 @@ defineProps<{
         <h2 class="truncate text-sm font-semibold text-base-content">{{ title }}</h2>
         <p v-if="description" class="mt-0.5 text-xs text-base-content/55">{{ description }}</p>
       </div>
+      <div v-if="$slots.badge" class="ml-1 shrink-0">
+        <slot name="badge" />
+      </div>
     </div>
     <div v-if="$slots.actions" class="shrink-0">
       <slot name="actions" />
