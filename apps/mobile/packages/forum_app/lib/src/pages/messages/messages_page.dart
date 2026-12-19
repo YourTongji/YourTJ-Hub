@@ -829,6 +829,7 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
     with WidgetsBindingObserver {
   late final ChatDrafts _drafts;
   bool _restoringDraft = false;
+  String? _compositionStartText;
   final List<ChatMessagePayload> _messages = [];
   // Chat messages are plain text: tokens in backticks still render.
   final StickerTextEditingController _input = StickerTextEditingController(
@@ -1048,11 +1049,33 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
   }
 
   void _draftChanged() {
-    if (!_restoringDraft) _drafts.update(widget.conv, _input.value);
+    if (_restoringDraft || !_drafts.current) return;
+    final draft = _drafts.forPeer(widget.conv.peerId);
+    final savedText = draft?.value.text ?? '';
+    if (GfChatInput.hasIOSMarkedText(_input.value)) {
+      _compositionStartText ??= savedText;
+      return;
+    }
+
+    final before = _compositionStartText;
+    _compositionStartText = null;
+    // Returning to the original text cancels composition. A delayed load
+    // or send acknowledgement may have changed the draft behind the IME.
+    if (_input.text == before && savedText != before) {
+      _restoreDraft();
+      return;
+    }
+    // Focusing an empty field can change its selection before hydration.
+    if (_input.text.isEmpty && draft == null) return;
+    _drafts.update(widget.conv, _input.value);
   }
 
   void _restoreDraft() {
-    if (!mounted || !_drafts.current) return;
+    if (!mounted ||
+        !_drafts.current ||
+        GfChatInput.hasIOSMarkedText(_input.value)) {
+      return;
+    }
     final value =
         _drafts.forPeer(widget.conv.peerId)?.value ?? TextEditingValue.empty;
     if (_input.text == value.text && _input.selection == value.selection) {
@@ -1890,7 +1913,11 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
   }
 
   Future<void> _send(String value) async {
-    if (!_historyReady || _attachingImage) return;
+    if (!_historyReady ||
+        _attachingImage ||
+        GfChatInput.hasIOSMarkedText(_input.value)) {
+      return;
+    }
     final text = value.trim();
     if (text.isEmpty) return;
     final outbox = ref.read(chatOutboxProvider(widget.conv.peerId));
@@ -2244,6 +2271,7 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
     ref.watch(chatDraftsProvider);
     ref.listen(offlineCacheEpochProvider, (_, epoch) {
       if (epoch == _sessionEpoch) return;
+      _compositionStartText = null;
       _restoringDraft = true;
       _input.clear();
       _restoringDraft = false;

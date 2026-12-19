@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:forum_app/src/current_user.dart';
 import 'package:forum_app/src/messages/chat_drafts.dart';
 import 'package:forum_app/src/messages/chat_outbox.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -74,6 +75,221 @@ void main() {
   ) async {
     repo.pending.last.completeError(StateError('offline'));
     await tester.pumpAndSettle();
+  }
+
+  testWidgets(
+    'iOS first send excludes marked letters from drafts and outbox',
+    (tester) async {
+      final h = await pumpSendChat(tester);
+      final drafts = h.container.read(chatDraftsProvider);
+      final field = find.byType(TextField);
+      await tester.enterText(field, '你好');
+      await tester.pump();
+      const marked = TextEditingValue(
+        text: '你好pengyou',
+        selection: TextSelection.collapsed(offset: 9),
+        composing: TextRange(start: 2, end: 9),
+      );
+      tester.testTextInput.updateEditingValue(marked);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(composerOf(tester).value, marked);
+      expect(drafts.forPeer(2)!.value.text, '你好');
+      await drafts.flush();
+      final stored = await const FlutterSecureStorage().readAll();
+      final saved = stored.entries
+          .where((entry) => entry.key.endsWith(':chat:2'))
+          .single;
+      expect(saved.value, contains('你好'));
+      expect(saved.value, isNot(contains('pengyou')));
+      await tester.tap(find.byKey(const Key('chat-send')));
+      await tester.pump();
+      expect(h.repo.contents, isEmpty);
+      expect(h.container.read(chatOutboxProvider(2)).items, isEmpty);
+      expect(composerOf(tester).value, marked);
+
+      await send(tester, '你好朋友');
+      expect(h.repo.contents, ['你好朋友']);
+      h.repo.pending.single.complete(5);
+      await tester.pumpAndSettle();
+      expect(composerOf(tester).text, isEmpty);
+      await send(tester, 'ABC 123');
+      h.repo.pending.last.complete(5);
+      await tester.pumpAndSettle();
+      expect(h.repo.contents, ['你好朋友', 'ABC 123']);
+      expect(composerOf(tester).text, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
+    'iOS draft refresh and delayed failure leave the next composition intact',
+    (tester) async {
+      final h = await pumpSendChat(tester);
+      await send(tester, 'earlier');
+      const next = TextEditingValue(
+        text: 'xia',
+        selection: TextSelection.collapsed(offset: 3),
+        composing: TextRange(start: 0, end: 3),
+      );
+      tester.testTextInput.updateEditingValue(next);
+      await tester.pump();
+      await failLastSend(tester, h.repo);
+      expect(composerOf(tester).value, next);
+      expect(
+        h.container.read(chatOutboxProvider(2)).items.single.content,
+        'earlier',
+      );
+      await send(tester, '下一条');
+      expect(h.repo.contents, ['earlier', '下一条']);
+      h.repo.pending.last.complete(5);
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
+    'iOS cancelling composition after an acknowledgement cannot revive the sent draft',
+    (tester) async {
+      final h = await pumpSendChat(tester);
+      await send(tester, '已发送');
+      const marked = TextEditingValue(
+        text: '已发送xia',
+        selection: TextSelection.collapsed(offset: 6),
+        composing: TextRange(start: 3, end: 6),
+      );
+      tester.testTextInput.updateEditingValue(marked);
+      await tester.pump();
+      h.repo.pending.single.complete(5);
+      await tester.pumpAndSettle();
+      final drafts = h.container.read(chatDraftsProvider);
+      expect(drafts.forPeer(2)!.value.text, isEmpty);
+      expect(composerOf(tester).value, marked);
+
+      tester.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: '已发送',
+          selection: TextSelection.collapsed(offset: 3),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(composerOf(tester).text, isEmpty);
+      expect(drafts.forPeer(2)!.value.text, isEmpty);
+      expect(await drafts.flush(), isTrue);
+      final saved = await const FlutterSecureStorage().readAll();
+      expect(saved.keys.where((key) => key.endsWith(':chat:2')), isEmpty);
+      expect(h.repo.contents, ['已发送']);
+      await send(tester, '下一条');
+      h.repo.pending.last.complete(5);
+      await tester.pumpAndSettle();
+      expect(h.repo.contents, ['已发送', '下一条']);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  testWidgets(
+    'iOS refreshing the same account keeps the active composition and its committed draft',
+    (tester) async {
+      final h = await pumpSendChat(tester);
+      final drafts = h.container.read(chatDraftsProvider);
+      await tester.enterText(find.byType(TextField), '你好');
+      const marked = TextEditingValue(
+        text: '你好pengyou',
+        selection: TextSelection.collapsed(offset: 9),
+        composing: TextRange(start: 2, end: 9),
+      );
+      tester.testTextInput.updateEditingValue(marked);
+      await tester.pump();
+      h.container.invalidate(currentUserProvider);
+      await tester.pumpAndSettle();
+      expect(composerOf(tester).value, marked);
+      expect(drafts.current, isTrue);
+      expect(drafts.forPeer(2)!.value.text, '你好');
+      await send(tester, '你好朋友');
+      expect(h.repo.contents, ['你好朋友']);
+      h.repo.pending.single.complete(5);
+      await tester.pumpAndSettle();
+      expect(composerOf(tester).text, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
+
+  for (final cancel in [false, true]) {
+    testWidgets(
+      cancel
+          ? 'iOS cancelling composition restores a draft loaded behind it'
+          : 'iOS delayed draft hydration cannot replace the first live composition',
+      (tester) async {
+        final store = ChatDraftStore();
+        const scope = 'site:1';
+        await store.write(
+          scope,
+          const ChatDraft(
+            peerId: 2,
+            peerName: 'bob',
+            peerAvatar: '',
+            convId: 5,
+            value: TextEditingValue(text: 'older draft'),
+            updatedAt: 1,
+            revision: 1,
+          ),
+          isCurrent: () => true,
+        );
+        final ready = Completer<String>();
+        final h = await pumpChat(
+          tester,
+          overrides: [
+            chatDraftsProvider.overrideWith(
+              (_) => ChatDrafts(
+                store: store,
+                resolveScope: () => ready.future,
+                isCurrent: () => true,
+              ),
+            ),
+          ],
+        );
+        await tester.showKeyboard(find.byType(TextField));
+        const marked = TextEditingValue(
+          text: 'nihao',
+          selection: TextSelection.collapsed(offset: 5),
+          composing: TextRange(start: 0, end: 5),
+        );
+        tester.testTextInput.updateEditingValue(marked);
+        ready.complete(scope);
+        await tester.pumpAndSettle();
+        expect(composerOf(tester).value, marked);
+        final drafts = h.container.read(chatDraftsProvider);
+        expect(drafts.forPeer(2)!.value.text, 'older draft');
+        if (cancel) {
+          tester.testTextInput.updateEditingValue(
+            const TextEditingValue(
+              selection: TextSelection.collapsed(offset: 0),
+            ),
+          );
+        } else {
+          await tester.enterText(find.byType(TextField), '你好');
+        }
+        await tester.pump(const Duration(milliseconds: 600));
+        final expected = cancel ? 'older draft' : '你好';
+        expect(composerOf(tester).text, expected);
+        expect(drafts.forPeer(2)!.value.text, expected);
+        expect(await drafts.flush(), isTrue);
+        expect((await store.read(scope)).single.value.text, expected);
+        await tester.enterText(find.byType(TextField), '');
+        await tester.pump();
+        expect(await drafts.flush(), isTrue);
+        expect(
+          await store.read(scope),
+          isEmpty,
+          reason: 'an explicit deletion still wins',
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    );
   }
 
   const drafts = <String, String>{
