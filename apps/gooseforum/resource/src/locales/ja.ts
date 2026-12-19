@@ -4806,8 +4806,11 @@ export default {
   },
   time: {
     justNow: 'たった今',
+    oneMinuteAgo: '1 分前',
     minuteAgo: '{count} 分前',
+    oneHourAgo: '1 時間前',
     hourAgo: '{count} 時間前',
+    oneDayAgo: '1 日前',
     dayAgo: '{count} 日前',
   },
   wiki: {

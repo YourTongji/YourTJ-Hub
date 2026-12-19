@@ -4809,8 +4809,11 @@ export default {
   },
   time: {
     justNow: '刚刚',
+    oneMinuteAgo: '1 分钟前',
     minuteAgo: '{count} 分钟前',
+    oneHourAgo: '1 小时前',
     hourAgo: '{count} 小时前',
+    oneDayAgo: '1 天前',
     dayAgo: '{count} 天前',
   },
   wiki: {

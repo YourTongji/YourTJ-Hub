@@ -28,9 +28,17 @@ func initialHomeActivity(lang, value string, now time.Time) string {
 	case age < time.Minute:
 		return i18n.T(lang, "time.justNow")
 	case age < time.Hour:
-		return i18n.T(lang, "time.minuteAgo", "count", int(age/time.Minute))
+		minutes := int(age / time.Minute)
+		if minutes == 1 {
+			return i18n.T(lang, "time.oneMinuteAgo")
+		}
+		return i18n.T(lang, "time.minuteAgo", "count", minutes)
 	case age < 24*time.Hour:
-		return i18n.T(lang, "time.hourAgo", "count", int(age/time.Hour))
+		hours := int(age / time.Hour)
+		if hours == 1 {
+			return i18n.T(lang, "time.oneHourAgo")
+		}
+		return i18n.T(lang, "time.hourAgo", "count", hours)
 	case age < 48*time.Hour:
 		return i18n.T(lang, "time.oneDayAgo")
 	case age < 7*24*time.Hour:
