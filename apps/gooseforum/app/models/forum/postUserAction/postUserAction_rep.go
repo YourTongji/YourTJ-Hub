@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/feed"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
 	"gorm.io/gorm"
 	"time"
 
@@ -82,6 +83,9 @@ func SetState(ctx context.Context, uid, postID, topicID uint64, field string, ac
 		kind := "post_like"
 		if field == "bookmarked_at" {
 			kind = "post_bookmark"
+		}
+		if err := topics.RewardInteractionTx(tx, uid, topicID, postID, kind, active); err != nil {
+			return err
 		}
 		return feed.EventTx(tx, uid, topicID, postID, kind, active)
 	})

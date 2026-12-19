@@ -4,7 +4,10 @@ import (
 	"errors"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/economyconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/queryopt"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/rewardevent"
+	s "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/internal/settlement"
 	"gorm.io/gorm"
 )
 
@@ -114,12 +117,32 @@ func UpdateStatus(id uint64, status string, resolution string, handlerId uint64)
 // It reports false when another moderator already handled it, so a repeated or
 // concurrent quick action never overwrites the first handler (issue #1049).
 func UpdateStatusIfOpen(id uint64, status string, resolution string, handlerId uint64) (bool, error) {
-	return updateStatusIfOpen(builder(), id, status, resolution, handlerId)
+	var updated bool
+	err := builder().Transaction(func(tx *gorm.DB) error {
+		var err error
+		updated, err = UpdateStatusIfOpenTx(tx.Session(&gorm.Session{NewDB: true}), id, status, resolution, handlerId)
+		return err
+	})
+	return updated && err == nil, err
 }
 
 // UpdateStatusIfOpenTx performs the same compare-and-set inside a caller-owned transaction.
 func UpdateStatusIfOpenTx(tx *gorm.DB, id uint64, status string, resolution string, handlerId uint64) (bool, error) {
-	return updateStatusIfOpen(tx.Model(&Entity{}), id, status, resolution, handlerId)
+	changed, err := updateStatusIfOpen(tx.Model(&Entity{}), id, status, resolution, handlerId)
+	if err != nil || !changed || !economyconfig.Enabled() || status != StatusResolved || resolution != ResolutionBanned || handlerId == 0 {
+		return changed, err
+	}
+	var report Entity
+	if err := tx.Where("id = ?", id).Take(&report).Error; err != nil {
+		return false, err
+	}
+	if report.ReporterId == 0 || report.ReporterId == handlerId {
+		return true, nil
+	}
+	if err := rewardevent.ContentTx(tx, s.Report, id, report.ReporterId, 0, false); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 func updateStatusIfOpen(db *gorm.DB, id uint64, status string, resolution string, handlerId uint64) (bool, error) {

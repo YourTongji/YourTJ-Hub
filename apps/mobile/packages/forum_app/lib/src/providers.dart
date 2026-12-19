@@ -321,8 +321,53 @@ final apiClientProvider = Provider<GfApiClient>((ref) {
   );
 });
 
+class RewardAccess {
+  const RewardAccess(this.owner, this.planLimit);
+  final int owner;
+  final int planLimit;
+}
+
+// A live response advertises the opted-in policy. Never unlock purchasing
+// from an offline snapshot or a response from a previous login.
+final _rewardLayout = StateProvider<RewardAccess?>((ref) {
+  ref.watch(offlineCacheEpochProvider);
+  return null;
+});
+
+final rewardAccessProvider = Provider<RewardAccess?>((ref) {
+  final access = ref.watch(_rewardLayout);
+  if (access == null) return null;
+  final user = ref.watch(currentUserProvider);
+  if (user.isLoading || user.hasError || user.valueOrNull?.id != access.owner) {
+    return null;
+  }
+  return access;
+});
+
 final pageRepositoryProvider = Provider<PageRepository>((ref) {
-  return PageRepository(ref.watch(apiClientProvider));
+  ref.watch(offlineCacheEpochProvider);
+  var disposed = false;
+  ref.onDispose(() => disposed = true);
+  return PageRepository(
+    ref.watch(apiClientProvider),
+    onPage: (page) {
+      if (disposed) return;
+      final viewer = page.layout.viewer;
+      final notifier = ref.read(_rewardLayout.notifier);
+      if (!page.layout.site.rewardsEnabled ||
+          !viewer.isAuthenticated ||
+          viewer.id <= 0 ||
+          viewer.requiresEmailVerification) {
+        notifier.state = null;
+        return;
+      }
+      final limit = viewer.planLimit.clamp(10, 15);
+      if (notifier.state?.owner != viewer.id ||
+          notifier.state?.planLimit != limit) {
+        notifier.state = RewardAccess(viewer.id, limit);
+      }
+    },
+  );
 });
 
 final topicRepositoryProvider = Provider<TopicRepository>((ref) {

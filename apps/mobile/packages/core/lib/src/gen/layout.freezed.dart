@@ -618,6 +618,7 @@ SitePayload _$SitePayloadFromJson(Map<String, dynamic> json) {
 
 /// @nodoc
 mixin _$SitePayload {
+  bool get rewardsEnabled => throw _privateConstructorUsedError;
   String get name => throw _privateConstructorUsedError;
   String get description => throw _privateConstructorUsedError;
   String get logo => throw _privateConstructorUsedError;
@@ -644,6 +645,7 @@ abstract class $SitePayloadCopyWith<$Res> {
   ) = _$SitePayloadCopyWithImpl<$Res, SitePayload>;
   @useResult
   $Res call({
+    bool rewardsEnabled,
     String name,
     String description,
     String logo,
@@ -669,6 +671,7 @@ class _$SitePayloadCopyWithImpl<$Res, $Val extends SitePayload>
   @pragma('vm:prefer-inline')
   @override
   $Res call({
+    Object? rewardsEnabled = null,
     Object? name = null,
     Object? description = null,
     Object? logo = null,
@@ -679,6 +682,10 @@ class _$SitePayloadCopyWithImpl<$Res, $Val extends SitePayload>
   }) {
     return _then(
       _value.copyWith(
+            rewardsEnabled: null == rewardsEnabled
+                ? _value.rewardsEnabled
+                : rewardsEnabled // ignore: cast_nullable_to_non_nullable
+                      as bool,
             name: null == name
                 ? _value.name
                 : name // ignore: cast_nullable_to_non_nullable
@@ -723,6 +730,7 @@ abstract class _$$SitePayloadImplCopyWith<$Res>
   @override
   @useResult
   $Res call({
+    bool rewardsEnabled,
     String name,
     String description,
     String logo,
@@ -747,6 +755,7 @@ class __$$SitePayloadImplCopyWithImpl<$Res>
   @pragma('vm:prefer-inline')
   @override
   $Res call({
+    Object? rewardsEnabled = null,
     Object? name = null,
     Object? description = null,
     Object? logo = null,
@@ -757,6 +766,10 @@ class __$$SitePayloadImplCopyWithImpl<$Res>
   }) {
     return _then(
       _$SitePayloadImpl(
+        rewardsEnabled: null == rewardsEnabled
+            ? _value.rewardsEnabled
+            : rewardsEnabled // ignore: cast_nullable_to_non_nullable
+                  as bool,
         name: null == name
             ? _value.name
             : name // ignore: cast_nullable_to_non_nullable
@@ -794,6 +807,7 @@ class __$$SitePayloadImplCopyWithImpl<$Res>
 @JsonSerializable()
 class _$SitePayloadImpl implements _SitePayload {
   const _$SitePayloadImpl({
+    this.rewardsEnabled = false,
     required this.name,
     required this.description,
     required this.logo,
@@ -806,6 +820,9 @@ class _$SitePayloadImpl implements _SitePayload {
   factory _$SitePayloadImpl.fromJson(Map<String, dynamic> json) =>
       _$$SitePayloadImplFromJson(json);
 
+  @override
+  @JsonKey()
+  final bool rewardsEnabled;
   @override
   final String name;
   @override
@@ -823,7 +840,7 @@ class _$SitePayloadImpl implements _SitePayload {
 
   @override
   String toString() {
-    return 'SitePayload(name: $name, description: $description, logo: $logo, favicon: $favicon, brandType: $brandType, brandText: $brandText, brandImage: $brandImage)';
+    return 'SitePayload(rewardsEnabled: $rewardsEnabled, name: $name, description: $description, logo: $logo, favicon: $favicon, brandType: $brandType, brandText: $brandText, brandImage: $brandImage)';
   }
 
   @override
@@ -831,6 +848,8 @@ class _$SitePayloadImpl implements _SitePayload {
     return identical(this, other) ||
         (other.runtimeType == runtimeType &&
             other is _$SitePayloadImpl &&
+            (identical(other.rewardsEnabled, rewardsEnabled) ||
+                other.rewardsEnabled == rewardsEnabled) &&
             (identical(other.name, name) || other.name == name) &&
             (identical(other.description, description) ||
                 other.description == description) &&
@@ -848,6 +867,7 @@ class _$SitePayloadImpl implements _SitePayload {
   @override
   int get hashCode => Object.hash(
     runtimeType,
+    rewardsEnabled,
     name,
     description,
     logo,
@@ -873,6 +893,7 @@ class _$SitePayloadImpl implements _SitePayload {
 
 abstract class _SitePayload implements SitePayload {
   const factory _SitePayload({
+    final bool rewardsEnabled,
     required final String name,
     required final String description,
     required final String logo,
@@ -885,6 +906,8 @@ abstract class _SitePayload implements SitePayload {
   factory _SitePayload.fromJson(Map<String, dynamic> json) =
       _$SitePayloadImpl.fromJson;
 
+  @override
+  bool get rewardsEnabled;
   @override
   String get name;
   @override
@@ -914,6 +937,7 @@ ViewerPayload _$ViewerPayloadFromJson(Map<String, dynamic> json) {
 
 /// @nodoc
 mixin _$ViewerPayload {
+  int get planLimit => throw _privateConstructorUsedError;
   @JsonKey(fromJson: UserDecoration.parse)
   UserDecoration? get decoration => throw _privateConstructorUsedError;
   int get id => throw _privateConstructorUsedError;
@@ -945,6 +969,7 @@ abstract class $ViewerPayloadCopyWith<$Res> {
   ) = _$ViewerPayloadCopyWithImpl<$Res, ViewerPayload>;
   @useResult
   $Res call({
+    int planLimit,
     @JsonKey(fromJson: UserDecoration.parse) UserDecoration? decoration,
     int id,
     String username,
@@ -974,6 +999,7 @@ class _$ViewerPayloadCopyWithImpl<$Res, $Val extends ViewerPayload>
   @pragma('vm:prefer-inline')
   @override
   $Res call({
+    Object? planLimit = null,
     Object? decoration = freezed,
     Object? id = null,
     Object? username = null,
@@ -988,6 +1014,10 @@ class _$ViewerPayloadCopyWithImpl<$Res, $Val extends ViewerPayload>
   }) {
     return _then(
       _value.copyWith(
+            planLimit: null == planLimit
+                ? _value.planLimit
+                : planLimit // ignore: cast_nullable_to_non_nullable
+                      as int,
             decoration: freezed == decoration
                 ? _value.decoration
                 : decoration // ignore: cast_nullable_to_non_nullable
@@ -1048,6 +1078,7 @@ abstract class _$$ViewerPayloadImplCopyWith<$Res>
   @override
   @useResult
   $Res call({
+    int planLimit,
     @JsonKey(fromJson: UserDecoration.parse) UserDecoration? decoration,
     int id,
     String username,
@@ -1076,6 +1107,7 @@ class __$$ViewerPayloadImplCopyWithImpl<$Res>
   @pragma('vm:prefer-inline')
   @override
   $Res call({
+    Object? planLimit = null,
     Object? decoration = freezed,
     Object? id = null,
     Object? username = null,
@@ -1090,6 +1122,10 @@ class __$$ViewerPayloadImplCopyWithImpl<$Res>
   }) {
     return _then(
       _$ViewerPayloadImpl(
+        planLimit: null == planLimit
+            ? _value.planLimit
+            : planLimit // ignore: cast_nullable_to_non_nullable
+                  as int,
         decoration: freezed == decoration
             ? _value.decoration
             : decoration // ignore: cast_nullable_to_non_nullable
@@ -1143,6 +1179,7 @@ class __$$ViewerPayloadImplCopyWithImpl<$Res>
 @JsonSerializable()
 class _$ViewerPayloadImpl implements _ViewerPayload {
   const _$ViewerPayloadImpl({
+    this.planLimit = 10,
     @JsonKey(fromJson: UserDecoration.parse) this.decoration,
     required this.id,
     required this.username,
@@ -1159,6 +1196,9 @@ class _$ViewerPayloadImpl implements _ViewerPayload {
   factory _$ViewerPayloadImpl.fromJson(Map<String, dynamic> json) =>
       _$$ViewerPayloadImplFromJson(json);
 
+  @override
+  @JsonKey()
+  final int planLimit;
   @override
   @JsonKey(fromJson: UserDecoration.parse)
   final UserDecoration? decoration;
@@ -1194,7 +1234,7 @@ class _$ViewerPayloadImpl implements _ViewerPayload {
 
   @override
   String toString() {
-    return 'ViewerPayload(decoration: $decoration, id: $id, username: $username, email: $email, avatarUrl: $avatarUrl, isAuthenticated: $isAuthenticated, canAccessAdmin: $canAccessAdmin, canManageAgents: $canManageAgents, isModerator: $isModerator, requiresEmailVerification: $requiresEmailVerification, adminPermissions: $adminPermissions)';
+    return 'ViewerPayload(planLimit: $planLimit, decoration: $decoration, id: $id, username: $username, email: $email, avatarUrl: $avatarUrl, isAuthenticated: $isAuthenticated, canAccessAdmin: $canAccessAdmin, canManageAgents: $canManageAgents, isModerator: $isModerator, requiresEmailVerification: $requiresEmailVerification, adminPermissions: $adminPermissions)';
   }
 
   @override
@@ -1202,6 +1242,8 @@ class _$ViewerPayloadImpl implements _ViewerPayload {
     return identical(this, other) ||
         (other.runtimeType == runtimeType &&
             other is _$ViewerPayloadImpl &&
+            (identical(other.planLimit, planLimit) ||
+                other.planLimit == planLimit) &&
             (identical(other.decoration, decoration) ||
                 other.decoration == decoration) &&
             (identical(other.id, id) || other.id == id) &&
@@ -1233,6 +1275,7 @@ class _$ViewerPayloadImpl implements _ViewerPayload {
   @override
   int get hashCode => Object.hash(
     runtimeType,
+    planLimit,
     decoration,
     id,
     username,
@@ -1262,6 +1305,7 @@ class _$ViewerPayloadImpl implements _ViewerPayload {
 
 abstract class _ViewerPayload implements ViewerPayload {
   const factory _ViewerPayload({
+    final int planLimit,
     @JsonKey(fromJson: UserDecoration.parse) final UserDecoration? decoration,
     required final int id,
     required final String username,
@@ -1278,6 +1322,8 @@ abstract class _ViewerPayload implements ViewerPayload {
   factory _ViewerPayload.fromJson(Map<String, dynamic> json) =
       _$ViewerPayloadImpl.fromJson;
 
+  @override
+  int get planLimit;
   @override
   @JsonKey(fromJson: UserDecoration.parse)
   UserDecoration? get decoration;

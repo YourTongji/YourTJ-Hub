@@ -168,8 +168,22 @@ Map<String, dynamic> _$$AnnouncementPayloadImplToJson(
   'items': instance.items,
 };
 
+_$PromotedTopicImpl _$$PromotedTopicImplFromJson(Map<String, dynamic> json) =>
+    _$PromotedTopicImpl(
+      id: (json['id'] as num).toInt(),
+      title: json['title'] as String,
+    );
+
+Map<String, dynamic> _$$PromotedTopicImplToJson(_$PromotedTopicImpl instance) =>
+    <String, dynamic>{'id': instance.id, 'title': instance.title};
+
 _$HomePropsImpl _$$HomePropsImplFromJson(Map<String, dynamic> json) =>
     _$HomePropsImpl(
+      spotlight:
+          (json['spotlight'] as List<dynamic>?)
+              ?.map((e) => PromotedTopic.fromJson(e as Map<String, dynamic>))
+              .toList() ??
+          const [],
       snapshotId: json['snapshotId'] as String?,
       seenProofs:
           (json['seenProofs'] as List<dynamic>?)
@@ -196,6 +210,7 @@ _$HomePropsImpl _$$HomePropsImplFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$$HomePropsImplToJson(_$HomePropsImpl instance) =>
     <String, dynamic>{
+      'spotlight': instance.spotlight,
       'snapshotId': instance.snapshotId,
       'seenProofs': instance.seenProofs,
       'actualSort': instance.actualSort,

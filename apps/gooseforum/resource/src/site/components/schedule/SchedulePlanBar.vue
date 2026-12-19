@@ -7,7 +7,7 @@ import { ChevronUp, MoreHorizontal, Plus, Trash2 } from '@lucide/vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import SiteSelect from '@/site/components/SiteSelect.vue'
 import SchedulePlanCompareDialog from '@/site/components/schedule/SchedulePlanCompareDialog.vue'
-import { MAX_PLANS, useScheduleStore } from '@/site/composables/useScheduleStore'
+import { useScheduleStore } from '@/site/composables/useScheduleStore'
 
 const { t } = useI18n()
 const store = useScheduleStore()
@@ -30,7 +30,7 @@ const planOptions = computed(() =>
 )
 
 /** 达到方案数量上限：禁用「新增方案」并给出提示。 */
-const planLimitReached = computed(() => store.state.plans.length >= MAX_PLANS)
+const planLimitReached = computed(() => store.state.plans.length >= store.planLimit)
 
 const planValue = computed({
   get: () => store.state.activePlanId,
@@ -80,7 +80,7 @@ function handleAdd() {
           {{ t('schedule.myPlans') }}
         </span>
         <span class="inline-flex items-center rounded-md bg-base-200/80 px-1.5 py-0.5 text-[10px] font-medium text-base-content/60 select-none shrink-0">
-          {{ store.state.plans.length }}/{{ MAX_PLANS }}
+          {{ store.state.plans.length }}/{{ store.planLimit }}
         </span>
       </div>
 
@@ -91,8 +91,8 @@ function handleAdd() {
           type="button"
           class="gf-icon-button h-7 w-7 text-base-content/70 hover:text-primary hover:bg-base-200 transition-colors active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-40"
           :disabled="planLimitReached"
-          :aria-label="planLimitReached ? t('schedule.planLimitReached', { n: MAX_PLANS }) : t('schedule.planAdd')"
-          :title="planLimitReached ? t('schedule.planLimitReached', { n: MAX_PLANS }) : t('schedule.planAdd')"
+          :aria-label="planLimitReached ? t('schedule.planLimitReached', { n: store.planLimit }) : t('schedule.planAdd')"
+          :title="planLimitReached ? t('schedule.planLimitReached', { n: store.planLimit }) : t('schedule.planAdd')"
           @click="handleAdd"
         >
           <Plus class="h-3.5 w-3.5" />
@@ -137,7 +137,7 @@ function handleAdd() {
                 type="button"
                 class="gf-menu-item w-full rounded-md text-xs disabled:cursor-not-allowed disabled:opacity-40"
                 :disabled="planLimitReached"
-                :title="planLimitReached ? t('schedule.planLimitReached', { n: MAX_PLANS }) : undefined"
+                :title="planLimitReached ? t('schedule.planLimitReached', { n: store.planLimit }) : undefined"
                 @click="menuOpen = false; handleDuplicate()"
               >
                 {{ t('schedule.planDuplicate') }}

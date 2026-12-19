@@ -151,11 +151,16 @@ String _fallbackPlanName(int index) => '方案 $index';
 /// 恢复），再 await [ready]；测试可在构造时注入 [planNameOf] 后直接 await
 /// [ready]。持久化写入排入内部队列，[flush] 等待全部落盘（测试确定性用）。
 class ScheduleStoreNotifier extends StateNotifier<ScheduleState> {
+  int get planLimit => _limit?.call() ?? kMaxPlans;
+  final int Function()? _limit;
+
   ScheduleStoreNotifier({
+    int Function()? currentLimit,
     String Function(int index)? planNameOf,
     UserWorkDatabase? database,
     this.site = 'https://local.invalid',
-  }) : _database = database ?? UserWorkDatabase.instance,
+  }) : _limit = currentLimit,
+       _database = database ?? UserWorkDatabase.instance,
        _databaseGeneration = (database ?? UserWorkDatabase.instance).generation,
        _planNameOf = planNameOf ?? _fallbackPlanName,
        super(
@@ -1178,7 +1183,7 @@ class ScheduleStoreNotifier extends StateNotifier<ScheduleState> {
     if (isChangingConfiguration) {
       return null;
     }
-    if (state.plans.length >= kMaxPlans) return null;
+    if (state.plans.length >= planLimit) return null;
     final PkPlan plan = _createEmptyPlan(_nextDefaultPlanName(state.plans));
     state = state.copyWith(
       plans: <PkPlan>[...state.plans, plan],
@@ -1750,6 +1755,8 @@ scheduleStoreProvider =
     StateNotifierProvider<ScheduleStoreNotifier, ScheduleState>((ref) {
       ref.watch(offlineCacheEpochProvider);
       return ScheduleStoreNotifier(
+        currentLimit: () =>
+            ref.read(rewardAccessProvider)?.planLimit ?? kMaxPlans,
         database: ref.watch(userWorkDatabaseProvider),
         site: Uri.parse(ref.watch(apiClientProvider).baseUrl).origin,
       );

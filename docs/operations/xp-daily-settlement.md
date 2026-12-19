@@ -102,12 +102,10 @@ A migration failure may stop execution before the settlement summary is emitted.
 
 ## Rule publication and scheduling boundary
 
-The active seeded `daily_base` rule is +5 XP once per Shanghai day. The 65 XP daily positive-reward
-ceiling is approved as a product rule but is not present in the currently seeded immutable rule set.
-Do not treat it as active until a separate rule-publication change appends a version containing that
-limit. This operation does not edit published rules.
-
-There is no Cron registration for XP. A later scheduled integration belongs in
-`apps/gooseforum/app/console/job/cron.go` and should call the same `xpservice.Service.SettleDailyBase`
-entry point with an explicit date, configured start date, and cancellation context. It should retain the same
-source-key, start-boundary, historical-eligibility, and aggregate-reporting semantics.
+The seeded `daily_base` rule awards +5 XP once per Shanghai day. The seed has
+no 65 XP cap. A reviewed [rewards cutover](rewards-cutover.md) publishes a
+separate rule version with that cap and enables hourly settlement for today
+when cron is enabled and rewards are unpaused. The explicit date command
+remains available for authorized repair. It runs independently of the rewards
+pause, so suspend external CLI invocations during maintenance. A date before
+the approved start must never be supplied to an apply run.

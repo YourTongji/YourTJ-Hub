@@ -39,7 +39,7 @@
 | 受控 API 契约 | `Partial` | 所有非排除 `/api` 路由已纳管；三个简单 Dart DTO 已接入生成与新鲜度门禁；其余镜像、OIDC 标准端点与文本导出仍不在完整生成链路内，见[契约状态](../architecture/contracts-and-data.md#contract-status)。 |
 | 数据库与文件 | `Current` | 部署默认 PostgreSQL，本地默认 SQLite；SQLite BLOB／S3 文件存储，见[架构](../architecture/system-overview.md)与[对象存储](../operations/object-storage.md)。 |
 | 论坛内积分 | `Partial` | 新发布与奖励同事务，回复删除和作者恢复与对应积分变更同事务，幂等重放可用；历史漏账补偿尚缺，见[积分规范](credit-and-escrow.md#current-boundary)。 |
-| 跨服务积分结算 | `Planned` | credit 尚未部署或接入论坛；见[积分规范](credit-and-escrow.md)。 |
+| 经验、积分与商城 | `Partial` | 默认使用论坛内积分。核准后可切换到 XP 等级、独立积分账本与商城，奖励数值与上线条件仍待确认。见[积分规范](credit-and-escrow.md)和[切换与恢复](../operations/rewards-cutover.md)。 |
 | 独立运行状态站 | `Partial` | Vue／Cloudflare 快照读取与 GitHub Actions 采集已实现；生产项目、DNS 与定时采集仍需配置验收，见[状态站规范](server-status.md)。 |
 
 `Current`：普通论坛话题作者可控制机器人回复，Web／Flutter 设置及 REST／MCP 约束共用

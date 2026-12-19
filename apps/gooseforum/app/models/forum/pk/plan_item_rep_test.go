@@ -216,3 +216,22 @@ func TestPlanItemsErasurePreventsInflightRecreation(t *testing.T) {
 		t.Fatalf("erasure %d %v", count, err)
 	}
 }
+
+func TestDowngradeRetainsExtraPlan(t *testing.T) {
+	conn := planItemTestDB(t)
+	for i := 0; i < 11; i++ {
+		if _, err := savePlanItemWithLimit(conn, 1, testPlan(fmt.Sprint(i)), 0, 11); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := savePlanItemWithLimit(conn, 1, testPlan("one-more"), 0, 10); !errors.Is(err, ErrPlanQuota) {
+		t.Fatal(err)
+	}
+	if _, err := savePlanItemWithLimit(conn, 1, testPlan("10"), 1, 10); err != nil {
+		t.Fatal(err)
+	}
+	items, err := listPlanItems(conn, 1)
+	if err != nil || len(items) != 11 {
+		t.Fatal(len(items), err)
+	}
+}

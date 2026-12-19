@@ -21,7 +21,7 @@ import ScheduleRoughList from '@/site/components/schedule/ScheduleRoughList.vue'
 import ScheduleDetailList from '@/site/components/schedule/ScheduleDetailList.vue'
 import ScheduleTimeTable from '@/site/components/schedule/ScheduleTimeTable.vue'
 import ScheduleModalLoading from '@/site/components/schedule/ScheduleModalLoading.vue'
-import { useScheduleStore } from '@/site/composables/useScheduleStore'
+import { setPlanLimit, useScheduleStore } from '@/site/composables/useScheduleStore'
 import { scheduleSync, startScheduleSync, stopScheduleSync } from '@/site/composables/useScheduleSync'
 import { getPkLatestUpdate, syncPkCourseInfo } from '@/runtime/pk-api'
 import { useFlashMessages } from '@/runtime/flash-message'
@@ -60,6 +60,9 @@ const pageProps = defineProps<{
 
 const { t } = useI18n()
 const store = useScheduleStore()
+watch(() => pageProps.layout.viewer, viewer => {
+  setPlanLimit(viewer?.isAuthenticated ? viewer.planLimit : undefined)
+}, { immediate: true })
 
 const isMobile = ref(false)
 const mobileTab = ref<'timetable' | 'list'>('timetable')

@@ -25,6 +25,7 @@ import '../../asset_url.dart';
 import '../../current_user.dart';
 import '../../format.dart';
 import '../../providers.dart';
+import '../../rewards.dart';
 import '../../profile_links.dart';
 import '../../server_messages.dart';
 import '../../theme/glass_preferences_provider.dart';
@@ -1945,6 +1946,11 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
         user.nickname,
       ),
       nameBadges: [
+        if (user.level case final level?)
+          GfBadge(
+            label: 'Lv.$level · ${rewardLevelLabel(l10n, level)}',
+            radius: 4,
+          ),
         if (user.isAdmin)
           GfBadge(
             label: l10n.profileRoleAdmin,

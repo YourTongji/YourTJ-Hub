@@ -5,12 +5,12 @@ import (
 	"math"
 	"time"
 
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
-
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/economyconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/permission"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var ErrInboxPermission = errors.New("inboxmail: insufficient privileges")
@@ -130,6 +130,12 @@ func (o Operator) Options() ComposerOptions {
 func (o Operator) canRead(c inboxmail.CampaignEntity) error {
 	if !o.Allows(InboxMailPublisher) && (c.Status != inboxmail.CampaignStatusDraft || c.CreatedBy != o.id) {
 		return ErrInboxPermission
+	}
+	// Balance filters can exist in old campaigns. A privileged operator
+	// may inspect, retire or replace one without evaluating its old balances.
+	if economyconfig.Enabled() && o.Allows(InboxMailRewardPublisher) {
+		_, err := parseAudience(c.Audience, time.Now().UTC())
+		return err
 	}
 	_, err := o.audience(c.Audience, time.Now().UTC())
 	return err

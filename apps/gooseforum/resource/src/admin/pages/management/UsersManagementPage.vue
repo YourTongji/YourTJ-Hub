@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AdminSelect from '@/admin/components/AdminSelect.vue'
 import { userDisplayName } from '@/runtime/private-notes'
+import { i18n } from '@/runtime/i18n'
 import { adminText } from '@/admin/runtime/i18n-text'
 
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -442,8 +443,8 @@ onMounted(() => {
                       <dd class="truncate text-right">{{ editingUser.lastActiveTime || adminText('k006o') }}</dd>
                     </div>
                     <div class="flex justify-between gap-3">
-                      <dt class="text-muted-foreground">{{ adminText('k00bw') }}</dt>
-                      <dd class="font-medium">{{ editingUser.prestige || 0 }}</dd>
+                      <dt class="text-muted-foreground">{{ editingUser.level == null ? adminText('k00bw') : i18n.global.t('rewards.level') }}</dt>
+                      <dd class="font-medium">{{ editingUser.level ?? editingUser.prestige ?? 0 }}</dd>
                     </div>
                   </dl>
                 </section>

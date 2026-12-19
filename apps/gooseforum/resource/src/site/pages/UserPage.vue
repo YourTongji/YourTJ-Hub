@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { levelLabel } from '@/runtime/reward-labels'
 import AgentProfileEditor from '@/site/components/AgentProfileEditor.vue'
 import { useRouter } from 'vue-router'
 import UserNickname from '@/site/components/UserNickname.vue'
@@ -192,7 +193,9 @@ const activityTabItems = computed(() => [
   ...page.props.activityTabs.map(tab => ({ ...tab, label: userActivityTabLabel(tab.key) })),
 ])
 const profileStats = computed(() => [
-  { label: t('user.stats.reputation'), value: page.props.user.prestige, featured: true },
+  page.props.user.level == null
+    ? { label: t('user.stats.reputation'), value: page.props.user.prestige, featured: true }
+    : { label: t(levelLabel(page.props.user.level)), value: page.props.user.level, featured: true },
   { label: t('user.stats.topics'), value: page.props.user.topicCount },
   { label: t('user.stats.replies'), value: page.props.user.replyCount },
   { label: t('user.stats.likesReceived'), value: page.props.user.likeReceivedCount },

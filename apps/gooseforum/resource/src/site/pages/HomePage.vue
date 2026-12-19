@@ -996,6 +996,14 @@ onBeforeUnmount(() => {
           <p v-if="isForYouFeed && seenConfirmationLost" class="mx-3 my-2 flex items-start gap-2 rounded-box bg-base-200/70 px-3 py-2 text-xs leading-5 text-base-content/65" role="status">
             <Info class="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />{{ t('topicList.forYouSeenConfirmationLost') }}
           </p>
+          <aside v-if="page.props.spotlight?.length && showPinnedLabels" class="mx-3 my-2 rounded-lg bg-base-200/60 px-3 py-2 text-sm" :aria-label="t('rewards.promoted')">
+            <h2 class="mb-1 text-xs font-semibold text-base-content/65">{{ t('rewards.promoted') }}</h2>
+            <ul class="grid gap-x-4 sm:grid-cols-2">
+              <li v-for="item in page.props.spotlight" :key="item.id" class="min-w-0">
+                <a class="block truncate py-1.5 font-medium hover:text-primary" :href="'/p/post/' + item.id">{{ item.title }}</a>
+              </li>
+            </ul>
+          </aside>
           <TopicList :topics="topics" :viewer-id="page.layout.viewer.id" home :show-pinned="showPinnedLabels" :feed-mode="feedMode" switchable>
             <template #empty>
               <EmptyState v-if="!hasTopics && !forYouSessionLost" :icon="isForYouFeed ? CheckCircle2 : UsersRound" :title="t(isForYouFeed ? 'topicList.forYouEmptyTitle' : 'topicList.emptyTitle')" :description="t(isForYouFeed ? 'topicList.forYouEmptyDescription' : 'topicList.emptyDescription')">

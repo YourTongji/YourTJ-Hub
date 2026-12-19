@@ -58,7 +58,9 @@ class SchedulePlanBar extends ConsumerWidget {
           size: compact ? 38 : 40,
           iconSize: 20,
           tooltip: l10n.schedulePlanNew,
-          onPressed: state.plans.length >= kMaxPlans
+          onPressed:
+              state.plans.length >=
+                  (ref.watch(rewardAccessProvider)?.planLimit ?? kMaxPlans)
               ? null
               : notifier.createPlan,
         ),

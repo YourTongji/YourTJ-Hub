@@ -3,13 +3,14 @@ package posts
 import (
 	"context"
 	"errors"
-	identity "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/anonymousIdentity"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/feed"
 	"time"
 
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/pageutil"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/queryopt"
+	identity "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/anonymousIdentity"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/feed"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/rewardevent"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -142,6 +143,11 @@ func UpdateProcessStatusTx(tx *gorm.DB, id uint64, processStatus int8) error {
 	}
 	if result.RowsAffected == 0 {
 		return gorm.ErrRecordNotFound
+	}
+	if processStatus == ProcessStatusBlocked {
+		if err := rewardevent.BlockTx(tx, 0, id); err != nil {
+			return err
+		}
 	}
 	return markPostProjectionTx(tx, id)
 

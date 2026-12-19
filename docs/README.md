@@ -67,7 +67,7 @@ status. Do not use PR-relative "shipped this / later" labels as long-term status
 - [Identity, login & account lifecycle](product/identity-and-access.md)
 - [Avatar frames & nickname styles](product/profile-decorations.md)
 - [Avatar frame artwork generation](product/avatar-frame-generation.md)
-- [Points & cross-platform settlement](product/credit-and-escrow.md)
+- [Experience, Credit and Mall](product/credit-and-escrow.md)
 
 ### Architecture
 
@@ -100,6 +100,7 @@ status. Do not use PR-relative "shipped this / later" labels as long-term status
 - [Inbox regression and load tests](operations/inbox-regression.md)
 - [Campus connection operations](operations/campus.md)
 - [Daily XP settlement operations](operations/xp-daily-settlement.md)
+- [Rewards cutover and recovery](operations/rewards-cutover.md)
 - [Independent status site on Cloudflare](operations/status-cloudflare.md)
 - [Mobile releases and signing](operations/mobile-releases.md)
 - [Object storage](operations/object-storage.md)

@@ -42,3 +42,17 @@ func TestLevelForXPDemotesWhenCurrentXPFalls(t *testing.T) {
 		t.Fatalf("level after XP reversal = %d, want %d", got, LevelBlueTea)
 	}
 }
+
+func TestIncrementalLimits(t *testing.T) {
+	for i, n := range []int64{0, 0, 250, 1750, 6250, 15000, 30000} {
+		level := LevelForXP(n, i != 0)
+		limits := level.Limits()
+		if limits.PlanLimit != 10+max(i-1, 0) || limits.StickerLimit != 1000+100*max(i-1, 0) {
+			t.Fatal(i, limits)
+		}
+		from, next := level.Range()
+		if from != n || i > 0 && i < 6 && next <= n || i == 6 && next != 0 {
+			t.Fatal(i, from, next)
+		}
+	}
+}

@@ -1,0 +1,255 @@
+myRewards:
+  get:
+    tags: [User]
+    summary: Read my XP, private credit statement and frame catalog
+    operationId: myRewards
+    description: >-
+      Only the authenticated account can read the wallet. Disabled services produce a business failure. The response is private and must not be cached.
+      Business failures use the HTTP 200 error envelope.
+    security:
+      - bearerAuth: []
+      - accessTokenCookie: []
+    responses:
+      '200':
+        description: Private result or business failure.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/RewardWalletResponse
+            examples:
+              success:
+                externalValue: ../fixtures/rewards-wallet.json
+              invalidParams:
+                externalValue: ../fixtures/invalid-params.json
+      '401':
+        description: Missing or invalid session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              unauthenticated:
+                externalValue: ../fixtures/auth-required.json
+rewardActivity:
+  post:
+    tags: [User]
+    summary: Record foreground use without trusting a client clock
+    operationId: rewardActivity
+    description: >-
+      Send an empty object while active. Consecutive server observations add up to a minute once per Shanghai day. An accepted observation does not guarantee settlement.
+      Business failures use the HTTP 200 error envelope.
+    security:
+      - bearerAuth: []
+      - accessTokenCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/RewardActivityInput
+    responses:
+      '200':
+        description: Private result or business failure.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/RewardReceiptResponse
+            examples:
+              success:
+                externalValue: ../fixtures/rewards-active.json
+              invalidParams:
+                externalValue: ../fixtures/invalid-params.json
+      '401':
+        description: Missing or invalid session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              unauthenticated:
+                externalValue: ../fixtures/auth-required.json
+      '400':
+        description: Unknown fields, malformed JSON or more than 128 bytes.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              badRequest:
+                externalValue: ../fixtures/parse-failed.json
+      '403':
+        description: Ineligible account or rejected cookie CSRF check.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              frozen:
+                externalValue: ../fixtures/account-frozen.json
+              csrfRejected:
+                externalValue: ../fixtures/csrf-rejected.json
+      '429':
+        description: Interaction rate limit exceeded.
+        headers:
+          Retry-After:
+            required: true
+            schema:
+              type: integer
+              minimum: 1
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/RateLimitedFailure
+            examples:
+              rateLimited:
+                externalValue: ../fixtures/interact-rate-limited.json
+orderFrame:
+  post:
+    tags: [User]
+    summary: Buy a permanent avatar frame at the server price
+    operationId: orderFrame
+    description: >-
+      A delivered order is ready for the existing decoration equip API. A declined order is final. Retry ambiguous failures with the same requestId. The supporter frame cannot be purchased.
+      Business failures use the HTTP 200 error envelope.
+    security:
+      - bearerAuth: []
+      - accessTokenCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/OrderFrameInput
+    responses:
+      '200':
+        description: Private result or business failure.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/RewardReceiptResponse
+            examples:
+              success:
+                externalValue: ../fixtures/rewards-order.json
+              insufficientFunds:
+                externalValue: ../fixtures/rewards-declined.json
+              invalidParams:
+                externalValue: ../fixtures/invalid-params.json
+      '401':
+        description: Missing or invalid session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              unauthenticated:
+                externalValue: ../fixtures/auth-required.json
+      '400':
+        description: Unknown fields, malformed JSON or more than 1024 bytes.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              badRequest:
+                externalValue: ../fixtures/parse-failed.json
+      '403':
+        description: Ineligible account or rejected cookie CSRF check.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              frozen:
+                externalValue: ../fixtures/account-frozen.json
+              csrfRejected:
+                externalValue: ../fixtures/csrf-rejected.json
+      '429':
+        description: Interaction rate limit exceeded.
+        headers:
+          Retry-After:
+            required: true
+            schema:
+              type: integer
+              minimum: 1
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/RateLimitedFailure
+            examples:
+              rateLimited:
+                externalValue: ../fixtures/interact-rate-limited.json
+heatTopic:
+  post:
+    tags: [Forum]
+    summary: Promote a visible topic using my credits
+    operationId: heatTopic
+    description: >-
+      Booked means promotion for up to 24 hours on the labelled shelf. Insufficient funds return declined. Unavailable content during fulfilment produces a refund. Retry timeouts with the same requestId.
+      Business failures use the HTTP 200 error envelope.
+    security:
+      - bearerAuth: []
+      - accessTokenCookie: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas.yaml#/HeatTopicInput
+    responses:
+      '200':
+        description: Private result or business failure.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/RewardReceiptResponse
+            examples:
+              success:
+                externalValue: ../fixtures/rewards-heat.json
+              insufficientFunds:
+                externalValue: ../fixtures/rewards-declined.json
+              invalidParams:
+                externalValue: ../fixtures/invalid-params.json
+      '401':
+        description: Missing or invalid session.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              unauthenticated:
+                externalValue: ../fixtures/auth-required.json
+      '400':
+        description: Unknown fields, malformed JSON or more than 1024 bytes.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              badRequest:
+                externalValue: ../fixtures/parse-failed.json
+      '403':
+        description: Ineligible account or rejected cookie CSRF check.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+            examples:
+              frozen:
+                externalValue: ../fixtures/account-frozen.json
+              csrfRejected:
+                externalValue: ../fixtures/csrf-rejected.json
+      '429':
+        description: Interaction rate limit exceeded.
+        headers:
+          Retry-After:
+            required: true
+            schema:
+              type: integer
+              minimum: 1
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/RateLimitedFailure
+            examples:
+              rateLimited:
+                externalValue: ../fixtures/interact-rate-limited.json

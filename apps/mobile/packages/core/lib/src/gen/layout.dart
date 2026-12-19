@@ -35,6 +35,7 @@ abstract class PostingPayload with _$PostingPayload {
 @freezed
 abstract class SitePayload with _$SitePayload {
   const factory SitePayload({
+    @Default(false) bool rewardsEnabled,
     required String name,
     required String description,
     required String logo,
@@ -51,6 +52,7 @@ abstract class SitePayload with _$SitePayload {
 @freezed
 abstract class ViewerPayload with _$ViewerPayload {
   const factory ViewerPayload({
+    @Default(10) int planLimit,
     @JsonKey(fromJson: UserDecoration.parse) UserDecoration? decoration,
     required int id,
     required String username,

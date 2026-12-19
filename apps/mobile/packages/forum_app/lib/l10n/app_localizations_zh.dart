@@ -1086,6 +1086,189 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get rewardsTitle => '成长与积分';
+
+  @override
+  String get rewardsLevel => '等级';
+
+  @override
+  String get rewardsTea0 => '茶苗';
+
+  @override
+  String get rewardsTea1 => '绿茶';
+
+  @override
+  String get rewardsTea2 => '白茶';
+
+  @override
+  String get rewardsTea3 => '黄茶';
+
+  @override
+  String get rewardsTea4 => '青茶';
+
+  @override
+  String get rewardsTea5 => '红茶';
+
+  @override
+  String get rewardsTea6 => '黑茶';
+
+  @override
+  String rewardsToday(Object n) {
+    return '今日 +$n XP';
+  }
+
+  @override
+  String rewardsNext(Object n) {
+    return '还差 $n XP 升级';
+  }
+
+  @override
+  String get rewardsMax => '已达最高等级';
+
+  @override
+  String rewardsLimits(Object plans, Object stickers) {
+    return '可保存 $plans 套排课方案，上传 $stickers 个表情';
+  }
+
+  @override
+  String get rewardsWallet => '可用积分';
+
+  @override
+  String rewardsAmount(Object n) {
+    return '$n 积分';
+  }
+
+  @override
+  String get rewardsRecent => '最近的积分变动';
+
+  @override
+  String get rewardsEmpty => '还没有积分记录';
+
+  @override
+  String get rewardsFrames => '永久头像框';
+
+  @override
+  String get rewardsBasic => '清溪';
+
+  @override
+  String get rewardsAdvanced => '星河';
+
+  @override
+  String get rewardsSupporter => '社区支持纪念';
+
+  @override
+  String get rewardsGrantOnly => '由管理员核验后赠送';
+
+  @override
+  String get rewardsOwned => '已拥有';
+
+  @override
+  String get rewardsPending => '处理中';
+
+  @override
+  String get rewardsUnavailable => '暂不可用';
+
+  @override
+  String get rewardsInactive => '此账号目前不具备参与资格';
+
+  @override
+  String get rewardsPaused => '积分结算已暂停，请稍后再试';
+
+  @override
+  String get rewardsBuy => '兑换';
+
+  @override
+  String rewardsPurchaseQuestion(Object n, Object name) {
+    return '花费 $n 积分兑换「$name」？';
+  }
+
+  @override
+  String get rewardsDelivered => '已获得头像框，可在下方装备';
+
+  @override
+  String get rewardsDeclined => '积分不足，未扣款';
+
+  @override
+  String get rewardsRefunded => '操作未完成，积分已退回';
+
+  @override
+  String get rewardsPromoted => '积分加热';
+
+  @override
+  String get rewardsHeat => '加热主题';
+
+  @override
+  String get rewardsHeatInfo => '按加热积分排序展示 24 小时，作者获得 10%，不改变点赞数。';
+
+  @override
+  String rewardsHeatQuestion(Object n) {
+    return '花费 $n 积分为这个主题加热？';
+  }
+
+  @override
+  String get rewardsBooked => '加热成功';
+
+  @override
+  String get rewardsConfirm => '确认花费';
+
+  @override
+  String get rewardsCancel => '取消';
+
+  @override
+  String get rewardsRetry => '重试';
+
+  @override
+  String get rewardsRefresh => '刷新';
+
+  @override
+  String get rewardsLoadFailed => '暂时无法读取积分，请稍后重试';
+
+  @override
+  String get rewardsUncertain => '暂未收到结果。重试会查询同一笔交易。';
+
+  @override
+  String get rewardsRegistration => '首次注册';
+
+  @override
+  String get rewardsCheckIn => '自动签到';
+
+  @override
+  String get rewardsTopic => '发布主题';
+
+  @override
+  String get rewardsReply => '发布回复';
+
+  @override
+  String get rewardsCourse => '课程评价';
+
+  @override
+  String get rewardsWiki => 'Wiki 贡献';
+
+  @override
+  String get rewardsReport => '有效举报';
+
+  @override
+  String get rewardsOpening => '历史积分转入';
+
+  @override
+  String get rewardsCompensation => '历史补偿';
+
+  @override
+  String get rewardsAdjustment => '积分调整';
+
+  @override
+  String get rewardsHeatShare => '加热分成';
+
+  @override
+  String get rewardsPurchase => '兑换头像框';
+
+  @override
+  String get rewardsRefund => '退款';
+
+  @override
+  String get rewardsWithdraw => '奖励撤销';
+
+  @override
   String get sortLatest => '最新';
 
   @override

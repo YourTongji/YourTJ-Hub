@@ -5,8 +5,11 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/economyconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pk"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/pkservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/xpservice"
 )
 
 func GetPlanItems(req Request[Null]) Response {
@@ -44,7 +47,15 @@ func PutPlanItem(req Request[PutPlanItemReq]) Response {
 	if err := pkservice.ValidatePlanSnapshotSize(pkservice.PlanSnapshotPayload{Plans: plans}); err != nil {
 		return BadRequest(err.Error())
 	}
-	item, err := pk.SavePlanItem(req.UserId, plans[0], *p.BaseRevision)
+	limit := pk.MaxPlanItems
+	if economyconfig.Enabled() && *p.BaseRevision == 0 {
+		allowances, err := xpservice.CurrentLimits(dbconnect.Connect(), req.UserId)
+		if err != nil {
+			return Internal("读取排课方案额度失败")
+		}
+		limit = allowances.PlanLimit
+	}
+	item, err := pk.SavePlanItemWithLimit(req.UserId, plans[0], *p.BaseRevision, limit)
 	return planItemResponse(item, err)
 }
 
@@ -75,6 +86,9 @@ func planItemResponse(item *pk.PlanItem, err error) Response {
 		return Response{Code: 410, Msg: "方案已在另一设备删除", Data: nil}
 	}
 	if errors.Is(err, pk.ErrPlanQuota) {
+		if economyconfig.Enabled() {
+			return Response{Code: 409, Msg: "已达到当前排课方案额度", Data: nil}
+		}
 		return Response{Code: 409, Msg: "最多可同步十套方案", Data: nil}
 	}
 	if err != nil {

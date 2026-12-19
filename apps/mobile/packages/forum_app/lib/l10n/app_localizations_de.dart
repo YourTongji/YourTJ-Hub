@@ -1117,6 +1117,193 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get rewardsTitle => 'Level und Punkte';
+
+  @override
+  String get rewardsLevel => 'Level';
+
+  @override
+  String get rewardsTea0 => 'Teesetzling';
+
+  @override
+  String get rewardsTea1 => 'Grüntee';
+
+  @override
+  String get rewardsTea2 => 'Weißer Tee';
+
+  @override
+  String get rewardsTea3 => 'Gelber Tee';
+
+  @override
+  String get rewardsTea4 => 'Oolong';
+
+  @override
+  String get rewardsTea5 => 'Schwarztee';
+
+  @override
+  String get rewardsTea6 => 'Fermentierter Tee';
+
+  @override
+  String rewardsToday(Object n) {
+    return 'Heute +$n XP';
+  }
+
+  @override
+  String rewardsNext(Object n) {
+    return 'Noch $n XP bis zum nächsten Level';
+  }
+
+  @override
+  String get rewardsMax => 'Höchstes Level erreicht';
+
+  @override
+  String rewardsLimits(Object plans, Object stickers) {
+    return '$plans Stundenpläne speichern und $stickers Sticker hochladen';
+  }
+
+  @override
+  String get rewardsWallet => 'Verfügbare Punkte';
+
+  @override
+  String rewardsAmount(Object n) {
+    return '$n Punkte';
+  }
+
+  @override
+  String get rewardsRecent => 'Letzte Buchungen';
+
+  @override
+  String get rewardsEmpty => 'Noch keine Buchungen';
+
+  @override
+  String get rewardsFrames => 'Dauerhafte Profilrahmen';
+
+  @override
+  String get rewardsBasic => 'Klarer Bach';
+
+  @override
+  String get rewardsAdvanced => 'Milchstraße';
+
+  @override
+  String get rewardsSupporter => 'Community-Unterstützung';
+
+  @override
+  String get rewardsGrantOnly => 'Nach Prüfung durch das Team verliehen';
+
+  @override
+  String get rewardsOwned => 'Im Besitz';
+
+  @override
+  String get rewardsPending => 'In Bearbeitung';
+
+  @override
+  String get rewardsUnavailable => 'Nicht verfügbar';
+
+  @override
+  String get rewardsInactive => 'Dieses Konto kann derzeit nicht teilnehmen.';
+
+  @override
+  String get rewardsPaused =>
+      'Die Abrechnung pausiert. Bitte später erneut versuchen.';
+
+  @override
+  String get rewardsBuy => 'Einlösen';
+
+  @override
+  String rewardsPurchaseQuestion(Object n, Object name) {
+    return '„$name“ für $n Punkte einlösen?';
+  }
+
+  @override
+  String get rewardsDelivered => 'Rahmen erhalten. Unten anlegen.';
+
+  @override
+  String get rewardsDeclined => 'Zu wenige Punkte. Nichts abgebucht.';
+
+  @override
+  String get rewardsRefunded => 'Vorgang abgebrochen. Punkte erstattet.';
+
+  @override
+  String get rewardsPromoted => 'Mit Punkten beworben';
+
+  @override
+  String get rewardsHeat => 'Thema bewerben';
+
+  @override
+  String get rewardsHeatInfo =>
+      '24 Stunden nach Punkten sortiert. 10 % gehen an den Autor. Likes bleiben unverändert.';
+
+  @override
+  String rewardsHeatQuestion(Object n) {
+    return 'Dieses Thema für $n Punkte bewerben?';
+  }
+
+  @override
+  String get rewardsBooked => 'Thema beworben';
+
+  @override
+  String get rewardsConfirm => 'Ausgabe bestätigen';
+
+  @override
+  String get rewardsCancel => 'Abbrechen';
+
+  @override
+  String get rewardsRetry => 'Erneut versuchen';
+
+  @override
+  String get rewardsRefresh => 'Aktualisieren';
+
+  @override
+  String get rewardsLoadFailed =>
+      'Punkte derzeit nicht abrufbar. Bitte später erneut versuchen.';
+
+  @override
+  String get rewardsUncertain =>
+      'Noch kein Ergebnis. Erneut versuchen prüft denselben Vorgang.';
+
+  @override
+  String get rewardsRegistration => 'Registrierung';
+
+  @override
+  String get rewardsCheckIn => 'Tägliche Anmeldung';
+
+  @override
+  String get rewardsTopic => 'Thema veröffentlicht';
+
+  @override
+  String get rewardsReply => 'Antwort veröffentlicht';
+
+  @override
+  String get rewardsCourse => 'Kursbewertung';
+
+  @override
+  String get rewardsWiki => 'Wiki-Beitrag';
+
+  @override
+  String get rewardsReport => 'Bestätigte Meldung';
+
+  @override
+  String get rewardsOpening => 'Anfangssaldo';
+
+  @override
+  String get rewardsCompensation => 'Migrationsausgleich';
+
+  @override
+  String get rewardsAdjustment => 'Korrektur';
+
+  @override
+  String get rewardsHeatShare => 'Werbeanteil';
+
+  @override
+  String get rewardsPurchase => 'Rahmeneinlösung';
+
+  @override
+  String get rewardsRefund => 'Erstattung';
+
+  @override
+  String get rewardsWithdraw => 'Prämie storniert';
+
+  @override
   String get sortLatest => 'Neueste';
 
   @override

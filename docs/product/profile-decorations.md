@@ -2,7 +2,7 @@
 
 > Doc type: product reference
 >
-> Status: Active (administrator grants and equipment `Current`; XP, trust and Mall integration `Planned`)
+> Status: Active (administrator grants and equipment `Current`, Mall integration `Partial`)
 >
 > Owner: Platform maintainers
 >
@@ -118,18 +118,19 @@ identity receives no separate decoration inventory or equipment editor. See
 
 ## Business integration boundary
 
-`Planned`: XP/level, trust and Credit/Mall integrations call the Hub-owned, transaction-bound grant
-or revoke service with a source and durable business key. The public administrator API always uses
-manual grants; ordinary clients cannot select an integration source or issue themselves entitlements.
-Mall can own products/orders/payments while consuming Hub's entitlement and equipment API. It must
-not maintain a second authoritative inventory or write Hub tables directly. See the
+`Partial` — under the [opt-in Credit and Mall policy](credit-and-escrow.md),
+Mall owns three permanent frame products, their prices and orders. Credit owns
+payment and reimbursement. Hub uses the order's delivery receipt and the
+`credit` source to grant or revoke the matching style through its existing
+transactional adjustment service. Hub remains the sole source of truth for
+equipment and effective entitlements under the
 [ownership decision](../decisions/0082-hub-decoration-entitlement-ownership.md).
 
-`Decision needed`: unlock thresholds, trust data source, prices and source-specific qualification
-rules. These rules are not enabled by providing the integration boundary. Permanent purchased
-ownership and ongoing XP/trust qualification are distinct; a qualification decrease does not itself
-revoke a Credit source. Credit accounting, Mall orders/refunds and historical sponsor migration
-remain outside the supported decoration flow.
+The public administrator API uses manual grants. Once the policy is active the
+reserved frame codes require Mall orders, including grants and revocations by
+the [operator CLI](../operations/rewards-cutover.md). Never grant an entitlement
+from a payment screenshot supplied by a client. A revoked order does not remove
+other active sources. XP and trust based cosmetic qualifications remain `Planned`.
 
 HTTP request/response shapes live in the [OpenAPI contract](../../packages/api-contract/openapi.yaml);
 table definitions and migration registration live in the backend models/migrations.

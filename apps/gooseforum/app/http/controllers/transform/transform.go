@@ -3,13 +3,14 @@ package transform
 
 import (
 	"context"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/decorationservice"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/userservice/view"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/economyconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/vo"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/badgeservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/decorationservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/userservice/view"
 )
 
 // User2userShow preserves the HTTP adapter API using the account-owned projection.
@@ -37,7 +38,7 @@ func User2UserDetailedVo(user users.EntityComplete) *vo.UserDetailedVo {
 		Website:             user.Website,
 		Locale:              user.Locale,
 		ExternalInformation: user.ExternalInformation,
-		Prestige:            user.Prestige,
+		Prestige:            economyconfig.LegacyPrestige(user.Prestige),
 		WornBadgeCode:       user.WornBadgeCode,
 		Badges:              userBadges,
 		DisplayBadges:       badgeservice.DisplayBadgesFromList(userBadges, user.DisplayBadgeCodes),

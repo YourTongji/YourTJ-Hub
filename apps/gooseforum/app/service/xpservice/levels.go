@@ -14,6 +14,8 @@ const (
 	LevelBlackTea               // Lv6 黑茶：30,000 XP
 )
 
+var thresholds = [...]int64{0, 0, 250, 1750, 6250, 15000, 30000}
+
 // LevelForXP computes the current level without consulting account age or
 // storing a level snapshot. Ineligible accounts are always Lv0; eligible
 // accounts at or below zero XP are Lv1.
@@ -21,18 +23,33 @@ func LevelForXP(currentXP int64, eligible bool) Level {
 	if !eligible {
 		return LevelSeedling
 	}
-	switch {
-	case currentXP >= 30_000:
-		return LevelBlackTea
-	case currentXP >= 15_000:
-		return LevelRedTea
-	case currentXP >= 6_250:
-		return LevelBlueTea
-	case currentXP >= 1_750:
-		return LevelYellowTea
-	case currentXP >= 250:
-		return LevelWhiteTea
-	default:
-		return LevelGreenTea
+	for level := LevelBlackTea; level > LevelGreenTea; level-- {
+		if currentXP >= thresholds[level] {
+			return level
+		}
 	}
+	return LevelGreenTea
+}
+
+// Range returns [floor, next). A zero next threshold means no progression.
+func (l Level) Range() (int64, int64) {
+	if l == LevelSeedling || l > LevelBlackTea {
+		return 0, 0
+	}
+	if l == LevelBlackTea {
+		return thresholds[l], 0
+	}
+	return thresholds[l], thresholds[l+1]
+}
+
+type Allowances struct {
+	PlanLimit    int `json:"planLimit"`
+	StickerLimit int `json:"stickerLimit"`
+}
+
+// The opt-in v1 policy only increases creation limits. Existing items do
+// not require an allowance check for reads, updates or removal.
+func (l Level) Limits() Allowances {
+	bonus := max(0, min(int(l), int(LevelBlackTea))-1)
+	return Allowances{PlanLimit: 10 + bonus, StickerLimit: 1000 + 100*bonus}
 }

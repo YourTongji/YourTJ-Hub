@@ -33,6 +33,7 @@ mixin _$UserCardPayload {
   String get websiteName => throw _privateConstructorUsedError;
   String get website => throw _privateConstructorUsedError;
   int get prestige => throw _privateConstructorUsedError;
+  int? get level => throw _privateConstructorUsedError;
   Map<String, ExternalLinkPayload> get externalInformation =>
       throw _privateConstructorUsedError;
   bool get isAdmin => throw _privateConstructorUsedError;
@@ -88,6 +89,7 @@ abstract class $UserCardPayloadCopyWith<$Res> {
     String websiteName,
     String website,
     int prestige,
+    int? level,
     Map<String, ExternalLinkPayload> externalInformation,
     bool isAdmin,
     int topicCount,
@@ -138,6 +140,7 @@ class _$UserCardPayloadCopyWithImpl<$Res, $Val extends UserCardPayload>
     Object? websiteName = null,
     Object? website = null,
     Object? prestige = null,
+    Object? level = freezed,
     Object? externalInformation = null,
     Object? isAdmin = null,
     Object? topicCount = null,
@@ -204,6 +207,10 @@ class _$UserCardPayloadCopyWithImpl<$Res, $Val extends UserCardPayload>
                 ? _value.prestige
                 : prestige // ignore: cast_nullable_to_non_nullable
                       as int,
+            level: freezed == level
+                ? _value.level
+                : level // ignore: cast_nullable_to_non_nullable
+                      as int?,
             externalInformation: null == externalInformation
                 ? _value.externalInformation
                 : externalInformation // ignore: cast_nullable_to_non_nullable
@@ -321,6 +328,7 @@ abstract class _$$UserCardPayloadImplCopyWith<$Res>
     String websiteName,
     String website,
     int prestige,
+    int? level,
     Map<String, ExternalLinkPayload> externalInformation,
     bool isAdmin,
     int topicCount,
@@ -371,6 +379,7 @@ class __$$UserCardPayloadImplCopyWithImpl<$Res>
     Object? websiteName = null,
     Object? website = null,
     Object? prestige = null,
+    Object? level = freezed,
     Object? externalInformation = null,
     Object? isAdmin = null,
     Object? topicCount = null,
@@ -437,6 +446,10 @@ class __$$UserCardPayloadImplCopyWithImpl<$Res>
             ? _value.prestige
             : prestige // ignore: cast_nullable_to_non_nullable
                   as int,
+        level: freezed == level
+            ? _value.level
+            : level // ignore: cast_nullable_to_non_nullable
+                  as int?,
         externalInformation: null == externalInformation
             ? _value._externalInformation
             : externalInformation // ignore: cast_nullable_to_non_nullable
@@ -533,6 +546,7 @@ class _$UserCardPayloadImpl implements _UserCardPayload {
     required this.websiteName,
     required this.website,
     required this.prestige,
+    this.level,
     required final Map<String, ExternalLinkPayload> externalInformation,
     required this.isAdmin,
     required this.topicCount,
@@ -582,6 +596,8 @@ class _$UserCardPayloadImpl implements _UserCardPayload {
   final String website;
   @override
   final int prestige;
+  @override
+  final int? level;
   final Map<String, ExternalLinkPayload> _externalInformation;
   @override
   Map<String, ExternalLinkPayload> get externalInformation {
@@ -652,7 +668,7 @@ class _$UserCardPayloadImpl implements _UserCardPayload {
 
   @override
   String toString() {
-    return 'UserCardPayload(decoration: $decoration, userId: $userId, username: $username, nickname: $nickname, avatarUrl: $avatarUrl, profileCoverUrl: $profileCoverUrl, bio: $bio, signature: $signature, websiteName: $websiteName, website: $website, prestige: $prestige, externalInformation: $externalInformation, isAdmin: $isAdmin, topicCount: $topicCount, replyCount: $replyCount, likeReceivedCount: $likeReceivedCount, likeGivenCount: $likeGivenCount, followerCount: $followerCount, followingCount: $followingCount, collectionCount: $collectionCount, isOnline: $isOnline, isFollowing: $isFollowing, isMutualFollowing: $isMutualFollowing, isSelf: $isSelf, isAccountClosed: $isAccountClosed, displayBadges: $displayBadges, badges: $badges, wornBadge: $wornBadge, lastActiveTime: $lastActiveTime, createdAt: $createdAt)';
+    return 'UserCardPayload(decoration: $decoration, userId: $userId, username: $username, nickname: $nickname, avatarUrl: $avatarUrl, profileCoverUrl: $profileCoverUrl, bio: $bio, signature: $signature, websiteName: $websiteName, website: $website, prestige: $prestige, level: $level, externalInformation: $externalInformation, isAdmin: $isAdmin, topicCount: $topicCount, replyCount: $replyCount, likeReceivedCount: $likeReceivedCount, likeGivenCount: $likeGivenCount, followerCount: $followerCount, followingCount: $followingCount, collectionCount: $collectionCount, isOnline: $isOnline, isFollowing: $isFollowing, isMutualFollowing: $isMutualFollowing, isSelf: $isSelf, isAccountClosed: $isAccountClosed, displayBadges: $displayBadges, badges: $badges, wornBadge: $wornBadge, lastActiveTime: $lastActiveTime, createdAt: $createdAt)';
   }
 
   @override
@@ -679,6 +695,7 @@ class _$UserCardPayloadImpl implements _UserCardPayload {
             (identical(other.website, website) || other.website == website) &&
             (identical(other.prestige, prestige) ||
                 other.prestige == prestige) &&
+            (identical(other.level, level) || other.level == level) &&
             const DeepCollectionEquality().equals(
               other._externalInformation,
               _externalInformation,
@@ -735,6 +752,7 @@ class _$UserCardPayloadImpl implements _UserCardPayload {
     websiteName,
     website,
     prestige,
+    level,
     const DeepCollectionEquality().hash(_externalInformation),
     isAdmin,
     topicCount,
@@ -786,6 +804,7 @@ abstract class _UserCardPayload implements UserCardPayload {
     required final String websiteName,
     required final String website,
     required final int prestige,
+    final int? level,
     required final Map<String, ExternalLinkPayload> externalInformation,
     required final bool isAdmin,
     required final int topicCount,
@@ -833,6 +852,8 @@ abstract class _UserCardPayload implements UserCardPayload {
   String get website;
   @override
   int get prestige;
+  @override
+  int? get level;
   @override
   Map<String, ExternalLinkPayload> get externalInformation;
   @override
@@ -4066,6 +4087,7 @@ mixin _$SettingsUserPayload {
   String get websiteName => throw _privateConstructorUsedError;
   String get website => throw _privateConstructorUsedError;
   int get prestige => throw _privateConstructorUsedError;
+  int? get level => throw _privateConstructorUsedError;
   String get createdAt => throw _privateConstructorUsedError;
   Map<String, ExternalLinkPayload> get externalInformation =>
       throw _privateConstructorUsedError;
@@ -4109,6 +4131,7 @@ abstract class $SettingsUserPayloadCopyWith<$Res> {
     String websiteName,
     String website,
     int prestige,
+    int? level,
     String createdAt,
     Map<String, ExternalLinkPayload> externalInformation,
     String wornBadgeCode,
@@ -4150,6 +4173,7 @@ class _$SettingsUserPayloadCopyWithImpl<$Res, $Val extends SettingsUserPayload>
     Object? websiteName = null,
     Object? website = null,
     Object? prestige = null,
+    Object? level = freezed,
     Object? createdAt = null,
     Object? externalInformation = null,
     Object? wornBadgeCode = null,
@@ -4216,6 +4240,10 @@ class _$SettingsUserPayloadCopyWithImpl<$Res, $Val extends SettingsUserPayload>
                 ? _value.prestige
                 : prestige // ignore: cast_nullable_to_non_nullable
                       as int,
+            level: freezed == level
+                ? _value.level
+                : level // ignore: cast_nullable_to_non_nullable
+                      as int?,
             createdAt: null == createdAt
                 ? _value.createdAt
                 : createdAt // ignore: cast_nullable_to_non_nullable
@@ -4288,6 +4316,7 @@ abstract class _$$SettingsUserPayloadImplCopyWith<$Res>
     String websiteName,
     String website,
     int prestige,
+    int? level,
     String createdAt,
     Map<String, ExternalLinkPayload> externalInformation,
     String wornBadgeCode,
@@ -4329,6 +4358,7 @@ class __$$SettingsUserPayloadImplCopyWithImpl<$Res>
     Object? websiteName = null,
     Object? website = null,
     Object? prestige = null,
+    Object? level = freezed,
     Object? createdAt = null,
     Object? externalInformation = null,
     Object? wornBadgeCode = null,
@@ -4395,6 +4425,10 @@ class __$$SettingsUserPayloadImplCopyWithImpl<$Res>
             ? _value.prestige
             : prestige // ignore: cast_nullable_to_non_nullable
                   as int,
+        level: freezed == level
+            ? _value.level
+            : level // ignore: cast_nullable_to_non_nullable
+                  as int?,
         createdAt: null == createdAt
             ? _value.createdAt
             : createdAt // ignore: cast_nullable_to_non_nullable
@@ -4446,6 +4480,7 @@ class _$SettingsUserPayloadImpl implements _SettingsUserPayload {
     required this.websiteName,
     required this.website,
     required this.prestige,
+    this.level,
     required this.createdAt,
     required final Map<String, ExternalLinkPayload> externalInformation,
     required this.wornBadgeCode,
@@ -4495,6 +4530,8 @@ class _$SettingsUserPayloadImpl implements _SettingsUserPayload {
   @override
   final int prestige;
   @override
+  final int? level;
+  @override
   final String createdAt;
   final Map<String, ExternalLinkPayload> _externalInformation;
   @override
@@ -4538,7 +4575,7 @@ class _$SettingsUserPayloadImpl implements _SettingsUserPayload {
 
   @override
   String toString() {
-    return 'SettingsUserPayload(decoration: $decoration, id: $id, username: $username, email: $email, pendingEmail: $pendingEmail, nickname: $nickname, locale: $locale, avatarUrl: $avatarUrl, profileCoverUrl: $profileCoverUrl, bio: $bio, signature: $signature, websiteName: $websiteName, website: $website, prestige: $prestige, createdAt: $createdAt, externalInformation: $externalInformation, wornBadgeCode: $wornBadgeCode, displayBadges: $displayBadges, badges: $badges, wearableBadges: $wearableBadges, wornBadge: $wornBadge)';
+    return 'SettingsUserPayload(decoration: $decoration, id: $id, username: $username, email: $email, pendingEmail: $pendingEmail, nickname: $nickname, locale: $locale, avatarUrl: $avatarUrl, profileCoverUrl: $profileCoverUrl, bio: $bio, signature: $signature, websiteName: $websiteName, website: $website, prestige: $prestige, level: $level, createdAt: $createdAt, externalInformation: $externalInformation, wornBadgeCode: $wornBadgeCode, displayBadges: $displayBadges, badges: $badges, wearableBadges: $wearableBadges, wornBadge: $wornBadge)';
   }
 
   @override
@@ -4569,6 +4606,7 @@ class _$SettingsUserPayloadImpl implements _SettingsUserPayload {
             (identical(other.website, website) || other.website == website) &&
             (identical(other.prestige, prestige) ||
                 other.prestige == prestige) &&
+            (identical(other.level, level) || other.level == level) &&
             (identical(other.createdAt, createdAt) ||
                 other.createdAt == createdAt) &&
             const DeepCollectionEquality().equals(
@@ -4608,6 +4646,7 @@ class _$SettingsUserPayloadImpl implements _SettingsUserPayload {
     websiteName,
     website,
     prestige,
+    level,
     createdAt,
     const DeepCollectionEquality().hash(_externalInformation),
     wornBadgeCode,
@@ -4650,6 +4689,7 @@ abstract class _SettingsUserPayload implements SettingsUserPayload {
     required final String websiteName,
     required final String website,
     required final int prestige,
+    final int? level,
     required final String createdAt,
     required final Map<String, ExternalLinkPayload> externalInformation,
     required final String wornBadgeCode,
@@ -4694,6 +4734,8 @@ abstract class _SettingsUserPayload implements SettingsUserPayload {
   String get website;
   @override
   int get prestige;
+  @override
+  int? get level;
   @override
   String get createdAt;
   @override

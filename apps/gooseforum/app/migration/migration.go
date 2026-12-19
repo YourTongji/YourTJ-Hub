@@ -49,6 +49,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pushDevice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pushSubscription"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/reports"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/rewardevent"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/role"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/rolePermissionRs"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/sticker"
@@ -816,6 +817,7 @@ func SchemaModels() []any {
 		&oidcAccessTokens.Entity{},
 		&userOAuth.Entity{},
 		&userPoints.Entity{},
+		&rewardevent.Decision{}, &rewardevent.Boost{}, &rewardevent.Batch{}, &rewardevent.Snapshot{}, &rewardevent.Fact{}, &rewardevent.Delivery{}, &rewardevent.Activity{},
 		&xpmodel.Balance{},
 		&xpmodel.Entry{},
 		&xpmodel.RuleSet{},

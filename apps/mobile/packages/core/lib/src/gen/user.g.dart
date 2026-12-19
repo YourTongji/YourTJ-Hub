@@ -20,6 +20,7 @@ _$UserCardPayloadImpl _$$UserCardPayloadImplFromJson(
   websiteName: json['websiteName'] as String,
   website: json['website'] as String,
   prestige: (json['prestige'] as num).toInt(),
+  level: (json['level'] as num?)?.toInt(),
   externalInformation: (json['externalInformation'] as Map<String, dynamic>)
       .map(
         (k, e) => MapEntry(
@@ -69,6 +70,7 @@ Map<String, dynamic> _$$UserCardPayloadImplToJson(
   'websiteName': instance.websiteName,
   'website': instance.website,
   'prestige': instance.prestige,
+  'level': instance.level,
   'externalInformation': instance.externalInformation,
   'isAdmin': instance.isAdmin,
   'topicCount': instance.topicCount,
@@ -389,6 +391,7 @@ _$SettingsUserPayloadImpl _$$SettingsUserPayloadImplFromJson(
   websiteName: json['websiteName'] as String,
   website: json['website'] as String,
   prestige: (json['prestige'] as num).toInt(),
+  level: (json['level'] as num?)?.toInt(),
   createdAt: json['createdAt'] as String,
   externalInformation: (json['externalInformation'] as Map<String, dynamic>)
       .map(
@@ -429,6 +432,7 @@ Map<String, dynamic> _$$SettingsUserPayloadImplToJson(
   'websiteName': instance.websiteName,
   'website': instance.website,
   'prestige': instance.prestige,
+  'level': instance.level,
   'createdAt': instance.createdAt,
   'externalInformation': instance.externalInformation,
   'wornBadgeCode': instance.wornBadgeCode,

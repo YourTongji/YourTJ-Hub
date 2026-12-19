@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRewardActivity } from '@/runtime/reward-activity'
 import { RouterView } from 'vue-router'
 import { watch } from 'vue'
 import { usePrivateNotesSession } from '@/runtime/private-notes'
@@ -24,6 +25,10 @@ watch(
   { immediate: true },
 )
 usePrivateNotesSession(() => props.page.payload.layout.viewer)
+useRewardActivity(() => {
+  const { site, viewer } = props.page.payload.layout
+  return site?.rewardsEnabled && viewer.isAuthenticated && !viewer.requiresEmailVerification ? viewer.id : 0
+})
 </script>
 
 <template>

@@ -75,6 +75,19 @@ func ParseDailySettlementDate(value string) (time.Time, error) {
 	return date, nil
 }
 
+// createdBeforeMidnight compares instants even when different processes wrote
+// timestamps with different offsets. SQLite stores the offset as text. Drop
+// fractional seconds before normalizing so that its millisecond rounding
+// cannot move the final microsecond of a day across the midnight boundary.
+func createdBeforeMidnight(db *gorm.DB, midnight time.Time) *gorm.DB {
+	if db.Name() == "sqlite" {
+		return db.Where(`datetime(substr(created_at, 1, 19) ||
+			CASE WHEN substr(created_at, -6, 1) IN ('+', '-') THEN substr(created_at, -6) ELSE '' END)
+			< datetime(?)`, midnight.UTC())
+	}
+	return db.Where("created_at < ?", midnight.UTC())
+}
+
 // SettleDailyBase settles one explicit Asia/Shanghai day. Apply mode requires
 // the operator-selected start date, which is enforced here for every caller.
 // Dry-run mode only reads users, active rule versions, and existing source
@@ -162,9 +175,9 @@ func (s *Service) settleDailyBase(ctx context.Context, date string, dryRun bool,
 		}
 
 		var batch []users.EntityComplete
-		err := s.db.WithContext(ctx).Unscoped().
+		err := createdBeforeMidnight(s.db.WithContext(ctx).Unscoped(), dayEnd).
 			Select("id, actor_type, is_frozen, is_activated, activated_at, created_at, deleted_at").
-			Where("id > ? AND created_at < ?", afterID, dayEnd.UTC()).
+			Where("id > ?", afterID).
 			Order("id ASC").Limit(batchSize).Find(&batch).Error
 		if err != nil {
 			stats.Failed++

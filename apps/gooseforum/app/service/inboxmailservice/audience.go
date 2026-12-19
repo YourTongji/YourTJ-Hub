@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/economyconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 )
@@ -65,7 +66,7 @@ var audienceFields = []fieldRule{
 func AudienceFields() []AudienceField {
 	out := make([]AudienceField, 0, len(audienceFields))
 	for _, f := range audienceFields {
-		if _, ok := audiencePrivacy(f); !ok {
+		if _, ok := audiencePrivacy(f); !ok || (economyconfig.Enabled() && f.Privacy == "balance") {
 			continue
 		}
 		item := f.AudienceField
@@ -79,6 +80,7 @@ func AudienceFields() []AudienceField {
 // cutoff. Mutable account state is read from the database on each batch.
 type AudiencePlan struct {
 	restricted             bool
+	usesBalance            bool
 	at                     time.Time
 	includeBots            bool
 	needStats, needPoints  bool
@@ -88,6 +90,19 @@ type AudiencePlan struct {
 }
 
 func CompileAudience(spec inboxmail.AudienceSpec, at time.Time) (*AudiencePlan, error) {
+	plan, err := parseAudience(spec, at)
+	if err != nil {
+		return nil, err
+	}
+	if economyconfig.Enabled() && plan.usesBalance {
+		return nil, ErrInvalidAudience
+	}
+	return plan, nil
+}
+
+// parseAudience also accepts historical fields for access checks. Live
+// previews, publishing, targeting and delivery must use CompileAudience.
+func parseAudience(spec inboxmail.AudienceSpec, at time.Time) (*AudiencePlan, error) {
 	if at.IsZero() || len(spec.Payload) > 32<<10 {
 		return nil, ErrInvalidAudience
 	}
@@ -164,6 +179,7 @@ func (p *AudiencePlan) node(raw json.RawMessage, depth int) string {
 				return ""
 			}
 			p.restricted = p.restricted || restricted
+			p.usesBalance = p.usesBalance || r.Privacy == "balance"
 			p.needStats = p.needStats || r.Source == "statistics"
 			p.needPoints = p.needPoints || r.Source == "points"
 			return p.condition(r, op, f["value"])

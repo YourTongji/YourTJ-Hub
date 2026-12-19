@@ -415,6 +415,7 @@ func apiRoute(ginApp *gin.Engine) {
 	// refresh its JWT or extend its session while opening a long-lived stream.
 	forumApi.GET("events", middleware.StreamOriginProtection, middleware.JWTAuthCheck, middleware.NoUpdateUserActivity, api.StreamEvents)
 	forumLoginApi := forumApi.Use(middleware.CSRFProtection, middleware.JWTAuthCheck)
+	registerRewardsRoutes(loginApi, forumLoginApi)
 	forumLoginApi.GET("mention-targets", middleware.RateLimit(middleware.RateLimitInteract), UpQueryReq(api.MentionTargets))
 	forumLoginApi.GET("my-stickers", middleware.NoUpdateUserActivity, UpButterReq(api.MyStickers))
 	forumLoginApi.POST("my-sticker-save", middleware.CheckWritableAccount, middleware.RateLimit(middleware.RateLimitInteract), UpLimitedJsonReq(64<<10, api.SaveMySticker))

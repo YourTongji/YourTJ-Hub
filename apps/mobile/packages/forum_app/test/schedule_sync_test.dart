@@ -103,6 +103,9 @@ Future<void> settle() async {
 }
 
 class ControlledStore extends ScheduleStoreNotifier {
+  int allowance = kMaxPlans;
+  @override
+  int get planLimit => allowance;
   bool failCacheWrites = false;
   bool failLargeCacheWrites = false;
   Completer<bool>? nextCacheWrite;
@@ -148,6 +151,19 @@ void main() {
     sync.dispose();
     store.dispose();
   });
+  test(
+    'a level decrease preserves existing plans and only blocks new slots',
+    () {
+      store.allowance = 11;
+      final existing = store.buildSnapshotPayload().plans.length;
+      for (var i = existing; i < 11; i++) {
+        expect(store.createPlan(), isNotNull);
+      }
+      store.allowance = 10;
+      expect(store.createPlan(), isNull);
+      expect(store.buildSnapshotPayload().plans, hasLength(11));
+    },
+  );
   test('fresh empty default adopts cloud without uploading', () async {
     await sync.syncOnEnter();
     expect(store.buildSnapshotPayload().plans.map((p) => p.id), ['p']);

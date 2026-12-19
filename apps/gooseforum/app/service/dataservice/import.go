@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/economyconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/category"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/postRevisions"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
@@ -16,7 +17,6 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topicUserStat"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
-
 	"gorm.io/gorm"
 )
 
@@ -197,15 +197,16 @@ func importUsers(db *gorm.DB, rows []map[string]any, report *ImportReport) {
 			}
 		}
 		user := users.EntityComplete{
-			Id:          id,
-			Username:    username,
-			Email:       rowString(row, "email"),
-			Nickname:    rowString(row, "nickname"),
-			Bio:         rowString(row, "bio"),
-			Signature:   rowString(row, "signature"),
-			Website:     rowString(row, "website"),
-			AvatarUrl:   rowString(row, "avatarUrl"),
-			Prestige:    rowInt64(row, "prestige"),
+			Id:        id,
+			Username:  username,
+			Email:     rowString(row, "email"),
+			Nickname:  rowString(row, "nickname"),
+			Bio:       rowString(row, "bio"),
+			Signature: rowString(row, "signature"),
+			Website:   rowString(row, "website"),
+			AvatarUrl: rowString(row, "avatarUrl"),
+			// Reward balances and archive columns are never grant instructions.
+			Prestige:    economyconfig.LegacyPrestige(rowInt64(row, "prestige")),
 			IsFrozen:    int8(rowInt64(row, "isFrozen")),
 			IsActivated: int8(rowInt64(row, "isActivated")),
 			RoleId:      rowUint64(row, "roleId"),

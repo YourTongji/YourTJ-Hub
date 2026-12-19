@@ -5,12 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/anonymousidentityservice"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/decorationservice"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/feedservice"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/publicationservice"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/registrationservice"
 	"log/slog"
 	"maps"
 	"math"
@@ -20,6 +14,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/economyconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/feedconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/headmarkup"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/i18n"
@@ -46,10 +42,14 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/hotdataserve"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/agentservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/anonymousidentityservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/appleauthservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/badgeservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/campusservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/chatservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/decorationservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/economyservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/feedservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/fileusageservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/moderationservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/notificationservice"
@@ -57,12 +57,15 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/permission"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/postservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/profileprivacyservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/publicationservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/registrationservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/searchservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/themeservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/topicunseenservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/unreadservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/urlconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/userservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/xpservice"
 	"github.com/gin-gonic/gin"
 	"github.com/samber/lo"
 )
@@ -201,11 +204,12 @@ type UnreadStatusPayload struct {
 }
 
 type SitePayload struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	URL         string `json:"url,omitempty"`
-	Logo        string `json:"logo"`
-	Favicon     string `json:"favicon"`
+	RewardsEnabled bool   `json:"rewardsEnabled,omitempty"`
+	Name           string `json:"name"`
+	Description    string `json:"description"`
+	URL            string `json:"url,omitempty"`
+	Logo           string `json:"logo"`
+	Favicon        string `json:"favicon"`
 	// ExternalLinks is server-only: the HTML template consumes it, but clients
 	// never render custom head markup and must not receive a duplicate in JSON.
 	ExternalLinks string `json:"-"`
@@ -218,6 +222,7 @@ type SitePayload struct {
 }
 
 type ViewerPayload struct {
+	PlanLimit                 int                        `json:"planLimit,omitempty"`
 	Decoration                *decorationservice.Display `json:"decoration,omitempty"`
 	ID                        uint64                     `json:"id"`
 	Username                  string                     `json:"username"`
@@ -288,16 +293,17 @@ type FooterPayload struct {
 }
 
 type HomeProps struct {
-	SnapshotID    string                  `json:"snapshotId,omitempty"`
-	SeenProofs    []feedservice.SeenProof `json:"seenProofs,omitempty"`
-	ActualSort    string                  `json:"actualSort,omitempty"`
-	DegradeReason string                  `json:"degradeReason,omitempty"`
-	FeedTrace     string                  `json:"feedTrace,omitempty"`
-	Sort          string                  `json:"sort"`
-	Tabs          []TabPayload            `json:"tabs"`
-	Topics        []TopicPayload          `json:"topics"`
-	Pagination    PaginationPayload       `json:"pagination"`
-	Announcement  AnnouncementPayload     `json:"announcement"`
+	Spotlight     []economyservice.PromotedTopic `json:"spotlight,omitempty"`
+	SnapshotID    string                         `json:"snapshotId,omitempty"`
+	SeenProofs    []feedservice.SeenProof        `json:"seenProofs,omitempty"`
+	ActualSort    string                         `json:"actualSort,omitempty"`
+	DegradeReason string                         `json:"degradeReason,omitempty"`
+	FeedTrace     string                         `json:"feedTrace,omitempty"`
+	Sort          string                         `json:"sort"`
+	Tabs          []TabPayload                   `json:"tabs"`
+	Topics        []TopicPayload                 `json:"topics"`
+	Pagination    PaginationPayload              `json:"pagination"`
+	Announcement  AnnouncementPayload            `json:"announcement"`
 }
 
 type TabPayload struct {
@@ -872,6 +878,12 @@ func buildLayout(c *gin.Context, activeKey string) LayoutPayload {
 			AdminPermissions:          buildAdminPermissions(currentUser.UserId),
 		}
 	}
+	if viewer.IsAuthenticated && economyconfig.Enabled() {
+		limits, err := xpservice.CurrentLimits(dbconnect.ConnectContext(c.Request.Context()), viewer.ID)
+		if err == nil {
+			viewer.PlanLimit = limits.PlanLimit
+		}
+	}
 	unread := buildUnreadStatus(viewer.ID)
 
 	footerInfo := chrome.FooterInfo
@@ -895,15 +907,16 @@ func buildLayout(c *gin.Context, activeKey string) LayoutPayload {
 	return LayoutPayload{
 		UmamiEnabled: !viewer.IsAuthenticated && setting.IsProduction() && hotdataserve.GetPrivacyPolicyConfigCache().Enabled,
 		Site: SitePayload{
-			Name:          siteConfig.SiteName,
-			Description:   siteConfig.SiteDescription,
-			URL:           urlutil.Clean(urlutil.External, siteConfig.SiteUrl),
-			Logo:          urlutil.Clean(urlutil.Image, siteConfig.SiteLogo),
-			Favicon:       urlutil.Clean(urlutil.Image, siteConfig.SiteLogo),
-			ExternalLinks: publicLayoutScripts(viewer.IsAuthenticated, siteConfig.ExternalLinks),
-			BrandType:     brandType,
-			BrandText:     brandText,
-			BrandImage:    brandImage,
+			RewardsEnabled: economyconfig.Enabled(),
+			Name:           siteConfig.SiteName,
+			Description:    siteConfig.SiteDescription,
+			URL:            urlutil.Clean(urlutil.External, siteConfig.SiteUrl),
+			Logo:           urlutil.Clean(urlutil.Image, siteConfig.SiteLogo),
+			Favicon:        urlutil.Clean(urlutil.Image, siteConfig.SiteLogo),
+			ExternalLinks:  publicLayoutScripts(viewer.IsAuthenticated, siteConfig.ExternalLinks),
+			BrandType:      brandType,
+			BrandText:      brandText,
+			BrandImage:     brandImage,
 			// 读取路径已由 GetSiteSettingsConfig 归一化并保证非 nil（issue #1200）。
 			TrustedExternalDomains: siteConfig.TrustedExternalDomains,
 		},
@@ -1067,10 +1080,15 @@ func buildHomeProps(c *gin.Context, page int, sort string, topics []*vo.TopicsSi
 
 	announcement := hotdataserve.GetAnnouncementConfigCache()
 	activeItems := announcement.GetActiveItems()
+	var spotlight []economyservice.PromotedTopic
+	if economyconfig.Enabled() && page == 1 && (sort == "" || sort == "latest") {
+		spotlight, _ = economyservice.Spotlight(dbconnect.ConnectContext(c.Request.Context()), time.Now())
+	}
 	return HomeProps{
-		Sort:   sort,
-		Tabs:   buildHomeTabs(sort, userID, requestLang(c)),
-		Topics: buildTrackedTopicPayloadsContext(c.Request.Context(), userID, topics),
+		Spotlight: spotlight,
+		Sort:      sort,
+		Tabs:      buildHomeTabs(sort, userID, requestLang(c)),
+		Topics:    buildTrackedTopicPayloadsContext(c.Request.Context(), userID, topics),
 		Pagination: PaginationPayload{
 			Page:     page,
 			NextPage: nextPage,

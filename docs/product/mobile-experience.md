@@ -2280,7 +2280,9 @@ servers that omit interaction fields retain read-only content previews.
   Both single and selected removals require confirmation and preserve already-sent stickers. Failed
   removals keep the remaining entries available for retry. Account changes close pending library
   action sheets, library-launched previews and removal confirmations. It holds up to 200 stickers; images are limited to
-  4 MiB and an account can create up to 1000 retained personal assets. Uploads use the authenticated
+  4 MiB and each account can create up to 1000 retained personal assets by default.
+  [Level allowances](credit-and-escrow.md#levels-and-privacy) can raise this limit after
+  a rewards cutover. Existing assets survive a downgrade. Uploads use the authenticated
   file service. Failed requests retain the current input and expose retry. Concurrent collection
   writes are rejected explicitly so a skipped operation cannot report success.
 - `Current`: personal membership is account-private. Shared personal token names can be resolved by

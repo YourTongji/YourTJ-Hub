@@ -7,7 +7,8 @@ import 'package:dio/dio.dart';
 /// 页面级数据通道:请求头 X-Goose-Page: true 时,
 /// 页面路由(/, /p/post/:id, /c/:slug/:id, /u/:userId 等)直接返回 PagePayload JSON。
 class PageRepository {
-  PageRepository(this._client);
+  PageRepository(this._client, {this._onPage});
+  final void Function(PagePayload)? _onPage;
 
   final GfApiClient _client;
 
@@ -23,6 +24,7 @@ class PageRepository {
       headers: _headers,
       parser: (json) => PagePayload.fromJson(json as Map<String, dynamic>),
     );
+    _onPage?.call(payload);
     FeedTelemetry.instance.bindAccount(payload.layout.viewer.id);
     final match = RegExp(r'^/p/post/(\d+)').firstMatch(path);
     if (match != null) {

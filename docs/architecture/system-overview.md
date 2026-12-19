@@ -15,7 +15,8 @@ flowchart TB
   browser["Browser · site / admin"]
   mobile["apps/mobile<br/>Flutter · iOS / Android"]
   agent["External Agent · REST / MCP"]
-  credit["services/credit<br/>Planned"]
+  credit["cmd/credit · opt-in"]
+  mall["cmd/mall · opt-in"]
   subgraph forum["apps/gooseforum — single binary"]
     web["GoHTML + page payload<br/>embedded Vue site / admin assets"]
     api["Gin · JSON API / MCP / SSE"]
@@ -32,7 +33,12 @@ flowchart TB
   mobile -->|JSON API / JWT Bearer| api
   mobile -->|OIDC / PKCE| oidc
   agent --> api
-  credit -.->|OIDC browser flow / Planned| oidc
+  service -.->|Private settlement| credit
+  service -.->|Private orders| mall
+  workers -.->|Durable delivery| credit
+  workers -.->|Order recovery| mall
+  credit --> ledger["PostgreSQL · Credit role and schema"]
+  mall --> orders["PostgreSQL · Mall role and schema"]
   service --> db["PostgreSQL · business data + task_queue<br/>SQLite for local development / tests"]
   oidc --> db
   workers <-->|Task claim / lease / retry| db
@@ -253,11 +259,15 @@ status checks succeed. See the [status specification](../product/server-status.m
 
 ### Points
 
-`Current`: local topic/reply publication rewards commit in the content transaction, including
-approval and draft publication; source keys deduplicate legacy event replay. `Partial`: historical
-reward reconciliation and atomic content-restoration rewards remain incomplete. `Planned`: credit is
-a separate OIDC client and settlement ledger; the forum would call its merchant distribution API. See the
-[points specification](../product/credit-and-escrow.md).
+`Current` by default — publication and local points share a transaction. Approval,
+draft publication and legacy event replay use the same source keys.
+
+`Partial` — an [approved cutover](../operations/rewards-cutover.md) switches
+the single Hub serving process to a transactional outbox and two separate Go
+services. Hub owns eligibility, XP, equipment and delivery receipts. Credit owns
+the journal, postings and balance projections. Mall owns the catalog and orders.
+Neither service is a public client API. See the [settlement decision](../decisions/0139-rewards-settlement-boundaries.md)
+and [product rules](../product/credit-and-escrow.md).
 
 ## Consistency principles
 
