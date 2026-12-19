@@ -785,7 +785,10 @@ The following presets apply when the display is flat.
   wait for candidate selection. The last committed draft is preserved during composition, and a
   delayed restore cannot replace the live input. Committing the candidate enables manual sending
   without sending automatically. Focusing an empty field before loading completes does not erase a
-  saved draft. Existing saved drafts are not rewritten or filtered.
+  saved draft. If composition is cancelled, the composer applies any draft that arrived during
+  input, including an empty draft after a successful send. Clearing a displayed draft still
+  removes it. Refreshing the same account preserves the composer. A different site, account or
+  session gets a separate draft registry. Existing saved text is never filtered.
   Saving debounces for 500 ms and flushes on leaving or app inactivity;
   failures keep the current text in session memory with visible retry. No message is sent by autosave.
   Signing out hides drafts and invalidates pending saves; the same account/site can restore them on

@@ -829,6 +829,7 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
     with WidgetsBindingObserver {
   late final ChatDrafts _drafts;
   bool _restoringDraft = false;
+  String? _compositionStartText;
   final List<ChatMessagePayload> _messages = [];
   // Chat messages are plain text: tokens in backticks still render.
   final StickerTextEditingController _input = StickerTextEditingController(
@@ -1048,14 +1049,24 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
   }
 
   void _draftChanged() {
-    // Keep the last committed draft while the iOS keyboard owns marked
-    // text. Restoring it as ordinary letters on re-entry corrupts the first send.
-    if (_restoringDraft || GfChatInput.hasIOSMarkedText(_input.value)) return;
-    // Focusing an empty field changes its selection. Do not register that
-    // as a deletion while a saved draft is still loading.
-    if (_input.text.isEmpty && _drafts.forPeer(widget.conv.peerId) == null) {
+    if (_restoringDraft || !_drafts.current) return;
+    final draft = _drafts.forPeer(widget.conv.peerId);
+    final savedText = draft?.value.text ?? '';
+    if (GfChatInput.hasIOSMarkedText(_input.value)) {
+      _compositionStartText ??= savedText;
       return;
     }
+
+    final before = _compositionStartText;
+    _compositionStartText = null;
+    // Returning to the original text cancels composition. A delayed load
+    // or send acknowledgement may have changed the draft behind the IME.
+    if (_input.text == before && savedText != before) {
+      _restoreDraft();
+      return;
+    }
+    // Focusing an empty field can change its selection before hydration.
+    if (_input.text.isEmpty && draft == null) return;
     _drafts.update(widget.conv, _input.value);
   }
 
@@ -2260,6 +2271,7 @@ class _ConversationPageState extends ConsumerState<_ConversationPage>
     ref.watch(chatDraftsProvider);
     ref.listen(offlineCacheEpochProvider, (_, epoch) {
       if (epoch == _sessionEpoch) return;
+      _compositionStartText = null;
       _restoringDraft = true;
       _input.clear();
       _restoringDraft = false;
