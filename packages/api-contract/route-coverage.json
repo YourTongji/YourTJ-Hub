@@ -223,6 +223,11 @@
     },
     {
       "method": "GET",
+      "path": "/skills",
+      "reason": "SSR 页面（GoHTML 三模渲染），非 JSON API"
+    },
+    {
+      "method": "GET",
       "path": "/sw.js",
       "reason": "PWA Service Worker 静态文件，非 JSON API"
     },

@@ -9,6 +9,7 @@ import type {
   ErrorPageProps,
   HomeProps,
   LinksPageProps,
+  SkillsPageProps,
   LoginPageProps,
   MessagesPageProps,
   ModerationActionPageProps,
@@ -38,6 +39,7 @@ export const pageComponents = [
   'category.index',
   'links.index',
   'sponsors.index',
+  'skills.index',
   'notifications.index',
   'terms.index',
   'privacy.index',
@@ -72,6 +74,7 @@ export interface PagePayloadMap {
   'anonymous.profile': AnonymousProfileProps
   'category.index': CategoryPageProps
   'links.index': LinksPageProps
+  'skills.index': SkillsPageProps
   'sponsors.index': SponsorsPageProps
   'notifications.index': NotificationsPageProps
   'terms.index': TermsPageProps
