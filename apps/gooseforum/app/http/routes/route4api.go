@@ -110,6 +110,7 @@ func viewRoute(ginApp *gin.Engine) {
 	viewRouteApp.GET("/c/:slug/:id/l/:sort", forum.Category)
 	viewRouteApp.GET("/links", forum.Links)
 	viewRouteApp.GET("/sponsors", forum.Sponsors)
+	viewRouteApp.GET("/skills", forum.Skills)
 	viewRouteApp.GET("/messages", middleware.CheckLogin, forum.Messages)
 	viewRouteApp.GET("/drafts", middleware.CheckLogin, forum.Drafts)
 	viewRouteApp.GET("/moderation", middleware.CheckLogin, forum.Moderation)
@@ -530,6 +531,16 @@ func apiRoute(ginApp *gin.Engine) {
 
 	// Agent public API: opaque bearer-token authentication only. Writes reuse
 	// the human topic/post rate limits keyed by IP and bot userId.
+	// AI-native course selection skill API: public read-only compact endpoints
+	// reusing pkservice and courseservice to minimize agent token consumption.
+	skillsApi := baseApi.Group("v1/skills/course-selection")
+	skillsApi.GET("SKILL.md", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.CourseSelectionSkillMD)
+	skillsApi.GET("meta", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.CourseSelectionSkillMeta)
+	skillsApi.GET("majors", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.CourseSelectionSkillMajors)
+	skillsApi.GET("plan", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.CourseSelectionSkillPlan)
+	skillsApi.GET("electives", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.CourseSelectionSkillElectives)
+	skillsApi.GET("reviews", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.CourseSelectionSkillReviews)
+
 	agentApi := baseApi.Group("v1/agent", middleware.AgentAuth)
 	agentApi.GET("me", UpButterReq(api.AgentMe))
 	agentApi.GET("events", middleware.RateLimit(middleware.RateLimitInteract), UpQueryReq(api.AgentEvents))

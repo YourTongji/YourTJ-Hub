@@ -509,6 +509,30 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/skills/course-selection/SKILL.md"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/skills/course-selection/electives"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/skills/course-selection/majors"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/skills/course-selection/meta"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/skills/course-selection/plan"
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/skills/course-selection/reviews"
+  },
+  {
+    "method": "GET",
     "path": "/api/wiki/home"
   },
   {
@@ -670,6 +694,10 @@
   {
     "method": "GET",
     "path": "/sitemap.xml"
+  },
+  {
+    "method": "GET",
+    "path": "/skills"
   },
   {
     "method": "GET",
