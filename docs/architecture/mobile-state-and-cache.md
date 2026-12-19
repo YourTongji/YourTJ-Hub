@@ -191,11 +191,14 @@ Picker bytes and uploads whose URL has not yet returned remain outside this reco
 `Current`: fresh public media and eligible memory-only images can reuse a matching Flutter decoded
 frame synchronously without reading compressed bytes or rewriting the disk index; disk hit access
 timestamps flush lazily instead of rewriting `index.json` on every read. The repository checks HTTP
-expiry on every new resolution; an expired or missing identity follows the normal fetch/revalidation
-path. Decoded keys include origin/session epoch, origin policy, generation and decode dimensions.
+expiry on every new resolution and again after reading bytes from disk. Both the disk and decoded
+cache count down from receipt of the response headers, accounting for `Age` and `Date`. Downloading
+the body does not restart the clock. An expired or missing identity follows the normal fetch or
+revalidation path. Decoded keys include origin/session epoch, origin policy, generation and decode dimensions.
 Cache clearing, session epoch changes and memory pressure remove decoded frames and clear the
 network SVG cache. The SVG cache limits reusable entries to 64, with 64 KiB of source and 256 KiB
-of parsed data per entry. Only public responses that permit reuse enter the decoded cache.
+of parsed data per entry. Same-origin responses require `public` and a fresh `max-age` for
+both disk and decoded reuse, including when a redirect ends on the API origin.
 The original URL and every redirect are subject to the caller's origin policy. Resolving the native
 session retries eligible pending-upload requests while preserving public media cache entries.
 
@@ -207,8 +210,9 @@ The database owner checks allocated/free pages and physical files after committe
 free pages or a 64-MiB physical watermark triggers reclamation and checkpointing. Legacy non-incremental
 files are converted once. The 256-MiB value is a management target, not a byte-exact peak guarantee
 during an atomic write or migration; campus snapshots and user work are never sacrificed to force it.
-Media has a 14-day idle bound, a 32-MiB download limit (8 MiB disk persistence cap for external
-origins) and at most six active downloads. Flutter's
+Media keeps at most 5,000 disk entries and expires idle entries after 14 days. It limits downloads
+to 32 MiB (8 MiB disk persistence cap for external origins) with at most six active downloads.
+The next request retries an interrupted cleanup. Flutter's
 decoded-image cache targets 48 MiB; active animation codecs and other UI objects are additional memory.
 
 Native cache and work files use different SQLite3MultipleCiphers keys held in secure storage. Native

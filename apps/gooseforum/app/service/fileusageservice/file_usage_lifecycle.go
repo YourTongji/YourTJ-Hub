@@ -138,9 +138,12 @@ func ExpireRecoveringFiles(limit int) {
 
 // ReadAccess describes content visibility independently of upload ownership.
 type ReadAccess struct {
-	Tracked       bool
-	Content       bool
-	Public        bool
+	Tracked bool
+	Content bool
+	Public  bool
+	// PublicUntil is the last live public reference's deadline. A nil deadline
+	// while Public is true means at least one such reference does not expire.
+	PublicUntil   *time.Time
 	PublicAvatar  bool
 	PublicSticker bool
 	Pending       bool
@@ -150,6 +153,7 @@ type ReadAccess struct {
 func ResolveReadAccess(fileName string) (ReadAccess, error) {
 	refs, err := fileUsage.ListReadReferences(fileName)
 	access := ReadAccess{Tracked: len(refs) > 0}
+	now := time.Now()
 	for _, ref := range refs {
 		if ref.UsageType == fileUsage.UsageUploadOwner {
 			if ref.Status != fileUsage.UsageStatusReclaiming && ref.Status != fileUsage.UsageStatusPurged {
@@ -159,10 +163,15 @@ func ResolveReadAccess(fileName string) (ReadAccess, error) {
 		}
 		access.Content = true
 		access.Pending = access.Pending || ref.Status == fileUsage.UsageStatusPending
-		public := ref.Status == fileUsage.UsageStatusActive && (ref.ExpiresAt == nil || ref.ExpiresAt.After(time.Now()))
-		access.Public = access.Public || public
-		access.PublicAvatar = access.PublicAvatar || public && ref.TargetType == fileUsage.TargetUser && ref.UsageType == fileUsage.UsageAvatar
-		access.PublicSticker = access.PublicSticker || public && ref.TargetType == fileUsage.TargetSticker && ref.UsageType == fileUsage.UsageSticker
+		if ref.Status != fileUsage.UsageStatusActive || (ref.ExpiresAt != nil && !ref.ExpiresAt.After(now)) {
+			continue
+		}
+		if !access.Public || (access.PublicUntil != nil && (ref.ExpiresAt == nil || ref.ExpiresAt.After(*access.PublicUntil))) {
+			access.PublicUntil = ref.ExpiresAt
+		}
+		access.Public = true
+		access.PublicAvatar = access.PublicAvatar || ref.TargetType == fileUsage.TargetUser && ref.UsageType == fileUsage.UsageAvatar
+		access.PublicSticker = access.PublicSticker || ref.TargetType == fileUsage.TargetSticker && ref.UsageType == fileUsage.UsageSticker
 	}
 	return access, err
 }
