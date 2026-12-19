@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isQuestionList, restartQuestions, useQuestionUpdates } from '@/site/utils/question-resolution'
 import { confirmPendingSeen, feedAccount, observeFeedRows, seenConfirmationLost } from "@/runtime/feed-telemetry"
 import { refreshForYou, reconcileForYou, reconcileRegularTopics } from '@/runtime/feed-session-api'
 import { activeForYouSession, forYouSessionLost, captureFeedAnchor, restoreFeedAnchor, updateForYouSession } from '@/runtime/for-you-sessions'
@@ -74,7 +75,20 @@ let loadedFeedOwner: number | undefined = page.layout.viewer.id
 let stopFeedObserver: (() => void) | undefined
 const feedRoot = ref<HTMLElement | null>(null)
 function observeFeed() { stopFeedObserver?.(); if (feedRoot.value) stopFeedObserver = observeFeedRows(feedRoot.value, () => topics.value, () => seenProofs.value) }
-onActivated(() => { sessionActive = true; void nextTick(observeFeed); scheduleReconcile() })
+useQuestionUpdates(topics, () => page.props.sort, () => {
+  feedRevision++
+  loadingMore.value = false
+  refreshing.value = false
+  checkingForNew.value = false
+  pagination.value = restartQuestions(page.pageUrl)
+  if (sessionActive) void loadMore()
+})
+onActivated(() => {
+  sessionActive = true
+  if (pagination.value.nextPage === 1 && isQuestionList(page.props.sort)) void loadMore()
+  void nextTick(observeFeed)
+  scheduleReconcile()
+})
 onMounted(() => void nextTick(observeFeed))
 onDeactivated(() => {
   feedWasDeactivated = true
@@ -222,6 +236,7 @@ watch(
       && loadedFeedIdentity === nextFeedIdentity
       && !isForYouFeed.value
       && page.props.sort !== 'following'
+      && !isQuestionList(page.props.sort)
       && topics.value.length > 0
     feedWasDeactivated = false
     loadedFeedIdentity = nextFeedIdentity
@@ -425,7 +440,7 @@ async function refreshFirstPage(mode: 'prepend' | 'replace' | 'reconcile') {
     if (revision !== feedRevision || feedSwitchInProgress.value) return
     // Following refreshes replace retained rows so unfollowed authors disappear.
     const accountChanged = payload.layout.viewer.id !== loadedFeedOwner || payload.layout.viewer.id !== requestOwner || feedAccount() !== requestOwner
-    if (accountChanged || mode === 'replace' || page.props.sort === 'following') {
+    if (accountChanged || mode === 'replace' || page.props.sort === 'following' || isQuestionList(page.props.sort)) {
       topics.value = [...payload.props.topics]
       pagination.value = payload.props.pagination
       seenProofs.value = payload.props.seenProofs ?? []
@@ -526,6 +541,10 @@ function stopRefreshPollTimer() {
 
 async function loadMore() {
   if (pendingHomeFeedUrl.value || failedHomeFeedUrl.value || loadingMore.value || refreshing.value || cursorExpired.value || forYouSessionLost.value || !pagination.value.hasNext || !pagination.value.nextUrl) return
+  if (isQuestionList(page.props.sort) && pagination.value.nextPage === 1) {
+    await refreshFirstPage('replace')
+    return
+  }
   if (feedAccount() !== loadedFeedOwner) {
     clearAccountFeed()
     await refreshFirstPage('replace')
@@ -573,6 +592,8 @@ function mergeTopics(current: TopicPayload[], incoming: TopicPayload[]) {
 }
 
 function sortTabLabel(key: string, fallback?: string) {
+  if (key === 'solved') return t('questionStatus.solved')
+  if (key === 'unsolved') return t('questionStatus.unsolved')
   if (key === 'latest') return t('topicList.tabs.latest')
   if (key === 'for_you') return t('topicList.tabs.forYou')
   if (key === 'following') return t('topicList.tabs.following')
@@ -909,12 +930,12 @@ onBeforeUnmount(() => {
           class="gf-home-topic-toolbar"
           :class="feedMode === 'card' ? 'gf-home-topic-toolbar-card' : ''"
         >
-          <div class="gf-home-topic-tabs">
+          <div class="gf-home-topic-tabs flex-wrap gap-1">
             <a
               v-for="tab in sortTabs"
               :key="tab.key"
               :href="tab.url"
-              class="gf-tab"
+              class="gf-tab max-sm:px-2"
               :class="tab.isActive ? 'gf-tab-active' : 'gf-tab-idle'"
               :aria-current="tab.isActive ? 'page' : undefined"
             >

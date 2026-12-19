@@ -379,7 +379,7 @@ export interface HomeProps {
   actualSort?: string
   degradeReason?: string
   feedTrace?: string
-  /** Server-defined sort keys include following (sign-in required). */
+  /** Server-defined sort keys include following (sign-in required), solved and unsolved (questions only). */
   sort: string
   tabs: Array<{ key: string; label?: string; url: string; active: boolean }>
   topics: TopicPayload[]
@@ -400,12 +400,14 @@ export interface TopicDetailProps {
   permissions: {
     isOwnTopic: boolean
     canManageAgentReplies?: boolean
+    canSetSolved?: boolean
     canPost: boolean
     canModerateTopic: boolean
   }
 }
 
 export interface TopicDetailPayload {
+  solved?: boolean
   /** Missing on older servers; defaults to allowing Agent replies. */
   agentRepliesDisabled?: boolean
   id: number
@@ -541,6 +543,7 @@ export interface PostWindowPayload {
 }
 
 export interface QuotedTopicPayload {
+  solved?: boolean
   id: number
   title?: string
   description?: string
@@ -568,6 +571,7 @@ export interface RepostTopicResult {
 }
 
 export interface TopicPayload {
+  solved?: boolean
   feedTrace?: string
   feedPosition?: number
   feedReason?: string

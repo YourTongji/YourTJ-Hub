@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import QuestionBadge from '@/site/components/QuestionBadge.vue'
 import { computed } from 'vue'
 import UserNickname from '@/site/components/UserNickname.vue'
 import PersonaTag from './PersonaTag.vue'
 import { authorURL } from '@/runtime/anonymous-identity'
 import { userDisplayName } from '@/runtime/private-notes'
-import { BookOpen, Eye, HelpCircle, MessageSquare, Pin, Repeat2, Sparkles } from '@lucide/vue'
+import { BookOpen, Eye, MessageSquare, Pin, Repeat2, Sparkles } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { formatNumber, timeAgo } from '@/runtime/format'
 import QuotedTopicCard from '@/site/components/QuotedTopicCard.vue'
@@ -67,10 +68,7 @@ const feedReason = (reason?: string | null) => { const key = feedReasonKey(reaso
         </div>
         <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">
           <!-- Content type badge -->
-          <span v-if="topic.contentType === 1" class="inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-success/15 px-1.5 text-[11px] font-semibold text-success">
-            <HelpCircle class="h-3 w-3" />
-            <span>{{ t('publish.contentTypes.question') }}</span>
-          </span>
+          <QuestionBadge v-if="topic.contentType === 1" :solved="topic.solved" />
           <span v-else-if="topic.contentType === 2" class="inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-purple-500/15 px-1.5 text-[11px] font-semibold text-purple-600 dark:text-purple-400">
             <Sparkles class="h-3 w-3" />
             <span>{{ t('publish.contentTypes.thought') }}</span>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isQuestionList, restartQuestions, useQuestionUpdates } from '@/site/utils/question-resolution'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Plus, UsersRound } from '@lucide/vue'
@@ -22,12 +23,22 @@ const loadingMore = ref(false)
 const loadError = ref('')
 const loadMoreSentinel = ref<HTMLElement | null>(null)
 let observer: IntersectionObserver | undefined
+let revision = 0
+let active = true
+useQuestionUpdates(topics, () => page.props.sort, () => {
+  revision++
+  loadingMore.value = false
+  pagination.value = restartQuestions(page.pageUrl)
+  if (active) void loadMore()
+})
 
 const hasTopics = computed(() => topics.value.length > 0)
 
 watch(
   () => page.pageUrl,
   () => {
+    revision++
+    loadingMore.value = false
     topics.value = [...page.props.topics]
     pagination.value = page.props.pagination
     loadError.value = ''
@@ -39,6 +50,13 @@ watch(
 watch(
   () => page.props.topics,
   (incoming) => {
+    if (isQuestionList(page.props.sort)) {
+      revision++
+      loadingMore.value = false
+      topics.value = [...incoming]
+      pagination.value = page.props.pagination
+      return
+    }
     const unseenByID = new Map(incoming.map((topic) => [topic.id, topic.unseen]))
     topics.value = topics.value.map((topic) =>
       unseenByID.has(topic.id) ? { ...topic, unseen: unseenByID.get(topic.id) } : topic,
@@ -49,16 +67,19 @@ watch(
 async function loadMore() {
   if (loadingMore.value || !pagination.value.hasNext || !pagination.value.nextUrl) return
 
+  const requestedRevision = revision
+  const replace = isQuestionList(page.props.sort) && pagination.value.nextPage === 1
   loadingMore.value = true
   loadError.value = ''
   try {
     const payload = (await fetchPage(new URL(pagination.value.nextUrl, window.location.origin))) as PagePayload<CategoryPageProps>
-    topics.value = mergeTopics(topics.value, payload.props.topics)
+    if (requestedRevision !== revision || payload.props.sort !== page.props.sort) return
+    topics.value = replace ? [...payload.props.topics] : mergeTopics(topics.value, payload.props.topics)
     pagination.value = payload.props.pagination
   } catch (error) {
-    loadError.value = error instanceof Error ? error.message : t('common.loadFailed')
+    if (requestedRevision === revision) loadError.value = error instanceof Error ? error.message : t('common.loadFailed')
   } finally {
-    loadingMore.value = false
+    if (requestedRevision === revision) loadingMore.value = false
   }
 }
 
@@ -68,6 +89,8 @@ function mergeTopics(current: TopicPayload[], incoming: TopicPayload[]) {
 }
 
 function sortTabLabel(key: string, fallback?: string) {
+  if (key === 'solved') return t('questionStatus.solved')
+  if (key === 'unsolved') return t('questionStatus.unsolved')
   if (key === 'latest') return t('topicList.tabs.latestReplies')
   if (key === 'new') return t('topicList.tabs.latestPublished')
   if (key === 'hot') return t('topicList.tabs.hot')
@@ -89,9 +112,14 @@ function observeSentinel() {
 
 onMounted(observeSentinel)
 onActivated(() => {
+  active = true
+  if (pagination.value.nextPage === 1 && isQuestionList(page.props.sort)) void loadMore()
   void nextTick(observeSentinel)
 })
 onDeactivated(() => {
+  active = false
+  revision++
+  loadingMore.value = false
   observer?.disconnect()
 })
 
@@ -113,12 +141,13 @@ onBeforeUnmount(() => {
       <section class="gf-card overflow-hidden">
         <div class="gf-home-topic-toolbar">
           <div class="gf-home-topic-tools">
-            <div class="gf-home-topic-tabs">
+            <div class="gf-home-topic-tabs flex-wrap gap-1 max-sm:grid max-sm:grid-cols-2">
               <a
                 v-for="tab in page.props.tabs"
                 :key="tab.key"
                 :href="tab.url"
-                class="gf-tab"
+                class="gf-tab max-sm:h-auto max-sm:min-h-8 max-sm:justify-center max-sm:px-1 max-sm:text-center"
+                :aria-current="tab.active ? 'page' : undefined"
                 :class="tab.active ? 'gf-tab-active' : 'gf-tab-idle'"
               >
                 {{ sortTabLabel(tab.key, tab.label) }}

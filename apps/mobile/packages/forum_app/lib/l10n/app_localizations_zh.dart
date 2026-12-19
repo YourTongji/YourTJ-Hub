@@ -441,6 +441,21 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get questionSolved => '已解决';
+
+  @override
+  String get questionUnsolved => '未解决';
+
+  @override
+  String get questionMarkSolved => '标为已解决';
+
+  @override
+  String get questionReopen => '标为未解决';
+
+  @override
+  String get questionFailed => '未能更新解决状态，请重试';
+
+  @override
   String get topicTitle => '话题';
 
   @override

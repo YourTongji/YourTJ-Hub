@@ -6,11 +6,20 @@
 >
 > Owner: Platform maintainers
 >
-> Last verified: 2026-11-12
+> Last verified: 2026-12-18
 
 `openapi.yaml` is the controlled HTTP contract entry. The
 [contract architecture](../../docs/architecture/contracts-and-data.md#contract-status) owns coverage
 semantics; [route coverage](coverage-matrix.md) explains the generated operation inventory.
+
+## Question status
+
+`Current` The authenticated [question mutation](paths/forum-topic-policy.yaml) takes an explicit
+`topicId` and `solved` boolean. Page payloads mirror `topic.solved` and
+`permissions.canSetSolved` in the [web client](../../apps/gooseforum/resource/packages/client/src/contracts/payload.ts)
+and [Flutter models](../../apps/mobile/packages/core/lib/src/gen/topic.dart). Both flags default to
+false for older payloads. Unavailable quotes omit status. The server supplies the filter links in
+`tabs` and the next page URL in `pagination.nextUrl`.
 
 ## Commands
 

@@ -16,6 +16,7 @@ import '../../widgets/logo_pull_refresh.dart';
 import '../../widgets/cache_snapshot_hint.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../../question_state.dart';
 import '../../format.dart';
 import '../../navigation/reading_window.dart';
 import '../../navigation/tab_scroll_registry.dart';
@@ -81,6 +82,7 @@ class _HomeFeedState {
   AsyncValue<HomeProps> page = const AsyncValue.loading();
   final List<TopicPayload> topics = [];
   bool cached = false;
+  bool questionsDirty = false;
   bool refreshing = false;
   bool cleared = false;
   DateTime? snapshotTime;
@@ -127,6 +129,7 @@ class _HomePageState extends ConsumerState<HomePage>
   bool _announcementCollapsed = true;
   String? _swipeLoadingFeedKey;
   int _interactionRevision = 0;
+  final _questionChanges = <int, ({int revision, QuestionChange change})>{};
   bool _firstCardFrameRecorded = false;
   final GlobalKey _masterSurfaceKey = GlobalKey();
   int? _selectedTopicId;
@@ -157,6 +160,12 @@ class _HomePageState extends ConsumerState<HomePage>
 
   TopicPayload _mergeInteraction(TopicPayload topic, int readRevision) {
     var result = topic;
+    for (final id in [topic.id, ?topic.quotedTopic?.id]) {
+      final pending = _questionChanges[id];
+      if (pending != null && pending.revision > readRevision) {
+        result = pending.change.update(result);
+      }
+    }
     final returned = _returnedTopicOverrides[topic.id];
     final returnRevision =
         returned != null &&
@@ -411,6 +420,7 @@ class _HomePageState extends ConsumerState<HomePage>
       }
       setState(() {
         feed.cached = false;
+        feed.questionsDirty = false;
         // Resolve the root into its actual tab while retaining list and scroll.
         if (feed.category == null &&
             feed.sort.isEmpty &&
@@ -607,6 +617,10 @@ class _HomePageState extends ConsumerState<HomePage>
           );
         }
       });
+    }
+    if (isQuestionFeed(feed.sort)) {
+      // A state change may move a question into or out of the first page.
+      return _load(silent: true, target: feed);
     }
     if (feed.topics.isEmpty) return;
     final sequence = ++feed.loadSequence;
@@ -929,7 +943,7 @@ class _HomePageState extends ConsumerState<HomePage>
       GfShellDestination.home,
       _scrollToTopController,
     );
-    if (firstVisit) _load();
+    if (firstVisit || _activeFeed.questionsDirty) _load();
   }
 
   void _switchSort(String sort, {bool fromSwipe = false}) {
@@ -980,6 +994,27 @@ class _HomePageState extends ConsumerState<HomePage>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(questionChangeProvider, (_, change) {
+      if (change == null) return;
+      setState(() {
+        _questionChanges[change.topicId] = (
+          revision: ++_interactionRevision,
+          change: change,
+        );
+        for (final feed in _feeds.values) {
+          if (feed.cleared) continue;
+          change.applyTo(feed.topics, feed.sort);
+          if (isQuestionFeed(feed.sort)) {
+            feed.questionsDirty = true;
+            if (!identical(feed, _activeFeed)) {
+              feed.cancel();
+              feed.loadSequence++;
+            }
+          }
+        }
+      });
+      if (_activeFeed.questionsDirty) _load(silent: true);
+    });
     ref.listen<int>(
       realtimeInvalidationsProvider.select((state) => state.contentRevision),
       (_, _) {
@@ -1004,6 +1039,7 @@ class _HomePageState extends ConsumerState<HomePage>
         _pendingInteractions.clear();
         _interactionOverrides.clear();
         _returnedTopicOverrides.clear();
+        _questionChanges.clear();
         _navigationProps = null;
         _defaultRootSort = null;
         _dailyRanking = false;
@@ -1017,6 +1053,7 @@ class _HomePageState extends ConsumerState<HomePage>
       _pendingInteractions.clear();
       _interactionOverrides.clear();
       _returnedTopicOverrides.clear();
+      _questionChanges.clear();
       _selectedTopicId = null;
       _embeddedTopicKeys.clear();
       for (final feed in _feeds.values) {
@@ -1505,6 +1542,8 @@ class _HomeToolbar extends ConsumerWidget {
       'following' => l10n.sortFollowing,
       'for_you' => l10n.sortForYou,
       'new' => l10n.sortNew,
+      'solved' => l10n.questionSolved,
+      'unsolved' => l10n.questionUnsolved,
       _ => label.isNotEmpty ? label : key,
     };
   }

@@ -782,3 +782,15 @@ func PushSourceVisible(id, topicID uint64) (bool, error) {
 	err := builder().Where("id = ? AND topic_id = ? AND process_status = ? AND visibility_status = ? AND retention_status <> ? AND deleted_at IS NULL", id, topicID, ProcessStatusNormal, VisibilityActive, RetentionPurged).Count(&count).Error
 	return count == 1, err
 }
+
+// HasPublicPeerReplyTx deliberately includes ordinary topic replies as well as
+// replies targeting the first floor. Some clients send reply_to_post_id = 0.
+// Compare account IDs so a second persona is still a self-reply.
+func HasPublicPeerReplyTx(tx *gorm.DB, topicID, ownerID uint64) (bool, error) {
+	var reply Entity
+	result := tx.Model(&Entity{}).Select("id").
+		Where("topic_id = ? AND post_no > 1 AND user_id > 0 AND user_id <> ?", topicID, ownerID).
+		Where("process_status = ? AND visibility_status = ? AND retention_status <> ?", ProcessStatusNormal, VisibilityActive, RetentionPurged).
+		Limit(1).Find(&reply)
+	return result.RowsAffected > 0, result.Error
+}

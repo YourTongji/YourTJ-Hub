@@ -1,6 +1,7 @@
 import '../../widgets/email_verification_recovery.dart';
 import '../../widgets/user_decoration.dart';
 import '../../realtime/realtime_updates.dart';
+import 'question_solution.dart';
 import 'agent_reply_setting.dart';
 import '../../report_content.dart';
 import '../../widgets/stickers/sticker_suggestion_bar.dart';
@@ -2690,6 +2691,32 @@ class _TopicPageState extends ConsumerState<TopicPage>
                     disabled: props.topic.agentRepliesDisabled,
                     canManage: props.permissions.canManageAgentReplies,
                     onChanged: () => _load(silent: true, postNo: _currentFloor),
+                  ),
+                if (!_mainPostUnavailable && props.topic.contentType == 1)
+                  QuestionSolution(
+                    key: ValueKey(props.topic.id),
+                    topicId: props.topic.id,
+                    solved: props.topic.solved,
+                    canManage: _topicAvailable && props.permissions.canSetSolved,
+                    onChanged: (solved) {
+                      final current = _page.valueOrNull;
+                      if (current == null || current.topic.id != props.topic.id) {
+                        return;
+                      }
+                      setState(() {
+                        _page = AsyncValue.data(
+                          current.copyWith(
+                            topic: current.topic.copyWith(solved: solved),
+                            permissions: solved
+                                ? current.permissions
+                                : current.permissions.copyWith(
+                                    canSetSolved: false,
+                                  ),
+                          ),
+                        );
+                      });
+                      _load(silent: true, postNo: _currentFloor);
+                    },
                   ),
                 if (!split)
                   SizedBox(

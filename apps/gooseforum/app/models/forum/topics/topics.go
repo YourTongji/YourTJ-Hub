@@ -10,6 +10,9 @@ import (
 const tableName = "topics"
 
 type Entity struct {
+	// Only the resolution command changes this after creation. A stale content
+	// edit or moderation snapshot must not undo the owner's later decision.
+	Solved               bool       `gorm:"column:solved;not null;default:false;<-:create;index:idx_topics_solution,priority:1" json:"solved"`
 	AgentRepliesDisabled bool       `gorm:"column:agent_replies_disabled;not null;default:false" json:"agentRepliesDisabled"`
 	PersonaUID           string     `gorm:"column:persona_uid;type:varchar(32);not null;default:'';index" json:"personaUid,omitempty"`
 	LastPublicReplyAt    *time.Time `gorm:"index" json:"-"`
@@ -24,7 +27,7 @@ type Entity struct {
 	RankScoredAt         *time.Time `gorm:"index" json:"-"`
 	FirstPublicAt        *time.Time `gorm:"index:idx_topics_first_public,priority:1,sort:desc" json:"-"`
 	FirstPublicEstimated bool       `gorm:"not null;default:false" json:"-"`
-	Id                   uint64     `gorm:"primaryKey;column:id;autoIncrement;not null;index:idx_topics_list_default,priority:5,sort:desc;index:idx_topics_list_hot,priority:4,sort:desc;index:idx_topics_list_popular,priority:4,sort:desc;index:idx_topics_list_new,priority:4,sort:desc;index:idx_topics_rank,priority:3,sort:desc;index:idx_topics_daily,priority:3,sort:desc;index:idx_topics_first_public,priority:2,sort:desc;index:idx_topics_actor,priority:2;index:idx_topics_admin_list,priority:3,sort:desc;index:idx_topics_admin_user_list,priority:4,sort:desc;" json:"id"`
+	Id                   uint64     `gorm:"primaryKey;column:id;autoIncrement;not null;index:idx_topics_solution,priority:3,sort:desc;index:idx_topics_list_default,priority:5,sort:desc;index:idx_topics_list_hot,priority:4,sort:desc;index:idx_topics_list_popular,priority:4,sort:desc;index:idx_topics_list_new,priority:4,sort:desc;index:idx_topics_rank,priority:3,sort:desc;index:idx_topics_daily,priority:3,sort:desc;index:idx_topics_first_public,priority:2,sort:desc;index:idx_topics_actor,priority:2;index:idx_topics_admin_list,priority:3,sort:desc;index:idx_topics_admin_user_list,priority:4,sort:desc;" json:"id"`
 	Title                string     `gorm:"column:title;type:varchar(512);not null;default:'';" json:"title"`
 	CategoryIds          []uint64   `gorm:"column:category_id;type:varchar(255);not null;default:'[]';serializer:json" json:"categoryIds"`
 	UserId               uint64     `gorm:"column:user_id;not null;default:0;index:idx_topics_actor,priority:1;index:idx_topics_user_status,priority:1;index:idx_topics_admin_user_list,priority:1;" json:"userId"`
@@ -47,7 +50,7 @@ type Entity struct {
 	ImageUrls            []string   `gorm:"column:image_urls;type:text;serializer:json" json:"imageUrls"`
 	Posters              []Poster   `gorm:"column:posters;type:text;serializer:json" json:"posters"`
 	CreatedAt            time.Time  `gorm:"column:created_at;autoCreateTime;<-:create;index:idx_topics_list_new,priority:3,sort:desc;" json:"createdAt"`
-	UpdatedAt            time.Time  `gorm:"column:updated_at;autoUpdateTime;index:idx_topics_list_default,priority:4,sort:desc;index:idx_topics_admin_list,priority:2,sort:desc;index:idx_topics_admin_user_list,priority:3,sort:desc;" json:"updatedAt"`
+	UpdatedAt            time.Time  `gorm:"column:updated_at;autoUpdateTime;index:idx_topics_solution,priority:2,sort:desc;index:idx_topics_list_default,priority:4,sort:desc;index:idx_topics_admin_list,priority:2,sort:desc;index:idx_topics_admin_user_list,priority:3,sort:desc;" json:"updatedAt"`
 	// wiki 页面话题的物化水印：标题/摘要/首图对应 wiki 第几版（单一事件源架构）。
 	// synced < wiki_pages.published_revision_no 时表示物化视图过期，读取前需重物化。
 	WikiSyncedRevisionNo int            `gorm:"column:wiki_synced_revision_no;type:int;not null;default:0;" json:"wikiSyncedRevisionNo"`

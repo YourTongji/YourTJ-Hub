@@ -3139,6 +3139,13 @@ export default {
     edit: '编辑',
     reasonLabel: '审核说明',
   },
+  questionStatus: {
+    solved: "已解决",
+    unsolved: "未解决",
+    markSolved: "标为已解决",
+    reopen: "标为未解决",
+    failed: "未能更新解决状态，请重试",
+  },
   topic: {
     body: '正文',
     originalPost: '正文',

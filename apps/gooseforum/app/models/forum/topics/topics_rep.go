@@ -347,6 +347,15 @@ func CantWriteNew(userId uint64, maxCount int64) bool {
 	return count >= maxCount
 }
 
+const (
+	SortSolved   = "solved"
+	SortUnsolved = "unsolved"
+)
+
+func IsQuestionSort(sort string) bool {
+	return sort == SortSolved || sort == SortUnsolved
+}
+
 type PageQuery struct {
 	Page, PageSize int
 	Search         string
@@ -416,7 +425,9 @@ func Page(q PageQuery) struct {
 		b.Where(queryopt.Eq("visibility_status", VisibilityActive))
 		// 且首楼仍可见（与 GetPublishedForExport/GetPublishedBeforeID 口径一致）：首楼被
 		// 删除/擦除后主题无正文，继续展示会产生「有标题无正文」的孤儿条目（issue #492）。
-		b.Where(FirstPostVisiblePredicate(tableName))
+		if !IsQuestionSort(q.Sort) {
+			b.Where(FirstPostVisiblePredicate(tableName))
+		}
 	}
 	if q.CategoryId != 0 {
 		b.Where(
@@ -424,6 +435,22 @@ func Page(q PageQuery) struct {
 			q.CategoryId,
 			1,
 		)
+	}
+	if IsQuestionSort(q.Sort) {
+		// A literal posts.ContentTypeQuestion (1) lets both databases match
+		// idx_posts_questions even with a generic prepared plan.
+		const first = `p.post_no = 1 AND p.content_type = 1 AND p.deleted_at IS NULL
+			AND p.process_status = ? AND p.visibility_status = ? AND p.retention_status <> ?`
+		// Almost every non-question is also unsolved. Start with question
+		// first posts, matching both IDs so a stale pointer cannot qualify.
+		predicate := `(topics.id, topics.first_post_id) IN (SELECT p.topic_id, p.id FROM posts p WHERE ` + first + `)`
+		if q.Sort == SortSolved {
+			// For the small solved set, walk the ordered solution index and
+			// check only the candidate rows needed to fill the requested page.
+			predicate = `(SELECT 1 FROM posts p WHERE p.id = topics.first_post_id AND p.topic_id = topics.id AND ` + first + `) = 1`
+		}
+		b.Where("topic_type = ? AND solved = ? AND retention_status <> ?", TopicTypeForum, q.Sort == SortSolved, RetentionPurged).
+			Where(predicate, ProcessStatusNormal, VisibilityActive, RetentionPurged)
 	}
 	applyPageSort(b, q.Sort)
 	b.Limit(queryLimit).Offset(q.PageSize * q.Page).Find(&list)
@@ -751,6 +778,8 @@ func applyPageSort(b *gorm.DB, sort string) {
 		return
 	}
 	switch sort {
+	case SortSolved, SortUnsolved:
+		b.Order(queryopt.Desc("updated_at")).Order(queryopt.Desc("id"))
 	case "hot":
 		b.Order(queryopt.Desc("reply_count")).Order(queryopt.Desc("id"))
 	case "popular":
@@ -931,4 +960,10 @@ func GetPushSource(id uint64) (Entity, error) {
 		Where(FirstPostVisiblePredicate(tableName)).
 		First(&topic).Error
 	return topic, err
+}
+
+// SetSolvedTx requires the topic write lock. Resolving a question is not a
+// new reply or edit and must not move the thread up the activity list.
+func SetSolvedTx(tx *gorm.DB, id uint64, solved bool) error {
+	return tx.Table(tableName).Where("id = ?", id).UpdateColumn("solved", solved).Error
 }

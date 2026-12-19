@@ -3136,6 +3136,13 @@ export default {
     edit: '編集',
     reasonLabel: '審査の理由',
   },
+  questionStatus: {
+    solved: "解決済み",
+    unsolved: "未解決",
+    markSolved: "解決済みにする",
+    reopen: "未解決に戻す",
+    failed: "解決状況を更新できませんでした。もう一度お試しください。",
+  },
   topic: {
     body: '本文',
     originalPost: '本文',

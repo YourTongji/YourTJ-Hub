@@ -143,6 +143,7 @@ _$QuotedTopicPayloadImpl _$$QuotedTopicPayloadImplFromJson(
   images: (json['images'] as List<dynamic>?)?.map((e) => e as String).toList(),
   createdAt: json['createdAt'] as String?,
   contentType: (json['contentType'] as num?)?.toInt(),
+  solved: json['solved'] as bool? ?? false,
   unavailable: json['unavailable'] as bool? ?? false,
 );
 
@@ -157,6 +158,7 @@ Map<String, dynamic> _$$QuotedTopicPayloadImplToJson(
   'images': instance.images,
   'createdAt': instance.createdAt,
   'contentType': instance.contentType,
+  'solved': instance.solved,
   'unavailable': instance.unavailable,
 };
 
@@ -169,6 +171,7 @@ _$TopicPayloadImpl _$$TopicPayloadImplFromJson(Map<String, dynamic> json) =>
       title: json['title'] as String,
       description: json['description'] as String,
       contentType: (json['contentType'] as num?)?.toInt() ?? 3,
+      solved: json['solved'] as bool? ?? false,
       firstImageUrl: json['firstImageUrl'] as String?,
       images: (json['images'] as List<dynamic>?)
           ?.map((e) => e as String)
@@ -215,6 +218,7 @@ Map<String, dynamic> _$$TopicPayloadImplToJson(_$TopicPayloadImpl instance) =>
       'title': instance.title,
       'description': instance.description,
       'contentType': instance.contentType,
+      'solved': instance.solved,
       'firstImageUrl': instance.firstImageUrl,
       'images': instance.images,
       'imageMetadata': instance.imageMetadata,
@@ -245,6 +249,7 @@ _$TopicDetailPayloadImpl _$$TopicDetailPayloadImplFromJson(
   title: json['title'] as String,
   description: json['description'] as String,
   contentType: (json['contentType'] as num?)?.toInt() ?? 3,
+  solved: json['solved'] as bool? ?? false,
   firstImageUrl: json['firstImageUrl'] as String?,
   images: (json['images'] as List<dynamic>?)?.map((e) => e as String).toList(),
   url: json['url'] as String,
@@ -285,6 +290,7 @@ Map<String, dynamic> _$$TopicDetailPayloadImplToJson(
   'title': instance.title,
   'description': instance.description,
   'contentType': instance.contentType,
+  'solved': instance.solved,
   'firstImageUrl': instance.firstImageUrl,
   'images': instance.images,
   'url': instance.url,
@@ -458,6 +464,7 @@ _$TopicDetailPermissionsImpl _$$TopicDetailPermissionsImplFromJson(
   Map<String, dynamic> json,
 ) => _$TopicDetailPermissionsImpl(
   canManageAgentReplies: json['canManageAgentReplies'] as bool? ?? false,
+  canSetSolved: json['canSetSolved'] as bool? ?? false,
   isOwnTopic: json['isOwnTopic'] as bool,
   canPost: json['canPost'] as bool,
   canModerateTopic: json['canModerateTopic'] as bool,
@@ -467,6 +474,7 @@ Map<String, dynamic> _$$TopicDetailPermissionsImplToJson(
   _$TopicDetailPermissionsImpl instance,
 ) => <String, dynamic>{
   'canManageAgentReplies': instance.canManageAgentReplies,
+  'canSetSolved': instance.canSetSolved,
   'isOwnTopic': instance.isOwnTopic,
   'canPost': instance.canPost,
   'canModerateTopic': instance.canModerateTopic,

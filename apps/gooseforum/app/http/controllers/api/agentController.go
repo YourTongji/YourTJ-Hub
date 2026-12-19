@@ -315,7 +315,7 @@ func AgentMe(req component.BetterRequest[component.Null]) component.Response {
 type AgentTopicListReq struct {
 	Page       int    `form:"page"`
 	PageSize   int    `form:"pageSize"`
-	Sort       string `form:"sort"`
+	Sort       string `form:"sort" binding:"omitempty,oneof=latest hot popular new"`
 	CategoryId uint64 `form:"categoryId"`
 }
 
@@ -347,8 +347,8 @@ type AgentTopicListResponse struct {
 	HasNext  bool             `json:"hasNext"`
 }
 
-// AgentTopicList lists published (status=1, process_status=0) topics with the
-// same pagination, sort, and category filter as the forum topic page.
+// AgentTopicList shares pagination and category filtering with the forum.
+// Its sort values follow the Agent and MCP schemas, excluding forum-only tabs.
 func AgentTopicList(req component.BetterRequest[AgentTopicListReq]) component.Response {
 	pageResult := topics.Page(topics.PageQuery{
 		Page:         req.Params.Page,

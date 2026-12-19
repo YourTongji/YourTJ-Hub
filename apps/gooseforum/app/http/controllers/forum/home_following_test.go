@@ -165,11 +165,11 @@ func TestHomeTabsRespectLoginState(t *testing.T) {
 		userID uint64
 		keys   []string
 	}{
-		{"guest", 0, []string{"latest", "hot", "popular"}},
-		{"signed in", 42, []string{"latest", "following", "hot", "popular"}},
+		{"guest", 0, []string{"latest", "hot", "popular", "unsolved", "solved"}},
+		{"signed in", 42, []string{"latest", "following", "hot", "popular", "unsolved", "solved"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			for _, sort := range []string{"", "latest", "following", "hot", "popular"} {
+			for _, sort := range []string{"", "latest", "following", "hot", "popular", "unsolved", "solved"} {
 				tabs := buildHomeTabs(sort, tc.userID, "en")
 				if len(tabs) != len(tc.keys) {
 					t.Fatalf("sort %q: tabs = %+v, want keys %v", sort, tabs, tc.keys)

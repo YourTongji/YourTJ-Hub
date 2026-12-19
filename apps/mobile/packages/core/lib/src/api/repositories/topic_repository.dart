@@ -164,6 +164,16 @@ class TopicRepository {
     );
   }
 
+  Future<void> setTopicSolution({
+    required int topicId,
+    required bool solved,
+  }) async {
+    await _client.post<Object?>(
+      '/api/forum/topics/solution',
+      body: {'topicId': topicId, 'solved': solved},
+    );
+  }
+
   Future<void> updateAgentReplies({
     required int topicId,
     required bool disabled,
