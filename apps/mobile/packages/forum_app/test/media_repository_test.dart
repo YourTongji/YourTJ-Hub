@@ -61,6 +61,40 @@ class _VanishingDirectory extends _CountingDirectory {
   }
 }
 
+class _LegacyDirectory extends _CountingDirectory {
+  _LegacyDirectory(super.directory);
+  bool denied = false;
+  bool vanish = false;
+
+  @override
+  Future<bool> exists() => directory.exists();
+
+  @override
+  Future<Directory> delete({bool recursive = false}) async {
+    if (denied) throw PathAccessException(path, const OSError('denied', 5));
+    await directory.delete(recursive: recursive);
+    if (vanish) throw PathNotFoundException(path, const OSError('gone', 2));
+    return directory;
+  }
+}
+
+class _InterruptedSweep extends _CountingDirectory {
+  _InterruptedSweep(super.directory);
+  bool interrupted = false;
+
+  @override
+  Stream<FileSystemEntity> list({
+    bool recursive = false,
+    bool followLinks = true,
+  }) {
+    if (interrupted) {
+      interrupted = false;
+      throw FileSystemException('interrupted', path);
+    }
+    return super.list(recursive: recursive, followLinks: followLinks);
+  }
+}
+
 ResponseBody response({
   String cache = 'public, max-age=60',
   List<int> bytes = const [1, 2, 3],
@@ -124,6 +158,137 @@ void main() {
 
     Object? identity() =>
         cache.decodedIdentity(post, scopeKey: 'site:42:zh', apiOrigin: _origin);
+
+    test(
+      'a failed legacy cleanup is retried on open and missing files are harmless',
+      () async {
+        final legacy = _LegacyDirectory(Directory('${dir.path}/legacy'));
+        await legacy.create();
+        cache.dispose();
+        cache = MediaRepository(
+          directory: () async => Directory('${dir.path}/managed'),
+          legacyDirectory: () async => legacy,
+          dio: dio,
+        );
+        legacy.denied = true;
+        await expectLater(load(), throwsA(isA<PathAccessException>()));
+        expect(http.requests, isEmpty);
+        legacy.denied = false;
+        await load();
+        expect(await legacy.exists(), isFalse);
+        await legacy.create();
+        legacy.vanish = true;
+        await cache.clear();
+        expect(await legacy.exists(), isFalse);
+        expect(cache.isSuspended, isFalse);
+      },
+    );
+
+    test(
+      'legacy deletion retries Windows sharing conflicts during open and clear',
+      () async {
+        final legacy = Directory('${dir.path}/legacy');
+        await legacy.create();
+        final file = File('${legacy.path}/old-image');
+        await file.writeAsBytes([1, 2, 3]);
+        cache.dispose();
+        cache = MediaRepository(
+          directory: () async => Directory('${dir.path}/managed'),
+          legacyDirectory: () async => legacy,
+          dio: dio,
+        );
+        final blocked = await file.open();
+        try {
+          await expectLater(
+            load(),
+            throwsA(
+              isA<FileSystemException>().having(
+                (error) => error.osError?.errorCode,
+                'sharing violation',
+                32,
+              ),
+            ),
+          );
+          expect(http.requests, isEmpty);
+        } finally {
+          await blocked.close();
+        }
+        await load();
+        expect(await legacy.exists(), isFalse);
+        await legacy.create();
+        await file.writeAsBytes([4]);
+        final transient = await file.open();
+        final released = Future<void>.delayed(
+          const Duration(milliseconds: 350),
+          transient.close,
+        );
+        try {
+          await cache.clear();
+        } finally {
+          await released;
+        }
+        expect(await legacy.exists(), isFalse);
+        expect(await cache.usageBytes(), 0);
+      },
+      skip: !Platform.isWindows,
+    );
+
+    test(
+      'a failed sweep can recover on the next request within the same hour',
+      () async {
+        final managed = _InterruptedSweep(dir);
+        cache.dispose();
+        cache = MediaRepository(
+          directory: () async => managed,
+          dio: dio,
+          now: () => now,
+        );
+        await load();
+        final orphan = await File(
+          '${dir.path}/interrupted.tmp',
+        ).writeAsString('abc');
+        now = now.add(const Duration(hours: 2));
+        managed.interrupted = true;
+        await expectLater(load(), throwsA(isA<FileSystemException>()));
+        expect(await orphan.exists(), isTrue);
+        await load();
+        expect(await orphan.exists(), isFalse);
+      },
+    );
+
+    test(
+      'small entries still respect the LRU count when below the byte budget',
+      () async {
+        String key(int id) => id.toRadixString(16).padLeft(64, '0');
+        final entries = <String, Map<String, dynamic>>{};
+        for (var id = 0; id < 5001; id++) {
+          entries[key(id)] = {
+            'bytes': 1,
+            'accessed': now.millisecondsSinceEpoch - 5001 + id,
+            'freshUntil': now.millisecondsSinceEpoch + 60000,
+            'cacheControl': 'public, max-age=60',
+          };
+          File('${dir.path}/${key(id)}').writeAsBytesSync([1]);
+        }
+        final index = File('${dir.path}/index.json');
+        await index.writeAsString(
+          jsonEncode({'version': 1, 'entries': entries}),
+        );
+        Future<Map<String, dynamic>> retained() async =>
+            (jsonDecode(await index.readAsString())
+                    as Map<String, dynamic>)['entries']
+                as Map<String, dynamic>;
+        await cache.usageBytes();
+        expect(await retained(), hasLength(5000));
+        expect(await File('${dir.path}/${key(0)}').exists(), isFalse);
+        await load(url: post);
+        final current = await retained();
+        expect(current, hasLength(5000));
+        expect(current.containsKey(key(1)), isFalse);
+        expect(current.containsKey(key(2)), isTrue);
+        expect(identity(), isNotNull);
+      },
+    );
 
     test(
       'survives restart, revalidates anonymously and forgets a withdrawn post',
@@ -445,6 +610,8 @@ void main() {
     'public, no-cache',
     'public, max-age=0',
     'max-age=60',
+    'public',
+    '',
     'public, max-age=60, must-revalidate',
   ]) {
     test('HTTP policy $policy is respected', () async {
@@ -456,6 +623,14 @@ void main() {
         await expectLater(load(), throwsA(isA<DioException>()));
       } else {
         expect(await cache.usageBytes(), 0);
+        expect(
+          cache.decodedIdentity(
+            _url,
+            scopeKey: 'site:42:zh',
+            apiOrigin: _origin,
+          ),
+          isNull,
+        );
         await load();
         expect(http.requests.length, 2);
       }
@@ -649,6 +824,60 @@ void main() {
     expect(await load(), [1, 2, 3]);
     expect((await imageFile.lastModified()).isAtSameMomentAs(pinned), isTrue);
   });
+  test('a late 304 cannot recreate an evicted cache entry', () async {
+    http.handle = (_) async => response(
+      extra: {
+        'etag': ['"v1"'],
+      },
+    );
+    await load();
+    now = now.add(const Duration(minutes: 2));
+    final pending = Completer<ResponseBody>();
+    final sent = Completer<void>();
+    http.handle = (_) {
+      sent.complete();
+      return pending.future;
+    };
+    final reading = load();
+    await sent.future;
+    await cache.discard(
+      _url,
+      scopeKey: 'site:42:zh',
+      apiOrigin: _origin,
+      generation: cache.generation,
+    );
+    pending.complete(response(status: 304, bytes: []));
+    await reading;
+    expect(await cache.readCachedBytes(_url, apiOrigin: _origin), isNull);
+    expect(
+      cache.decodedIdentity(_url, scopeKey: 'site:42:zh', apiOrigin: _origin),
+      isNull,
+    );
+    expect(await cache.usageBytes(), 0);
+  });
+
+  test(
+    'a redirect to the API origin still requires an explicit public lifetime',
+    () async {
+      const url = 'https://cdn.example.test/redirect.gif';
+      http.handle = (request) async => request.uri.toString() == url
+          ? response(
+              status: 302,
+              extra: {
+                'location': [_url],
+              },
+            )
+          : response(cache: 'max-age=60');
+      await load(url: url);
+      expect(http.requests, hasLength(2));
+      expect(await cache.usageBytes(), 0);
+      expect(
+        cache.decodedIdentity(url, scopeKey: 'site:42:zh', apiOrigin: _origin),
+        isNull,
+      );
+    },
+  );
+
   test('clear fences a delayed response and never refills disk', () async {
     final pending = Completer<ResponseBody>();
     http.handle = (_) => pending.future;

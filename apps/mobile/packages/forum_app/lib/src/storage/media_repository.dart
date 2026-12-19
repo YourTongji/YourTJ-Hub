@@ -66,6 +66,7 @@ class MediaRepository extends ChangeNotifier {
       '(KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
   static const String _mediaAcceptHeader = 'image/*,*/*;q=0.8';
   static const int _maxMemoryIdentities = 500;
+  static const int _maxDiskEntries = 5000;
   static const Duration _indexFlushDelay = Duration(seconds: 30);
 
   static const Set<String> _signedQueryParams = {
@@ -139,7 +140,8 @@ class MediaRepository extends ChangeNotifier {
     if (await index.exists()) {
       try {
         final json =
-            jsonDecode(await index.readAsString()) as Map<String, dynamic>;
+            jsonDecode(await _retrySharing(() => index.readAsString()))
+                as Map<String, dynamic>;
         if (json['version'] != 1) {
           throw const FormatException('Unknown media schema');
         }
@@ -154,18 +156,28 @@ class MediaRepository extends ChangeNotifier {
           }
           _entries[entry.key] = value;
         }
+      } on PathAccessException {
+        rethrow; // An inaccessible index is not evidence of corruption.
       } catch (_) {
         _entries.clear(); // Only disposable data may be rebuilt.
       }
     }
     _dir = dir;
-    // Retire exactly ExtendedImage's old directory; never sweep the surrounding
-    // temporary directory, where unsent uploads and picker files may live.
+    try {
+      await _sweep(force: true);
+    } catch (_) {
+      _dir = null;
+      _entries.clear();
+      rethrow;
+    }
+  }
+
+  // Never sweep the surrounding temporary directory, which may contain drafts.
+  Future<void> _retireLegacy() async {
     final legacy = await _legacyDirectory();
     if (legacy != null && await legacy.exists()) {
-      await legacy.delete(recursive: true);
+      await _deleteIfPresent(legacy, recursive: true);
     }
-    await _sweep();
   }
 
   File _file(String key) => File('${_dir!.path}/$key');
@@ -206,11 +218,9 @@ class MediaRepository extends ChangeNotifier {
     }
     // Avoid the .tmp name Windows can still hold after deleting an old index.
     final temporary = File('${index.path}.pending');
-    await temporary.writeAsString(
-      jsonEncode({'version': 1, 'entries': _entries}),
-      flush: true,
-    );
-    await temporary.rename(index.path);
+    final data = jsonEncode({'version': 1, 'entries': _entries});
+    await _retrySharing(() => temporary.writeAsString(data, flush: true));
+    await _retrySharing(() => temporary.rename(index.path));
   }
 
   // The OS can reclaim disposable files between enumeration and stat.
@@ -226,21 +236,30 @@ class MediaRepository extends ChangeNotifier {
     FileSystemEntity file, {
     bool recursive = false,
   }) async {
+    try {
+      await _retrySharing(() => file.delete(recursive: recursive));
+    } on PathNotFoundException {
+      // Another cache cleaner already removed it.
+    }
+  }
+
+  Future<T> _retrySharing<T>(Future<T> Function() operation) async {
+    // Keep normal image loads responsive. An explicit clear can afford the
+    // longer Windows cleanup window used by the temporary directory tests.
+    final retries = isSuspended ? 11 : 6;
     for (var attempt = 0; ; attempt++) {
       try {
-        await file.delete(recursive: recursive);
-        return;
-      } on PathNotFoundException {
-        return;
-      } on PathAccessException catch (error) {
-        // Windows can briefly lock a renamed temporary file. Never suppress
-        // permission errors or a persistent sharing violation.
+        return await operation();
+      } on FileSystemException catch (error) {
         if (!Platform.isWindows ||
             error.osError?.errorCode != 32 ||
-            attempt >= 3) {
+            _disposed ||
+            attempt >= retries) {
           rethrow;
         }
-        await Future<void>.delayed(Duration(milliseconds: 25 << attempt));
+        await Future<void>.delayed(
+          Duration(milliseconds: math.min(2000, 25 << attempt)),
+        );
       }
     }
   }
@@ -268,7 +287,8 @@ class MediaRepository extends ChangeNotifier {
         _now().difference(_lastSweep!) < const Duration(hours: 1)) {
       return;
     }
-    _lastSweep = _now();
+    _lastSweep = null;
+    await _retireLegacy();
     final cutoff = _now()
         .subtract(const Duration(days: 14))
         .millisecondsSinceEpoch;
@@ -286,12 +306,13 @@ class MediaRepository extends ChangeNotifier {
       }
     }
     await _saveIndex();
-    if (await _diskBytes() > budgetBytes) {
+    if (await _diskBytes() > budgetBytes || _entries.length > _maxDiskEntries) {
       await _trim((budgetBytes * .8).floor());
     }
+    _lastSweep = _now();
   }
 
-  Future<void> _trim(int target) async {
+  Future<void> _trim(int target, {int maxEntries = _maxDiskEntries}) async {
     // Measure actual files once, including unindexed/temporary and legacy bytes.
     // All repository disk mutations share this lock, so each successful removal
     // can update the total without rescanning the directory for every entry.
@@ -309,7 +330,7 @@ class MediaRepository extends ChangeNotifier {
         ),
       );
     for (final key in oldest) {
-      if (remaining <= target) break;
+      if (remaining <= target && _entries.length <= maxEntries) break;
       final entry = _entries[key]!;
       final file = _file(key);
       final removedBytes = await _sizeOnDisk(file) ?? 0;
@@ -364,15 +385,13 @@ class MediaRepository extends ChangeNotifier {
         _indexFlushTimer = null;
         _indexDirty = false;
         await _open();
+        _lastSweep = null;
         _entries.clear();
         _memoryIdentities.clear();
         await for (final file in _dir!.list(followLinks: false)) {
           await _deleteIfPresent(file, recursive: true);
         }
-        final legacy = await _legacyDirectory();
-        if (legacy != null && await legacy.exists()) {
-          await legacy.delete(recursive: true);
-        }
+        await _retireLegacy();
       });
     } finally {
       resume();
@@ -826,8 +845,10 @@ class MediaRepository extends ChangeNotifier {
       // credentials or cookies are ever attached to public media requests.
       // RFC 9111 `no-cache` with a validator (ETag / Last-Modified) may be
       // stored on disk with freshUntil = 0 for 304 revalidation (e.g. Wiki).
-      final freshPersistable =
-          !hasNoCache && maxAge > age && (hasPublic || !sameOriginChain);
+      final sameOriginResponse = uri.origin == origin.origin;
+      final allowsFreshReuse =
+          !sameOriginResponse || (hasPublic && hasMaxAgeDirective);
+      final freshPersistable = !hasNoCache && maxAge > age && allowsFreshReuse;
       final revalidatePersistable = hasNoCache && hasValidator;
       final persist =
           persistable &&
@@ -886,8 +907,9 @@ class MediaRepository extends ChangeNotifier {
       var persistedOnDisk = false;
       await _locked(() async {
         _guard(generation);
-        // A 304 reuses the bytes already on disk: refresh only the metadata
-        // instead of deleting and rewriting the same file and index entry.
+        // A delayed validator cannot resurrect bytes evicted or discarded
+        // while the request was in flight. A normal 304 changes metadata only.
+        if (status == 304 && !_entries.containsKey(key)) return;
         if (status == 304 &&
             local != null &&
             persist &&
@@ -908,18 +930,21 @@ class MediaRepository extends ChangeNotifier {
           // An old index can coexist with index.json.pending until rename finishes.
           final reserve = result.length + indexSize({..._entries, key: entry});
           if (await _diskBytes() + reserve > budgetBytes ||
-              _entries.length >= 5000) {
+              _entries.length >= _maxDiskEntries) {
             await _trim(
               ((budgetBytes * .8).floor() - reserve).clamp(0, budgetBytes),
+              maxEntries: _maxDiskEntries - 1,
             );
           }
           final temporary = File('${_file(key).path}.pending');
-          await temporary.writeAsBytes(result, flush: true);
+          await _retrySharing(
+            () => temporary.writeAsBytes(result, flush: true),
+          );
           if (!isCurrent(generation)) {
-            await temporary.delete();
+            await _deleteIfPresent(temporary);
             _guard(generation);
           }
-          await temporary.rename(_file(key).path);
+          await _retrySharing(() => temporary.rename(_file(key).path));
           _entries[key] = entry;
           persistedOnDisk = true;
           await _saveIndex();
@@ -936,6 +961,8 @@ class MediaRepository extends ChangeNotifier {
       final freshOnDiskNow = persistedOnDisk && freshSeconds > 0;
       final explicitlyExpired = hasMaxAgeDirective && maxAge <= age;
       final memoryEligible =
+          status != 304 &&
+          allowsFreshReuse &&
           !freshOnDiskNow &&
           !usedCredentials &&
           !restrictedRedirect &&

@@ -53,7 +53,7 @@ use `public, max-age=86400` because new uploads allocate new filenames; a withdr
 sticker may remain in a fresh browser or shared cache for up to that lifetime. Other public images
 (published post/topic/chat/cover and legacy untracked files) use `public, max-age=300` so
 withdrawals bound cached reuse to five minutes while avoiding repeat transfers within a reading
-session. When all active public references for that tier expire, `200` and `304` responses cap
+session. In both tiers, if every active public reference has an expiry, `200` and `304` responses cap
 `max-age` at the seconds remaining until the latest expiry, rounded down, and require revalidation
 once stale. Pending, withdrawn and ownership records cannot extend this window. An expired final
 reference cannot validate an old `ETag`. Restricted previews, denials, errors and non-image attachment downloads keep

@@ -2567,8 +2567,8 @@ acceptance; simulator compilation does not establish those results.
   caching. A matching decoded avatar is visible on the first frame after navigation; expiry or memory
   eviction uses the normal loader. Clearing media, signing out or changing the account or site
   invalidates the decoded scope. Changing the display language preserves public media reuse.
-  Uploaded public avatars follow the
-  [five-minute reuse boundary](forum.md#public-avatar-caching).
+  Uploaded public avatars follow the [public avatar cache policy](forum.md#public-avatar-caching).
+  Their maximum lifetime is 24 hours. A finite public reference can shorten that window.
 - `Partial`: iOS device acceptance for cross-page avatar reuse, cold start and weak networks remains
   unverified; widget regressions cover the fresh first frame and expiry path.
 - `Partial`: offline coverage is bounded reading recovery for home/topic/chat plus the existing campus

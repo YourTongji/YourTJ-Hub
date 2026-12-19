@@ -123,21 +123,24 @@ func GetFileByFileName(c *gin.Context) {
 }
 
 // Set freshness at response time, including after a potentially slow object read.
-// An expiring public reference must not give a 200 or 304 another full five minutes.
+// Limit both cache tiers to the last live public reference on 200 and 304.
 func setPublicImageHeaders(c *gin.Context, access fileusageservice.ReadAccess, referenceName, etag string) bool {
-	cacheControl := "public, max-age=300"
+	maxAge := 300
 	if access.PublicAvatar || access.PublicSticker || (access.Public && strings.HasPrefix(referenceName, stickerservice.MarketAssetPrefix)) {
-		cacheControl = "public, max-age=86400"
-	} else if access.PublicUntil != nil {
+		maxAge = 86400
+	}
+	suffix := ""
+	if access.PublicUntil != nil {
 		remaining := time.Until(*access.PublicUntil)
 		if remaining <= 0 {
 			c.Header("Cache-Control", "private, no-store")
 			c.JSON(http.StatusNotFound, gin.H{"error": "File not found", "messageCode": component.MessagePageNotFound})
 			return false
 		}
-		cacheControl = fmt.Sprintf("public, max-age=%d, must-revalidate", min(300, int(remaining/time.Second)))
+		maxAge = min(maxAge, int(remaining/time.Second))
+		suffix = ", must-revalidate"
 	}
-	c.Header("Cache-Control", cacheControl)
+	c.Header("Cache-Control", fmt.Sprintf("public, max-age=%d%s", maxAge, suffix))
 	c.Header("ETag", etag)
 	return true
 }
