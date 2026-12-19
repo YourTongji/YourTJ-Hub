@@ -4,6 +4,108 @@
  */
 
 export interface paths {
+    "/api/v1/skills/course-selection/SKILL.md": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fetch the installable SKILL.md for the Tongji course selection AI skill */
+        get: operations["getCourseSelectionSkillMarkdown"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/skills/course-selection/meta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get compact semester calendars and elective category IDs */
+        get: operations["getCourseSelectionSkillMeta"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/skills/course-selection/majors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List available grades and search major codes compactly */
+        get: operations["getCourseSelectionSkillMajors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/skills/course-selection/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a major's required and selective courses joined with compact review briefs */
+        get: operations["getCourseSelectionSkillPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/skills/course-selection/electives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search elective courses by category, time slot, or keyword with compact review briefs */
+        get: operations["getCourseSelectionSkillElectives"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/skills/course-selection/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a compact review digest and cached read-only AI summary for a course */
+        get: operations["getCourseSelectionSkillReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/user/decorations": {
         parameters: {
             query?: never;
@@ -18363,6 +18465,246 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getCourseSelectionSkillMarkdown: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Markdown SKILL.md document stamped with the request origin */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/markdown": string;
+                };
+            };
+        };
+    };
+    getCourseSelectionSkillMeta: {
+        parameters: {
+            query?: {
+                calendarId?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Compact metadata for initializing course planning */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        activeCalendarId: number;
+                        calendars: {
+                            id: number;
+                            name: string;
+                            start?: string;
+                            end?: string;
+                        }[];
+                        optionalTypes: {
+                            id: number;
+                            name: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    getCourseSelectionSkillMajors: {
+        parameters: {
+            query?: {
+                calendarId?: number;
+                grade?: number;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Available grades and matching majors */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        calendarId: number;
+                        grade?: number;
+                        grades: number[];
+                        total: number;
+                        majors: {
+                            code: string;
+                            name: string;
+                        }[];
+                    };
+                };
+            };
+        };
+    };
+    getCourseSelectionSkillPlan: {
+        parameters: {
+            query: {
+                calendarId?: number;
+                grade: number;
+                majorCode: string;
+                nature?: "all" | "required" | "selective" | "major_required" | "major_selective" | "general_required" | "general_selective" | "other";
+                q?: string;
+                campus?: string;
+                includeReviews?: boolean;
+                includeClasses?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Compact classified curriculum plan with optional review briefs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        calendarId: number;
+                        grade: number;
+                        majorCode: string;
+                        counts: {
+                            required: number;
+                            selective: number;
+                            other: number;
+                        };
+                        total: number;
+                        offset: number;
+                        returned: number;
+                        hasMore: boolean;
+                        courses: Record<string, never>[];
+                    };
+                };
+            };
+            /** @description Missing required grade or majorCode */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getCourseSelectionSkillElectives: {
+        parameters: {
+            query?: {
+                calendarId?: number;
+                typeIds?: string;
+                day?: number;
+                section?: number;
+                q?: string;
+                campus?: string;
+                faculty?: string;
+                includeReviews?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Compact elective search results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        calendarId: number;
+                        total: number;
+                        offset: number;
+                        returned: number;
+                        hasMore: boolean;
+                        courses: Record<string, never>[];
+                    };
+                };
+            };
+            /** @description Invalid typeIds or day/section range */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getCourseSelectionSkillReviews: {
+        parameters: {
+            query?: {
+                courseId?: number;
+                courseCode?: string;
+                teacherName?: string;
+                calendarId?: number;
+                limit?: number;
+                maxChars?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Compact course review digest */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        courseId: number;
+                        code?: string;
+                        name: string;
+                        teacher?: string;
+                        rating?: number | null;
+                        count: number;
+                        dist?: number[];
+                        ai?: Record<string, never>;
+                        reviews: {
+                            rating?: number | null;
+                            text: string;
+                            helpful?: number;
+                            date?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description Missing courseId or courseCode */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Course not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     myDecorations: {
         parameters: {
             query?: never;
