@@ -4895,6 +4895,13 @@ UserCard:
     prestige:
       type: integer
       format: int64
+      deprecated: true
+      description: Legacy compatibility value. Always zero after the reviewed rewards cutover.
+    level:
+      type: integer
+      minimum: 0
+      maximum: 6
+      description: Public tea level as of the previous completed Shanghai day, when enabled.
     isAdmin:
       type: boolean
     topicCount:
@@ -7216,6 +7223,13 @@ AdminUserItem:
     prestige:
       type: integer
       format: int64
+      deprecated: true
+      description: Legacy compatibility value. Always zero after the reviewed rewards cutover.
+    level:
+      type: integer
+      minimum: 0
+      maximum: 6
+      description: Public tea level as of the previous completed Shanghai day, when enabled.
     roleList:
       type: [array, 'null']
       items:
@@ -13781,3 +13795,146 @@ ActivationStatusResponse:
       properties:
         result:
           $ref: '#/ActivationStatus'
+
+RewardProduct:
+  type: object
+  required: [sku, price, grantOnly, available, owned, pending]
+  properties:
+    sku:
+      type: string
+      enum: [frame_basic, frame_advanced, frame_sponsor]
+    price:
+      type: integer
+      minimum: 0
+    grantOnly:
+      type: boolean
+    available:
+      type: boolean
+    owned:
+      type: boolean
+    pending:
+      type: boolean
+  additionalProperties: false
+CreditChange:
+  type: object
+  required: [day, kind, delta]
+  properties:
+    day:
+      type: string
+      format: date
+      description: Shanghai booking day. No public source or counterparty information.
+    kind:
+      type: string
+    delta:
+      type: integer
+      format: int64
+  additionalProperties: false
+RewardWallet:
+  type: object
+  required: [eligible, level, experience, todayXp, levelFloor, nextLevel, planLimit, stickerLimit, paused, balance, products, movements]
+  properties:
+    eligible:
+      type: boolean
+    level:
+      type: integer
+      minimum: 0
+      maximum: 6
+    experience:
+      type: integer
+      minimum: 0
+    todayXp:
+      type: integer
+      description: Positive XP issued on the Shanghai calendar day, excluding history.
+      minimum: 0
+    levelFloor:
+      type: integer
+      minimum: 0
+    nextLevel:
+      type: integer
+      description: Next XP threshold or zero for an ineligible account or the top level.
+      minimum: 0
+    planLimit:
+      type: integer
+      minimum: 10
+    stickerLimit:
+      type: integer
+      minimum: 1000
+    paused:
+      type: boolean
+    balance:
+      type: integer
+      format: int64
+      description: Signed credits. Reversals can make this negative.
+    products:
+      type: array
+      items:
+        $ref: '#/RewardProduct'
+    movements:
+      type: array
+      maxItems: 30
+      items:
+        $ref: '#/CreditChange'
+  additionalProperties: false
+RewardReceipt:
+  type: object
+  required: [status]
+  properties:
+    status:
+      type: string
+      enum: [accepted, complete, booked, delivered, declined, refunded]
+  additionalProperties: false
+RewardActivityInput:
+  type: object
+  additionalProperties: false
+RewardRequestId:
+  type: string
+  pattern: '^[a-zA-Z0-9_-]{8,100}$'
+  description: Opaque per-intent key. Reuse the same value and payload on a timeout.
+OrderFrameInput:
+  type: object
+  required: [sku, requestId]
+  properties:
+    sku:
+      type: string
+      enum: [frame_basic, frame_advanced]
+    requestId:
+      $ref: '#/RewardRequestId'
+  additionalProperties: false
+HeatTopicInput:
+  type: object
+  required: [topicId, amount, requestId]
+  properties:
+    topicId:
+      type: integer
+      format: uint64
+      minimum: 1
+    amount:
+      type: integer
+      enum: [10, 50, 100]
+    requestId:
+      $ref: '#/RewardRequestId'
+  additionalProperties: false
+RewardWalletResponse:
+  oneOf:
+  - type: object
+    required: [code, result]
+    properties:
+      code:
+        type: integer
+        const: 0
+      result:
+        $ref: '#/RewardWallet'
+    additionalProperties: false
+  - $ref: '#/ApiFailure'
+RewardReceiptResponse:
+  oneOf:
+  - type: object
+    required: [code, result]
+    properties:
+      code:
+        type: integer
+        const: 0
+      result:
+        $ref: '#/RewardReceipt'
+    additionalProperties: false
+  - $ref: '#/ApiFailure'

@@ -56,7 +56,7 @@ func testDispatchResumeExhausted(t *testing.T, db *gorm.DB) {
 	}
 	cmd := campaignCommand(c)
 	now := time.Now().UTC()
-	if _, err := op.Prepare(db, ActionResume, cmd, now.Add(cursorRetention)); !errors.Is(err, ErrCampaignConflict) {
+	if _, err := op.Prepare(db, ActionResume, cmd, failed.FinishedAt.Add(cursorRetention)); !errors.Is(err, ErrCampaignConflict) {
 		t.Fatal("out of retention", err)
 	}
 	check, err := op.Prepare(db, ActionResume, cmd, now)

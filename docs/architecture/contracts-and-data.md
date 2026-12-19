@@ -554,8 +554,11 @@ A zero `baseRevision` creates only an absent ID. Positive revisions update or de
 plan; a stale write returns 409 with the current item, a missing positive-revision write returns 410,
 and a missing delete succeeds idempotently. Quota failures return 409 with null data. IDs use random
 128-bit values and are never intentionally reused. No per-plan tombstones, history, merge workers or
-persistent connections are needed. Server writes do not merge client content. Each account has at most ten plans, each bounded by
-the existing 1 MiB JSON validation limit; all operations share the dedicated `pk.plans` rate quota.
+persistent connections are needed. Server writes do not merge client content. The default creation limit is ten plans.
+After an [approved rewards cutover](../product/credit-and-escrow.md#levels-and-privacy),
+the authenticated viewer's `planLimit` includes level bonuses. The server recomputes the
+limit on creation. Existing plans remain editable after a downgrade. The 1 MiB JSON
+validation limit per plan and shared `pk.plans` rate quota still apply.
 
 Clients persist each account's plans, last acknowledged base per plan and independent recovery drafts.
 Three-way merge treats a course and its selected teaching classes as one unit to avoid selecting two

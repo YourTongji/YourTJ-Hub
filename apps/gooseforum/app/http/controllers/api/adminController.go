@@ -18,6 +18,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/buildinfo"
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/domainpolicy"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/economyconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/eventbus"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/headmarkup"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/imagepolicy"
@@ -72,6 +73,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/storageservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/themeservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/userservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/xpservice"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/samber/lo"
@@ -174,6 +176,7 @@ type UserItem struct {
 	Status         int8                                `json:"status"`
 	ActorType      int8                                `json:"actorType"`
 	Validate       int8                                `json:"validate"`
+	Level          *xpservice.Level                    `json:"level,omitempty"`
 	Prestige       int64                               `json:"prestige"`
 	RoleList       []datastruct.Option[string, uint64] `json:"roleList"`
 	RoleId         uint64                              `json:"roleId,omitempty"`
@@ -202,7 +205,19 @@ func UserList(req component.BetterRequest[UserListReq]) component.Response {
 	roleMap := lo.KeyBy(roleEntityList, func(v *role.Entity) uint64 {
 		return v.Id
 	})
+	var levels map[uint64]xpservice.Level
+	if economyconfig.Enabled() {
+		var err error
+		levels, err = xpservice.New(db.Connect()).PublicLevels(req.GinContext.Request.Context(), pageData.Data, time.Now())
+		if err != nil {
+			return component.FailResponseCode(component.MessageOperationFailed, nil)
+		}
+	}
 	list := lo.Map(pageData.Data, func(t users.EntityComplete, _ int) UserItem {
+		var current *xpservice.Level
+		if level, ok := levels[t.Id]; ok {
+			current = &level
+		}
 		var roleList []datastruct.Option[string, uint64]
 		if roleEntity, ok := roleMap[t.RoleId]; ok {
 			roleList = append(roleList, datastruct.Option[string, uint64]{
@@ -223,7 +238,8 @@ func UserList(req component.BetterRequest[UserListReq]) component.Response {
 			ActorType:      t.ActorType,
 			Status:         t.IsFrozen,
 			Validate:       t.IsActivated,
-			Prestige:       t.Prestige,
+			Prestige:       economyconfig.LegacyPrestige(t.Prestige),
+			Level:          current,
 			RoleList:       roleList,
 			RoleId:         t.RoleId,
 			CreateTime:     t.CreatedAt.Format(time.RFC3339),

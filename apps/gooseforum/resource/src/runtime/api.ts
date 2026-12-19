@@ -2566,3 +2566,26 @@ export async function getDecorations(): Promise<import('@gooseforum/client').Dec
 export async function equipDecorations(equipped: { avatarFrame: string; nicknameStyle: string }): Promise<import('@gooseforum/client').DecorationState> {
   return readApiResponse(await feedFetch('/api/user/decorations/equip', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(equipped) }), t('decoration.saveFailed'))
 }
+
+type RewardReceipt = components['schemas']['RewardReceipt']
+type RewardWallet = components['schemas']['RewardWallet']
+
+export async function getRewards(): Promise<RewardWallet> {
+  return readApiResponse(await feedFetch('/api/user/rewards', {
+    cache: 'no-store', headers: { Accept: 'application/json' },
+  }), t('rewards.loadFailed'))
+}
+
+async function rewardRequest(path: string, body: object): Promise<RewardReceipt> {
+  return readApiResponse(await feedFetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body),
+  }), t('rewards.uncertain'))
+}
+
+export const rewardActivity = () => rewardRequest('/api/user/rewards/activity', {})
+export const orderFrame = (input: components['schemas']['OrderFrameInput']) =>
+  rewardRequest('/api/user/rewards/order', input)
+export const heatTopic = (input: components['schemas']['HeatTopicInput']) =>
+  rewardRequest('/api/forum/topics/heat', input)

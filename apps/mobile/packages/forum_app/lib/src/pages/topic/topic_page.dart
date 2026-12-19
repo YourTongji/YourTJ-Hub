@@ -2,6 +2,7 @@ import '../../widgets/email_verification_recovery.dart';
 import '../../widgets/user_decoration.dart';
 import '../../realtime/realtime_updates.dart';
 import 'agent_reply_setting.dart';
+import '../../rewards.dart';
 import '../../report_content.dart';
 import '../../widgets/stickers/sticker_suggestion_bar.dart';
 import '../../widgets/stickers/sticker_text_controller.dart';
@@ -2684,6 +2685,12 @@ class _TopicPageState extends ConsumerState<TopicPage>
                         : () => _showPostContextMenu(headerContext, mainPost),
                   ),
                 ),
+                if (_topicAvailable && _viewerAuthenticated)
+                  TopicHeat(
+                    key: ValueKey((_viewerId, props.topic.id)),
+                    topicId: props.topic.id,
+                    owner: _viewerId,
+                  ),
                 if (_topicAvailable)
                   AgentReplySetting(
                     topicId: props.topic.id,

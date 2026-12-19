@@ -63,6 +63,7 @@ export interface AdminUser {
   validate: number
   actorType: number
   prestige: number
+  level?: number
   roleId?: number | null
   roleList?: { name: string, value: number }[] | null
   createTime: string

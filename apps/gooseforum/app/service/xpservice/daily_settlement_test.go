@@ -101,6 +101,24 @@ func TestDailyBaseSettlementIsIdempotentAcrossRunsAndDates(t *testing.T) {
 	}
 }
 
+func TestDailySettlementHandlesMixedOffsetsAtMidnight(t *testing.T) {
+	db := newXPTestDB(t)
+	midnight := time.Date(2026, 10, 27, 0, 0, 0, 0, mustShanghai(t))
+	before := midnight.Add(-time.Microsecond)
+	after := midnight.In(time.FixedZone("EST", -5*3600))
+	createSettlementUser(t, db, 121, before, nil, users.ActorTypeHuman, users.StatusNormal, 1)
+	createSettlementUser(t, db, 122, after, nil, users.ActorTypeHuman, users.StatusNormal, 1)
+	svc := newWithPolicy(db, pageConfig.SecurityAndRegistration{})
+	stats, err := svc.settleDailyBase(t.Context(), "2026-10-26", false, 1, midnight.Add(time.Minute))
+	if err != nil || stats.Scanned != 1 || stats.Awarded != 1 {
+		t.Fatalf("settlement across offsets: %+v, %v", stats, err)
+	}
+	var entry xpmodel.Entry
+	if err := db.Take(&entry).Error; err != nil || entry.UserID != 121 || !entry.OccurredAt.Equal(before) {
+		t.Fatalf("unexpected date-boundary award: %+v, %v", entry, err)
+	}
+}
+
 func TestDailyBaseSettlementUsesShanghaiDateAndNeverPaysBeforeRegistration(t *testing.T) {
 	db := newXPTestDB(t)
 	createdAt := time.Date(2026, 10, 26, 15, 59, 59, 0, time.UTC) // 23:59:59 Shanghai.

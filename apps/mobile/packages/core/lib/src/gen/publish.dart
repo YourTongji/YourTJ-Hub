@@ -105,11 +105,21 @@ abstract class AnnouncementPayload with _$AnnouncementPayload {
       _$AnnouncementPayloadFromJson(json);
 }
 
+@freezed
+abstract class PromotedTopic with _$PromotedTopic {
+  const factory PromotedTopic({required int id, required String title}) =
+      _PromotedTopic;
+
+  factory PromotedTopic.fromJson(Map<String, dynamic> json) =>
+      _$PromotedTopicFromJson(json);
+}
+
 /// Server-defined sorts include `following` (sign-in required). Follow
 /// pagination.nextUrl verbatim; its chronological cursor is account-scoped.
 @freezed
 abstract class HomeProps with _$HomeProps {
   const factory HomeProps({
+    @Default([]) List<PromotedTopic> spotlight,
     String? snapshotId,
     @Default([]) List<FeedSeenProof> seenProofs,
     String? actualSort,

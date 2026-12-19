@@ -73,6 +73,15 @@ func SavePlanItem(userID uint64, plan PlanPayload, base int64) (*PlanItem, error
 	return savePlanItem(db.Connect(), userID, plan, base)
 }
 func savePlanItem(conn *gorm.DB, userID uint64, plan PlanPayload, base int64) (*PlanItem, error) {
+	return savePlanItemWithLimit(conn, userID, plan, base, MaxPlanItems)
+}
+
+// SavePlanItemWithLimit takes a server-side allowance. Only the insertion
+// branch consumes a slot. A downgrade never truncates or locks existing data.
+func SavePlanItemWithLimit(userID uint64, plan PlanPayload, base int64, limit int) (*PlanItem, error) {
+	return savePlanItemWithLimit(db.Connect(), userID, plan, base, limit)
+}
+func savePlanItemWithLimit(conn *gorm.DB, userID uint64, plan PlanPayload, base int64, limit int) (*PlanItem, error) {
 	var current *PlanItem
 	var conflict error
 	err := conn.Transaction(func(tx *gorm.DB) error {
@@ -93,7 +102,7 @@ func savePlanItem(conn *gorm.DB, userID uint64, plan PlanPayload, base int64) (*
 			if err := tx.Model(&PlanItem{}).Where("user_id = ?", userID).Count(&count).Error; err != nil {
 				return err
 			}
-			if count >= MaxPlanItems {
+			if count >= int64(max(limit, MaxPlanItems)) {
 				conflict = ErrPlanQuota
 				return nil
 			}

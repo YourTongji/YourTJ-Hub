@@ -4,13 +4,17 @@ import { useI18n } from 'vue-i18n'
 import type { DecorationState, UserDecoration } from '@gooseforum/client'
 import { getDecorations, equipDecorations } from '@/runtime/api'
 import UserAvatar from './UserAvatar.vue'
+import RewardsPanel from './RewardsPanel.vue'
 import UserNickname from './UserNickname.vue'
-const props = defineProps<{ avatarUrl: string; name: string }>()
+const props = defineProps<{ avatarUrl: string; name: string; rewardsOwner?: number }>()
 const emit = defineEmits<{ changed: [decoration: UserDecoration] }>()
 const { t } = useI18n()
 const state = ref<DecorationState>()
 const selected = reactive({ avatarFrame: '', nicknameStyle: '' })
 const loading = ref(false), saving = ref(false), error = ref(''), saved = ref(false)
+const productLabels: Record<string, string> = {
+  frame_basic: 'rewards.basic', frame_advanced: 'rewards.advanced', frame_sponsor: 'rewards.supporter',
+}
 const kinds = ['avatarFrame', 'nicknameStyle'] as const
 async function load() {
   loading.value = true; error.value = ''
@@ -29,9 +33,10 @@ async function save() {
 onMounted(load)
 </script>
 <template>
+<RewardsPanel v-if="props.rewardsOwner" :key="props.rewardsOwner" :owner="props.rewardsOwner" :avatar-url="props.avatarUrl" :name="props.name" :catalog="state?.catalog ?? []" @delivered="load" />
 <section class="mt-4 space-y-3 border-t border-line pt-3">
   <h3 class="text-sm font-semibold">{{ t('decoration.title') }}</h3>
-  <p class="text-xs text-base-content/60">{{ t('decoration.grantHint') }}</p>
+  <p v-if="!props.rewardsOwner" class="text-xs text-base-content/60">{{ t('decoration.grantHint') }}</p>
   <p v-if="loading" role="status">{{ t('decoration.loading') }}</p>
   <template v-if="state">
     <fieldset v-for="kind in kinds" :key="kind" :disabled="saving" class="space-y-2">
@@ -45,9 +50,11 @@ onMounted(load)
           <div class="min-w-0 space-y-2">
             <UserAvatar v-if="kind === 'avatarFrame'" :src="props.avatarUrl" :alt="props.name" :frame="item" class="h-10 w-10 rounded-full" img-class="rounded-full" />
             <UserNickname v-else :style-definition="item" class="text-sm font-semibold">{{ props.name }}</UserNickname>
-            <p class="break-words text-xs">{{ item.name }}</p>
+            <p class="break-words text-xs">{{ props.rewardsOwner && productLabels[item.code] ? t(productLabels[item.code]) : item.name }}</p>
             <p v-if="!item.isEnabled" class="text-xs">{{ t('decoration.disabled') }}</p>
-            <p v-else-if="!state.ownedCodes.includes(item.code)" class="text-xs">{{ t('decoration.locked') }}</p>
+            <p v-else-if="!state.ownedCodes.includes(item.code)" class="text-xs">
+              {{ t(props.rewardsOwner && productLabels[item.code] && item.code !== 'frame_sponsor' ? 'rewards.buy' : 'decoration.locked') }}
+            </p>
           </div>
         </label>
       </div>

@@ -2,9 +2,11 @@ package view
 
 import (
 	"context"
+	"time"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/economyconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/decorationservice"
-	"time"
 )
 
 // UserInfoShow is the authenticated user summary exposed to pages and APIs.
@@ -35,7 +37,7 @@ func BuildUserShow(user users.EntityComplete) *UserInfoShow {
 		Nickname:            user.Nickname,
 		Bio:                 user.Bio,
 		Signature:           user.Signature,
-		Prestige:            user.Prestige,
+		Prestige:            economyconfig.LegacyPrestige(user.Prestige),
 		AvatarUrl:           user.GetWebAvatarUrl(),
 		CreateTime:          user.CreatedAt,
 		CanAccessAdmin:      user.RoleId > 0,

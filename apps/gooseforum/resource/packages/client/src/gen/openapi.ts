@@ -4,6 +4,86 @@
  */
 
 export interface paths {
+    "/api/user/rewards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read my XP, private credit statement and frame catalog
+         * @description Only the authenticated account can read the wallet. Disabled services produce a business failure. The response is private and must not be cached. Business failures use the HTTP 200 error envelope.
+         */
+        get: operations["myRewards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/user/rewards/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record foreground use without trusting a client clock
+         * @description Send an empty object while active. Consecutive server observations add up to a minute once per Shanghai day. An accepted observation does not guarantee settlement. Business failures use the HTTP 200 error envelope.
+         */
+        post: operations["rewardActivity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/user/rewards/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Buy a permanent avatar frame at the server price
+         * @description A delivered order is ready for the existing decoration equip API. A declined order is final. Retry ambiguous failures with the same requestId. The supporter frame cannot be purchased. Business failures use the HTTP 200 error envelope.
+         */
+        post: operations["orderFrame"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forum/topics/heat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Promote a visible topic using my credits
+         * @description Booked means promotion for up to 24 hours on the labelled shelf. Insufficient funds return declined. Unavailable content during fulfilment produces a refund. Retry timeouts with the same requestId. Business failures use the HTTP 200 error envelope.
+         */
+        post: operations["heatTopic"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/user/decorations": {
         parameters: {
             query?: never;
@@ -10179,6 +10259,74 @@ export interface components {
             avatarFrame: string;
             nicknameStyle: string;
         };
+        RewardProduct: {
+            /** @enum {string} */
+            sku: "frame_basic" | "frame_advanced" | "frame_sponsor";
+            price: number;
+            grantOnly: boolean;
+            available: boolean;
+            owned: boolean;
+            pending: boolean;
+        };
+        CreditChange: {
+            /**
+             * Format: date
+             * @description Shanghai booking day. No public source or counterparty information.
+             */
+            day: string;
+            kind: string;
+            /** Format: int64 */
+            delta: number;
+        };
+        RewardWallet: {
+            eligible: boolean;
+            level: number;
+            experience: number;
+            /** @description Positive XP issued on the Shanghai calendar day, excluding history. */
+            todayXp: number;
+            levelFloor: number;
+            /** @description Next XP threshold or zero for an ineligible account or the top level. */
+            nextLevel: number;
+            planLimit: number;
+            stickerLimit: number;
+            paused: boolean;
+            /**
+             * Format: int64
+             * @description Signed credits. Reversals can make this negative.
+             */
+            balance: number;
+            products: components["schemas"]["RewardProduct"][];
+            movements: components["schemas"]["CreditChange"][];
+        };
+        RewardReceipt: {
+            /** @enum {string} */
+            status: "accepted" | "complete" | "booked" | "delivered" | "declined" | "refunded";
+        };
+        RewardActivityInput: Record<string, never>;
+        /** @description Opaque per-intent key. Reuse the same value and payload on a timeout. */
+        RewardRequestId: string;
+        OrderFrameInput: {
+            /** @enum {string} */
+            sku: "frame_basic" | "frame_advanced";
+            requestId: components["schemas"]["RewardRequestId"];
+        };
+        HeatTopicInput: {
+            /** Format: uint64 */
+            topicId: number;
+            /** @enum {integer} */
+            amount: 10 | 50 | 100;
+            requestId: components["schemas"]["RewardRequestId"];
+        };
+        RewardWalletResponse: {
+            /** @constant */
+            code: 0;
+            result: components["schemas"]["RewardWallet"];
+        } | components["schemas"]["ApiFailure"];
+        RewardReceiptResponse: {
+            /** @constant */
+            code: 0;
+            result: components["schemas"]["RewardReceipt"];
+        } | components["schemas"]["ApiFailure"];
         DecorationState: {
             catalog: components["schemas"]["DecorationStyle"][];
             ownedCodes: string[];
@@ -11089,8 +11237,14 @@ export interface components {
             signature: string;
             websiteName: string;
             website: string;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @deprecated
+             * @description Legacy compatibility value. Always zero after the reviewed rewards cutover.
+             */
             prestige: number;
+            /** @description Public tea level as of the previous completed Shanghai day, when enabled. */
+            level?: number;
             isAdmin: boolean;
             topicCount: number;
             replyCount: number;
@@ -12769,8 +12923,14 @@ export interface components {
             actorType: number;
             /** @description Activation flag (0 pending, 1 activated). */
             validate: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @deprecated
+             * @description Legacy compatibility value. Always zero after the reviewed rewards cutover.
+             */
             prestige: number;
+            /** @description Public tea level as of the previous completed Shanghai day, when enabled. */
+            level?: number;
             /** @description Single-entry array with the user's role; null when the user holds no role. */
             roleList: components["schemas"]["AdminUserRoleOption"][] | null;
             /**
@@ -18363,6 +18523,218 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    myRewards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Private result or business failure. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewardWalletResponse"];
+                };
+            };
+            /** @description Missing or invalid session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    rewardActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewardActivityInput"];
+            };
+        };
+        responses: {
+            /** @description Private result or business failure. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewardReceiptResponse"];
+                };
+            };
+            /** @description Unknown fields, malformed JSON or more than 128 bytes. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing or invalid session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Ineligible account or rejected cookie CSRF check. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Interaction rate limit exceeded. */
+            429: {
+                headers: {
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimitedFailure"];
+                };
+            };
+        };
+    };
+    orderFrame: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderFrameInput"];
+            };
+        };
+        responses: {
+            /** @description Private result or business failure. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewardReceiptResponse"];
+                };
+            };
+            /** @description Unknown fields, malformed JSON or more than 1024 bytes. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing or invalid session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Ineligible account or rejected cookie CSRF check. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Interaction rate limit exceeded. */
+            429: {
+                headers: {
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimitedFailure"];
+                };
+            };
+        };
+    };
+    heatTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HeatTopicInput"];
+            };
+        };
+        responses: {
+            /** @description Private result or business failure. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewardReceiptResponse"];
+                };
+            };
+            /** @description Unknown fields, malformed JSON or more than 1024 bytes. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Missing or invalid session. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Ineligible account or rejected cookie CSRF check. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Interaction rate limit exceeded. */
+            429: {
+                headers: {
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimitedFailure"];
+                };
+            };
+        };
+    };
     myDecorations: {
         parameters: {
             query?: never;

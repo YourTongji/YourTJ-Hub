@@ -1,9 +1,10 @@
-# Cross-platform points settlement
+# Credit service deployment
 
-`Planned`: this directory reserves the deployment home for [credit](https://github.com/linux-do/credit).
-There is no deployed service or forum integration here. The forum-local reward ledger is implemented
-inside `apps/gooseforum` and is distinct from this planned settlement service.
+`Partial` — the optional [Credit binary](../../apps/gooseforum/cmd/credit/main.go)
+and [Mall binary](../../apps/gooseforum/cmd/mall/main.go) share a source tree with
+Hub. Each runs under its own PostgreSQL role. This directory holds no live
+credentials or automatic deployment.
 
-The target integration uses the forum's built-in OIDC Provider (numeric `sub` = `users.id`) and the
-credit merchant distribution API. Product constraints, current ledger limits and integration assumptions
-are maintained in the [points specification](../../docs/product/credit-and-escrow.md).
+Review the [product rules](../../docs/product/credit-and-escrow.md) and follow
+the [cutover and recovery tutorial](../../docs/operations/rewards-cutover.md)
+before enabling the services.

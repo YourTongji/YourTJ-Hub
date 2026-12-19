@@ -15,10 +15,12 @@ void main() {
       };
       final payload = SitePayload.fromJson({
         ...publicSite,
+        if (!legacy) 'rewardsEnabled': true,
         if (legacy) 'externalLinks': '<meta name="legacy-head"/>',
       });
 
-      expect(payload.toJson(), publicSite);
+      expect(payload.rewardsEnabled, !legacy);
+      expect(payload.toJson(), {...publicSite, 'rewardsEnabled': !legacy});
     });
   }
 }

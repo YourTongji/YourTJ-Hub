@@ -71,6 +71,7 @@ func Run() {
 
 func registerJobs() {
 	slog.Info("start cron")
+	registerRewards()
 	if _, err := scheduler.AddFunc("* * * * *", upCmd(inboxmailservice.Monitor)); err != nil {
 		slog.Error("register inbox monitor failed")
 	}

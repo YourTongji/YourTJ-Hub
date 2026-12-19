@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/feed"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
 	"gorm.io/gorm"
 	"strconv"
@@ -165,6 +166,9 @@ func SetState(ctx context.Context, userId, topicId uint64, field string, active 
 			} else if err := topics.DecrementRepostTx(tx, topicId); err != nil {
 				return err
 			}
+		}
+		if err := topics.RewardInteractionTx(tx, userId, topicId, 0, kind, active); err != nil {
+			return err
 		}
 		if err := feed.CreditTx(tx, userId, topicId, kind, active, time.Now()); err != nil {
 			return err

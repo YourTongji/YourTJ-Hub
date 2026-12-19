@@ -396,7 +396,7 @@ class ScheduleSyncController {
         }) {
           _reconcile(id, remote[id]);
         }
-        final overflow = _plans.length - kMaxPlans;
+        final overflow = _plans.length - store.planLimit;
         if (overflow > 0) {
           for (final p
               in _plans
@@ -517,7 +517,7 @@ class ScheduleSyncController {
   bool restoreDraft(String id) {
     final draft = drafts.value[id];
     if (_disposed || draft == null) return false;
-    if (_content.length >= kMaxPlans) {
+    if (_content.length >= store.planLimit) {
       blocked.value = true;
       return false;
     }

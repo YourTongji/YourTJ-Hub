@@ -67,7 +67,7 @@ YourTJ Hub 希望让校园经验、问题与观点不再消失在短暂的信息
 | 移动端页面与正式分发 | `Current` | Flutter 原生客户端，中英日德四语言、社区／课程／排课／Wiki；iPhone／iPad 已上架 App Store，Android 提供正式 APK |
 | 原生推送与设备验收 | `Partial` | APNs／JPush／OEM 投递、签名升级与校园小组件的真机矩阵仍需逐版本验证；见[移动端边界](./docs/product/current-state.md) |
 | API 契约 | `Partial` | OpenAPI 校验、TypeScript 生成与契约测试已落地，全部非排除 `/api` 路由已纳管并有 CI 门禁；OIDC 标准端点与自动 Dart 生成尚未覆盖 |
-| 积分 | `Partial` | 论坛内积分账本已落地（发帖/回复奖励幂等入账、删除原子回滚）；跨服务结算（credit）仍未实现 |
+| 积分 | `Partial` | 默认使用论坛内积分。[XP、独立积分账本与商城](docs/product/credit-and-escrow.md)需审核规则并完成[迁移核对](docs/operations/rewards-cutover.md)后启用 |
 
 ## 架构
 

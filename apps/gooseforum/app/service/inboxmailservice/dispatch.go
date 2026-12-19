@@ -286,7 +286,8 @@ func failDispatch(db *gorm.DB, ref inboxmail.CampaignRunEntity, claimed *taskQue
 			status = taskQueue.StatusFailed
 			updates["status"] = inboxmail.RunStatusFailed
 			updates["failed_count"] = gorm.Expr("failed_count+?", attempted)
-			updates["finished_at"] = now.UTC()
+			// Match the precision of the recovery eligibility check and PostgreSQL.
+			updates["finished_at"] = now.UTC().Truncate(time.Microsecond)
 			if err := tx.Model(&w.campaign).Update("status", inboxmail.CampaignStatusFailed).Error; err != nil {
 				return err
 			}

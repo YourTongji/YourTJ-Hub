@@ -20,7 +20,12 @@ func stickerLibraryError(err error) component.Response {
 	case errors.Is(err, stickerservice.ErrLibraryFull):
 		return component.FailResponseCode(component.MessageStickerLibraryFull, component.MessageParams{"limit": stickerservice.MaxLibraryItems})
 	case errors.Is(err, stickerservice.ErrUploadQuota):
-		return component.FailResponseCode(component.MessageStickerUploadQuota, component.MessageParams{"limit": stickerservice.MaxPersonalUploads})
+		limit := stickerservice.MaxPersonalUploads
+		var quota *stickerservice.UploadQuotaError
+		if errors.As(err, &quota) {
+			limit = quota.Limit
+		}
+		return component.FailResponseCode(component.MessageStickerUploadQuota, component.MessageParams{"limit": limit})
 	case errors.Is(err, stickerservice.ErrInvalidLibraryInput):
 		return component.FailResponseCode(component.MessageRequestInvalidParams, nil)
 	case errors.Is(err, stickerservice.ErrFileRequired):

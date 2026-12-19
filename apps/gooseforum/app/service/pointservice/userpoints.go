@@ -8,9 +8,12 @@ import (
 	"time"
 
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/economyconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pointsRecord"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/rewardevent"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userPoints"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
+	s "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/internal/settlement"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -50,6 +53,9 @@ func RewardPoints(userId uint64, points int64, action PointsAction, sourceKey st
 }
 
 func ReversePostRewardTx(tx *gorm.DB, userId, postID uint64) error {
+	if economyconfig.Enabled() {
+		return rewardevent.WithdrawReplyTx(tx, postID, userId)
+	}
 	return applyPointsTx(tx, userId, -PostCreatedReward, PointsActionPostDeleted,
 		fmt.Sprintf("post-deleted:%d", postID), fmt.Sprintf("post:%d", postID))
 }
@@ -58,6 +64,9 @@ func ReversePostRewardTx(tx *gorm.DB, userId, postID uint64) error {
 // 供软删生命周期删除路径使用：与 ReversePostRewardTx 共享 applyPointsTx 的
 // 幂等语义（points_record.source_key 唯一 + 既有 tombstone 检查）。
 func ReversePostReward(userId, postID uint64) error {
+	if economyconfig.Enabled() {
+		return db.Connect().Transaction(func(tx *gorm.DB) error { return rewardevent.WithdrawReplyTx(tx, postID, userId) })
+	}
 	return applyPoints(userId, -PostCreatedReward, PointsActionPostDeleted,
 		fmt.Sprintf("post-deleted:%d", postID), fmt.Sprintf("post:%d", postID))
 }
@@ -65,6 +74,9 @@ func ReversePostReward(userId, postID uint64) error {
 // RestorePostRewardTx undoes the recorded reversal, not a new publication
 // reward. The caller must already hold the restored post's write lock.
 func RestorePostRewardTx(tx *gorm.DB, userID, postID uint64) error {
+	if economyconfig.Enabled() {
+		return nil
+	}
 	lock := clause.Locking{Strength: "UPDATE"}
 	var participant struct{ ID uint64 }
 	if err := tx.Table("users").Clauses(lock).Select("id").Where("id = ?", userID).Take(&participant).Error; err != nil {
@@ -105,6 +117,10 @@ func applyPoints(userId uint64, points int64, action PointsAction, sourceKey, or
 }
 
 func applyPointsTx(tx *gorm.DB, userId uint64, points int64, action PointsAction, sourceKey, originalSourceKey string) error {
+	// Legacy queue replays cannot issue a new award after the ledger switch.
+	if economyconfig.Enabled() {
+		return nil
+	}
 	if userId == 0 || sourceKey == "" {
 		return nil
 	}
@@ -269,6 +285,9 @@ func applyPointsTx(tx *gorm.DB, userId uint64, points int64, action PointsAction
 }
 
 func InitUserPointsTx(tx *gorm.DB, userId uint64, points int64) error {
+	if economyconfig.Enabled() {
+		return rewardevent.ContentTx(tx, s.Registration, userId, userId, 0, false)
+	}
 	var userPoint userPoints.Entity
 	if err := tx.Where("user_id = ?", userId).Take(&userPoint).Error; err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return err

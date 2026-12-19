@@ -9,10 +9,10 @@
 > Last verified: 2026-08-07
 
 yourtj is a community platform for Tongji campus members. The forum is the core public discussion space;
-unified auth (built-in OIDC Provider), search (Meilisearch), and cross-platform points (credit, `Planned`) are shared identity,
+unified auth (built-in OIDC Provider), search (Meilisearch), and cross-platform points (Credit, `Partial`) are shared identity,
 infrastructure, and settlement subdomains. The product goal is to accumulate campus information, build
 trusted discussion, and share an identity across the forum, courses, reviews and campus services.
-Cross-platform points settlement remains `Planned`.
+[Credit settlement](credit-and-escrow.md) requires an explicitly approved cutover.
 
 ## User value
 

@@ -12,6 +12,7 @@ import 'navigation/account_return.dart';
 import 'analytics/analytics_host.dart';
 import 'router.dart';
 import 'private_notes.dart';
+import 'reward_activity.dart';
 import 'app_locale.dart';
 import 'external_link_policy.dart';
 import 'site_theme.dart';
@@ -153,6 +154,7 @@ class _AppBusinessHosts extends ConsumerWidget {
 
     // Restore opted-in native delivery and notification navigation.
     ref.watch(pushBootstrapProvider);
+    ref.watch(rewardActivityProvider);
     ref.watch(appleAuthBootstrapProvider);
     ref.listen(scheduleWidgetLinkProvider, (_, next) {
       final uri = next.valueOrNull;

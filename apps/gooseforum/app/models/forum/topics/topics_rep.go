@@ -10,6 +10,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/pageutil"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/queryopt"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/feed"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/rewardevent"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -588,6 +589,11 @@ func UpdateProcessStatusTx(tx *gorm.DB, id uint64, processStatus int8) error {
 	}
 	if result.RowsAffected == 0 {
 		return gorm.ErrRecordNotFound
+	}
+	if processStatus == ProcessStatusBlocked {
+		if err := rewardevent.BlockTx(tx, id, 0); err != nil {
+			return err
+		}
 	}
 	return feed.MarkTx(tx, id)
 
