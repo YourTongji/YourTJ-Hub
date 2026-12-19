@@ -126,8 +126,11 @@ Review the aggregate JSON and store its `Digest` and cutoff with the approval.
 The preview reads a consistent snapshot. Each eligible account receives the
 proposed +250 baseline once if there is recent activity evidence within 90 days.
 Only actual first-public times on still-visible, ordinary forum content provide
-daily backfill. The earliest qualifying topic earns +10 and reply +5 per Shanghai
-day. No past heartbeat, like, check-in, Wiki contribution or registration duration
+daily backfill. Compare actual publication instants across time zones. The earliest
+qualifying topic earns +10 and reply +5 per Shanghai day. Equal instants use the
+smaller post ID. Later qualifying posts still count toward recent activity, even
+if only the later post falls within the 90-day window. No past heartbeat, like,
+check-in, Wiki contribution or registration duration
 is inferred. Old prestige affects only the Credit opening. Hub retains restricted
 source keys, rule version and account attribution for reversals. Preserve the
 original legacy rows and backup for audit.

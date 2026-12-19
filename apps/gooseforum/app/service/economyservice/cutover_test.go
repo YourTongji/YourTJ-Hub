@@ -21,19 +21,27 @@ import (
 func TestMigrationPreview(t *testing.T)           { assertCutover(t, false) }
 func TestPostgreSQLMigrationPreview(t *testing.T) { assertCutover(t, true) }
 
-func assertCutover(t *testing.T, pg bool) {
-	ctx := t.Context()
+func cutoverFixture(t *testing.T, pg bool) *Service {
+	t.Helper()
 	svc := stores(t, pg)
 	db := svc.DB
-	at := time.Date(2026, 12, 16, 16, 0, 0, 0, time.UTC)
-	prior := at.Add(-time.Hour)
 	t.Setenv("YOURTJ_REWARDS_POLICY", s.PolicyVersion)
 	if err := db.AutoMigrate(append(xp.Models(), &posts.Entity{}, &topics.Entity{}, &userStatistics.Entity{}, &userBadges.Entity{}, &userPoints.Entity{}, &rewardevent.Batch{}, &rewardevent.Snapshot{}, &rewardevent.Fact{})...); err != nil {
 		t.Fatal(err)
 	}
-	if err := xpservice.EnsureInitialRules(ctx, db); err != nil {
+	if err := xpservice.EnsureInitialRules(t.Context(), db); err != nil {
 		t.Fatal(err)
 	}
+	return svc
+}
+
+func assertCutover(t *testing.T, pg bool) {
+	ctx := t.Context()
+	svc := cutoverFixture(t, pg)
+	db := svc.DB
+	at := time.Date(2026, 12, 16, 16, 0, 0, 0, time.UTC)
+	prior := at.Add(-time.Hour)
+
 	if err := db.Table("users").Where("id = ?", 7).UpdateColumns(map[string]any{"created_at": prior, "prestige": 360}).Error; err != nil {
 		t.Fatal(err)
 	}
@@ -113,5 +121,73 @@ func assertCutover(t *testing.T, pg bool) {
 	check(0)
 	if err := db.Model(&rewardevent.Fact{}).Where("user_id=? AND status=? AND credit_status=?", 7, rewardevent.Done, s.Opening).Count(&n).Error; err != nil || n != 3 {
 		t.Fatal("opening facts", n, err)
+	}
+}
+
+func TestBackfillUsesFirstAndLastActivity(t *testing.T)           { assertHistoryWindow(t, false) }
+func TestPostgreSQLBackfillUsesFirstAndLastActivity(t *testing.T) { assertHistoryWindow(t, true) }
+
+func assertHistoryWindow(t *testing.T, pg bool) {
+	ctx := t.Context()
+	svc := cutoverFixture(t, pg)
+	db := svc.DB
+	cutoff := time.Date(2026, 12, 16, 4, 0, 0, 0, time.UTC)
+	boundary := cutoff.AddDate(0, 0, -90)
+	topic := boundary.AddDate(0, 0, -1)
+	// Same Shanghai day. The first reply is outside the activity window,
+	// but the later one is inside. Their stored local times sort backwards.
+	first := boundary.Add(-time.Hour).In(time.FixedZone("CST", 8*3600))
+	last := boundary.Add(time.Hour)
+	tie := first.UTC()
+
+	if err := db.Table("users").Where("id = ?", 7).UpdateColumn("created_at", topic).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range []any{
+		&topics.Entity{Id: 100, FirstPostId: 101, UserId: 7, FirstPublicAt: &topic, Status: 1},
+		&posts.Entity{Id: 101, TopicId: 100, UserId: 7, PostNo: 1, FirstPublicAt: &topic},
+		&posts.Entity{Id: 102, TopicId: 100, UserId: 7, PostNo: 2, FirstPublicAt: &last},
+		&posts.Entity{Id: 103, TopicId: 100, UserId: 7, PostNo: 3, FirstPublicAt: &first},
+		&posts.Entity{Id: 104, TopicId: 100, UserId: 7, PostNo: 4, FirstPublicAt: &tie},
+	} {
+		if err := db.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	report, err := svc.Preview(ctx, cutoff)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.XP != 265 || report.Levels[2] != 1 {
+		t.Errorf("expected one topic, one reply and active baseline, got %+v", report)
+	}
+	if err := svc.Stage(ctx, cutoff, report.Digest, 7); err != nil {
+		t.Fatal(err)
+	}
+	var reply rewardevent.Fact
+	if err := db.Where("kind = ?", s.Reply).Take(&reply).Error; err != nil || reply.Source != "reply:103" || !reply.OccurredAt.Equal(first) {
+		t.Errorf("wrong first reply %q at %s: %v", reply.Source, reply.OccurredAt, err)
+	}
+	var snapshot rewardevent.Snapshot
+	if err := db.Take(&snapshot, 7).Error; err != nil || snapshot.Activity == nil || !snapshot.Activity.Equal(last) {
+		t.Errorf("last activity %v: %v", snapshot.Activity, err)
+	}
+	if err := svc.Resume(ctx, report.Digest); err != nil {
+		t.Fatal(err)
+	}
+	engine := xpservice.NewWithPolicy(db, svc.Security)
+	for _, tc := range []struct {
+		id   uint64
+		want int64
+	}{{102, 265}, {104, 265}, {103, 260}, {103, 260}} {
+		if err := rewardevent.WithdrawReplyTx(db, tc.id, 7); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.Drain(ctx, 20); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := engine.CurrentBalance(ctx, 7); err != nil || got != tc.want {
+			t.Fatalf("withdrawal of reply %d: got %d XP, want %d: %v", tc.id, got, tc.want, err)
+		}
 	}
 }

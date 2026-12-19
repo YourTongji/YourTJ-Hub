@@ -5,6 +5,7 @@ package settlement
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 	_ "time/tzdata"
 )
@@ -151,10 +152,16 @@ type MallResult struct {
 type Mall func(context.Context, MallRequest) (MallResult, error)
 
 func ValidHeat(amount int64) bool { return amount == 10 || amount == 50 || amount == 100 }
-func ShanghaiDay(at time.Time) string {
+
+// Reuse the immutable zone when scanning every public post in a snapshot.
+var shanghai = sync.OnceValue(func() *time.Location {
 	zone, err := time.LoadLocation("Asia/Shanghai")
 	if err != nil {
 		panic(err)
 	} // zoneinfo is embedded in all three binaries.
-	return at.In(zone).Format(time.DateOnly)
+	return zone
+})
+
+func ShanghaiDay(at time.Time) string {
+	return at.In(shanghai()).Format(time.DateOnly)
 }

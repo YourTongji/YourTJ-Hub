@@ -38,6 +38,11 @@ type historicalSource struct {
 	Delta   int64
 }
 
+type accountHistory struct {
+	first  []historicalSource
+	latest time.Time
+}
+
 type legacy struct {
 	UserID        uint64
 	ActorType     int8
@@ -169,17 +174,15 @@ func (svc *Service) scan(tx *gorm.DB, cutoff time.Time, report *MigrationReport,
 			initial := max(amount, a.Prestige)
 			report.Initial += initial
 			report.Compensation += initial - amount
-			rows := history[a.UserID]
+			evidence := history[a.UserID]
+			rows := evidence.first
 			activity := a.Activity
 			if activity != nil && activity.After(cutoff) {
 				activity = nil
 				report.AfterCutoff++
 			}
-			for _, row := range rows {
-				if activity == nil || row.At.After(*activity) {
-					at := row.At
-					activity = &at
-				}
+			if !evidence.latest.IsZero() && (activity == nil || evidence.latest.After(*activity)) {
+				activity = &evidence.latest
 			}
 			if activity != nil && !activity.Before(cutoff.AddDate(0, 0, -90)) {
 				rows = append(rows, historicalSource{Kind: "baseline", Key: fmt.Sprintf("baseline:%d", a.UserID), At: activity.UTC(), Delta: 250})
@@ -218,8 +221,8 @@ func (svc *Service) scan(tx *gorm.DB, cutoff time.Time, report *MigrationReport,
 
 // Only actual first-public timestamps establish a day. Never infer one from
 // account age, last modification, an estimate or a sync projection.
-func contentEvidence(tx *gorm.DB, ids []uint64, cutoff time.Time, report *MigrationReport) (map[uint64][]historicalSource, error) {
-	out := make(map[uint64][]historicalSource)
+func contentEvidence(tx *gorm.DB, ids []uint64, cutoff time.Time, report *MigrationReport) (map[uint64]accountHistory, error) {
+	out := make(map[uint64]accountHistory)
 	if len(ids) == 0 {
 		return out, nil
 	}
@@ -229,12 +232,14 @@ func contentEvidence(tx *gorm.DB, ids []uint64, cutoff time.Time, report *Migrat
 		Where("t.status = 1 AND t.topic_type = ? AND t.process_status = ? AND t.visibility_status = ? AND t.deleted_at IS NULL AND t.retention_status <> ?", topics.TopicTypeForum, topics.ProcessStatusNormal, topics.VisibilityActive, topics.RetentionPurged).
 		Where("first_post.post_no = 1 AND first_post.process_status = ? AND first_post.visibility_status = ? AND first_post.deleted_at IS NULL AND first_post.retention_status <> ?", posts.ProcessStatusNormal, posts.VisibilityActive, posts.RetentionPurged).
 		Where("p.process_status = ? AND p.visibility_status = ? AND p.deleted_at IS NULL AND p.retention_status <> ?", posts.ProcessStatusNormal, posts.VisibilityActive, posts.RetentionPurged).
-		Order("p.user_id,p.first_public_at,p.id").Rows()
+		Order("p.user_id,p.id").Rows()
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = cursor.Close() }()
-	seen := make(map[string]bool)
+	// SQLite may store different offsets. Compare instants in Go and use
+	// ascending post ID as the stable tie-breaker for simultaneous posts.
+	firstIndex := make(map[string]int)
 	for cursor.Next() {
 		var uid, id, topic, floor uint64
 		var at *time.Time
@@ -254,12 +259,24 @@ func contentEvidence(tx *gorm.DB, ids []uint64, cutoff time.Time, report *Migrat
 		if floor == 1 {
 			kind, id, delta = s.Topic, topic, 10
 		}
-		day := fmt.Sprintf("%d:%s:%s", uid, kind, s.ShanghaiDay(*at))
-		if seen[day] {
-			continue
+		// Later publications can establish recent activity even when the
+		// first publication that day fell outside the 90-day window.
+		h := out[uid]
+		if at.After(h.latest) {
+			h.latest = at.UTC()
 		}
-		seen[day] = true
-		out[uid] = append(out[uid], historicalSource{Kind: kind, Key: fmt.Sprintf("%s:%d", kind, id), TopicID: topic, At: at.UTC(), Delta: delta})
+		day := fmt.Sprintf("%d:%s:%s", uid, kind, s.ShanghaiDay(*at))
+		i, ok := firstIndex[day]
+		if !ok || at.Before(h.first[i].At) {
+			source := historicalSource{Kind: kind, Key: fmt.Sprintf("%s:%d", kind, id), TopicID: topic, At: at.UTC(), Delta: delta}
+			if !ok {
+				firstIndex[day] = len(h.first)
+				h.first = append(h.first, source)
+			} else {
+				h.first[i] = source
+			}
+		}
+		out[uid] = h
 	}
 	return out, cursor.Err()
 }
