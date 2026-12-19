@@ -16,9 +16,9 @@ import {
   X,
 } from '@lucide/vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
-import SiteSelect from '@/site/components/SiteSelect.vue'
+import SlotMultiSelect from './SlotMultiSelect.vue'
 import { useScheduleStore } from '@/site/composables/useScheduleStore'
-import { getPkCourseDetails, getPkCoursesByTime } from '@/runtime/pk-api'
+import { getPkCourseDetails, getPkCoursesByMajor, getPkCoursesByTime } from '@/runtime/pk-api'
 import { getCourseBaseCode, type PkConflictItem } from '@/site/utils/pkConflict'
 import { sortPlannedFirst, sortPlannedCoursesFirst } from '@/site/utils/pkCourseOrder'
 import { getRowSection, getSectionRangeText } from '@/site/utils/timetable'
@@ -72,19 +72,42 @@ interface CellCandidate {
   detail: PkCourseDetail
 }
 
-const nature = ref('')
-const campus = ref('')
-const scope = ref('')
-const plan = computed(() => new Set(store.state.commonLists.compulsoryCourses.map(c => c.courseCode)))
+const nature = ref<string[]>([])
+const campus = ref<string[]>([])
+const scope = ref<string[]>([])
+// Restoring a timetable does not necessarily restore the course picker cache.
+const localPlan = ref<PkCourse[]>([])
+const planCourses = computed(() => store.state.commonLists.compulsoryCourses.length
+  ? store.state.commonLists.compulsoryCourses : localPlan.value)
+const plan = computed(() => new Set(planCourses.value.map(c => c.courseCode)))
+const majorKey = computed(() => {
+  const { grade, major, calendarId } = store.state.majorSelected
+  return JSON.stringify([calendarId, grade, major])
+})
+watch(majorKey, () => { localPlan.value = []; scope.value = [] })
+async function loadPlan() {
+  const key = majorKey.value
+  const { grade, major, calendarId } = store.state.majorSelected
+  if (!grade || !major || !calendarId || plan.value.size) return
+  try {
+    const courses = await getPkCoursesByMajor(grade, major, calendarId)
+    if (key === majorKey.value) localPlan.value = courses
+  } catch {
+    // Leave plan filtering unavailable if the curriculum could not be loaded.
+  }
+}
 function clearFilters() {
-  nature.value = campus.value = scope.value = searchKeyword.value = ''
+  nature.value = []
+  campus.value = []
+  scope.value = []
+  searchKeyword.value = ''
 }
 watch(() => store.state.majorSelected.calendarId, () => { clearFilters(); classCache.value.clear() })
-watch(plan, () => { scope.value = '' })
+watch(plan, () => { scope.value = [] })
 function matches(code: string, labels?: string[], sites?: string | string[]) {
-  return (!nature.value || labels?.includes(nature.value)) &&
-    (!campus.value || campusText(sites).split('、').includes(campus.value)) &&
-    (!scope.value || (plan.value.size > 0 && plan.value.has(code) === (scope.value === 'in')))
+  return (!nature.value.length || labels?.some(label => nature.value.includes(label))) &&
+    (!campus.value.length || campusText(sites).split('、').some(site => campus.value.includes(site))) &&
+    (!scope.value.length || (plan.value.size > 0 && scope.value.includes(plan.value.has(code) ? 'in' : 'out')))
 }
 
 const searchKeyword = ref('')
@@ -128,7 +151,7 @@ const stagedCandidates = computed<CellCandidate[]>(() => {
       }
     }
   }
-  const plannedCodes = new Set(store.state.commonLists.compulsoryCourses.map((course) => course.courseCode))
+  const plannedCodes = plan.value
   return sortPlannedFirst(
     list,
     (candidate) => candidate.detail.isExclusive === true || plannedCodes.has(candidate.courseCode),
@@ -165,7 +188,7 @@ const filteredSlotElectives = computed(() => {
           campusText(course.campus).toLowerCase().includes(kw)
         )
       })
-  return sortPlannedCoursesFirst(filtered.filter(c => matches(c.courseCode, c.courseNature, c.campus)), store.state.commonLists.compulsoryCourses)
+  return sortPlannedCoursesFirst(filtered.filter(c => matches(c.courseCode, c.courseNature, c.campus)), planCourses.value)
 })
 
 async function fetchSlotCourses() {
@@ -173,6 +196,7 @@ async function fetchSlotCourses() {
   const calendarId = store.state.majorSelected.calendarId ?? 0
   // P10 groups period 10 with 11–12, unlike the visual timetable.
   const rowSec = props.section === 10 ? 6 : getRowSection(props.section, calendarId)
+  void loadPlan()
   const seq = ++slotRequestSeq
 
   loadingSlotCourses.value = true
@@ -240,7 +264,7 @@ async function toggleExpandCourse(course: PkCourse) {
 }
 
 function getCourseClasses(code: string): PkCourseDetail[] {
-  return (classCache.value.get(code) || []).filter(d => !campus.value || campusText(d.campus).split('、').includes(campus.value))
+  return (classCache.value.get(code) || []).filter(d => !campus.value.length || campusText(d.campus).split('、').some(site => campus.value.includes(site)))
 }
 
 function isSlotMatch(detail: PkCourseDetail): boolean {
@@ -407,13 +431,12 @@ function tryStageStagedCandidate(candidate: CellCandidate) {
         </div>
 
         <div class="grid grid-cols-2 items-center gap-2 border-b border-base-200 px-4 py-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:px-5">
-          <SiteSelect v-model="nature" :label="t('schedule.slotNature')" :placeholder="t('schedule.slotNature')"
-            :options="natures.map(value => ({ value, label: value }))" clearable searchable
-            :search-placeholder="t('schedule.selectSearchPlaceholder')" :empty-text="t('schedule.selectSearchEmpty')" />
-          <SiteSelect v-model="campus" :label="t('schedule.slotSite')" :placeholder="t('schedule.slotSite')"
-            :options="campuses.map(value => ({ value, label: value }))" clearable />
-          <SiteSelect v-if="plan.size" v-model="scope" :label="t('schedule.slotPlan')" :placeholder="t('schedule.slotPlan')"
-            :options="[{value: 'in', label: t('schedule.slotIn')}, {value: 'out', label: t('schedule.slotOut')}]" clearable />
+          <SlotMultiSelect v-model="nature" :label="t('schedule.slotNature')"
+            :options="natures.map(value => ({ value, label: value }))" searchable />
+          <SlotMultiSelect v-model="campus" :label="t('schedule.slotSite')"
+            :options="campuses.map(value => ({ value, label: value }))" />
+          <SlotMultiSelect v-if="plan.size" v-model="scope" :label="t('schedule.slotPlan')"
+            :options="[{value: 'in', label: t('schedule.slotIn')}, {value: 'out', label: t('schedule.slotOut')}]" />
           <span v-else class="px-2 text-xs text-base-content/55">{{ t('schedule.slotNoPlan') }}</span>
           <button type="button" class="rounded-lg px-3 py-2 text-xs font-medium text-primary hover:bg-primary/10" @click="clearFilters">{{ t('schedule.slotReset') }}</button>
         </div>

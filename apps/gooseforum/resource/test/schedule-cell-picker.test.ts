@@ -4,13 +4,14 @@ import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/t
 
 import { i18n } from '../src/runtime/i18n'
 
-import SiteSelect from '../src/site/components/SiteSelect.vue'
+import SlotMultiSelect from '../src/site/components/schedule/SlotMultiSelect.vue'
 import ScheduleCellPicker from '../src/site/components/schedule/ScheduleCellPicker.vue'
 import { useScheduleStore } from '../src/site/composables/useScheduleStore'
-import { getPkCourseDetails, getPkCoursesByTime } from '../src/runtime/pk-api'
+import { getPkCourseDetails, getPkCoursesByMajor, getPkCoursesByTime } from '../src/runtime/pk-api'
 import type { PkCourse, PkCourseDetail, PkCourseOnTable, PkStagedCourse } from '../src/site/types/pk'
 
 vi.mock('../src/runtime/pk-api', () => ({
+  getPkCoursesByMajor: vi.fn(async () => []),
   getPkCoursesByTime: vi.fn(async () => ({ courses: [], auxiliaryReady: true })),
   getPkCourseDetails: vi.fn(async () => ({})),
 }))
@@ -339,18 +340,29 @@ describe('ScheduleCellPicker 时段备选课程选择框', () => {
     })
     const wrapper = mountPicker(5, 1)
     await flushPromises()
-    const [type, site, plan] = wrapper.findAllComponents(SiteSelect)
-    type!.vm.$emit('update:modelValue', '专业选修课')
-    site!.vm.$emit('update:modelValue', '四平路校区')
-    plan!.vm.$emit('update:modelValue', 'out')
+    const [type, site, plan] = wrapper.findAllComponents(SlotMultiSelect)
+    type!.vm.$emit('update:modelValue', ['专业选修课'])
+    site!.vm.$emit('update:modelValue', ['四平路校区'])
+    plan!.vm.$emit('update:modelValue', ['out'])
     await flushPromises()
     const names = () => document.querySelector('[role="dialog"]')?.textContent
     expect(names()).toContain('课程B')
     expect(names()).not.toMatch(/课程[ACD]/)
-    plan!.vm.$emit('update:modelValue', 'in')
+    plan!.vm.$emit('update:modelValue', ['in'])
     await flushPromises()
     expect(names()).toContain('课程A')
     expect(names()).not.toContain('课程B')
+    type!.vm.$emit('update:modelValue', ['专业选修课', '通识必修课'])
+    plan!.vm.$emit('update:modelValue', ['in', 'out'])
+    await flushPromises()
+    expect(names()).toContain('课程D')
+    expect(names()).toContain('课程B')
+    expect(names()).not.toContain('课程C')
+    site!.vm.$emit('update:modelValue', ['四平路校区', '嘉定校区'])
+    await flushPromises()
+    expect(names()).toContain('课程C')
+    site!.vm.$emit('update:modelValue', ['四平路校区'])
+    await flushPromises()
     const reset = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(b => b.textContent?.trim() === i18n.global.t('schedule.slotReset'))
     reset!.click()
     await flushPromises()
@@ -361,5 +373,12 @@ describe('ScheduleCellPicker 时段备选课程选择框', () => {
     mountPicker(1, 10)
     await flushPromises()
     expect(getPkCoursesByTime).toHaveBeenCalledWith(expect.any(Number), 1, 6, true)
+  })
+  test('恢复课表后直接打开空格也可使用培养方案筛选', async () => {
+    vi.mocked(getPkCoursesByMajor).mockResolvedValueOnce([makeCourse('A')])
+    const wrapper = mountPicker(3, 2)
+    await flushPromises()
+    expect(getPkCoursesByMajor).toHaveBeenCalledWith(2025, '00301', 121)
+    expect(wrapper.findAllComponents(SlotMultiSelect)).toHaveLength(3)
   })
 })

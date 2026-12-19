@@ -365,9 +365,9 @@ class ScheduleCellPickerSheet extends ConsumerStatefulWidget {
 }
 
 class _SlotState extends ConsumerState<ScheduleCellPickerSheet> {
-  String nature = '';
-  String campus = '';
-  String scope = '';
+  final nature = <String>{};
+  final campus = <String>{};
+  final scope = <String>{};
   Set<String> planned = {};
   int get day => widget.day;
   int get section => widget.section;
@@ -381,7 +381,9 @@ class _SlotState extends ConsumerState<ScheduleCellPickerSheet> {
 
   Future<void> _loadPlan() async {
     final major = ref.read(scheduleStoreProvider).majorSelected;
-    if (major.major == null || major.grade == null || major.calendarId == null) {
+    if (major.major == null ||
+        major.grade == null ||
+        major.calendarId == null) {
       return;
     }
     try {
@@ -400,38 +402,93 @@ class _SlotState extends ConsumerState<ScheduleCellPickerSheet> {
     }
   }
 
-  Widget _filter(
-    String title,
-    String value,
-    Iterable<String> values,
-    ValueChanged<String> select,
-  ) {
+  Widget _filter(String title, Set<String> selected, Iterable<String> values) {
     final options = values.where((v) => v.isNotEmpty).toSet();
-    return PopupMenuButton<String>(
-      enabled: options.isNotEmpty,
-      initialValue: value,
-      onSelected: (v) => setState(() => select(v)),
-      itemBuilder: (_) => [
-        for (final v in ['', ...options])
-          CheckedPopupMenuItem<String>(
-            value: v,
-            checked: value == v,
-            child: GfText(v.isEmpty ? title : v),
+    final l = AppLocalizations.of(context);
+    return ActionChip(
+      side: BorderSide.none,
+      backgroundColor: selected.isEmpty
+          ? null
+          : Theme.of(context).colorScheme.primaryContainer,
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GfText(
+            selected.isEmpty
+                ? title
+                : selected.length == 1
+                ? selected.first
+                : '$title · ${selected.length}',
           ),
-      ],
-      child: Chip(
-        side: BorderSide.none,
-        backgroundColor: value.isEmpty
-            ? null
-            : Theme.of(context).colorScheme.primaryContainer,
-        label: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            GfText(value.isEmpty ? title : value),
-            if (options.isNotEmpty) const GfSymbol('chevron-down', size: 15),
-          ],
-        ),
+          if (options.isNotEmpty) const GfSymbol('chevron-down', size: 15),
+        ],
       ),
+      onPressed: options.isEmpty
+          ? null
+          : () {
+              showModalBottomSheet<void>(
+                context: context,
+                showDragHandle: true,
+                isScrollControlled: true,
+                builder: (sheet) => StatefulBuilder(
+                  builder: (context, refresh) {
+                    void update(VoidCallback change) {
+                      if (!mounted) return;
+                      setState(change);
+                      refresh(() {});
+                    }
+
+                    return SafeArea(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: MediaQuery.sizeOf(context).height * .65,
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ListTile(
+                              title: GfText(title),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  TextButton(
+                                    onPressed: () => update(selected.clear),
+                                    child: GfText(l.scheduleSlotReset),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => Navigator.pop(sheet),
+                                    child: GfText(l.commonConfirm),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Flexible(
+                              child: ListView(
+                                shrinkWrap: true,
+                                children: [
+                                  for (final option in options)
+                                    CheckboxListTile(
+                                      value: selected.contains(option),
+                                      title: GfText(option),
+                                      onChanged: (checked) => update(() {
+                                        if (checked == true) {
+                                          selected.add(option);
+                                        } else {
+                                          selected.remove(option);
+                                        }
+                                      }),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
     );
   }
 
@@ -441,11 +498,14 @@ class _SlotState extends ConsumerState<ScheduleCellPickerSheet> {
     final courses = result.courses
         .where(
           (c) =>
-              (nature.isEmpty || c.courseNature.contains(nature)) &&
-              (campus.isEmpty || c.campus.contains(campus)) &&
+              (nature.isEmpty || c.courseNature.any(nature.contains)) &&
+              (campus.isEmpty || c.campus.any(campus.contains)) &&
               (scope.isEmpty ||
-                  planned.contains(c.courseCode) ==
-                      (scope == l.scheduleSlotIn)),
+                  scope.contains(
+                    planned.contains(c.courseCode)
+                        ? l.scheduleSlotIn
+                        : l.scheduleSlotOut,
+                  )),
         )
         .toList();
     final AppLocalizations l10n = AppLocalizations.of(context);
@@ -484,14 +544,12 @@ class _SlotState extends ConsumerState<ScheduleCellPickerSheet> {
                   l.scheduleSlotNature,
                   nature,
                   result.courses.expand((c) => c.courseNature),
-                  (v) => nature = v,
                 ),
                 const SizedBox(width: 6),
                 _filter(
                   l.scheduleSlotSite,
                   campus,
                   result.courses.expand((c) => c.campus),
-                  (v) => campus = v,
                 ),
                 const SizedBox(width: 6),
                 _filter(
@@ -500,11 +558,12 @@ class _SlotState extends ConsumerState<ScheduleCellPickerSheet> {
                   planned.isEmpty
                       ? const <String>[]
                       : [l.scheduleSlotIn, l.scheduleSlotOut],
-                  (v) => scope = v,
                 ),
                 TextButton(
                   onPressed: () => setState(() {
-                    nature = campus = scope = '';
+                    nature.clear();
+                    campus.clear();
+                    scope.clear();
                   }),
                   child: GfText(l.scheduleSlotReset),
                 ),
@@ -577,7 +636,8 @@ class _SlotState extends ConsumerState<ScheduleCellPickerSheet> {
         (PkArrangementInfo a) =>
             a.occupyDay == day && (a.occupyTime ?? <int>[]).contains(section),
       );
-      if (hit && (campus.isEmpty || brief.campus.split('、').contains(campus))) {
+      if (hit &&
+          (campus.isEmpty || brief.campus.split('、').any(campus.contains))) {
         target = brief;
         break;
       }
