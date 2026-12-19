@@ -12,12 +12,17 @@ import (
 
 func renderInitialHome(t *testing.T, props HomeProps) string {
 	t.Helper()
+	return renderInitialHomeWithLayout(t, props, LayoutPayload{Site: SitePayload{Name: "Forum"}})
+}
+
+func renderInitialHomeWithLayout(t *testing.T, props HomeProps, layout LayoutPayload) string {
+	t.Helper()
 	reg, err := newRegistry(resource.GetTemplateFS())
 	if err != nil {
 		t.Fatal(err)
 	}
 	var b bytes.Buffer
-	payload := PagePayload{Component: PageComponentHome, Layout: LayoutPayload{Site: SitePayload{Name: "Forum"}}, Props: props}
+	payload := PagePayload{Component: PageComponentHome, Layout: layout, Props: props}
 	if err := reg.render(&b, "home.gohtml", templateData{Payload: payload, Lang: "en"}); err != nil {
 		t.Fatal(err)
 	}
@@ -96,6 +101,32 @@ func TestInitialHomeActivity(t *testing.T) {
 	}
 	if initialHomeActivity("en", "malformed", now) != "" {
 		t.Fatal("invalid time should be omitted")
+	}
+}
+
+func TestInitialHomeSidebarRequiresLogin(t *testing.T) {
+	sidebar := SidebarPayload{Main: []NavItemPayload{
+		{Key: "guide", Label: "Guide", URL: "/guide"},
+		{Key: "nolabel", Label: "", URL: "/nolabel"},
+		{Key: "nourl", Label: "No URL", URL: ""},
+	}}
+	props := HomeProps{Sort: "latest", Topics: []TopicPayload{{ID: 1, URL: "/p/post/1", Title: "entry"}}}
+	guest := renderInitialHomeWithLayout(t, props, LayoutPayload{Site: SitePayload{Name: "Forum"}, Sidebar: sidebar})
+	if strings.Contains(guest, "/guide") || strings.Contains(guest, "Guide") {
+		t.Fatal("guest preview must not render the personal sidebar menu")
+	}
+	signedIn := renderInitialHomeWithLayout(t, props, LayoutPayload{
+		Site: SitePayload{Name: "Forum"}, Sidebar: sidebar, Viewer: ViewerPayload{IsAuthenticated: true},
+	})
+	for _, want := range []string{`href="/guide"`, ">Guide<"} {
+		if !strings.Contains(signedIn, want) {
+			t.Errorf("signed-in preview missing %q", want)
+		}
+	}
+	for _, unwanted := range []string{"/nolabel", "No URL"} {
+		if strings.Contains(signedIn, unwanted) {
+			t.Errorf("signed-in preview rendered incomplete item %q", unwanted)
+		}
 	}
 }
 

@@ -29,9 +29,9 @@
     </header>
     <main class="gf-shell-main mx-auto grid w-full max-w-[1600px] sm:gap-3 sm:px-5 sm:py-3 lg:px-8">
         <div class="hidden lg:block">
-            {{range $.Payload.Layout.Sidebar.Main}}{{if and .URL .Label}}
+            {{if $.Payload.Layout.Viewer.IsAuthenticated}}{{range $.Payload.Layout.Sidebar.Main}}{{if and .URL .Label}}
             <a class="block truncate rounded-lg px-3 py-2 text-sm text-base-content/75 hover:text-primary" href="{{.URL}}">{{.Label}}</a>
-            {{end}}{{end}}
+            {{end}}{{end}}{{end}}
         </div>
         <section class="gf-shell-content gf-card min-w-0 overflow-hidden" aria-label="{{t $.Lang "topics"}}">
             <div class="gf-home-topic-toolbar">

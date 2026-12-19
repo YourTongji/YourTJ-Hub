@@ -14,7 +14,7 @@ const fixture = {
   component:'home.index',url:'/',version:'1',meta:{title:'Asset preload acceptance'},
   layout:{site:{name:'yourtj',description:'Fixture',brandType:'text',brandText:'yourtj'},
     viewer:{id:0,isAuthenticated:false,requiresEmailVerification:false,adminPermissions:[]},
-    sidebar:{main:[],resources:[],groups:[],categories:[],activeKey:'topics'},footer:{links:[],primary:[]},
+    sidebar:{main:[{key:'custom',label:'Custom sidebar menu',url:'/custom-menu'}],resources:[],groups:[],categories:[],activeKey:'topics'},footer:{links:[],primary:[]},
     unread:{notifications:false,messages:false,moderationReports:false},posting:{maxTitleLength:80},
     theme:{enabled:false,current:'gf-light',themeColor:'#fff'},umamiEnabled:false},
   props:{sort:'latest',actualSort:'latest',tabs:[{key:'latest',active:true,url:'/?sort=latest'}],
@@ -186,6 +186,7 @@ async function measureInitialHome(browser, origin, script) {
         if (run === 0 && initial) {
           await preview.locator('a[href="/p/post/1"]').waitFor()
           assert.equal(await preview.locator('article').count(), 12)
+          assert.equal(await preview.locator('a[href="/custom-menu"]').count(), 0)
           const text = await preview.locator('article').first().innerText()
           assert.match(text, /2020-10-30/)
           assert.doesNotMatch(text, /T09:11:42/)

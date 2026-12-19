@@ -62,6 +62,7 @@ flowchart TB
   authorized projection as the embedded JSON. To avoid a second sticker lookup, this temporary
   excerpt omits all sticker tokens. The full feed and no-script list keep their normal sticker labels.
   The preview shows localized relative times or the calendar date in the timestamp's original offset.
+  Sidebar main-menu links appear only for authenticated viewers, matching the mounted personal section.
   Vue replaces it at mount and restores a focused link when it still exists.
   Only the client feed records impressions. With scripting disabled the complete `noscript` list
   remains visible. See [browser regression testing](../development/testing.md).
