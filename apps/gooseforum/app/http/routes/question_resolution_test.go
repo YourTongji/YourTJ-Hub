@@ -181,15 +181,18 @@ func TestQuestionResolutionPendingRevisionHTTP(t *testing.T) {
 				Title  string
 				Solved *bool
 			}
-			Permissions struct{ CanSetSolved *bool }
+			Permissions struct {
+				CanSetSolved *bool
+				CanPost      *bool
+			}
 		}
 	}
 	checkDetail := func(wantSolved, wantAllowed bool) {
 		t.Helper()
 		rec := getTopicPage(router, id, token)
 		var page detailPage
-		if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil || rec.Code != 200 || page.Props.Topic.Title != "Pending title" || page.Props.Topic.Solved == nil || *page.Props.Topic.Solved != wantSolved || page.Props.Permissions.CanSetSolved == nil || *page.Props.Permissions.CanSetSolved != wantAllowed {
-			t.Fatalf("pending revision detail want solved=%v allowed=%v, got %d %.500s", wantSolved, wantAllowed, rec.Code, rec.Body.String())
+		if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil || rec.Code != 200 || page.Props.Topic.Title != "Pending title" || page.Props.Topic.Solved == nil || *page.Props.Topic.Solved != wantSolved || page.Props.Permissions.CanSetSolved == nil || *page.Props.Permissions.CanSetSolved != wantAllowed || page.Props.Permissions.CanPost == nil || !*page.Props.Permissions.CanPost {
+			t.Fatalf("pending revision detail want solved=%v allowed=%v canPost=true, got %d %.500s", wantSolved, wantAllowed, rec.Code, rec.Body.String())
 		}
 	}
 	checkDetail(false, true)

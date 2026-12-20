@@ -84,9 +84,10 @@ func TopicDetail(c *gin.Context) {
 	props := buildTopicDetailProps(c, &topic, &firstPost, postNo)
 	if revision.Id != 0 {
 		// OwnerSnapshot projects the pending first-post revision onto the copies
-		// used for display, while SetSolved validates the persisted public rows.
-		// Keep the detail permission hint on that same published state.
+		// used for display, while write paths validate the persisted public rows.
+		// Keep the detail permission hints on that same published state.
 		props.Permissions.CanSetSolved = topicpolicyservice.CanSetSolved(c.Request.Context(), loginUser.UserId, &liveTopic, &liveFirstPost)
+		props.Permissions.CanPost = canPostTopic(loginUser.UserId, &liveTopic, &liveFirstPost, moderationservice.CanModerateAnyCategory(loginUser.UserId, liveTopic.CategoryIds))
 	}
 	payload := PagePayload{
 		Component: PageComponentTopic,

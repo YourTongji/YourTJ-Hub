@@ -1505,11 +1505,17 @@ func buildTopicDetailProps(c *gin.Context, topic *topics.Entity, firstPost *post
 			CanManageAgentReplies: currentUserID != 0 && currentUserID == topic.UserId && topic.TopicType == topics.TopicTypeForum && topic.VisibilityStatus == topics.VisibilityActive,
 			IsOwnTopic:            currentUserID == topic.UserId,
 			// 待审话题只有作者与审核员能看到：通过前不开放回复（回复接口同样拒绝）。
-			CanPost: currentUserID > 0 && (topic.ProcessStatus == topics.ProcessStatusNormal || canModerate) &&
-				(firstPost.ContentType == posts.ContentTypeRegular || firstPost.ContentType == posts.ContentTypeQuestion || firstPost.ContentType == posts.ContentTypeThought || firstPost.ContentType == posts.ContentTypeArticle),
+			CanPost:          canPostTopic(currentUserID, topic, firstPost, canModerate),
 			CanModerateTopic: canModerate,
 		},
 	}
+}
+
+// canPostTopic mirrors the reply gate on the topic's published state: a
+// pending revision is only a preview and does not block replies.
+func canPostTopic(currentUserID uint64, topic *topics.Entity, firstPost *posts.Entity, canModerate bool) bool {
+	return currentUserID > 0 && (topic.ProcessStatus == topics.ProcessStatusNormal || canModerate) &&
+		(firstPost.ContentType == posts.ContentTypeRegular || firstPost.ContentType == posts.ContentTypeQuestion || firstPost.ContentType == posts.ContentTypeThought || firstPost.ContentType == posts.ContentTypeArticle)
 }
 
 func topicInitialPosts(topic *topics.Entity, anchorPostNo uint64, viewer posts.WindowViewer) ([]*posts.Entity, bool, bool) {
