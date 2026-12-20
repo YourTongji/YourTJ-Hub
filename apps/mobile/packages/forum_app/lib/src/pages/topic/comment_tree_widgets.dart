@@ -86,7 +86,10 @@ class TreeRootCommentTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   _TreeAuthorHeader(post: post, isOp: isOp, nameFontSize: 15),
-                  if (post.isSolution) ...<Widget>[
+                  if (post.isSolution &&
+                      !post.isHidden &&
+                      !post.isAuthorDeleted &&
+                      !post.isModeratorRemoved) ...<Widget>[
                     const SizedBox(height: 6),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -134,6 +137,7 @@ class TreeRootCommentTile extends StatelessWidget {
                                 timeMeta,
                                 const SizedBox(width: 8),
                                 PostSolutionCheck(
+                                  topicId: post.topicId,
                                   postId: post.id,
                                   isSolution: post.isSolution,
                                   onChanged:
@@ -232,7 +236,10 @@ class TreeChildCommentTile extends StatelessWidget {
                     isOp: isOp,
                     nameFontSize: 14,
                   ),
-                  if (post.isSolution) ...<Widget>[
+                  if (post.isSolution &&
+                      !post.isHidden &&
+                      !post.isAuthorDeleted &&
+                      !post.isModeratorRemoved) ...<Widget>[
                     const SizedBox(height: 4),
                     Align(
                       alignment: Alignment.centerLeft,
@@ -277,6 +284,7 @@ class TreeChildCommentTile extends StatelessWidget {
                                 timeMeta,
                                 const SizedBox(width: 8),
                                 PostSolutionCheck(
+                                  topicId: post.topicId,
                                   postId: post.id,
                                   isSolution: post.isSolution,
                                   onChanged:

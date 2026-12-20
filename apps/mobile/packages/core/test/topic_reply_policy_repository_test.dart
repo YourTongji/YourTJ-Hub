@@ -38,6 +38,24 @@ void main() {
   );
 
   test(
+    'post solution rejects a malformed success payload',
+    () async {
+      final dio = Dio();
+      addTearDown(dio.close);
+      dio.httpClientAdapter = MockAdapter(
+        (request) async => ResponseData(200, {'code': 0, 'result': true}),
+      );
+      final repo = TopicRepository(
+        GfApiClient(dio: dio, tokenStorage: Tokens()),
+      );
+      await expectLater(
+        repo.setPostSolution(postId: 77, solved: true),
+        throwsA(anything),
+      );
+    },
+  );
+
+  test(
     'new topics include reply policy, edits omit it, and explicit updates send false',
     () async {
       final requests = <Map<String, dynamic>>[];

@@ -23,6 +23,7 @@ class _Topics extends TopicRepository {
   _Topics()
     : super(GfApiClient(dio: Dio(), tokenStorage: MemoryTokenStorage()));
   final changes = <(int, bool)>[];
+  final marked = <int>{};
   Completer<void>? pending;
   bool fail = false;
 
@@ -34,8 +35,12 @@ class _Topics extends TopicRepository {
     changes.add((postId, solved));
     if (fail) throw StateError('denied');
     await pending?.future;
-    // Single-floor fixture: the topic stays solved exactly while it is marked.
-    return (topicId: 42, solved: solved);
+    if (solved) {
+      marked.add(postId);
+    } else {
+      marked.remove(postId);
+    }
+    return (topicId: 42, solved: marked.isNotEmpty);
   }
 }
 
@@ -271,6 +276,7 @@ void main() {
                     ),
                   if (canMark)
                     PostSolutionCheck(
+                      topicId: 42,
                       postId: 43,
                       isSolution: marked,
                       onChanged: (_, isSolution, topicSolved) {
@@ -298,7 +304,7 @@ void main() {
       final container = await mount(tester, repo);
       await tester.tap(find.byKey(const Key('post-solution-check-43')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('post-solution-error-43')), findsOneWidget);
+      expect(find.text('未能更新解决状态，请重试'), findsOneWidget);
       expect(find.text('解决方案'), findsNothing);
       expect(container.read(questionChangeProvider), isNull);
       repo.fail = false;
@@ -311,9 +317,95 @@ void main() {
       expect(repo.changes, [(43, true), (43, true), (43, false)]);
       expect(container.read(questionChangeProvider)?.solved, isFalse);
       expect(find.text('解决方案'), findsNothing);
-      expect(find.byKey(const Key('post-solution-error-43')), findsNothing);
+      await tester.pump(const Duration(seconds: 8));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('several floors stay solved until the last one is cleared', (
+    tester,
+  ) async {
+    final repo = _Topics();
+    final container = ProviderContainer(
+      overrides: [topicRepositoryProvider.overrideWithValue(repo)],
+    );
+    addTearDown(container.dispose);
+    var first = false;
+    var second = false;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          theme: gfThemeData(Brightness.light),
+          locale: const Locale('zh'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: StatefulBuilder(
+              builder: (context, setState) => Row(
+                children: [
+                  PostSolutionCheck(
+                    topicId: 42,
+                    postId: 43,
+                    isSolution: first,
+                    onChanged: (_, isSolution, topicSolved) {
+                      setState(() => first = isSolution);
+                      container.read(questionChangeProvider.notifier).state =
+                          QuestionChange(42, topicSolved);
+                    },
+                  ),
+                  PostSolutionCheck(
+                    topicId: 42,
+                    postId: 44,
+                    isSolution: second,
+                    onChanged: (_, isSolution, topicSolved) {
+                      setState(() => second = isSolution);
+                      container.read(questionChangeProvider.notifier).state =
+                          QuestionChange(42, topicSolved);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('post-solution-check-43')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('post-solution-check-44')));
+    await tester.pumpAndSettle();
+    expect(container.read(questionChangeProvider)?.solved, isTrue);
+    await tester.tap(find.byKey(const Key('post-solution-check-43')));
+    await tester.pumpAndSettle();
+    expect(container.read(questionChangeProvider)?.solved, isTrue);
+    await tester.tap(find.byKey(const Key('post-solution-check-44')));
+    await tester.pumpAndSettle();
+    expect(container.read(questionChangeProvider)?.solved, isFalse);
+  });
+
+  test('post payload defaults solution flags when fields are absent', () {
+    final post = PostPayload.fromJson({
+      'id': 1,
+      'topicId': 2,
+      'postNo': 2,
+      'content': 'c',
+      'renderedContent': '<p>c</p>',
+      'processStatus': 0,
+      'isHidden': false,
+      'canModerate': false,
+      'author': {'id': 3, 'username': 'u', 'avatarUrl': ''},
+      'createdAt': '2026-12-20T00:00:00Z',
+      'isOwnPost': false,
+      'likeCount': 0,
+      'isLiked': false,
+      'isBookmarked': false,
+    });
+    expect(post.isSolution, isFalse);
+    expect(post.canMarkSolution, isFalse);
+  });
 
   testWidgets(
     'readers see a solved stamp without author controls, unavailable quotes reveal no state',

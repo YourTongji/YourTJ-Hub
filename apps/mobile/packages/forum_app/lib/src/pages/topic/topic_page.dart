@@ -4035,7 +4035,10 @@ class _PostCard extends StatelessWidget {
                 ),
             ],
           ),
-          if (post.isSolution) ...[
+          if (post.isSolution &&
+              !post.isHidden &&
+              !post.isAuthorDeleted &&
+              !post.isModeratorRemoved) ...[
             const SizedBox(height: 6),
             Align(
               alignment: Alignment.centerLeft,
@@ -4105,6 +4108,7 @@ class _PostCard extends StatelessWidget {
               if (!readOnly && post.canMarkSolution) ...<Widget>[
                 const SizedBox(width: 10),
                 PostSolutionCheck(
+                  topicId: post.topicId,
                   postId: post.id,
                   isSolution: post.isSolution,
                   onChanged: onSolutionChanged,

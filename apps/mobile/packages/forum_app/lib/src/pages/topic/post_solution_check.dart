@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ui_kit/ui_kit.dart';
@@ -12,11 +14,13 @@ typedef PostSolutionChanged =
 class PostSolutionCheck extends ConsumerStatefulWidget {
   const PostSolutionCheck({
     super.key,
+    required this.topicId,
     required this.postId,
     required this.isSolution,
     required this.onChanged,
   });
 
+  final int topicId;
   final int postId;
   final bool isSolution;
   final PostSolutionChanged onChanged;
@@ -26,34 +30,67 @@ class PostSolutionCheck extends ConsumerStatefulWidget {
 }
 
 class _PostSolutionCheckState extends ConsumerState<PostSolutionCheck> {
+  // One write at a time per topic keeps out-of-order responses from
+  // overwriting the topic-level solved flag.
+  static final Map<int, Future<void>> _queues = <int, Future<void>>{};
   bool _saving = false;
-  bool _failed = false;
+
+  static Future<({int topicId, bool solved})> _enqueue(
+    int topicId,
+    Future<({int topicId, bool solved})> Function() task,
+  ) {
+    final previous = _queues[topicId] ?? Future<void>.value();
+    final completer = Completer<({int topicId, bool solved})>();
+    final next = previous.catchError((Object _) {}).then((_) async {
+      try {
+        completer.complete(await task());
+      } catch (error, stack) {
+        completer.completeError(error, stack);
+      }
+    });
+    _queues[topicId] = next;
+    next.whenComplete(() {
+      if (identical(_queues[topicId], next)) _queues.remove(topicId);
+    });
+    return completer.future;
+  }
 
   Future<void> _toggle() async {
     if (_saving) return;
     final epoch = ref.read(offlineCacheEpochProvider);
+    final repository = ref.read(topicRepositoryProvider);
+    final topicId = widget.topicId;
     final postId = widget.postId;
     final next = !widget.isSolution;
     bool current() =>
         mounted &&
+        widget.topicId == topicId &&
         widget.postId == postId &&
         epoch == ref.read(offlineCacheEpochProvider);
-    setState(() {
-      _saving = true;
-      _failed = false;
-    });
+    setState(() => _saving = true);
     late final ({int topicId, bool solved}) result;
     try {
-      result = await ref
-          .read(topicRepositoryProvider)
-          .setPostSolution(postId: postId, solved: next);
+      result = await _enqueue(
+        topicId,
+        () => repository.setPostSolution(postId: postId, solved: next),
+      );
     } catch (_) {
-      if (current()) setState(() => _failed = true);
+      if (!mounted ||
+          widget.topicId != topicId ||
+          widget.postId != postId ||
+          epoch != ref.read(offlineCacheEpochProvider)) {
+        return;
+      }
+      showGfToast(
+        context,
+        AppLocalizations.of(context).questionFailed,
+        error: true,
+      );
       return;
     } finally {
       if (mounted) setState(() => _saving = false);
     }
-    if (!current()) return;
+    if (!current() || result.topicId != topicId) return;
     widget.onChanged(postId, next, result.solved);
   }
 
@@ -64,40 +101,33 @@ class _PostSolutionCheckState extends ConsumerState<PostSolutionCheck> {
     final label = widget.isSolution
         ? l.questionSolutionUnmark
         : l.questionSolutionMark;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        Tooltip(
-          message: label,
-          child: SizedBox(
-            width: 24,
-            height: 24,
-            child: Checkbox(
-              key: Key('post-solution-check-${widget.postId}'),
-              value: widget.isSolution,
-              onChanged: _saving ? null : (_) => _toggle(),
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              visualDensity: VisualDensity.compact,
-              activeColor: colors.success,
-              side: BorderSide(color: colors.success, width: 1.5),
-              semanticLabel: label,
+    return Semantics(
+      label: label,
+      checked: widget.isSolution,
+      button: true,
+      child: InkWell(
+        onTap: _saving ? null : _toggle,
+        borderRadius: BorderRadius.circular(GfRadius.full),
+        child: SizedBox(
+          width: GfControl.touch,
+          height: GfControl.touch,
+          child: Center(
+            child: ExcludeSemantics(
+              child: IgnorePointer(
+                child: Checkbox(
+                  key: Key('post-solution-check-${widget.postId}'),
+                  value: widget.isSolution,
+                  onChanged: (_) {},
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  visualDensity: VisualDensity.compact,
+                  activeColor: colors.success,
+                  side: BorderSide(color: colors.success, width: 1.5),
+                ),
+              ),
             ),
           ),
         ),
-        if (_failed) ...<Widget>[
-          const SizedBox(width: 4),
-          Semantics(
-            key: Key('post-solution-error-${widget.postId}'),
-            liveRegion: true,
-            child: GfText(
-              l.questionFailed,
-              style: GfTheme.typographyOf(
-                context,
-              ).caption.copyWith(color: colors.error),
-            ),
-          ),
-        ],
-      ],
+      ),
     );
   }
 }
