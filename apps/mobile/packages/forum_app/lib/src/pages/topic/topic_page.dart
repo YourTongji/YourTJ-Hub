@@ -572,6 +572,7 @@ class _TopicPageState extends ConsumerState<TopicPage>
     if (!mounted) return;
     final current = _page.valueOrNull;
     if (current == null) return;
+    final bool previousSolved = current.topic.solved;
     setState(() {
       final int index = _posts.indexWhere((PostPayload post) => post.id == postId);
       if (index >= 0) {
@@ -581,10 +582,12 @@ class _TopicPageState extends ConsumerState<TopicPage>
         current.copyWith(topic: current.topic.copyWith(solved: topicSolved)),
       );
     });
-    ref.read(questionChangeProvider.notifier).state = QuestionChange(
-      current.topic.id,
-      topicSolved,
-    );
+    if (previousSolved != topicSolved) {
+      ref.read(questionChangeProvider.notifier).state = QuestionChange(
+        current.topic.id,
+        topicSolved,
+      );
+    }
   }
 
   Future<void> _load({
@@ -3992,6 +3995,8 @@ class _PostCard extends StatelessWidget {
                             context,
                             post.author.decoration?.nicknameStyle,
                           ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: GfTheme.typographyOf(context).bodyStrong.copyWith(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,

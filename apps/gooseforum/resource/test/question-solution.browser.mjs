@@ -33,7 +33,6 @@ for (const width of [320, 390, 1280]) {
       const listBadge = page.locator('[data-feed-view] [data-test="question-badge"]').first()
       const preview = page.locator('#author [data-test="question-badge"]')
       await check.waitFor()
-      assert.equal(await page.locator('#reader [data-test="post-solution-check"]').count(), 0)
       assert.equal(await stamp.count(), 0)
       assert.equal(await listBadge.innerText(), '提问')
       assert.equal(await page.getByRole('link', { name: '已解决', exact: true }).getAttribute('href'), '/c/life/7/l/solved')
@@ -94,15 +93,53 @@ test('post stream gates the solution checkbox and renders the stamp in flat and 
     assert.equal(await stream.locator('[data-test="post-solution-check"]').count(), 1)
     assert.equal(await stream.locator('[data-test="solution-stamp"]:visible').count(), 1)
     await stream.locator('[data-test="post-solution-check"]').check()
-    await page.waitForFunction(() => document.querySelectorAll('#stream [data-test="solution-stamp"]:not(.sm\\:hidden)').length >= 0)
+    await stream.locator('[data-test="solution-stamp"]:visible').nth(1).waitFor()
     assert.equal(await stream.locator('[data-test="solution-stamp"]:visible').count(), 2)
     assert.deepEqual(requests[0], { postId: 101, solved: true })
+    assert.equal(await page.locator('#readonly [data-test="post-solution-check"]').count(), 0)
+    assert.equal(await page.locator('#readonly [data-test="solution-stamp"]').count(), 0)
     const nested = page.locator('#nested')
     await nested.locator('[data-test="post-solution-check"]').waitFor()
     assert.equal(await nested.locator('[data-test="solution-stamp"]').count(), 1)
     await nested.locator('[data-test="post-solution-check"]').uncheck()
     await nested.locator('[data-test="solution-stamp"]').waitFor({ state: 'detached' })
     assert.deepEqual(requests.at(-1), { postId: 201, solved: false })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    assert.deepEqual(errors, [])
+  } finally { await page.close() }
+})
+
+test('solution stamps keep narrow layouts stable at 320px', async () => {
+  const page = await browser.newPage({ viewport: { width: 320, height: 900 } })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.route('**/api/forum/posts/solution', route => {
+    const body = route.request().postDataJSON()
+    return route.fulfill({ json: { code: 0, result: { topicId: 42, solved: body.solved } } })
+  })
+  try {
+    await page.goto(`${origin}/assets/test/fixtures/browser/post-solution-stream.html`)
+    const stream = page.locator('#stream')
+    await stream.locator('[data-test="post-solution-check"]').waitFor()
+    const overlap = await page.evaluate(() => {
+      const stamp = [...document.querySelectorAll('#stream [data-test="solution-stamp"]')].find(el => el.offsetParent !== null)
+      if (!stamp) return null
+      const card = stamp.closest('article')
+      const strip = card?.querySelector('[data-test="post-action-strip"]')
+      if (!card || !strip) return null
+      const s = stamp.getBoundingClientRect(), a = strip.getBoundingClientRect()
+      return { stampRight: s.right, stripLeft: a.left }
+    })
+    assert.ok(overlap, 'expected a visible solution stamp inside a post card')
+    assert.ok(overlap.stampRight <= overlap.stripLeft + 0.5, `stamp overlaps action strip: ${JSON.stringify(overlap)}`)
+    const nested = page.locator('#nested')
+    await nested.locator('[data-test="post-solution-check"]').waitFor()
+    const header = nested.locator('.mb-2').first()
+    const before = await header.boundingBox()
+    await nested.locator('[data-test="post-solution-check"]').uncheck()
+    await nested.locator('[data-test="solution-stamp"]').waitFor({ state: 'detached' })
+    const after = await header.boundingBox()
+    assert.equal(Math.round(after.height), Math.round(before.height))
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     assert.deepEqual(errors, [])
   } finally { await page.close() }

@@ -106,6 +106,7 @@ class _PostSolutionCheckState extends ConsumerState<PostSolutionCheck> {
       checked: widget.isSolution,
       button: true,
       child: InkWell(
+        key: Key('post-solution-tap-${widget.postId}'),
         onTap: _saving ? null : _toggle,
         borderRadius: BorderRadius.circular(GfRadius.full),
         child: SizedBox(

@@ -113,8 +113,8 @@ function lastEditedLabel(post: PostPayload) {
         <a v-if="(!post.isAnonymous || !!post.author.publicUid)" :href="authorURL(post.author)" class="min-w-0 truncate text-sm font-semibold text-base-content hover:text-primary" @click="showUserCard(post.author, $event)"><UserNickname :style-definition="post.author.decoration?.nicknameStyle">{{ authorDisplayName(post.author) }}</UserNickname></a>
         <span v-else class="min-w-0 truncate text-sm font-semibold text-base-content/55">{{ t('topic.authorAnonymous') }}</span>
         <PersonaTag v-if="post.author.publicUid" :own="post.isOwnPost" />
-        <span class="shrink-0 text-xs font-semibold tabular-nums text-base-content/55">#{{ formatNumber(post.postNo) }}</span>
         <span v-if="post.isSolution && !post.isHidden && !post.isAuthorDeleted && !post.isModeratorRemoved" class="shrink-0 -rotate-6 select-none rounded-[3px] border-[1.5px] border-emerald-600/80 px-1 py-[1px] text-[11px] font-black leading-none tracking-[1.5px] text-emerald-700/90 dark:border-emerald-400/80 dark:text-emerald-300" data-test="solution-stamp">{{ t('questionStatus.solutionStamp') }}</span>
+        <span class="shrink-0 text-xs font-semibold tabular-nums text-base-content/55">#{{ formatNumber(post.postNo) }}</span>
         <time class="hidden shrink-0 text-xs text-base-content/55 sm:inline">{{ formatDateTime(post.createdAt) }}</time>
         <span
           v-if="post.processStatus === 2"
@@ -130,7 +130,7 @@ function lastEditedLabel(post: PostPayload) {
             <ChevronUp v-else class="h-3 w-3" />
             <span class="sr-only">{{ collapsed ? t('topic.expandReply') : t('topic.collapseReply') }}</span>
           </button>
-        <span class="ml-auto flex shrink-0 items-center gap-1">
+        <span class="ml-auto flex w-full shrink-0 items-center gap-1 sm:w-auto">
           <PostSolutionCheck
             v-if="isQuestionTopic && post.canMarkSolution"
             :topic-id="post.topicId"

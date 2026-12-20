@@ -284,7 +284,19 @@ func TestPostSolutionHTTP(t *testing.T) {
 		t.Fatalf("restored floor should be marked again: %+v", page.Props.PostStream.Posts)
 	}
 	expectOK(set(token, replyA, false), id, false)
+	staleReplyB := posts.Get(replyB)
 	expectOK(set(token, replyB, true), id, true)
+	// A stale full-row save (e.g. an edit in flight while the owner marks the
+	// floor) must not overwrite the solution column owned by SetSolutionTx.
+	staleReplyB.Content = "edited while marked"
+	if err := conn.Transaction(func(tx *gorm.DB) error {
+		return posts.SaveTx(tx, &staleReplyB)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !posts.Get(replyB).IsSolution || !topics.Get(id).Solved {
+		t.Fatal("a stale full-row save must not clear a concurrent solution mark")
+	}
 	if err := conn.Transaction(func(tx *gorm.DB) error {
 		return posts.UpdateProcessStatusTx(tx, replyB, posts.ProcessStatusBlocked)
 	}); err != nil {

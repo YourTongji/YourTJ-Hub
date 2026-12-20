@@ -46,6 +46,11 @@ const app = createBrowserApp({ setup() {
         solved.value = topicSolved
       },
     })),
+    h('section', { id: 'readonly' }, h(PostReplyRow, {
+      post: post(202, 5), isQuestionTopic: true, authenticated: true, canPost: true,
+      actionState: { likeCount: 0, isLiked: false, isBookmarked: false, actingLike: false, actingBookmark: false },
+      onSolutionChanged: () => {},
+    })),
   ])
 }}).use(i18n)
 for (const name of ['code-copy', 'code-highlight', 'math-render', 'content-enhancements']) app.directive(name, {})

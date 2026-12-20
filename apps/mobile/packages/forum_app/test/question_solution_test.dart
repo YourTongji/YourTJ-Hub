@@ -302,17 +302,21 @@ void main() {
     (tester) async {
       final repo = _Topics()..fail = true;
       final container = await mount(tester, repo);
-      await tester.tap(find.byKey(const Key('post-solution-check-43')));
+      expect(
+        tester.getSize(find.byKey(const Key('post-solution-tap-43'))),
+        const Size(44, 44),
+      );
+      await tester.tap(find.byKey(const Key('post-solution-tap-43')));
       await tester.pumpAndSettle();
       expect(find.text('未能更新解决状态，请重试'), findsOneWidget);
       expect(find.text('解决方案'), findsNothing);
       expect(container.read(questionChangeProvider), isNull);
       repo.fail = false;
-      await tester.tap(find.byKey(const Key('post-solution-check-43')));
+      await tester.tap(find.byKey(const Key('post-solution-tap-43')));
       await tester.pumpAndSettle();
       expect(find.text('解决方案'), findsOneWidget);
       expect(container.read(questionChangeProvider)?.solved, isTrue);
-      await tester.tap(find.byKey(const Key('post-solution-check-43')));
+      await tester.tap(find.byKey(const Key('post-solution-tap-43')));
       await tester.pumpAndSettle();
       expect(repo.changes, [(43, true), (43, true), (43, false)]);
       expect(container.read(questionChangeProvider)?.solved, isFalse);
@@ -373,15 +377,15 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('post-solution-check-43')));
+    await tester.tap(find.byKey(const Key('post-solution-tap-43')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('post-solution-check-44')));
-    await tester.pumpAndSettle();
-    expect(container.read(questionChangeProvider)?.solved, isTrue);
-    await tester.tap(find.byKey(const Key('post-solution-check-43')));
+    await tester.tap(find.byKey(const Key('post-solution-tap-44')));
     await tester.pumpAndSettle();
     expect(container.read(questionChangeProvider)?.solved, isTrue);
-    await tester.tap(find.byKey(const Key('post-solution-check-44')));
+    await tester.tap(find.byKey(const Key('post-solution-tap-43')));
+    await tester.pumpAndSettle();
+    expect(container.read(questionChangeProvider)?.solved, isTrue);
+    await tester.tap(find.byKey(const Key('post-solution-tap-44')));
     await tester.pumpAndSettle();
     expect(container.read(questionChangeProvider)?.solved, isFalse);
   });
@@ -433,9 +437,9 @@ void main() {
   ) async {
     final repo = _Topics()..pending = Completer<void>();
     final container = await mount(tester, repo);
-    await tester.tap(find.byKey(const Key('post-solution-check-43')));
+    await tester.tap(find.byKey(const Key('post-solution-tap-43')));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('post-solution-check-43')));
+    await tester.tap(find.byKey(const Key('post-solution-tap-43')));
     container.read(offlineCacheEpochProvider.notifier).invalidate();
     repo.pending!.complete();
     await tester.pumpAndSettle();

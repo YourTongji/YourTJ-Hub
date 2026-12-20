@@ -441,70 +441,79 @@ class _TreeAuthorHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
         Expanded(
-          child: Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 6,
-            runSpacing: 2,
+          child: Row(
             children: <Widget>[
-              InkWell(
-                onTap: post.author.publicUid != null
-                    ? () => context.push('/a/${post.author.publicUid}')
-                    : post.author.id > 0 && !post.isAnonymous
-                    ? () => context.push('/u/${post.author.id}')
-                    : null,
-                child: GfDecoratedName(
-                  displayName,
-                  colors: post.isAnonymous
-                      ? const <Color>[]
-                      : decorationColors(
-                          context,
-                          post.author.decoration?.nicknameStyle,
-                        ),
-                  style: GfTheme.typographyOf(context).caption.copyWith(
-                    fontSize: nameFontSize,
-                    fontWeight: FontWeight.w500,
-                    height: 1.3,
-                    color: colors.textSecondary,
+              Flexible(
+                child: InkWell(
+                  onTap: post.author.publicUid != null
+                      ? () => context.push('/a/${post.author.publicUid}')
+                      : post.author.id > 0 && !post.isAnonymous
+                      ? () => context.push('/u/${post.author.id}')
+                      : null,
+                  child: GfDecoratedName(
+                    displayName,
+                    colors: post.isAnonymous
+                        ? const <Color>[]
+                        : decorationColors(
+                            context,
+                            post.author.decoration?.nicknameStyle,
+                          ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GfTheme.typographyOf(context).caption.copyWith(
+                      fontSize: nameFontSize,
+                      fontWeight: FontWeight.w500,
+                      height: 1.3,
+                      color: colors.textSecondary,
+                    ),
                   ),
                 ),
               ),
               if (isOp)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.primarySoft,
-                    borderRadius: BorderRadius.circular(GfRadius.xs),
-                  ),
-                  child: GfText(
-                    l10n.commentAuthorOp,
-                    style: GfTheme.typographyOf(context).caption.copyWith(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      height: 1.2,
-                      color: colors.toneOnSoft(GfTone.primary),
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.primarySoft,
+                      borderRadius: BorderRadius.circular(GfRadius.xs),
+                    ),
+                    child: GfText(
+                      l10n.commentAuthorOp,
+                      style: GfTheme.typographyOf(context).caption.copyWith(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1.2,
+                        color: colors.toneOnSoft(GfTone.primary),
+                      ),
                     ),
                   ),
                 ),
               if (post.author.publicUid != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceTonal,
-                    borderRadius: BorderRadius.circular(GfRadius.xs),
-                  ),
-                  child: GfText(
-                    post.isOwnPost ? l10n.anonymousTagOwn : l10n.anonymousTag,
-                    style: GfTheme.typographyOf(context).caption.copyWith(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w500,
-                      height: 1.2,
-                      color: colors.textSecondary,
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.surfaceTonal,
+                      borderRadius: BorderRadius.circular(GfRadius.xs),
+                    ),
+                    child: GfText(
+                      post.isOwnPost
+                          ? l10n.anonymousTagOwn
+                          : l10n.anonymousTag,
+                      style: GfTheme.typographyOf(context).caption.copyWith(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
+                        height: 1.2,
+                        color: colors.textSecondary,
+                      ),
                     ),
                   ),
                 ),
