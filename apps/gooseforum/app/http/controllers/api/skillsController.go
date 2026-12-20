@@ -71,7 +71,7 @@ func CourseSelectionSkillPlan(c *gin.Context) {
 		Nature:         c.Query("nature"),
 		Query:          c.Query("q"),
 		Campus:         c.Query("campus"),
-		IncludeReviews: parseQueryBool(c, "includeReviews", true),
+		IncludeReviews: parseQueryBool(c, "includeReviews", false),
 		IncludeClasses: parseQueryBool(c, "includeClasses", true),
 		Limit:          parseQueryInt(c, "limit"),
 		Offset:         parseQueryInt(c, "offset"),
@@ -107,7 +107,7 @@ func CourseSelectionSkillElectives(c *gin.Context) {
 		Query:          c.Query("q"),
 		Campus:         c.Query("campus"),
 		Faculty:        c.Query("faculty"),
-		IncludeReviews: parseQueryBool(c, "includeReviews", true),
+		IncludeReviews: parseQueryBool(c, "includeReviews", false),
 		Limit:          parseQueryInt(c, "limit"),
 		Offset:         parseQueryInt(c, "offset"),
 	})

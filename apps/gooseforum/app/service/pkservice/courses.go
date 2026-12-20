@@ -270,6 +270,69 @@ func SearchCourses(p SearchCourseParams) (SearchResult, error) {
 	return SearchResult{Courses: aggregateSearchCourses(rows), SizeLimit: 100}, nil
 }
 
+// ElectiveSearchParams defines combined elective search and pagination options.
+type ElectiveSearchParams struct {
+	CalendarId int
+	Query      string
+	Campus     string
+	Faculty    string
+	TypeIDs    []int
+	Day        int
+	Section    int
+	Limit      int
+	Offset     int
+}
+
+// ElectiveSearchResult returns the exact total count and the paginated elective courses.
+type ElectiveSearchResult struct {
+	Total   int
+	Courses []SearchCourseItem
+}
+
+// SearchElectives filters strictly to elective courses (TypeIDs when provided,
+// otherwise OPTIONAL_LABEL_NAMES + CROSS_DISCIPLINE_LABEL_NAMES), combines
+// time-slot and keyword predicates in one query, and paginates stably past 100 codes.
+func SearchElectives(p ElectiveSearchParams) (ElectiveSearchResult, error) {
+	electiveLabels := make([]string, 0, len(OPTIONAL_LABEL_NAMES)+len(CROSS_DISCIPLINE_LABEL_NAMES))
+	electiveLabels = append(electiveLabels, OPTIONAL_LABEL_NAMES...)
+	electiveLabels = append(electiveLabels, CROSS_DISCIPLINE_LABEL_NAMES...)
+	electiveLabels = uniqueText(electiveLabels)
+
+	var slotSections []int
+	var likePatterns []string
+	var auxReady bool
+	if p.Day >= 1 && p.Day <= 7 && p.Section >= 1 && p.Section <= 6 {
+		slotSections = getPkTimeSlotsBySection(p.Section)
+		auxReady = isPkAuxiliaryReady()
+		if !auxReady {
+			TriggerPkAuxiliaryBuild()
+			likePatterns = buildTimeLikePatterns(p.Day, p.Section)
+		}
+	}
+
+	page, err := pk.SearchElectiveCoursePage(pk.ElectiveSearchQuery{
+		CalendarId:     p.CalendarId,
+		Query:          normalizeText(p.Query),
+		Campus:         normalizeText(p.Campus),
+		Faculty:        normalizeText(p.Faculty),
+		TypeIDs:        p.TypeIDs,
+		ElectiveLabels: electiveLabels,
+		Day:            p.Day,
+		SlotSections:   slotSections,
+		LikePatterns:   likePatterns,
+		AuxiliaryReady: auxReady,
+		Limit:          p.Limit,
+		Offset:         p.Offset,
+	})
+	if err != nil {
+		return ElectiveSearchResult{}, err
+	}
+	return ElectiveSearchResult{
+		Total:   page.Total,
+		Courses: aggregateSearchCourses(page.Rows),
+	}, nil
+}
+
 // MajorInfo P12 已选专业信息（用于 isExclusive）。
 type MajorInfo struct {
 	Grade int    `json:"grade"`

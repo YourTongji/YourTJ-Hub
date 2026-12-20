@@ -37,6 +37,18 @@ type ReviewBriefClass struct {
 }
 
 func FindCourseReviewBrief(courseCode, teacherName string, calendarId, teachingClassId uint64) (ReviewBrief, error) {
+	brief, _, err := findCourseReviewBrief(courseCode, teacherName, calendarId, teachingClassId, false)
+	return brief, err
+}
+
+// FindCourseReviewBriefStrict matches teacherName strictly when non-empty:
+// if no visible course card matches that teacher, matched is false instead of
+// silently falling back to another teacher's first card.
+func FindCourseReviewBriefStrict(courseCode, teacherName string, calendarId uint64) (ReviewBrief, bool, error) {
+	return findCourseReviewBrief(courseCode, teacherName, calendarId, 0, true)
+}
+
+func findCourseReviewBrief(courseCode, teacherName string, calendarId, teachingClassId uint64, strictTeacher bool) (ReviewBrief, bool, error) {
 	brief := ReviewBrief{
 		CourseCode:  normalizeText(courseCode),
 		TeacherName: normalizeText(teacherName),
@@ -48,16 +60,16 @@ func FindCourseReviewBrief(courseCode, teacherName string, calendarId, teachingC
 	// 不再走 courseCode+teacherName 猜测。
 	if teachingClassId > 0 {
 		if resolved, err := resolveByTeachingClass(&brief, teachingClassId); err != nil {
-			return brief, err
+			return brief, false, err
 		} else if resolved {
-			return brief, nil
+			return brief, true, nil
 		}
 		// 未命中回退旧路径（teaching_class_id 缺失/offering 隐藏）。
 	}
 
 	row, err := pk.FindCourseDetailByCodeAnyCalendar(brief.CourseCode)
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-		return brief, err
+		return brief, false, err
 	}
 	candidateCodes := []string{}
 	if err == nil {
@@ -69,14 +81,13 @@ func FindCourseReviewBrief(courseCode, teacherName string, calendarId, teachingC
 	}
 	candidateCodes = append(candidateCodes, brief.CourseCode)
 
+	matched := false
 	// 复合身份模型（issue #326）：同 code 不同教师是独立课程卡。
-	// teacherName 非空时按 (code, teacher) 精确归因；未命中（旧数据未回填
-	// teacher_id / 无教师课程 / 教师名不匹配）退回该 code 首卡（id 升序），
-	// 保证排课器弹窗至少拿到一份课程评价摘要。
+	// teacherName 非空时按 (code, teacher) 精确归因；非 strict 模式下未命中退回该 code 首卡（id 升序）。
 	for _, code := range candidateCodes {
 		briefs, err := courseservice.GetCourseStatsByPrimaryCodeTeacher(code, brief.TeacherName)
 		if err != nil {
-			return brief, err
+			return brief, false, err
 		}
 		if len(briefs) == 0 {
 			continue
@@ -84,18 +95,25 @@ func FindCourseReviewBrief(courseCode, teacherName string, calendarId, teachingC
 		if brief.CourseName == "" {
 			brief.CourseName = briefs[0].Name
 		}
-		chosen := briefs[0]
+		var chosen *courseservice.CourseStatsBrief
 		if brief.TeacherName != "" {
-			for _, b := range briefs {
-				if courseservice.Normalize(b.TeacherName) == courseservice.Normalize(brief.TeacherName) {
-					chosen = b
+			for i := range briefs {
+				if courseservice.Normalize(briefs[i].TeacherName) == courseservice.Normalize(brief.TeacherName) {
+					chosen = &briefs[i]
 					break
 				}
 			}
+			if chosen == nil && strictTeacher {
+				continue
+			}
+		}
+		if chosen == nil {
+			chosen = &briefs[0]
 		}
 		brief.CourseId = chosen.CourseId
 		brief.RatingAvg = chosen.RatingAvg
 		brief.ReviewCount = chosen.ReviewCount
+		matched = true
 		// 1-5 星分布供排课器选班弹窗右侧课评面板复用 RatingSummaryCard；
 		// 无统计行（无评价）时保持 nil，前端降级为空数组。
 		if dist := course.GetRatingDistributionsByCourseIds([]uint64{chosen.CourseId})[chosen.CourseId]; dist != (course.RatingDistribution{}) {
@@ -105,10 +123,13 @@ func FindCourseReviewBrief(courseCode, teacherName string, calendarId, teachingC
 		break
 	}
 
-	if err := fillClassBriefs(&brief, calendarId); err != nil {
-		return brief, err
+	if strictTeacher && !matched {
+		return brief, false, nil
 	}
-	return brief, nil
+	if err := fillClassBriefs(&brief, calendarId); err != nil {
+		return brief, false, err
+	}
+	return brief, matched, nil
 }
 
 // resolveByTeachingClass 按 teaching_class_id 精准定位 offering/课程卡。

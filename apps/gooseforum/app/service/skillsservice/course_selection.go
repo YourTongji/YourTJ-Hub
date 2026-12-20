@@ -14,20 +14,32 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/localcache"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/courseservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/pkservice"
+	"time"
 )
 
 const (
-	DefaultPlanLimit      = 30
-	DefaultElectivesLimit = 25
-	DefaultReviewsLimit   = 5
-	DefaultReviewMaxChars = 280
+	DefaultPlanLimit          = 20
+	DefaultElectivesLimit     = 20
+	DefaultReviewsLimit       = 5
+	DefaultReviewMaxChars     = 280
+	maxReviewEnrichPerRequest = 20
 
-	MaxListLimit     = 100
+	MaxListLimit     = 50
 	MaxReviewsLimit  = 20
 	MaxReviewMaxChar = 1000
 )
+
+var (
+	reviewBriefCache    = localcache.Cache[cachedReviewEntry]{MaxEntries: 1024}
+	reviewBriefCacheTTL = 2 * time.Minute
+)
+
+type cachedReviewEntry struct {
+	brief *CompactReviewBrief
+}
 
 // NatureKind is the normalized course-nature classification aligned with
 // docs/product/courses-and-scheduling.md#web-方案内的在修学分.
@@ -576,9 +588,11 @@ func GetPlan(q PlanQuery) (PlanResponse, error) {
 	end := min(offset+limit, len(filtered))
 	pageSlice := filtered[offset:end]
 	page := make([]CompactPlanCourse, len(pageSlice))
+	enriched := 0
 	for i := range pageSlice {
 		courseItem := pageSlice[i].course
-		if q.IncludeReviews {
+		if q.IncludeReviews && enriched < maxReviewEnrichPerRequest {
+			enriched++
 			if brief := lookupCompactReview(courseItem.Code, pageSlice[i].teacherHint, uint64(activeID), true); brief != nil {
 				courseItem.Review = brief
 			}
@@ -646,8 +660,10 @@ func firstTeacher(classes []CompactClass) string {
 	return ""
 }
 
-// GetElectives searches selective/general elective courses by optional type IDs,
-// time slot (day+section), or keyword/campus/faculty, with optional review briefs.
+// GetElectives searches elective courses strictly using TypeIDs (when set) or
+// the elective course-nature label whitelist, combines time-slot and keyword
+// filters in one DB query, paginates stably past 100 codes, and hydrates the
+// returned page with teacher names and compact schedule slots.
 func GetElectives(q ElectivesQuery) (ElectivesResponse, error) {
 	activeID, _, err := ResolveActiveCalendarID(q.CalendarID)
 	if err != nil {
@@ -664,137 +680,93 @@ func GetElectives(q ElectivesQuery) (ElectivesResponse, error) {
 		return resp, nil
 	}
 
-	needle := strings.ToLower(strings.TrimSpace(q.Query))
-	campusFilter := strings.ToLower(strings.TrimSpace(q.Campus))
-	facultyFilter := strings.ToLower(strings.TrimSpace(q.Faculty))
-
-	var items []CompactElectiveCourse
-	switch {
-	case q.Day >= 1 && q.Day <= 7 && q.Section >= 1 && q.Section <= 6:
-		res, err := pkservice.FindCoursesByTime(activeID, q.Day, q.Section, false)
-		if err != nil {
-			return ElectivesResponse{}, err
-		}
-		for _, row := range res.Courses {
-			if needle != "" && !electiveMatches(row.CourseCode, row.CourseName, row.Faculty, nil, needle) {
-				continue
-			}
-			if campusFilter != "" && !containsFold(row.Campus, campusFilter) {
-				continue
-			}
-			if facultyFilter != "" && !strings.Contains(strings.ToLower(row.Faculty), facultyFilter) {
-				continue
-			}
-			items = append(items, CompactElectiveCourse{
-				Code:    row.CourseCode,
-				Name:    row.CourseName,
-				Credit:  row.Credit,
-				Faculty: row.Faculty,
-				Labels:  row.CourseNature,
-				Campus:  row.Campus,
-			})
-		}
-	case len(q.TypeIDs) > 0:
-		groups, err := pkservice.FindCoursesByNature(activeID, q.TypeIDs)
-		if err != nil {
-			return ElectivesResponse{}, err
-		}
-		seen := make(map[string]struct{})
-		for _, g := range groups {
-			for _, c := range g.Courses {
-				if _, ok := seen[c.CourseCode]; ok {
-					continue
-				}
-				if needle != "" && !electiveMatches(c.CourseCode, c.CourseName, c.Faculty, nil, needle) {
-					continue
-				}
-				if campusFilter != "" && !containsFold(c.Campus, campusFilter) {
-					continue
-				}
-				if facultyFilter != "" && !strings.Contains(strings.ToLower(c.Faculty), facultyFilter) {
-					continue
-				}
-				seen[c.CourseCode] = struct{}{}
-				var labels []string
-				if l := strings.TrimSpace(c.CourseLabelName); l != "" {
-					labels = []string{l}
-				}
-				items = append(items, CompactElectiveCourse{
-					Code:    c.CourseCode,
-					Name:    c.CourseName,
-					Credit:  c.Credit,
-					Faculty: c.Faculty,
-					Labels:  labels,
-					Campus:  c.Campus,
-				})
-			}
-		}
-	default:
-		res, err := pkservice.SearchCourses(pkservice.SearchCourseParams{
-			CalendarId: activeID,
-			CourseName: strings.TrimSpace(q.Query),
-			Campus:     strings.TrimSpace(q.Campus),
-			Faculty:    strings.TrimSpace(q.Faculty),
-		})
-		if err != nil {
-			return ElectivesResponse{}, err
-		}
-		for _, c := range res.Courses {
-			items = append(items, CompactElectiveCourse{
-				Code:    c.CourseCode,
-				Name:    c.CourseName,
-				Credit:  c.Credit,
-				Faculty: c.Faculty,
-				Labels:  c.CourseNature,
-				Campus:  c.Campus,
-			})
-		}
+	res, err := pkservice.SearchElectives(pkservice.ElectiveSearchParams{
+		CalendarId: activeID,
+		Query:      q.Query,
+		Campus:     q.Campus,
+		Faculty:    q.Faculty,
+		TypeIDs:    q.TypeIDs,
+		Day:        q.Day,
+		Section:    q.Section,
+		Limit:      limit,
+		Offset:     offset,
+	})
+	if err != nil {
+		return ElectivesResponse{}, err
 	}
 
-	resp.Total = len(items)
-	if offset >= len(items) {
+	resp.Total = res.Total
+	if len(res.Courses) == 0 {
 		return resp, nil
 	}
-	end := min(offset+limit, len(items))
-	page := items[offset:end]
-	if q.IncludeReviews {
-		for i := range page {
-			teacherHint := ""
-			if len(page[i].Teachers) > 0 {
-				teacherHint = page[i].Teachers[0]
+
+	pageCodes := make([]string, 0, len(res.Courses))
+	for _, c := range res.Courses {
+		pageCodes = append(pageCodes, c.CourseCode)
+	}
+	detailsByCode, err := pkservice.FindCourseDetailsByCodes(activeID, pageCodes)
+	if err != nil {
+		return ElectivesResponse{}, err
+	}
+
+	page := make([]CompactElectiveCourse, 0, len(res.Courses))
+	enriched := 0
+	for _, c := range res.Courses {
+		teachers := []string{}
+		slots := []string{}
+		for _, cls := range detailsByCode[c.CourseCode] {
+			for _, t := range cls.Teachers {
+				if name := strings.TrimSpace(t.TeacherName); name != "" && !slices.Contains(teachers, name) {
+					teachers = append(teachers, name)
+				}
 			}
-			if brief := lookupCompactReview(page[i].Code, teacherHint, uint64(activeID), true); brief != nil {
-				page[i].Review = brief
+			for _, info := range cls.ArrangementInfo {
+				if s := FormatSlot(info); s != "" && !slices.Contains(slots, s) && len(slots) < 8 {
+					slots = append(slots, s)
+				}
 			}
 		}
+		item := CompactElectiveCourse{
+			Code:     c.CourseCode,
+			Name:     c.CourseName,
+			Credit:   c.Credit,
+			Faculty:  c.Faculty,
+			Labels:   c.CourseNature,
+			Campus:   c.Campus,
+			Teachers: teachers,
+			Slots:    slots,
+		}
+		if q.IncludeReviews && enriched < maxReviewEnrichPerRequest {
+			enriched++
+			// Only pass teacher hint when unambiguous or matched strictly so
+			// multi-teacher electives never attach another teacher's summary.
+			teacherHint := ""
+			if len(teachers) == 1 {
+				teacherHint = teachers[0]
+			}
+			if len(teachers) <= 1 {
+				if brief := lookupCompactReview(item.Code, teacherHint, uint64(activeID), true); brief != nil {
+					item.Review = brief
+				}
+			}
+		}
+		page = append(page, item)
 	}
+
 	resp.Courses = page
 	resp.Returned = len(page)
-	resp.HasMore = end < len(items)
+	resp.HasMore = offset+len(page) < res.Total
 	return resp, nil
 }
 
-func electiveMatches(code, name, faculty string, teachers []string, needle string) bool {
-	if strings.Contains(strings.ToLower(code), needle) ||
-		strings.Contains(strings.ToLower(name), needle) ||
-		strings.Contains(strings.ToLower(faculty), needle) {
-		return true
-	}
-	return containsFold(teachers, needle)
-}
-
-func containsFold(items []string, needle string) bool {
-	for _, s := range items {
-		if strings.Contains(strings.ToLower(s), needle) {
-			return true
-		}
-	}
-	return false
-}
-
 func lookupCompactReview(courseCode, teacherName string, calendarID uint64, withAI bool) *CompactReviewBrief {
-	brief, err := pkservice.FindCourseReviewBrief(courseCode, teacherName, calendarID, 0)
-	if err != nil || brief.CourseId == 0 {
+	cacheKey := fmt.Sprintf("%d:%s:%s:%t", calendarID, courseCode, strings.TrimSpace(teacherName), withAI)
+	if entry, ok := reviewBriefCache.Get(cacheKey); ok {
+		return entry.brief
+	}
+	brief, matched, err := pkservice.FindCourseReviewBriefStrict(courseCode, teacherName, calendarID)
+	if err != nil || !matched || brief.CourseId == 0 {
+		reviewBriefCache.Set(cacheKey, cachedReviewEntry{brief: nil}, reviewBriefCacheTTL)
 		return nil
 	}
 	out := &CompactReviewBrief{
@@ -805,6 +777,7 @@ func lookupCompactReview(courseCode, teacherName string, calendarID uint64, with
 	if withAI && brief.ReviewCount > 0 {
 		out.AI = lookupCachedAI(brief.CourseId)
 	}
+	reviewBriefCache.Set(cacheKey, cachedReviewEntry{brief: out}, reviewBriefCacheTTL)
 	return out
 }
 
@@ -841,9 +814,12 @@ func GetReviewsDigest(q ReviewsQuery) (ReviewsDigestResponse, error) {
 	maxChars := clampInt(q.MaxChars, DefaultReviewMaxChars, MaxReviewMaxChar)
 	courseID := q.CourseID
 	if courseID == 0 && strings.TrimSpace(q.CourseCode) != "" {
-		brief, err := pkservice.FindCourseReviewBrief(q.CourseCode, q.TeacherName, q.CalendarID, 0)
+		brief, matched, err := pkservice.FindCourseReviewBriefStrict(q.CourseCode, q.TeacherName, q.CalendarID)
 		if err != nil {
 			return ReviewsDigestResponse{}, err
+		}
+		if !matched {
+			return ReviewsDigestResponse{}, courseservice.ErrCourseNotFound
 		}
 		courseID = brief.CourseId
 	}
@@ -921,19 +897,19 @@ Auth: None (public read-only, rate-limited).
    `+"`GET %s/api/v1/skills/course-selection/majors?calendarId={id}&grade={year}&q={keyword}`"+`
    Omit `+"`grade`"+` first if unknown to list available `+"`grades`"+`.
 
-3. **Fetch required & selective courses (with review briefs)**
-   `+"`GET %s/api/v1/skills/course-selection/plan?calendarId={id}&grade={year}&majorCode={code}&nature={filter}&q={keyword}&includeReviews=true&limit=30&offset=0`"+`
+3. **Fetch required & selective courses**
+   `+"`GET %s/api/v1/skills/course-selection/plan?calendarId={id}&grade={year}&majorCode={code}&nature={filter}&q={keyword}&includeReviews=false&limit=20&offset=0`"+`
    - `+"`nature`"+`: `+"`all`"+` | `+"`required`"+` | `+"`selective`"+` | `+"`major_required`"+` | `+"`major_selective`"+` | `+"`general_required`"+` | `+"`general_selective`"+` | `+"`other`"+`
-   - Returns `+"`counts`"+`, compact `+"`slots`"+`, and joined `+"`review`"+` (`+"`courseId`"+`, `+"`rating`"+`, `+"`count`"+`, cached `+"`ai`"+` summary when available).
+   - Pass `+"`includeReviews=true`"+` when needed (up to 20 items enriched per request with cached reviews/AI).
 
 4. **Search electives or free time slots**
-   `+"`GET %s/api/v1/skills/course-selection/electives?calendarId={id}&typeIds={1,2}&day={1-7}&section={1-6}&campus={campus}&q={keyword}&includeReviews=true&limit=25`"+`
-   - Pass `+"`day`"+` (1=Mon..7=Sun) + `+"`section`"+` (1..6) to fill an open block in the student's timetable.
-   - Or pass `+"`typeIds`"+` from `+"`/meta`"+` to browse general elective categories.
+   `+"`GET %s/api/v1/skills/course-selection/electives?calendarId={id}&typeIds={1,2}&day={1-7}&section={1-6}&campus={campus}&q={keyword}&includeReviews=false&limit=20&offset=0`"+`
+   - Strictly filters to electives (by `+"`typeIds`"+` when provided, otherwise the elective label whitelist) and paginates accurately past 100 matches.
+   - `+"`typeIds`"+` and `+"`day`"+`+`+"`section`"+` can be combined in one query. Returns hydrated `+"`teachers`"+` and compact `+"`slots`"+`.
 
 5. **Deep-dive on specific courses' reviews**
    `+"`GET %s/api/v1/skills/course-selection/reviews?courseId={id}&limit=5&maxChars=280`"+`
-   (Also accepts `+"`courseCode`"+` + optional `+"`teacherName`"+` and `+"`calendarId`"+`.)
+   (Also accepts `+"`courseCode`"+` + optional `+"`teacherName`"+` and `+"`calendarId`"+`; an unmatched explicit `+"`teacherName`"+` returns 404.)
    Returns rating distribution, cached read-only AI summary, and truncated plain-text reviews.
 
 ## Guidelines for Agents
