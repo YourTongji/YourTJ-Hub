@@ -11,15 +11,10 @@ import {
   DialogPortal,
   DialogRoot,
   DialogTitle,
-  HoverCardArrow,
-  HoverCardContent,
-  HoverCardPortal,
-  HoverCardRoot,
-  HoverCardTrigger,
 } from 'reka-ui'
 import SectionHeader from '@/site/components/SectionHeader.vue'
 import { useI18n } from 'vue-i18n'
-import { AlertCircle, BookOpen, Save, Search, X } from '@lucide/vue'
+import { AlertTriangle, ArrowRight, BookOpen, Info, Save, Search, X } from '@lucide/vue'
 import EmptyState from '@/site/components/EmptyState.vue'
 import { useFlashMessages } from '@/runtime/flash-message'
 import { deriveConflicts } from '@/site/utils/pkConflict'
@@ -36,7 +31,7 @@ const pendingDrop = ref<PkStagedCourse | null>(null)
 const keyword = ref('')
 
 const emit = defineEmits<{
-  openPicker: []
+  openPicker: [tab?: 'search']
   openDetail: [course: PkStagedCourse]
 }>()
 
@@ -71,10 +66,26 @@ function statusLabel(course: PkStagedCourse): string {
   return t('schedule.awaitingClass')
 }
 
+// 只有「待选教学班」需要用户处理，才用提醒色；备选是正常中间态，用中性色。
 function statusClass(course: PkStagedCourse): string {
   if (course.status === 2) return 'gf-badge gf-badge-success'
-  if (course.status === 1) return 'gf-badge gf-badge-warning'
-  return 'gf-badge gf-badge-muted'
+  if (course.status === 1) return 'gf-badge gf-badge-muted'
+  return 'gf-badge gf-badge-warning'
+}
+
+/** 行内操作按状态命名，避免同一个「清除」既删课又取消选班。 */
+function actionLabel(course: PkStagedCourse): string {
+  if (course.status === COURSE_STATUS.SELECTED) return t('schedule.dropCourse')
+  if (course.status === COURSE_STATUS.STAGED) return t('schedule.unassignClass')
+  return t('schedule.removeCourse')
+}
+
+function conflictText(course: PkStagedCourse): string {
+  const items = courseConflicts(course)
+  const first = items[0]?.courseName ?? ''
+  return items.length > 1
+    ? t('schedule.conflictsBanner', { course: first, count: items.length })
+    : t('schedule.conflictBanner', { course: first })
 }
 
 function dropCourse(course: PkStagedCourse) {
@@ -146,46 +157,7 @@ function teacherSummary(course: PkStagedCourse): string {
 
 <template>
   <div class="gf-panel flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line/70">
-    <SectionHeader :title="t('schedule.listTitle')" class="min-h-12 py-1.5! [&_h2]:text-base">
-      <template #badge>
-        <HoverCardRoot :open-delay="100" :close-delay="150">
-          <HoverCardTrigger as-child>
-            <button
-              type="button"
-              class="group flex items-center gap-1.5 rounded-full border border-warning/30 bg-warning/10 px-2.5 py-1 text-[11px] font-medium text-warning hover:bg-warning/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-warning/50 transition-colors cursor-help active:scale-[0.96]"
-              :aria-label="t('schedule.academicInfoNotice')"
-            >
-              <AlertCircle class="h-3.5 w-3.5 shrink-0 text-warning transition-transform duration-150 group-hover:scale-110" />
-              <span class="text-[11px] font-semibold">{{ t('schedule.academicInfoBadge') }}</span>
-            </button>
-          </HoverCardTrigger>
-          <HoverCardPortal>
-            <HoverCardContent
-              side="bottom"
-              align="start"
-              :side-offset="8"
-              :collision-padding="16"
-              class="z-[2200] w-[min(320px,calc(100vw-2rem))] rounded-2xl border border-line/80 bg-base-100 p-4 shadow-2xl backdrop-blur-xl outline-none text-xs text-base-content"
-            >
-              <div class="flex items-start gap-3">
-                <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-warning/15 text-warning shadow-xs">
-                  <AlertCircle class="h-4.5 w-4.5" />
-                </div>
-                <div class="min-w-0 flex-1 space-y-1">
-                  <h4 class="text-xs font-bold text-base-content leading-snug">
-                    {{ t('schedule.academicInfoNotice') }}
-                  </h4>
-                  <p class="text-[11px] leading-relaxed text-base-content/75">
-                    {{ t('schedule.academicInfoTooltip') }}
-                  </p>
-                </div>
-              </div>
-              <HoverCardArrow class="fill-base-100 stroke-line/80" />
-            </HoverCardContent>
-          </HoverCardPortal>
-        </HoverCardRoot>
-      </template>
-    </SectionHeader>
+    <SectionHeader :title="t('schedule.listTitle')" class="min-h-12 py-1.5! [&_h2]:text-base" />
     <div class="flex flex-wrap items-center gap-2 border-b border-line/70 p-3">
       <button
         type="button"
@@ -204,6 +176,26 @@ function teacherSummary(course: PkStagedCourse): string {
         <Save class="h-4 w-4 text-base-content/60" />
         <span>{{ t('schedule.saveTimetable') }}</span>
       </button>
+      <!-- 识别误差与补救路径常驻在入口按钮下：悬停提示在触屏上不可见、桌面上也很难被注意到。
+           用中性底色而非警告色，链接直达高级检索；研究生没有专业课识别，不显示。 -->
+      <p
+        v-if="!store.isGraduate()"
+        class="flex w-full items-start gap-2 rounded-lg bg-base-200/60 px-2.5 py-2 text-xs leading-5 text-base-content/65 text-pretty"
+        data-testid="schedule-academic-info"
+      >
+        <Info class="mt-0.5 size-3.5 shrink-0 text-base-content/45" aria-hidden="true" />
+        <span class="min-w-0">
+          <span class="block">{{ t('schedule.academicInfoNotice') }}</span>
+          <button
+            type="button"
+            class="mt-0.5 inline-flex items-center gap-0.5 rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            @click="emit('openPicker', 'search')"
+          >
+            {{ t('schedule.academicInfoAction') }}
+            <ArrowRight class="size-3 rtl:-scale-x-100" aria-hidden="true" />
+          </button>
+        </span>
+      </p>
     </div>
 
     <div class="flex min-h-0 flex-1 flex-col">
@@ -233,25 +225,29 @@ function teacherSummary(course: PkStagedCourse): string {
 
       <EmptyState
         v-if="!store.state.commonLists.stagedCourses.length"
-        class="flex-1 p-6"
+        class="p-6"
         :icon="BookOpen"
         :title="t('schedule.emptyStagedTitle')"
-        :description="t('schedule.emptyStagedHint')"
+        :description="t(store.isGraduate() ? 'schedule.emptyStagedHintGraduate' : 'schedule.emptyStagedHint')"
       />
       <EmptyState
         v-else-if="!filteredCourses.length"
-        class="flex-1 p-6"
+        class="p-6"
         :icon="Search"
         :title="t('schedule.listSearchEmpty')"
         :description="t('schedule.emptySearchHint')"
       />
 
-      <ul v-else class="gf-scrollbar-thin flex-1 divide-y divide-line/60 lg:min-h-56 lg:[contain:size] lg:overflow-y-auto lg:overscroll-contain">
+      <!-- 两栏时随左栏高度内部滚动；堆叠时限高滚动，避免长列表把课表推到很远；
+           移动端不在 schedule 容器内，交给页面原生滚动。 -->
+      <ul
+        v-else
+        class="gf-scrollbar-thin flex-1 divide-y divide-line/60 @max-[66rem]/schedule:max-h-[min(28rem,60vh)] @max-[66rem]/schedule:overflow-y-auto @max-[66rem]/schedule:overscroll-contain @min-[66rem]/schedule:min-h-56 @min-[66rem]/schedule:[contain:size] @min-[66rem]/schedule:overflow-y-auto @min-[66rem]/schedule:overscroll-contain"
+      >
         <li
           v-for="course in filteredCourses"
           :key="course.courseCode"
           class="px-3 py-2.5 transition-colors duration-150 hover:bg-base-200/40"
-          :class="courseConflicts(course).length > 0 ? 'bg-error/5' : ''"
         >
           <div class="flex items-start gap-2">
             <button
@@ -265,13 +261,6 @@ function teacherSummary(course: PkStagedCourse): string {
                   :title="course.courseNameReserved"
                 >
                   {{ course.courseNameReserved }}
-                </span>
-                <span
-                  v-if="courseConflicts(course).length > 0"
-                  class="gf-badge gf-badge-error"
-                  :title="courseConflicts(course).map((item) => item.courseName).join('、')"
-                >
-                  {{ t('schedule.conflictBadge') }}
                 </span>
                 <span :class="statusClass(course)">{{ statusLabel(course) }}</span>
               </div>
@@ -288,13 +277,21 @@ function teacherSummary(course: PkStagedCourse): string {
               <p v-if="arrangementSummary(course)" class="mt-0.5 line-clamp-2 text-[11px] text-base-content/50">
                 {{ arrangementSummary(course) }}
               </p>
+              <!-- 冲突写明与哪门课冲突（文字 + 图标），不再整行染红。 -->
+              <p
+                v-if="courseConflicts(course).length > 0"
+                class="mt-1 flex items-start gap-1 text-[11px] font-medium text-error"
+              >
+                <AlertTriangle class="mt-px size-3 shrink-0" aria-hidden="true" />
+                <span class="min-w-0">{{ conflictText(course) }}</span>
+              </p>
             </button>
             <button
               type="button"
               class="gf-button gf-button-sm gf-button-ghost shrink-0 transition-transform active:scale-[0.96]"
               @click="course.status === 2 ? dropCourse(course) : clearCourseClass(course)"
             >
-              {{ course.status === 2 ? t('schedule.dropCourse') : t('schedule.clear') }}
+              {{ actionLabel(course) }}
             </button>
           </div>
         </li>

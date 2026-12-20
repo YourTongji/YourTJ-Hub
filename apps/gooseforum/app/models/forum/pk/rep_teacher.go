@@ -69,9 +69,9 @@ func ListTimeslotCoursesBySlot(calendarId, day int, sections []int, optionalLabe
 		Joins("LEFT JOIN pk_faculty f ON f.audience = pk_course_detail.audience AND f.faculty = pk_course_detail.faculty").
 		Joins("LEFT JOIN pk_campus ca ON ca.audience = pk_course_detail.audience AND ca.campus = pk_course_detail.campus").
 		Joins("LEFT JOIN pk_course_nature_by_calendar n ON n.audience = pk_course_detail.audience AND n.course_label_id = pk_course_detail.course_label_id AND n.calendar_id = pk_course_detail.calendar_id").
-		Where("pk_course_detail.audience = ?", AudienceUndergraduate).
-		Where("pk_course_detail.calendar_id = ?", ScopeID(AudienceUndergraduate, uint64(calendarId))).
-		Where("ts.calendar_id = ?", ScopeID(AudienceUndergraduate, uint64(calendarId))).
+		Where("pk_course_detail.audience = ?", AudienceOfID(uint64(calendarId))).
+		Where("pk_course_detail.calendar_id = ?", uint64(calendarId)).
+		Where("ts.calendar_id = ?", uint64(calendarId)).
 		Where("ts.occupy_day = ?", day).
 		Where("ts.occupy_section IN ?", sections)
 	if len(optionalLabels) > 0 {
@@ -100,8 +100,8 @@ func ListTimeslotCoursesByLike(calendarId int, likePatterns []string, optionalLa
 		Joins("LEFT JOIN pk_faculty f ON f.audience = pk_course_detail.audience AND f.faculty = pk_course_detail.faculty").
 		Joins("LEFT JOIN pk_campus ca ON ca.audience = pk_course_detail.audience AND ca.campus = pk_course_detail.campus").
 		Joins("LEFT JOIN pk_course_nature_by_calendar n ON n.audience = pk_course_detail.audience AND n.course_label_id = pk_course_detail.course_label_id AND n.calendar_id = pk_course_detail.calendar_id").
-		Where("pk_course_detail.audience = ?", AudienceUndergraduate).
-		Where("pk_course_detail.calendar_id = ?", ScopeID(AudienceUndergraduate, uint64(calendarId)))
+		Where("pk_course_detail.audience = ?", AudienceOfID(uint64(calendarId))).
+		Where("pk_course_detail.calendar_id = ?", uint64(calendarId))
 	orLike := ""
 	for range likePatterns {
 		if orLike != "" {

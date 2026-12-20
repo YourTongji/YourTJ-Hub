@@ -35,6 +35,22 @@ export function isClassOfCourse(classCode: string, courseCode: string): boolean 
   return getCourseBaseCode(classCode) === String(courseCode ?? '').trim()
 }
 
+interface CourseWithClasses {
+  courseCode: string
+  courseDetail: readonly { code: string }[]
+}
+
+/** 班级是否属于这门课：先查课程自带的班级列表（研究生班号不以课号开头），再按课号前缀兜底。 */
+export function classBelongsTo(classCode: string, course: CourseWithClasses): boolean {
+  return course.courseDetail.some((detail) => detail.code === classCode) || isClassOfCourse(classCode, course.courseCode)
+}
+
+/** 找出班级所属的课程；判据同 classBelongsTo，精确匹配优先。 */
+export function findCourseOfClass<T extends CourseWithClasses>(courses: readonly T[], classCode: string): T | undefined {
+  return courses.find((course) => course.courseDetail.some((detail) => detail.code === classCode))
+    ?? courses.find((course) => isClassOfCourse(classCode, course.courseCode))
+}
+
 /** 判断两个班级课号是否属于同一门课。 */
 export function isSameCourse(code1: string, code2: string): boolean {
   return getCourseBaseCode(code1) === getCourseBaseCode(code2)

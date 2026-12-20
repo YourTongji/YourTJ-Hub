@@ -1,16 +1,22 @@
 <script setup lang="ts">
 // 顶部配置栏沿用 store 的折叠记忆，收起时显示当前方案与专业摘要。
+// 学期字段旁的分段按钮切换本科生/研究生（见 ScheduleMajorSelector），事件经此转给页面，
+// 由页面负责云同步的停启。
 import { computed, onMounted } from 'vue'
 import SectionHeader from '@/site/components/SectionHeader.vue'
 import { useI18n } from 'vue-i18n'
 import { Check, ChevronDown, ChevronUp } from '@lucide/vue'
 import SchedulePlanBadge from './SchedulePlanBadge.vue'
+import type { PkAudience } from '@/site/types/pk'
 import SchedulePlanBar from '@/site/components/schedule/SchedulePlanBar.vue'
 import ScheduleMajorSelector from '@/site/components/schedule/ScheduleMajorSelector.vue'
 import { CONFIG_COLLAPSED_STORAGE_KEY, useScheduleStore } from '@/site/composables/useScheduleStore'
 
 const { t } = useI18n()
 const store = useScheduleStore()
+const emit = defineEmits<{ switchAudience: [audience: PkAudience] }>()
+
+const isGraduate = computed(() => store.state.audience === 'graduate')
 
 const COLLAPSED_STORAGE_KEY = CONFIG_COLLAPSED_STORAGE_KEY
 
@@ -66,6 +72,7 @@ const activeCalendarName = computed(() => {
 })
 
 const summaryParts = computed(() => {
+  if (isGraduate.value) return [activeCalendarName.value, t('schedule.audienceGraduate')].filter(Boolean)
   const { majorName, major } = store.state.majorSelected
   return [activeCalendarName.value, majorName || major || t('schedule.unselectedMajor')].filter(Boolean)
 })
@@ -75,11 +82,11 @@ const summaryTooltip = computed(() => [activePlanName.value, ...summaryParts.val
 
 <template>
   <div class="schedule-config-section gf-panel @container/config rounded-2xl border border-line/70">
-    <SectionHeader :title="t('schedule.configTitle')" class="min-h-12 flex-wrap gap-y-1 py-1.5! @max-[22rem]/config:px-2! @max-[22rem]/config:gap-x-1! [&_h2]:text-base [&>div:last-child]:ml-auto [&>div:last-child]:max-w-full">
+    <SectionHeader :title="isGraduate ? t('schedule.configTitleGraduate') : t('schedule.configTitle')" class="min-h-12 flex-wrap gap-y-1 py-1.5! @max-[22rem]/config:px-2! @max-[22rem]/config:gap-x-1! [&_h2]:text-base [&>div:last-child]:ml-auto [&>div:last-child]:max-w-full">
       <template #actions>
         <div class="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 @max-[20.5rem]/config:gap-x-1">
           <span
-            v-if="isConfigComplete"
+            v-if="isConfigComplete && !isGraduate"
             role="status"
             aria-live="polite"
             data-testid="schedule-config-ready-card"
@@ -130,12 +137,15 @@ const summaryTooltip = computed(() => [activePlanName.value, ...summaryParts.val
 
     <div
       v-show="!isCollapsed"
-      class="grid grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] items-end gap-x-3 gap-y-2 p-3 @min-[50rem]/config:grid-cols-[min(25%,21rem)_auto_minmax(12rem,1fr)_minmax(7rem,0.55fr)_minmax(0,1.5fr)]"
+      class="grid grid-cols-[minmax(0,1.8fr)_minmax(0,1fr)] items-end gap-x-3 gap-y-2 p-3"
+      :class="isGraduate
+        ? '@min-[50rem]/config:grid-cols-[min(25%,21rem)_auto_minmax(12rem,1fr)_minmax(0,2.05fr)]'
+        : '@min-[50rem]/config:grid-cols-[min(25%,21rem)_auto_minmax(12rem,1fr)_minmax(7rem,0.55fr)_minmax(0,1.5fr)]'"
       data-testid="schedule-config-expanded-wrap"
     >
       <SchedulePlanBar />
       <div aria-hidden="true" class="hidden row-span-2 mx-1 w-px self-stretch bg-line @min-[50rem]/config:block" />
-      <ScheduleMajorSelector :key="store.state.remoteRevision ?? 0" />
+      <ScheduleMajorSelector :key="store.state.remoteRevision ?? 0" @switch-audience="emit('switchAudience', $event)" />
     </div>
   </div>
 </template>

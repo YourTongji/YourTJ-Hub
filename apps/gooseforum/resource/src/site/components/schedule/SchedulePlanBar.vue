@@ -4,7 +4,7 @@
 import { computed, ref, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
-import { Info, MoreHorizontal, Plus } from '@lucide/vue'
+import { MoreHorizontal, Plus } from '@lucide/vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import SiteSelect from '@/site/components/SiteSelect.vue'
 import SchedulePlanCompareDialog from '@/site/components/schedule/SchedulePlanCompareDialog.vue'
@@ -151,9 +151,8 @@ function handleAdd() {
         :aria-label="t('schedule.myPlans')"
       />
     </div>
-    <p class="hidden items-center gap-1.5 text-xs text-base-content/65 @min-[50rem]/config:flex">
-      <Info class="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-      {{ t('schedule.planCloudHint') }}
+    <p class="hidden text-xs text-pretty text-base-content/60 @min-[50rem]/config:block">
+      {{ store.isGraduate() ? t('schedule.graduateLocalHint') : t('schedule.planCloudHint') }}
     </p>
 
     <!-- 删除确认 -->

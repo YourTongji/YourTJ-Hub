@@ -12,10 +12,15 @@ const { t } = useI18n()
 const store = useScheduleStore()
 
 const stats = computed(() => store.stats())
+// 研究生课程没有上课时间，学时恒为 0，不展示以免误导。
+const showHours = computed(() => !store.isGraduate())
 </script>
 
 <template>
-  <div class="gf-panel grid grid-cols-4 gap-1.5 rounded-2xl border border-line/70 p-2 pt-0 sm:gap-2 sm:p-2.5 sm:pt-0">
+  <div
+    class="gf-panel grid gap-1.5 rounded-2xl border border-line/70 p-2 pt-0 sm:gap-2 sm:p-2.5 sm:pt-0"
+    :class="showHours ? 'grid-cols-4' : 'grid-cols-3'"
+  >
     <SectionHeader :title="t('schedule.statsTitle')" class="col-span-full -mx-2 min-h-12 sm:-mx-2.5 py-1.5! [&_h2]:text-base">
       <template #actions>
         <PopoverRoot>
@@ -80,7 +85,7 @@ const stats = computed(() => store.stats())
     </div>
 
     <!-- 总学时 -->
-    <div class="group relative flex flex-col items-center justify-center rounded-xl border border-line/40 bg-base-200/40 p-2 text-center transition-colors duration-150 hover:bg-base-200/60">
+    <div v-if="showHours" class="group relative flex flex-col items-center justify-center rounded-xl border border-line/40 bg-base-200/40 p-2 text-center transition-colors duration-150 hover:bg-base-200/60">
       <span class="text-[10px] sm:text-[11px] font-medium text-base-content/65 leading-none">
         {{ t('schedule.statsHours') }}
       </span>
@@ -94,15 +99,9 @@ const stats = computed(() => store.stats())
       </div>
     </div>
 
-    <!-- 冲突 -->
-    <div
-      class="group relative flex flex-col items-center justify-center rounded-xl border p-2 text-center transition-colors duration-150"
-      :class="stats.conflictCount > 0 ? 'border-error/35 bg-error/10 text-error shadow-xs' : 'border-line/40 bg-base-200/40 hover:bg-base-200/60'"
-    >
-      <span
-        class="text-[10px] sm:text-[11px] font-medium leading-none"
-        :class="stats.conflictCount > 0 ? 'text-error font-semibold' : 'text-base-content/65'"
-      >
+    <!-- 冲突：与其他格同底，只让数字与图标用报错色（整块染红会和课表冲突描边抢注意力）。 -->
+    <div class="group relative flex flex-col items-center justify-center rounded-xl border border-line/40 bg-base-200/40 p-2 text-center transition-colors duration-150 hover:bg-base-200/60">
+      <span class="text-[10px] sm:text-[11px] font-medium leading-none text-base-content/65">
         {{ t('schedule.statsConflicts') }}
       </span>
       <div class="mt-1 flex items-baseline justify-center gap-0.5">

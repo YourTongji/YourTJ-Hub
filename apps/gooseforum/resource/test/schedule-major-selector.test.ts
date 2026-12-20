@@ -8,7 +8,7 @@ const getPkCalendars = vi.fn()
 const getPkGrades = vi.fn()
 const getPkMajors = vi.fn()
 vi.mock('../src/runtime/pk-api', () => ({
-  getPkCalendars: () => getPkCalendars(),
+  getPkCalendars: (...args: unknown[]) => getPkCalendars(...args),
   getPkGrades: (calendarId: number) => getPkGrades(calendarId),
   getPkMajors: (grade: number, calendarId: number) => getPkMajors(grade, calendarId),
 }))
@@ -252,7 +252,6 @@ describe('ScheduleMajorSelector 快速清除与整体清空', () => {
     const grades = await openCombobox(mounted, 1)
     await selectOption(mounted, grades.find(o => o.textContent === '2024')!)
     expect(input.element.value).toBe('')
-    expect(mounted.find(`button[aria-label="${i18n.global.t('schedule.clearMajor')}"]`).exists()).toBe(false)
     expect(useScheduleStore().state.majorSelected).toMatchObject({ calendarId: 121, grade: 2024, major: undefined, majorName: undefined })
     finish([{ code: '00301', name: '2024(00301 数学类)' }])
     await flushPromises()
@@ -297,43 +296,35 @@ describe('ScheduleMajorSelector 快速清除与整体清空', () => {
     expect(useScheduleStore().state.majorSelected).toMatchObject({ grade: 2024, major: undefined })
   })
 
-  test('点击专业清除按钮清空已选专业，并更新 store', async () => {
-    setStoredSelection({ calendarId: 121, grade: 2025, major: '00301' })
-    mounted = mount(ScheduleMajorSelector, { global: { plugins: [i18n] } })
-    const wrapper = mounted
-    await flushPromises()
-
+  test('研究生模式只保留学期一项，按 graduate 拉取学期且不加载年级', async () => {
     const store = useScheduleStore()
-    expect(store.state.majorSelected.major).toBe('00301')
+    store.state.audience = 'graduate'
+    getPkCalendars.mockResolvedValue([{ calendarId: 4503599627370619, calendarName: '2026-2027学年第2学期' }])
+    try {
+      mounted = mount(ScheduleMajorSelector, { global: { plugins: [i18n] } })
+      await flushPromises()
 
-    const clearMajorBtns = wrapper.findAll(`button[aria-label="${i18n.global.t('schedule.clearMajor')}"]`)
-    expect(clearMajorBtns).toHaveLength(1)
-    await clearMajorBtns[0]!.trigger('click')
-    await flushPromises()
-
-    expect(store.state.majorSelected.major).toBeUndefined()
-    expect((comboboxes(wrapper)[2].element as HTMLInputElement).value).toBe('')
+      expect(getPkCalendars).toHaveBeenCalledWith('graduate')
+      expect(getPkGrades).not.toHaveBeenCalled()
+      expect(comboboxes(mounted)).toHaveLength(1)
+      expect(store.state.majorSelected.calendarId).toBe(4503599627370619)
+      expect(store.isMajorSelected()).toBe(true)
+      expect(mounted.text()).toContain(i18n.global.t('schedule.graduateHint'))
+    } finally {
+      store.state.audience = 'undergraduate'
+    }
   })
 
-  test('点击年级清除按钮清空年级与级联专业', async () => {
-    setStoredSelection({ calendarId: 121, grade: 2025, major: '00301' })
+  test('学期旁的分段按钮发出切换受众事件，当前受众按钮为按下状态', async () => {
     mounted = mount(ScheduleMajorSelector, { global: { plugins: [i18n] } })
-    const wrapper = mounted
     await flushPromises()
 
-    const store = useScheduleStore()
-    expect(store.state.majorSelected.grade).toBe(2025)
-    expect(store.state.majorSelected.major).toBe('00301')
-
-    const clearGradeBtn = wrapper.find(`button[aria-label="${i18n.global.t('schedule.clearGrade')}"]`)
-    expect(clearGradeBtn.exists()).toBe(true)
-    await clearGradeBtn.trigger('click')
-    await flushPromises()
-
-    expect(store.state.majorSelected.grade).toBeUndefined()
-    expect(store.state.majorSelected.major).toBeUndefined()
-    expect(comboboxes(wrapper)[1].text()).toContain(i18n.global.t('schedule.selectPlaceholder'))
-    expect((comboboxes(wrapper)[2].element as HTMLInputElement).value).toBe('')
+    const buttons = mounted.findAll('[data-testid="schedule-audience-switch"] button')
+    expect(buttons.map((button) => button.attributes('aria-pressed'))).toEqual(['true', 'false'])
+    await buttons[0].trigger('click')
+    expect(mounted.emitted('switchAudience')).toBeUndefined()
+    await buttons[1].trigger('click')
+    expect(mounted.emitted('switchAudience')).toEqual([['graduate']])
   })
 
   test('点击清空已选配置重置学期、年级、专业', async () => {
@@ -370,7 +361,7 @@ describe('ScheduleMajorSelector 快速清除与整体清空', () => {
     expect(await openCombobox(wrapper, 1)).toHaveLength(2)
   })
 
-  test('专业代码查询提示徽章展示高对比度文案并支持 Hover 与 Click 打开指南 Popover', async () => {
+  test('专业代码查询入口为中性文字按钮，支持 Hover 与 Click 打开指南 Popover', async () => {
     vi.useFakeTimers()
     mounted = mount(ScheduleMajorSelector, { global: { plugins: [i18n] }, attachTo: document.body })
     const wrapper = mounted
@@ -380,9 +371,9 @@ describe('ScheduleMajorSelector 快速清除与整体清空', () => {
     expect(trigger.exists()).toBe(true)
     expect(trigger.text()).toContain(i18n.global.t('schedule.majorCodeBadge'))
     expect(trigger.attributes('title')).toBe(i18n.global.t('schedule.majorCodeHelp'))
-    expect(trigger.classes()).toContain('text-primary')
-    expect(trigger.classes()).toContain('bg-primary/10')
-    expect(trigger.classes()).toContain('border-primary/30')
+    // 辅助入口不与主操作争色：默认中性色，悬停/打开时才用主题色。
+    expect(trigger.classes()).toContain('text-base-content/55')
+    expect(trigger.classes()).not.toContain('bg-primary/10')
     expect(trigger.classes()).toContain('cursor-help')
 
     // 上层菜单消失后鼠标未移动，不应自动打开指南。
@@ -506,7 +497,7 @@ describe('ScheduleMajorSelector issue #795：首次上下文初始化不误清�
     expect(store.state.plans[0].selectedCourses).toEqual(['122004'])
   })
 
-  test('已建立上下文（本地已存选择）后：变更专业仍清空方案课程，既有语义不破坏', async () => {
+  test('已建立上下文（本地已存选择）后：变更专业先确认，取消保留，确认后清空方案课程', async () => {
     const store = useScheduleStore()
     store.state.majorSelected = { calendarId: 121, grade: 2025, major: '00301' }
     store.state.plans = [planWithCloudCourse()]
@@ -522,9 +513,29 @@ describe('ScheduleMajorSelector issue #795：首次上下文初始化不误清�
     await input.setValue('物理')
     await flushPromises()
     const options = [...document.querySelectorAll('[role="option"]')]
-    options
+    const pickPhysics = () => [...document.querySelectorAll('[role="option"]')]
       .find((o) => o.textContent?.includes('物理学类'))!
       .dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    options.find((o) => o.textContent?.includes('物理学类'))!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+
+    // 清空不可撤销：先弹确认，取消时上下文与课程都不变。
+    const dialog = () => document.querySelector('[data-testid="schedule-context-change-dialog"]')
+    expect(dialog()).not.toBeNull()
+    expect(store.state.majorSelected.major).toBe('00301')
+    const cancel = [...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.includes(i18n.global.t('schedule.cancel')))!
+    cancel.click()
+    await flushPromises()
+    expect(dialog()).toBeNull()
+    expect(store.state.majorSelected.major).toBe('00301')
+    expect(store.state.plans[0].stagedCourses).toHaveLength(1)
+
+    await input.setValue('物理')
+    await flushPromises()
+    pickPhysics()
+    await flushPromises()
+    const confirm = [...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.includes(i18n.global.t('schedule.contextChangeConfirm')))!
+    confirm.click()
     await flushPromises()
 
     expect(store.state.majorSelected.major).toBe('00401')

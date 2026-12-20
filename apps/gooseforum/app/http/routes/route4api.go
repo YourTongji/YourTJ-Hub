@@ -342,9 +342,9 @@ func apiRoute(ginApp *gin.Engine) {
 	// 与现有 /api/forum 的 {result,code,messageCode,params} 信封并列。
 	// 限流复用课程目录配额（只读目录类访问）。
 	pkApi := baseApi.Group("pk")
-	pkApi.GET("calendars", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkNoReq(pkcontroller.ListCalendars))
-	pkApi.GET("campuses", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkNoReq(pkcontroller.ListCampuses))
-	pkApi.GET("faculties", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkNoReq(pkcontroller.ListFaculties))
+	pkApi.GET("calendars", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkQueryReq(pkcontroller.ListCalendars))
+	pkApi.GET("campuses", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkQueryReq(pkcontroller.ListCampuses))
+	pkApi.GET("faculties", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkQueryReq(pkcontroller.ListFaculties))
 	pkApi.POST("grades", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkJsonReq(pkcontroller.Grades))
 	pkApi.POST("majors", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkJsonReq(pkcontroller.Majors))
 	pkApi.POST("courses-by-major", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkJsonReq(pkcontroller.CoursesByMajor))

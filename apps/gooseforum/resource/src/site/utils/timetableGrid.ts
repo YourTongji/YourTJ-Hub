@@ -101,6 +101,25 @@ export function computeRowHeights(grid: GridLayout, metrics: RowMetrics): number
   return rowHeights
 }
 
+/**
+ * 把行高度量压缩进 budget（px，全部节次行的总高）：按比例缩小基准行高与叠放卡片高度，
+ * 基准行高不低于 minBaseH；自然高度已能放下时原样返回，不拉伸。
+ * 内边距是常量，按比例缩放后仍可能略超，因此迭代几轮收敛。
+ */
+export function fitRowMetrics(grid: GridLayout, metrics: RowMetrics, budget: number, minBaseH: number): RowMetrics {
+  let fitted = metrics
+  for (let round = 0; round < 4; round++) {
+    const total = computeRowHeights(grid, fitted).reduce((sum, h) => sum + h, 0)
+    if (total <= budget) break
+    const scale = budget / total
+    const baseH = Math.max(minBaseH, Math.floor(fitted.baseH * scale))
+    const multiCardH = Math.max(minBaseH - fitted.padV, Math.floor(fitted.multiCardH * scale))
+    if (baseH === fitted.baseH && multiCardH === fitted.multiCardH) break
+    fitted = { ...fitted, baseH, multiCardH }
+  }
+  return fitted
+}
+
 /** 跨 span 单元格的内部可用高度（扣除上下 padding）；offset 为该格锚定行在 rowHeights 中的下标。 */
 export function cellInnerHeightFor(
   span: number,

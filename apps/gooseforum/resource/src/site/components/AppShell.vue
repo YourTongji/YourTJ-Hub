@@ -631,6 +631,7 @@ async function loadUserCard() {
     </div>
 
     <header
+      data-app-header
       class="sticky top-0 z-50 border-b border-line bg-base-100/95 backdrop-blur-sm transition-[background-color,border-color,box-shadow,backdrop-filter] duration-200"
       :class="headerElevated
         ? 'sm:shadow-[0_1px_10px_rgb(15_23_42/0.04)]'

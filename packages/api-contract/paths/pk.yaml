@@ -4,6 +4,16 @@ listCalendars:
     summary: List the most recent 8 semesters for the PK scheduler
     security: []
     operationId: pkListCalendars
+    parameters:
+      - name: audience
+        in: query
+        required: false
+        description: |
+          受众：undergraduate（缺省）或 graduate。研究生学期 calendarId 带作用域位（bit 52），
+          后续按 calendarId 的查询据此自动路由到研究生数据；研究生字典空名按同编码回退本科名称。
+        schema:
+          type: string
+          enum: [undergraduate, graduate]
     responses:
       '200':
         description: Recent semesters ordered by calendarId descending.
@@ -14,6 +24,12 @@ listCalendars:
             examples:
               success:
                 externalValue: ../fixtures/pk-calendars-success.json
+      '400':
+        description: Unknown audience.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/PkFailure
       '500':
         description: Internal error.
         content:
@@ -27,6 +43,16 @@ listCampuses:
     summary: List PK campus dictionary
     security: []
     operationId: pkListCampuses
+    parameters:
+      - name: audience
+        in: query
+        required: false
+        description: |
+          受众：undergraduate（缺省）或 graduate。研究生学期 calendarId 带作用域位（bit 52），
+          后续按 calendarId 的查询据此自动路由到研究生数据；研究生字典空名按同编码回退本科名称。
+        schema:
+          type: string
+          enum: [undergraduate, graduate]
     responses:
       '200':
         description: Campus dictionary items.
@@ -37,6 +63,12 @@ listCampuses:
             examples:
               success:
                 externalValue: ../fixtures/pk-campuses-success.json
+      '400':
+        description: Unknown audience.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/PkFailure
       '500':
         description: Internal error.
         content:
@@ -50,6 +82,16 @@ listFaculties:
     summary: List PK faculty dictionary
     security: []
     operationId: pkListFaculties
+    parameters:
+      - name: audience
+        in: query
+        required: false
+        description: |
+          受众：undergraduate（缺省）或 graduate。研究生学期 calendarId 带作用域位（bit 52），
+          后续按 calendarId 的查询据此自动路由到研究生数据；研究生字典空名按同编码回退本科名称。
+        schema:
+          type: string
+          enum: [undergraduate, graduate]
     responses:
       '200':
         description: Faculty dictionary items.
@@ -60,6 +102,12 @@ listFaculties:
             examples:
               success:
                 externalValue: ../fixtures/pk-faculties-success.json
+      '400':
+        description: Unknown audience.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/PkFailure
       '500':
         description: Internal error.
         content:

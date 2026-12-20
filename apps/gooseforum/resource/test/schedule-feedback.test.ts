@@ -23,7 +23,7 @@ test.each([false, true])('saving gives immediate feedback on the current documen
  const wrapper = shallowMount(SchedulePage, { props: { layout: { viewer: { id:42, isAuthenticated:true } } as LayoutPayload, props: {} }, global: { plugins:[i18n], stubs: { PageHeader: { template:'<div><slot name="actions" /></div>' } } } })
  try {
   await flushPromises()
-  await wrapper.get('button.gf-button-primary').trigger('click')
+  await wrapper.get('[data-testid="schedule-cloud-sync"]').trigger('click')
   await flushPromises()
   expect(scheduleSync.saveNow).toHaveBeenCalledTimes(1)
   expect(syncPkCourseInfo).not.toHaveBeenCalled()
@@ -54,9 +54,31 @@ test('guest save immediately explains login without attempting a cloud write', a
  const save = vi.spyOn(scheduleSync, 'saveNow')
  const wrapper = shallowMount(SchedulePage, { props: { layout: {} as LayoutPayload, props: {} }, global: { plugins:[i18n], stubs: { PageHeader: { template:'<div><slot name="actions" /></div>' } } } })
  try {
-  await wrapper.get('button.gf-button-primary').trigger('click')
+  await wrapper.get('[data-testid="schedule-cloud-sync"]').trigger('click')
   expect(useFlashMessages().messages.value.at(-1)?.type).toBe('warning')
   expect(save).not.toHaveBeenCalled()
   expect(sessionStorage.getItem('goose:flash-messages')).toBeNull()
  } finally { wrapper.unmount() }
+})
+
+test('未归属的本地方案：同步按钮带用户去同步面板的确认卡片，不弹原生确认框也不上传', async () => {
+ vi.spyOn(scheduleSync, 'needsOwnerConfirmation').mockReturnValue(true)
+ vi.spyOn(scheduleSync, 'syncOnPageEnter').mockResolvedValue('idle')
+ const save = vi.spyOn(scheduleSync, 'saveNow')
+ const confirm = vi.fn()
+ vi.stubGlobal('confirm', confirm)
+ const adopt = document.createElement('button')
+ adopt.id = 'schedule-adopt-plans'
+ adopt.scrollIntoView = vi.fn()
+ document.body.append(adopt)
+ const wrapper = shallowMount(SchedulePage, { props: { layout: { viewer: { id:42, isAuthenticated:true } } as LayoutPayload, props: {} }, global: { plugins:[i18n], stubs: { PageHeader: { template:'<div><slot name="actions" /></div>' } } } })
+ try {
+  await flushPromises()
+  await wrapper.get('[data-testid="schedule-cloud-sync"]').trigger('click')
+  await flushPromises()
+  expect(confirm).not.toHaveBeenCalled()
+  expect(save).not.toHaveBeenCalled()
+  expect(adopt.scrollIntoView).toHaveBeenCalled()
+  expect(document.activeElement).toBe(adopt)
+ } finally { wrapper.unmount(); adopt.remove(); vi.unstubAllGlobals() }
 })

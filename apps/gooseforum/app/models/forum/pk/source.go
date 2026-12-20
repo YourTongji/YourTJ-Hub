@@ -46,6 +46,15 @@ func ExternalID(audience Audience, scopedID uint64) uint64 {
 	return scopedID
 }
 
+// AudienceOfID 由作用域 ID 反推受众：研究生学期与教学班 ID 带 bit 52，本科保持原值。
+// 公开排课查询据此把研究生学期的 calendarId 路由到研究生数据，无需额外参数。
+func AudienceOfID(scopedID uint64) Audience {
+	if scopedID&graduateIDMask != 0 {
+		return AudienceGraduate
+	}
+	return AudienceUndergraduate
+}
+
 func DefaultAudience(value string) Audience {
 	audience, ok := ParseAudience(value)
 	if !ok {

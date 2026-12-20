@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { i18n } from '../src/runtime/i18n'
-import { MAX_PLANS, useScheduleStore } from '../src/site/composables/useScheduleStore'
+import { MAX_PLANS, setSolidifyHook, useScheduleStore } from '../src/site/composables/useScheduleStore'
 import {
   CUSTOM_EVENT_CODE_PREFIX,
   conflictBaseOf,
@@ -472,6 +472,51 @@ describe('useScheduleStore（v2 多方案 + 容忍式冲突）', () => {
     expect(store.state.occupied[4][4]).toHaveLength(0)
   })
 
+  test('自定义占位的连续节次合并为一块，不连续的节次分开', () => {
+    const store = useScheduleStore()
+    store.addCustomEvent({ label: '社团活动', day: 3, sections: [9, 10, 12], weeks: [1, 2] })
+
+    const rows = store.state.timeTableData.filter((row) => row.code.startsWith(CUSTOM_EVENT_CODE_PREFIX))
+    expect(rows.map((row) => row.occupyTime)).toEqual([[9, 10], [12]])
+  })
+
+  test('切换受众只换命名空间：研究生方案独立保存，切回本科原方案不变，研究生不触发云同步钩子', () => {
+    const store = useScheduleStore()
+    const hook = vi.fn()
+    store.setMajorInfo({ calendarId: 121, grade: 2024, major: '080901' })
+    store.addCustomEvent({ label: '本科占位', day: 1, sections: [1], weeks: [1] })
+    const undergradPlans = JSON.parse(JSON.stringify(store.state.plans))
+    try {
+      setSolidifyHook(hook)
+      store.setAudience('graduate')
+      expect(store.state.audience).toBe('graduate')
+      expect(store.state.plans).toHaveLength(1)
+      expect(store.state.plans[0].customEvents).toEqual([])
+      expect(store.state.majorSelected.calendarId).toBeUndefined()
+      expect(store.isMajorSelected()).toBe(false)
+
+      // 研究生只需选学期即可排课，方案写入 pk.grad.* 且不标脏上传。
+      store.setMajorInfo({ calendarId: 4503599627370619, grade: undefined, major: undefined })
+      expect(store.isMajorSelected()).toBe(true)
+      store.addCustomEvent({ label: '研究生占位', day: 2, sections: [3], weeks: [1] })
+      const storage = (window as unknown as ReturnType<typeof makeStorage>).localStorage
+      expect(JSON.parse(storage.getItem('pk.grad.plans')!)[0].customEvents[0].label).toBe('研究生占位')
+      expect(JSON.parse(storage.getItem('pk.plans')!)).toEqual(undergradPlans)
+      expect(hook).not.toHaveBeenCalled()
+      // 云端快照入口在研究生模式下不生效。
+      store.applyPlanItems([])
+      expect(store.state.plans[0].customEvents[0].label).toBe('研究生占位')
+
+      store.setAudience('undergraduate')
+      expect(store.state.plans).toEqual(undergradPlans)
+      expect(store.state.majorSelected).toMatchObject({ calendarId: 121, grade: 2024, major: '080901' })
+      expect(JSON.parse(storage.getItem('pk.audience')!)).toBe('undergraduate')
+    } finally {
+      setSolidifyHook(null)
+      if (store.state.audience !== 'undergraduate') store.setAudience('undergraduate')
+    }
+  })
+
   test('自定义占位事件：增删参与冲突派生', () => {
     const store = useScheduleStore()
     store.setClickedCourseInfo({ courseCode: '122004', courseName: '高数' })
@@ -529,6 +574,28 @@ describe('useScheduleStore（v2 多方案 + 容忍式冲突）', () => {
     expect(store.state.commonLists.selectedCourses).toEqual([])
     expect(store.state.timeTableData).toEqual([])
     expect(store.state.occupied[2][0]).toEqual([])
+  })
+
+  test('研究生班号不以课号开头：按课程自带班级列表归属，可选班、保存、清除与退课', () => {
+    const store = useScheduleStore()
+    const detail = { ...makeDetail('2000182006201', 1, [3], [1, 8]), arrangementInfo: [] }
+    store.setClickedCourseInfo({ courseCode: 'CCE6317', courseName: '地质工程数值分析方法' })
+    store.pushStagedCourse(makeStaged('CCE6317', [detail]))
+    store.stageCourse(store.state.commonLists.stagedCourses[0].courseDetail[0])
+
+    expect(store.state.commonLists.stagedCourses[0].status).toBe(1)
+    store.saveSelectedCourses()
+    expect(store.state.commonLists.selectedCourses).toEqual(['2000182006201'])
+
+    store.clearStagedCourseClass('CCE6317')
+    expect(store.state.commonLists.selectedCourses).toEqual([])
+    expect(store.state.commonLists.stagedCourses[0].status).toBe(0)
+
+    store.stageCourse(store.state.commonLists.stagedCourses[0].courseDetail[0])
+    store.saveSelectedCourses()
+    store.popStagedCourse('2000182006201')
+    expect(store.state.commonLists.stagedCourses).toEqual([])
+    expect(store.state.commonLists.selectedCourses).toEqual([])
   })
 
   test('学分只按入表课程的首个性质计算，切换方案时独立重算', () => {

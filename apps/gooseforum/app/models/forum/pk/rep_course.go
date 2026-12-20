@@ -2,6 +2,14 @@ package pk
 
 import "gorm.io/gorm"
 
+// 研究生字典常缺中文名；院系与校区编码和本科共用，空名回退本科字典（主键唯一，不会放大行数）。
+const (
+	facultyFallbackJoin = "LEFT JOIN pk_faculty fu ON fu.audience = '" + string(AudienceUndergraduate) + "' AND fu.faculty = pk_course_detail.faculty"
+	campusFallbackJoin  = "LEFT JOIN pk_campus cu ON cu.audience = '" + string(AudienceUndergraduate) + "' AND cu.campus = pk_course_detail.campus"
+	facultyI18nSQL      = "COALESCE(NULLIF(f.faculty_i18n, ''), fu.faculty_i18n, '')"
+	campusI18nSQL       = "COALESCE(NULLIF(ca.campus_i18n, ''), cu.campus_i18n, '')"
+)
+
 // MajorCourseRow P5 courses-by-major 的明细行（含年级与 i18n 列）。
 type MajorCourseRow struct {
 	Id                   uint64
@@ -35,12 +43,12 @@ func ListMajorCourseRows(calendarId int, code string, grade int) ([]MajorCourseR
 			 n.course_label_name, l.teaching_language_i18n`).
 		Joins("JOIN pk_major_course mac ON mac.audience = pk_course_detail.audience AND mac.course_id = pk_course_detail.id").
 		Joins("JOIN pk_major ON pk_major.audience = mac.audience AND pk_major.id = mac.major_id").
-		Where("pk_course_detail.audience = ?", AudienceUndergraduate).
+		Where("pk_course_detail.audience = ?", AudienceOfID(uint64(calendarId))).
 		Joins("LEFT JOIN pk_faculty f ON f.audience = pk_course_detail.audience AND f.faculty = pk_course_detail.faculty").
 		Joins("LEFT JOIN pk_campus ca ON ca.audience = pk_course_detail.audience AND ca.campus = pk_course_detail.campus").
 		Joins("LEFT JOIN pk_course_nature_by_calendar n ON n.audience = pk_course_detail.audience AND n.course_label_id = pk_course_detail.course_label_id AND n.calendar_id = pk_course_detail.calendar_id").
 		Joins("LEFT JOIN pk_language l ON l.audience = pk_course_detail.audience AND l.teaching_language = pk_course_detail.teaching_language").
-		Where("pk_course_detail.calendar_id = ?", ScopeID(AudienceUndergraduate, uint64(calendarId))).
+		Where("pk_course_detail.calendar_id = ?", uint64(calendarId)).
 		Where("pk_major.code = ?", code).
 		Where("pk_major.grade <= ?", grade).
 		Order(effectiveCourseCodeSQL + " ASC, " + effectiveClassCodeSQL + " ASC").
@@ -99,11 +107,12 @@ func ListCourseDetailRowsByCodes(calendarId int, codes []string) ([]CourseDetail
 				 pk_course_detail.course_name, pk_course_detail.course_label_id,
 				 pk_course_detail.credit, pk_course_detail.campus,
 				 pk_course_detail.teaching_language, pk_course_detail.faculty,
-				 pk_course_detail.calendar_id, ca.campus_i18n, l.teaching_language_i18n`).
+				 pk_course_detail.calendar_id, `+campusI18nSQL+` AS campus_i18n, l.teaching_language_i18n`).
 			Joins("LEFT JOIN pk_campus ca ON ca.audience = pk_course_detail.audience AND ca.campus = pk_course_detail.campus").
+			Joins(campusFallbackJoin).
 			Joins("LEFT JOIN pk_language l ON l.audience = pk_course_detail.audience AND l.teaching_language = pk_course_detail.teaching_language").
-			Where("pk_course_detail.audience = ?", AudienceUndergraduate).
-			Where("pk_course_detail.calendar_id = ?", ScopeID(AudienceUndergraduate, uint64(calendarId))).
+			Where("pk_course_detail.audience = ?", AudienceOfID(uint64(calendarId))).
+			Where("pk_course_detail.calendar_id = ?", uint64(calendarId)).
 			Where("("+effectiveCourseCodeSQL+" IN ? OR pk_course_detail.course_code IN ?)", part, part).
 			Order(effectiveCourseCodeSQL + " ASC, " + effectiveClassCodeSQL + " ASC").
 			Scan(&batch).Error; err != nil {
@@ -143,13 +152,16 @@ func ListAllCourseDetailRowsByCodes(calendarId int, codes []string) ([]MajorCour
 				 pk_course_detail.course_name, pk_course_detail.course_label_id,
 				 pk_course_detail.credit, pk_course_detail.campus, pk_course_detail.faculty,
 				 pk_course_detail.teaching_language, pk_course_detail.calendar_id,
-				 f.faculty_i18n, ca.campus_i18n, n.course_label_name, l.teaching_language_i18n`).
+				 `+facultyI18nSQL+` AS faculty_i18n, `+campusI18nSQL+` AS campus_i18n,
+				 n.course_label_name, l.teaching_language_i18n`).
 			Joins("LEFT JOIN pk_faculty f ON f.audience = pk_course_detail.audience AND f.faculty = pk_course_detail.faculty").
+			Joins(facultyFallbackJoin).
 			Joins("LEFT JOIN pk_campus ca ON ca.audience = pk_course_detail.audience AND ca.campus = pk_course_detail.campus").
+			Joins(campusFallbackJoin).
 			Joins("LEFT JOIN pk_course_nature_by_calendar n ON n.audience = pk_course_detail.audience AND n.course_label_id = pk_course_detail.course_label_id AND n.calendar_id = pk_course_detail.calendar_id").
 			Joins("LEFT JOIN pk_language l ON l.audience = pk_course_detail.audience AND l.teaching_language = pk_course_detail.teaching_language").
-			Where("pk_course_detail.audience = ?", AudienceUndergraduate).
-			Where("pk_course_detail.calendar_id = ?", ScopeID(AudienceUndergraduate, uint64(calendarId))).
+			Where("pk_course_detail.audience = ?", AudienceOfID(uint64(calendarId))).
+			Where("pk_course_detail.calendar_id = ?", uint64(calendarId)).
 			Where("("+effectiveCourseCodeSQL+" IN ? OR pk_course_detail.course_code IN ?)", part, part).
 			Order(effectiveCourseCodeSQL + " ASC, " + effectiveClassCodeSQL + " ASC").
 			Scan(&batch).Error; err != nil {
@@ -198,11 +210,11 @@ func ListClassCodesByCourseCode(courseCode string, calendarId uint64) ([]string,
 		return []string{}, nil
 	}
 	b := courseDetailBuilder().
-		Where("pk_course_detail.audience = ?", AudienceUndergraduate).
+		Where("pk_course_detail.audience = ?", AudienceOfID(calendarId)).
 		Where("("+effectiveCourseCodeSQL+" = ? OR pk_course_detail.course_code = ?)", code, code).
 		Where(effectiveClassCodeSQL + " <> ''")
 	if calendarId > 0 {
-		b = b.Where("pk_course_detail.calendar_id = ?", ScopeID(AudienceUndergraduate, calendarId))
+		b = b.Where("pk_course_detail.calendar_id = ?", calendarId)
 	}
 	var codes []string
 	err := b.Order("pk_course_detail.calendar_id DESC, pk_course_detail.id ASC").
@@ -229,11 +241,13 @@ type CourseSearchQuery struct {
 func searchCourseFilter(q CourseSearchQuery) *gorm.DB {
 	b := courseDetailBuilder().
 		Joins("LEFT JOIN pk_faculty f ON f.audience = pk_course_detail.audience AND f.faculty = pk_course_detail.faculty").
+		Joins(facultyFallbackJoin).
 		Joins("LEFT JOIN pk_campus ca ON ca.audience = pk_course_detail.audience AND ca.campus = pk_course_detail.campus").
+		Joins(campusFallbackJoin).
 		Joins("LEFT JOIN pk_course_nature_by_calendar n ON n.audience = pk_course_detail.audience AND n.course_label_id = pk_course_detail.course_label_id AND n.calendar_id = pk_course_detail.calendar_id").
 		Joins("LEFT JOIN pk_teacher ON pk_teacher.audience = pk_course_detail.audience AND pk_teacher.teaching_class_id = pk_course_detail.id").
-		Where("pk_course_detail.audience = ?", AudienceUndergraduate).
-		Where("pk_course_detail.calendar_id = ?", ScopeID(AudienceUndergraduate, uint64(q.CalendarId)))
+		Where("pk_course_detail.audience = ?", AudienceOfID(uint64(q.CalendarId))).
+		Where("pk_course_detail.calendar_id = ?", uint64(q.CalendarId))
 	if q.CourseName != "" {
 		b = b.Where("pk_course_detail.course_name LIKE ?", "%"+q.CourseName+"%")
 	}
@@ -242,10 +256,10 @@ func searchCourseFilter(q CourseSearchQuery) *gorm.DB {
 			q.CourseCode, q.CourseCode, q.CourseCode, q.CourseCode)
 	}
 	if q.Campus != "" {
-		b = b.Where("(pk_course_detail.campus = ? OR ca.campus_i18n = ?)", q.Campus, q.Campus)
+		b = b.Where("(pk_course_detail.campus = ? OR "+campusI18nSQL+" = ?)", q.Campus, q.Campus)
 	}
 	if q.Faculty != "" {
-		b = b.Where("(pk_course_detail.faculty = ? OR f.faculty_i18n = ?)", q.Faculty, q.Faculty)
+		b = b.Where("(pk_course_detail.faculty = ? OR "+facultyI18nSQL+" = ?)", q.Faculty, q.Faculty)
 	}
 	if q.TeacherCode != "" {
 		b = b.Where("pk_teacher.teacher_code = ?", q.TeacherCode)

@@ -36032,7 +36032,13 @@ export interface operations {
     };
     pkListCalendars: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description 受众：undergraduate（缺省）或 graduate。研究生学期 calendarId 带作用域位（bit 52），
+                 *     后续按 calendarId 的查询据此自动路由到研究生数据；研究生字典空名按同编码回退本科名称。
+                 */
+                audience?: "undergraduate" | "graduate";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -36048,6 +36054,15 @@ export interface operations {
                     "application/json": components["schemas"]["PkCalendarListResponse"];
                 };
             };
+            /** @description Unknown audience. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PkFailure"];
+                };
+            };
             /** @description Internal error. */
             500: {
                 headers: {
@@ -36061,7 +36076,13 @@ export interface operations {
     };
     pkListCampuses: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description 受众：undergraduate（缺省）或 graduate。研究生学期 calendarId 带作用域位（bit 52），
+                 *     后续按 calendarId 的查询据此自动路由到研究生数据；研究生字典空名按同编码回退本科名称。
+                 */
+                audience?: "undergraduate" | "graduate";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -36077,6 +36098,15 @@ export interface operations {
                     "application/json": components["schemas"]["PkCampusListResponse"];
                 };
             };
+            /** @description Unknown audience. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PkFailure"];
+                };
+            };
             /** @description Internal error. */
             500: {
                 headers: {
@@ -36090,7 +36120,13 @@ export interface operations {
     };
     pkListFaculties: {
         parameters: {
-            query?: never;
+            query?: {
+                /**
+                 * @description 受众：undergraduate（缺省）或 graduate。研究生学期 calendarId 带作用域位（bit 52），
+                 *     后续按 calendarId 的查询据此自动路由到研究生数据；研究生字典空名按同编码回退本科名称。
+                 */
+                audience?: "undergraduate" | "graduate";
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -36104,6 +36140,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PkFacultyListResponse"];
+                };
+            };
+            /** @description Unknown audience. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PkFailure"];
                 };
             };
             /** @description Internal error. */

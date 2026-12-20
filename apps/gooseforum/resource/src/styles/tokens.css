@@ -29,23 +29,25 @@
   /* Tooltip：浅色/深色主题统一深灰底 + 近白字（对齐编辑器 vditor-tooltipped 配色） */
   --gf-color-tooltip-bg: oklch(30.5% 0.007 250);
   --gf-color-tooltip-content: oklch(97% 0 0);
-  /* 排课器课程块色阶（issue #226）：课程按稳定 hash 映射 6 槽位。
-     浅色主题：深底 + 近白字（全部对比 ≥4.5:1）；深色主题见下方覆盖。 */
-  --gf-color-course-1: oklch(45% 0.19 268);
+  /* 排课器课程块色阶（issue #226）：课程按稳定 hash 映射 8 槽位。
+     OKLCH 等明度（浅 52% / 深 74%）、色相 60°→340° 每 40° 一档（避开报错红 0–45°），
+     彩度取各色相 sRGB 上限的 80% 并封顶 0.12，课程块淡底的鲜艳度因此接近一致。
+     浅色主题：中明度底 + 近白字（全部对比 ≥4.5:1）；深色主题见下方覆盖。 */
+  --gf-color-course-1: oklch(52% 0.098 60);
   --gf-color-course-1-content: oklch(98% 0.003 247);
-  --gf-color-course-2: oklch(42% 0.12 200);
+  --gf-color-course-2: oklch(52% 0.086 100);
   --gf-color-course-2-content: oklch(98% 0.003 247);
-  --gf-color-course-3: oklch(44% 0.13 155);
+  --gf-color-course-3: oklch(52% 0.12 140);
   --gf-color-course-3-content: oklch(98% 0.003 247);
-  --gf-color-course-4: oklch(45% 0.15 50);
+  --gf-color-course-4: oklch(52% 0.075 180);
   --gf-color-course-4-content: oklch(98% 0.003 247);
-  --gf-color-course-5: oklch(46% 0.2 20);
+  --gf-color-course-5: oklch(52% 0.076 220);
   --gf-color-course-5-content: oklch(98% 0.003 247);
-  --gf-color-course-6: oklch(40% 0.14 280);
+  --gf-color-course-6: oklch(52% 0.12 260);
   --gf-color-course-6-content: oklch(98% 0.003 247);
-  --gf-color-course-7: oklch(43% 0.17 230);
+  --gf-color-course-7: oklch(52% 0.12 300);
   --gf-color-course-7-content: oklch(98% 0.003 247);
-  --gf-color-course-8: oklch(47% 0.12 330);
+  --gf-color-course-8: oklch(52% 0.12 340);
   --gf-color-course-8-content: oklch(98% 0.003 247);
   --gf-radius-selector: 0.5rem;
   --gf-radius-field: 0.5rem;
@@ -89,22 +91,22 @@
   --gf-color-warning-content: oklch(12.8% 0 0);
   --gf-color-error: oklch(71.2% 0.194 13.428);
   --gf-color-error-content: oklch(12.8% 0 0);
-  /* 排课器课程块色阶（issue #226）深色主题：亮底 + 近黑字（对比 ≥4.5:1） */
-  --gf-color-course-1: oklch(72% 0.15 262);
+  /* 排课器课程块色阶（issue #226）深色主题：同色相、等明度亮底 + 近黑字（对比 ≥4.5:1） */
+  --gf-color-course-1: oklch(74% 0.12 60);
   --gf-color-course-1-content: oklch(16% 0.02 265);
-  --gf-color-course-2: oklch(72% 0.1 200);
+  --gf-color-course-2: oklch(74% 0.12 100);
   --gf-color-course-2-content: oklch(16% 0.02 265);
-  --gf-color-course-3: oklch(70% 0.12 155);
+  --gf-color-course-3: oklch(74% 0.12 140);
   --gf-color-course-3-content: oklch(16% 0.02 265);
-  --gf-color-course-4: oklch(74% 0.13 80);
+  --gf-color-course-4: oklch(74% 0.107 180);
   --gf-color-course-4-content: oklch(16% 0.02 265);
-  --gf-color-course-5: oklch(70% 0.16 25);
+  --gf-color-course-5: oklch(74% 0.108 220);
   --gf-color-course-5-content: oklch(16% 0.02 265);
-  --gf-color-course-6: oklch(70% 0.12 285);
+  --gf-color-course-6: oklch(74% 0.107 260);
   --gf-color-course-6-content: oklch(16% 0.02 265);
-  --gf-color-course-7: oklch(72% 0.13 230);
+  --gf-color-course-7: oklch(74% 0.12 300);
   --gf-color-course-7-content: oklch(16% 0.02 265);
-  --gf-color-course-8: oklch(70% 0.13 330);
+  --gf-color-course-8: oklch(74% 0.12 340);
   --gf-color-course-8-content: oklch(16% 0.02 265);
 }
 

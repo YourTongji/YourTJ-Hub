@@ -34,6 +34,8 @@ const store = useScheduleStore()
 
 const props = defineProps<{
   open: boolean
+  /** 打开时直达的标签页（如专业课识别提示直达高级检索）；不可用时回落到第一个。 */
+  initialTab?: 'required' | 'optional' | 'search'
 }>()
 
 const emit = defineEmits<{
@@ -51,10 +53,12 @@ const pickerDialogOpen = computed({
 type TabKey = 'required' | 'optional' | 'search'
 const activeTab = ref<TabKey>('required')
 
-const TAB_KEYS: TabKey[] = ['required', 'optional', 'search']
+/** 研究生数据没有培养方案与通识分类，只保留高级检索。 */
+const tabKeys = computed<TabKey[]>(() => (store.isGraduate() ? ['search'] : ['required', 'optional', 'search']))
 
 /** tablist 方向键切换（WAI-ARIA APG Tabs，issue #227）。 */
 function handleTabKeydown(event: KeyboardEvent) {
+  const TAB_KEYS = tabKeys.value
   const current = TAB_KEYS.indexOf(activeTab.value)
   let next: number | undefined
   if (event.key === 'ArrowRight') next = (current + 1) % TAB_KEYS.length
@@ -140,10 +144,10 @@ interface MainTabItem {
 }
 
 const mainTabs = computed<MainTabItem[]>(() => [
-  { key: 'required', label: t('schedule.tabRequired'), count: store.state.commonLists.compulsoryCourses.length },
-  { key: 'optional', label: t('schedule.tabOptional'), count: store.state.commonLists.optionalCourses.length },
-  { key: 'search', label: t('schedule.tabSearch') },
-])
+  { key: 'required' as const, label: t('schedule.tabRequired'), count: store.state.commonLists.compulsoryCourses.length },
+  { key: 'optional' as const, label: t('schedule.tabOptional'), count: store.state.commonLists.optionalCourses.length },
+  { key: 'search' as const, label: t('schedule.tabSearch') },
+].filter((tab) => tabKeys.value.includes(tab.key)))
 
 // ---- 必修：按年级分组 ----
 const requiredGroups = computed(() => {
@@ -420,7 +424,8 @@ async function ensureRequiredAndOptional() {
 
 async function loadSearchDicts() {
   try {
-    const [campusList, facultyList] = await Promise.all([getPkCampuses(), getPkFaculties()])
+    const audience = store.state.audience
+    const [campusList, facultyList] = await Promise.all([getPkCampuses(audience), getPkFaculties(audience)])
     campuses.value = campusList
     faculties.value = facultyList
   } catch {
@@ -433,7 +438,7 @@ watch(
   (open) => {
     if (!open) return
     selectedKeys.value = new Set()
-    activeTab.value = 'required'
+    activeTab.value = props.initialTab && tabKeys.value.includes(props.initialTab) ? props.initialTab : tabKeys.value[0]
     quickSearchQuery.value = ''
     searchFilterCollapsed.value = false
     if (optionalCategoryTabs.value.length > 0) {
@@ -1184,8 +1189,8 @@ async function submit() {
                     </div>
                   </label>
 
-                  <!-- 教师姓名 -->
-                  <label class="block">
+                  <!-- 教师姓名（研究生数据没有教师索引，不提供） -->
+                  <label v-if="!store.isGraduate()" class="block">
                     <span class="mb-1 block text-[12px] font-medium text-base-content/70">{{ t('schedule.teacher') }}</span>
                     <div class="relative flex items-center">
                       <input
@@ -1206,7 +1211,7 @@ async function submit() {
                   </label>
 
                   <!-- 教师工号 -->
-                  <label class="block">
+                  <label v-if="!store.isGraduate()" class="block">
                     <span class="mb-1 block text-[12px] font-medium text-base-content/70">{{ t('schedule.teacherCode') }}</span>
                     <div class="relative flex items-center">
                       <input
@@ -1326,8 +1331,18 @@ async function submit() {
               </div>
             </div>
 
+            <!-- 顶部快速筛选把检索结果滤空时，说明原因并给出口，而不是留一句「共找到 0 门」和空白。 -->
+            <EmptyState
+              v-if="searchResults.length && !filteredSearchResults.length"
+              :icon="Search"
+              :title="t('schedule.noMatchingCourses')"
+            >
+              <button type="button" class="gf-button gf-button-sm gf-button-secondary" @click="quickSearchQuery = ''">
+                {{ t('schedule.clearSearch') }}
+              </button>
+            </EmptyState>
             <!-- 检索结果列表 -->
-            <div v-if="searchResults.length" class="space-y-2">
+            <div v-else-if="searchResults.length" class="space-y-2">
               <div class="flex items-center justify-between px-1">
                 <span class="text-xs font-semibold text-base-content/80">
                   {{ t('schedule.searchResultCount', { count: filteredSearchResults.length }) }}

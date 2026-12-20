@@ -14,6 +14,8 @@ const store = useScheduleStore()
 
 const props = defineProps<{
   open: boolean
+  /** 从课表空格打开时预填星期与节次，周次默认全选。 */
+  preset?: { day: number; section: number } | null
 }>()
 
 const emit = defineEmits<{
@@ -57,6 +59,11 @@ watch(
 
 function resetForm() {
   form.value = emptyForm()
+  if (props.preset) {
+    form.value.days.add(props.preset.day)
+    form.value.sections.add(props.preset.section)
+    for (const week of ALL_WEEKS) form.value.weeks.add(week)
+  }
 }
 
 function toggle(values: Set<number>, value: number) {
@@ -72,7 +79,7 @@ function addEvent() {
     sections: [...sections],
     weeks: [...weeks],
   })))
-  if (created.length) resetForm()
+  if (created.length) form.value = emptyForm()
 }
 
 function eventSummary(event: PkCustomEvent): string {

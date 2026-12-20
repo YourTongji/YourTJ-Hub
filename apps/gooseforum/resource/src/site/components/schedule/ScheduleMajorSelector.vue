@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // 学期→年级→专业选择器。完成初始化后的上下文变更清空课程（防跨学期污染），
-// 对齐上游 MajorInfo 交互语义。
+// 对齐上游 MajorInfo 交互语义；方案里已有内容时先确认，再清空。
+// 研究生模式只有学期一项：研究生数据没有年级与培养方案，课程通过高级检索添加。
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { refDebounced } from '@vueuse/core'
-import { AlertCircle, Check, ChevronDown, Compass, Copy, ExternalLink, HelpCircle, Info, Link2, RotateCcw, X } from '@lucide/vue'
+import { AlertCircle, Check, ChevronDown, Compass, Copy, ExternalLink, HelpCircle, Link2, RotateCcw, X } from '@lucide/vue'
 import {
   ComboboxAnchor,
   ComboboxContent,
@@ -15,6 +16,12 @@ import {
   ComboboxRoot,
   ComboboxTrigger,
   ComboboxViewport,
+  DialogContent,
+  DialogDescription,
+  DialogOverlay,
+  DialogPortal,
+  DialogRoot,
+  DialogTitle,
   PopoverArrow,
   PopoverClose,
   PopoverContent,
@@ -27,11 +34,18 @@ import SiteSelect from '@/site/components/SiteSelect.vue'
 import { useFlashMessages } from '@/runtime/flash-message'
 import { getPkCalendars, getPkGrades, getPkMajors } from '@/runtime/pk-api'
 import { useScheduleStore } from '@/site/composables/useScheduleStore'
-import type { PkCalendar, PkMajor } from '@/site/types/pk'
+import type { PkAudience, PkCalendar, PkMajor } from '@/site/types/pk'
 
 const { t } = useI18n()
 const { push: flash } = useFlashMessages()
 const store = useScheduleStore()
+const emit = defineEmits<{ switchAudience: [audience: PkAudience] }>()
+
+// 本科/研究生的方案各存一份，切换不清空任何方案，所以即时生效、无需确认。
+const AUDIENCES = [
+  { value: 'undergraduate', labelKey: 'schedule.audienceUndergraduate' },
+  { value: 'graduate', labelKey: 'schedule.audienceGraduate' },
+] as const
 
 const calendars = ref<PkCalendar[]>([])
 const grades = ref<number[]>([])
@@ -88,7 +102,7 @@ async function loadCalendars(version: number) {
   loading.value = true
   error.value = ''
   try {
-    const result = await getPkCalendars()
+    const result = await getPkCalendars(store.state.audience)
     if (version !== selectionVersion) return
     calendars.value = result
     // 回填 store 供课表周次定位/学期日期条消费（会话缓存，不持久化）。
@@ -147,6 +161,7 @@ async function restoreSelection() {
     selectionRestored = true
     const restored = store.state.majorSelected
     firstSelectionWizard = !restored.major
+    const graduate = store.isGraduate()
     const calendarId = calendars.value.find(c => c.calendarId === restored.calendarId)?.calendarId
       ?? calendars.value[0].calendarId
     calendarValue.value = String(calendarId)
@@ -160,6 +175,7 @@ async function restoreSelection() {
       // 首次自动选学期保留同步方案，已存学期失效时清理旧课程。
       resetSelection(restored.calendarId === undefined)
     }
+    if (graduate) return
     await loadGrades(calendarId, version)
     if (version !== selectionVersion || calendarChanged) return
     if (restored.grade === undefined || !grades.value.includes(restored.grade)) return
@@ -175,11 +191,47 @@ async function restoreSelection() {
   }
 }
 
+/** 本次变更是否属于上下文初始化（不清空方案）。本科：向导未选到专业；
+ *  研究生没有专业，只看此前是否已选学期。 */
+function isInitializing(): boolean {
+  if (store.isGraduate()) return !store.state.majorSelected.calendarId
+  return firstSelectionWizard && !store.state.majorSelected.major
+}
+
+function hasPlanContent(): boolean {
+  return store.state.plans.some(
+    (plan) => plan.stagedCourses.length > 0 || plan.selectedCourses.length > 0 || plan.customEvents.length > 0,
+  )
+}
+
+// 清空所有方案是不可撤销的：方案有内容时先确认，确认后再应用这次选择。
+const pendingChange = ref<(() => void) | null>(null)
+const confirmOpen = computed({
+  get: () => pendingChange.value !== null,
+  set: (open: boolean) => {
+    if (!open) pendingChange.value = null
+  },
+})
+
+function guardContextChange(apply: () => void) {
+  if (isInitializing() || !hasPlanContent()) {
+    apply()
+    return
+  }
+  pendingChange.value = apply
+}
+
+function confirmContextChange() {
+  const apply = pendingChange.value
+  pendingChange.value = null
+  apply?.()
+}
+
 // 一次用户操作只写回一次，避免级联清空重复触发课程重置。
 function commitSelection() {
   selectionVersion++
   error.value = ''
-  const skipClear = firstSelectionWizard && !store.state.majorSelected.major
+  const skipClear = isInitializing()
   store.setMajorInfo({
     calendarId: calendarValue.value ? Number(calendarValue.value) : undefined,
     grade: gradeValue.value ? Number(gradeValue.value) : undefined,
@@ -191,31 +243,38 @@ function commitSelection() {
 
 function changeCalendar(value: string) {
   if (value === calendarValue.value) return
-  calendarValue.value = value
-  gradeValue.value = ''
-  majorValue.value = ''
-  grades.value = []
-  majors.value = []
-  commitSelection()
-  if (value) void loadGrades(Number(value), selectionVersion)
+  guardContextChange(() => {
+    calendarValue.value = value
+    gradeValue.value = ''
+    majorValue.value = ''
+    grades.value = []
+    majors.value = []
+    commitSelection()
+    if (value && !store.isGraduate()) void loadGrades(Number(value), selectionVersion)
+  })
 }
 
 function changeGrade(value: string) {
   if (value === gradeValue.value) return
-  gradeValue.value = value
-  majorValue.value = ''
-  majors.value = []
-  commitSelection()
-  if (value && calendarValue.value) void loadMajors(Number(value), Number(calendarValue.value), selectionVersion)
+  guardContextChange(() => {
+    gradeValue.value = value
+    majorValue.value = ''
+    majors.value = []
+    commitSelection()
+    if (value && calendarValue.value) void loadMajors(Number(value), Number(calendarValue.value), selectionVersion)
+  })
 }
 
 function changeMajor(value: string) {
   if (value === majorValue.value) return
-  majorValue.value = value
-  commitSelection()
+  guardContextChange(() => {
+    majorValue.value = value
+    commitSelection()
+  })
 }
 
 const hasSelection = computed(() => !!(calendarValue.value || gradeValue.value || majorValue.value))
+const isGraduate = computed(() => store.isGraduate())
 
 // ---- 专业代码指南 Popover Hover / Click 交互（高醒目度 + 触感克制） ----
 const guideOpen = ref(false)
@@ -303,19 +362,29 @@ onBeforeUnmount(() => {
 <template>
   <!-- 与方案选择器共用父级网格，DOM 顺序与学期、年级、专业的加载顺序保持一致。 -->
   <div class="contents">
-    <div class="group/field min-w-0">
-      <div class="mb-1.5 flex min-h-7 items-center justify-between gap-1">
+    <div class="min-w-0" :class="isGraduate && '@max-[50rem]/config:col-span-full'">
+      <div class="mb-1.5 flex min-h-7 flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span class="block text-xs font-semibold text-base-content/80">{{ t('schedule.calendar') }}</span>
-        <button
-          v-if="calendarValue"
-          type="button"
-          class="text-[11px] font-normal text-base-content/45 hover:text-error group-has-[.gf-input:hover]/field:text-error transition-colors cursor-pointer select-none"
-          :title="t('schedule.clearCalendar')"
-          :aria-label="t('schedule.clearCalendar')"
-          @click.prevent="changeCalendar('')"
+        <div
+          role="group"
+          :aria-label="t('schedule.audience')"
+          class="inline-flex rounded-lg bg-base-200/80 p-0.5"
+          data-testid="schedule-audience-switch"
         >
-          {{ t('schedule.clear') }}
-        </button>
+          <button
+            v-for="item in AUDIENCES"
+            :key="item.value"
+            type="button"
+            class="h-6 rounded-md px-2 text-[11px] font-medium motion-safe:transition-colors motion-safe:duration-100 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+            :class="store.state.audience === item.value
+              ? 'bg-base-100 text-base-content shadow-xs'
+              : 'text-base-content/60 hover:text-base-content'"
+            :aria-pressed="store.state.audience === item.value"
+            @click="store.state.audience !== item.value && emit('switchAudience', item.value)"
+          >
+            {{ t(item.labelKey) }}
+          </button>
+        </div>
       </div>
       <SiteSelect
         :model-value="calendarValue"
@@ -326,19 +395,9 @@ onBeforeUnmount(() => {
         :label="t('schedule.calendar')"
       />
     </div>
-    <div class="group/field min-w-0">
-      <div class="mb-1.5 flex min-h-7 items-center justify-between gap-1">
+    <div v-if="!isGraduate" class="min-w-0">
+      <div class="mb-1.5 flex min-h-7 items-center">
         <span class="block text-xs font-semibold text-base-content/80">{{ t('schedule.grade') }}</span>
-        <button
-          v-if="gradeValue"
-          type="button"
-          class="text-[11px] font-normal text-base-content/45 hover:text-error group-has-[.gf-input:hover]/field:text-error transition-colors cursor-pointer select-none"
-          :title="t('schedule.clearGrade')"
-          :aria-label="t('schedule.clearGrade')"
-          @click.prevent="changeGrade('')"
-        >
-          {{ t('schedule.clear') }}
-        </button>
       </div>
       <SiteSelect
         :model-value="gradeValue"
@@ -351,15 +410,15 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <div class="group/major min-w-0 @max-[50rem]/config:col-span-full">
+    <div v-if="!isGraduate" class="min-w-0 @max-[50rem]/config:col-span-full">
       <div class="mb-1.5 flex min-h-7 items-center justify-between gap-1">
         <div class="flex items-center gap-2">
           <span class="text-xs font-semibold text-base-content/80">{{ t('schedule.major') }}</span>
           <PopoverRoot v-model:open="guideOpen">
             <PopoverTrigger
               type="button"
-              class="group inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/18 hover:border-primary/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-all duration-150 cursor-help active:scale-[0.96] select-none"
-              :class="{ 'bg-primary/20 border-primary/50 ring-1 ring-primary/25 shadow-xs': guideOpen }"
+              class="inline-flex items-center gap-1 rounded-md px-1 py-0.5 text-[11px] font-medium text-base-content/55 hover:text-primary focus-visible:outline-2 focus-visible:outline-primary motion-safe:transition-colors motion-safe:duration-100 cursor-help select-none"
+              :class="{ 'text-primary': guideOpen }"
               :title="t('schedule.majorCodeHelp')"
               :aria-label="t('schedule.majorCodeHelp')"
               data-testid="schedule-major-code-trigger"
@@ -368,7 +427,7 @@ onBeforeUnmount(() => {
               @mouseleave="handleGuideMouseLeave"
               @click="handleGuideTriggerClick"
             >
-              <HelpCircle class="h-3 w-3 shrink-0 text-primary transition-transform duration-150 group-hover:scale-110" />
+              <HelpCircle class="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span class="leading-none">{{ t('schedule.majorCodeBadge') }}</span>
             </PopoverTrigger>
             <PopoverPortal>
@@ -508,18 +567,6 @@ onBeforeUnmount(() => {
             </PopoverPortal>
           </PopoverRoot>
         </div>
-        <div class="flex items-center gap-2">
-          <button
-            v-if="majorValue"
-            type="button"
-            class="text-[11px] font-normal text-base-content/45 hover:text-error group-has-[.major-input:hover]/major:text-error transition-colors cursor-pointer select-none"
-            :title="t('schedule.clearMajor')"
-            :aria-label="t('schedule.clearMajor')"
-            @click.prevent="changeMajor('')"
-          >
-            {{ t('schedule.clear') }}
-          </button>
-        </div>
       </div>
       <ComboboxRoot
         :model-value="majorValue"
@@ -591,10 +638,9 @@ onBeforeUnmount(() => {
       <span class="mt-1 block text-[12px] text-warning/80">{{ t('schedule.noCalendarHint') }}</span>
     </p>
     <div class="col-span-full @min-[50rem]/config:col-start-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-      <div class="min-w-0 text-base-content/65 @min-[50rem]/config:flex @min-[50rem]/config:flex-1 @min-[50rem]/config:items-center @min-[50rem]/config:gap-1.5 @min-[50rem]/config:text-balance">
-        <Info class="inline h-3.5 w-3.5 shrink-0 align-[-2px] text-primary @max-[50rem]/config:mr-1.5" />
-        {{ t('schedule.majorHint') }}
-      </div>
+      <p class="min-w-0 flex-1 text-pretty text-base-content/60">
+        {{ isGraduate ? t('schedule.graduateHint') : t('schedule.majorHint') }}
+      </p>
       <button
         type="button"
         class="ml-auto inline-flex items-center gap-1 rounded-lg px-1 py-1.5 text-base-content/60 hover:text-error"
@@ -608,5 +654,31 @@ onBeforeUnmount(() => {
       </button>
     </div>
     <p v-if="loading && showLoading" class="col-span-full @min-[50rem]/config:col-start-3 text-xs text-base-content/60">{{ t('schedule.loading') }}</p>
+
+    <!-- 更换上下文会清空全部方案：有内容时先确认（不可撤销，属于应当阻塞的操作）。 -->
+    <DialogRoot v-model:open="confirmOpen">
+      <DialogPortal>
+        <DialogOverlay class="fixed inset-0 z-[2100] bg-black/40" />
+        <DialogContent
+          class="fixed left-1/2 top-1/2 z-[2100] w-[88vw] max-w-[380px] -translate-x-1/2 -translate-y-1/2 outline-none"
+          data-testid="schedule-context-change-dialog"
+        >
+          <div class="rounded-2xl border border-line/70 bg-base-100 p-5 shadow-lg">
+            <DialogTitle class="text-sm font-bold text-base-content">{{ t('schedule.contextChangeTitle') }}</DialogTitle>
+            <DialogDescription class="mt-2 text-[13px] leading-relaxed text-pretty text-base-content/70">
+              {{ t('schedule.contextChangeBody') }}
+            </DialogDescription>
+            <div class="mt-4 flex justify-end gap-2">
+              <button type="button" class="gf-button gf-button-md gf-button-ghost" @click="pendingChange = null">
+                {{ t('schedule.cancel') }}
+              </button>
+              <button type="button" class="gf-button gf-button-md gf-button-danger" @click="confirmContextChange">
+                {{ t('schedule.contextChangeConfirm') }}
+              </button>
+            </div>
+          </div>
+        </DialogContent>
+      </DialogPortal>
+    </DialogRoot>
   </div>
 </template>

@@ -8,15 +8,20 @@
 //   课名+周次（单双周可辨）；周次无交集不判冲突（weeksOverlap 判据）。
 // - 冲突标注：deriveConflicts 统一判据（同天+同节+周次交集），⚠ 角标。
 // - 自定义占位（custom: 伪课号）渲染为灰块，不进课程详情；导出 PNG（html-to-image）。
+// - 选好学期后网格始终可见（空表也可点空格加课/占位），空态只用一行提示，不替换网格。
+// - 没有上课时间的教学班（研究生课程常见）列在「时间待定」条中，仍计入学分。
+// - 视口适配：网格按「视口高 − 站点头 − 面板自身表头工具条」压缩行高，滚到课表时整张表一屏可见；
+//   左右并排布局下面板黏在站点头下方（由页面加 sticky 类），压到下限仍放不下时面板内纵向滚动。
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import SectionHeader from '@/site/components/SectionHeader.vue'
 import { useI18n } from 'vue-i18n'
 import { AlertTriangle, BookOpen, CalendarCog, Clock, Download, Info, MapPin, User } from '@lucide/vue'
+import { useFlashMessages } from '@/runtime/flash-message'
 import SchedulePlanBadge from './SchedulePlanBadge.vue'
 import ScheduleTimeGrid from './ScheduleTimeGrid.vue'
+import { timetableCourseStyle } from '@/site/utils/timetableCourseStyle'
 import EmptyState from '@/site/components/EmptyState.vue'
 import SiteSelect from '@/site/components/SiteSelect.vue'
-import ScheduleConflictWarningDialog from '@/site/components/schedule/ScheduleConflictWarningDialog.vue'
 import ScheduleModalLoading from '@/site/components/schedule/ScheduleModalLoading.vue'
 import { COURSE_STATUS, useScheduleStore } from '@/site/composables/useScheduleStore'
 import {
@@ -41,6 +46,7 @@ const ScheduleExportDialog = defineAsyncComponent({
 
 const { t } = useI18n()
 const store = useScheduleStore()
+const { push: flash } = useFlashMessages()
 
 /** 「全部周次」下拉哨兵值（reka-ui SelectItem 不允许空字符串 value）。 */
 const WEEK_ALL = 'all'
@@ -53,6 +59,7 @@ const emit = defineEmits<{
   openDetail: [course: PkCourseOnTable]
   cellClick: [day: number, section: number]
   customize: []
+  openCourse: [courseCode: string]
 }>()
 
 // ---- 移动端长按检测 ----
@@ -95,6 +102,31 @@ function setupMobileDetection() {
   apply()
   query.addEventListener('change', apply)
   return () => query.removeEventListener('change', apply)
+}
+
+// ---- 视口适配 ----
+/** 课表与视口上下边缘的留白（px）。 */
+const VIEWPORT_GAP = 12
+const panelRef = ref<HTMLElement | null>(null)
+const gridWrapRef = ref<HTMLElement | null>(null)
+const fitHeight = ref<number | undefined>()
+const stickyTop = ref(72)
+let fitFrame = 0
+
+function updateFit() {
+  const panel = panelRef.value
+  const wrap = gridWrapRef.value
+  if (!panel || !wrap) return
+  const header = document.querySelector<HTMLElement>('[data-app-header]')
+  stickyTop.value = Math.round((header?.getBoundingClientRect().height ?? 0) + VIEWPORT_GAP)
+  // 网格上方的表头、工具条与「时间待定」条不随行高变化，单独扣除；末尾 2px 为面板边框。
+  const chrome = wrap.getBoundingClientRect().top - panel.getBoundingClientRect().top
+  fitHeight.value = Math.max(0, Math.floor(window.innerHeight - stickyTop.value - VIEWPORT_GAP - chrome - 2))
+}
+
+function scheduleFit() {
+  cancelAnimationFrame(fitFrame)
+  fitFrame = requestAnimationFrame(updateFit)
 }
 
 // ---- 学期日期与周次定位 ----
@@ -226,12 +258,12 @@ const hoverCardStyle = computed(() => {
 function courseAriaLabel(course: PkCourseOnTable): string {
   const parts: string[] = [course.courseName || course.code]
   if (course.code && !isCustomEvent(course)) parts.push(`(${course.code})`)
-  if (course.occupyRoom) parts.push(`地点: ${course.occupyRoom}`)
-  if (teacherName(course)) parts.push(`教师: ${teacherName(course)}`)
+  if (course.occupyRoom) parts.push(t('schedule.ariaRoom', { value: course.occupyRoom }))
+  if (teacherName(course)) parts.push(t('schedule.teacherWith', { value: teacherName(course) }))
   const weeks = formatDisplayWeeks(course.occupyWeek)
-  if (weeks) parts.push(`周次: ${weeks}`)
+  if (weeks) parts.push(t('schedule.ariaWeeks', { value: weeks }))
   const sections = sectionSpanText(course.occupyTime)
-  if (sections) parts.push(`节次: ${sections}`)
+  if (sections) parts.push(t('schedule.ariaSections', { value: sections }))
   if (isConflicted(course)) parts.push(`[${t('schedule.conflictBadge')}]`)
   return parts.join(' ')
 }
@@ -256,11 +288,25 @@ function updateTimeTable() {
 // 按整个方案判断，保证切到无课的一周时仍能通过表头切换周次。
 const hasSchedule = computed(() => store.state.timeTableData.length > 0)
 
-const hasPendingCourses = computed(() =>
-  store.state.commonLists.stagedCourses.some(
-    course => course.status === COURSE_STATUS.UNSELECTED && course.courseDetail.length > 0,
-  ),
+/** 学期（本科另需年级与专业）已选好：此后网格始终显示。 */
+const contextReady = computed(() => store.isMajorSelected())
+
+const emptyGridHint = computed(() =>
+  store.isGraduate() ? t('schedule.emptyGridHintGraduate') : t('schedule.emptyGridHint'),
 )
+
+/** 已加入但没有上课时间的教学班（研究生课程常见），课表下方单列。 */
+const unscheduledClasses = computed(() => {
+  const items: { courseCode: string; code: string; name: string }[] = []
+  for (const course of store.state.commonLists.stagedCourses) {
+    for (const detail of course.courseDetail) {
+      if (detail.status !== COURSE_STATUS.STAGED && detail.status !== COURSE_STATUS.SELECTED) continue
+      if (detail.arrangementInfo.length > 0) continue
+      items.push({ courseCode: course.courseCode, code: detail.code, name: course.courseNameReserved || course.courseName })
+    }
+  }
+  return items
+})
 
 const sectionTimes = computed(() => sectionTimesFor(store.readTimeTableRows(), store.state.sectionTimeOverrides))
 
@@ -273,7 +319,7 @@ function cellOccupiedForView(dayIndex: number, rowIndex: number): boolean {
 }
 
 function canPickCell(dayIndex: number, rowIndex: number): boolean {
-  return store.isMajorSelected() && !cellOccupiedForView(dayIndex, rowIndex)
+  return contextReady.value && !cellOccupiedForView(dayIndex, rowIndex)
 }
 
 function handleCellClick(dayIndex: number, rowIndex: number) {
@@ -307,7 +353,7 @@ const weekViewLabel = computed(() => {
   return t('schedule.weekN', { n: store.state.weekView.week })
 })
 
-const previewTitleParts = computed(() => [
+const exportTitleParts = computed(() => [
   activeCalendar.value?.calendarName || t('schedule.timetable'),
   majorDisplayName.value || t('schedule.unselectedMajor'),
 ])
@@ -318,38 +364,20 @@ const previewSummaryText = computed(() => {
 })
 
 const exportAcademicText = computed(() => {
-  const [term, major] = previewTitleParts.value
+  const [term, major] = exportTitleParts.value
+  if (store.isGraduate()) return `${term} · ${t('schedule.audienceGraduate')}`
   const { grade } = store.state.majorSelected
   // 部分校历返回的专业名未包含年级，导出时仅为这类名称补上年级。
   const prefix = grade && majorDisplayName.value && !major.startsWith(String(grade)) ? `${grade} ` : ''
   return `${term} · ${prefix}${major}`
 })
 
-const exportDateText = computed(() => {
-  try {
-    return new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit' })
-  } catch {
-    return ''
-  }
-})
-
-const showConflictWarning = ref(false)
 const showExportDialog = ref(false)
 
+// 冲突已在课表上标出，导出预览本身就是「先看再存」，因此只提示、不拦截。
 function handleExportClick() {
-  if (conflicts.value.size > 0) {
-    showConflictWarning.value = true
-  } else {
-    showExportDialog.value = true
-  }
-}
-
-function handleResolveConflicts() {
-  showConflictWarning.value = false
-}
-
-function handleContinueExport() {
-  showConflictWarning.value = false
+  const conflictCount = store.stats().conflictCount
+  if (conflictCount > 0) flash(t('schedule.exportConflictWarningDesc', { count: conflictCount }), 'warning')
   showExportDialog.value = true
 }
 
@@ -360,21 +388,34 @@ watch(
 )
 
 let cleanupMobile: (() => void) | undefined
+let fitObserver: ResizeObserver | undefined
 onMounted(() => {
   if (typeof window !== 'undefined') {
     cleanupMobile = setupMobileDetection()
+    updateFit()
+    window.addEventListener('resize', scheduleFit)
+    // 工具条换行、「时间待定」条出现等会改变网格上方的高度；结果只取决于这些与视口，不会反复触发。
+    if (typeof ResizeObserver !== 'undefined' && panelRef.value) {
+      fitObserver = new ResizeObserver(scheduleFit)
+      fitObserver.observe(panelRef.value)
+    }
   }
 })
 onBeforeUnmount(() => {
   cleanupMobile?.()
   onPressCancel()
+  window.removeEventListener('resize', scheduleFit)
+  fitObserver?.disconnect()
+  cancelAnimationFrame(fitFrame)
 })
 </script>
 
 <template>
   <div
-    class="gf-panel min-h-0 min-w-0 rounded-2xl border border-line/70 lg:grid lg:grid-cols-1"
-    :class="hasSchedule ? 'lg:grid-rows-[auto_auto_minmax(0,1fr)]' : 'lg:grid-rows-[auto_minmax(0,1fr)]'"
+    ref="panelRef"
+    class="gf-panel flex min-h-0 min-w-0 flex-col rounded-2xl border border-line/70"
+    :style="{ '--schedule-sticky-top': `${stickyTop}px` }"
+    data-testid="schedule-timetable-panel"
   >
     <SectionHeader :title="t('schedule.previewTitle')" class="@container/preview min-h-12 flex-wrap gap-y-1 py-1.5! [&_h2]:text-base">
       <template v-if="hasSchedule" #badge>
@@ -397,7 +438,7 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="button"
-            class="gf-button gf-button-sm gf-button-primary transition-transform active:scale-[0.96] px-1.5 @min-[20rem]/preview:px-2.5 @min-[25rem]/preview:px-3"
+            class="gf-button gf-button-sm gf-button-outline transition-transform active:scale-[0.96] px-1.5 @min-[20rem]/preview:px-2.5 @min-[25rem]/preview:px-3"
             @click="handleExportClick"
           >
             <Download class="h-3.5 w-3.5" />
@@ -407,70 +448,76 @@ onBeforeUnmount(() => {
         </div>
       </template>
     </SectionHeader>
+
+    <!-- 工具条：左侧本方案摘要（或空表提示），右侧周次与日期。学期与专业已在配置区展示，不再重复。 -->
     <div
-      v-if="hasSchedule"
-      class="flex flex-wrap items-center justify-end gap-x-3 border-b border-line/60 px-4 sm:px-6"
-      :class="previewDateText ? 'gap-y-1 py-[7px] lg:py-2.5' : 'gap-y-2 py-3'"
+      v-if="contextReady || hasSchedule"
+      class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-line/60 px-4 py-2 sm:px-5"
     >
-      <div class="flex min-w-0 max-w-full flex-[1_0_14rem] flex-col self-stretch">
-        <h3 class="flex-1 content-center text-sm font-semibold text-base-content [overflow-wrap:anywhere]">
-          <template v-for="(part, index) in previewTitleParts" :key="index">
-            <span v-if="index" class="mx-2" aria-hidden="true">·</span>
-            <span>{{ part }}</span>
-          </template>
-        </h3>
-        <p class="mt-0.5 text-xs text-base-content/65" :class="previewDateText && 'lg:mt-1'">
-          {{ previewSummaryText }}
-        </p>
-      </div>
-      <div class="flex flex-col items-end gap-0.5 text-xs lg:gap-1">
-        <div class="flex items-center gap-2">
-          <span class="text-base-content/70">{{ t('schedule.weekView') }}</span>
-          <div class="w-24">
-            <SiteSelect
-              v-model="weekValue"
-              :options="weekOptions"
-              :label="t('schedule.weekView')"
-              class="h-8 gap-1 rounded-lg px-2 text-xs"
-            />
-          </div>
-        </div>
-        <p v-if="previewDateText" class="whitespace-nowrap text-base-content/65 tabular-nums" aria-live="polite">
+      <p v-if="hasSchedule" class="text-xs font-medium tabular-nums text-base-content/70">
+        {{ previewSummaryText }}
+      </p>
+      <p v-else class="min-w-0 flex-1 text-xs text-pretty text-base-content/65" data-testid="schedule-empty-grid-hint">
+        {{ emptyGridHint }}
+      </p>
+      <div v-if="hasSchedule" class="flex items-center gap-2 text-xs">
+        <p v-if="previewDateText" class="whitespace-nowrap text-base-content/60 tabular-nums" aria-live="polite">
           {{ previewDateText }}
         </p>
+        <span class="sr-only">{{ t('schedule.weekView') }}</span>
+        <div class="w-24">
+          <SiteSelect
+            v-model="weekValue"
+            :options="weekOptions"
+            :label="t('schedule.weekView')"
+            class="h-8 gap-1 rounded-lg px-2 text-xs"
+          />
+        </div>
       </div>
-      <div v-if="isMobile" class="flex w-full items-center gap-1.5 text-xs text-base-content/65">
-        <Info class="h-3 w-3 shrink-0 text-primary/80" />
+      <p v-if="isMobile && hasSchedule" class="flex w-full items-center gap-1.5 text-xs text-base-content/60">
+        <Info class="h-3 w-3 shrink-0" aria-hidden="true" />
         {{ t('schedule.longPressHint') }}
-      </div>
+      </p>
     </div>
 
+    <!-- 时间待定：已加入但没有上课时间的教学班，点击打开选班弹窗。 -->
     <div
-      class="overflow-x-auto rounded-b-2xl"
-      :class="hasSchedule && 'lg:grid lg:grid-cols-1 lg:grid-rows-[1fr_auto]'"
+      v-if="unscheduledClasses.length"
+      class="flex flex-wrap items-center gap-1.5 border-b border-line/60 px-4 py-2 text-xs sm:px-5"
+      data-testid="schedule-unscheduled"
     >
+      <span class="font-semibold text-base-content/75">{{ t('schedule.unscheduledTitle') }}</span>
+      <button
+        v-for="item in unscheduledClasses"
+        :key="item.code"
+        type="button"
+        class="max-w-full truncate rounded-md border px-1.5 py-0.5 font-medium focus-visible:outline-2 focus-visible:outline-primary"
+        :style="timetableCourseStyle(item.code)"
+        @click="emit('openCourse', item.courseCode)"
+      >
+        {{ item.name }}
+      </button>
+      <span class="text-base-content/55">{{ t('schedule.unscheduledHint') }}</span>
+    </div>
+
+    <div ref="gridWrapRef" class="min-h-0 flex-1 overflow-auto overscroll-contain rounded-b-2xl">
       <EmptyState
-        v-if="cellCourses.length > 0 && !hasSchedule"
-        class="py-10 whitespace-pre-line lg:h-full"
-        :icon="BookOpen"
-        :title="hasPendingCourses ? t('schedule.awaitingClass') : t('schedule.timetableEmptyTitle')"
-        :description="hasPendingCourses ? t('schedule.awaitingClassHint') : t('schedule.timetableEmptyHint')"
-      />
-      <EmptyState
-        v-else-if="cellCourses.length === 0"
+        v-if="!contextReady && !hasSchedule"
         class="py-10 lg:h-full"
         :icon="BookOpen"
-        :title="t('schedule.selectMajorFirst')"
+        :title="store.isGraduate() ? t('schedule.selectCalendarFirst') : t('schedule.selectMajorFirst')"
       />
       <ScheduleTimeGrid
-        v-if="hasSchedule || cellCourses.length === 0"
+        v-else
         :grid="{ cellCourses, cellSpans, occupiedGrid }"
         :section-times="sectionTimes"
         :is-mobile="isMobile"
+        :fit-height="fitHeight"
         :can-pick-cell="canPickCell"
         :calendar-id="store.state.majorSelected.calendarId"
         :is-conflicted="isConflicted"
         :course-label="courseAriaLabel"
+        :empty-cell-label="store.isGraduate() ? t('schedule.emptyCellGraduate') : t('schedule.emptyCell')"
         @cell-click="handleCellClick"
         @open-detail="openCourseDetail"
         @press-start="onPressStart"
@@ -479,12 +526,6 @@ onBeforeUnmount(() => {
         @course-enter="onCourseMouseEnter"
         @course-leave="onCourseMouseLeave"
       />
-
-      <!-- 课表导出底部水印 -->
-      <div v-if="hasSchedule" class="border-t border-line/50 bg-base-200/20 px-4 py-2 flex items-center justify-between text-[11px] text-base-content/45 sm:px-6">
-        <span>YourTJ Hub · {{ t('schedule.exportWatermark') }}</span>
-        <span v-if="exportDateText">{{ exportDateText }}</span>
-      </div>
     </div>
 
     <!-- 桌面端即时浮动微卡片（无缝全局浮层） -->
@@ -571,15 +612,6 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </Transition>
-
-    <!-- 课表冲突提示弹窗 -->
-    <ScheduleConflictWarningDialog
-      :open="showConflictWarning"
-      :conflicts="conflicts"
-      @close="showConflictWarning = false"
-      @resolve="handleResolveConflicts"
-      @continue-export="handleContinueExport"
-    />
 
     <!-- 独立高清课表导出生成器弹窗 -->
     <ScheduleExportDialog

@@ -19,7 +19,7 @@ import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRo
 import SlotMultiSelect from './SlotMultiSelect.vue'
 import { useScheduleStore } from '@/site/composables/useScheduleStore'
 import { getPkCourseDetails, getPkCoursesByMajor, getPkCoursesByTime } from '@/runtime/pk-api'
-import { getCourseBaseCode, type PkConflictItem } from '@/site/utils/pkConflict'
+import { findCourseOfClass, getCourseBaseCode, type PkConflictItem } from '@/site/utils/pkConflict'
 import { sortPlannedFirst, sortPlannedCoursesFirst } from '@/site/utils/pkCourseOrder'
 import { getRowSection, getSectionRangeText } from '@/site/utils/timetable'
 import type { PkCourse, PkCourseDetail, PkCourseOnTable, PkStagedCourse } from '@/site/types/pk'
@@ -307,7 +307,9 @@ function applySelect(
   const isReplacing = Boolean(props.replacingCourse)
   const oldCourseName = props.replacingCourse?.courseName || props.replacingCourse?.code || ''
   const oldClassCode = props.replacingCourse?.code || ''
-  const oldBaseCode = getCourseBaseCode(oldClassCode)
+  const oldBaseCode = oldClassCode
+    ? findCourseOfClass(store.state.commonLists.stagedCourses, oldClassCode)?.courseCode ?? getCourseBaseCode(oldClassCode)
+    : ''
 
   if (isReplacing) {
     // 若替换为不同课程，先从备选/课表中移除原课程

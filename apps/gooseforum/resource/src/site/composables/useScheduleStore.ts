@@ -13,6 +13,9 @@
 // - 云同步（#537）：`pk.syncedAt` 存服务端权威时钟；solidify 尾部钩子由
 //   useScheduleSync 注入（本地方案变更 → 标脏 + 防抖上传），applyRemoteSnapshot
 //   在 applyingRemote 守卫下整包采用云端快照（不触发回灌上传）。
+// - 受众（本科/研究生）：研究生方案存于独立命名空间 pk.grad.*，切换受众只换命名空间，
+//   不改另一受众的方案；研究生方案只存本机，solidify 不触发云同步钩子，
+//   云端快照入口在研究生模式下不生效（页面切换前先停止同步，见 SchedulePage）。
 
 import { reactive } from 'vue'
 import { i18n } from '@/runtime/i18n'
@@ -23,6 +26,8 @@ import {
   getCourseBaseCode,
   CUSTOM_EVENT_CODE_PREFIX,
   insertOccupied,
+  classBelongsTo,
+  findCourseOfClass,
   isClassOfCourse,
   isSameCourse,
   type PkConflictItem,
@@ -32,6 +37,7 @@ import { MAX_WEEK, maxRowsForCalendar } from '@/site/utils/pkArrange'
 import { type SectionTime } from '@/site/utils/sectionTimes'
 import type {
   PkArrangement,
+  PkAudience,
   PkCalendar,
   PkClickedCourse,
   PkCourse,
@@ -49,6 +55,12 @@ import type {
 
 /** 配置区折叠记忆键：store 与 ScheduleConfigSection 共用，改名会静默破坏持久化。 */
 export const CONFIG_COLLAPSED_STORAGE_KEY = 'goose:scheduleConfigCollapsed'
+
+/** 当前受众（设备偏好，不随方案同步）。 */
+const AUDIENCE_STORAGE_KEY = 'pk.audience'
+/** 研究生方案命名空间前缀：与本科键并存，互不覆盖。 */
+const GRADUATE_KEY_PREFIX = 'pk.grad.'
+type AudienceScopedKey = 'majorSelected' | 'plans' | 'activePlanId' | 'weekView'
 
 /** localStorage 键（带 pk. 前缀避免与论坛其他状态冲突）。 */
 const STORAGE_KEYS = {
@@ -107,6 +119,7 @@ interface CommonLists {
 }
 
 interface ScheduleState {
+  audience: PkAudience
   majorSelected: PkMajorSelection
   remoteRevision?: number
   plans: PkPlan[]
@@ -142,9 +155,14 @@ function createEmptyCommonLists(): CommonLists {
   }
 }
 
+function readAudience(): PkAudience {
+  return safeParseJson(readStorage(AUDIENCE_STORAGE_KEY)) === 'graduate' ? 'graduate' : 'undergraduate'
+}
+
 function createInitialState(): ScheduleState {
   const plan = createEmptyPlan()
   return {
+    audience: readAudience(),
     majorSelected: { calendarId: undefined, grade: undefined, major: undefined },
     plans: [plan],
     activePlanId: plan.id,
@@ -394,14 +412,21 @@ export interface RebuiltSchedule {
   timeTableData: PkCourseOnTable[]
 }
 
-/** 自定义占位事件在课表/占用表中的展示行（每个节次一行，便于网格渲染）。 */
+/** 自定义占位事件在课表中的展示行：连续节次合并为一块（如第 9-10 节一张卡片），
+ *  不连续的节次各自成块。 */
 function customEventTableRows(event: PkCustomEvent): PkCourseOnTable[] {
   const code = `${CUSTOM_EVENT_CODE_PREFIX}${event.id}`
-  return event.sections.map((section) => ({
+  const runs: number[][] = []
+  for (const section of event.sections) {
+    const run = runs[runs.length - 1]
+    if (run && section === run[run.length - 1] + 1) run.push(section)
+    else runs.push([section])
+  }
+  return runs.map((occupyTime) => ({
     showText: event.label,
     courseName: event.label,
     code,
-    occupyTime: [section],
+    occupyTime,
     occupyDay: event.day,
     occupyWeek: [...event.weeks],
   }))
@@ -478,6 +503,11 @@ export function setSolidifyHook(hook: SolidifyHook | null): void {
 let applyingRemote = false
 let lastSyncPayload = ''
 
+/** 受众作用域键：研究生写入 pk.grad.*，本科沿用原键（兼容已有数据与云同步）。 */
+function scopedKey(key: AudienceScopedKey): string {
+  return state.audience === 'graduate' ? `${GRADUATE_KEY_PREFIX}${key}` : STORAGE_KEYS[key]
+}
+
 function readTimeTableRows(): number {
   return maxRowsForCalendar(state.majorSelected.calendarId)
 }
@@ -507,12 +537,13 @@ function removeCourseFromSchedule(classCode: string): void {
   // 入参可能是基础课号（退课按 courseCode 传入，如 '122004'）或班级课号
   // （'122004.01' / '12200401'）。getCourseBaseCode 对无点号的基础课号会误裁
   // 后两位（'122004'→'1220'），故先与备选课程精确匹配，命中即为完整基础课号。
-  const base = plan.stagedCourses.some((course) => course.courseCode === input)
-    ? input
-    : getCourseBaseCode(input)
-  plan.stagedCourses = plan.stagedCourses.filter((course) => course.courseCode !== base)
+  const course = plan.stagedCourses.find((item) => item.courseCode === input)
+    ?? findCourseOfClass(plan.stagedCourses, input)
+  const base = course?.courseCode ?? getCourseBaseCode(input)
+  plan.stagedCourses = plan.stagedCourses.filter((item) => item.courseCode !== base)
   state.commonLists.stagedCourses = plan.stagedCourses
-  plan.selectedCourses = plan.selectedCourses.filter((code) => !isClassOfCourse(code, base))
+  plan.selectedCourses = plan.selectedCourses.filter((code) =>
+    !(course ? classBelongsTo(code, course) : isClassOfCourse(code, base)))
   state.commonLists.selectedCourses = plan.selectedCourses
   syncActiveView()
 }
@@ -526,9 +557,7 @@ function appendToTimeTable(payload: PkCourseDetail): void {
   if (sameCodeCourse) {
     state.timeTableData = state.timeTableData.filter((course) => !isSameCourse(course.code, payload.code))
     state.occupied = deleteOccupedByCode(state.occupied, sameCodeCourse.code)
-    const staged = plan.stagedCourses.find(
-      (course) => course.courseCode === getCourseBaseCode(payload.code),
-    )
+    const staged = findCourseOfClass(plan.stagedCourses, payload.code)
     if (staged) {
       const oldDetail = staged.courseDetail.find((detail) => detail.code === sameCodeCourse.code)
       if (oldDetail) {
@@ -564,9 +593,7 @@ function appendToTimeTable(payload: PkCourseDetail): void {
   )
 
   payload.status = COURSE_STATUS.STAGED
-  const stagedCourse = plan.stagedCourses.find(
-    (course) => course.courseCode === getCourseBaseCode(payload.code),
-  )
+  const stagedCourse = findCourseOfClass(plan.stagedCourses, payload.code)
   if (stagedCourse) {
     stagedCourse.status = COURSE_STATUS.STAGED
     stagedCourse.teacher = payload.teachers
@@ -665,7 +692,7 @@ export function useScheduleStore() {
         detail.status = COURSE_STATUS.UNSELECTED
       }
     }
-    plan.selectedCourses = plan.selectedCourses.filter((code) => !isClassOfCourse(code, courseCode))
+    plan.selectedCourses = plan.selectedCourses.filter((code) => !classBelongsTo(code, course))
     state.commonLists.selectedCourses = plan.selectedCourses
     course.status = COURSE_STATUS.UNSELECTED
     course.teacher = []
@@ -925,6 +952,8 @@ export function useScheduleStore() {
    *  （不走 setMajorInfo / clearStagedAndSelectedCourses 的「换专业清空」路径；
    *  尾部 solidify 被守卫抑制，不触发云同步钩子）。pk.syncedAt 由调用方推进。 */
   function applyRemoteSnapshot(snap: ScheduleRemoteSnapshotInput): void {
+    // 云端只保存本科方案：研究生模式下忽略，防止覆盖研究生本机方案。
+    if (state.audience !== 'undergraduate') return
     applyingRemote = true
     try {
       const plans = ensureArray<unknown>(snap.plans).map(sanitizePlan)
@@ -948,6 +977,7 @@ export function useScheduleStore() {
    *  background cloud sync does not blank out an open class-picker modal, and avoids
    *  bumping remoteRevision (which remounts ScheduleMajorSelector). */
   function applyPlanItems(plans: PkPlan[]): void {
+    if (state.audience !== 'undergraduate') return
     applyingRemote = true
     try {
       const sanitized = ensureArray<unknown>(plans).map(sanitizePlan)
@@ -974,6 +1004,7 @@ export function useScheduleStore() {
 
   /** 记录服务端权威同步时钟（PUT 成功 / 整包采用云端后调用）。 */
   function markSynced(updatedAt: string): boolean {
+    if (state.audience !== 'undergraduate') return false
     const snapshot = snapshotForSync()
     for (const key of ['plans', 'activePlanId', 'majorSelected', 'weekView'] as const) {
       if (!writeStorage(STORAGE_KEYS[key], snapshot[key])) return false
@@ -994,10 +1025,12 @@ export function useScheduleStore() {
 
   /** 持久化关键状态到 localStorage（v2：plans/activePlanId/weekView；派生态不再写入）。 */
   function solidify(): void {
-    writeStorage(STORAGE_KEYS.majorSelected, state.majorSelected)
-    writeStorage(STORAGE_KEYS.plans, state.plans)
-    writeStorage(STORAGE_KEYS.activePlanId, state.activePlanId)
-    writeStorage(STORAGE_KEYS.weekView, state.weekView)
+    writeStorage(scopedKey('majorSelected'), state.majorSelected)
+    writeStorage(scopedKey('plans'), state.plans)
+    writeStorage(scopedKey('activePlanId'), state.activePlanId)
+    writeStorage(scopedKey('weekView'), state.weekView)
+    // 研究生方案只存本机，不标脏、不上传。
+    if (state.audience !== 'undergraduate') return
     // 云同步钩子：本地真实变更才标脏/上传；整包采用云端（applyingRemote）不回灌。
     const payload = JSON.stringify(state.plans)
     const changed = lastSyncPayload !== payload
@@ -1007,13 +1040,15 @@ export function useScheduleStore() {
 
   /** 从 localStorage 恢复（v1 旧键迁移 → v2；损坏即回退空方案）。 */
   function loadSolidify(): void {
-    const majorSelected = safeParseJson(readStorage(STORAGE_KEYS.majorSelected))
+    const majorSelected = safeParseJson(readStorage(scopedKey('majorSelected')))
     if (majorSelected) state.majorSelected = sanitizeMajorSelected(majorSelected)
 
-    const plansRaw = safeParseJson(readStorage(STORAGE_KEYS.plans))
+    const plansRaw = safeParseJson(readStorage(scopedKey('plans')))
     if (Array.isArray(plansRaw)) {
       const plans = ensureArray<unknown>(plansRaw).map(sanitizePlan)
       state.plans = plans.length > 0 ? plans : [createEmptyPlan()]
+    } else if (state.audience !== 'undergraduate') {
+      state.plans = [createEmptyPlan()]
     } else {
       // v1 → v2 迁移：旧单方案数据包装为「方案一」；旧键只读保留（回滚兼容）。
       const legacyStaged = safeParseJson(readStorage(STORAGE_KEYS.legacyStagedCourses))
@@ -1028,13 +1063,13 @@ export function useScheduleStore() {
       state.plans = [plan]
     }
 
-    const activeId = safeParseJson<string>(readStorage(STORAGE_KEYS.activePlanId))
+    const activeId = safeParseJson<string>(readStorage(scopedKey('activePlanId')))
     state.activePlanId =
       typeof activeId === 'string' && state.plans.some((plan) => plan.id === activeId)
         ? activeId
         : state.plans[0].id
 
-    const weekView = safeParseJson(readStorage(STORAGE_KEYS.weekView))
+    const weekView = safeParseJson(readStorage(scopedKey('weekView')))
     state.weekView = sanitizeWeekView(weekView) ?? { week: null, useCurrent: false }
 
     const collapsed = readStorage(STORAGE_KEYS.configCollapsed)
@@ -1065,7 +1100,35 @@ export function useScheduleStore() {
     if (updateTime) state.updateTime = updateTime
   }
 
+  /**
+   * 切换受众（本科 ↔ 研究生）：持久化选择，换到对应命名空间重新加载方案。
+   * 两个受众的方案互不覆盖；会话内课程列表与学期字典清空后由选择器按新受众重载。
+   * 调用方负责先停止云同步，切回本科后再启动（研究生方案不上传）。
+   */
+  function setAudience(next: PkAudience): void {
+    if (next === state.audience) return
+    state.audience = next
+    writeStorage(AUDIENCE_STORAGE_KEY, next)
+    state.majorSelected = { calendarId: undefined, grade: undefined, major: undefined }
+    const plan = createEmptyPlan()
+    state.plans = [plan]
+    state.activePlanId = plan.id
+    state.commonLists = createEmptyCommonLists()
+    state.calendars = []
+    state.clickedCourseInfo = { courseCode: '', courseName: '', teacherCode: '', teacherName: '' }
+    state.flags.majorNotChanged = false
+    // 重新挂载学期选择器，按新受众加载学期字典。
+    state.remoteRevision = (state.remoteRevision ?? 0) + 1
+    loadSolidify()
+  }
+
+  function isGraduate(): boolean {
+    return state.audience === 'graduate'
+  }
+
+  /** 排课上下文是否就绪：本科需学期+年级+专业；研究生只需学期（研究生数据没有培养方案）。 */
   function isMajorSelected(): boolean {
+    if (state.audience === 'graduate') return Boolean(state.majorSelected.calendarId)
     return Boolean(
       state.majorSelected.calendarId &&
         state.majorSelected.grade !== undefined &&
@@ -1148,6 +1211,8 @@ export function useScheduleStore() {
     solidify,
     loadSolidify,
     loadSolidifyTime,
+    setAudience,
+    isGraduate,
     isMajorSelected,
     stats,
     setConfigCollapsed,

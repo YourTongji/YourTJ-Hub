@@ -64,8 +64,8 @@ func ListGradesByCalendar(calendarId int) ([]int, error) {
 		Select("DISTINCT pk_major.grade").
 		Joins("JOIN pk_major_course mac ON mac.audience = pk_major.audience AND mac.major_id = pk_major.id").
 		Joins("JOIN pk_course_detail cd ON cd.audience = mac.audience AND cd.id = mac.course_id").
-		Where("pk_major.audience = ?", AudienceUndergraduate).
-		Where("cd.calendar_id = ?", ScopeID(AudienceUndergraduate, uint64(calendarId))).
+		Where("pk_major.audience = ?", AudienceOfID(uint64(calendarId))).
+		Where("cd.calendar_id = ?", uint64(calendarId)).
 		Where("pk_major.grade > 0").
 		Order("pk_major.grade DESC").
 		Pluck("pk_major.grade", &grades).Error
@@ -83,16 +83,18 @@ type MajorOption struct {
 
 // ListMajorsByGrade 返回某年级的专业列表；hasCalendar 时限定该学期有计划内课程。
 func ListMajorsByGrade(grade, calendarId int, hasCalendar bool) ([]MajorOption, error) {
+	audience := AudienceUndergraduate
 	b := majorBuilder().Select("DISTINCT pk_major.code, pk_major.name")
 	if hasCalendar {
+		audience = AudienceOfID(uint64(calendarId))
 		b = b.
 			Joins("JOIN pk_major_course mac ON mac.audience = pk_major.audience AND mac.major_id = pk_major.id").
 			Joins("JOIN pk_course_detail cd ON cd.audience = mac.audience AND cd.id = mac.course_id").
-			Where("cd.calendar_id = ?", ScopeID(AudienceUndergraduate, uint64(calendarId)))
+			Where("cd.calendar_id = ?", uint64(calendarId))
 	}
 	var options []MajorOption
 	err := b.Where("pk_major.grade = ?", grade).
-		Where("pk_major.audience = ?", AudienceUndergraduate).
+		Where("pk_major.audience = ?", audience).
 		Order("pk_major.code ASC").
 		Scan(&options).Error
 	if err != nil {
@@ -110,8 +112,8 @@ func GetTargetMajorId(code string, grade, calendarId int) (uint64, error) {
 		Joins("JOIN pk_course_detail cd ON cd.audience = mac.audience AND cd.id = mac.course_id").
 		Where("pk_major.code = ?", code).
 		Where("pk_major.grade = ?", grade).
-		Where("pk_major.audience = ?", AudienceUndergraduate).
-		Where("cd.calendar_id = ?", ScopeID(AudienceUndergraduate, uint64(calendarId))).
+		Where("pk_major.audience = ?", AudienceOfID(uint64(calendarId))).
+		Where("cd.calendar_id = ?", uint64(calendarId)).
 		Order("pk_major.id DESC").
 		Limit(1).
 		Scan(&id).Error
@@ -172,8 +174,8 @@ func ListOptionalTypesByCalendar(calendarId int, labels []string) ([]CourseNatur
 	err := courseNatureByCalendarBuilder().
 		Select("DISTINCT pk_course_nature_by_calendar.course_label_id, pk_course_nature_by_calendar.course_label_name").
 		Joins("JOIN pk_course_detail cd ON cd.audience = pk_course_nature_by_calendar.audience AND cd.course_label_id = pk_course_nature_by_calendar.course_label_id AND cd.calendar_id = pk_course_nature_by_calendar.calendar_id").
-		Where("pk_course_nature_by_calendar.audience = ?", AudienceUndergraduate).
-		Where("pk_course_nature_by_calendar.calendar_id = ?", ScopeID(AudienceUndergraduate, uint64(calendarId))).
+		Where("pk_course_nature_by_calendar.audience = ?", AudienceOfID(uint64(calendarId))).
+		Where("pk_course_nature_by_calendar.calendar_id = ?", uint64(calendarId)).
 		Where("pk_course_nature_by_calendar.course_label_name IN ?", labels).
 		Order("pk_course_nature_by_calendar.course_label_id DESC").
 		Scan(&options).Error
@@ -200,8 +202,8 @@ func ListCourseNatureRowsByLabelIds(calendarId int, ids []int) ([]CourseNatureRo
 			Joins("LEFT JOIN pk_course_nature_by_calendar n ON n.audience = pk_course_detail.audience AND n.course_label_id = pk_course_detail.course_label_id AND n.calendar_id = pk_course_detail.calendar_id").
 			Joins("LEFT JOIN pk_faculty f ON f.audience = pk_course_detail.audience AND f.faculty = pk_course_detail.faculty").
 			Joins("LEFT JOIN pk_campus ca ON ca.audience = pk_course_detail.audience AND ca.campus = pk_course_detail.campus").
-			Where("pk_course_detail.audience = ?", AudienceUndergraduate).
-			Where("pk_course_detail.calendar_id = ?", ScopeID(AudienceUndergraduate, uint64(calendarId))).
+			Where("pk_course_detail.audience = ?", AudienceOfID(uint64(calendarId))).
+			Where("pk_course_detail.calendar_id = ?", uint64(calendarId)).
 			Where("pk_course_detail.course_label_id IN ?", part).
 			Order("pk_course_detail.course_label_id DESC, " + effectiveCourseCodeSQL + " ASC").
 			Scan(&batch).Error; err != nil {

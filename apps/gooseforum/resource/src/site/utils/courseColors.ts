@@ -21,16 +21,20 @@ export interface CourseColorSlot {
   darkContent: string
 }
 
-/** 8 个色阶槽位：浅色主题深底近白字；深色主题亮底近黑字。 */
+/**
+ * 8 个色阶槽位（OKLCH）：同主题等明度，色相每 40° 一档并避开报错红（0–45°），
+ * 彩度取各色相 sRGB 上限的 80% 并封顶 0.12；深浅主题色相一致不漂移。
+ * 浅色主题中明度底近白字；深色主题亮底近黑字。
+ */
 export const courseColorSlots: readonly CourseColorSlot[] = [
-  { index: 1, lightBg: 'oklch(45% 0.19 268)', lightContent: 'oklch(98% 0.003 247)', darkBg: 'oklch(72% 0.15 262)', darkContent: 'oklch(16% 0.02 265)' },
-  { index: 2, lightBg: 'oklch(42% 0.12 200)', lightContent: 'oklch(98% 0.003 247)', darkBg: 'oklch(72% 0.1 200)', darkContent: 'oklch(16% 0.02 265)' },
-  { index: 3, lightBg: 'oklch(44% 0.13 155)', lightContent: 'oklch(98% 0.003 247)', darkBg: 'oklch(70% 0.12 155)', darkContent: 'oklch(16% 0.02 265)' },
-  { index: 4, lightBg: 'oklch(45% 0.15 50)', lightContent: 'oklch(98% 0.003 247)', darkBg: 'oklch(74% 0.13 80)', darkContent: 'oklch(16% 0.02 265)' },
-  { index: 5, lightBg: 'oklch(46% 0.2 20)', lightContent: 'oklch(98% 0.003 247)', darkBg: 'oklch(70% 0.16 25)', darkContent: 'oklch(16% 0.02 265)' },
-  { index: 6, lightBg: 'oklch(40% 0.14 280)', lightContent: 'oklch(98% 0.003 247)', darkBg: 'oklch(70% 0.12 285)', darkContent: 'oklch(16% 0.02 265)' },
-  { index: 7, lightBg: 'oklch(43% 0.17 230)', lightContent: 'oklch(98% 0.003 247)', darkBg: 'oklch(72% 0.13 230)', darkContent: 'oklch(16% 0.02 265)' },
-  { index: 8, lightBg: 'oklch(47% 0.12 330)', lightContent: 'oklch(98% 0.003 247)', darkBg: 'oklch(70% 0.13 330)', darkContent: 'oklch(16% 0.02 265)' },
+  { index: 1, lightBg: 'oklch(52% 0.098 60)', lightContent: 'oklch(98% 0.003 247)', darkBg: 'oklch(74% 0.12 60)', darkContent: 'oklch(16% 0.02 265)' },
+  { index: 2, lightBg: 'oklch(52% 0.086 100)', lightContent: 'oklch(98% 0.003 247)', darkBg: 'oklch(74% 0.12 100)', darkContent: 'oklch(16% 0.02 265)' },
+  { index: 3, lightBg: 'oklch(52% 0.12 140)', lightContent: 'oklch(98% 0.003 247)', darkBg: 'oklch(74% 0.12 140)', darkContent: 'oklch(16% 0.02 265)' },
+  { index: 4, lightBg: 'oklch(52% 0.075 180)', lightContent: 'oklch(98% 0.003 247)', darkBg: 'oklch(74% 0.107 180)', darkContent: 'oklch(16% 0.02 265)' },
+  { index: 5, lightBg: 'oklch(52% 0.076 220)', lightContent: 'oklch(98% 0.003 247)', darkBg: 'oklch(74% 0.108 220)', darkContent: 'oklch(16% 0.02 265)' },
+  { index: 6, lightBg: 'oklch(52% 0.12 260)', lightContent: 'oklch(98% 0.003 247)', darkBg: 'oklch(74% 0.107 260)', darkContent: 'oklch(16% 0.02 265)' },
+  { index: 7, lightBg: 'oklch(52% 0.12 300)', lightContent: 'oklch(98% 0.003 247)', darkBg: 'oklch(74% 0.12 300)', darkContent: 'oklch(16% 0.02 265)' },
+  { index: 8, lightBg: 'oklch(52% 0.12 340)', lightContent: 'oklch(98% 0.003 247)', darkBg: 'oklch(74% 0.12 340)', darkContent: 'oklch(16% 0.02 265)' },
 ]
 
 export const courseColorSlotCount = courseColorSlots.length

@@ -80,6 +80,9 @@ export interface PkStagedCourse {
 }
 
 /** 学期→年级→专业 选择三元组。对应 baseInfoTriplet。 */
+/** 排课受众：本科与研究生数据、方案彼此独立。 */
+export type PkAudience = 'undergraduate' | 'graduate'
+
 export interface PkMajorSelection {
   calendarId: number | undefined
   grade: number | undefined

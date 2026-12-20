@@ -70,6 +70,38 @@ describe('courseColorSlots 对比度（issue #226 验收：≥4.5:1）', () => {
   })
 })
 
+describe('courseColorSlots OKLCH 结构', () => {
+  const parse = (value: string) => {
+    const match = /oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*\)/.exec(value)
+    if (!match) throw new Error(`bad oklch: ${value}`)
+    return { l: Number(match[1]), c: Number(match[2]), h: Number(match[3]) }
+  }
+  const hueDistance = (a: number, b: number) => {
+    const d = Math.abs(a - b) % 360
+    return Math.min(d, 360 - d)
+  }
+
+  test('同主题等明度，深浅主题色相一致', () => {
+    const light = courseColorSlots.map((slot) => parse(slot.lightBg))
+    const dark = courseColorSlots.map((slot) => parse(slot.darkBg))
+    expect(new Set(light.map((c) => c.l)).size).toBe(1)
+    expect(new Set(dark.map((c) => c.l)).size).toBe(1)
+    light.forEach((c, i) => expect(c.h, `slot ${i + 1} hue drift`).toBe(dark[i].h))
+  })
+
+  test('色相两两相距 ≥40° 且避开报错红', () => {
+    const hues = courseColorSlots.map((slot) => parse(slot.lightBg).h)
+    for (let i = 0; i < hues.length; i++) {
+      // 报错色在浅/深主题分别约为 27° / 13°。
+      expect(hueDistance(hues[i], 27), `slot ${i + 1} vs error`).toBeGreaterThanOrEqual(30)
+      expect(hueDistance(hues[i], 13), `slot ${i + 1} vs dark error`).toBeGreaterThanOrEqual(30)
+      for (let j = i + 1; j < hues.length; j++) {
+        expect(hueDistance(hues[i], hues[j]), `slot ${i + 1} vs ${j + 1}`).toBeGreaterThanOrEqual(40)
+      }
+    }
+  })
+})
+
 describe('courseColorSlotFor 同课同色与分布（issue #226）', () => {
   test('同一课程标识跨调用返回同一槽位', () => {
     const seed = '122004.01'
