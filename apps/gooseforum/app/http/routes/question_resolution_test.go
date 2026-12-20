@@ -175,6 +175,32 @@ func TestPostSolutionHTTP(t *testing.T) {
 	if peerPage.post(replyA).CanMarkSolution || peerPage.post(replyB).CanMarkSolution {
 		t.Fatalf("non-owner must not see checkboxes: %+v", peerPage.Props.PostStream.Posts)
 	}
+	windowPosts := func(user string) []solutionDetailPost {
+		t.Helper()
+		rec := getImageWithHeaders(router, fmt.Sprintf("/api/forum/posts/window?topicId=%d", id), user, nil)
+		var env struct {
+			Result struct {
+				Posts []solutionDetailPost `json:"posts"`
+			} `json:"result"`
+		}
+		if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &env) != nil {
+			t.Fatalf("post window status=%d body=%.300s", rec.Code, rec.Body.String())
+		}
+		return env.Result.Posts
+	}
+	windowMarks := func(posts []solutionDetailPost) map[uint64]bool {
+		out := map[uint64]bool{}
+		for _, item := range posts {
+			out[item.ID] = item.CanMarkSolution
+		}
+		return out
+	}
+	if marks := windowMarks(windowPosts(token)); !marks[replyA] || !marks[replyB] || marks[firstPostID] {
+		t.Fatalf("owner post window permissions wrong: %+v", marks)
+	}
+	if marks := windowMarks(windowPosts(peerToken)); marks[replyA] || marks[replyB] {
+		t.Fatalf("non-owner post window permissions wrong: %+v", marks)
+	}
 	expectDenied(set(peerToken, replyA, true), denied)
 	expectDenied(set(otherToken, replyA, true), denied)
 	expectDenied(set(token, firstPostID, true), denied)  // first post is not a reply floor
@@ -247,6 +273,17 @@ func TestPostSolutionHTTP(t *testing.T) {
 		t.Fatal("deleting the solution floor must clear the solved mirror")
 	}
 	expectDenied(set(token, replyA, false), denied)
+	if err := posts.Restore(replyA); err != nil {
+		t.Fatal(err)
+	}
+	if !topics.Get(id).Solved {
+		t.Fatal("restoring the solution floor must restore the solved mirror")
+	}
+	page = detail(token)
+	if !page.post(replyA).IsSolution || !page.post(replyA).CanMarkSolution {
+		t.Fatalf("restored floor should be marked again: %+v", page.Props.PostStream.Posts)
+	}
+	expectOK(set(token, replyA, false), id, false)
 	expectOK(set(token, replyB, true), id, true)
 	if err := conn.Transaction(func(tx *gorm.DB) error {
 		return posts.UpdateProcessStatusTx(tx, replyB, posts.ProcessStatusBlocked)
@@ -256,6 +293,9 @@ func TestPostSolutionHTTP(t *testing.T) {
 	if topics.Get(id).Solved {
 		t.Fatal("blocking the solution floor must clear the solved mirror")
 	}
+	if page = detail(token); page.post(replyB).IsSolution {
+		t.Fatalf("blocked solution floor must not render the stamp: %+v", page.Props.PostStream.Posts)
+	}
 	if err := conn.Transaction(func(tx *gorm.DB) error {
 		return posts.UpdateProcessStatusTx(tx, replyB, posts.ProcessStatusNormal)
 	}); err != nil {
@@ -263,6 +303,21 @@ func TestPostSolutionHTTP(t *testing.T) {
 	}
 	if !topics.Get(id).Solved {
 		t.Fatal("restoring the solution floor must restore the solved mirror")
+	}
+	if page = detail(token); !page.post(replyB).IsSolution {
+		t.Fatalf("restored solution floor must render the stamp: %+v", page.Props.PostStream.Posts)
+	}
+	if err := posts.MarkModeratorRemoved(replyB, owner.Id, "review"); err != nil {
+		t.Fatal(err)
+	}
+	if topics.Get(id).Solved {
+		t.Fatal("moderator removal must clear the solved mirror")
+	}
+	if err := posts.Restore(replyB); err != nil {
+		t.Fatal(err)
+	}
+	if !topics.Get(id).Solved {
+		t.Fatal("moderator restore must restore the solved mirror")
 	}
 	expectOK(set(token, replyB, false), id, false)
 

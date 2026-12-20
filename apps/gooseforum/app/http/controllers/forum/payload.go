@@ -1590,6 +1590,16 @@ func buildPostPayloads(postEntities []*posts.Entity, userMap map[uint64]*users.E
 			}
 		}
 	}
+	// A hidden, removed, blocked or purged floor must not keep showing the
+	// solution stamp after the topic-level mirror has cleared.
+	visibleSolution := make(map[uint64]bool, len(postEntities))
+	for _, item := range postEntities {
+		if item != nil && item.IsSolution && item.PostNo > 1 && !item.DeletedAt.Valid &&
+			item.ProcessStatus == posts.ProcessStatusNormal && item.VisibilityStatus == posts.VisibilityActive &&
+			item.RetentionStatus != posts.RetentionPurged {
+			visibleSolution[item.Id] = true
+		}
+	}
 	owned := make([]*posts.Entity, 0, len(postEntities))
 	for _, item := range postEntities {
 		if item == nil {
@@ -1768,7 +1778,7 @@ func buildPostPayloads(postEntities []*posts.Entity, userMap map[uint64]*users.E
 			LastEditor:         lastEditor,
 			LastEditedAt:       lastEditedAt,
 			IsAnswer:           isAnswer,
-			IsSolution:         item.IsSolution,
+			IsSolution:         visibleSolution[item.Id],
 			CanMarkSolution:    canMarkSolution[item.Id],
 		})
 	}

@@ -327,6 +327,11 @@ func review(ctx context.Context, revisionID uint64, action, reason string, actor
 			if err := posts.SaveTx(tx, &post); err != nil {
 				return err
 			}
+			if post.PostNo > 1 && post.IsSolution {
+				if err := posts.SyncTopicSolvedTx(tx, post.TopicId); err != nil {
+					return err
+				}
+			}
 			if post.PostNo == 1 {
 				if err := topics.UpdateTopicEditableTx(tx, &topic); err != nil {
 					return err

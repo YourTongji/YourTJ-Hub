@@ -1051,18 +1051,21 @@ func upgradePostAgentEventDepth(db *gorm.DB) error {
 
 // Add the per-floor solution flag before AutoMigrate creates its partial index.
 // The earlier topic-level solved flag has no floor to point at, so any legacy
-// solved topics return to unsolved.
+// solved topics return to unsolved. Both statements share one transaction so a
+// failed reset cannot leave the column behind and let a retry skip it.
 func upgradePostSolution(db *gorm.DB) error {
 	if !db.Migrator().HasTable(&posts.Entity{}) || db.Migrator().HasColumn(&posts.Entity{}, "is_solution") {
 		return nil
 	}
-	if err := db.Exec("ALTER TABLE posts ADD COLUMN is_solution BOOLEAN NOT NULL DEFAULT FALSE").Error; err != nil {
-		return err
-	}
-	if db.Migrator().HasTable(&topics.Entity{}) && db.Migrator().HasColumn(&topics.Entity{}, "solved") {
-		return db.Exec("UPDATE topics SET solved = FALSE WHERE solved = TRUE").Error
-	}
-	return nil
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("ALTER TABLE posts ADD COLUMN is_solution BOOLEAN NOT NULL DEFAULT FALSE").Error; err != nil {
+			return err
+		}
+		if tx.Migrator().HasTable(&topics.Entity{}) && tx.Migrator().HasColumn(&topics.Entity{}, "solved") {
+			return tx.Exec("UPDATE topics SET solved = FALSE WHERE solved = TRUE").Error
+		}
+		return nil
+	})
 }
 
 // Add the column before AutoMigrate creates the solution list index. Existing

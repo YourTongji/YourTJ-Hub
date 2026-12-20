@@ -45,18 +45,19 @@ func CanMarkSolution(actorID, ownerID uint64, post *posts.Entity) bool {
 // may be marked at once. The returned topic carries the recomputed solved flag:
 // true while at least one visible solution floor remains. A retry of the
 // current state succeeds without writing.
+//
+// Lock order matches the repository convention (post -> topic) so concurrent
+// deletes, edits and moderation cannot form an ABBA cycle on PostgreSQL.
 func SetPostSolution(ctx context.Context, postID, actorID uint64, solution bool) (topic topics.Entity, solved bool, err error) {
 	err = db.ConnectContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var probe struct {
-			Id      uint64
-			TopicId uint64
-		}
-		if readErr := tx.Session(&gorm.Session{NewDB: true}).Table("posts").
-			Select("id, topic_id").Where("id = ?", postID).Take(&probe).Error; readErr != nil {
+		post, readErr := posts.GetUnscopedTx(tx, postID)
+		if readErr != nil {
 			return readErr
 		}
-		var readErr error
-		topic, readErr = topics.GetForUpdateTx(tx, probe.TopicId)
+		if post.TopicId == 0 {
+			return ErrSettingDenied
+		}
+		topic, readErr = topics.GetForUpdateTx(tx, post.TopicId)
 		if readErr != nil {
 			return readErr
 		}
@@ -66,10 +67,6 @@ func SetPostSolution(ctx context.Context, postID, actorID uint64, solution bool)
 		}
 		if !ownsQuestion(actorID, &topic, &first) {
 			return ErrSettingDenied
-		}
-		post, readErr := posts.GetUnscopedTx(tx, postID)
-		if readErr != nil {
-			return readErr
 		}
 		if !postEligibleForSolution(actorID, &post) {
 			return ErrSettingDenied

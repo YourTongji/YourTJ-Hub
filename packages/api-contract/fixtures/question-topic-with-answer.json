@@ -27,7 +27,9 @@
         "likeCount": 0,
         "isLiked": false,
         "isBookmarked": false,
-        "isAnswer": false
+        "isAnswer": false,
+        "isSolution": false,
+        "canMarkSolution": false
       },
       {
         "id": 9402,
@@ -55,7 +57,9 @@
         "likeCount": 0,
         "isLiked": false,
         "isBookmarked": false,
-        "isAnswer": true
+        "isAnswer": true,
+        "isSolution": false,
+        "canMarkSolution": false
       }
     ],
     "replyTargets": [
