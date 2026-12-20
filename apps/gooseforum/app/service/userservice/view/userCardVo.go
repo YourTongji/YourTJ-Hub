@@ -20,6 +20,7 @@ type UserCard struct {
 	Signature         string                     `json:"signature"`
 	WebsiteName       string                     `json:"websiteName"`
 	Website           string                     `json:"website"`
+	Level             *uint8                     `json:"level,omitempty"`
 	Prestige          int64                      `json:"prestige"`
 	IsAdmin           bool                       `json:"isAdmin"`
 	TopicCount        uint                       `json:"topicCount"`

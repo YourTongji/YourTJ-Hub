@@ -60,6 +60,14 @@ tags:
   - name: Files
     description: 图片上传端点（服务端代理 multipart 与 S3 预签名直传）。
 paths:
+  /api/user/rewards:
+    $ref: ./paths/rewards.yaml#/myRewards
+  /api/user/rewards/activity:
+    $ref: ./paths/rewards.yaml#/rewardActivity
+  /api/user/rewards/order:
+    $ref: ./paths/rewards.yaml#/orderFrame
+  /api/forum/topics/heat:
+    $ref: ./paths/rewards.yaml#/heatTopic
   /api/user/decorations:
     $ref: ./paths/decorations.yaml#/myDecorations
   /api/user/decorations/equip:
@@ -957,6 +965,26 @@ components:
       $ref: ./components/schemas.yaml#/DecorationDisplay
     DecorationEquipped:
       $ref: ./components/schemas.yaml#/DecorationEquipped
+    RewardProduct:
+      $ref: ./components/schemas.yaml#/RewardProduct
+    CreditChange:
+      $ref: ./components/schemas.yaml#/CreditChange
+    RewardWallet:
+      $ref: ./components/schemas.yaml#/RewardWallet
+    RewardReceipt:
+      $ref: ./components/schemas.yaml#/RewardReceipt
+    RewardActivityInput:
+      $ref: ./components/schemas.yaml#/RewardActivityInput
+    RewardRequestId:
+      $ref: ./components/schemas.yaml#/RewardRequestId
+    OrderFrameInput:
+      $ref: ./components/schemas.yaml#/OrderFrameInput
+    HeatTopicInput:
+      $ref: ./components/schemas.yaml#/HeatTopicInput
+    RewardWalletResponse:
+      $ref: ./components/schemas.yaml#/RewardWalletResponse
+    RewardReceiptResponse:
+      $ref: ./components/schemas.yaml#/RewardReceiptResponse
     DecorationState:
       $ref: ./components/schemas.yaml#/DecorationState
     DecorationAdjustmentRequest:

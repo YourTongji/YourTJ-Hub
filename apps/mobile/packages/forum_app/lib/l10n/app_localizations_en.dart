@@ -1107,6 +1107,192 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get rewardsTitle => 'Level and credits';
+
+  @override
+  String get rewardsLevel => 'Level';
+
+  @override
+  String get rewardsTea0 => 'Tea seedling';
+
+  @override
+  String get rewardsTea1 => 'Green tea';
+
+  @override
+  String get rewardsTea2 => 'White tea';
+
+  @override
+  String get rewardsTea3 => 'Yellow tea';
+
+  @override
+  String get rewardsTea4 => 'Oolong tea';
+
+  @override
+  String get rewardsTea5 => 'Black tea';
+
+  @override
+  String get rewardsTea6 => 'Dark tea';
+
+  @override
+  String rewardsToday(Object n) {
+    return 'Today +$n XP';
+  }
+
+  @override
+  String rewardsNext(Object n) {
+    return '$n XP to next level';
+  }
+
+  @override
+  String get rewardsMax => 'Highest level reached';
+
+  @override
+  String rewardsLimits(Object plans, Object stickers) {
+    return 'Save $plans schedules and upload $stickers stickers';
+  }
+
+  @override
+  String get rewardsWallet => 'Available credits';
+
+  @override
+  String rewardsAmount(Object n) {
+    return '$n credits';
+  }
+
+  @override
+  String get rewardsRecent => 'Recent credit activity';
+
+  @override
+  String get rewardsEmpty => 'No credit activity yet';
+
+  @override
+  String get rewardsFrames => 'Permanent avatar frames';
+
+  @override
+  String get rewardsBasic => 'Clear stream';
+
+  @override
+  String get rewardsAdvanced => 'Milky Way';
+
+  @override
+  String get rewardsSupporter => 'Community supporter';
+
+  @override
+  String get rewardsGrantOnly => 'Granted after staff verification';
+
+  @override
+  String get rewardsOwned => 'Owned';
+
+  @override
+  String get rewardsPending => 'Processing';
+
+  @override
+  String get rewardsUnavailable => 'Unavailable';
+
+  @override
+  String get rewardsInactive => 'This account is currently ineligible.';
+
+  @override
+  String get rewardsPaused => 'Credit settlement is paused. Try again later.';
+
+  @override
+  String get rewardsBuy => 'Redeem';
+
+  @override
+  String rewardsPurchaseQuestion(Object n, Object name) {
+    return 'Spend $n credits on “$name”?';
+  }
+
+  @override
+  String get rewardsDelivered => 'Frame received. Equip it below.';
+
+  @override
+  String get rewardsDeclined => 'Insufficient credits. No charge.';
+
+  @override
+  String get rewardsRefunded =>
+      'The action could not be completed. Credits refunded.';
+
+  @override
+  String get rewardsPromoted => 'Promoted with credits';
+
+  @override
+  String get rewardsHeat => 'Promote topic';
+
+  @override
+  String get rewardsHeatInfo =>
+      'Ranked by credits for 24 hours. The author receives 10%. Likes stay unchanged.';
+
+  @override
+  String rewardsHeatQuestion(Object n) {
+    return 'Spend $n credits to promote this topic?';
+  }
+
+  @override
+  String get rewardsBooked => 'Topic promoted';
+
+  @override
+  String get rewardsConfirm => 'Confirm spend';
+
+  @override
+  String get rewardsCancel => 'Cancel';
+
+  @override
+  String get rewardsRetry => 'Retry';
+
+  @override
+  String get rewardsRefresh => 'Refresh';
+
+  @override
+  String get rewardsLoadFailed => 'Credits are unavailable. Try again later.';
+
+  @override
+  String get rewardsUncertain =>
+      'No result yet. Retry to check the same transaction.';
+
+  @override
+  String get rewardsRegistration => 'Registration';
+
+  @override
+  String get rewardsCheckIn => 'Daily check-in';
+
+  @override
+  String get rewardsTopic => 'Topic published';
+
+  @override
+  String get rewardsReply => 'Reply posted';
+
+  @override
+  String get rewardsCourse => 'Course review';
+
+  @override
+  String get rewardsWiki => 'Wiki contribution';
+
+  @override
+  String get rewardsReport => 'Confirmed report';
+
+  @override
+  String get rewardsOpening => 'Opening balance';
+
+  @override
+  String get rewardsCompensation => 'Migration adjustment';
+
+  @override
+  String get rewardsAdjustment => 'Adjustment';
+
+  @override
+  String get rewardsHeatShare => 'Promotion share';
+
+  @override
+  String get rewardsPurchase => 'Frame purchase';
+
+  @override
+  String get rewardsRefund => 'Refund';
+
+  @override
+  String get rewardsWithdraw => 'Reward reversed';
+
+  @override
   String get sortLatest => 'Latest';
 
   @override

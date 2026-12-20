@@ -1343,6 +1343,11 @@ class _HomePageState extends ConsumerState<HomePage>
         ),
       ),
       data: (props) {
+        final promoted =
+            !feed.cached &&
+            feed.category == null &&
+            (props.sort.isEmpty || props.sort == 'latest') &&
+            props.spotlight.isNotEmpty;
         return LogoPullRefresh(
           controller: _pullRefresh,
           enabled: !swipePreview,
@@ -1353,6 +1358,7 @@ class _HomePageState extends ConsumerState<HomePage>
             padding: EdgeInsets.only(top: top, bottom: bottom),
             header:
                 !feed.cached &&
+                    !promoted &&
                     AnnouncementBanner.itemsOf(props.announcement).isEmpty
                 ? null
                 : Column(
@@ -1368,6 +1374,33 @@ class _HomePageState extends ConsumerState<HomePage>
                         collapsed: _announcementCollapsed,
                         onCollapsedChanged: _setAnnouncementCollapsed,
                       ),
+                      if (promoted)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              GfText(
+                                AppLocalizations.of(context).rewardsPromoted,
+                                style: GfTheme.typographyOf(context).caption,
+                              ),
+                              for (final item in props.spotlight)
+                                InkWell(
+                                  onTap: () => context.push('/p/${item.id}'),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 12,
+                                    ),
+                                    child: GfText(
+                                      item.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                     ],
                   ),
             loading: feed.loadingMore,

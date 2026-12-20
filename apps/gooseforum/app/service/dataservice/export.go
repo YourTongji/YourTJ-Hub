@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/economyconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/category"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/postRevisions"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
@@ -24,6 +25,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topicUserStat"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/xpservice"
 )
 
 // TaskTypeExport is the taskQueue type prefix for export tasks.
@@ -211,7 +213,7 @@ func RunExportTask(ctx context.Context, task *taskQueue.Entity) error {
 			}
 		}
 		if payload.Format == "csv" && writer != nil {
-			if err := writer.Write(exportCSVHeaders[table]); err != nil {
+			if err := writer.Write(columnsForExport(table)); err != nil {
 				return fmt.Errorf("写入 CSV 表头失败: %w", err)
 			}
 		}
@@ -337,6 +339,14 @@ func fetchExportRows(table string, lastID uint64, limit int) ([]exportRow, error
 		if err := db.Table("users").Where("id > ?", lastID).Order("id asc").Limit(limit).Find(&list).Error; err != nil {
 			return nil, fmt.Errorf("查询 users 表失败: %w", err)
 		}
+		var levels map[uint64]xpservice.Level
+		if economyconfig.Enabled() {
+			var err error
+			levels, err = xpservice.New(db).PublicLevels(context.Background(), list, time.Now())
+			if err != nil {
+				return nil, err
+			}
+		}
 		rows := make([]exportRow, 0, len(list))
 		for _, u := range list {
 			rows = append(rows, exportRow{ID: u.Id, Fields: map[string]any{
@@ -346,6 +356,12 @@ func fetchExportRows(table string, lastID uint64, limit int) ([]exportRow, error
 				"roleId": u.RoleId, "avatarUrl": u.AvatarUrl, "website": u.Website,
 				"createdAt": u.CreatedAt.Format(time.RFC3339), "updatedAt": u.UpdatedAt.Format(time.RFC3339),
 			}})
+			if economyconfig.Enabled() {
+				fields := rows[len(rows)-1].Fields
+				delete(fields, "prestige")
+				fields["legacyPrestige"] = u.Prestige
+				fields["level"] = levels[u.Id]
+			}
 		}
 		return rows, nil
 	case "topics":
@@ -485,7 +501,7 @@ var exportCSVHeaders = map[string][]string{
 }
 
 func writeCSVRow(writer *csv.Writer, table string, row exportRow) error {
-	headers := exportCSVHeaders[table]
+	headers := columnsForExport(table)
 	record := make([]string, 0, len(headers))
 	for _, h := range headers {
 		record = append(record, csvValue(row.Fields[h]))
@@ -567,4 +583,20 @@ func CleanupExpiredExports() {
 // RecoverStaleTasks 启动时恢复数据导出 worker 类型前缀下崩溃遗留的 Running 任务。
 func RecoverStaleTasks() error {
 	return taskQueue.RecoverStaleRunning(TaskTypeExport, taskQueue.LeaseDuration)
+}
+
+func columnsForExport(table string) []string {
+	headers := exportCSVHeaders[table]
+	if table != "users" || !economyconfig.Enabled() {
+		return headers
+	}
+	out := make([]string, 0, len(headers)+1)
+	for _, h := range headers {
+		if h == "prestige" {
+			out = append(out, "legacyPrestige", "level")
+		} else {
+			out = append(out, h)
+		}
+	}
+	return out
 }

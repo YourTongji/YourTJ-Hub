@@ -3,6 +3,7 @@ import UserNickname from '@/site/components/UserNickname.vue'
 import { authorURL } from '@/runtime/anonymous-identity'
 import { useContentUpdates } from '@/runtime/content-updates'
 import AgentReplySetting from '@/site/components/AgentReplySetting.vue'
+import TopicHeat from '@/site/components/TopicHeat.vue'
 import PersonaTag from '@/site/components/PersonaTag.vue'
 import { useRoute, useRouter } from 'vue-router'
 import { userDisplayName } from '@/runtime/private-notes'
@@ -358,6 +359,12 @@ function handleRepostState(state: { repostCount: number; isReposted: boolean }) 
           </div>
         </div>
       </div>
+      <TopicHeat
+        v-if="page.layout.site?.rewardsEnabled && page.layout.viewer.isAuthenticated && !page.layout.viewer.requiresEmailVerification"
+        :key="page.layout.viewer.id + ':' + view.topic.id"
+        :topic-id="view.topic.id"
+        :owner="page.layout.viewer.id"
+      />
     </header>
 
     <AgentReplySetting

@@ -4,10 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/feedservice"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/inboxmailservice"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/publicationservice"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/stickerservice"
 	"log/slog"
 	"net"
 	"net/http"
@@ -20,6 +16,7 @@ import (
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/captchaOpt"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	jwtopt "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/jwtopt"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/ratelimit"
@@ -37,21 +34,25 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/backgroundservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/courseservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/dataservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/economyservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/feedservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/filemigrateservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/httpnotifyservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/inboxmailservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/mailservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/moderationservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/nativepushservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/oauthservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/oidcservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/publicationservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/realtimeservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/searchservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/sessionservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/stickerservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/webpushservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/wikiservice"
-	"github.com/spf13/cast"
-
 	"github.com/gin-gonic/gin"
+	"github.com/spf13/cast"
 	"github.com/spf13/cobra"
 )
 
@@ -237,7 +238,7 @@ func newServeRuntime(port string) (*serveRuntime, error) {
 		listener:      listener,
 		quit:          make(chan os.Signal, 1),
 		startupDone:   make(chan struct{}),
-		migrate:       migration.M,
+		migrate:       migrateAndCheckRewards,
 		startBusiness: startBusinessServices,
 	}, nil
 }
@@ -263,6 +264,17 @@ func (r *serveRuntime) start() {
 			r.requestShutdown()
 		}
 	}()
+}
+
+func migrateAndCheckRewards() error {
+	err := migration.M()
+	if err != nil && !migration.Deferred(err) {
+		return err
+	}
+	if checkErr := economyservice.CheckMode(dbconnect.Connect()); checkErr != nil {
+		return checkErr
+	}
+	return err
 }
 
 // runStartup applies migrations and, on success, boots the business services

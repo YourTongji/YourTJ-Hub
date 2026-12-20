@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/economyconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/decoration"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	"gorm.io/gorm"
@@ -209,6 +210,9 @@ func Adjust(ctx context.Context, actorID uint64, input Adjustment, revoke bool) 
 // run inside the caller's transaction; the source key survives retries/restarts.
 // No public request can choose its source or grant itself a paid entitlement.
 func AdjustTx(tx *gorm.DB, actorID uint64, source string, input Adjustment, revoke bool) error {
+	if economyconfig.Enabled() && reservedMallStyle(input.Code) && source != "credit" {
+		return ErrUnavailable
+	}
 	if !slices.Contains([]string{"manual", "xp", "trust", "credit", "migration"}, source) || (source == "manual" && actorID == 0) || !codePattern.MatchString(input.Code) || len(input.RequestKey) < 8 || len(input.RequestKey) > 128 || strings.TrimSpace(input.Reason) == "" || utf8.RuneCountInString(input.Reason) > 512 {
 		return ErrInvalid
 	}

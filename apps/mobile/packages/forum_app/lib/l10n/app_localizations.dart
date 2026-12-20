@@ -2088,6 +2088,348 @@ abstract class AppLocalizations {
   /// **'Jumped to floor {floor}'**
   String topicFloorSelected(Object floor);
 
+  /// No description provided for @rewardsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Level and credits'**
+  String get rewardsTitle;
+
+  /// No description provided for @rewardsLevel.
+  ///
+  /// In en, this message translates to:
+  /// **'Level'**
+  String get rewardsLevel;
+
+  /// No description provided for @rewardsTea0.
+  ///
+  /// In en, this message translates to:
+  /// **'Tea seedling'**
+  String get rewardsTea0;
+
+  /// No description provided for @rewardsTea1.
+  ///
+  /// In en, this message translates to:
+  /// **'Green tea'**
+  String get rewardsTea1;
+
+  /// No description provided for @rewardsTea2.
+  ///
+  /// In en, this message translates to:
+  /// **'White tea'**
+  String get rewardsTea2;
+
+  /// No description provided for @rewardsTea3.
+  ///
+  /// In en, this message translates to:
+  /// **'Yellow tea'**
+  String get rewardsTea3;
+
+  /// No description provided for @rewardsTea4.
+  ///
+  /// In en, this message translates to:
+  /// **'Oolong tea'**
+  String get rewardsTea4;
+
+  /// No description provided for @rewardsTea5.
+  ///
+  /// In en, this message translates to:
+  /// **'Black tea'**
+  String get rewardsTea5;
+
+  /// No description provided for @rewardsTea6.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark tea'**
+  String get rewardsTea6;
+
+  /// No description provided for @rewardsToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today +{n} XP'**
+  String rewardsToday(Object n);
+
+  /// No description provided for @rewardsNext.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} XP to next level'**
+  String rewardsNext(Object n);
+
+  /// No description provided for @rewardsMax.
+  ///
+  /// In en, this message translates to:
+  /// **'Highest level reached'**
+  String get rewardsMax;
+
+  /// No description provided for @rewardsLimits.
+  ///
+  /// In en, this message translates to:
+  /// **'Save {plans} schedules and upload {stickers} stickers'**
+  String rewardsLimits(Object plans, Object stickers);
+
+  /// No description provided for @rewardsWallet.
+  ///
+  /// In en, this message translates to:
+  /// **'Available credits'**
+  String get rewardsWallet;
+
+  /// No description provided for @rewardsAmount.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} credits'**
+  String rewardsAmount(Object n);
+
+  /// No description provided for @rewardsRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent credit activity'**
+  String get rewardsRecent;
+
+  /// No description provided for @rewardsEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No credit activity yet'**
+  String get rewardsEmpty;
+
+  /// No description provided for @rewardsFrames.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanent avatar frames'**
+  String get rewardsFrames;
+
+  /// No description provided for @rewardsBasic.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear stream'**
+  String get rewardsBasic;
+
+  /// No description provided for @rewardsAdvanced.
+  ///
+  /// In en, this message translates to:
+  /// **'Milky Way'**
+  String get rewardsAdvanced;
+
+  /// No description provided for @rewardsSupporter.
+  ///
+  /// In en, this message translates to:
+  /// **'Community supporter'**
+  String get rewardsSupporter;
+
+  /// No description provided for @rewardsGrantOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Granted after staff verification'**
+  String get rewardsGrantOnly;
+
+  /// No description provided for @rewardsOwned.
+  ///
+  /// In en, this message translates to:
+  /// **'Owned'**
+  String get rewardsOwned;
+
+  /// No description provided for @rewardsPending.
+  ///
+  /// In en, this message translates to:
+  /// **'Processing'**
+  String get rewardsPending;
+
+  /// No description provided for @rewardsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get rewardsUnavailable;
+
+  /// No description provided for @rewardsInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'This account is currently ineligible.'**
+  String get rewardsInactive;
+
+  /// No description provided for @rewardsPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Credit settlement is paused. Try again later.'**
+  String get rewardsPaused;
+
+  /// No description provided for @rewardsBuy.
+  ///
+  /// In en, this message translates to:
+  /// **'Redeem'**
+  String get rewardsBuy;
+
+  /// No description provided for @rewardsPurchaseQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Spend {n} credits on “{name}”?'**
+  String rewardsPurchaseQuestion(Object n, Object name);
+
+  /// No description provided for @rewardsDelivered.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame received. Equip it below.'**
+  String get rewardsDelivered;
+
+  /// No description provided for @rewardsDeclined.
+  ///
+  /// In en, this message translates to:
+  /// **'Insufficient credits. No charge.'**
+  String get rewardsDeclined;
+
+  /// No description provided for @rewardsRefunded.
+  ///
+  /// In en, this message translates to:
+  /// **'The action could not be completed. Credits refunded.'**
+  String get rewardsRefunded;
+
+  /// No description provided for @rewardsPromoted.
+  ///
+  /// In en, this message translates to:
+  /// **'Promoted with credits'**
+  String get rewardsPromoted;
+
+  /// No description provided for @rewardsHeat.
+  ///
+  /// In en, this message translates to:
+  /// **'Promote topic'**
+  String get rewardsHeat;
+
+  /// No description provided for @rewardsHeatInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Ranked by credits for 24 hours. The author receives 10%. Likes stay unchanged.'**
+  String get rewardsHeatInfo;
+
+  /// No description provided for @rewardsHeatQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Spend {n} credits to promote this topic?'**
+  String rewardsHeatQuestion(Object n);
+
+  /// No description provided for @rewardsBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'Topic promoted'**
+  String get rewardsBooked;
+
+  /// No description provided for @rewardsConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm spend'**
+  String get rewardsConfirm;
+
+  /// No description provided for @rewardsCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get rewardsCancel;
+
+  /// No description provided for @rewardsRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get rewardsRetry;
+
+  /// No description provided for @rewardsRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get rewardsRefresh;
+
+  /// No description provided for @rewardsLoadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Credits are unavailable. Try again later.'**
+  String get rewardsLoadFailed;
+
+  /// No description provided for @rewardsUncertain.
+  ///
+  /// In en, this message translates to:
+  /// **'No result yet. Retry to check the same transaction.'**
+  String get rewardsUncertain;
+
+  /// No description provided for @rewardsRegistration.
+  ///
+  /// In en, this message translates to:
+  /// **'Registration'**
+  String get rewardsRegistration;
+
+  /// No description provided for @rewardsCheckIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily check-in'**
+  String get rewardsCheckIn;
+
+  /// No description provided for @rewardsTopic.
+  ///
+  /// In en, this message translates to:
+  /// **'Topic published'**
+  String get rewardsTopic;
+
+  /// No description provided for @rewardsReply.
+  ///
+  /// In en, this message translates to:
+  /// **'Reply posted'**
+  String get rewardsReply;
+
+  /// No description provided for @rewardsCourse.
+  ///
+  /// In en, this message translates to:
+  /// **'Course review'**
+  String get rewardsCourse;
+
+  /// No description provided for @rewardsWiki.
+  ///
+  /// In en, this message translates to:
+  /// **'Wiki contribution'**
+  String get rewardsWiki;
+
+  /// No description provided for @rewardsReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirmed report'**
+  String get rewardsReport;
+
+  /// No description provided for @rewardsOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening balance'**
+  String get rewardsOpening;
+
+  /// No description provided for @rewardsCompensation.
+  ///
+  /// In en, this message translates to:
+  /// **'Migration adjustment'**
+  String get rewardsCompensation;
+
+  /// No description provided for @rewardsAdjustment.
+  ///
+  /// In en, this message translates to:
+  /// **'Adjustment'**
+  String get rewardsAdjustment;
+
+  /// No description provided for @rewardsHeatShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Promotion share'**
+  String get rewardsHeatShare;
+
+  /// No description provided for @rewardsPurchase.
+  ///
+  /// In en, this message translates to:
+  /// **'Frame purchase'**
+  String get rewardsPurchase;
+
+  /// No description provided for @rewardsRefund.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund'**
+  String get rewardsRefund;
+
+  /// No description provided for @rewardsWithdraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Reward reversed'**
+  String get rewardsWithdraw;
+
   /// No description provided for @sortLatest.
   ///
   /// In en, this message translates to:

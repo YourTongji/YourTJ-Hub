@@ -1089,6 +1089,189 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get rewardsTitle => 'レベルとポイント';
+
+  @override
+  String get rewardsLevel => 'レベル';
+
+  @override
+  String get rewardsTea0 => '茶の苗';
+
+  @override
+  String get rewardsTea1 => '緑茶';
+
+  @override
+  String get rewardsTea2 => '白茶';
+
+  @override
+  String get rewardsTea3 => '黄茶';
+
+  @override
+  String get rewardsTea4 => '青茶';
+
+  @override
+  String get rewardsTea5 => '紅茶';
+
+  @override
+  String get rewardsTea6 => '黒茶';
+
+  @override
+  String rewardsToday(Object n) {
+    return '本日 +$n XP';
+  }
+
+  @override
+  String rewardsNext(Object n) {
+    return '次のレベルまであと $n XP';
+  }
+
+  @override
+  String get rewardsMax => '最高レベルに到達';
+
+  @override
+  String rewardsLimits(Object plans, Object stickers) {
+    return '時間割は $plans 件、スタンプは $stickers 個まで';
+  }
+
+  @override
+  String get rewardsWallet => '利用可能ポイント';
+
+  @override
+  String rewardsAmount(Object n) {
+    return '$n ポイント';
+  }
+
+  @override
+  String get rewardsRecent => '最近のポイント履歴';
+
+  @override
+  String get rewardsEmpty => 'まだ履歴がありません';
+
+  @override
+  String get rewardsFrames => '無期限のアイコンフレーム';
+
+  @override
+  String get rewardsBasic => '清流';
+
+  @override
+  String get rewardsAdvanced => '銀河';
+
+  @override
+  String get rewardsSupporter => 'コミュニティ支援記念';
+
+  @override
+  String get rewardsGrantOnly => '運営の確認後に付与';
+
+  @override
+  String get rewardsOwned => '取得済み';
+
+  @override
+  String get rewardsPending => '処理中';
+
+  @override
+  String get rewardsUnavailable => '利用不可';
+
+  @override
+  String get rewardsInactive => 'このアカウントは現在対象外です';
+
+  @override
+  String get rewardsPaused => 'ポイント精算は一時停止中です。しばらくしてからお試しください';
+
+  @override
+  String get rewardsBuy => '交換';
+
+  @override
+  String rewardsPurchaseQuestion(Object n, Object name) {
+    return '$n ポイントで「$name」と交換しますか？';
+  }
+
+  @override
+  String get rewardsDelivered => '取得しました。下で装着できます';
+
+  @override
+  String get rewardsDeclined => 'ポイントが不足しています。引き落としはありません';
+
+  @override
+  String get rewardsRefunded => '処理できなかったためポイントを返還しました';
+
+  @override
+  String get rewardsPromoted => 'ポイントで掲載中';
+
+  @override
+  String get rewardsHeat => 'トピックを宣伝';
+
+  @override
+  String get rewardsHeatInfo => '24 時間、ポイント順で掲載。投稿者に 10% を還元します。いいね数は変わりません。';
+
+  @override
+  String rewardsHeatQuestion(Object n) {
+    return 'このトピックの宣伝に $n ポイント使いますか？';
+  }
+
+  @override
+  String get rewardsBooked => '宣伝を開始しました';
+
+  @override
+  String get rewardsConfirm => '使用を確定';
+
+  @override
+  String get rewardsCancel => 'キャンセル';
+
+  @override
+  String get rewardsRetry => '再試行';
+
+  @override
+  String get rewardsRefresh => '更新';
+
+  @override
+  String get rewardsLoadFailed => 'ポイントを読み込めません。しばらくしてから再試行してください';
+
+  @override
+  String get rewardsUncertain => '処理結果を確認できません。再試行すると同じ取引を照会します';
+
+  @override
+  String get rewardsRegistration => '新規登録';
+
+  @override
+  String get rewardsCheckIn => '自動チェックイン';
+
+  @override
+  String get rewardsTopic => 'トピック投稿';
+
+  @override
+  String get rewardsReply => '返信投稿';
+
+  @override
+  String get rewardsCourse => '授業評価';
+
+  @override
+  String get rewardsWiki => 'Wiki への貢献';
+
+  @override
+  String get rewardsReport => '確認済みの報告';
+
+  @override
+  String get rewardsOpening => '移行時の残高';
+
+  @override
+  String get rewardsCompensation => '移行時の補填';
+
+  @override
+  String get rewardsAdjustment => 'ポイント調整';
+
+  @override
+  String get rewardsHeatShare => '宣伝の分配';
+
+  @override
+  String get rewardsPurchase => 'フレーム交換';
+
+  @override
+  String get rewardsRefund => '返還';
+
+  @override
+  String get rewardsWithdraw => '報酬の取り消し';
+
+  @override
   String get sortLatest => '最新';
 
   @override

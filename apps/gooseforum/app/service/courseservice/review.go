@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/decorationservice"
 	"strconv"
 	"strings"
 	"time"
@@ -13,7 +12,9 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/markdown2html"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/course"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/dailyStats"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/rewardevent"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/decorationservice"
 	"gorm.io/gorm"
 )
 
@@ -177,6 +178,9 @@ func CreateReview(userId uint64, input CreateReviewInput) (ReviewPayload, error)
 			}
 			return err
 		}
+		if err := rewardevent.ReviewTx(tx, userId, entity.OfferingId, false); err != nil {
+			return err
+		}
 		// stats delta（同事务）
 		if err := course.UpsertCourseStatsTx(tx, offering.CourseId, 1, rating, 1); err != nil {
 			return err
@@ -330,6 +334,9 @@ func DeleteReview(userId, reviewId uint64) error {
 			// 另一事务已并发改变状态（隐藏/删除）；删除语义已由该事务完成，
 			// 当前事务不重复扣减 stats。
 			return nil
+		}
+		if err := rewardevent.ReviewTx(tx, userId, entity.OfferingId, true); err != nil {
+			return err
 		}
 		// 仅当评价原为可见时才扣减 stats（隐藏时 SetReviewVisibility 已扣）。
 		// 与 SetReviewVisibility 口径一致：无 rating 的评价也扣 review_count。
@@ -664,6 +671,11 @@ func SetReviewVisibilityTx(tx *gorm.DB, reviewId uint64, hidden bool) (bool, err
 		return false, nil
 	}
 	converted, err := course.UpdateReviewStatusFromTx(tx, reviewId, entity.Status, target)
+	if err == nil && converted && hidden {
+		if err := rewardevent.ReviewTx(tx, entity.AuthorID(), entity.OfferingId, true); err != nil {
+			return false, err
+		}
+	}
 	if err != nil {
 		return false, err
 	}

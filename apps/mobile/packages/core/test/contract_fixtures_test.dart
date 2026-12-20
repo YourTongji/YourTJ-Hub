@@ -5,6 +5,34 @@ import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'reward data is private and follows the shared wallet and receipt fixtures',
+    () {
+      final w = RewardWallet.fromJson(
+        _contractFixture('rewards-wallet.json')['result']
+            as Map<String, dynamic>,
+      );
+      expect(w.nextLevel, 250);
+      expect(w.products.map((p) => p.price), [100, 500, 0]);
+      expect(w.products.last.grantOnly, isTrue);
+      expect(w.planLimit, 10);
+      expect(w.movements, isEmpty);
+      for (final entry in {
+        'order': 'delivered',
+        'active': 'accepted',
+        'heat': 'booked',
+        'declined': 'declined',
+      }.entries) {
+        expect(
+          RewardReceipt.fromJson(
+            _contractFixture('rewards-${entry.key}.json')['result']
+                as Map<String, dynamic>,
+          ).status,
+          entry.value,
+        );
+      }
+    },
+  );
   test('generated activation status decodes the shared OpenAPI fixture', () {
     final fixture = _contractFixture('activation-status-ready.json');
     final status = ActivationStatus.fromJson(
@@ -119,6 +147,16 @@ void main() {
       final props = parsePageProps<HomeProps>(page);
       expect(props, isNotNull);
       expect(props!.sort, 'hot');
+      expect(page.layout.site.rewardsEnabled, isFalse);
+      expect(page.layout.viewer.planLimit, 10);
+      expect(props.spotlight, isEmpty);
+      final promoted = HomeProps.fromJson({
+        ...page.props,
+        'spotlight': [
+          {'id': 17, 'title': '校园生活'},
+        ],
+      });
+      expect(promoted.spotlight.single.id, 17);
       expect(props.tabs, hasLength(2));
       expect(props.tabs.first.active, isTrue);
       expect(props.topics, hasLength(1));
@@ -275,6 +313,14 @@ void main() {
       expect(card.username, 'alice');
       expect(card.nickname, '爱丽丝');
       expect(card.prestige, 3);
+      expect(card.level, isNull);
+      expect(
+        UserCardPayload.fromJson({
+          ...(jsonDecode(jsonEncode(card)) as Map<String, dynamic>),
+          'level': 2,
+        }).level,
+        2,
+      );
       expect(
         card.externalInformation['github']?.link,
         'https://github.com/alice',

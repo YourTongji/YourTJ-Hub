@@ -1,92 +1,123 @@
-# Points & Cross-Platform Settlement
+# Experience, Credit and Mall
 
-> Doc type: product spec
+> Doc type: product reference
 >
-> Status: Active (implementation `Partial`: forum-local publication rewards are `Current`, while historical
-> reward recovery remains `Partial`; the XP ledger and
-> controlled single-date daily-base service/CLI are `Current`, while scheduled settlement and event delivery are not
-> connected; cross-platform credit is `Planned`)
+> Status: Active
 >
 > Owner: Product owner, Platform maintainers
 >
-> Last verified: 2026-11-12
-
-## Positioning
-
-Points (credit, linux-do) is a **cross-platform settlement center**, not a forum side feature. The forum,
-Web, mobile and campus services are intended **merchants/consumers** of that planned system,
-sharing the forum identity (numeric users.id). The current forum-local ledger is described below.
-
-- The target cross-platform ledger's only source = credit (PostgreSQL): balances, transactions, transfers, red packets, orders,
-  and merchant settlement all live in credit.
-- After integration, the forum produces points **events** (post, reply, interact), settled via credit's
-  merchant distribution API.
-- credit ships a merchant model: API Key + signature (MD5/Ed25519), `/pay/distribute` for issuing,
-  `/pay/submit.php` for collecting, transfers, leaderboards, gamification tasks.
-- Points are a closed-loop virtual entitlement from contribution — **not a rechargeable, withdrawable,
-  or freely transferable currency**.
-
-## Key constraints (confirmed from source)
-
-- credit is an OAuth2/OIDC **client**: it validates that the id_token `sub` is a numeric uint64.
-  → The numeric-ID constraint comes from here (see identity-and-access.md).
-- credit deployment: PostgreSQL 18+ / Redis 6+ / Go 1.26, `api`+`scheduler`+`worker` processes +
-  Next.js frontend; it upserts a copy of users into its own DB (by IdP ID) — it is not a read-only proxy.
-- Ban semantics: credit checks `active` at login; the forum server propagates its frozen/ban state.
-
-## Planned integration
-
-```
-Forum built-in OIDC Provider (numeric sub = users.id)
-   ├── apps/gooseforum (forum)──┐
-   ├── apps/mobile ─────────────┼──→ credit (points ledger)
-   └── future campus services ──┘        ↑
-                                  merchant distribution API (API Key + signature)
-```
-
-- Forum post/reply rewards → server calls `POST /pay/distribute` as a merchant → user `BalanceAdd`.
-- User-to-user transfers → credit's own `POST /api/v1/payment/transfer`.
-- In-service spending (badges/pins) → merchant creates an order → user pays → merchant receives.
-- Reconciliation: credit read-only reconcile + per-wallet drift metrics (per YourTJ points ops experience).
+> Last verified: 2026-12-19
 
 ## Current boundary
 
-- **Legacy forum-local publication rewards are `Current`**: first publication of a forum topic (+10)
-  or reply (+2) commits `points_record`, `user_points`, and visible `users.prestige` in the same database
-  transaction as the content. This covers direct publication, draft publication, revision approval,
-  and legacy approval. A ledger failure rolls back publication; a retry uses the same source key.
-  Pending/rejected content, bot authors, and wiki first posts do not earn these rewards. Anonymous
-  replies credit their numeric owning account. Reply deletion reverses its reward in the delete
-  transaction. An author restoring a recoverable reply reverses the recorded debit in the restore
-  transaction; restoration does not grant a new first-publication reward. Migration v14 reconstructs
-  missing legacy balance rows.
-- **Legacy reward recovery remains `Partial`**: event handlers remain compatible with queued events
-  and deduplicate against the same source keys. New publication does not depend on their delivery,
-  but no job reconstructs rewards lost before transactional publication or repairs historical
-  restoration discrepancies. See the [transaction decision](../decisions/0132-transactional-publication-points.md).
-- **Forum XP end-to-end delivery is `Partial`**: `xp_balances` is a projection of the append-only `xp_entries` ledger;
-  versioned reward rules track per-event, per-rule daily, and optional per-user daily positive XP limits
-  on Asia/Shanghai dates from event time. XP levels are derived from the current balance and account eligibility. The
-  confirmed daily base rule is +5 XP and does not depend on activity. A controlled service and CLI can
-  preview or apply one explicit date; no automatic schedule or business-event integration is connected.
-  The product-approved 65 XP daily positive-reward ceiling is not active in the currently seeded rule set;
-  publishing a new immutable rule version with that limit is required before it governs awards. Reversals append a negative entry
-  and do not restore consumed daily quota. XP uses the numeric forum `users.id` and does not modify the
-  legacy points or prestige path. Trusted business-event adapters must map anonymous personas to
-  their owning account before settlement; manual reversals and rule publications carry the actor from
-  authenticated server context, while automated awards use the system actor. See the [XP ledger and
-  dynamic-level decision](../decisions/0090-xp-ledger-and-dynamic-levels.md).
-  Operators use the [daily XP settlement guide](../operations/xp-daily-settlement.md); past-date runs
-  report historical qualification limits and must stay within the operator-supplied start date.
-- **Cross-platform credit is `Planned`**: services/credit is a deployment placeholder; it is
-  not deployed or wired, and the local ledger is not presented as the future settlement source.
-- No top-up/withdrawal/fiat exchange/free transfers.
-- Cross-platform settlement events are designed after the forum business stabilizes, to avoid early coupling.
+`Current` by default — forum-local points. The first public ordinary topic (+10) or
+reply (+2) commits its `points_record`, `user_points` and `users.prestige` changes with
+the content. A reply deletion and the author's eligible restoration apply the
+corresponding reversal and restoration. Legacy event replay uses the same source keys.
+Automatic repair of missing historical rewards remains `Partial`. See the
+[publication decision](../decisions/0132-transactional-publication-points.md).
+The separate [daily XP command](../operations/xp-daily-settlement.md) uses the
+seeded +5 daily rule.
+
+`Partial` — version `v1-20261013` implements the opt-in behavior below. A normal
+migration creates the Hub tables and leaves the current writer in place.
+The [cutover procedure](../operations/rewards-cutover.md) requires an approved
+snapshot and separate Credit and Mall processes. There is no dual-write period.
+Hub remains responsible for eligibility, XP and anonymous identities. Credit
+records contributions and spending. Mall owns its products and orders.
+
+`Decision needed` — product and operations owners must review the amounts and
+caps, historical baseline, promotion duration and split, quota increases, prices,
+sponsorship verification and operating conditions before activation. Policy changes
+require a distinct version and review. Deployment and approval cannot be inferred
+from the presence of this code.
+
+## Opt-in earning rules
+
+One real numeric Hub account shares all daily allowances across personas, devices
+and sessions. XP participation uses the same human, active, non-deleted and
+configured verification criteria as the
+[XP ledger](../decisions/0090-xp-ledger-and-dynamic-levels.md). Verified SSO
+accounts use their Hub activation state. Registration awaits verification when
+required. Bots do not participate. Trust and authorization stay independent.
+
+| Qualifying event | XP | Credit | Scope |
+| --- | ---: | ---: | --- |
+| First registration | 0 | 100 | Once per new account. Migrated accounts already have an opening. |
+| Daily base | 5 | 0 | Once per eligible day, regardless of activity |
+| Active use | 10 | 2 | Once per day after 60 seconds |
+| Like, bookmark or public reply | 5 | 2 per reply | One shared XP slot each day. Up to five replies earn Credit daily. Likes and bookmarks on one's own content are excluded. |
+| Public ordinary topic | 10 | 10 | One XP slot and two Credit slots per day. Wiki projections are excluded. |
+| Course review | 15 | 5 | One XP slot per day. One Credit award per account and offering. |
+| Verified Wiki contribution | 20 | 10 | One XP slot per day. One Credit award per confirmed pull request. |
+| Confirmed report | 0 | 5 | Once daily when an independent moderator resolves an open report with enforcement |
+
+Hub accepts server-timed activity samples from authenticated foreground clients.
+Clients normally sample every 15 seconds. Gaps over 25 seconds and the gap crossing
+midnight add zero. Tabs share one counter. This measures foreground presence,
+without proving continuous human attention.
+
+Daily limits follow the event's Asia/Shanghai date. The published rule set caps
+positive XP at 65 per day. Each fact has one durable identity. Deletion, rejection
+of previously public content, removal of a qualifying interaction and reviewed
+withdrawals reverse the original award. Removing and restoring an item never
+creates a new allowance. A withdrawal delivered first blocks a late award.
+XP and Credit settle independently and may become visible at different times.
+
+## Levels and privacy
+
+Eligibility determines Lv0 (茶苗). For an eligible account the current XP balance
+determines the level immediately. No registration age or fixed level is stored.
+
+| Level | Name | Minimum XP | Saved plans | Personal stickers |
+| --- | --- | ---: | ---: | ---: |
+| Lv1 | 绿茶 | 0 | 10 | 1,000 |
+| Lv2 | 白茶 | 250 | 11 | 1,100 |
+| Lv3 | 黄茶 | 1,750 | 12 | 1,200 |
+| Lv4 | 青茶 | 6,250 | 13 | 1,300 |
+| Lv5 | 红茶 | 15,000 | 14 | 1,400 |
+| Lv6 | 黑茶 | 30,000 | 15 | 1,500 |
+
+Only new plans through the item API and additions to the personal library consume
+these allowances. A downgrade retains existing items. The legacy whole-plan
+snapshot interface retains its original limit. The dashboard shows current XP,
+progress, today's positive XP and up to 30 recent balance movements to the owner.
+Ordinary XP changes generate no notification.
+
+Profiles show a coarse level based on ledger entries committed before the current
+Shanghai day and current eligibility. An anonymous post carries no owning account
+or settlement receipt. The wallet omits exact times, source keys, order keys,
+counterparties and staff evidence. After cutover old prestige stays in restricted
+audit data, including the `legacyPrestige` archive field. Ordinary compatibility
+fields carry zero. Imports cannot set new XP or balances.
+
+## Spending and promotion
+
+An ordinary purchase requires the full price on hand. Legitimate reward reversals
+can make a balance negative. Credit and XP cannot be exchanged. Cash purchase,
+cash withdrawal, red packets and direct transfers are outside this policy.
+
+A member can promote their own or another member's public forum topic for 10, 50
+or 100 credits. A tenth of the price goes to the author, including self-promotion.
+The remainder goes to the system account. An unavailable or expired placement at
+fulfilment is refunded, including the author share. For 24 hours from the request,
+active amounts count toward a separate labelled home selection of up to six
+visible topics, ordered by total spend then topic ID. This never changes vote counts
+or organic ranking. Promotion does not guarantee a specific position.
 
 ## Cosmetic entitlement boundary
 
-`Current`: Hub owns administrator-granted avatar-frame and nickname-style entitlements and equipment.
-`Planned`: Credit/Mall can use that owner boundary for purchase/refund fulfillment; no cosmetic
-payment or price is enabled. Mall does not introduce a competing equipment state. See
-[profile decorations](profile-decorations.md) and the
-[ownership decision](../decisions/0082-hub-decoration-entitlement-ownership.md).
+The Web and Flutter decoration settings expose the wallet, catalog and existing
+outfit controls. Permanent frames cost 100 (`frame_basic`) and 500
+(`frame_advanced`) credits. The supporter frame (`frame_sponsor`) is grant-only.
+An active sponsor badge at the opening snapshot grants that frame and remains
+intact. For subsequent grants staff verify the receipt outside the ledger and
+associate it with the correct Hub account. Only a non-sensitive case reference
+enters the audit.
+
+One active order per account and SKU prevents repeat charges. A paid order can
+be delivered on retry or revoked and refunded. Revocation removes that source
+and clears an outfit that has lost its entitlement. See
+[decoration ownership](profile-decorations.md#business-integration-boundary),
+[settlement boundaries](../decisions/0139-rewards-settlement-boundaries.md)
+and the [client contract](../../packages/api-contract/paths/rewards.yaml).

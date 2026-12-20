@@ -477,6 +477,10 @@
   },
   {
     "method": "GET",
+    "path": "/api/user/rewards"
+  },
+  {
+    "method": "GET",
     "path": "/api/user/sessions"
   },
   {
@@ -1613,6 +1617,10 @@
   },
   {
     "method": "POST",
+    "path": "/api/forum/topics/heat"
+  },
+  {
+    "method": "POST",
     "path": "/api/forum/topics/like"
   },
   {
@@ -1810,6 +1818,14 @@
   {
     "method": "POST",
     "path": "/api/user/passkeys/revoke"
+  },
+  {
+    "method": "POST",
+    "path": "/api/user/rewards/activity"
+  },
+  {
+    "method": "POST",
+    "path": "/api/user/rewards/order"
   },
   {
     "method": "POST",

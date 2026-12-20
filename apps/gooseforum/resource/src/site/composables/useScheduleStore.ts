@@ -14,7 +14,7 @@
 //   useScheduleSync 注入（本地方案变更 → 标脏 + 防抖上传），applyRemoteSnapshot
 //   在 applyingRemote 守卫下整包采用云端快照（不触发回灌上传）。
 
-import { reactive } from 'vue'
+import { reactive, ref } from 'vue'
 import { i18n } from '@/runtime/i18n'
 import {
   createEmptyOccupied,
@@ -92,6 +92,11 @@ export const COURSE_STATUS = {
 
 /** 方案数量上限：防无限创建拖垮 localStorage；达到上限时 UI 禁用「新增方案」。 */
 export const MAX_PLANS = 10
+const planLimit = ref(MAX_PLANS)
+
+export function setPlanLimit(limit?: number) {
+  planLimit.value = Number.isSafeInteger(limit) && limit! >= MAX_PLANS && limit! <= 15 ? limit! : MAX_PLANS
+}
 
 interface CommonLists {
   /** 必修课（按年级分组展示） */
@@ -722,7 +727,7 @@ export function useScheduleStore() {
 
   /** 新增方案；达到 MAX_PLANS 上限时返回 null（UI 禁用按钮兜底）。 */
   function createPlan(): PkPlan | null {
-    if (state.plans.length >= MAX_PLANS) return null
+    if (state.plans.length >= planLimit.value) return null
     const plan = createEmptyPlan(nextPlanName())
     state.plans = [...state.plans, plan]
     return plan
@@ -784,7 +789,7 @@ export function useScheduleStore() {
    * 激活副本由调用方（UI）走 switchPlan，与 createPlan 保持一致。
    */
   function duplicatePlan(planId: string): PkPlan | null {
-    if (state.plans.length >= MAX_PLANS) return null
+    if (state.plans.length >= planLimit.value) return null
     const source = state.plans.find((item) => item.id === planId)
     if (!source) return null
     const clone = JSON.parse(JSON.stringify(source)) as PkPlan
@@ -1097,6 +1102,7 @@ export function useScheduleStore() {
     // 直接暴露 reactive state（对齐 shell-state.ts 惯例）；组件按约定只读消费，
     // 数据修改一律走下方操作方法。运行时 Vue proxy 仍会拦截误写。
     state,
+    get planLimit() { return planLimit.value },
     readTimeTableRows,
     setMajorInfo,
     setCompulsoryCourses,

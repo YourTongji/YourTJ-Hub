@@ -1,7 +1,7 @@
 // Per-plan CAS with a persisted common ancestor. Content alone becomes dirty;
 // week/major/active-plan preferences stay on this device. No clean-state heartbeat.
 import { shallowRef } from 'vue'
-import { setSolidifyHook, useScheduleStore, MAX_PLANS } from './useScheduleStore'
+import { setSolidifyHook, useScheduleStore } from './useScheduleStore'
 import { mergeSchedulePlan, schedulePlanKey, type PlanMergeConflict } from './schedule-plan-merge'
 import type { PkPlan } from '@/site/types/pk'
 import { createUuidV4 } from '@/runtime/uuid'
@@ -191,7 +191,7 @@ export function createScheduleSyncController(deps: { transport: PkSyncTransport 
     return true
   }
   function trimOverflow(remoteIDs: Set<string>) {
-    const overflow = store.state.plans.length - MAX_PLANS
+    const overflow = store.state.plans.length - store.planLimit
     if (overflow <= 0) return
     const candidates = store.state.plans.filter((p) => !remoteIDs.has(p.id)).slice(-overflow)
     for (const plan of candidates) {
@@ -416,7 +416,7 @@ export function createScheduleSyncController(deps: { transport: PkSyncTransport 
   function restoreDraft(id: string) {
     const draft = drafts.value[id]
     if (!enabled || !draft) return false
-    if (contentPlans().length >= MAX_PLANS) {
+    if (contentPlans().length >= store.planLimit) {
       mergeBlocked.value = true
       return false
     }

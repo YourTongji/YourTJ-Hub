@@ -97,6 +97,7 @@ export 'src/api/repositories/anonymous_identity_repository.dart';
 export 'src/gen/feed.dart';
 
 export 'src/gen/decoration.dart';
+export 'src/gen/rewards.dart';
 
 export 'src/gen/activation_status.dart';
 export 'src/gen/inbox_mail.dart';

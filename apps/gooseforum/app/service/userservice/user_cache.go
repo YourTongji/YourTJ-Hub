@@ -3,18 +3,20 @@ package userservice
 import (
 	"context"
 	"errors"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/decorationservice"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/userservice/view"
 	"strconv"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/economyconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/localcache"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/cacheconfig"
-
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userStatistics"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/badgeservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/decorationservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/permission"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/userservice/view"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/xpservice"
 	"gorm.io/gorm"
 )
 
@@ -135,6 +137,13 @@ func GetUserCard(userID uint64) (*view.UserCard, bool) {
 		return nil, false
 	}
 	card := buildUserCard(profile)
+	if economyconfig.Enabled() {
+		level, err := xpservice.New(dbconnect.Connect()).PublicLevel(context.Background(), userID, time.Now())
+		if err == nil {
+			n := uint8(level)
+			card.Level = &n
+		}
+	}
 	return &card, true
 }
 
@@ -329,7 +338,7 @@ func buildUserCard(profile UserPublicProfile) view.UserCard {
 		Signature:         user.Signature,
 		WebsiteName:       user.WebsiteName,
 		Website:           user.Website,
-		Prestige:          user.Prestige,
+		Prestige:          economyconfig.LegacyPrestige(user.Prestige),
 		ExternalInfo:      user.ExternalInformation,
 		IsAdmin:           userIsAdmin(user.RoleId),
 		TopicCount:        stats.TopicCount,

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:ui_kit/ui_kit.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../../rewards.dart';
 import '../../server_messages.dart';
 import '../../asset_url.dart';
 import '../../theme/glass_preferences_provider.dart';
@@ -138,7 +139,9 @@ class _DecorationPageState extends ConsumerState<DecorationPage> {
             colors.surfaceGrouped,
           )
         : colors.surfaceGrouped;
-    final label = style?.name ?? l.decorationNone;
+    final label = ref.read(rewardAccessProvider) == null
+        ? style?.name ?? l.decorationNone
+        : frameLabel(l, code) ?? style?.name ?? l.decorationNone;
     return MergeSemantics(
       child: Semantics(
         selected: selected,
@@ -234,6 +237,7 @@ class _DecorationPageState extends ConsumerState<DecorationPage> {
   @override
   Widget build(BuildContext context) {
     final epoch = ref.watch(offlineCacheEpochProvider);
+    final rewards = ref.watch(rewardAccessProvider);
     if (epoch != _epoch) return const SizedBox.shrink();
     final l = AppLocalizations.of(context);
     final colors = GfTheme.colorsOf(context);
@@ -282,7 +286,11 @@ class _DecorationPageState extends ConsumerState<DecorationPage> {
           ),
           const SizedBox(height: 8),
           GfText(
-            !_owned ? l.decorationLockedHint : l.decorationGrant,
+            !_owned
+                ? l.decorationLockedHint
+                : rewards == null
+                ? l.decorationGrant
+                : l.decorationAppearance,
             textAlign: TextAlign.center,
             style: GfTheme.typographyOf(
               context,
@@ -320,6 +328,11 @@ class _DecorationPageState extends ConsumerState<DecorationPage> {
       ),
     );
 
+    Widget wallet() => RewardsPanel(
+      key: ValueKey(rewards!.owner),
+      owner: rewards.owner,
+      onDelivered: _load,
+    );
     Widget buildCatalogSection() => GfListSection(
       margin: EdgeInsets.zero,
       children: [
@@ -423,6 +436,7 @@ class _DecorationPageState extends ConsumerState<DecorationPage> {
                         if (state == null && _error == null)
                           const LinearProgressIndicator(),
                         if (state != null) ...[
+                          if (rewards != null) wallet(),
                           buildKindSelector(),
                           const SizedBox(height: 20),
                           buildCatalogSection(),
@@ -501,6 +515,7 @@ class _DecorationPageState extends ConsumerState<DecorationPage> {
                       if (state == null && _error == null)
                         const LinearProgressIndicator(),
                       if (state != null) ...[
+                        if (rewards != null) wallet(),
                         buildKindSelector(),
                         const SizedBox(height: 20),
                         buildCatalogSection(),

@@ -1764,7 +1764,7 @@ async function toggleBinding(provider: string) {
             </div>
           </section>
 
-          <DecorationEditor :avatar-url="avatarPreviewUrl" :name="displayName" @changed="applyDecoration" />
+          <DecorationEditor :key="layout.viewer.id" :rewards-owner="layout.site?.rewardsEnabled ? layout.viewer.id : 0" :avatar-url="avatarPreviewUrl" :name="displayName" @changed="applyDecoration" />
           <BadgeDisplayEditor v-if="userBadges.length" :badges="userBadges" :selected="props.user.displayBadges ?? userBadges.slice(0, 5)" />
           <section v-if="userBadges.length" class="mt-4 border-t border-line pt-3">
             <div class="mb-2 flex flex-wrap items-center justify-between gap-2">

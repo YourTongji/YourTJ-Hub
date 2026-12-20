@@ -1,0 +1,42 @@
+{
+  "code": 0,
+  "result": {
+    "eligible": true,
+    "level": 1,
+    "experience": 0,
+    "todayXp": 0,
+    "levelFloor": 0,
+    "nextLevel": 250,
+    "planLimit": 10,
+    "stickerLimit": 1000,
+    "paused": false,
+    "balance": 0,
+    "products": [
+      {
+        "sku": "frame_basic",
+        "price": 100,
+        "grantOnly": false,
+        "available": true,
+        "owned": false,
+        "pending": false
+      },
+      {
+        "sku": "frame_advanced",
+        "price": 500,
+        "grantOnly": false,
+        "available": true,
+        "owned": false,
+        "pending": false
+      },
+      {
+        "sku": "frame_sponsor",
+        "price": 0,
+        "grantOnly": true,
+        "available": true,
+        "owned": false,
+        "pending": false
+      }
+    ],
+    "movements": []
+  }
+}

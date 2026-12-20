@@ -15,6 +15,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/fileUsage"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/sticker"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/fileusageservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/xpservice"
 	"gorm.io/gorm"
 )
 
@@ -24,6 +25,12 @@ const MaxResolveNames = 200
 
 var ErrLibraryFull = errors.New("sticker library full")
 var ErrUploadQuota = errors.New("personal sticker upload quota reached")
+
+type UploadQuotaError struct{ Limit int }
+
+func (e *UploadQuotaError) Error() string { return ErrUploadQuota.Error() }
+func (e *UploadQuotaError) Unwrap() error { return ErrUploadQuota }
+
 var ErrInvalidLibraryInput = errors.New("invalid sticker library input")
 
 type LibrarySaveInput struct {
@@ -169,6 +176,14 @@ func saveToLibrary(conn *gorm.DB, ctx context.Context, userID uint64, input Libr
 			return item, ErrFileRequired
 		}
 	}
+	uploadLimit := MaxPersonalUploads
+	if fileName != "" {
+		allowances, err := xpservice.CurrentLimits(conn.WithContext(ctx), userID)
+		if err != nil {
+			return item, err
+		}
+		uploadLimit = allowances.StickerLimit
+	}
 	err := conn.Transaction(func(tx *gorm.DB) error {
 		if err := sticker.LockLibraryTx(tx, userID); err != nil {
 			return err
@@ -221,8 +236,11 @@ func saveToLibrary(conn *gorm.DB, ctx context.Context, userID uint64, input Libr
 			if err != nil {
 				return err
 			}
-			if count >= MaxPersonalUploads {
-				return ErrUploadQuota
+			if count >= int64(uploadLimit) {
+				if uploadLimit == MaxPersonalUploads {
+					return ErrUploadQuota
+				}
+				return &UploadQuotaError{Limit: uploadLimit}
 			}
 			var random [24]byte
 			if _, err := rand.Read(random[:]); err != nil {

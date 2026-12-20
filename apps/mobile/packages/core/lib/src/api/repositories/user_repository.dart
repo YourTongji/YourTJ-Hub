@@ -1,4 +1,5 @@
 import '../../gen/decoration.dart';
+import '../../gen/rewards.dart';
 import '../../gen/auth.dart';
 import '../../gen/user.dart';
 import '../gf_api_client.dart';
@@ -8,6 +9,34 @@ class UserRepository {
   UserRepository(this._client);
 
   final GfApiClient _client;
+
+  Future<RewardWallet> getRewards() => _client.get<RewardWallet>(
+    '/api/user/rewards',
+    parser: (json) => RewardWallet.fromJson(json as Map<String, dynamic>),
+  );
+
+  Future<RewardReceipt> _rewardAction(String path, Map<String, dynamic> body) =>
+      _client.post<RewardReceipt>(
+        path,
+        body: body,
+        parser: (json) => RewardReceipt.fromJson(json as Map<String, dynamic>),
+      );
+
+  Future<RewardReceipt> rewardActivity() =>
+      _rewardAction('/api/user/rewards/activity', const {});
+
+  Future<RewardReceipt> orderFrame(String sku, String requestId) =>
+      _rewardAction('/api/user/rewards/order', {
+        'sku': sku,
+        'requestId': requestId,
+      });
+
+  Future<RewardReceipt> heatTopic(int topicId, int amount, String requestId) =>
+      _rewardAction('/api/forum/topics/heat', {
+        'topicId': topicId,
+        'amount': amount,
+        'requestId': requestId,
+      });
 
   Future<DecorationState> getDecorations() => _client.get<DecorationState>(
     '/api/user/decorations',

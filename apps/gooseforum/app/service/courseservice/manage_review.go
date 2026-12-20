@@ -6,6 +6,7 @@ import (
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/course"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/rewardevent"
 	"gorm.io/gorm"
 )
 
@@ -278,6 +279,9 @@ func AdminDeleteReview(reviewId uint64) (DeletedReviewInfo, error) {
 			return err
 		}
 		if err := course.DeleteCourseAiSummaryTx(tx, offering.CourseId); err != nil {
+			return err
+		}
+		if err := rewardevent.ReviewTx(tx, entity.AuthorID(), entity.OfferingId, true); err != nil {
 			return err
 		}
 		return hardDeleteReviewTx(tx, reviewId)

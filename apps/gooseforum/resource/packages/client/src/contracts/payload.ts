@@ -251,6 +251,7 @@ export interface UnreadStatusPayload {
 }
 
 export interface SitePayload {
+  rewardsEnabled?: boolean
   name: string
   description: string
   url?: string
@@ -267,6 +268,7 @@ export interface SitePayload {
 }
 
 export interface ViewerPayload {
+  planLimit?: number
   id: number
   username: string
   email: string
@@ -371,6 +373,7 @@ export interface FeedSessionResponse {
   seenConfirmed: boolean
 }
 export interface HomeProps {
+  spotlight?: Array<{ id: number; title: string }>
   /** Browser-only recovery marker; never serialized by the server. */
   sessionLost?: boolean
   sessionCursorExpired?: boolean
@@ -732,6 +735,7 @@ export interface ModerationDeletedContentView {
 }
 
 export interface UserCardPayload {
+  level?: number
   userId: number
   username: string
   nickname: string

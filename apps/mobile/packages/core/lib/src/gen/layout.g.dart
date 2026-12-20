@@ -49,6 +49,7 @@ Map<String, dynamic> _$$PostingPayloadImplToJson(
 
 _$SitePayloadImpl _$$SitePayloadImplFromJson(Map<String, dynamic> json) =>
     _$SitePayloadImpl(
+      rewardsEnabled: json['rewardsEnabled'] as bool? ?? false,
       name: json['name'] as String,
       description: json['description'] as String,
       logo: json['logo'] as String,
@@ -60,6 +61,7 @@ _$SitePayloadImpl _$$SitePayloadImplFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$$SitePayloadImplToJson(_$SitePayloadImpl instance) =>
     <String, dynamic>{
+      'rewardsEnabled': instance.rewardsEnabled,
       'name': instance.name,
       'description': instance.description,
       'logo': instance.logo,
@@ -71,6 +73,7 @@ Map<String, dynamic> _$$SitePayloadImplToJson(_$SitePayloadImpl instance) =>
 
 _$ViewerPayloadImpl _$$ViewerPayloadImplFromJson(Map<String, dynamic> json) =>
     _$ViewerPayloadImpl(
+      planLimit: (json['planLimit'] as num?)?.toInt() ?? 10,
       decoration: UserDecoration.parse(json['decoration']),
       id: (json['id'] as num).toInt(),
       username: json['username'] as String,
@@ -88,6 +91,7 @@ _$ViewerPayloadImpl _$$ViewerPayloadImplFromJson(Map<String, dynamic> json) =>
 
 Map<String, dynamic> _$$ViewerPayloadImplToJson(_$ViewerPayloadImpl instance) =>
     <String, dynamic>{
+      'planLimit': instance.planLimit,
       'decoration': instance.decoration,
       'id': instance.id,
       'username': instance.username,

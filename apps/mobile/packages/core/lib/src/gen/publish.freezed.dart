@@ -1883,12 +1883,181 @@ abstract class _AnnouncementPayload implements AnnouncementPayload {
       throw _privateConstructorUsedError;
 }
 
+PromotedTopic _$PromotedTopicFromJson(Map<String, dynamic> json) {
+  return _PromotedTopic.fromJson(json);
+}
+
+/// @nodoc
+mixin _$PromotedTopic {
+  int get id => throw _privateConstructorUsedError;
+  String get title => throw _privateConstructorUsedError;
+
+  /// Serializes this PromotedTopic to a JSON map.
+  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
+
+  /// Create a copy of PromotedTopic
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  $PromotedTopicCopyWith<PromotedTopic> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
+/// @nodoc
+abstract class $PromotedTopicCopyWith<$Res> {
+  factory $PromotedTopicCopyWith(
+    PromotedTopic value,
+    $Res Function(PromotedTopic) then,
+  ) = _$PromotedTopicCopyWithImpl<$Res, PromotedTopic>;
+  @useResult
+  $Res call({int id, String title});
+}
+
+/// @nodoc
+class _$PromotedTopicCopyWithImpl<$Res, $Val extends PromotedTopic>
+    implements $PromotedTopicCopyWith<$Res> {
+  _$PromotedTopicCopyWithImpl(this._value, this._then);
+
+  // ignore: unused_field
+  final $Val _value;
+  // ignore: unused_field
+  final $Res Function($Val) _then;
+
+  /// Create a copy of PromotedTopic
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({Object? id = null, Object? title = null}) {
+    return _then(
+      _value.copyWith(
+            id: null == id
+                ? _value.id
+                : id // ignore: cast_nullable_to_non_nullable
+                      as int,
+            title: null == title
+                ? _value.title
+                : title // ignore: cast_nullable_to_non_nullable
+                      as String,
+          )
+          as $Val,
+    );
+  }
+}
+
+/// @nodoc
+abstract class _$$PromotedTopicImplCopyWith<$Res>
+    implements $PromotedTopicCopyWith<$Res> {
+  factory _$$PromotedTopicImplCopyWith(
+    _$PromotedTopicImpl value,
+    $Res Function(_$PromotedTopicImpl) then,
+  ) = __$$PromotedTopicImplCopyWithImpl<$Res>;
+  @override
+  @useResult
+  $Res call({int id, String title});
+}
+
+/// @nodoc
+class __$$PromotedTopicImplCopyWithImpl<$Res>
+    extends _$PromotedTopicCopyWithImpl<$Res, _$PromotedTopicImpl>
+    implements _$$PromotedTopicImplCopyWith<$Res> {
+  __$$PromotedTopicImplCopyWithImpl(
+    _$PromotedTopicImpl _value,
+    $Res Function(_$PromotedTopicImpl) _then,
+  ) : super(_value, _then);
+
+  /// Create a copy of PromotedTopic
+  /// with the given fields replaced by the non-null parameter values.
+  @pragma('vm:prefer-inline')
+  @override
+  $Res call({Object? id = null, Object? title = null}) {
+    return _then(
+      _$PromotedTopicImpl(
+        id: null == id
+            ? _value.id
+            : id // ignore: cast_nullable_to_non_nullable
+                  as int,
+        title: null == title
+            ? _value.title
+            : title // ignore: cast_nullable_to_non_nullable
+                  as String,
+      ),
+    );
+  }
+}
+
+/// @nodoc
+@JsonSerializable()
+class _$PromotedTopicImpl implements _PromotedTopic {
+  const _$PromotedTopicImpl({required this.id, required this.title});
+
+  factory _$PromotedTopicImpl.fromJson(Map<String, dynamic> json) =>
+      _$$PromotedTopicImplFromJson(json);
+
+  @override
+  final int id;
+  @override
+  final String title;
+
+  @override
+  String toString() {
+    return 'PromotedTopic(id: $id, title: $title)';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return identical(this, other) ||
+        (other.runtimeType == runtimeType &&
+            other is _$PromotedTopicImpl &&
+            (identical(other.id, id) || other.id == id) &&
+            (identical(other.title, title) || other.title == title));
+  }
+
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  int get hashCode => Object.hash(runtimeType, id, title);
+
+  /// Create a copy of PromotedTopic
+  /// with the given fields replaced by the non-null parameter values.
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  @override
+  @pragma('vm:prefer-inline')
+  _$$PromotedTopicImplCopyWith<_$PromotedTopicImpl> get copyWith =>
+      __$$PromotedTopicImplCopyWithImpl<_$PromotedTopicImpl>(this, _$identity);
+
+  @override
+  Map<String, dynamic> toJson() {
+    return _$$PromotedTopicImplToJson(this);
+  }
+}
+
+abstract class _PromotedTopic implements PromotedTopic {
+  const factory _PromotedTopic({
+    required final int id,
+    required final String title,
+  }) = _$PromotedTopicImpl;
+
+  factory _PromotedTopic.fromJson(Map<String, dynamic> json) =
+      _$PromotedTopicImpl.fromJson;
+
+  @override
+  int get id;
+  @override
+  String get title;
+
+  /// Create a copy of PromotedTopic
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @JsonKey(includeFromJson: false, includeToJson: false)
+  _$$PromotedTopicImplCopyWith<_$PromotedTopicImpl> get copyWith =>
+      throw _privateConstructorUsedError;
+}
+
 HomeProps _$HomePropsFromJson(Map<String, dynamic> json) {
   return _HomeProps.fromJson(json);
 }
 
 /// @nodoc
 mixin _$HomeProps {
+  List<PromotedTopic> get spotlight => throw _privateConstructorUsedError;
   String? get snapshotId => throw _privateConstructorUsedError;
   List<FeedSeenProof> get seenProofs => throw _privateConstructorUsedError;
   String? get actualSort => throw _privateConstructorUsedError;
@@ -1916,6 +2085,7 @@ abstract class $HomePropsCopyWith<$Res> {
       _$HomePropsCopyWithImpl<$Res, HomeProps>;
   @useResult
   $Res call({
+    List<PromotedTopic> spotlight,
     String? snapshotId,
     List<FeedSeenProof> seenProofs,
     String? actualSort,
@@ -1947,6 +2117,7 @@ class _$HomePropsCopyWithImpl<$Res, $Val extends HomeProps>
   @pragma('vm:prefer-inline')
   @override
   $Res call({
+    Object? spotlight = null,
     Object? snapshotId = freezed,
     Object? seenProofs = null,
     Object? actualSort = freezed,
@@ -1960,6 +2131,10 @@ class _$HomePropsCopyWithImpl<$Res, $Val extends HomeProps>
   }) {
     return _then(
       _value.copyWith(
+            spotlight: null == spotlight
+                ? _value.spotlight
+                : spotlight // ignore: cast_nullable_to_non_nullable
+                      as List<PromotedTopic>,
             snapshotId: freezed == snapshotId
                 ? _value.snapshotId
                 : snapshotId // ignore: cast_nullable_to_non_nullable
@@ -2036,6 +2211,7 @@ abstract class _$$HomePropsImplCopyWith<$Res>
   @override
   @useResult
   $Res call({
+    List<PromotedTopic> spotlight,
     String? snapshotId,
     List<FeedSeenProof> seenProofs,
     String? actualSort,
@@ -2068,6 +2244,7 @@ class __$$HomePropsImplCopyWithImpl<$Res>
   @pragma('vm:prefer-inline')
   @override
   $Res call({
+    Object? spotlight = null,
     Object? snapshotId = freezed,
     Object? seenProofs = null,
     Object? actualSort = freezed,
@@ -2081,6 +2258,10 @@ class __$$HomePropsImplCopyWithImpl<$Res>
   }) {
     return _then(
       _$HomePropsImpl(
+        spotlight: null == spotlight
+            ? _value._spotlight
+            : spotlight // ignore: cast_nullable_to_non_nullable
+                  as List<PromotedTopic>,
         snapshotId: freezed == snapshotId
             ? _value.snapshotId
             : snapshotId // ignore: cast_nullable_to_non_nullable
@@ -2130,6 +2311,7 @@ class __$$HomePropsImplCopyWithImpl<$Res>
 @JsonSerializable()
 class _$HomePropsImpl implements _HomeProps {
   const _$HomePropsImpl({
+    final List<PromotedTopic> spotlight = const [],
     this.snapshotId,
     final List<FeedSeenProof> seenProofs = const [],
     this.actualSort,
@@ -2140,12 +2322,22 @@ class _$HomePropsImpl implements _HomeProps {
     required final List<TopicPayload> topics,
     required this.pagination,
     required this.announcement,
-  }) : _seenProofs = seenProofs,
+  }) : _spotlight = spotlight,
+       _seenProofs = seenProofs,
        _tabs = tabs,
        _topics = topics;
 
   factory _$HomePropsImpl.fromJson(Map<String, dynamic> json) =>
       _$$HomePropsImplFromJson(json);
+
+  final List<PromotedTopic> _spotlight;
+  @override
+  @JsonKey()
+  List<PromotedTopic> get spotlight {
+    if (_spotlight is EqualUnmodifiableListView) return _spotlight;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_spotlight);
+  }
 
   @override
   final String? snapshotId;
@@ -2189,7 +2381,7 @@ class _$HomePropsImpl implements _HomeProps {
 
   @override
   String toString() {
-    return 'HomeProps(snapshotId: $snapshotId, seenProofs: $seenProofs, actualSort: $actualSort, degradeReason: $degradeReason, feedTrace: $feedTrace, sort: $sort, tabs: $tabs, topics: $topics, pagination: $pagination, announcement: $announcement)';
+    return 'HomeProps(spotlight: $spotlight, snapshotId: $snapshotId, seenProofs: $seenProofs, actualSort: $actualSort, degradeReason: $degradeReason, feedTrace: $feedTrace, sort: $sort, tabs: $tabs, topics: $topics, pagination: $pagination, announcement: $announcement)';
   }
 
   @override
@@ -2197,6 +2389,10 @@ class _$HomePropsImpl implements _HomeProps {
     return identical(this, other) ||
         (other.runtimeType == runtimeType &&
             other is _$HomePropsImpl &&
+            const DeepCollectionEquality().equals(
+              other._spotlight,
+              _spotlight,
+            ) &&
             (identical(other.snapshotId, snapshotId) ||
                 other.snapshotId == snapshotId) &&
             const DeepCollectionEquality().equals(
@@ -2222,6 +2418,7 @@ class _$HomePropsImpl implements _HomeProps {
   @override
   int get hashCode => Object.hash(
     runtimeType,
+    const DeepCollectionEquality().hash(_spotlight),
     snapshotId,
     const DeepCollectionEquality().hash(_seenProofs),
     actualSort,
@@ -2250,6 +2447,7 @@ class _$HomePropsImpl implements _HomeProps {
 
 abstract class _HomeProps implements HomeProps {
   const factory _HomeProps({
+    final List<PromotedTopic> spotlight,
     final String? snapshotId,
     final List<FeedSeenProof> seenProofs,
     final String? actualSort,
@@ -2265,6 +2463,8 @@ abstract class _HomeProps implements HomeProps {
   factory _HomeProps.fromJson(Map<String, dynamic> json) =
       _$HomePropsImpl.fromJson;
 
+  @override
+  List<PromotedTopic> get spotlight;
   @override
   String? get snapshotId;
   @override
