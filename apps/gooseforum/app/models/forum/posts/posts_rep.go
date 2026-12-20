@@ -51,8 +51,8 @@ func Save(entity *Entity) error {
 
 // SaveTx saves a post inside the caller's content transaction.
 // Persona callers must already hold existing post/topic locks.
-// is_solution is owned by SetSolutionTx; omitting it keeps a stale caller copy
-// from clearing or reviving a solution marked concurrently by the owner.
+// is_solution is owned by SetSolutionTx; the Entity field's <-:create tag is
+// the primary guard against stale struct saves and this Omit is defense in depth.
 func SaveTx(tx *gorm.DB, entity *Entity) error {
 	if err := identity.ValidateWriterTx(tx, entity.UserId, entity.PersonaUID); err != nil {
 		return err

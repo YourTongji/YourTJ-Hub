@@ -285,6 +285,7 @@ func TestPostSolutionHTTP(t *testing.T) {
 	}
 	expectOK(set(token, replyA, false), id, false)
 	staleReplyB := posts.Get(replyB)
+	staleRender := staleReplyB
 	expectOK(set(token, replyB, true), id, true)
 	// A stale full-row save (e.g. an edit in flight while the owner marks the
 	// floor) must not overwrite the solution column owned by SetSolutionTx.
@@ -297,14 +298,39 @@ func TestPostSolutionHTTP(t *testing.T) {
 	if !posts.Get(replyB).IsSolution || !topics.Get(id).Solved {
 		t.Fatal("a stale full-row save must not clear a concurrent solution mark")
 	}
-	staleRender := posts.Get(replyB)
+	// A read-time cache rebuild must persist only rendered columns: a stale
+	// snapshot must neither touch a concurrent content edit nor clear the mark.
+	if err := conn.Model(&posts.Entity{}).Where("id = ?", replyB).
+		UpdateColumn("content", "edited concurrently").Error; err != nil {
+		t.Fatal(err)
+	}
+	updatedBeforeCache := posts.Get(replyB).UpdatedAt
 	staleRender.RenderedHTML = ""
 	staleRender.RenderedVersion = 0
 	if err := posts.SaveNoUpdate(&staleRender); err != nil {
 		t.Fatal(err)
 	}
-	if !posts.Get(replyB).IsSolution || !topics.Get(id).Solved {
+	current := posts.Get(replyB)
+	if !current.IsSolution || !topics.Get(id).Solved {
 		t.Fatal("a stale rendered-html cache save must not clear a concurrent solution mark")
+	}
+	if current.Content != "edited concurrently" {
+		t.Fatalf("SaveNoUpdate must not overwrite content: %q", current.Content)
+	}
+	if current.RenderedHTML != "" || current.RenderedVersion != 0 {
+		t.Fatalf("SaveNoUpdate must persist rendered cache columns: %+v", current)
+	}
+	if !current.UpdatedAt.Equal(updatedBeforeCache) {
+		t.Fatal("SaveNoUpdate must not touch updated_at")
+	}
+	// The <-:create field permission protects is_solution even without Omit.
+	staleModel := posts.Get(replyB)
+	staleModel.IsSolution = false
+	if err := posts.Save(&staleModel); err != nil {
+		t.Fatal(err)
+	}
+	if !posts.Get(replyB).IsSolution || !topics.Get(id).Solved {
+		t.Fatal("<-:create must protect is_solution from a struct Save")
 	}
 	if err := conn.Transaction(func(tx *gorm.DB) error {
 		return posts.UpdateProcessStatusTx(tx, replyB, posts.ProcessStatusBlocked)
