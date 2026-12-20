@@ -390,6 +390,41 @@ void main() {
     );
 
     test(
+      'an external response without max-age keeps a bounded decoded window',
+      () async {
+        const external = 'https://cdn.example.test/photo.gif';
+        Object? externalIdentity() => cache.decodedIdentity(
+          external,
+          scopeKey: 'site:42:zh',
+          apiOrigin: _origin,
+        );
+        http.handle = (_) async => response(
+          cache: '',
+          extra: {
+            'age': ['120'],
+          },
+        );
+        expect(await load(url: external), [1, 2, 3]);
+        expect(await cache.usageBytes(), 0);
+        expect(externalIdentity(), isNotNull);
+        now = now.add(const Duration(minutes: 2));
+        expect(externalIdentity(), isNotNull);
+        now = now.add(const Duration(minutes: 1));
+        expect(externalIdentity(), isNull);
+
+        http.handle = (_) async => response(
+          cache: 'public',
+          extra: {
+            'age': ['600'],
+          },
+        );
+        expect(await load(url: external), [1, 2, 3]);
+        expect(externalIdentity(), isNull);
+        expect(await cache.usageBytes(), 0);
+      },
+    );
+
+    test(
       'a disk read crossing the deadline cannot return fresh bytes',
       () async {
         cache.dispose();

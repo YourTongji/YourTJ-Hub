@@ -198,7 +198,9 @@ revalidation path. Decoded keys include origin/session epoch, origin policy, gen
 Cache clearing, session epoch changes and memory pressure remove decoded frames and clear the
 network SVG cache. The SVG cache limits reusable entries to 64, with 64 KiB of source and 256 KiB
 of parsed data per entry. Same-origin responses require `public` and a fresh `max-age` for
-both disk and decoded reuse, including when a redirect ends on the API origin.
+both disk and decoded reuse, including when a redirect ends on the API origin. External responses
+without `max-age` are never persisted; they may keep a decoded frame in memory for at most five
+minutes minus `Age` and `Date`, counted from receipt of the headers.
 The original URL and every redirect are subject to the caller's origin policy. Resolving the native
 session retries eligible pending-upload requests while preserving public media cache entries.
 

@@ -341,4 +341,16 @@ func TestStickerMarketFileCacheHeader(t *testing.T) {
 	if response.Code != http.StatusOK || response.Header().Get("Cache-Control") != "public, max-age=86400" || response.Header().Get("ETag") == "" {
 		t.Fatalf("official file status = %d, Cache-Control = %q, ETag = %q", response.Code, response.Header().Get("Cache-Control"), response.Header().Get("ETag"))
 	}
+
+	// Pack cover thumbnails are content-addressed stickers/market/ files written
+	// without a file_usages row; they still belong to the one-day tier.
+	cover := stickerservice.MarketAssetPrefix + strings.Repeat("c", 64) + ".png"
+	if _, err := filedata.SaveFile(0, cover, "image/png", contractTinyPNG); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = filedata.DeleteByName(cover) })
+	response = serveAuthSecurityJSON(router, http.MethodGet, "/file/img/"+cover, "", "")
+	if response.Code != http.StatusOK || response.Header().Get("Cache-Control") != "public, max-age=86400" || response.Header().Get("ETag") == "" {
+		t.Fatalf("market cover status = %d, Cache-Control = %q, ETag = %q", response.Code, response.Header().Get("Cache-Control"), response.Header().Get("ETag"))
+	}
 }

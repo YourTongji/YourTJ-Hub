@@ -124,9 +124,11 @@ func GetFileByFileName(c *gin.Context) {
 
 // Set freshness at response time, including after a potentially slow object read.
 // Limit both cache tiers to the last live public reference on 200 and 304.
+// stickers/market/ assets are content-addressed and may have no usage row (pack
+// cover thumbnails), so the prefix alone selects the one-day tier.
 func setPublicImageHeaders(c *gin.Context, access fileusageservice.ReadAccess, referenceName, etag string) bool {
 	maxAge := 300
-	if access.PublicAvatar || access.PublicSticker || (access.Public && strings.HasPrefix(referenceName, stickerservice.MarketAssetPrefix)) {
+	if access.PublicAvatar || access.PublicSticker || strings.HasPrefix(referenceName, stickerservice.MarketAssetPrefix) {
 		maxAge = 86400
 	}
 	suffix := ""

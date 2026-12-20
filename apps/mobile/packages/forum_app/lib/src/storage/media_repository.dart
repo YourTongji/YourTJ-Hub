@@ -974,12 +974,14 @@ class MediaRepository extends ChangeNotifier {
           !explicitlyExpired &&
           isImageResponse;
       if (memoryEligible) {
-        // Body transfer and disk work consume the same freshness window.
+        // Body transfer and disk work consume the same freshness window. An
+        // external response without max-age is never persisted, but may keep a
+        // decoded frame for a bounded five-minute heuristic reduced by Age/Date.
         final cap = receivedAt.add(const Duration(minutes: 5));
-        _rememberMemoryIdentity(
-          key,
-          hasMaxAgeDirective && freshUntil.isBefore(cap) ? freshUntil : cap,
-        );
+        final expiry = hasMaxAgeDirective
+            ? (freshUntil.isBefore(cap) ? freshUntil : cap)
+            : receivedAt.add(Duration(seconds: math.max(0, 300 - age)));
+        _rememberMemoryIdentity(key, expiry);
       } else {
         _memoryIdentities.remove(key);
       }

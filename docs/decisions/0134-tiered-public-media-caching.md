@@ -42,6 +42,10 @@ Choose option 2.
   without usage rows) use `public, max-age=300`, bounding withdrawal reuse to five minutes. Private
   previews, pending content, denials, errors and non-image attachments keep `private, no-store` /
   `no-store` and carry no `ETag`.
+- **Finite references.** In both tiers, when every active public reference carries an expiry, `200`
+  and `304` responses cap `max-age` at the seconds remaining until the latest expiry, rounded down,
+  and add `must-revalidate`. An expired final reference answers `404` with `private, no-store` and
+  cannot validate an old `ETag`; pending, withdrawn and ownership records never extend the window.
 - **Validator.** A strong `ETag` is derived from the stored row's `id`, `file_size` and `updated_at`.
   A matching `If-None-Match` (weak comparison, comma lists and `*`) returns `304 Not Modified` with
   the same `Cache-Control`/`ETag` before any BLOB or object-storage read. Authorization is resolved
@@ -68,6 +72,8 @@ Choose option 2.
 ## Links
 
 - [PR #1710](https://github.com/YourTongji/YourTJ-Hub/pull/1710)
+- [PR #1861](https://github.com/YourTongji/YourTJ-Hub/pull/1861) — finite public-reference expiry and client reuse fixes
+- [Issue #1709](https://github.com/YourTongji/YourTJ-Hub/issues/1709)
 - [Superseded avatar cache decision](0125-public-avatar-cache.md)
 - [Sticker market caching](0115-sticker-market-subscriptions.md)
 - [Object storage: image read authorization and cache policy](../operations/object-storage.md#image-read-authorization-and-cache-policy)
