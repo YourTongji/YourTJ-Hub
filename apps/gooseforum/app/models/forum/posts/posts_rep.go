@@ -22,8 +22,14 @@ func SaveOrCreateById(entity *Entity) int64 {
 	return builder().Save(entity).RowsAffected
 }
 
+// SaveNoUpdate persists only the rendered HTML cache columns. It used to save
+// the whole row, which let read-time cache rebuilds overwrite a solution mark
+// written concurrently by the owner.
 func SaveNoUpdate(entity *Entity) error {
-	return builder().Omit("updated_at").Save(entity).Error
+	return builder().Where("id = ?", entity.Id).UpdateColumns(map[string]any{
+		"rendered_html":    entity.RenderedHTML,
+		"rendered_version": entity.RenderedVersion,
+	}).Error
 }
 
 func Create(entity *Entity) error {

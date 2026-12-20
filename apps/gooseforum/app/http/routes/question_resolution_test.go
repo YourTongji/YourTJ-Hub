@@ -297,6 +297,15 @@ func TestPostSolutionHTTP(t *testing.T) {
 	if !posts.Get(replyB).IsSolution || !topics.Get(id).Solved {
 		t.Fatal("a stale full-row save must not clear a concurrent solution mark")
 	}
+	staleRender := posts.Get(replyB)
+	staleRender.RenderedHTML = ""
+	staleRender.RenderedVersion = 0
+	if err := posts.SaveNoUpdate(&staleRender); err != nil {
+		t.Fatal(err)
+	}
+	if !posts.Get(replyB).IsSolution || !topics.Get(id).Solved {
+		t.Fatal("a stale rendered-html cache save must not clear a concurrent solution mark")
+	}
 	if err := conn.Transaction(func(tx *gorm.DB) error {
 		return posts.UpdateProcessStatusTx(tx, replyB, posts.ProcessStatusBlocked)
 	}); err != nil {

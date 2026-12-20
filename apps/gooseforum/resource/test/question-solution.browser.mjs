@@ -97,7 +97,7 @@ test('post stream gates the solution checkbox and renders the stamp in flat and 
     assert.equal(await stream.locator('[data-test="solution-stamp"]:visible').count(), 2)
     assert.deepEqual(requests[0], { postId: 101, solved: true })
     assert.equal(await page.locator('#readonly [data-test="post-solution-check"]').count(), 0)
-    assert.equal(await page.locator('#readonly [data-test="solution-stamp"]').count(), 0)
+    assert.equal(await page.locator('#readonly [data-test="solution-stamp"]').count(), 1)
     const nested = page.locator('#nested')
     await nested.locator('[data-test="post-solution-check"]').waitFor()
     assert.equal(await nested.locator('[data-test="solution-stamp"]').count(), 1)

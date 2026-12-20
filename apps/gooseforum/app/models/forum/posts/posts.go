@@ -74,7 +74,7 @@ type Entity struct {
 	// IsSolution marks a reply floor the question owner selected as a solution.
 	// Several replies may be marked; topics.solved mirrors whether any visible
 	// solution floor remains (see solution.go).
-	IsSolution bool           `gorm:"column:is_solution;not null;default:false;" json:"isSolution"`
+	IsSolution bool           `gorm:"column:is_solution;not null;default:false;<-:create;" json:"isSolution"`
 	DeletedAt  gorm.DeletedAt `json:"-"`
 
 	// 删除生命周期状态（visibility_status × retention_status）

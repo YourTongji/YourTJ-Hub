@@ -47,7 +47,7 @@ const app = createBrowserApp({ setup() {
       },
     })),
     h('section', { id: 'readonly' }, h(PostReplyRow, {
-      post: post(202, 5), isQuestionTopic: true, authenticated: true, canPost: true,
+      post: post(202, 5, { isSolution: true }), isQuestionTopic: true, authenticated: true, canPost: true,
       actionState: { likeCount: 0, isLiked: false, isBookmarked: false, actingLike: false, actingBookmark: false },
       onSolutionChanged: () => {},
     })),

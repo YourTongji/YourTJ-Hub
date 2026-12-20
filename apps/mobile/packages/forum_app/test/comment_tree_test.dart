@@ -80,6 +80,11 @@ Map<String, dynamic> _postJson({
   int likeCount = 0,
   bool isLiked = false,
   bool isBookmarked = false,
+  bool isSolution = false,
+  bool canMarkSolution = false,
+  bool isAnonymous = false,
+  bool isOwnPost = false,
+  String? publicUid,
 }) => <String, dynamic>{
   'id': id,
   'topicId': 100,
@@ -94,12 +99,16 @@ Map<String, dynamic> _postJson({
     'username': username,
     'nickname': ?nickname,
     'avatarUrl': '',
+    'publicUid': ?publicUid,
   },
   'createdAt': '2026-11-30T10:00:00Z',
   'replyToPostId': ?replyToPostId,
   'replyToUserId': ?replyToUserId,
   'replyToUsername': ?replyToUsername,
-  'isOwnPost': false,
+  'isOwnPost': isOwnPost,
+  'isAnonymous': isAnonymous,
+  'isSolution': isSolution,
+  'canMarkSolution': canMarkSolution,
   'likeCount': likeCount,
   'isLiked': isLiked,
   'isBookmarked': isBookmarked,
@@ -505,6 +514,46 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 600));
     }
+
+    testWidgets(
+      'tree header with solution stamp, OP and anonymous tags stays inside 320px',
+      (WidgetTester tester) async {
+        final Map<String, dynamic> payload = _topicPayloadJson(
+          posts: <Map<String, dynamic>>[
+            _postJson(id: 1001, postNo: 1, content: '主帖', authorId: 1, username: 'alice', nickname: 'Alice'),
+            _postJson(id: 1002, postNo: 2, content: '一级评论', authorId: 2, username: 'momo', nickname: 'MOMO'),
+            _postJson(
+              id: 1003,
+              postNo: 3,
+              content: '子回复',
+              authorId: 1,
+              username: 'alice',
+              nickname: '很长很长的昵称',
+              replyToPostId: 1002,
+              replyToUserId: 2,
+              replyToUsername: 'momo',
+              isSolution: true,
+              canMarkSolution: true,
+              isAnonymous: true,
+              isOwnPost: true,
+              publicUid: 'persona-1',
+            ),
+          ],
+        );
+        for (final double scale in <double>[1.0, 2.0]) {
+          await pumpTopicPage(
+            tester,
+            payload: payload,
+            size: const Size(320, 900),
+            textScale: scale,
+          );
+          expect(tester.takeException(), isNull, reason: 'overflow at scale $scale');
+          expect(find.byType(TreeChildCommentTile), findsOneWidget);
+          expect(find.byKey(const Key('post-solution-stamp-1003')), findsOneWidget);
+        }
+        await tearDownMarkdownTimers(tester);
+      },
+    );
 
     testWidgets(
       'defaults to Tree View with Xiaohongshu nesting, inline child-to-child prefix, collapse/expand, and Flat toggle persistence',
