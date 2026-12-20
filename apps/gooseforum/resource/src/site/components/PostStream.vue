@@ -2285,12 +2285,12 @@ defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
                   <PersonaTag v-if="post.author.publicUid" :own="post.isOwnPost" />
                   <span v-if="post.postNo" class="hidden shrink-0 text-xs font-semibold tabular-nums text-base-content/55 sm:inline">#{{ formatNumber(post.postNo) }}</span>
                   <span v-if="isQuestionTopic && post.isAnswer" class="hidden shrink-0 rounded bg-success/20 px-1.5 py-0.5 text-[11px] font-semibold text-success sm:inline">{{ t('topic.answer') }}</span>
-                  <span v-if="post.isSolution" class="hidden shrink-0 -rotate-6 select-none rounded-[4px] border-2 border-emerald-600/80 px-1.5 text-[11px] font-black leading-4 tracking-widest text-emerald-700/90 dark:border-emerald-400/80 dark:text-emerald-300 sm:inline-block" data-test="solution-stamp">{{ t('questionStatus.solutionStamp') }}</span>
+                  <span v-if="post.isSolution && !post.isHidden && !post.isAuthorDeleted && !post.isModeratorRemoved" class="hidden shrink-0 -rotate-6 select-none rounded-[4px] border-2 border-emerald-600/80 px-1.5 text-[11px] font-black leading-4 tracking-widest text-emerald-700/90 dark:border-emerald-400/80 dark:text-emerald-300 sm:inline-block" data-test="solution-stamp">{{ t('questionStatus.solutionStamp') }}</span>
                 </div>
                 <div class="mt-0.5 flex items-center gap-2 text-xs text-base-content/55 sm:hidden">
                   <span v-if="post.postNo" class="font-semibold tabular-nums text-base-content/55">#{{ formatNumber(post.postNo) }}</span>
                   <span v-if="isQuestionTopic && post.isAnswer" class="shrink-0 rounded bg-success/20 px-1.5 py-0.5 text-[11px] font-semibold text-success">{{ t('topic.answer') }}</span>
-                  <span v-if="post.isSolution" class="shrink-0 -rotate-6 select-none rounded-[4px] border-2 border-emerald-600/80 px-1.5 text-[11px] font-black leading-4 tracking-widest text-emerald-700/90 dark:border-emerald-400/80 dark:text-emerald-300 sm:hidden" data-test="solution-stamp">{{ t('questionStatus.solutionStamp') }}</span>
+                  <span v-if="post.isSolution && !post.isHidden && !post.isAuthorDeleted && !post.isModeratorRemoved" class="shrink-0 -rotate-6 select-none rounded-[4px] border-2 border-emerald-600/80 px-1.5 text-[11px] font-black leading-4 tracking-widest text-emerald-700/90 dark:border-emerald-400/80 dark:text-emerald-300 sm:hidden" data-test="solution-stamp">{{ t('questionStatus.solutionStamp') }}</span>
                   <time class="truncate">{{ formatDateTime(post.createdAt) }}</time>
                 </div>
               </div>
@@ -2298,6 +2298,7 @@ defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
                 <!-- 0. 楼主完成勾选：把该回复楼层标为解决方案（可多选） -->
                 <PostSolutionCheck
                   v-if="isQuestionTopic && post.canMarkSolution"
+                  :topic-id="topicId"
                   :post-id="post.id"
                   :checked="post.isSolution === true"
                   @changed="(isSolution, topicSolved) => onSolutionChanged(post, isSolution, topicSolved)"
@@ -2555,6 +2556,7 @@ defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
               :key="row.post.id"
               :data-post-no="row.post.postNo"
               :post="row.post"
+              :is-question-topic="isQuestionTopic"
               :highlighted="highlightedPostId === row.post.id"
               :authenticated="viewer.isAuthenticated"
               :can-post="canPost"
@@ -2565,6 +2567,7 @@ defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
               :indent-level="treeIndentLevel(row.depth)"
               :collapsible="row.hasChildren"
               :collapsed="collapsedIds.has(row.post.id)"
+              @solution-changed="(isSolution, topicSolved) => onSolutionChanged(row.post, isSolution, topicSolved)"
               @reply="replyTo(row.post)"
               @edit="startEditPost(row.post)"
               @delete="requestDeletePost(row.post)"

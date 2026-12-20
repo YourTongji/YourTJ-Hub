@@ -32,8 +32,10 @@ watch(() => page.props, next => { view.value = next })
 // Only an actual fragment navigation should restore a legacy floor.
 watch(() => route?.hash, () => { void postStreamRef.value?.syncPostHash() }, { flush: 'post' })
 function solutionChanged(solved: boolean) {
-  view.value.topic.solved = solved
-  publishQuestionState(view.value.topic.id, solved)
+  const topic = view.value.topic
+  const changed = topic.solved !== solved
+  topic.solved = solved
+  if (changed) publishQuestionState(topic.id, solved)
 }
 
 let refreshingContent = false

@@ -47,7 +47,7 @@ createBrowserApp({ setup() {
       h(TopicFeedMeta, { topic: { ...question, solved: solved.value } }),
       h('div', { id: 'floor-43' }, [
         h(PostSolutionCheck, {
-          postId: 43, checked: postSolved.value,
+          topicId: 42, postId: 43, checked: postSolved.value,
           onChanged: (isSolution: boolean, topicSolved: boolean) => {
             postSolved.value = isSolution
             solved.value = topicSolved

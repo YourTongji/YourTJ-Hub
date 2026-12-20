@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { effectScope, nextTick, ref } from 'vue'
 import type { TopicPayload } from '@gooseforum/client'
-import { isQuestionList, publishQuestionState, useQuestionUpdates } from '../src/site/utils/question-resolution'
+import { enqueueSolutionWrite, isQuestionList, publishQuestionState, useQuestionUpdates } from '../src/site/utils/question-resolution'
 
 function retained(rows: Partial<TopicPayload>[], sort = 'latest') {
   const topics = ref(rows as TopicPayload[])
@@ -44,5 +44,27 @@ describe('question status in retained feeds', () => {
     await nextTick()
     expect(topics.value).toEqual([])
     stop()
+  })
+
+  it('serializes solution writes per topic so responses cannot overwrite each other', async () => {
+    const order: string[] = []
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const first = enqueueSolutionWrite(7, async () => {
+      order.push('start-1')
+      await gate
+      order.push('end-1')
+      return 1
+    })
+    const second = enqueueSolutionWrite(7, async () => {
+      order.push('start-2')
+      return 2
+    })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(order).toEqual(['start-1'])
+    release()
+    expect(await first).toBe(1)
+    expect(await second).toBe(2)
+    expect(order).toEqual(['start-1', 'end-1', 'start-2'])
   })
 })

@@ -13,6 +13,20 @@ export function publishQuestionState(id: number, solved: boolean) {
   changed.value = { id, solved }
 }
 
+// Solution writes for one topic are serialized so out-of-order responses
+// cannot overwrite the final topic-level solved state.
+const solutionQueues = new Map<number, Promise<unknown>>()
+export function enqueueSolutionWrite<T>(topicId: number, task: () => Promise<T>): Promise<T> {
+  const previous = solutionQueues.get(topicId) ?? Promise.resolve()
+  const run = previous.catch(() => undefined).then(task)
+  const tracked = run.catch(() => undefined)
+  solutionQueues.set(topicId, tracked)
+  void tracked.then(() => {
+    if (solutionQueues.get(topicId) === tracked) solutionQueues.delete(topicId)
+  })
+  return run
+}
+
 // A change on either side of the filter can shift every later offset.
 // Queue page one as the next request so even a failed reload can be retried
 // from the normal list footer. Never append using the old page-two URL.

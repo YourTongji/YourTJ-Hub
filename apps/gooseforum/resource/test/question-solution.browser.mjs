@@ -77,6 +77,37 @@ for (const width of [320, 390, 1280]) {
   })
 }
 
+test('post stream gates the solution checkbox and renders the stamp in flat and nested rows', async () => {
+  const page = await browser.newPage({ viewport: { width: 390, height: 900 } })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  const requests = []
+  await page.route('**/api/forum/posts/solution', route => {
+    const body = route.request().postDataJSON()
+    requests.push(body)
+    return route.fulfill({ json: { code: 0, result: { topicId: 42, solved: body.solved } } })
+  })
+  try {
+    await page.goto(`${origin}/assets/test/fixtures/browser/post-solution-stream.html`)
+    const stream = page.locator('#stream')
+    await stream.locator('[data-test="post-solution-check"]').first().waitFor()
+    assert.equal(await stream.locator('[data-test="post-solution-check"]').count(), 1)
+    assert.equal(await stream.locator('[data-test="solution-stamp"]:visible').count(), 1)
+    await stream.locator('[data-test="post-solution-check"]').check()
+    await page.waitForFunction(() => document.querySelectorAll('#stream [data-test="solution-stamp"]:not(.sm\\:hidden)').length >= 0)
+    assert.equal(await stream.locator('[data-test="solution-stamp"]:visible').count(), 2)
+    assert.deepEqual(requests[0], { postId: 101, solved: true })
+    const nested = page.locator('#nested')
+    await nested.locator('[data-test="post-solution-check"]').waitFor()
+    assert.equal(await nested.locator('[data-test="solution-stamp"]').count(), 1)
+    await nested.locator('[data-test="post-solution-check"]').uncheck()
+    await nested.locator('[data-test="solution-stamp"]').waitFor({ state: 'detached' })
+    assert.deepEqual(requests.at(-1), { postId: 201, solved: false })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    assert.deepEqual(errors, [])
+  } finally { await page.close() }
+})
+
 for (const list of ['home', 'category']) {
   for (const sort of ['unsolved', 'solved']) {
     test(`reload ${list} offsets after leaving ${sort}`, async () => {

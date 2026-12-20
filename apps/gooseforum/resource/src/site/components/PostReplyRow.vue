@@ -10,6 +10,7 @@ import { formatDateTime, formatNumber } from '@/runtime/format'
 import { showUserCard } from '@/runtime/user-card-events'
 import { useI18n } from 'vue-i18n'
 import UserAvatar from '@/site/components/UserAvatar.vue'
+import PostSolutionCheck from '@/site/components/PostSolutionCheck.vue'
 import { buildBeamAvatarDataUri } from '@/site/utils/course-review-share'
 
 /** 楼层互动状态（由父组件 postActionState 提供，保持同一对象引用以继承响应式更新）。 */
@@ -23,6 +24,8 @@ export interface PostReplyActionState {
 
 const props = withDefaults(defineProps<{
   post: PostPayload
+  /** 提问话题：回复行也提供楼主完成勾选与解决方案印章。 */
+  isQuestionTopic?: boolean
   /** 深链高亮态。 */
   highlighted?: boolean
   authenticated: boolean
@@ -39,6 +42,7 @@ const props = withDefaults(defineProps<{
   /** 树状视图：当前是否处于折叠态。 */
   collapsed?: boolean
 }>(), {
+  isQuestionTopic: false,
   highlighted: false,
   savingEdit: false,
   deleting: false,
@@ -60,6 +64,7 @@ const emit = defineEmits<{
   report: []
   moderate: [action: 'ban' | 'unban']
   toggleCollapse: []
+  solutionChanged: [isSolution: boolean, topicSolved: boolean]
 }>()
 
 const { t } = useI18n()
@@ -109,6 +114,7 @@ function lastEditedLabel(post: PostPayload) {
         <span v-else class="min-w-0 truncate text-sm font-semibold text-base-content/55">{{ t('topic.authorAnonymous') }}</span>
         <PersonaTag v-if="post.author.publicUid" :own="post.isOwnPost" />
         <span class="shrink-0 text-xs font-semibold tabular-nums text-base-content/55">#{{ formatNumber(post.postNo) }}</span>
+        <span v-if="post.isSolution && !post.isHidden && !post.isAuthorDeleted && !post.isModeratorRemoved" class="shrink-0 -rotate-6 select-none rounded-[4px] border-2 border-emerald-600/80 px-1.5 text-[11px] font-black leading-4 tracking-widest text-emerald-700/90 dark:border-emerald-400/80 dark:text-emerald-300" data-test="solution-stamp">{{ t('questionStatus.solutionStamp') }}</span>
         <time class="hidden shrink-0 text-xs text-base-content/55 sm:inline">{{ formatDateTime(post.createdAt) }}</time>
         <span
           v-if="post.processStatus === 2"
@@ -125,6 +131,13 @@ function lastEditedLabel(post: PostPayload) {
             <span class="sr-only">{{ collapsed ? t('topic.expandReply') : t('topic.collapseReply') }}</span>
           </button>
         <span class="ml-auto flex shrink-0 items-center gap-1">
+          <PostSolutionCheck
+            v-if="isQuestionTopic && post.canMarkSolution"
+            :topic-id="post.topicId"
+            :post-id="post.id"
+            :checked="post.isSolution === true"
+            @changed="(isSolution, topicSolved) => emit('solutionChanged', isSolution, topicSolved)"
+          />
           <button v-if="canEdit" type="button" class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-icon-muted transition hover:bg-info/10 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50" :disabled="savingEdit || deleting" :title="t('common.edit')" @click="emit('edit')">
             <PencilLine class="h-3.5 w-3.5" />
             <span class="sr-only">{{ t('common.edit') }}</span>
