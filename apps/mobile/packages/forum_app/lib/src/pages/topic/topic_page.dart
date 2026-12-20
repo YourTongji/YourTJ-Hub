@@ -2,6 +2,7 @@ import '../../widgets/email_verification_recovery.dart';
 import '../../widgets/user_decoration.dart';
 import '../../realtime/realtime_updates.dart';
 import '../../question_state.dart';
+import 'post_author_line.dart';
 import 'post_solution_check.dart';
 import 'agent_reply_setting.dart';
 import '../../report_content.dart';
@@ -3974,73 +3975,64 @@ class _PostCard extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: InkWell(
-                  onTap: post.author.publicUid != null
-                      ? () => context.push('/a/${post.author.publicUid}')
-                      : post.author.id > 0 && !post.isAnonymous
-                      ? () => context.push('/u/${post.author.id}')
-                      : null,
-                  child: GfDecoratedName(
-                    post.isAnonymous
-                        ? (post.author.nickname ?? post.author.username)
-                        : privateDisplayName(
-                            context,
-                            post.author.id,
-                            post.author.username,
-                            post.author.nickname,
-                          ),
-                    colors: post.isAnonymous
-                        ? const []
-                        : decorationColors(
-                            context,
-                            post.author.decoration?.nicknameStyle,
-                          ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GfTheme.typographyOf(context).bodyStrong.copyWith(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      height: 1.33,
-                      color: colors.textPrimary,
+                child: PostAuthorLine(
+                  name: InkWell(
+                    onTap: post.author.publicUid != null
+                        ? () => context.push('/a/${post.author.publicUid}')
+                        : post.author.id > 0 && !post.isAnonymous
+                        ? () => context.push('/u/${post.author.id}')
+                        : null,
+                    child: GfDecoratedName(
+                      post.isAnonymous
+                          ? (post.author.nickname ?? post.author.username)
+                          : privateDisplayName(
+                              context,
+                              post.author.id,
+                              post.author.username,
+                              post.author.nickname,
+                            ),
+                      colors: post.isAnonymous
+                          ? const []
+                          : decorationColors(
+                              context,
+                              post.author.decoration?.nicknameStyle,
+                            ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GfTheme.typographyOf(context).bodyStrong.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        height: 1.33,
+                        color: colors.textPrimary,
+                      ),
                     ),
                   ),
-                ),
-              ),
-              if (post.author.publicUid != null) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceTonal,
-                    borderRadius: BorderRadius.circular(GfRadius.full),
-                  ),
-                  child: GfText(
-                    post.isOwnPost ? l10n.anonymousTagOwn : l10n.anonymousTag,
-                    style: GfTheme.typographyOf(context).caption.copyWith(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ),
-                if (post.postNo > 0) const SizedBox(width: 6),
-              ],
-              if (post.isSolution &&
-                  !post.isHidden &&
-                  !post.isAuthorDeleted &&
-                  !post.isModeratorRemoved) ...<Widget>[
-                const SizedBox(width: 6),
-                PostSolutionStamp(
-                  key: Key('post-solution-stamp-${post.id}'),
-                  label: l10n.questionSolutionStamp,
-                ),
-              ],
-              if (post.postNo > 0)
-                GfText(
-                  '#${post.postNo}',
-                  style: GfTheme.typographyOf(context).caption.copyWith(
+                  tags: <PostAuthorTag>[
+                    if (post.author.publicUid != null)
+                      PostAuthorTag(
+                        label: post.isOwnPost
+                            ? l10n.anonymousTagOwn
+                            : l10n.anonymousTag,
+                        style: GfTheme.typographyOf(context).caption.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: colors.textSecondary,
+                        ),
+                        backgroundColor: colors.surfaceTonal,
+                        horizontalPadding: 6,
+                        verticalPadding: 2,
+                        borderRadius: BorderRadius.circular(GfRadius.full),
+                      ),
+                  ],
+                  showStamp:
+                      post.isSolution &&
+                      !post.isHidden &&
+                      !post.isAuthorDeleted &&
+                      !post.isModeratorRemoved,
+                  stampLabel: l10n.questionSolutionStamp,
+                  stampKey: Key('post-solution-stamp-${post.id}'),
+                  postNo: post.postNo,
+                  postNoStyle: GfTheme.typographyOf(context).caption.copyWith(
                     fontSize: 12,
                     color: colors.textSecondary,
                     fontFeatures: const <FontFeature>[
@@ -4048,6 +4040,7 @@ class _PostCard extends StatelessWidget {
                     ],
                   ),
                 ),
+              ),
             ],
           ),
           if (post.replyToUsername != null) ...[
@@ -4101,11 +4094,15 @@ class _PostCard extends StatelessWidget {
           const SizedBox(height: 6),
           Row(
             children: <Widget>[
-              GfText(
-                timeAgo(post.createdAt, l10n: l10n),
-                style: GfTheme.typographyOf(
-                  context,
-                ).caption.copyWith(fontSize: 12, color: colors.textSecondary),
+              Flexible(
+                child: GfText(
+                  timeAgo(post.createdAt, l10n: l10n),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GfTheme.typographyOf(
+                    context,
+                  ).caption.copyWith(fontSize: 12, color: colors.textSecondary),
+                ),
               ),
               if (!readOnly && post.canMarkSolution) ...<Widget>[
                 const SizedBox(width: 10),
