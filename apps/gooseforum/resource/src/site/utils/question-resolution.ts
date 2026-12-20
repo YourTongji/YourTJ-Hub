@@ -1,5 +1,5 @@
 import { shallowRef, watch, type Ref } from 'vue'
-import type { PagePayload, TopicDetailProps, TopicPayload } from '@gooseforum/client'
+import type { TopicPayload } from '@gooseforum/client'
 import { firstPageUrl } from './home-feed-refresh'
 
 export function isQuestionList(sort: string) {
@@ -38,29 +38,4 @@ export function useQuestionUpdates(topics: Ref<TopicPayload[]>, sort: () => stri
     })
     if (isQuestionList(current)) invalidate?.()
   }, { flush: 'sync' })
-}
-
-// Reopening is always available to the owner of a solved question, even
-// after the last eligible reply disappears. Marking it solved again isn't.
-export async function applyQuestionSolution(
-  view: Ref<TopicDetailProps>, solved: boolean, viewer: () => number,
-  read: (topicId: number) => Promise<PagePayload>,
-) {
-  const target = view.value
-  target.topic.solved = solved
-  if (solved) return
-
-  const account = viewer()
-  target.permissions.canSetSolved = false
-  try {
-    const page = await read(target.topic.id)
-    if (view.value !== target || viewer() !== account || page.component !== 'topic.detail' ||
-        page.layout.viewer.id !== account) return
-    const fresh = page.props as TopicDetailProps
-    if (fresh.topic.id === target.topic.id && !target.topic.solved && !fresh.topic.solved) {
-      target.permissions.canSetSolved = fresh.permissions.canSetSolved === true
-    }
-  } catch {
-    // Keep the confirmed change. A future detail load can restore the action.
-  }
 }

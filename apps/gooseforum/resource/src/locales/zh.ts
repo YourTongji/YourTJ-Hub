@@ -3142,8 +3142,9 @@ export default {
   questionStatus: {
     solved: "已解决",
     unsolved: "未解决",
-    markSolved: "标为已解决",
-    reopen: "标为未解决",
+    solutionCheck: "完成",
+    solutionStamp: "解决方案",
+    solutionHint: "将这条回复标为解决方案（可多选）",
     failed: "未能更新解决状态，请重试",
   },
   topic: {

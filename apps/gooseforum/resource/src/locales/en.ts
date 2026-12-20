@@ -3140,8 +3140,9 @@ export default {
   questionStatus: {
     solved: "Solved",
     unsolved: "Unsolved",
-    markSolved: "Mark as solved",
-    reopen: "Reopen question",
+    solutionCheck: "Done",
+    solutionStamp: "Solution",
+    solutionHint: "Mark this reply as a solution (several allowed)",
     failed: "Couldn’t update the question. Try again.",
   },
   topic: {

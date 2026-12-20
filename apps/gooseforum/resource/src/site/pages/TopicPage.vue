@@ -3,9 +3,7 @@ import QuestionBadge from '@/site/components/QuestionBadge.vue'
 import UserNickname from '@/site/components/UserNickname.vue'
 import { authorURL } from '@/runtime/anonymous-identity'
 import { useContentUpdates } from '@/runtime/content-updates'
-import QuestionSolution from '@/site/components/QuestionSolution.vue'
-import { applyQuestionSolution } from '@/site/utils/question-resolution'
-import { fetchPage } from '@/runtime/router'
+import { publishQuestionState } from '@/site/utils/question-resolution'
 import AgentReplySetting from '@/site/components/AgentReplySetting.vue'
 import PersonaTag from '@/site/components/PersonaTag.vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -34,8 +32,8 @@ watch(() => page.props, next => { view.value = next })
 // Only an actual fragment navigation should restore a legacy floor.
 watch(() => route?.hash, () => { void postStreamRef.value?.syncPostHash() }, { flush: 'post' })
 function solutionChanged(solved: boolean) {
-  return applyQuestionSolution(view, solved, () => page.layout.viewer.id,
-    id => fetchPage(new URL(`/p/post/${id}`, window.location.origin), true))
+  view.value.topic.solved = solved
+  publishQuestionState(view.value.topic.id, solved)
 }
 
 let refreshingContent = false
@@ -370,16 +368,6 @@ function handleRepostState(state: { repostCount: number; isReposted: boolean }) 
       @changed="view.topic.agentRepliesDisabled = $event"
     />
 
-    <QuestionSolution
-      v-if="view.topic.contentType === 1"
-      :key="view.topic.id"
-      class="mb-3"
-      :topic-id="view.topic.id"
-      :solved="view.topic.solved"
-      :can-set-solved="view.permissions.canSetSolved"
-      @changed="solutionChanged"
-    />
-
     <PostStream
       ref="postStreamRef"
       :topic-id="view.topic.id"
@@ -393,6 +381,7 @@ function handleRepostState(state: { repostCount: number; isReposted: boolean }) 
       :viewer="page.layout.viewer"
       :can-post="view.permissions.canPost"
       :hot-topics="view.hotTopics"
+      @solution-changed="solutionChanged"
       :topic-actions="{
         likeCount: view.topic.likeCount,
         repostCount: view.topic.repostCount ?? 0,

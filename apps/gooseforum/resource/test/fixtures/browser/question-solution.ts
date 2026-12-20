@@ -4,8 +4,9 @@ import { resetFeedAccount } from '../../../src/runtime/feed-telemetry'
 import { createBrowserApp } from './create-app'
 import type { CategoryPageProps, LayoutPayload, TopicPayload } from '@gooseforum/client'
 import CategoryPage from '../../../src/site/pages/CategoryPage.vue'
-import QuestionSolution from '../../../src/site/components/QuestionSolution.vue'
+import PostSolutionCheck from '../../../src/site/components/PostSolutionCheck.vue'
 import TopicFeedMeta from '../../../src/site/components/TopicFeedMeta.vue'
+import { publishQuestionState } from '../../../src/site/utils/question-resolution'
 import { i18n, setLocale } from '../../../src/runtime/i18n'
 import '../../../src/styles/resource.css'
 
@@ -36,6 +37,7 @@ const props: CategoryPageProps = {
 }
 createBrowserApp({ setup() {
   const solved = ref(question.solved)
+  const postSolved = ref(question.solved)
   const homeProps = { ...props, announcement: { enabled: false, html: '', items: [] } }
   return () => h('main', { class: 'mx-auto max-w-4xl p-3' }, [
     list === 'home'
@@ -43,11 +45,20 @@ createBrowserApp({ setup() {
       : h(CategoryPage, { props, layout, pageUrl }),
     h('section', { id: 'author', class: 'gf-card p-4' }, [
       h(TopicFeedMeta, { topic: { ...question, solved: solved.value } }),
-      h(QuestionSolution, {
-        topicId: 42, canSetSolved: true, solved: solved.value,
-        onChanged: (value: boolean) => { solved.value = value },
-      }),
+      h('div', { id: 'floor-43' }, [
+        h(PostSolutionCheck, {
+          postId: 43, checked: postSolved.value,
+          onChanged: (isSolution: boolean, topicSolved: boolean) => {
+            postSolved.value = isSolution
+            solved.value = topicSolved
+            publishQuestionState(42, topicSolved)
+          },
+        }),
+        postSolved.value
+          ? h('span', { 'data-test': 'solution-stamp', class: '-rotate-6' }, '解决方案')
+          : null,
+      ]),
     ]),
-    h('section', { id: 'reader' }, [h(QuestionSolution, { topicId: 42, canSetSolved: false, solved: solved.value })]),
+    h('section', { id: 'reader' }, [h('span', { 'data-test': 'reader-floor' }, '读者视角')]),
   ])
 }}).use(i18n).mount('#app')

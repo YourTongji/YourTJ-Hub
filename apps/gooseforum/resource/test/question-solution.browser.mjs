@@ -14,31 +14,33 @@ before(async () => {
 after(async () => { await browser?.close(); await server?.close() })
 
 for (const width of [320, 390, 1280]) {
-  test(`question ownership, status and category filters at ${width}px`, async () => {
+  test(`question solution floors and category filters at ${width}px`, async () => {
     const page = await browser.newPage({ viewport: { width, height: 900 } })
     const errors = []
     page.on('pageerror', error => errors.push(error.message))
     let fail = false
     const requests = []
-    await page.route('**/api/forum/topics/solution', route => {
-      requests.push(route.request().postDataJSON())
-      return route.fulfill({ json: fail ? { code: 1, message: '保存失败', result: null } : { code: 0, result: true } })
+    await page.route('**/api/forum/posts/solution', route => {
+      const body = route.request().postDataJSON()
+      requests.push(body)
+      return route.fulfill({ json: fail ? { code: 1, message: '保存失败', result: null } : { code: 0, result: { topicId: 42, solved: body.solved } } })
     })
     try {
       const url = `${origin}/assets/test/fixtures/browser/question-solution.html`
       await page.goto(url)
-      const solve = page.getByRole('button', { name: '标为已解决' })
-      const reopen = page.getByRole('button', { name: '标为未解决' })
+      const check = page.locator('#author [data-test="post-solution-check"]')
+      const stamp = page.locator('#author [data-test="solution-stamp"]')
       const listBadge = page.locator('[data-feed-view] [data-test="question-badge"]').first()
       const preview = page.locator('#author [data-test="question-badge"]')
-      await solve.waitFor()
-      assert.equal(await page.locator('#reader button').count(), 0)
+      await check.waitFor()
+      assert.equal(await page.locator('#reader [data-test="post-solution-check"]').count(), 0)
+      assert.equal(await stamp.count(), 0)
       assert.equal(await listBadge.innerText(), '提问')
       assert.equal(await page.getByRole('link', { name: '已解决', exact: true }).getAttribute('href'), '/c/life/7/l/solved')
       assert.ok(await page.locator('.gf-home-topic-tabs').evaluate(el => el.scrollWidth <= el.clientWidth))
-      await solve.click()
-      await reopen.waitFor()
-      assert.deepEqual(requests[0], { topicId: 42, solved: true })
+      await check.check()
+      await stamp.waitFor()
+      assert.deepEqual(requests[0], { postId: 43, solved: true })
       assert.equal(await listBadge.innerText(), '已解决')
       assert.equal(await preview.innerText(), '已解决')
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -48,14 +50,15 @@ for (const width of [320, 390, 1280]) {
         await page.screenshot({ path: join(process.env.YOURTJ_SCREENSHOT_DIR, `1707-solved-${width}.png`) })
       }
       fail = true
-      await reopen.click()
+      await check.uncheck()
       await page.getByRole('alert').waitFor()
+      assert.equal(await stamp.count(), 1)
       assert.equal(await listBadge.innerText(), '已解决')
       assert.equal(await preview.innerText(), '已解决')
       fail = false
-      await reopen.click()
-      await solve.waitFor()
-      assert.deepEqual(requests.at(-1), { topicId: 42, solved: false })
+      await check.uncheck()
+      await stamp.waitFor({ state: 'detached' })
+      assert.deepEqual(requests.at(-1), { postId: 43, solved: false })
       assert.equal(await listBadge.innerText(), '提问')
       assert.equal(await preview.innerText(), '提问')
       await page.route('**/c/life/7/l/unsolved', route => route.fulfill({ json: {
@@ -66,8 +69,8 @@ for (const width of [320, 390, 1280]) {
       await page.goto(url + '?sort=unsolved')
       assert.equal(await page.getByRole('link', { name: '未解决', exact: true }).getAttribute('aria-current'), 'page')
       await listBadge.waitFor()
-      await solve.click()
-      await reopen.waitFor()
+      await page.locator('#author [data-test="post-solution-check"]').check()
+      await page.locator('#author [data-test="solution-stamp"]').waitFor()
       await listBadge.waitFor({ state: 'detached' })
       assert.deepEqual(errors, [])
     } finally { await page.close() }
@@ -89,9 +92,10 @@ for (const list of ['home', 'category']) {
       })
       await page.route('**/*', async route => {
         const request = route.request()
-        if (request.url().endsWith('/api/forum/topics/solution')) {
-          assert.deepEqual(request.postDataJSON(), { topicId: 42, solved: sort !== 'solved' })
-          return route.fulfill({ json: { code: 0, result: true } })
+        if (request.url().endsWith('/api/forum/posts/solution')) {
+          const body = request.postDataJSON()
+          assert.deepEqual(body, { postId: 43, solved: sort !== 'solved' })
+          return route.fulfill({ json: { code: 0, result: { topicId: 42, solved: body.solved } } })
         }
         if (!request.headers()['x-goose-page']) return route.continue()
         const url = new URL(request.url())
@@ -119,7 +123,9 @@ for (const list of ['home', 'category']) {
       try {
         await page.goto(`${origin}/assets/test/fixtures/browser/question-solution.html?sort=${sort}&list=${list}`)
         await page.locator('[data-feed-id="61"]').waitFor()
-        await page.locator('#author [data-test="question-solution"]').click()
+        const check = page.locator('#author [data-test="post-solution-check"]')
+        if (sort === 'solved') await check.uncheck()
+        else await check.check()
         await page.locator('[data-feed-id="42"]').waitFor({ state: 'detached' })
         await page.getByText('自动加载失败，可以稍后重试。').waitFor()
         const more = page.getByRole('button', { name: '加载更多', exact: true })

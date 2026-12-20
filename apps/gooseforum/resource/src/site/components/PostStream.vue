@@ -27,6 +27,7 @@ export interface PostStreamTopicActions {
 
 <script setup lang="ts">
 import QuestionBadge from '@/site/components/QuestionBadge.vue'
+import PostSolutionCheck from '@/site/components/PostSolutionCheck.vue'
 import { useWriteRecovery } from '@/site/composables/useWriteRecovery'
 import UserNickname from '@/site/components/UserNickname.vue'
 import PersonaTag from './PersonaTag.vue'
@@ -109,6 +110,7 @@ const emit = defineEmits<{
   'topic-state': [likeCount: number]
   'repost-state': [state: { repostCount: number; isReposted: boolean }]
   'interaction-state': [state: { likeCount: number; isLiked: boolean; isBookmarked: boolean; isWatched: boolean }]
+  'solution-changed': [solved: boolean]
 }>()
 
 const { t } = useI18n()
@@ -1626,6 +1628,12 @@ function isFirstPost(post: PostPayload) {
   return post.postNo === 1
 }
 
+function onSolutionChanged(post: PostPayload, isSolution: boolean, topicSolved: boolean) {
+  const target = posts.value.find(item => item.id === post.id)
+  if (target) target.isSolution = isSolution
+  emit('solution-changed', topicSolved)
+}
+
 function isPostRemoved(post: PostPayload) {
   return post.isAuthorDeleted || post.isModeratorRemoved
 }
@@ -2277,10 +2285,26 @@ defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
                   <PersonaTag v-if="post.author.publicUid" :own="post.isOwnPost" />
                   <span v-if="post.postNo" class="hidden shrink-0 text-xs font-semibold tabular-nums text-base-content/55 sm:inline">#{{ formatNumber(post.postNo) }}</span>
                   <span v-if="isQuestionTopic && post.isAnswer" class="hidden shrink-0 rounded bg-success/20 px-1.5 py-0.5 text-[11px] font-semibold text-success sm:inline">{{ t('topic.answer') }}</span>
+                  <span v-if="post.isSolution" class="hidden shrink-0 -rotate-6 select-none rounded-[4px] border-2 border-emerald-600/80 px-1.5 text-[11px] font-black leading-4 tracking-widest text-emerald-700/90 dark:border-emerald-400/80 dark:text-emerald-300 sm:inline-block" data-test="solution-stamp">{{ t('questionStatus.solutionStamp') }}</span>
+                  <PostSolutionCheck
+                    v-if="isQuestionTopic && post.canMarkSolution"
+                    :post-id="post.id"
+                    :checked="post.isSolution === true"
+                    class="hidden sm:inline-flex"
+                    @changed="(isSolution, topicSolved) => onSolutionChanged(post, isSolution, topicSolved)"
+                  />
                 </div>
                 <div class="mt-0.5 flex items-center gap-2 text-xs text-base-content/55 sm:hidden">
                   <span v-if="post.postNo" class="font-semibold tabular-nums text-base-content/55">#{{ formatNumber(post.postNo) }}</span>
                   <span v-if="isQuestionTopic && post.isAnswer" class="shrink-0 rounded bg-success/20 px-1.5 py-0.5 text-[11px] font-semibold text-success">{{ t('topic.answer') }}</span>
+                  <span v-if="post.isSolution" class="shrink-0 -rotate-6 select-none rounded-[4px] border-2 border-emerald-600/80 px-1.5 text-[11px] font-black leading-4 tracking-widest text-emerald-700/90 dark:border-emerald-400/80 dark:text-emerald-300 sm:hidden" data-test="solution-stamp">{{ t('questionStatus.solutionStamp') }}</span>
+                  <PostSolutionCheck
+                    v-if="isQuestionTopic && post.canMarkSolution"
+                    :post-id="post.id"
+                    :checked="post.isSolution === true"
+                    class="sm:hidden"
+                    @changed="(isSolution, topicSolved) => onSolutionChanged(post, isSolution, topicSolved)"
+                  />
                   <time class="truncate">{{ formatDateTime(post.createdAt) }}</time>
                 </div>
               </div>

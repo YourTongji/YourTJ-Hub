@@ -3139,8 +3139,9 @@ export default {
   questionStatus: {
     solved: "Gelöst",
     unsolved: "Offen",
-    markSolved: "Als gelöst markieren",
-    reopen: "Frage wieder öffnen",
+    solutionCheck: "Erledigt",
+    solutionStamp: "Lösung",
+    solutionHint: "Diese Antwort als Lösung markieren (mehrere möglich)",
     failed: "Status konnte nicht geändert werden. Bitte erneut versuchen.",
   },
   topic: {

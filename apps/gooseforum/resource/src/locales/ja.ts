@@ -3139,8 +3139,9 @@ export default {
   questionStatus: {
     solved: "解決済み",
     unsolved: "未解決",
-    markSolved: "解決済みにする",
-    reopen: "未解決に戻す",
+    solutionCheck: "完了",
+    solutionStamp: "解決策",
+    solutionHint: "この返信を解決策としてマーク（複数可）",
     failed: "解決状況を更新できませんでした。もう一度お試しください。",
   },
   topic: {
