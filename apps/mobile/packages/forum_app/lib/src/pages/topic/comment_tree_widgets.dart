@@ -86,20 +86,7 @@ class TreeRootCommentTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   _TreeAuthorHeader(post: post, isOp: isOp, nameFontSize: 15),
-                  if (post.isSolution &&
-                      !post.isHidden &&
-                      !post.isAuthorDeleted &&
-                      !post.isModeratorRemoved) ...<Widget>[
-                    const SizedBox(height: 6),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: PostSolutionStamp(
-                        key: Key('post-solution-stamp-${post.id}'),
-                        label: l10n.questionSolutionStamp,
-                      ),
-                    ),
-                  ],
-                  if (thread.orphanReplyTarget != null) ...<Widget>[
+                  if (thread.orphanReplyTarget != null) ...[
                     const SizedBox(height: 6),
                     _OrphanReplyHint(target: thread.orphanReplyTarget!),
                   ],
@@ -236,19 +223,6 @@ class TreeChildCommentTile extends StatelessWidget {
                     isOp: isOp,
                     nameFontSize: 14,
                   ),
-                  if (post.isSolution &&
-                      !post.isHidden &&
-                      !post.isAuthorDeleted &&
-                      !post.isModeratorRemoved) ...<Widget>[
-                    const SizedBox(height: 4),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: PostSolutionStamp(
-                        key: Key('post-solution-stamp-${post.id}'),
-                        label: l10n.questionSolutionStamp,
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 3),
                   if (post.isAuthorDeleted || post.isModeratorRemoved)
                     GfText(
@@ -537,6 +511,16 @@ class _TreeAuthorHeader extends StatelessWidget {
             ],
           ),
         ),
+        if (post.isSolution &&
+            !post.isHidden &&
+            !post.isAuthorDeleted &&
+            !post.isModeratorRemoved) ...<Widget>[
+          const SizedBox(width: 6),
+          PostSolutionStamp(
+            key: Key('post-solution-stamp-${post.id}'),
+            label: l10n.questionSolutionStamp,
+          ),
+        ],
         if (post.postNo > 0) ...<Widget>[
           const SizedBox(width: 6),
           GfText(

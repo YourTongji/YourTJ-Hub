@@ -4022,6 +4022,16 @@ class _PostCard extends StatelessWidget {
                 ),
                 if (post.postNo > 0) const SizedBox(width: 6),
               ],
+              if (post.isSolution &&
+                  !post.isHidden &&
+                  !post.isAuthorDeleted &&
+                  !post.isModeratorRemoved) ...<Widget>[
+                const SizedBox(width: 6),
+                PostSolutionStamp(
+                  key: Key('post-solution-stamp-${post.id}'),
+                  label: l10n.questionSolutionStamp,
+                ),
+              ],
               if (post.postNo > 0)
                 GfText(
                   '#${post.postNo}',
@@ -4035,19 +4045,6 @@ class _PostCard extends StatelessWidget {
                 ),
             ],
           ),
-          if (post.isSolution &&
-              !post.isHidden &&
-              !post.isAuthorDeleted &&
-              !post.isModeratorRemoved) ...[
-            const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: PostSolutionStamp(
-                key: Key('post-solution-stamp-${post.id}'),
-                label: l10n.questionSolutionStamp,
-              ),
-            ),
-          ],
           if (post.replyToUsername != null) ...[
             const SizedBox(height: 8),
             if (showReplyQuote)

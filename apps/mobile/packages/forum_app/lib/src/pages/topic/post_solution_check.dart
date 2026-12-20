@@ -144,17 +144,18 @@ class PostSolutionStamp extends StatelessWidget {
     return Transform.rotate(
       angle: -0.12,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        padding: const EdgeInsets.symmetric(horizontal: 5),
         decoration: BoxDecoration(
-          border: Border.all(color: colors.success, width: 2),
-          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: colors.success, width: 1.5),
+          borderRadius: BorderRadius.circular(3),
         ),
         child: GfText(
           label,
           style: GfTheme.typographyOf(context).caption.copyWith(
-            fontSize: 11,
+            fontSize: 10.5,
+            height: 1.15,
             fontWeight: FontWeight.w900,
-            letterSpacing: 2,
+            letterSpacing: 1.5,
             color: colors.success,
           ),
         ),

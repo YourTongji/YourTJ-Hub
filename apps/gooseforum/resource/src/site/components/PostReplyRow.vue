@@ -114,7 +114,7 @@ function lastEditedLabel(post: PostPayload) {
         <span v-else class="min-w-0 truncate text-sm font-semibold text-base-content/55">{{ t('topic.authorAnonymous') }}</span>
         <PersonaTag v-if="post.author.publicUid" :own="post.isOwnPost" />
         <span class="shrink-0 text-xs font-semibold tabular-nums text-base-content/55">#{{ formatNumber(post.postNo) }}</span>
-        <span v-if="post.isSolution && !post.isHidden && !post.isAuthorDeleted && !post.isModeratorRemoved" class="shrink-0 -rotate-6 select-none rounded-[4px] border-2 border-emerald-600/80 px-1.5 text-[11px] font-black leading-4 tracking-widest text-emerald-700/90 dark:border-emerald-400/80 dark:text-emerald-300" data-test="solution-stamp">{{ t('questionStatus.solutionStamp') }}</span>
+        <span v-if="post.isSolution && !post.isHidden && !post.isAuthorDeleted && !post.isModeratorRemoved" class="shrink-0 -rotate-6 select-none rounded-[3px] border-[1.5px] border-emerald-600/80 px-1 py-[1px] text-[11px] font-black leading-none tracking-[1.5px] text-emerald-700/90 dark:border-emerald-400/80 dark:text-emerald-300" data-test="solution-stamp">{{ t('questionStatus.solutionStamp') }}</span>
         <time class="hidden shrink-0 text-xs text-base-content/55 sm:inline">{{ formatDateTime(post.createdAt) }}</time>
         <span
           v-if="post.processStatus === 2"
