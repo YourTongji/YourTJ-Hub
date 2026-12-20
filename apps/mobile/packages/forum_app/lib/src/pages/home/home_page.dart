@@ -674,7 +674,13 @@ class _HomePageState extends ConsumerState<HomePage>
   }
 
   Future<void> _loadMore(_HomeFeedState feed) async {
-    if (feed.cleared || feed.cached) return;
+    if (feed.cleared || feed.cached || feed.refreshing) return;
+    if (feed.questionsDirty) {
+      // A question change can move rows across pages, so the retained nextUrl
+      // is no longer a safe offset. Retry page one instead of appending.
+      await _load(silent: true, target: feed);
+      return;
+    }
     final HomeProps? props = feed.page.asData?.value;
     if (props == null || !props.pagination.hasNext || feed.loadingMore) return;
     final String nextUrl = props.pagination.nextUrl;
@@ -943,7 +949,11 @@ class _HomePageState extends ConsumerState<HomePage>
       GfShellDestination.home,
       _scrollToTopController,
     );
-    if (firstVisit || _activeFeed.questionsDirty) _load();
+    if (firstVisit) {
+      _load();
+    } else if (_activeFeed.questionsDirty) {
+      _load(silent: true);
+    }
   }
 
   void _switchSort(String sort, {bool fromSwipe = false}) {

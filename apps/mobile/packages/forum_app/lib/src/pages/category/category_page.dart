@@ -37,6 +37,7 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
   final GlobalKey _masterKey = GlobalKey();
   final Map<int, GlobalKey> _embeddedTopicKeys = <int, GlobalKey>{};
   bool _loadingMore = false;
+  bool _questionsDirty = false;
   String _sort = '';
   int _loadRevision = 0;
   GfTopicFeedMode _feedMode = GfTopicFeedMode.card;
@@ -95,6 +96,7 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
         _page = AsyncValue.data(props);
         _topics.clear();
         _topics.addAll(props.topics);
+        _questionsDirty = false;
       });
     } catch (e, st) {
       if (!mounted || !current()) return;
@@ -111,6 +113,12 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
   }
 
   Future<void> _loadMore() async {
+    if (_questionsDirty) {
+      // A question change can move rows across pages, so the retained nextUrl
+      // is no longer a safe offset. Retry page one instead of appending.
+      await _load(silent: true);
+      return;
+    }
     final CategoryPageProps? props = _page.value;
     if (props == null || !props.pagination.hasNext || _loadingMore) return;
     final String nextUrl = props.pagination.nextUrl;
@@ -277,6 +285,7 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
                             onSelected: (value) {
                               if (value == props.sort) return;
                               _sort = value == 'latest' ? '' : value as String;
+                              _questionsDirty = false;
                               _load();
                             },
                           ),
@@ -352,7 +361,10 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
   Widget build(BuildContext context) {
     ref.listen(questionChangeProvider, (_, change) {
       if (change == null) return;
-      setState(() => change.applyTo(_topics, _sort));
+      setState(() {
+        change.applyTo(_topics, _sort);
+        if (isQuestionFeed(_sort)) _questionsDirty = true;
+      });
       if (isQuestionFeed(_sort) || _loadingMore || _page.isLoading) {
         _load(silent: true);
       }

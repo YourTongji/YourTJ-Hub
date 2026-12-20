@@ -10,6 +10,7 @@ import 'package:forum_app/src/pages/topic/question_solution.dart';
 import 'package:forum_app/src/providers.dart';
 import 'package:forum_app/src/question_state.dart';
 import 'package:forum_app/src/widgets/repost_sheet.dart';
+import 'package:forum_app/src/widgets/topic_list.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
@@ -93,6 +94,128 @@ class _Pages extends CategoryPinsRepository {
       category: true,
       sort: path.contains('/l/') ? path.split('/').last : 'latest',
     );
+  }
+}
+
+class _QuestionPaginationRepository extends CategoryPinsRepository {
+  _QuestionPaginationRepository() : super(pins: 0);
+
+  final requests = <String>[];
+  int failPageOne = 0;
+  bool shifted = false;
+
+  String _firstPath({required bool category, required String sort}) =>
+      category ? '/c/dev/1/l/$sort' : '/?sort=$sort';
+
+  PagePayload _payload({
+    required bool category,
+    required String sort,
+    required int page,
+    required int firstId,
+    required bool hasNext,
+  }) {
+    final data = homePayloadJson();
+    final props = data['props'] as Map<String, dynamic>;
+    final sample = (props['topics'] as List).first as Map<String, dynamic>;
+    if (category) {
+      data['component'] = PageComponent.category;
+      props.remove('announcement');
+      props['category'] = {
+        'id': 1,
+        'name': '开发',
+        'description': '',
+        'icon': '',
+        'color': '#2563eb',
+        'url': '/c/dev/1',
+      };
+    }
+    props['sort'] = sort;
+    props['tabs'] = [
+      for (final key in ['latest', 'new', 'unsolved', 'solved'])
+        {
+          'key': key,
+          'label': '',
+          'url': category ? '/c/dev/1/l/$key' : '/?sort=$key',
+          'active': key == sort,
+        },
+    ];
+    final count = page == 1 ? 20 : 1;
+    props['topics'] = [
+      for (var i = 0; i < count; i++)
+        {
+          ...sample,
+          'id': firstId + i,
+          'title': '提问 ${firstId + i}',
+          'contentType': 1,
+          'solved': sort == 'solved',
+          'pinWeight': 0,
+          'url': '/p/post/${firstId + i}',
+        },
+    ];
+    final first = _firstPath(category: category, sort: sort);
+    props['pagination'] = {
+      'page': page,
+      'nextPage': hasNext ? page + 1 : 0,
+      'hasNext': hasNext,
+      'nextUrl': hasNext ? '$first${category ? '?' : '&'}page=${page + 1}' : '',
+    };
+    return parsePayload(data);
+  }
+
+  PagePayload _respond({
+    required bool category,
+    required String sort,
+    required int page,
+  }) {
+    requests.add('${category ? 'category' : 'home'}:$sort:page=$page');
+    final question = sort == 'unsolved' || sort == 'solved';
+    if (question && page == 1 && failPageOne > 0) {
+      failPageOne--;
+      throw StateError('offline');
+    }
+    if (sort == 'solved') {
+      return _payload(
+        category: category,
+        sort: sort,
+        page: 1,
+        firstId: 42,
+        hasNext: false,
+      );
+    }
+    if (page == 1) {
+      return _payload(
+        category: category,
+        sort: sort,
+        page: 1,
+        firstId: shifted && question ? 43 : 42,
+        hasNext: true,
+      );
+    }
+    return _payload(
+      category: category,
+      sort: sort,
+      page: 2,
+      firstId: 63,
+      hasNext: false,
+    );
+  }
+
+  @override
+  Future<PagePayload> home({String sort = '', Object? cancelToken}) async =>
+      _respond(category: false, sort: sort.isEmpty ? 'latest' : sort, page: 1);
+
+  @override
+  Future<PagePayload> fetch(String path, {Object? cancelToken}) async {
+    final uri = Uri.parse(path);
+    final category = uri.path.startsWith('/c/');
+    final segments = uri.pathSegments;
+    final sort = category
+        ? (segments.length > 3 && segments[segments.length - 2] == 'l'
+              ? segments.last
+              : 'latest')
+        : (uri.queryParameters['sort'] ?? 'latest');
+    final page = int.tryParse(uri.queryParameters['page'] ?? '') ?? 1;
+    return _respond(category: category, sort: sort, page: page);
   }
 }
 
@@ -244,6 +367,60 @@ void main() {
           ),
           findsOneWidget,
         );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'failed question refresh retries page one before loading more (home=$home)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 844);
+        addTearDown(tester.view.reset);
+        final pages = _QuestionPaginationRepository();
+        final router = categoryPinsRouter(home: home, tickersEnabled: true);
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          categoryPinsApp(pages, router, Brightness.light),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('未解决').hitTestable());
+        await tester.pumpAndSettle();
+        List<int> visibleIds() => tester
+            .widget<GfTopicList>(find.byType(GfTopicList))
+            .topics
+            .map((topic) => topic.id)
+            .toList();
+        expect(visibleIds(), [for (var id = 42; id <= 61; id++) id]);
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(GfTopicList)),
+          listen: false,
+        );
+        pages
+          ..shifted = true
+          ..failPageOne = 1;
+        container.read(questionChangeProvider.notifier).state =
+            const QuestionChange(42, true);
+        await tester.pumpAndSettle();
+        expect(visibleIds(), [for (var id = 43; id <= 61; id++) id]);
+        expect(pages.requests.where((r) => r.contains('page=2')), isEmpty);
+
+        // The failed silent refresh left the old nextUrl behind; loading more
+        // must reload page one instead of appending the stale second page.
+        tester.widget<GfTopicList>(find.byType(GfTopicList)).onLoadMore();
+        await tester.pumpAndSettle();
+        expect(pages.requests.where((r) => r.contains('page=2')), isEmpty);
+        expect(visibleIds(), [for (var id = 43; id <= 62; id++) id]);
+
+        tester.widget<GfTopicList>(find.byType(GfTopicList)).onLoadMore();
+        await tester.pumpAndSettle();
+        expect(pages.requests.last, endsWith(':unsolved:page=2'));
+        expect(visibleIds(), [for (var id = 43; id <= 63; id++) id]);
+
+        // Let the refresh-failure toast expire so no timer outlives the test.
+        await tester.pump(const Duration(seconds: 8));
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       },
     );
