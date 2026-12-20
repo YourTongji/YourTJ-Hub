@@ -36,10 +36,11 @@ export function timeAgo(value: string): string {
   const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000))
   if (seconds < 60) return i18n.global.t('time.justNow')
   const minutes = Math.floor(seconds / 60)
-  if (minutes < 60) return i18n.global.t('time.minuteAgo', { count: minutes })
+  if (minutes < 60) return minutes === 1 ? i18n.global.t('time.oneMinuteAgo') : i18n.global.t('time.minuteAgo', { count: minutes })
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return i18n.global.t('time.hourAgo', { count: hours })
+  if (hours < 24) return hours === 1 ? i18n.global.t('time.oneHourAgo') : i18n.global.t('time.hourAgo', { count: hours })
   const days = Math.floor(hours / 24)
+  if (days === 1) return i18n.global.t('time.oneDayAgo')
   if (days < 7) return i18n.global.t('time.dayAgo', { count: days })
   return formatDate(value)
 }

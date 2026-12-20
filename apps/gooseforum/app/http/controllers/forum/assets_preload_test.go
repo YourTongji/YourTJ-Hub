@@ -1,11 +1,15 @@
 package forum
 
 import (
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/resource"
 )
 
 func TestResourceEntryPreloadsStaticGraph(t *testing.T) {
@@ -94,6 +98,25 @@ func TestResourceEntryBrowserFixture(t *testing.T) {
 		t.Fatal("build the current Web sources before exporting this fixture")
 	}
 	if err := os.WriteFile(filepath.Join(output, "head.html"), []byte(resourceEntry("src/site/main.ts", PageComponentHome)), 0600); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(output, "fixture.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	payload := PagePayload{Props: &HomeProps{}}
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		t.Fatal(err)
+	}
+	registry, err := newRegistry(resource.GetTemplateFS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var page bytes.Buffer
+	if err := registry.render(&page, "home.gohtml", templateData{Payload: payload, Lang: "zh"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(output, "home.html"), page.Bytes(), 0600); err != nil {
 		t.Fatal(err)
 	}
 }

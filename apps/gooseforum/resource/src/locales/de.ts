@@ -4802,8 +4802,11 @@ export default {
   },
   time: {
     justNow: 'gerade eben',
+    oneMinuteAgo: 'vor 1 Minute',
     minuteAgo: 'vor {count} Minuten',
+    oneHourAgo: 'vor 1 Stunde',
     hourAgo: 'vor {count} Stunden',
+    oneDayAgo: 'vor 1 Tag',
     dayAgo: 'vor {count} Tagen',
   },
   wiki: {

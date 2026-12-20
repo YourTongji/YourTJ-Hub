@@ -4807,8 +4807,11 @@ export default {
   },
   time: {
     justNow: 'just now',
+    oneMinuteAgo: '1 minute ago',
     minuteAgo: '{count} minutes ago',
+    oneHourAgo: '1 hour ago',
     hourAgo: '{count} hours ago',
+    oneDayAgo: '1 day ago',
     dayAgo: '{count} days ago',
   },
   wiki: {

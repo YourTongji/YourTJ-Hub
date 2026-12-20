@@ -55,8 +55,17 @@ flowchart TB
   backend on :5234; it proxies `/assets` to Vite on :3010. Production serves embedded assets. No nginx/CDN split.
 - `Current`: production HTML follows the Vite manifest's static import graph to emit deduplicated
   `modulepreload` hints, including the home component on an initial home document. Other dynamic page
-  chunks remain lazy. The initial topic list comes from the embedded page payload; this optimization
-  changes asset discovery, not topic ranking or API reads. Development retains the same-origin Vite proxy.
+  chunks remain lazy. Rolldown groups shared Lucide icons and Reka UI primitives separately from
+  site-only icons. A production build test compares each entry's static module set with grouping
+  disabled. Development retains the same-origin Vite proxy.
+- `Current`  The first home document includes up to 12 topic links and text excerpts from the same
+  authorized projection as the embedded JSON. To avoid a second sticker lookup, this temporary
+  excerpt omits all sticker tokens. The full feed and no-script list keep their normal sticker labels.
+  The preview shows localized relative times or the calendar date in the timestamp's original offset.
+  Sidebar main-menu links appear only for authenticated viewers, matching the mounted personal section.
+  Vue replaces it at mount and restores a focused link when it still exists.
+  Only the client feed records impressions. With scripting disabled the complete `noscript` list
+  remains visible. See [browser regression testing](../development/testing.md).
 - Dependency services (Meilisearch/PostgreSQL) are orchestrated with docker-compose;
   `services/` holds deployment configs only, not third-party source. Deployments default to
   PostgreSQL for the main database; local development and tests default to SQLite.
