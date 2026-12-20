@@ -179,9 +179,15 @@ plan remains available. Navigation-only queued notices retain their existing flo
 
 ## AI Course Selection Skill API
 
-`Current`: Web 侧栏功能组新增「Skills」入口（`/skills`），提供面向 AI 智能体的公开只读、低 Token 选课与课评 API（`/api/v1/skills/course-selection/*`）及可安装的 `SKILL.md`（按请求 origin 动态生成），方便学生在 Claude Code、Codex、Cursor 等智能体中直接规划课程，而不必依赖浏览器自动化抓取页面。
+`Current`: 面向外部 AI 智能体（Claude Code、Codex 等）的公开只读、低 Token 选课与课评 API（`/api/v1/skills/course-selection/*`），配套 Agent Skill `yourtj-course-selection`，让学生在自己的智能体里规划课程，而不依赖浏览器自动化抓取页面。
 
-- `GET /api/v1/skills/course-selection/SKILL.md`：返回带 YAML frontmatter 的可安装 `SKILL.md`。
+- Skill 规范源在仓库 `.agents/skills/yourtj-course-selection/`（`SKILL.md` 入口 + 按需读取的 `reference.md`、`examples.md`，渐进式披露）；`skillsservice/skills/` 下为 `go:embed` 镜像，`TestSkillMirrorMatchesRepository` 保证两者逐字节一致。
+- 站内路由 `GET /skills/:skill/:file` 提供 Skill 文件（`text/markdown`，仅允许 `.md` 与安全路径段，未知文件 `404`），文中 `<root>` 替换为站点配置的 `server.url`，不引用 GitHub 原始地址；该路由属机器可读文本，不进入 OpenAPI，见 `route-coverage.json` 排除项。
+- 排课器页头「交给 Agent」（仅本科）打开两联票据弹窗：去程把学期、年级专业、当前方案课程与用户要求拼成提示词，并提供 `SKILL.md` 链接与安装命令；回程粘贴智能体给回的链接或 JSON。
+- 交接格式 `{"v":1,"calendarId","name","items":[{"course","class"}]}`，以 base64url 放在 `/schedule#import=…` 的 fragment（不发往服务器）。打开链接即带入回程预览，用户确认后导入为新方案并切换过去；学期不符、研究生模式或方案满 10 个时拒绝并说明原因，找不到的课号或班号列出跳过。已登录本科生的新方案随现有云端同步保存到账号，未登录仅存本机。规则见 `utils/scheduleHandoff.ts`。
+
+只读接口：
+
 - `GET /api/v1/skills/course-selection/meta`：精简返回可用学期 `calendarId` 与通识选修分类 `optionalTypes`。
 - `GET /api/v1/skills/course-selection/majors`：返回可选年级与按关键词筛选的专业代码。
 - `GET /api/v1/skills/course-selection/plan`：复用 `pkservice.FindCoursesByMajor` 与课评摘要，按 `courseNature` 首标签归类必修/选修/其他，返回缩写时间段（如 `Mon 1-2 (1-16w) B101`）及可选评分与已缓存 AI 总结。

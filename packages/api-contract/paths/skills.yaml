@@ -1,17 +1,3 @@
-skillMarkdown:
-  get:
-    security: []
-    operationId: getCourseSelectionSkillMarkdown
-    summary: Fetch the installable SKILL.md for the Tongji course selection AI skill
-    tags: [Skills]
-    responses:
-      '200':
-        description: Markdown SKILL.md document stamped with the request origin
-        content:
-          text/markdown:
-            schema:
-              type: string
-
 skillMeta:
   get:
     security: []

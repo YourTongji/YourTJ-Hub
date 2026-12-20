@@ -14,19 +14,39 @@ func TestCourseSelectionSkillRoutes(t *testing.T) {
 	r := gin.New()
 	RegisterByGin(r)
 
-	t.Run("SKILL.md returns markdown stamped with origin", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/skills/course-selection/SKILL.md", nil)
+	t.Run("skill files are served from the site with the request origin", func(t *testing.T) {
+		for _, file := range []string{"SKILL.md", "reference.md", "examples.md"} {
+			req := httptest.NewRequest(http.MethodGet, "/skills/yourtj-course-selection/"+file, nil)
+			req.Host = "hub.test"
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Code != http.StatusOK {
+				t.Fatalf("%s status = %d, want 200", file, w.Code)
+			}
+			if ct := w.Header().Get("Content-Type"); !strings.Contains(ct, "text/markdown") {
+				t.Fatalf("%s Content-Type = %q, want text/markdown", file, ct)
+			}
+			if strings.Contains(w.Body.String(), "<root>") {
+				t.Fatalf("%s still contains the <root> placeholder", file)
+			}
+		}
+		req := httptest.NewRequest(http.MethodGet, "/skills/yourtj-course-selection/SKILL.md", nil)
 		req.Host = "hub.test"
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, req)
-		if w.Code != http.StatusOK {
-			t.Fatalf("status = %d, want 200", w.Code)
+		if body := w.Body.String(); !strings.Contains(body, "name: yourtj-course-selection") || !strings.Contains(body, "/schedule#import=") {
+			t.Fatalf("SKILL.md missing frontmatter or stamped origin: %q", body)
 		}
-		if ct := w.Header().Get("Content-Type"); !strings.Contains(ct, "text/markdown") {
-			t.Fatalf("Content-Type = %q, want text/markdown", ct)
-		}
-		if !strings.Contains(w.Body.String(), "name: yourtj-course-selection") {
-			t.Fatalf("missing frontmatter in SKILL.md: %q", w.Body.String())
+	})
+
+	t.Run("unknown skill files return 404", func(t *testing.T) {
+		for _, path := range []string{"/skills/yourtj-course-selection/missing.md", "/skills/unknown/SKILL.md", "/skills/yourtj-course-selection/skill_files.go"} {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			if w.Code != http.StatusNotFound {
+				t.Fatalf("%s status = %d, want 404", path, w.Code)
+			}
 		}
 	})
 
@@ -63,16 +83,4 @@ func TestCourseSelectionSkillRoutes(t *testing.T) {
 		}
 	})
 
-	t.Run("skills page renders html", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/skills", nil)
-		req.Host = "hub.test"
-		w := httptest.NewRecorder()
-		r.ServeHTTP(w, req)
-		if w.Code != http.StatusOK {
-			t.Fatalf("status = %d, want 200", w.Code)
-		}
-		if !strings.Contains(w.Body.String(), "skills.index") {
-			t.Fatalf("expected skills.index component in HTML payload")
-		}
-	})
 }

@@ -62,8 +62,6 @@ tags:
   - name: Files
     description: 图片上传端点（服务端代理 multipart 与 S3 预签名直传）。
 paths:
-  /api/v1/skills/course-selection/SKILL.md:
-    $ref: ./paths/skills.yaml#/skillMarkdown
   /api/v1/skills/course-selection/meta:
     $ref: ./paths/skills.yaml#/skillMeta
   /api/v1/skills/course-selection/majors:

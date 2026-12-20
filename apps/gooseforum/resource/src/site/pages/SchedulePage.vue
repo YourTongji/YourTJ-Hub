@@ -13,7 +13,7 @@ import {
   DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle,
   DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger,
 } from 'reka-ui'
-import { Cloud, Download, Loader2, RefreshCw, Star, X } from '@lucide/vue'
+import { ArrowRightLeft, Cloud, Download, Loader2, RefreshCw, Star, X } from '@lucide/vue'
 import PageHeader from '@/site/components/PageHeader.vue'
 import ScheduleExternalToolsTip from '@/site/components/schedule/ScheduleExternalToolsTip.vue'
 import ScheduleSyncPanel from '@/site/components/schedule/ScheduleSyncPanel.vue'
@@ -30,6 +30,7 @@ import { useFlashMessages } from '@/runtime/flash-message'
 import { codesToCsvRows, codesToXlsRows, downloadCsv, downloadXls, jsonToCsv, xlsRowsToXml } from '@/site/utils/pkExport'
 import { fetchPage } from '@/runtime/router'
 import { createSectionTimesRefresher } from '@/site/utils/sectionTimesRefresh'
+import { handoffTokenFromHash } from '@/site/utils/scheduleHandoff'
 import type { LayoutPayload, SchedulePageProps } from '@gooseforum/client'
 import type { PkConflictItem } from '@/site/utils/pkConflict'
 import type { PkAudience, PkCourseDetail, PkCourseOnTable, PkStagedCourse } from '@/site/types/pk'
@@ -46,6 +47,11 @@ const ScheduleCellPicker = defineAsyncComponent({
 })
 const ScheduleCustomEventDialog = defineAsyncComponent({
   loader: () => import('@/site/components/schedule/ScheduleCustomEventDialog.vue'),
+  loadingComponent: ScheduleModalLoading,
+  delay: 150,
+})
+const ScheduleHandoffDialog = defineAsyncComponent({
+  loader: () => import('@/site/components/schedule/ScheduleHandoffDialog.vue'),
   loadingComponent: ScheduleModalLoading,
   delay: 150,
 })
@@ -128,6 +134,27 @@ function classPickerSummary(course: PkStagedCourse): string {
     nature,
     t('schedule.classPickerCount', course.courseDetail.length),
   ].filter(Boolean).join(' · ')
+}
+
+/**
+ * 「交给 Agent」票据弹窗。首次打开后保持挂载，关掉再开时粘贴内容还在
+ * （例如先去切换学期再回来导入）。#import= 令牌只在 fragment 里，读完即从地址栏移除。
+ */
+const handoffOpen = ref(false)
+const handoffMounted = ref(false)
+const handoffToken = ref<string | undefined>()
+
+function openHandoff(token?: string) {
+  handoffToken.value = token
+  handoffMounted.value = true
+  handoffOpen.value = true
+}
+
+function consumeImportHash() {
+  const token = handoffTokenFromHash(window.location.hash)
+  if (!token) return
+  history.replaceState(history.state, '', window.location.pathname + window.location.search)
+  openHandoff(token)
 }
 
 /** 选择教学班弹窗内的快捷课评面板展开状态。 */
@@ -403,11 +430,13 @@ onMounted(() => {
   apply()
   query.addEventListener('change', apply)
   window.addEventListener('pageshow', handlePageShow)
+  window.addEventListener('hashchange', consumeImportHash)
   document.addEventListener('visibilitychange', handleVisibilityChange)
   void checkDataOutdated()
   // 云同步（#537）：SSR layout.viewer 判定登录态；未登录不 start（零网络请求）。
   // viewer 可为 undefined（e2e fixture / 轻量宿主传空 layout），视为未登录。
   startSyncForViewer()
+  consumeImportHash()
 })
 
 watch(() => [pageProps.layout.viewer?.id, pageProps.layout.viewer?.isAuthenticated] as const, () => {
@@ -417,6 +446,7 @@ watch(() => [pageProps.layout.viewer?.id, pageProps.layout.viewer?.isAuthenticat
 
 onBeforeUnmount(() => {
   window.removeEventListener('pageshow', handlePageShow)
+  window.removeEventListener('hashchange', consumeImportHash)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   sectionTimesRefresher.dispose()
   scheduleSync.flushPendingUpload()
@@ -443,6 +473,16 @@ onBeforeUnmount(() => {
             {{ updatingCourses ? t('schedule.updatingCourses') : t('schedule.updateCourses') }}
           </button>
           <!-- 页面只有一个主操作（选课列表的「选择课程」），同步与导出都是次要操作。 -->
+          <button
+            v-if="!store.isGraduate()"
+            type="button"
+            class="gf-button gf-button-md gf-button-outline"
+            data-testid="schedule-handoff-open"
+            @click="openHandoff()"
+          >
+            <ArrowRightLeft class="h-4 w-4" />
+            {{ t('schedule.handoff.entry') }}
+          </button>
           <button
             v-if="!store.isGraduate()"
             type="button"
@@ -567,6 +607,14 @@ onBeforeUnmount(() => {
       @replaced="handleReplacedCourse"
     />
     <ScheduleCustomEventDialog v-if="customizeOpen" :open="customizeOpen" :preset="customizePreset" @close="customizeOpen = false" />
+    <ScheduleHandoffDialog
+      v-if="handoffMounted"
+      :open="handoffOpen"
+      :signed-in="Boolean(layout.viewer?.isAuthenticated)"
+      :initial-token="handoffToken"
+      @close="handoffOpen = false"
+      @switch-audience="switchAudience('undergraduate')"
+    />
     <ScheduleDetailCard v-if="detailCourse !== null" :course="detailCourse" @close="detailCourse = null" @replace="handleReplaceCourse" />
 
     <!-- 选择教学班弹窗：点击已选课程弹出（浮动，取代内联班级列） -->

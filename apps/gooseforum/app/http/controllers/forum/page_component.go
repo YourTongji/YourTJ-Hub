@@ -10,7 +10,6 @@ const (
 	PageComponentCategory               PageComponent = "category.index"
 	PageComponentLinks                  PageComponent = "links.index"
 	PageComponentSponsors               PageComponent = "sponsors.index"
-	PageComponentSkills                 PageComponent = "skills.index"
 	PageComponentNotifications          PageComponent = "notifications.index"
 	PageComponentTerms                  PageComponent = "terms.index"
 	PageComponentPrivacy                PageComponent = "privacy.index"

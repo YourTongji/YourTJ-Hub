@@ -8,22 +8,34 @@
     display: none;
   }
 
-  .gf-scrollbar-thin {
-    scrollbar-width: thin;
-    scrollbar-color: var(--gf-color-line) transparent;
+  /* Chromium 121+ 一旦设置 scrollbar-width/color 就忽略 ::-webkit-scrollbar，回到带箭头的原生细条；
+   * 标准属性只留给不支持该伪元素的浏览器（Firefox）。 */
+  @supports not selector(::-webkit-scrollbar) {
+    .gf-scrollbar-thin {
+      scrollbar-width: thin;
+      scrollbar-color: var(--gf-color-line) transparent;
+    }
   }
 
+  /* 10px 轨道 + 2px 透明边 = 6px 可见滑块，悬停加深。 */
   .gf-scrollbar-thin::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 10px;
+    height: 10px;
   }
 
   .gf-scrollbar-thin::-webkit-scrollbar-thumb {
     background: var(--gf-color-line);
+    background-clip: padding-box;
+    border: 2px solid transparent;
     border-radius: 9999px;
   }
 
-  .gf-scrollbar-thin::-webkit-scrollbar-track {
+  .gf-scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklab, var(--gf-color-base-content) 35%, transparent);
+  }
+
+  .gf-scrollbar-thin::-webkit-scrollbar-track,
+  .gf-scrollbar-thin::-webkit-scrollbar-corner {
     background: transparent;
   }
 }

@@ -23,7 +23,6 @@ import {
   PenSquare,
   Scale,
   School,
-  Sparkles,
   Sun,
   TrendingUp,
   Search,
@@ -167,7 +166,6 @@ const functionItems = computed<SidebarNavItem[]>(() => [
   sidebarItem('campusMap', t('campusMap.atlas'), '/map'),
   sidebarItem('courses', t('shell.nav.courses'), '/courses'),
   sidebarItem('schedule', t('shell.nav.schedule'), '/schedule'),
-  sidebarItem('skills', t('shell.nav.skills'), '/skills'),
   sidebarItem('wiki', t('shell.nav.wiki'), '/wiki'),
 ])
 
@@ -277,7 +275,6 @@ const sidebarIconMap = {
   popular: TrendingUp,
   courses: BookOpen,
   schedule: CalendarRange,
-  skills: Sparkles,
   campus: School,
   campusMap: Map,
   wiki: Library,

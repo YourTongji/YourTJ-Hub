@@ -223,8 +223,8 @@
     },
     {
       "method": "GET",
-      "path": "/skills",
-      "reason": "SSR 页面（GoHTML 三模渲染），非 JSON API"
+      "path": "/skills/:skill/:file",
+      "reason": "Agent Skill Markdown 文本（.agents/skills 镜像），非 JSON API"
     },
     {
       "method": "GET",

@@ -509,10 +509,6 @@
   },
   {
     "method": "GET",
-    "path": "/api/v1/skills/course-selection/SKILL.md"
-  },
-  {
-    "method": "GET",
     "path": "/api/v1/skills/course-selection/electives"
   },
   {
@@ -697,7 +693,7 @@
   },
   {
     "method": "GET",
-    "path": "/skills"
+    "path": "/skills/:skill/:file"
   },
   {
     "method": "GET",

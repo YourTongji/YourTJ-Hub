@@ -13,17 +13,19 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// CourseSelectionSkillMD serves the installable SKILL.md stamped with the
-// current request's origin so any AI agent can discover and call the API.
-func CourseSelectionSkillMD(c *gin.Context) {
-	origin := component.GetBaseUri(c)
-	body := skillsservice.RenderSkillMarkdown(origin)
+// SkillFile serves one Markdown file of an installable agent skill, such as
+// /skills/yourtj-course-selection/SKILL.md, with `<root>` replaced by the
+// request origin. SKILL.md links to its sibling files for progressive disclosure.
+func SkillFile(c *gin.Context) {
+	body, ok := skillsservice.SkillFile(c.Param("skill"), c.Param("file"), component.GetBaseUri(c))
+	if !ok {
+		c.String(http.StatusNotFound, "skill file not found")
+		return
+	}
 	c.Header("Cache-Control", "public, max-age=300")
 	c.Header("Access-Control-Allow-Origin", "*")
-	c.Header("Access-Control-Allow-Methods", "GET")
-	c.Header("Access-Control-Allow-Headers", "Content-Type")
 	c.Header("X-Content-Type-Options", "nosniff")
-	c.Data(http.StatusOK, "text/markdown; charset=utf-8", []byte(body))
+	c.Data(http.StatusOK, "text/markdown; charset=utf-8", body)
 }
 
 // CourseSelectionSkillMeta returns compact calendars and elective type IDs.

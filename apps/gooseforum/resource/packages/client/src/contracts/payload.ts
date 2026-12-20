@@ -935,13 +935,6 @@ export interface LinksPageProps {
   totalCount: number
 }
 
-export interface SkillsPageProps {
-  baseUrl: string
-  skillBaseUrl: string
-  skillMdUrl: string
-  skillPreview: string
-}
-
 export interface LinkGroupPayload {
   name: string
   emoji: string

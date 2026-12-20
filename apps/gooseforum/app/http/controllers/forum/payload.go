@@ -650,13 +650,6 @@ type LinksPageProps struct {
 	TotalCount int                `json:"totalCount"`
 }
 
-type SkillsPageProps struct {
-	BaseURL      string `json:"baseUrl"`
-	SkillBaseURL string `json:"skillBaseUrl"`
-	SkillMDURL   string `json:"skillMdUrl"`
-	SkillPreview string `json:"skillPreview"`
-}
-
 type LinkGroupPayload struct {
 	Name  string              `json:"name"`
 	Emoji string              `json:"emoji"`
@@ -3462,15 +3455,6 @@ func buildLinksMeta(c *gin.Context) PageMeta {
 		Title:       pageTitle(i18n.T(lang, "friendLinks")),
 		Description: i18n.T(lang, "meta.friendLinksDesc", "site", siteTitle()),
 		Canonical:   component.GetBaseUri(c) + "/links",
-	}
-}
-
-func buildSkillsMeta(c *gin.Context) PageMeta {
-	lang := requestLang(c)
-	return PageMeta{
-		Title:       pageTitle(i18n.T(lang, "skills.pageTitle")),
-		Description: i18n.T(lang, "skills.pageSubtitle"),
-		Canonical:   component.GetBaseUri(c) + "/skills",
 	}
 }
 

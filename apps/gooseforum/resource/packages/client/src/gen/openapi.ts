@@ -4,23 +4,6 @@
  */
 
 export interface paths {
-    "/api/v1/skills/course-selection/SKILL.md": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Fetch the installable SKILL.md for the Tongji course selection AI skill */
-        get: operations["getCourseSelectionSkillMarkdown"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/skills/course-selection/meta": {
         parameters: {
             query?: never;
@@ -18465,26 +18448,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    getCourseSelectionSkillMarkdown: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Markdown SKILL.md document stamped with the request origin */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/markdown": string;
-                };
-            };
-        };
-    };
     getCourseSelectionSkillMeta: {
         parameters: {
             query?: {

@@ -1,7 +1,6 @@
 package skillsservice
 
 import (
-	"strings"
 	"testing"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/pkservice"
@@ -76,21 +75,5 @@ func TestCompactReviewText(t *testing.T) {
 	truncated := CompactReviewText("1234567890", 5)
 	if truncated != "12345…" {
 		t.Fatalf("truncated = %q, want 12345…", truncated)
-	}
-}
-
-func TestRenderSkillMarkdown(t *testing.T) {
-	md := RenderSkillMarkdown("https://example.edu/")
-	for _, want := range []string{
-		"name: yourtj-course-selection",
-		"https://example.edu/api/v1/skills/course-selection/meta",
-		"https://example.edu/api/v1/skills/course-selection/majors",
-		"https://example.edu/api/v1/skills/course-selection/plan",
-		"https://example.edu/api/v1/skills/course-selection/electives",
-		"https://example.edu/api/v1/skills/course-selection/reviews",
-	} {
-		if !strings.Contains(md, want) {
-			t.Fatalf("RenderSkillMarkdown missing %q", want)
-		}
 	}
 }

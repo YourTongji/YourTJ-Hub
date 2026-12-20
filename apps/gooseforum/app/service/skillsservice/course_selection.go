@@ -1,5 +1,6 @@
 // Package skillsservice provides compact, token-efficient read-only APIs and
-// an installable SKILL.md for AI agents helping students plan Tongji courses.
+// serves the installable yourtj-course-selection skill for AI agents helping
+// students plan Tongji courses.
 //
 // It deliberately reuses existing pkservice and courseservice public read APIs
 // without adding new database tables, migrations, or write surfaces.
@@ -863,59 +864,4 @@ func GetReviewsDigest(q ReviewsQuery) (ReviewsDigestResponse, error) {
 		AI:       lookupCachedAI(detail.Id),
 		Reviews:  reviews,
 	}, nil
-}
-
-// RenderSkillMarkdown generates the installable SKILL.md document stamped with
-// the current site's origin URL so any AI agent can immediately call the API.
-func RenderSkillMarkdown(origin string) string {
-	base := strings.TrimRight(strings.TrimSpace(origin), "/")
-	if base == "" {
-		base = "https://yourtj.de"
-	}
-	return fmt.Sprintf(`---
-name: yourtj-course-selection
-description: Help Tongji University students plan courses using YourTJ Hub's compact, token-efficient read-only API for required/selective curriculum plans, elective discovery, schedule slots, and course reviews.
----
-
-# YourTJ Course Selection Skill
-
-Use this skill whenever a Tongji University student wants help choosing courses, checking required vs. selective courses for their major/grade, finding non-conflicting electives, or comparing course reviews.
-
-**Why use this API instead of browser automation?**
-Every endpoint returns compact, pre-joined JSON (abbreviated schedule slots like `+"`Mon 1-2 (1-16w) B101`"+`, cached AI summaries, truncated plain-text reviews) — typically 90%%+ fewer tokens than Chrome DevTools MCP or scraping HTML.
-
-Base URL: `+"`%s/api/v1/skills/course-selection`"+`
-Auth: None (public read-only, rate-limited).
-
-## Workflow
-
-1. **Discover active semester & elective categories**
-   `+"`GET %s/api/v1/skills/course-selection/meta`"+`
-   Returns `+"`activeCalendarId`"+`, recent `+"`calendars`"+`, and `+"`optionalTypes`"+` (IDs for general electives).
-
-2. **Find the student's major code**
-   `+"`GET %s/api/v1/skills/course-selection/majors?calendarId={id}&grade={year}&q={keyword}`"+`
-   Omit `+"`grade`"+` first if unknown to list available `+"`grades`"+`.
-
-3. **Fetch required & selective courses**
-   `+"`GET %s/api/v1/skills/course-selection/plan?calendarId={id}&grade={year}&majorCode={code}&nature={filter}&q={keyword}&includeReviews=false&limit=20&offset=0`"+`
-   - `+"`nature`"+`: `+"`all`"+` | `+"`required`"+` | `+"`selective`"+` | `+"`major_required`"+` | `+"`major_selective`"+` | `+"`general_required`"+` | `+"`general_selective`"+` | `+"`other`"+`
-   - Pass `+"`includeReviews=true`"+` when needed (up to 20 items enriched per request with cached reviews/AI).
-
-4. **Search electives or free time slots**
-   `+"`GET %s/api/v1/skills/course-selection/electives?calendarId={id}&typeIds={1,2}&day={1-7}&section={1-6}&campus={campus}&q={keyword}&includeReviews=false&limit=20&offset=0`"+`
-   - Strictly filters to electives (by `+"`typeIds`"+` when provided, otherwise the elective label whitelist) and paginates accurately past 100 matches.
-   - `+"`typeIds`"+` and `+"`day`"+`+`+"`section`"+` can be combined in one query. Returns hydrated `+"`teachers`"+` and compact `+"`slots`"+`.
-
-5. **Deep-dive on specific courses' reviews**
-   `+"`GET %s/api/v1/skills/course-selection/reviews?courseId={id}&limit=5&maxChars=280`"+`
-   (Also accepts `+"`courseCode`"+` + optional `+"`teacherName`"+` and `+"`calendarId`"+`; an unmatched explicit `+"`teacherName`"+` returns 404.)
-   Returns rating distribution, cached read-only AI summary, and truncated plain-text reviews.
-
-## Guidelines for Agents
-
-- Always keep responses concise and check for time conflicts across the student's chosen `+"`slots`"+` (remember odd/even week ranges like `+"`(1-15w(odd))`"+` vs `+"`(2-16w(even))`"+` do not conflict).
-- Use `+"`limit`"+` and `+"`q`"+` filters to minimize payload size; only call `+"`/reviews`"+` for shortlisted courses.
-- Clearly distinguish AI summaries (derived from student reviews, not official policy) from official course plan data.
-`, base, base, base, base, base, base)
 }

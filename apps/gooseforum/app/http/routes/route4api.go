@@ -110,7 +110,6 @@ func viewRoute(ginApp *gin.Engine) {
 	viewRouteApp.GET("/c/:slug/:id/l/:sort", forum.Category)
 	viewRouteApp.GET("/links", forum.Links)
 	viewRouteApp.GET("/sponsors", forum.Sponsors)
-	viewRouteApp.GET("/skills", forum.Skills)
 	viewRouteApp.GET("/messages", middleware.CheckLogin, forum.Messages)
 	viewRouteApp.GET("/drafts", middleware.CheckLogin, forum.Drafts)
 	viewRouteApp.GET("/moderation", middleware.CheckLogin, forum.Moderation)
@@ -169,6 +168,8 @@ func siteInfoRoute(ginApp *gin.Engine) {
 	// 需独立限流配额（index 宽松、full 严格、topic 中等），避免被脚本高频打满。
 	ginApp.GET("/llms.txt", middleware.RateLimit(middleware.RateLimitLLMSIndex), controllers.RenderLLMSIndex)
 	ginApp.GET("/llms-full.txt", middleware.RateLimit(middleware.RateLimitLLMSFull), controllers.RenderLLMSFull)
+	// Installable agent skills (Markdown): SKILL.md plus the reference files it links to.
+	ginApp.GET("/skills/:skill/:file", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.SkillFile)
 	ginApp.GET("/p/posts/:document", middleware.RateLimit(middleware.RateLimitLLMSTopic), controllers.RenderLLMSTopic)
 	// PWA 静态入口（根 scope）：Service Worker 必须可被根路径注册才能控制
 	// 全站页面（push 通知在页面关闭后由浏览器投递给 SW）；manifest 供 iOS
@@ -534,7 +535,6 @@ func apiRoute(ginApp *gin.Engine) {
 	// AI-native course selection skill API: public read-only compact endpoints
 	// reusing pkservice and courseservice to minimize agent token consumption.
 	skillsApi := baseApi.Group("v1/skills/course-selection")
-	skillsApi.GET("SKILL.md", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.CourseSelectionSkillMD)
 	skillsApi.GET("meta", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.CourseSelectionSkillMeta)
 	skillsApi.GET("majors", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.CourseSelectionSkillMajors)
 	skillsApi.GET("plan", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.CourseSelectionSkillPlan)
