@@ -143,7 +143,10 @@ func UpdateProcessStatusTx(tx *gorm.DB, id uint64, processStatus int8) error {
 	if result.RowsAffected == 0 {
 		return gorm.ErrRecordNotFound
 	}
-	return markPostProjectionTx(tx, id)
+	if err := markPostProjectionTx(tx, id); err != nil {
+		return err
+	}
+	return syncTopicSolvedAfterPostChangeTx(tx, id)
 
 }
 
@@ -319,7 +322,10 @@ func markDeletedTx(tx *gorm.DB, id uint64, visibility string, deletedBy uint64, 
 	if result.RowsAffected == 0 {
 		return gorm.ErrRecordNotFound
 	}
-	return markPostProjectionTx(tx, id)
+	if err := markPostProjectionTx(tx, id); err != nil {
+		return err
+	}
+	return syncTopicSolvedAfterPostChangeTx(tx, id)
 }
 
 // SoftDeleteByIDs 按回复 ID 列表软删（级联删除），返回受影响行数。
@@ -369,7 +375,10 @@ func RestoreTx(tx *gorm.DB, id uint64) error {
 	if result.RowsAffected == 0 {
 		return gorm.ErrRecordNotFound
 	}
-	return markPostProjectionTx(tx, id)
+	if err := markPostProjectionTx(tx, id); err != nil {
+		return err
+	}
+	return syncTopicSolvedAfterPostChangeTx(tx, id)
 }
 
 // MarkPurged 标记回复为已永久删除（不再可恢复，仅审计可查）。
@@ -420,7 +429,10 @@ func MarkPurgedOwned(id uint64, ownerID uint64) error {
 		if result.RowsAffected == 0 {
 			return gorm.ErrRecordNotFound
 		}
-		return markPostProjectionTx(tx, id)
+		if err := markPostProjectionTx(tx, id); err != nil {
+			return err
+		}
+		return syncTopicSolvedAfterPostChangeTx(tx, id)
 	})
 }
 
@@ -440,7 +452,10 @@ func MarkPrivacyErased(id uint64, erasedBy uint64, reason string) error {
 		}).Error; err != nil {
 			return err
 		}
-		return markPostProjectionTx(tx, id)
+		if err := markPostProjectionTx(tx, id); err != nil {
+			return err
+		}
+		return syncTopicSolvedAfterPostChangeTx(tx, id)
 	})
 }
 
@@ -547,7 +562,10 @@ func RestoreCascadeDeletedByTopicIDWithVisibility(topicID uint64, deletedBy uint
 		if affected == 0 {
 			return nil
 		}
-		return feed.MarkProjectionTx(tx, topicID)
+		if err := feed.MarkProjectionTx(tx, topicID); err != nil {
+			return err
+		}
+		return SyncTopicSolvedTx(tx, topicID)
 	})
 	if err != nil {
 		return 0
@@ -781,16 +799,4 @@ func PushSourceVisible(id, topicID uint64) (bool, error) {
 	var count int64
 	err := builder().Where("id = ? AND topic_id = ? AND process_status = ? AND visibility_status = ? AND retention_status <> ? AND deleted_at IS NULL", id, topicID, ProcessStatusNormal, VisibilityActive, RetentionPurged).Count(&count).Error
 	return count == 1, err
-}
-
-// HasPublicPeerReplyTx deliberately includes ordinary topic replies as well as
-// replies targeting the first floor. Some clients send reply_to_post_id = 0.
-// Compare account IDs so a second persona is still a self-reply.
-func HasPublicPeerReplyTx(tx *gorm.DB, topicID, ownerID uint64) (bool, error) {
-	var reply Entity
-	result := tx.Model(&Entity{}).Select("id").
-		Where("topic_id = ? AND post_no > 1 AND user_id > 0 AND user_id <> ?", topicID, ownerID).
-		Where("process_status = ? AND visibility_status = ? AND retention_status <> ?", ProcessStatusNormal, VisibilityActive, RetentionPurged).
-		Limit(1).Find(&reply)
-	return result.RowsAffected > 0, result.Error
 }

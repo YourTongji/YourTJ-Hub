@@ -400,7 +400,6 @@ export interface TopicDetailProps {
   permissions: {
     isOwnTopic: boolean
     canManageAgentReplies?: boolean
-    canSetSolved?: boolean
     canPost: boolean
     canModerateTopic: boolean
   }
@@ -504,6 +503,10 @@ export interface PostPayload {
   isLiked: boolean
   isBookmarked: boolean
   isAnswer: boolean
+  /** True when the question owner marked this reply floor as a solution. */
+  isSolution?: boolean
+  /** True only for the question owner on a public reply by another account. */
+  canMarkSolution?: boolean
   /** Topic gallery, only on the visible first post (issue #1228). */
   images?: string[]
 }

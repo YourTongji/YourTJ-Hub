@@ -29,15 +29,20 @@ func UpdateTopicAgentReplies(req component.BetterRequest[TopicAgentRepliesReq]) 
 	return component.SuccessResponse(true)
 }
 
-type TopicSolutionReq struct {
-	TopicId uint64 `json:"topicId" validate:"required"`
-	Solved  *bool  `json:"solved" validate:"required"`
+type PostSolutionReq struct {
+	PostId uint64 `json:"postId" validate:"required"`
+	Solved *bool  `json:"solved" validate:"required"`
 }
 
-func SetTopicSolution(req component.BetterRequest[TopicSolutionReq]) component.Response {
-	topic, err := topicpolicyservice.SetSolved(betterRequestContext(req), req.Params.TopicId, req.UserId, *req.Params.Solved)
+type PostSolutionResult struct {
+	TopicId uint64 `json:"topicId"`
+	Solved  bool   `json:"solved"`
+}
+
+func SetPostSolution(req component.BetterRequest[PostSolutionReq]) component.Response {
+	topic, solved, err := topicpolicyservice.SetPostSolution(betterRequestContext(req), req.Params.PostId, req.UserId, *req.Params.Solved)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return component.FailResponseCode(component.MessageTopicNotFound, nil)
+		return component.FailResponseCode(component.MessagePostNotFound, nil)
 	}
 	if errors.Is(err, topicpolicyservice.ErrSettingDenied) {
 		return component.FailResponseCode(component.MessageTopicOperationDenied, nil)
@@ -46,5 +51,5 @@ func SetTopicSolution(req component.BetterRequest[TopicSolutionReq]) component.R
 		return component.FailResponseCode(component.MessageOperationFailed, nil)
 	}
 	hotdataserve.InvalidateTopicListCacheForCategories(topic.CategoryIds...)
-	return component.SuccessResponse(true)
+	return component.SuccessResponse(PostSolutionResult{TopicId: topic.Id, Solved: solved})
 }

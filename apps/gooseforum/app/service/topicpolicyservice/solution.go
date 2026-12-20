@@ -9,10 +9,11 @@ import (
 	"gorm.io/gorm"
 )
 
-// The private account ID remains the authority even when the topic is rendered
-// under a persona. No owner ID or qualifying reply ID is added to page data.
-func ownsQuestion(actorID uint64, topic *topics.Entity, first *posts.Entity) bool {
-	return actorID != 0 && topic != nil && first != nil && actorID == topic.UserId &&
+// IsMarkableQuestion reports whether the persisted public rows describe a live
+// forum question. Payload builders use it to expose per-floor checkboxes from
+// the published state, never from a pending first-post preview.
+func IsMarkableQuestion(topic *topics.Entity, first *posts.Entity) bool {
+	return topic != nil && first != nil &&
 		topic.TopicType == topics.TopicTypeForum && topic.Status == 1 &&
 		topic.ProcessStatus == topics.ProcessStatusNormal && !topic.DeletedAt.Valid &&
 		topic.VisibilityStatus == topics.VisibilityActive && topic.RetentionStatus != topics.RetentionPurged &&
@@ -22,54 +23,72 @@ func ownsQuestion(actorID uint64, topic *topics.Entity, first *posts.Entity) boo
 		first.RetentionStatus != posts.RetentionPurged
 }
 
-// CanSetSolved is a viewer-only hint. Only a question owner needs an extra
-// lookup, and it must cover replies outside the loaded post window.
-func CanSetSolved(ctx context.Context, actorID uint64, topic *topics.Entity, first *posts.Entity) bool {
-	if !ownsQuestion(actorID, topic, first) {
-		return false
-	}
-	if topic.Solved {
-		return true
-	}
-	ok, err := posts.HasPublicPeerReplyTx(db.ConnectContext(ctx), topic.Id, actorID)
-	return err == nil && ok
+// The private account ID remains the authority even when the topic is rendered
+// under a persona. No owner ID or qualifying reply ID is added to page data.
+func ownsQuestion(actorID uint64, topic *topics.Entity, first *posts.Entity) bool {
+	return actorID != 0 && topic != nil && actorID == topic.UserId && IsMarkableQuestion(topic, first)
 }
 
-// SetSolved sets the requested state rather than toggling it. A retry does
-// not undo a successful write. A later deletion cannot prevent reopening.
-func SetSolved(ctx context.Context, topicID, actorID uint64, solved bool) (topic topics.Entity, err error) {
+func postEligibleForSolution(ownerID uint64, post *posts.Entity) bool {
+	return post != nil && post.PostNo > 1 && post.UserId > 0 && post.UserId != ownerID &&
+		!post.DeletedAt.Valid && post.ProcessStatus == posts.ProcessStatusNormal &&
+		post.VisibilityStatus == posts.VisibilityActive && post.RetentionStatus != posts.RetentionPurged
+}
+
+// CanMarkSolution is a viewer-only hint per floor: only the question owner can
+// check or clear a public reply written by a different account.
+func CanMarkSolution(actorID, ownerID uint64, post *posts.Entity) bool {
+	return actorID != 0 && actorID == ownerID && postEligibleForSolution(ownerID, post)
+}
+
+// SetPostSolution marks or clears one reply floor as a solution. Several floors
+// may be marked at once. The returned topic carries the recomputed solved flag:
+// true while at least one visible solution floor remains. A retry of the
+// current state succeeds without writing.
+func SetPostSolution(ctx context.Context, postID, actorID uint64, solution bool) (topic topics.Entity, solved bool, err error) {
 	err = db.ConnectContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var probe struct {
+			Id      uint64
+			TopicId uint64
+		}
+		if readErr := tx.Session(&gorm.Session{NewDB: true}).Table("posts").
+			Select("id, topic_id").Where("id = ?", postID).Take(&probe).Error; readErr != nil {
+			return readErr
+		}
 		var readErr error
-		topic, readErr = topics.GetForUpdateTx(tx, topicID)
+		topic, readErr = topics.GetForUpdateTx(tx, probe.TopicId)
 		if readErr != nil {
 			return readErr
 		}
-		if actorID == 0 || topic.UserId != actorID {
-			return ErrSettingDenied
-		}
-		first, err := posts.GetCurrentTx(tx, topic.FirstPostId)
-		if err != nil {
-			return err
+		first, readErr := posts.GetCurrentTx(tx, topic.FirstPostId)
+		if readErr != nil {
+			return readErr
 		}
 		if !ownsQuestion(actorID, &topic, &first) {
 			return ErrSettingDenied
 		}
-		if topic.Solved == solved {
-			return nil
+		post, readErr := posts.GetUnscopedTx(tx, postID)
+		if readErr != nil {
+			return readErr
 		}
-		if solved {
-			ok, err := posts.HasPublicPeerReplyTx(tx, topic.Id, actorID)
-			if err != nil {
+		if !postEligibleForSolution(actorID, &post) {
+			return ErrSettingDenied
+		}
+		if post.IsSolution != solution {
+			if err := posts.SetSolutionTx(tx, post.Id, solution); err != nil {
 				return err
 			}
-			if !ok {
-				return ErrSettingDenied
+		}
+		solved, readErr = posts.TopicHasVisibleSolutionTx(tx, topic.Id)
+		if readErr != nil {
+			return readErr
+		}
+		if topic.Solved != solved {
+			if err := topics.SetSolvedTx(tx, topic.Id, solved); err != nil {
+				return err
 			}
+			topic.Solved = solved
 		}
-		if err := topics.SetSolvedTx(tx, topic.Id, solved); err != nil {
-			return err
-		}
-		topic.Solved = solved
 		return nil
 	})
 	return

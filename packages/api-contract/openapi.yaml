@@ -258,8 +258,8 @@ paths:
     $ref: ./paths/auth-sessions.yaml#/revokeAllSessions
   /api/forum/topics/write:
     $ref: ./paths/forum-topics.yaml#/writeTopic
-  /api/forum/topics/solution:
-    $ref: ./paths/forum-topic-policy.yaml#/setTopicSolution
+  /api/forum/posts/solution:
+    $ref: ./paths/forum-topic-policy.yaml#/setPostSolution
   /api/forum/topics/agent-replies:
     $ref: ./paths/forum-topic-policy.yaml#/updateTopicAgentReplies
   /api/forum/topics/status:

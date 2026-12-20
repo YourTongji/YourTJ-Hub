@@ -81,12 +81,11 @@ func TopicDetail(c *gin.Context) {
 			slog.Warn("mark topic visited failed", "userId", loginUser.UserId, "topicId", topic.Id, "error", err)
 		}
 	}
-	props := buildTopicDetailProps(c, &topic, &firstPost, postNo)
+	props := buildTopicDetailProps(c, &topic, &firstPost, &liveTopic, &liveFirstPost, postNo)
 	if revision.Id != 0 {
 		// OwnerSnapshot projects the pending first-post revision onto the copies
 		// used for display, while write paths validate the persisted public rows.
-		// Keep the detail permission hints on that same published state.
-		props.Permissions.CanSetSolved = topicpolicyservice.CanSetSolved(c.Request.Context(), loginUser.UserId, &liveTopic, &liveFirstPost)
+		// Keep the reply permission hint on that same published state.
 		props.Permissions.CanPost = canPostTopic(loginUser.UserId, &liveTopic, &liveFirstPost, moderationservice.CanModerateAnyCategory(loginUser.UserId, liveTopic.CategoryIds))
 	}
 	payload := PagePayload{
@@ -244,6 +243,10 @@ func PostWindow(req component.BetterRequest[PostWindowReq]) component.Response {
 		post := posts.Get(topicEntity.FirstPostId)
 		firstPost = &post
 	}
+	questionOwnerID := uint64(0)
+	if topicpolicyservice.IsMarkableQuestion(&topicEntity, firstPost) {
+		questionOwnerID = topicEntity.UserId
+	}
 
 	window := buildPostWindowPayloadFromEntities(
 		postEntities,
@@ -256,6 +259,7 @@ func PostWindow(req component.BetterRequest[PostWindowReq]) component.Response {
 		maxPostNo,
 		req.Params.AnchorPostID,
 		firstPost,
+		questionOwnerID,
 	)
 	attachFirstPostGallery(window.Posts, topicEntity.PublicGallery())
 	return component.SuccessResponse(window)

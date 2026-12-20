@@ -60,7 +60,7 @@ func TestPersonaPublicProjectionAndLifecycle(t *testing.T) {
 		}
 	}
 	for _, viewer := range []uint64{0, owner.Id, owner.Id + 1} {
-		payload, targets := buildPostPayloads([]*posts.Entity{&first, &reply}, map[uint64]*users.EntityComplete{owner.Id: &owner}, viewer, false, &first)
+		payload, targets := buildPostPayloads([]*posts.Entity{&first, &reply}, map[uint64]*users.EntityComplete{owner.Id: &owner}, viewer, false, &first, 0)
 		check(payload)
 		check(targets)
 		if payload[0].Author.PublicUID != persona.UID || payload[0].Author.ID != 0 || payload[1].ReplyToUserID != 0 || payload[1].ReplyToUsername != persona.Name || payload[0].LastEditor.PublicUID != persona.UID {
@@ -94,7 +94,7 @@ func TestPersonaPublicProjectionAndLifecycle(t *testing.T) {
 	}
 	// A missing persona cannot fall back to its private author.
 	conn.Delete(&persona)
-	payload, _ := buildPostPayloads([]*posts.Entity{&first}, map[uint64]*users.EntityComplete{owner.Id: &owner}, 0, false, &first)
+	payload, _ := buildPostPayloads([]*posts.Entity{&first}, map[uint64]*users.EntityComplete{owner.Id: &owner}, 0, false, &first, 0)
 	check(payload)
 	if payload[0].Author.PublicUID != persona.UID || payload[0].Author.ID != 0 {
 		t.Fatal(payload)

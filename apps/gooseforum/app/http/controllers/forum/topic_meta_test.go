@@ -288,7 +288,7 @@ func TestBuildTopicDetailPropsReadsTopicPostTables(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	c, _ := gin.CreateTestContext(nil)
 	c.Request = httptest.NewRequest(http.MethodGet, "/p/post/990010", nil)
-	props := buildTopicDetailProps(c, &topic, &firstPost, 0)
+	props := buildTopicDetailProps(c, &topic, &firstPost, nil, nil, 0)
 	queryCount := queryCounter.count.Load() - queryStart
 	t.Logf("topic detail representative query count=%d; no projection cache added without p95/memory evidence", queryCount)
 	if queryCount == 0 {
@@ -320,7 +320,7 @@ func TestBuildTopicDetailPropsReadsTopicPostTables(t *testing.T) {
 		t.Fatalf("post stream cursor mismatch: %#v", props.PostStream)
 	}
 
-	anchoredProps := buildTopicDetailProps(c, &topic, &firstPost, 3)
+	anchoredProps := buildTopicDetailProps(c, &topic, &firstPost, nil, nil, 3)
 	if anchoredProps.Topic.Author.ID != authorID || anchoredProps.Topic.Author.Username != "author" {
 		t.Fatalf("anchored topic author mismatch: %#v", anchoredProps.Topic.Author)
 	}

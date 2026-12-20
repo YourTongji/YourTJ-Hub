@@ -75,20 +75,23 @@ updateTopicAgentReplies:
               rateLimited:
                 externalValue: ../fixtures/account-close-rate-limited.json
 
-setTopicSolution:
+setPostSolution:
   post:
     tags: [Forum]
-    summary: Mark your question solved or reopen it
-    operationId: setTopicSolution
+    summary: Mark or clear one reply floor as a solution of your question
+    operationId: setPostSolution
     description: |
-      Only the owner of a published, visible forum question can set this flag.
-      The first transition to solved requires a visible, approved reply from a
-      different account. Reopening remains possible after that reply is removed.
-      Repeated writes of the current state succeed. The response result is true
-      for a successful write, including when solved was set to false.
-      Missing or invalid fields return common.request.invalidParams. Unsupported
-      topics, non-owners and questions without an eligible reply return
-      topic.operationDenied. Missing topics return topic.notFound.
+      Only the owner of a published, visible forum question can mark a reply
+      floor as a solution. Several floors may be marked at once. Only public,
+      approved replies written by another account are eligible; the first
+      floor, own replies, hidden, removed or purged replies are rejected. The
+      topic is solved while at least one visible solution floor remains and
+      returns to unsolved when the last one is cleared or disappears.
+      Repeated writes of the current state succeed. The response result
+      carries the topic id and the recomputed topic-level solved state.
+      Missing or invalid fields return `common.request.invalidParams`. Missing
+      posts return `post.notFound`. Unsupported topics, non-owners and
+      ineligible floors return `topic.operationDenied`.
     security:
       - bearerAuth: []
       - accessTokenCookie: []
@@ -97,21 +100,21 @@ setTopicSolution:
       content:
         application/json:
           schema:
-            $ref: ../components/schemas.yaml#/SetTopicSolutionRequest
+            $ref: ../components/schemas.yaml#/SetPostSolutionRequest
     responses:
       '200':
-        description: Status applied (or already in the target state), or a legacy business failure envelope.
+        description: Solution flag applied (or already in the target state), or a legacy business failure envelope.
         content:
           application/json:
             schema:
-              $ref: ../components/schemas.yaml#/InteractionResponse
+              $ref: ../components/schemas.yaml#/SetPostSolutionResponse
             examples:
               success:
-                externalValue: ../fixtures/result-true.json
+                externalValue: ../fixtures/post-solution-result.json
               denied:
                 externalValue: ../fixtures/admin-topic-delete-operation-denied.json
-              topicNotFound:
-                externalValue: ../fixtures/admin-topic-categories-edit-topic-not-found.json
+              postNotFound:
+                externalValue: ../fixtures/admin-post-delete-post-not-found.json
               invalidParams:
                 externalValue: ../fixtures/invalid-params.json
       '401':

@@ -457,6 +457,11 @@ type PostPayload struct {
 	IsLiked            bool                      `json:"isLiked"`
 	IsBookmarked       bool                      `json:"isBookmarked"`
 	IsAnswer           bool                      `json:"isAnswer"`
+	// IsSolution marks a reply floor the question owner selected as a solution.
+	IsSolution bool `json:"isSolution"`
+	// CanMarkSolution is true only for the question owner on a public reply
+	// written by another account.
+	CanMarkSolution bool `json:"canMarkSolution"`
 	// Images is the topic gallery (topics.Entity.PublicGallery), only on the visible first
 	// post (postNo 1) of a post window; omitted for replies and for a hidden,
 	// author-deleted or moderator-removed first post (issue #1228).
@@ -502,7 +507,6 @@ type PostWindowPayload struct {
 }
 
 type TopicPermissions struct {
-	CanSetSolved          bool `json:"canSetSolved"`
 	CanManageAgentReplies bool `json:"canManageAgentReplies"`
 	IsOwnTopic            bool `json:"isOwnTopic"`
 	CanPost               bool `json:"canPost"`
@@ -1443,9 +1447,19 @@ func buildHomeMeta(c *gin.Context, page int, sort string, hasNext bool) PageMeta
 	return meta
 }
 
-func buildTopicDetailProps(c *gin.Context, topic *topics.Entity, firstPost *posts.Entity, anchorPostNo uint64) TopicDetailProps {
+func buildTopicDetailProps(c *gin.Context, topic *topics.Entity, firstPost *posts.Entity, liveTopic *topics.Entity, liveFirstPost *posts.Entity, anchorPostNo uint64) TopicDetailProps {
 	currentUserID := component.LoginUserId(c)
 	canModerate := moderationservice.CanModerateAnyCategory(currentUserID, topic.CategoryIds)
+	if liveTopic == nil {
+		liveTopic = topic
+	}
+	if liveFirstPost == nil {
+		liveFirstPost = firstPost
+	}
+	questionOwnerID := uint64(0)
+	if topicpolicyservice.IsMarkableQuestion(liveTopic, liveFirstPost) {
+		questionOwnerID = liveTopic.UserId
+	}
 	postEntities, hasBefore, hasAfter := topicInitialPosts(topic, anchorPostNo, posts.WindowViewer{UserID: currentUserID, CanModerate: canModerate})
 	if anchorPostNo <= 1 && len(postEntities) == 0 && firstPost != nil && firstPost.Id != 0 {
 		postEntities = append(postEntities, firstPost)
@@ -1498,10 +1512,10 @@ func buildTopicDetailProps(c *gin.Context, topic *topics.Entity, firstPost *post
 			topic.PostSeq,
 			0,
 			firstPost,
+			questionOwnerID,
 		),
 		HotTopics: buildTopicHotTopics(currentUserID, topic.Id),
 		Permissions: TopicPermissions{
-			CanSetSolved:          topicpolicyservice.CanSetSolved(c.Request.Context(), currentUserID, topic, firstPost),
 			CanManageAgentReplies: currentUserID != 0 && currentUserID == topic.UserId && topic.TopicType == topics.TopicTypeForum && topic.VisibilityStatus == topics.VisibilityActive,
 			IsOwnTopic:            currentUserID == topic.UserId,
 			// 待审话题只有作者与审核员能看到：通过前不开放回复（回复接口同样拒绝）。
@@ -1531,7 +1545,7 @@ func topicInitialPosts(topic *topics.Entity, anchorPostNo uint64, viewer posts.W
 	return items, anchorPostNo > 1, hasAfter
 }
 
-func buildPostWindowPayloadFromEntities(postEntities []*posts.Entity, userMap map[uint64]*users.EntityComplete, currentUserID uint64, canModerate bool, hasBefore bool, hasAfter bool, total int64, maxPostNo uint64, anchorPostID uint64, firstPost *posts.Entity) PostWindowPayload {
+func buildPostWindowPayloadFromEntities(postEntities []*posts.Entity, userMap map[uint64]*users.EntityComplete, currentUserID uint64, canModerate bool, hasBefore bool, hasAfter bool, total int64, maxPostNo uint64, anchorPostID uint64, firstPost *posts.Entity, questionOwnerID uint64) PostWindowPayload {
 	// 对非版主过滤待审（ProcessStatus=2）帖子：待审内容不应出现在普通用户流中，
 	// 避免渲染为空占位；作者自己的待审帖保留（issue #975：作者能看到自己审核中的
 	// 内容）。封禁帖（ProcessStatus=1）保留现有"已处理"占位语义。
@@ -1545,7 +1559,7 @@ func buildPostWindowPayloadFromEntities(postEntities []*posts.Entity, userMap ma
 		}
 		postEntities = filtered
 	}
-	payloadPosts, replyTargets := buildPostPayloads(postEntities, userMap, currentUserID, canModerate, firstPost)
+	payloadPosts, replyTargets := buildPostPayloads(postEntities, userMap, currentUserID, canModerate, firstPost, questionOwnerID)
 	var beforePostNo uint64
 	var afterPostNo uint64
 	if len(postEntities) > 0 {
@@ -1565,7 +1579,17 @@ func buildPostWindowPayloadFromEntities(postEntities []*posts.Entity, userMap ma
 	}
 }
 
-func buildPostPayloads(postEntities []*posts.Entity, userMap map[uint64]*users.EntityComplete, currentUserID uint64, canModerate bool, firstPost *posts.Entity) ([]PostPayload, []ReplyTargetPayload) {
+func buildPostPayloads(postEntities []*posts.Entity, userMap map[uint64]*users.EntityComplete, currentUserID uint64, canModerate bool, firstPost *posts.Entity, questionOwnerID uint64) ([]PostPayload, []ReplyTargetPayload) {
+	// Eligibility is decided from the persisted public rows before pending
+	// owner revisions are projected onto the display copies below.
+	canMarkSolution := make(map[uint64]bool, len(postEntities))
+	if questionOwnerID != 0 && currentUserID == questionOwnerID {
+		for _, item := range postEntities {
+			if topicpolicyservice.CanMarkSolution(currentUserID, questionOwnerID, item) {
+				canMarkSolution[item.Id] = true
+			}
+		}
+	}
 	owned := make([]*posts.Entity, 0, len(postEntities))
 	for _, item := range postEntities {
 		if item == nil {
@@ -1744,6 +1768,8 @@ func buildPostPayloads(postEntities []*posts.Entity, userMap map[uint64]*users.E
 			LastEditor:         lastEditor,
 			LastEditedAt:       lastEditedAt,
 			IsAnswer:           isAnswer,
+			IsSolution:         item.IsSolution,
+			CanMarkSolution:    canMarkSolution[item.Id],
 		})
 	}
 

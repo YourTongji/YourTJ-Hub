@@ -14,9 +14,10 @@ semantics; [route coverage](coverage-matrix.md) explains the generated operation
 
 ## Question status
 
-`Current` The authenticated [question mutation](paths/forum-topic-policy.yaml) takes an explicit
-`topicId` and `solved` boolean. Page payloads mirror `topic.solved` and
-`permissions.canSetSolved` in the [web client](../../apps/gooseforum/resource/packages/client/src/contracts/payload.ts)
+`Current` The authenticated [reply solution mutation](paths/forum-topic-policy.yaml) takes an explicit
+`postId` and `solved` boolean and returns the topic id with the recomputed topic-level `solved` state.
+Page payloads mirror `topic.solved` and each reply floor's `isSolution` / `canMarkSolution` in the
+[web client](../../apps/gooseforum/resource/packages/client/src/contracts/payload.ts)
 and [Flutter models](../../apps/mobile/packages/core/lib/src/gen/topic.dart). Both flags default to
 false for older payloads. Unavailable quotes omit status. The server supplies the filter links in
 `tabs` and the next page URL in `pagination.nextUrl`.

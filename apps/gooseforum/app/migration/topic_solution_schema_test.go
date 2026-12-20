@@ -64,10 +64,16 @@ func assertTopicSolutionUpgrade(t *testing.T, db *gorm.DB) {
 	if err := tx.Migrator().DropIndex(&posts.Entity{}, "idx_posts_questions"); err != nil {
 		t.Fatal(err)
 	}
+	if err := tx.Migrator().DropIndex(&posts.Entity{}, "idx_posts_solution"); err != nil {
+		t.Fatal(err)
+	}
 	if err := tx.Migrator().DropIndex(&topics.Entity{}, "idx_topics_solution"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Migrator().DropColumn(&topics.Entity{}, "solved"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Migrator().DropColumn(&posts.Entity{}, "is_solution"); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Exec("INSERT INTO topics(id,title) VALUES (1707,'legacy')").Error; err != nil {
@@ -77,11 +83,20 @@ func assertTopicSolutionUpgrade(t *testing.T, db *gorm.DB) {
 		if err := upgradeTopicSolution(tx); err != nil {
 			t.Fatal(err)
 		}
+		if err := upgradePostSolution(tx); err != nil {
+			t.Fatal(err)
+		}
 		if err := tx.AutoMigrate(&topics.Entity{}, &posts.Entity{}); err != nil {
 			t.Fatal(err)
 		}
 		if !tx.Migrator().HasIndex(&posts.Entity{}, "idx_posts_questions") {
 			t.Fatal("missing question first-post index")
+		}
+		if !tx.Migrator().HasIndex(&posts.Entity{}, "idx_posts_solution") {
+			t.Fatal("missing post solution index")
+		}
+		if !tx.Migrator().HasColumn(&posts.Entity{}, "is_solution") {
+			t.Fatal("missing post solution column")
 		}
 		if !tx.Migrator().HasIndex(&topics.Entity{}, "idx_topics_solution") {
 			t.Fatal("missing solution index")
@@ -100,5 +115,29 @@ func assertTopicSolutionUpgrade(t *testing.T, db *gorm.DB) {
 		if err := tx.Save(&topic).Error; err != nil {
 			t.Fatal(err)
 		}
+	}
+	// The earlier topic-level flag has no floor to point at: adding the
+	// per-floor column resets any legacy solved topics to unsolved.
+	if err := tx.Migrator().DropIndex(&posts.Entity{}, "idx_posts_solution"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Migrator().DropColumn(&posts.Entity{}, "is_solution"); err != nil {
+		t.Fatal(err)
+	}
+	if err := upgradePostSolution(tx); err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.AutoMigrate(&topics.Entity{}, &posts.Entity{}); err != nil {
+		t.Fatal(err)
+	}
+	var legacy topics.Entity
+	if err := tx.First(&legacy, 1707).Error; err != nil {
+		t.Fatal(err)
+	}
+	if legacy.Solved {
+		t.Fatal("legacy topic-level solved must reset when adding per-floor solutions")
+	}
+	if !tx.Migrator().HasIndex(&posts.Entity{}, "idx_posts_solution") {
+		t.Fatal("missing post solution index after legacy reset")
 	}
 }

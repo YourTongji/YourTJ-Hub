@@ -49,7 +49,7 @@ type Entity struct {
 	LatestRevisionId    uint64    `gorm:"column:latest_revision_id;not null;default:0;index;" json:"-"`
 	PublishedRevisionId uint64    `gorm:"column:published_revision_id;not null;default:0;" json:"-"`
 	Id                  uint64    `gorm:"primaryKey;column:id;autoIncrement;not null;index:idx_posts_topic_public,priority:4;index:idx_posts_topic_id,priority:2;index:idx_posts_questions,priority:2;" json:"id"`
-	TopicId             uint64    `gorm:"column:topic_id;not null;default:0;index:idx_posts_topic_created,priority:1;uniqueIndex:idx_posts_topic_no,priority:1;index:idx_posts_topic_id,priority:1;index:idx_posts_topic_process,priority:1;index:idx_posts_topic_public,priority:1;index:idx_posts_questions,priority:1,where:post_no = 1 AND content_type = 1 AND deleted_at IS NULL;" json:"topicId"`
+	TopicId             uint64    `gorm:"column:topic_id;not null;default:0;index:idx_posts_topic_created,priority:1;uniqueIndex:idx_posts_topic_no,priority:1;index:idx_posts_topic_id,priority:1;index:idx_posts_topic_process,priority:1;index:idx_posts_topic_public,priority:1;index:idx_posts_questions,priority:1,where:post_no = 1 AND content_type = 1 AND deleted_at IS NULL;index:idx_posts_solution,priority:1,where:is_solution = TRUE;" json:"topicId"`
 	PostNo              uint64    `gorm:"column:post_no;not null;default:0;uniqueIndex:idx_posts_topic_no,priority:2;" json:"postNo"`
 	UserId              uint64    `gorm:"column:user_id;not null;default:0;index;index:idx_posts_actor_topics,priority:1;index:idx_posts_topic_public,priority:3;" json:"userId"`
 	ReplyToPostId       uint64    `gorm:"column:reply_to_post_id;not null;default:0;" json:"replyToPostId"`
@@ -70,8 +70,12 @@ type Entity struct {
 	// IsAnonymous 楼层是否匿名发布（wiki 评论区，issue #524）。user_id 恒存真实作者，
 	// 匿名只是展示层掩码：公开 DTO 隐藏用户名/头像/主页链接，作者本人经 IsOwnPost
 	// 管理自己的楼层；治理侧（举报/版主）不泄露作者，仅 Admin 填理由可揭示并留审计。
-	IsAnonymous bool           `gorm:"column:is_anonymous;not null;default:false;" json:"isAnonymous"`
-	DeletedAt   gorm.DeletedAt `json:"-"`
+	IsAnonymous bool `gorm:"column:is_anonymous;not null;default:false;" json:"isAnonymous"`
+	// IsSolution marks a reply floor the question owner selected as a solution.
+	// Several replies may be marked; topics.solved mirrors whether any visible
+	// solution floor remains (see solution.go).
+	IsSolution bool           `gorm:"column:is_solution;not null;default:false;" json:"isSolution"`
+	DeletedAt  gorm.DeletedAt `json:"-"`
 
 	// 删除生命周期状态（visibility_status × retention_status）
 	VisibilityStatus string `gorm:"column:visibility_status;type:varchar(32);not null;default:'ACTIVE';index:idx_posts_visibility_retention,priority:1;" json:"-"`

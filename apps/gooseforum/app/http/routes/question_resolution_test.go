@@ -14,6 +14,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topicCategoryIndex"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/hotdataserve"
+	"gorm.io/gorm"
 )
 
 func TestAgentTopicSortContract(t *testing.T) {
@@ -34,76 +35,165 @@ func TestAgentTopicSortContract(t *testing.T) {
 	}
 }
 
-func TestQuestionResolutionHTTP(t *testing.T) {
+type solutionResult struct {
+	TopicId uint64 `json:"topicId"`
+	Solved  bool   `json:"solved"`
+}
+
+type solutionDetailPost struct {
+	ID              uint64 `json:"id"`
+	PostNo          uint64 `json:"postNo"`
+	IsSolution      bool   `json:"isSolution"`
+	CanMarkSolution bool   `json:"canMarkSolution"`
+}
+
+type solutionDetailPage struct {
+	Props struct {
+		Topic struct {
+			Title  string `json:"title"`
+			Solved bool   `json:"solved"`
+		} `json:"topic"`
+		Permissions struct {
+			CanPost bool `json:"canPost"`
+		} `json:"permissions"`
+		PostStream struct {
+			Posts []solutionDetailPost `json:"posts"`
+		} `json:"postStream"`
+	} `json:"props"`
+}
+
+func (p solutionDetailPage) post(id uint64) solutionDetailPost {
+	for _, item := range p.Props.PostStream.Posts {
+		if item.ID == id {
+			return item
+		}
+	}
+	return solutionDetailPost{}
+}
+
+func decodeSolutionDetail(t *testing.T, body []byte, status int) solutionDetailPage {
+	t.Helper()
+	var page solutionDetailPage
+	if err := json.Unmarshal(body, &page); err != nil || status != 200 {
+		t.Fatalf("detail status=%d err=%v body=%.500s", status, err, body)
+	}
+	return page
+}
+
+func TestPostSolutionHTTP(t *testing.T) {
 	setupHTTPContractTest(t)
 	conn := setupAgentForumTestDB(t)
 	router := agentForumRouter()
 	router.GET("/p/post/:id", middleware.JWTAuth, forum.TopicDetail)
 	owner := createHTTPContractUser(t, conn, contractTestID())
 	peer := createHTTPContractUser(t, conn, contractTestID())
+	other := createHTTPContractUser(t, conn, contractTestID())
 	token := contractSessionToken(t, owner)
-	other := contractSessionToken(t, peer)
+	peerToken := contractSessionToken(t, peer)
+	otherToken := contractSessionToken(t, other)
 	id := contractTestID()
-	createContractPublishedTopic(t, conn, id, id+1, owner.Id)
+	firstPostID := id + 1
+	replyA := id + 2
+	replyB := id + 3
+	ownReply := id + 4
+	createContractPublishedTopic(t, conn, id, firstPostID, owner.Id)
 	update := func(table string, key uint64, changes map[string]any) {
 		t.Helper()
 		if err := conn.Table(table).Where("id = ?", key).Updates(changes).Error; err != nil {
 			t.Fatal(err)
 		}
 	}
-	const path = "/api/forum/topics/solution"
-	set := func(user string, value bool, want string) {
+	// createContractReplyPost inserts post_no=2; park each earlier reply out of
+	// the (topic_id, post_no) unique index until the next one is created.
+	createContractReplyPost(t, conn, replyA, id, peer.Id)
+	update("posts", replyA, map[string]any{"post_no": 10})
+	createContractReplyPost(t, conn, replyB, id, other.Id)
+	update("posts", replyB, map[string]any{"post_no": 3})
+	createContractReplyPost(t, conn, ownReply, id, owner.Id)
+	update("posts", ownReply, map[string]any{"post_no": 4})
+	update("posts", replyA, map[string]any{"post_no": 2})
+
+	// Another owner's question: marking its reply must stay denied.
+	foreignTopic := contractTestID()
+	foreignFirst := foreignTopic + 1
+	foreignReply := foreignTopic + 2
+	createContractPublishedTopic(t, conn, foreignTopic, foreignFirst, peer.Id)
+	createContractReplyPost(t, conn, foreignReply, foreignTopic, other.Id)
+	update("posts", foreignFirst, map[string]any{"content_type": posts.ContentTypeQuestion})
+
+	const path = "/api/forum/posts/solution"
+	set := func(user string, postID uint64, value bool) contractEnvelope {
 		t.Helper()
-		rec := serveJSON(router, path, fmt.Sprintf(`{"topicId":%d,"solved":%t}`, id, value), user)
+		rec := serveJSON(router, path, fmt.Sprintf(`{"postId":%d,"solved":%t}`, postID, value), user)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("status=%d %s", rec.Code, rec.Body.String())
 		}
-		env := decodeContractEnvelope(t, rec)
-		if want != "" {
-			assertFixtureEnvelope(t, env, contractFixture(t, "admin-topic-delete-operation-denied.json"))
-			if env.Code == 0 || env.MessageCode != want {
-				t.Fatalf("expected %s: %s", want, rec.Body.String())
-			}
-		} else if env.Code != 0 || string(env.Result) != "true" {
-			t.Fatalf("expected successful mutation: %s", rec.Body.String())
-		} else {
-			assertFixtureEnvelope(t, env, contractFixture(t, "result-true.json"))
+		return decodeContractEnvelope(t, rec)
+	}
+	expectOK := func(env contractEnvelope, wantTopic uint64, wantSolved bool) {
+		t.Helper()
+		if env.Code != 0 {
+			t.Fatalf("expected success: %+v", env)
+		}
+		var result solutionResult
+		if err := json.Unmarshal(env.Result, &result); err != nil || result.TopicId != wantTopic || result.Solved != wantSolved {
+			t.Fatalf("want topic=%d solved=%v, got %s (%v)", wantTopic, wantSolved, env.Result, err)
 		}
 	}
-	detail := func(user string, solved, allowed bool) {
+	expectDenied := func(env contractEnvelope, want string) {
+		t.Helper()
+		if env.Code == 0 || env.MessageCode != want {
+			t.Fatalf("expected %s: %+v", want, env)
+		}
+	}
+	detail := func(user string) solutionDetailPage {
 		t.Helper()
 		rec := getTopicPage(router, id, user)
-		var page struct {
-			Props struct {
-				Topic       struct{ Solved *bool }
-				Permissions struct{ CanSetSolved *bool }
-			}
-		}
-		if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil || rec.Code != 200 || page.Props.Topic.Solved == nil || *page.Props.Topic.Solved != solved || page.Props.Permissions.CanSetSolved == nil || *page.Props.Permissions.CanSetSolved != allowed {
-			t.Fatalf("detail want solved=%v allowed=%v, got %d %.500s", solved, allowed, rec.Code, rec.Body.String())
-		}
+		return decodeSolutionDetail(t, rec.Body.Bytes(), rec.Code)
 	}
 	const denied = "topic.operationDenied"
-	if rec := serveJSON(router, path, fmt.Sprintf(`{"topicId":%d,"solved":true}`, id), ""); rec.Code != 401 {
+
+	if rec := serveJSON(router, path, fmt.Sprintf(`{"postId":%d,"solved":true}`, replyA), ""); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("guest=%d", rec.Code)
 	}
-	if rec := serveJSON(router, path, fmt.Sprintf(`{"topicId":%d}`, id), token); decodeContractEnvelope(t, rec).MessageCode != "common.request.invalidParams" {
+	if rec := serveJSON(router, path, fmt.Sprintf(`{"postId":%d}`, replyA), token); decodeContractEnvelope(t, rec).MessageCode != "common.request.invalidParams" {
 		t.Fatalf("missing flag: %s", rec.Body.String())
 	}
-	set(token, true, denied) // not a question
-	update("posts", id+1, map[string]any{"content_type": posts.ContentTypeQuestion})
-	detail(token, false, false)
-	set(token, true, denied)
-	createContractReplyPost(t, conn, id+2, id, owner.Id)
-	set(token, true, denied) // self reply
-	update("posts", id+2, map[string]any{"user_id": peer.Id, "process_status": posts.ProcessStatusPending})
-	set(token, true, denied)
-	update("posts", id+2, map[string]any{"process_status": 0, "visibility_status": posts.VisibilityUserDeleted})
-	set(token, true, denied)
-	update("posts", id+2, map[string]any{"visibility_status": posts.VisibilityActive})
-	set(other, true, denied)
-	detail(other, false, false)
-	detail(token, false, true)
+	if rec := serveJSON(router, path, `{"postId":0,"solved":true}`, token); decodeContractEnvelope(t, rec).MessageCode != "common.request.invalidParams" {
+		t.Fatalf("missing post: %s", rec.Body.String())
+	}
+	expectDenied(set(token, contractTestID()+500, true), "post.notFound")
+	expectDenied(set(token, replyA, true), denied) // not a question yet
+
+	update("posts", firstPostID, map[string]any{"content_type": posts.ContentTypeQuestion})
+	page := detail(token)
+	if page.Props.Topic.Solved || !page.post(replyA).CanMarkSolution || !page.post(replyB).CanMarkSolution ||
+		page.post(ownReply).CanMarkSolution || page.post(firstPostID).CanMarkSolution || page.post(replyA).IsSolution {
+		t.Fatalf("owner detail permissions wrong: %+v", page.Props.PostStream.Posts)
+	}
+	peerPage := detail(peerToken)
+	if peerPage.post(replyA).CanMarkSolution || peerPage.post(replyB).CanMarkSolution {
+		t.Fatalf("non-owner must not see checkboxes: %+v", peerPage.Props.PostStream.Posts)
+	}
+	expectDenied(set(peerToken, replyA, true), denied)
+	expectDenied(set(otherToken, replyA, true), denied)
+	expectDenied(set(token, firstPostID, true), denied)  // first post is not a reply floor
+	expectDenied(set(token, ownReply, true), denied)     // own reply cannot be a solution
+	expectDenied(set(token, foreignReply, true), denied) // another owner's question
+
+	update("posts", replyA, map[string]any{"process_status": posts.ProcessStatusPending})
+	expectDenied(set(token, replyA, true), denied)
+	update("posts", replyA, map[string]any{"process_status": posts.ProcessStatusNormal})
+	update("posts", replyA, map[string]any{"visibility_status": posts.VisibilityUserDeleted})
+	expectDenied(set(token, replyA, true), denied)
+	update("posts", replyA, map[string]any{"visibility_status": posts.VisibilityActive})
+	update("posts", replyA, map[string]any{"retention_status": posts.RetentionPurged})
+	expectDenied(set(token, replyA, true), denied)
+	update("posts", replyA, map[string]any{"retention_status": posts.RetentionNormal})
+	update("posts", replyA, map[string]any{"deleted_at": contractInteractionTime})
+	expectDenied(set(token, replyA, true), denied)
+	update("posts", replyA, map[string]any{"deleted_at": nil})
+
 	for _, tc := range []struct {
 		column    string
 		bad, good any
@@ -114,38 +204,78 @@ func TestQuestionResolutionHTTP(t *testing.T) {
 		{"status", 0, 1},
 	} {
 		update("topics", id, map[string]any{tc.column: tc.bad})
-		set(token, true, denied)
+		expectDenied(set(token, replyA, true), denied)
 		update("topics", id, map[string]any{tc.column: tc.good})
 	}
-	update("posts", id+1, map[string]any{"process_status": posts.ProcessStatusPending})
-	set(token, true, denied)
-	update("posts", id+1, map[string]any{"process_status": posts.ProcessStatusNormal})
+	update("posts", firstPostID, map[string]any{"process_status": posts.ProcessStatusPending})
+	expectDenied(set(token, replyA, true), denied)
+	update("posts", firstPostID, map[string]any{"process_status": posts.ProcessStatusNormal})
+
 	before := topics.Get(id)
-	set(token, true, "")
-	set(token, true, "")
-	detail(token, true, true)
-	detail(other, true, false)
+	expectOK(set(token, replyA, true), id, true)
+	expectOK(set(token, replyA, true), id, true) // idempotent retry
 	if !topics.Get(id).UpdatedAt.Equal(before.UpdatedAt) {
 		t.Fatal("changing resolution must not bump the topic")
 	}
-	// A withdrawn answer cannot trap the author in the solved state.
-	update("posts", id+2, map[string]any{"deleted_at": contractInteractionTime})
-	detail(token, true, true)
-	set(token, false, "")
-	set(token, false, "")
-	set(token, true, denied)
-	detail(token, false, false)
-	// A persona is display-only, not a new owner. A regular reply or an
-	// answer explicitly targeting the first post both qualify.
+	page = detail(token)
+	if !page.Props.Topic.Solved || !page.post(replyA).IsSolution || !page.post(replyA).CanMarkSolution {
+		t.Fatalf("marked floor not reflected: %+v", page.Props)
+	}
+	if peerPage = detail(peerToken); !peerPage.Props.Topic.Solved || !peerPage.post(replyA).IsSolution || peerPage.post(replyA).CanMarkSolution {
+		t.Fatalf("reader view wrong: %+v", peerPage.Props)
+	}
+
+	// Several answers can be solutions; clearing one keeps the topic solved.
+	expectOK(set(token, replyB, true), id, true)
+	expectOK(set(token, replyA, false), id, true)
+	page = detail(token)
+	if !page.Props.Topic.Solved || page.post(replyA).IsSolution || !page.post(replyB).IsSolution {
+		t.Fatalf("multiple solutions wrong: %+v", page.Props)
+	}
+	expectOK(set(token, replyB, false), id, false)
+	page = detail(token)
+	if page.Props.Topic.Solved || page.post(replyB).IsSolution {
+		t.Fatalf("clearing the last solution must reopen: %+v", page.Props)
+	}
+
+	// A deleted or moderated solution floor no longer keeps the topic solved.
+	expectOK(set(token, replyA, true), id, true)
+	if err := posts.MarkUserDeleted(replyA, peer.Id, ""); err != nil {
+		t.Fatal(err)
+	}
+	if topics.Get(id).Solved {
+		t.Fatal("deleting the solution floor must clear the solved mirror")
+	}
+	expectDenied(set(token, replyA, false), denied)
+	expectOK(set(token, replyB, true), id, true)
+	if err := conn.Transaction(func(tx *gorm.DB) error {
+		return posts.UpdateProcessStatusTx(tx, replyB, posts.ProcessStatusBlocked)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if topics.Get(id).Solved {
+		t.Fatal("blocking the solution floor must clear the solved mirror")
+	}
+	if err := conn.Transaction(func(tx *gorm.DB) error {
+		return posts.UpdateProcessStatusTx(tx, replyB, posts.ProcessStatusNormal)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !topics.Get(id).Solved {
+		t.Fatal("restoring the solution floor must restore the solved mirror")
+	}
+	expectOK(set(token, replyB, false), id, false)
+
+	// A persona is display-only, not a new owner.
 	update("topics", id, map[string]any{"persona_uid": "anon-question"})
-	update("posts", id+1, map[string]any{"persona_uid": "anon-question", "is_anonymous": true})
-	update("posts", id+2, map[string]any{"deleted_at": nil, "reply_to_post_id": id + 1})
-	set(other, true, denied)
-	set(token, true, "")
-	set(token, false, "")
+	update("posts", firstPostID, map[string]any{"persona_uid": "anon-question", "is_anonymous": true})
+	update("posts", replyB, map[string]any{"reply_to_post_id": firstPostID})
+	expectDenied(set(otherToken, replyB, true), denied)
+	expectOK(set(token, replyB, true), id, true)
+	expectOK(set(token, replyB, false), id, false)
 }
 
-func TestQuestionResolutionPendingRevisionHTTP(t *testing.T) {
+func TestPostSolutionPendingRevisionHTTP(t *testing.T) {
 	setupHTTPContractTest(t)
 	conn := setupAgentForumTestDB(t)
 	router := agentForumRouter()
@@ -160,7 +290,7 @@ func TestQuestionResolutionPendingRevisionHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A pending first-post edit is projected onto the owner's detail preview,
-	// while the published row (and SetSolved) stays on the normal row.
+	// while the published rows (and SetPostSolution) stay on the normal row.
 	published := postRevisions.Entity{PostId: id + 1, Version: 1, EditorId: owner.Id, Title: "Published title", Content: "published", RenderedHTML: "<p>published</p>", ContentType: posts.ContentTypeQuestion, ProcessStatus: posts.ProcessStatusNormal}
 	if err := conn.Create(&published).Error; err != nil {
 		t.Fatal(err)
@@ -175,39 +305,30 @@ func TestQuestionResolutionPendingRevisionHTTP(t *testing.T) {
 	}).Error; err != nil {
 		t.Fatal(err)
 	}
-	type detailPage struct {
-		Props struct {
-			Topic struct {
-				Title  string
-				Solved *bool
-			}
-			Permissions struct {
-				CanSetSolved *bool
-				CanPost      *bool
-			}
-		}
-	}
-	checkDetail := func(wantSolved, wantAllowed bool) {
+	checkDetail := func(wantSolved, wantMarked bool) {
 		t.Helper()
 		rec := getTopicPage(router, id, token)
-		var page detailPage
-		if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil || rec.Code != 200 || page.Props.Topic.Title != "Pending title" || page.Props.Topic.Solved == nil || *page.Props.Topic.Solved != wantSolved || page.Props.Permissions.CanSetSolved == nil || *page.Props.Permissions.CanSetSolved != wantAllowed || page.Props.Permissions.CanPost == nil || !*page.Props.Permissions.CanPost {
-			t.Fatalf("pending revision detail want solved=%v allowed=%v canPost=true, got %d %.500s", wantSolved, wantAllowed, rec.Code, rec.Body.String())
+		page := decodeSolutionDetail(t, rec.Body.Bytes(), rec.Code)
+		reply := page.post(id + 2)
+		if page.Props.Topic.Title != "Pending title" || page.Props.Topic.Solved != wantSolved ||
+			!page.Props.Permissions.CanPost || !reply.CanMarkSolution || reply.IsSolution != wantMarked {
+			t.Fatalf("pending revision detail want solved=%v marked=%v, got %+v", wantSolved, wantMarked, page.Props)
 		}
 	}
-	checkDetail(false, true)
-	rec := serveJSON(router, "/api/forum/topics/solution", fmt.Sprintf(`{"topicId":%d,"solved":true}`, id), token)
+	checkDetail(false, false)
+	rec := serveJSON(router, "/api/forum/posts/solution", fmt.Sprintf(`{"postId":%d,"solved":true}`, id+2), token)
 	env := decodeContractEnvelope(t, rec)
-	if rec.Code != http.StatusOK || env.Code != 0 || string(env.Result) != "true" {
-		t.Fatalf("set solved during pending revision: %d %s", rec.Code, rec.Body.String())
+	var result solutionResult
+	if rec.Code != http.StatusOK || env.Code != 0 || json.Unmarshal(env.Result, &result) != nil || result.TopicId != id || !result.Solved {
+		t.Fatalf("mark solution during pending revision: %d %s", rec.Code, rec.Body.String())
 	}
 	checkDetail(true, true)
-	rec = serveJSON(router, "/api/forum/topics/solution", fmt.Sprintf(`{"topicId":%d,"solved":false}`, id), token)
+	rec = serveJSON(router, "/api/forum/posts/solution", fmt.Sprintf(`{"postId":%d,"solved":false}`, id+2), token)
 	env = decodeContractEnvelope(t, rec)
-	if rec.Code != http.StatusOK || env.Code != 0 || string(env.Result) != "true" {
-		t.Fatalf("reopen during pending revision: %d %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusOK || env.Code != 0 || json.Unmarshal(env.Result, &result) != nil || result.Solved {
+		t.Fatalf("clear solution during pending revision: %d %s", rec.Code, rec.Body.String())
 	}
-	checkDetail(false, true)
+	checkDetail(false, false)
 }
 
 func TestQuestionResolutionFeedHTTP(t *testing.T) {
@@ -269,7 +390,7 @@ func TestQuestionResolutionFeedHTTP(t *testing.T) {
 	check("latest", true, false)
 	check("unsolved", true, false)
 	check("solved", false, false)
-	if rec := serveJSON(router, "/api/forum/topics/solution", fmt.Sprintf(`{"topicId":%d,"solved":true}`, id), contractSessionToken(t, owner)); rec.Code != 200 || decodeContractEnvelope(t, rec).Code != 0 {
+	if rec := serveJSON(router, "/api/forum/posts/solution", fmt.Sprintf(`{"postId":%d,"solved":true}`, id+2), contractSessionToken(t, owner)); rec.Code != 200 || decodeContractEnvelope(t, rec).Code != 0 {
 		t.Fatalf("update=%d %s", rec.Code, rec.Body.String())
 	}
 	check("latest", true, true)

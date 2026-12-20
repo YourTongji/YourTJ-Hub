@@ -669,7 +669,21 @@ OidcExchangeSuccess:
         result:
           $ref: '#/OidcExchangeResult'
 
-SetTopicSolutionRequest:
+SetPostSolutionRequest:
+  type: object
+  required: [postId, solved]
+  properties:
+    postId:
+      type: integer
+      format: uint64
+      minimum: 1
+      description: Reply floor in the caller's question. Missing or zero fails validation with `common.request.invalidParams`.
+    solved:
+      type: boolean
+      description: True marks this reply floor as a solution; false clears the mark. Several floors may be marked.
+  additionalProperties: false
+
+SetPostSolutionResult:
   type: object
   required: [topicId, solved]
   properties:
@@ -679,8 +693,21 @@ SetTopicSolutionRequest:
       minimum: 1
     solved:
       type: boolean
-      description: Desired question state. False explicitly reopens a solved question.
-  additionalProperties: false
+      description: Topic-level solved state after the write; true while at least one visible solution floor remains.
+
+SetPostSolutionSuccess:
+  allOf:
+    - $ref: '#/ApiSuccess'
+    - type: object
+      required: [result]
+      properties:
+        result:
+          $ref: '#/SetPostSolutionResult'
+
+SetPostSolutionResponse:
+  oneOf:
+    - $ref: '#/SetPostSolutionSuccess'
+    - $ref: '#/ApiFailure'
 
 UpdateTopicAgentRepliesRequest:
   type: object
@@ -1106,7 +1133,7 @@ SearchResultPayload:
 # record.
 PostPayload:
   type: object
-  required: [id, topicId, postNo, content, renderedContent, processStatus, isHidden, isAuthorDeleted, isModeratorRemoved, canModerate, author, createdAt, isOwnPost, updatedAt, revisionCount, likeCount, isLiked, isBookmarked, isAnswer]
+  required: [id, topicId, postNo, content, renderedContent, processStatus, isHidden, isAuthorDeleted, isModeratorRemoved, canModerate, author, createdAt, isOwnPost, updatedAt, revisionCount, likeCount, isLiked, isBookmarked, isAnswer, isSolution, canMarkSolution]
   properties:
     mentions:
       type: array
@@ -1188,6 +1215,12 @@ PostPayload:
     isAnswer:
       type: boolean
       description: True only when the topic is a Question (contentType=1), the post is not the first post, and it replies to the question itself.
+    isSolution:
+      type: boolean
+      description: True when the question owner marked this reply floor as a solution. Several floors may be marked.
+    canMarkSolution:
+      type: boolean
+      description: True only for the question owner on a public, approved reply floor written by another account.
     images:
       type: array
       maxItems: 9

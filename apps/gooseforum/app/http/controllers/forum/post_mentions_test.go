@@ -21,7 +21,7 @@ func TestPostPayloadMentionsRespectSourceAndVisibility(t *testing.T) {
 		if hidden {
 			entity.ProcessStatus = 1
 		}
-		payload, _ := buildPostPayloads([]*posts.Entity{entity}, map[uint64]*users.EntityComplete{user.Id: user}, 0, false, entity)
+		payload, _ := buildPostPayloads([]*posts.Entity{entity}, map[uint64]*users.EntityComplete{user.Id: user}, 0, false, entity, 0)
 		raw, err := json.Marshal(payload[0])
 		if err != nil {
 			t.Fatal(err)
