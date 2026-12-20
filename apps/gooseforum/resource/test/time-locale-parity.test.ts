@@ -7,7 +7,7 @@ import en from '../src/locales/en'
 import ja from '../src/locales/ja'
 import zh from '../src/locales/zh'
 import { timeAgo } from '../src/runtime/format'
-import { i18n, setLocale, type Locale } from '../src/runtime/i18n'
+import { i18n, setLocale, supportedLocales, type Locale } from '../src/runtime/i18n'
 
 const locales: Record<Locale, { time: Record<string, string> }> = { zh, en, ja, de }
 
@@ -22,7 +22,7 @@ function goTimeMessages(locale: Locale) {
 }
 
 describe('relative time copy stays aligned between Go SSR and Web locales', () => {
-  test.each(['zh', 'en', 'ja', 'de'] as const)('%s time.* keys and values match', (locale) => {
+  test.each([...supportedLocales])('%s time.* keys and values match', (locale) => {
     expect(goTimeMessages(locale)).toEqual(locales[locale].time)
   })
 })
