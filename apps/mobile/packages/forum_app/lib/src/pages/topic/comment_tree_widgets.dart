@@ -86,25 +86,14 @@ class TreeRootCommentTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   _TreeAuthorHeader(post: post, isOp: isOp, nameFontSize: 15),
-                  if (post.isSolution ||
-                      (!readOnly && post.canMarkSolution)) ...<Widget>[
+                  if (post.isSolution) ...<Widget>[
                     const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: <Widget>[
-                        if (post.isSolution)
-                          PostSolutionStamp(
-                            key: Key('post-solution-stamp-${post.id}'),
-                            label: l10n.questionSolutionStamp,
-                          ),
-                        if (!readOnly && post.canMarkSolution)
-                          PostSolutionCheck(
-                            postId: post.id,
-                            isSolution: post.isSolution,
-                            onChanged: onSolutionChanged ?? (_, _, _) {},
-                          ),
-                      ],
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: PostSolutionStamp(
+                        key: Key('post-solution-stamp-${post.id}'),
+                        label: l10n.questionSolutionStamp,
+                      ),
                     ),
                   ],
                   if (thread.orphanReplyTarget != null) ...<Widget>[
@@ -138,7 +127,21 @@ class TreeRootCommentTile extends StatelessWidget {
                   if (!readOnly)
                     PostActions(
                       compact: true,
-                      leadingMeta: timeMeta,
+                      leadingMeta: (!readOnly && post.canMarkSolution)
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                timeMeta,
+                                const SizedBox(width: 8),
+                                PostSolutionCheck(
+                                  postId: post.id,
+                                  isSolution: post.isSolution,
+                                  onChanged:
+                                      onSolutionChanged ?? (_, _, _) {},
+                                ),
+                              ],
+                            )
+                          : timeMeta,
                       post: post,
                       topicTitle: topicTitle,
                       topicAvailable: topicAvailable,
@@ -229,25 +232,14 @@ class TreeChildCommentTile extends StatelessWidget {
                     isOp: isOp,
                     nameFontSize: 14,
                   ),
-                  if (post.isSolution ||
-                      (!readOnly && post.canMarkSolution)) ...<Widget>[
+                  if (post.isSolution) ...<Widget>[
                     const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: <Widget>[
-                        if (post.isSolution)
-                          PostSolutionStamp(
-                            key: Key('post-solution-stamp-${post.id}'),
-                            label: l10n.questionSolutionStamp,
-                          ),
-                        if (!readOnly && post.canMarkSolution)
-                          PostSolutionCheck(
-                            postId: post.id,
-                            isSolution: post.isSolution,
-                            onChanged: onSolutionChanged ?? (_, _, _) {},
-                          ),
-                      ],
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: PostSolutionStamp(
+                        key: Key('post-solution-stamp-${post.id}'),
+                        label: l10n.questionSolutionStamp,
+                      ),
                     ),
                   ],
                   const SizedBox(height: 3),
@@ -278,7 +270,21 @@ class TreeChildCommentTile extends StatelessWidget {
                   if (!readOnly)
                     PostActions(
                       compact: true,
-                      leadingMeta: timeMeta,
+                      leadingMeta: (!readOnly && post.canMarkSolution)
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                timeMeta,
+                                const SizedBox(width: 8),
+                                PostSolutionCheck(
+                                  postId: post.id,
+                                  isSolution: post.isSolution,
+                                  onChanged:
+                                      onSolutionChanged ?? (_, _, _) {},
+                                ),
+                              ],
+                            )
+                          : timeMeta,
                       post: post,
                       topicTitle: topicTitle,
                       topicAvailable: topicAvailable,

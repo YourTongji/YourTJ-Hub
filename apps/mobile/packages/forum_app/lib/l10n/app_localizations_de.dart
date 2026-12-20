@@ -468,14 +468,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get questionUnsolved => 'Offen';
 
   @override
-  String get questionSolutionCheck => 'Erledigt';
+  String get questionSolutionMark => 'Als Lösung markieren';
+
+  @override
+  String get questionSolutionUnmark => 'Lösung entfernen';
 
   @override
   String get questionSolutionStamp => 'Lösung';
-
-  @override
-  String get questionSolutionHint =>
-      'Diese Antwort als Lösung markieren (mehrere möglich)';
 
   @override
   String get questionFailed =>

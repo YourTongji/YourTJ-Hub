@@ -4035,24 +4035,14 @@ class _PostCard extends StatelessWidget {
                 ),
             ],
           ),
-          if (post.isSolution || (!readOnly && post.canMarkSolution)) ...[
+          if (post.isSolution) ...[
             const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: <Widget>[
-                if (post.isSolution)
-                  PostSolutionStamp(
-                    key: Key('post-solution-stamp-${post.id}'),
-                    label: l10n.questionSolutionStamp,
-                  ),
-                if (!readOnly && post.canMarkSolution)
-                  PostSolutionCheck(
-                    postId: post.id,
-                    isSolution: post.isSolution,
-                    onChanged: onSolutionChanged,
-                  ),
-              ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: PostSolutionStamp(
+                key: Key('post-solution-stamp-${post.id}'),
+                label: l10n.questionSolutionStamp,
+              ),
             ),
           ],
           if (post.replyToUsername != null) ...[
@@ -4104,11 +4094,23 @@ class _PostCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 6),
-          GfText(
-            timeAgo(post.createdAt, l10n: l10n),
-            style: GfTheme.typographyOf(
-              context,
-            ).caption.copyWith(fontSize: 12, color: colors.textSecondary),
+          Row(
+            children: <Widget>[
+              GfText(
+                timeAgo(post.createdAt, l10n: l10n),
+                style: GfTheme.typographyOf(
+                  context,
+                ).caption.copyWith(fontSize: 12, color: colors.textSecondary),
+              ),
+              if (!readOnly && post.canMarkSolution) ...<Widget>[
+                const SizedBox(width: 10),
+                PostSolutionCheck(
+                  postId: post.id,
+                  isSolution: post.isSolution,
+                  onChanged: onSolutionChanged,
+                ),
+              ],
+            ],
           ),
           // Actions use the complete reading column. Sharing a flex row with
           // the date needlessly forced a phone's five actions onto two lines.

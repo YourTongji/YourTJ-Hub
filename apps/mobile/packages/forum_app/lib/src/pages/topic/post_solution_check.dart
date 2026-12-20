@@ -8,7 +8,7 @@ import '../../providers.dart';
 typedef PostSolutionChanged =
     void Function(int postId, bool isSolution, bool topicSolved);
 
-/// Owner-only checkbox on a reply floor that marks or clears it as a solution.
+/// Owner-only checkbox that marks or clears a reply floor as a solution.
 class PostSolutionCheck extends ConsumerStatefulWidget {
   const PostSolutionCheck({
     super.key,
@@ -61,42 +61,31 @@ class _PostSolutionCheckState extends ConsumerState<PostSolutionCheck> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final colors = GfTheme.colorsOf(context);
+    final label = widget.isSolution
+        ? l.questionSolutionUnmark
+        : l.questionSolutionMark;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        SizedBox(
-          width: 22,
-          height: 22,
-          child: Checkbox(
-            key: Key('post-solution-check-${widget.postId}'),
-            value: widget.isSolution,
-            onChanged: _saving ? null : (_) => _toggle(),
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            visualDensity: VisualDensity.compact,
-            activeColor: colors.success,
-            side: BorderSide(color: colors.success, width: 1.5),
-          ),
-        ),
-        const SizedBox(width: 4),
-        InkWell(
-          onTap: _saving ? null : _toggle,
-          borderRadius: BorderRadius.circular(GfRadius.full),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-            child: GfText(
-              l.questionSolutionCheck,
-              style: GfTheme.typographyOf(context).caption.copyWith(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: widget.isSolution
-                    ? colors.success
-                    : colors.textSecondary,
-              ),
+        Tooltip(
+          message: label,
+          child: SizedBox(
+            width: 24,
+            height: 24,
+            child: Checkbox(
+              key: Key('post-solution-check-${widget.postId}'),
+              value: widget.isSolution,
+              onChanged: _saving ? null : (_) => _toggle(),
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              activeColor: colors.success,
+              side: BorderSide(color: colors.success, width: 1.5),
+              semanticLabel: label,
             ),
           ),
         ),
         if (_failed) ...<Widget>[
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
           Semantics(
             key: Key('post-solution-error-${widget.postId}'),
             liveRegion: true,

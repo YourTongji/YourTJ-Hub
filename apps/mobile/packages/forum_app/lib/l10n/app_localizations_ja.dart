@@ -450,13 +450,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get questionUnsolved => '未解決';
 
   @override
-  String get questionSolutionCheck => '完了';
+  String get questionSolutionMark => '解決策としてマーク';
+
+  @override
+  String get questionSolutionUnmark => '解決策を解除';
 
   @override
   String get questionSolutionStamp => '解決策';
-
-  @override
-  String get questionSolutionHint => 'この返信を解決策としてマーク（複数可）';
 
   @override
   String get questionFailed => '解決状況を更新できませんでした。もう一度お試しください。';

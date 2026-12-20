@@ -31,22 +31,22 @@ async function toggle(event: Event) {
 </script>
 
 <template>
-  <span class="inline-flex items-center gap-1.5">
+  <span class="inline-flex items-center">
     <label
-      class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-line px-2 py-0.5 text-[11px] font-semibold text-base-content/70 transition hover:border-success/50 hover:text-success"
-      :class="checked ? 'border-success/60 bg-success/10 text-success' : ''"
-      :title="t('questionStatus.solutionHint')"
+      class="inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md transition focus-within:ring-2 focus-within:ring-primary focus-within:ring-offset-2 hover:bg-success/10 sm:h-8 sm:w-8"
+      :class="checked ? 'bg-success/10 text-success' : 'text-icon-muted hover:text-success'"
+      :title="checked ? t('questionStatus.solutionUnmark') : t('questionStatus.solutionMark')"
     >
       <input
         type="checkbox"
         class="checkbox checkbox-xs checkbox-success"
         :checked="checked"
         :disabled="saving"
+        :aria-label="checked ? t('questionStatus.solutionUnmark') : t('questionStatus.solutionMark')"
         data-test="post-solution-check"
         @change="toggle"
       />
-      <span>{{ t('questionStatus.solutionCheck') }}</span>
     </label>
-    <span v-if="error" role="alert" class="text-[11px] text-error">{{ error }}</span>
+    <span v-if="error" role="alert" class="ms-1 text-[11px] text-error">{{ error }}</span>
   </span>
 </template>

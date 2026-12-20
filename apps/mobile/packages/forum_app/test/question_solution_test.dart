@@ -298,7 +298,6 @@ void main() {
       final container = await mount(tester, repo);
       await tester.tap(find.byKey(const Key('post-solution-check-43')));
       await tester.pumpAndSettle();
-      expect(find.text('完成'), findsOneWidget);
       expect(find.byKey(const Key('post-solution-error-43')), findsOneWidget);
       expect(find.text('解决方案'), findsNothing);
       expect(container.read(questionChangeProvider), isNull);

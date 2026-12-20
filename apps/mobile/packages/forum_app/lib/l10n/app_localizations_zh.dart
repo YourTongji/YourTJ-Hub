@@ -447,13 +447,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get questionUnsolved => '未解决';
 
   @override
-  String get questionSolutionCheck => '完成';
+  String get questionSolutionMark => '标为解决方案';
+
+  @override
+  String get questionSolutionUnmark => '取消解决方案';
 
   @override
   String get questionSolutionStamp => '解决方案';
-
-  @override
-  String get questionSolutionHint => '将这条回复标为解决方案（可多选）';
 
   @override
   String get questionFailed => '未能更新解决状态，请重试';
