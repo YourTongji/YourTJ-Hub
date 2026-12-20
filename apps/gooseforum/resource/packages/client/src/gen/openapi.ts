@@ -62,7 +62,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get a major's required and selective courses joined with compact review briefs */
+        /** Get a major's required and selective courses with compact schedule slots and optional review briefs */
         get: operations["getCourseSelectionSkillPlan"];
         put?: never;
         post?: never;
@@ -79,7 +79,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Search elective courses by category, time slot, or keyword with compact review briefs */
+        /** Search elective courses by category, time slot, or keyword with hydrated teachers/slots and optional review briefs */
         get: operations["getCourseSelectionSkillElectives"];
         put?: never;
         post?: never;
@@ -18591,7 +18591,35 @@ export interface operations {
                         offset: number;
                         returned: number;
                         hasMore: boolean;
-                        courses: Record<string, never>[];
+                        courses: {
+                            code: string;
+                            name: string;
+                            credit: number;
+                            /** @enum {string} */
+                            nature: "major_required" | "major_selective" | "general_required" | "general_selective" | "required" | "selective" | "other";
+                            /** @enum {string} */
+                            category: "required" | "selective" | "other";
+                            labels?: string[];
+                            review?: {
+                                courseId?: number;
+                                rating?: number | null;
+                                count: number;
+                                ai?: {
+                                    consensus: string;
+                                    keywords?: string[];
+                                    pros?: string[];
+                                    cons?: string[];
+                                };
+                            };
+                            classes?: {
+                                code: string;
+                                teachers?: string[];
+                                campus?: string;
+                                lang?: string;
+                                excl?: boolean;
+                                slots?: string[];
+                            }[];
+                        }[];
                     };
                 };
             };
@@ -18636,7 +18664,27 @@ export interface operations {
                         offset: number;
                         returned: number;
                         hasMore: boolean;
-                        courses: Record<string, never>[];
+                        courses: {
+                            code: string;
+                            name: string;
+                            credit?: number;
+                            faculty?: string;
+                            labels?: string[];
+                            campus?: string[];
+                            teachers?: string[];
+                            slots?: string[];
+                            review?: {
+                                courseId?: number;
+                                rating?: number | null;
+                                count: number;
+                                ai?: {
+                                    consensus: string;
+                                    keywords?: string[];
+                                    pros?: string[];
+                                    cons?: string[];
+                                };
+                            };
+                        }[];
                     };
                 };
             };
@@ -18679,7 +18727,12 @@ export interface operations {
                         rating?: number | null;
                         count: number;
                         dist?: number[];
-                        ai?: Record<string, never>;
+                        ai?: {
+                            consensus: string;
+                            keywords?: string[];
+                            pros?: string[];
+                            cons?: string[];
+                        };
                         reviews: {
                             rating?: number | null;
                             text: string;
@@ -18696,7 +18749,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Course not found */
+            /** @description Course or requested teacher not found */
             404: {
                 headers: {
                     [name: string]: unknown;

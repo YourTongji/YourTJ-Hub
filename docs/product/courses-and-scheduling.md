@@ -173,7 +173,7 @@ plan remains available. Navigation-only queued notices retain their existing flo
 - `GET /api/v1/skills/course-selection/meta`：精简返回可用学期 `calendarId` 与通识选修分类 `optionalTypes`。
 - `GET /api/v1/skills/course-selection/majors`：返回可选年级与按关键词筛选的专业代码。
 - `GET /api/v1/skills/course-selection/plan`：复用 `pkservice.FindCoursesByMajor` 与课评摘要，按 `courseNature` 首标签归类必修/选修/其他，返回缩写时间段（如 `Mon 1-2 (1-16w) B101`）及可选评分与已缓存 AI 总结。
-- `GET /api/v1/skills/course-selection/electives`：按选修分类、时间段（周几+大节）或关键词/校区/院系检索选修课，并可附带课评摘要。
-- `GET /api/v1/skills/course-selection/reviews`：返回评分分布、只读已缓存 AI 总结（调用 `CheckAiSummary`，不触发生成也不消耗 AI 配额）及截断后的纯文本评价。
+- `GET /api/v1/skills/course-selection/electives`：严格在数据库层按选修 `typeIds` 或选修标签白名单过滤，支持同时组合 `typeIds`、`day`+`section` 与关键词/校区/院系查询，按稳定课号分页（无 100 条截断），并为当前页回填 `teachers` 与缩写 `slots`；`includeReviews` 默认 `false`（单次最多富化 20 条，带短期内存缓存，多教师课程不做错误兜底）。
+- `GET /api/v1/skills/course-selection/reviews`：返回评分分布、只读已缓存 AI 总结（调用 `CheckAiSummary`，不触发生成也不消耗 AI 配额）及截断后的纯文本评价；显式传入未匹配的 `teacherName` 时返回 `404`。
 
 全部接口复用课程目录限流配额（`RateLimitCourseCatalog`），无新增数据表或写入接口；AI 总结仅来自已有学生评价缓存，不等同于官方课程信息。接口契约由 [OpenAPI](../../packages/api-contract/openapi.yaml) 与 `packages/api-contract/paths/skills.yaml` 维护。
