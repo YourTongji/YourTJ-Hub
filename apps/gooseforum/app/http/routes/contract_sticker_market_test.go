@@ -353,4 +353,20 @@ func TestStickerMarketFileCacheHeader(t *testing.T) {
 	if response.Code != http.StatusOK || response.Header().Get("Cache-Control") != "public, max-age=86400" || response.Header().Get("ETag") == "" {
 		t.Fatalf("market cover status = %d, Cache-Control = %q, ETag = %q", response.Code, response.Header().Get("Cache-Control"), response.Header().Get("ETag"))
 	}
+
+	// The prefix alone must not grant the one-day public tier to a tracked file
+	// whose only reference is upload ownership.
+	privateName := stickerservice.MarketAssetPrefix + strings.Repeat("d", 64) + ".png"
+	if _, err := filedata.SaveFile(0, privateName, "image/png", contractTinyPNG); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = filedata.DeleteByName(privateName) })
+	if err := fileusageservice.AddUploadOwner(contractTestID(), privateName); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Where("file_name = ?", privateName).Delete(&fileUsage.Entity{}) })
+	private := serveAuthSecurityJSON(router, http.MethodGet, "/file/img/"+privateName, "", "")
+	if private.Code != http.StatusNotFound || private.Header().Get("Cache-Control") != "private, no-store" || private.Header().Get("ETag") != "" {
+		t.Fatalf("private market file status = %d, Cache-Control = %q, ETag = %q", private.Code, private.Header().Get("Cache-Control"), private.Header().Get("ETag"))
+	}
 }

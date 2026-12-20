@@ -421,6 +421,30 @@ void main() {
         expect(await load(url: external), [1, 2, 3]);
         expect(externalIdentity(), isNull);
         expect(await cache.usageBytes(), 0);
+
+        // A stale Date header without Age uses the same five-minute heuristic.
+        http.handle = (_) async => response(
+          cache: '',
+          extra: {
+            'date': [
+              HttpDate.format(now.subtract(const Duration(seconds: 400))),
+            ],
+          },
+        );
+        expect(await load(url: external), [1, 2, 3]);
+        expect(externalIdentity(), isNull);
+
+        // A negative Age falls back to the full five-minute window.
+        http.handle = (_) async => response(
+          cache: '',
+          extra: {
+            'age': ['-50'],
+          },
+        );
+        expect(await load(url: external), [1, 2, 3]);
+        expect(externalIdentity(), isNotNull);
+        now = now.add(const Duration(minutes: 5));
+        expect(externalIdentity(), isNull);
       },
     );
 

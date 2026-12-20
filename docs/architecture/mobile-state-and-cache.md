@@ -199,8 +199,10 @@ Cache clearing, session epoch changes and memory pressure remove decoded frames 
 network SVG cache. The SVG cache limits reusable entries to 64, with 64 KiB of source and 256 KiB
 of parsed data per entry. Same-origin responses require `public` and a fresh `max-age` for
 both disk and decoded reuse, including when a redirect ends on the API origin. External responses
-without `max-age` are never persisted; they may keep a decoded frame in memory for at most five
-minutes minus `Age` and `Date`, counted from receipt of the headers.
+without `max-age` are never stored as fresh entries, though a `no-cache` response with a validator
+may still be retained for revalidation. Eligible responses may keep a decoded frame in memory for
+at most five minutes minus the larger of `Age` and the `Date`-derived age, counted from receipt of
+the headers.
 The original URL and every redirect are subject to the caller's origin policy. Resolving the native
 session retries eligible pending-upload requests while preserving public media cache entries.
 
