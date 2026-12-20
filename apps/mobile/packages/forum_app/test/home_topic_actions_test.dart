@@ -179,6 +179,21 @@ class _HangingPages extends _PagedPages {
   }
 }
 
+/// home 首次请求可挂起的 fake:模拟静默刷新在途期间从详情返回。
+class _RefreshHangingPages extends _PagedPages {
+  Completer<void>? homeGate;
+
+  @override
+  Future<PagePayload> home({String sort = '', Object? cancelToken}) async {
+    if (homeGate != null) {
+      final waiter = homeGate!;
+      homeGate = null;
+      await waiter.future;
+    }
+    return super.home(sort: sort, cancelToken: cancelToken);
+  }
+}
+
 class _SortedPages extends _Pages {
   final requestTokens = <String, CancelToken?>{};
   final calls = <String, int>{};
@@ -1145,6 +1160,39 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Topic 200'), findsOneWidget);
   });
+
+  testWidgets(
+    'refresh in flight then returning from topic keeps pagination usable',
+    (tester) async {
+      final pages = _RefreshHangingPages();
+      await pump(tester, pages, _Topics(pages));
+      expect(find.text('Topic 100'), findsOneWidget);
+
+      // 静默刷新在途时从详情返回:返回刷新取代在途 _load,并由它接管刷新态。
+      final gate = Completer<void>();
+      pages.homeGate = gate;
+      final refresh = tester
+          .widget<LogoPullRefresh>(find.byType(LogoPullRefresh))
+          .onRefresh();
+      await tester.pump();
+      tester
+          .widget<GfTopicList>(find.byType(GfTopicList))
+          .onReturnFromTopic
+          ?.call();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      gate.complete();
+      await refresh;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // 被取代的 _load 不会清 refreshing;返回刷新接管后「加载更多」仍可用。
+      await tester.ensureVisible(find.text('加载更多'));
+      await tester.tap(find.text('加载更多'));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Topic 200'), findsOneWidget);
+    },
+  );
 
   testWidgets('failed return refresh keeps the list and shows the notice', (
     tester,

@@ -103,6 +103,7 @@ class _QuestionPaginationRepository extends CategoryPinsRepository {
   final requests = <String>[];
   int failPageOne = 0;
   bool shifted = false;
+  Completer<void>? pageOneGate;
 
   String _firstPath({required bool category, required String sort}) =>
       category ? '/c/dev/1/l/$sort' : '/?sort=$sort';
@@ -200,9 +201,23 @@ class _QuestionPaginationRepository extends CategoryPinsRepository {
     );
   }
 
+  Future<PagePayload> _gated({
+    required bool category,
+    required String sort,
+    required int page,
+  }) async {
+    final question = sort == 'unsolved' || sort == 'solved';
+    if (question && page == 1 && pageOneGate != null) {
+      final gate = pageOneGate!;
+      pageOneGate = null;
+      await gate.future;
+    }
+    return _respond(category: category, sort: sort, page: page);
+  }
+
   @override
   Future<PagePayload> home({String sort = '', Object? cancelToken}) async =>
-      _respond(category: false, sort: sort.isEmpty ? 'latest' : sort, page: 1);
+      _gated(category: false, sort: sort.isEmpty ? 'latest' : sort, page: 1);
 
   @override
   Future<PagePayload> fetch(String path, {Object? cancelToken}) async {
@@ -215,7 +230,7 @@ class _QuestionPaginationRepository extends CategoryPinsRepository {
               : 'latest')
         : (uri.queryParameters['sort'] ?? 'latest');
     final page = int.tryParse(uri.queryParameters['page'] ?? '') ?? 1;
-    return _respond(category: category, sort: sort, page: page);
+    return _gated(category: category, sort: sort, page: page);
   }
 }
 
@@ -424,5 +439,107 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'dirty question refresh ignores repeated load-more triggers (home=$home)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 844);
+        addTearDown(tester.view.reset);
+        final pages = _QuestionPaginationRepository();
+        final router = categoryPinsRouter(home: home, tickersEnabled: true);
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          categoryPinsApp(pages, router, Brightness.light),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('未解决').hitTestable());
+        await tester.pumpAndSettle();
+        int pageOneRequests() =>
+            pages.requests.where((r) => r.endsWith(':unsolved:page=1')).length;
+        final before = pageOneRequests();
+
+        final gate = Completer<void>();
+        pages
+          ..shifted = true
+          ..pageOneGate = gate;
+        ProviderScope.containerOf(
+          tester.element(find.byType(GfTopicList)),
+          listen: false,
+        ).read(questionChangeProvider.notifier).state = const QuestionChange(
+          42,
+          true,
+        );
+        await tester.pump();
+        final list = tester.widget<GfTopicList>(find.byType(GfTopicList));
+        list.onLoadMore();
+        list.onLoadMore();
+        await tester.pump();
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(pageOneRequests(), before + 1);
+        expect(
+          tester
+              .widget<GfTopicList>(find.byType(GfTopicList))
+              .topics
+              .map((topic) => topic.id),
+          [for (var id = 43; id <= 62; id++) id],
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
+
+  testWidgets('returning to a dirty question tab retries silently', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    final pages = _QuestionPaginationRepository();
+    final router = categoryPinsRouter(home: true, tickersEnabled: true);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(categoryPinsApp(pages, router, Brightness.light));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('未解决').hitTestable());
+    await tester.pumpAndSettle();
+    pages
+      ..shifted = true
+      ..failPageOne = 1;
+    ProviderScope.containerOf(
+      tester.element(find.byType(GfTopicList)),
+      listen: false,
+    ).read(questionChangeProvider.notifier).state = const QuestionChange(
+      42,
+      true,
+    );
+    await tester.pumpAndSettle();
+
+    tester.widget<GfTabBar>(find.byType(GfTabBar)).onSelected('latest');
+    await tester.pumpAndSettle();
+    final gate = Completer<void>();
+    pages.pageOneGate = gate;
+    tester.widget<GfTabBar>(find.byType(GfTabBar)).onSelected('unsolved');
+    await tester.pump();
+    List<List<int>> visibleLists() => [
+      for (final list in tester.widgetList<GfTopicList>(
+        find.byType(GfTopicList),
+      ))
+        list.topics.map((topic) => topic.id).toList(),
+    ];
+    // Silent retry keeps the retained rows instead of flashing a full loader.
+    expect(
+      visibleLists(),
+      anyElement(equals([for (var id = 43; id <= 61; id++) id])),
+    );
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(
+      visibleLists(),
+      anyElement(equals([for (var id = 43; id <= 62; id++) id])),
+    );
+    await tester.pump(const Duration(seconds: 8));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 }

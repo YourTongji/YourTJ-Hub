@@ -632,6 +632,9 @@ class _HomePageState extends ConsumerState<HomePage>
     // 这里必须像 _load 一样接管,否则 feed.loadingMore 卡死、分页失效。
     feed.loadingMore = false;
     feed.loadMoreError = null;
+    // 被取代的 _load 同样不会在 finally 清 refreshing,由这里接管,
+    // 否则刷新在途时从详情返回会让分页一直停在刷新守卫里。
+    feed.refreshing = false;
     try {
       final PagePayload payload = await _fetchFeed(feed, cancel);
       if (!mounted ||
@@ -1019,6 +1022,7 @@ class _HomePageState extends ConsumerState<HomePage>
             if (!identical(feed, _activeFeed)) {
               feed.cancel();
               feed.loadSequence++;
+              feed.refreshing = false;
             }
           }
         }

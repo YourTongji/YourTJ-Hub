@@ -37,6 +37,7 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
   final GlobalKey _masterKey = GlobalKey();
   final Map<int, GlobalKey> _embeddedTopicKeys = <int, GlobalKey>{};
   bool _loadingMore = false;
+  bool _refreshing = false;
   bool _questionsDirty = false;
   String _sort = '';
   int _loadRevision = 0;
@@ -75,6 +76,7 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
         epoch == ref.read(offlineCacheEpochProvider);
     setState(() {
       _loadingMore = false;
+      _refreshing = true;
       if (!silent) _page = const AsyncValue.loading();
     });
     try {
@@ -109,10 +111,15 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
         return;
       }
       setState(() => _page = AsyncValue.error(e, st));
+    } finally {
+      if (mounted && revision == _loadRevision) {
+        setState(() => _refreshing = false);
+      }
     }
   }
 
   Future<void> _loadMore() async {
+    if (_refreshing) return;
     if (_questionsDirty) {
       // A question change can move rows across pages, so the retained nextUrl
       // is no longer a safe offset. Retry page one instead of appending.
