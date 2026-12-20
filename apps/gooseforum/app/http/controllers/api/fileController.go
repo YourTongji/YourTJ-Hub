@@ -68,7 +68,7 @@ func GetFileByFileName(c *gin.Context) {
 	// 文件头判定的真实类型改写（issue #1393），因此名字扩展名即真实类型，无需嗅探。
 	contentType, ok := imagepolicy.ContentTypeForFilename(filename)
 	publicRead := !access.Tracked || access.Public
-	var cacheControl, etag string
+	var etag string
 	if publicRead && ok {
 		meta, metaErr := filedata.GetFileMetadataByName(filename)
 		if metaErr != nil {
@@ -82,21 +82,12 @@ func GetFileByFileName(c *gin.Context) {
 			})
 			return
 		}
-		// Avatars and stickers use immutable unique filenames (new upload => new URL),
-		// so a one-day public lifetime plus ETag avoids repeat transfers while bounding
-		// reuse after withdrawal. Other public content images use a five-minute window
-		// with ETag revalidation so withdrawals take effect quickly.
-		if access.PublicAvatar || access.PublicSticker || (access.Public && strings.HasPrefix(referenceName, stickerservice.MarketAssetPrefix)) {
-			cacheControl = "public, max-age=86400"
-		} else {
-			cacheControl = "public, max-age=300"
-		}
 		etag = fmt.Sprintf(`"f-%d-%d-%d"`, meta.Id, meta.Size, meta.UpdatedAt.UnixNano())
 		if etagMatches(c.GetHeader("If-None-Match"), etag) {
-			c.Header("Cache-Control", cacheControl)
-			c.Header("ETag", etag)
-			c.Header("X-Content-Type-Options", "nosniff")
-			c.Status(http.StatusNotModified)
+			if setPublicImageHeaders(c, access, referenceName, etag) {
+				c.Header("X-Content-Type-Options", "nosniff")
+				c.Status(http.StatusNotModified)
+			}
 			return
 		}
 	}
@@ -109,11 +100,8 @@ func GetFileByFileName(c *gin.Context) {
 		})
 		return
 	}
-	if cacheControl != "" {
-		c.Header("Cache-Control", cacheControl)
-	}
-	if etag != "" {
-		c.Header("ETag", etag)
+	if etag != "" && !setPublicImageHeaders(c, access, referenceName, etag) {
+		return
 	}
 	if !ok {
 		// 未知/危险对象（历史残留、无扩展名等）：octet-stream + 附件下载，
@@ -132,6 +120,31 @@ func GetFileByFileName(c *gin.Context) {
 		c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": base}))
 	}
 	c.Data(http.StatusOK, contentType, entity.Data)
+}
+
+// Set freshness at response time, including after a potentially slow object read.
+// Limit both cache tiers to the last live public reference on 200 and 304.
+// stickers/market/ assets are content-addressed and may have no usage row (pack
+// cover thumbnails), so the prefix alone selects the one-day tier.
+func setPublicImageHeaders(c *gin.Context, access fileusageservice.ReadAccess, referenceName, etag string) bool {
+	maxAge := 300
+	if access.PublicAvatar || access.PublicSticker || strings.HasPrefix(referenceName, stickerservice.MarketAssetPrefix) {
+		maxAge = 86400
+	}
+	suffix := ""
+	if access.PublicUntil != nil {
+		remaining := time.Until(*access.PublicUntil)
+		if remaining <= 0 {
+			c.Header("Cache-Control", "private, no-store")
+			c.JSON(http.StatusNotFound, gin.H{"error": "File not found", "messageCode": component.MessagePageNotFound})
+			return false
+		}
+		maxAge = min(maxAge, int(remaining/time.Second))
+		suffix = ", must-revalidate"
+	}
+	c.Header("Cache-Control", fmt.Sprintf("public, max-age=%d%s", maxAge, suffix))
+	c.Header("ETag", etag)
+	return true
 }
 
 func etagMatches(ifNoneMatch, etag string) bool {
