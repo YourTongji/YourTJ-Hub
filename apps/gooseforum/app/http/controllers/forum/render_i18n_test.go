@@ -109,7 +109,7 @@ func TestTopicListPartialLocalized(t *testing.T) {
 		t.Fatalf("render populated partial: %v", err)
 	}
 	out := buf.String()
-	for _, want := range []string{`href="/?sort=solved" aria-current="page"`, `href="/?sort=unsolved"`, `>Unsolved</a>`, `<strong>Solved</strong>`} {
+	for _, want := range []string{`aria-label="Question filter"`, `href="/?sort=solved" aria-current="page"`, `href="/?sort=unsolved"`, `>Unsolved</a>`, `<strong>Solved</strong>`} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("missing %s in question list: %s", want, out)
 		}

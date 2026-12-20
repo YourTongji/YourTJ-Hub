@@ -488,6 +488,60 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'load-more dirty retry ignores repeated triggers (home=$home)',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(390, 844);
+        addTearDown(tester.view.reset);
+        final pages = _QuestionPaginationRepository();
+        final router = categoryPinsRouter(home: home, tickersEnabled: true);
+        addTearDown(router.dispose);
+        await tester.pumpWidget(
+          categoryPinsApp(pages, router, Brightness.light),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('未解决').hitTestable());
+        await tester.pumpAndSettle();
+        int pageOneRequests() =>
+            pages.requests.where((r) => r.endsWith(':unsolved:page=1')).length;
+
+        // The automatic refresh fails, so the dirty filter keeps the retained
+        // rows until load-more retries page one.
+        pages
+          ..shifted = true
+          ..failPageOne = 1;
+        ProviderScope.containerOf(
+          tester.element(find.byType(GfTopicList)),
+          listen: false,
+        ).read(questionChangeProvider.notifier).state = const QuestionChange(
+          42,
+          true,
+        );
+        await tester.pumpAndSettle();
+        final before = pageOneRequests();
+        final gate = Completer<void>();
+        pages.pageOneGate = gate;
+        final list = tester.widget<GfTopicList>(find.byType(GfTopicList));
+        list.onLoadMore();
+        list.onLoadMore();
+        await tester.pump();
+        gate.complete();
+        await tester.pumpAndSettle();
+        expect(pageOneRequests(), before + 1);
+        expect(
+          tester
+              .widget<GfTopicList>(find.byType(GfTopicList))
+              .topics
+              .map((topic) => topic.id),
+          [for (var id = 43; id <= 62; id++) id],
+        );
+        await tester.pump(const Duration(seconds: 8));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets('returning to a dirty question tab retries silently', (

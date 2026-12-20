@@ -30,12 +30,12 @@ func UpdateTopicAgentReplies(req component.BetterRequest[TopicAgentRepliesReq]) 
 }
 
 type TopicSolutionReq struct {
-	TopicID uint64 `json:"topicId" validate:"required"`
+	TopicId uint64 `json:"topicId" validate:"required"`
 	Solved  *bool  `json:"solved" validate:"required"`
 }
 
 func SetTopicSolution(req component.BetterRequest[TopicSolutionReq]) component.Response {
-	topic, err := topicpolicyservice.SetSolved(betterRequestContext(req), req.Params.TopicID, req.UserId, *req.Params.Solved)
+	topic, err := topicpolicyservice.SetSolved(betterRequestContext(req), req.Params.TopicId, req.UserId, *req.Params.Solved)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return component.FailResponseCode(component.MessageTopicNotFound, nil)
 	}

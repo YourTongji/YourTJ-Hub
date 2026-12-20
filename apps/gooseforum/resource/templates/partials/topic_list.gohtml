@@ -1,6 +1,6 @@
 {{define "partials/topic_list.gohtml"}}
 {{if .Tabs}}
-<nav aria-label="{{ t $.Lang "topics" }}">
+<nav aria-label="{{ t $.Lang "questionFilter" }}">
     {{range .Tabs}}
     {{if or (eq .Key "unsolved") (eq .Key "solved")}}
     <a href="{{.URL}}"{{if .Active}} aria-current="page"{{end}}>{{if eq .Key "solved"}}{{ t $.Lang "questionSolved" }}{{else}}{{ t $.Lang "questionUnsolved" }}{{end}}</a>
