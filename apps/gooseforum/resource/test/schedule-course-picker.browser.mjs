@@ -120,7 +120,7 @@ for (const width of [375, 1280]) {
   })
 }
 
-test('学期、年级和专业只有点击清除按钮才会清空', async () => {
+test('学期、年级和专业标题点击不清空，只有点击清空已选配置才会清空', async () => {
   const page = await browser.newPage({ reducedMotion: 'reduce' })
   try {
     const responses = {
@@ -140,19 +140,16 @@ test('学期、年级和专业只有点击清除按钮才会清空', async () =>
     const ready = page.getByTestId('schedule-config-ready-card')
     await ready.waitFor()
     const config = page.getByTestId('schedule-config-expanded-wrap')
-    const clear = name => config.getByRole('button', { name: `清除${name}选择` })
     for (const name of ['学期', '年级', '专业']) {
       const title = config.getByText(name, { exact: true })
       await title.click()
       assert.ok(await ready.isVisible(), `点击${name}标题不能清空配置`)
-      const box = await clear(name).boundingBox()
-      await page.mouse.click(box.x - 12, box.y + box.height / 2)
-      assert.ok(await ready.isVisible(), `点击${name}标题行空白处不能清空配置`)
+      assert.equal(await config.getByRole('button', { name: `清除${name}选择` }).count(), 0)
     }
-    for (const name of ['专业', '年级', '学期']) {
-      await clear(name).click()
-      assert.ok(await clear(name).isHidden())
-    }
+    const reset = config.getByRole('button', { name: '清空已选配置' })
+    await reset.click()
+    await reset.waitFor({ state: 'hidden' })
+    assert.ok(await ready.isHidden())
   } finally {
     await page.close()
   }
@@ -322,21 +319,16 @@ for (const width of [1440, 390]) {
       }
       assert.ok(await config.evaluate(el => el.scrollWidth <= el.clientWidth), '配置栏不能横向溢出')
       const week = page.getByRole('combobox', { name: '周次', exact: true })
-      const weekLabel = page.getByText('周次', { exact: true })
-      assert.ok(await week.isHidden() && await weekLabel.isHidden(), '空课表隐藏周次控件')
+      assert.ok(await week.isHidden(), '空课表隐藏周次控件')
       const timetable = page.getByRole('heading', { name: '课表预览', exact: true }).locator('xpath=ancestor::header/..')
-      async function checkHint(hintText) {
-        const hint = timetable.getByText(hintText, { exact: true })
-        assert.ok(await hint.isVisible())
-        assert.equal(await hint.innerText(), hintText)
-        assert.equal(await hint.evaluate(el => getComputedStyle(el).textAlign), 'center')
-        if (width >= 1024) {
-          const lines = await hint.evaluate(el => el.offsetHeight / parseFloat(getComputedStyle(el).lineHeight))
-          assert.equal(Math.round(lines), 2)
-        }
-        assert.ok(await hint.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight))
+      const emptyHint = timetable.getByTestId('schedule-empty-grid-hint')
+      async function checkEmptyGridHint() {
+        assert.ok(await emptyHint.isVisible())
+        assert.equal(await emptyHint.innerText(), '课表还是空的。点击空白格，查看该时段可选的课程。')
+        assert.ok(await emptyHint.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight))
+        assert.equal(await timetable.locator('tbody tr').count(), 11, '选好配置后始终展示完整空网格')
       }
-      await checkHint('在「选课列表」中添加备选课程、选择教学班加入课表。\n也可以使用「自定义占位」向课表中加入占位块。')
+      await checkEmptyGridHint()
       if (width === 390) await page.locator('#schedule-tab-list').click()
       await page.getByRole('button', { name: '选择课程', exact: true }).click()
       const dialog = page.getByRole('dialog')
@@ -352,10 +344,10 @@ for (const width of [1440, 390]) {
         assert.ok(listHeight >= rowHeight, `备选列表仅高 ${listHeight}px，首行需 ${rowHeight}px`)
       }
       if (width === 390) await page.locator('#schedule-tab-timetable').click()
-      await checkHint('在「选课列表」中点击一门待选教学班的课程，选择合适的教学班加入课表。\n也可以使用「自定义占位」向课表中加入占位块。')
+      await checkEmptyGridHint()
       assert.equal(await timetable.getByText('选择教学班', { exact: true }).count(), 0)
       assert.equal(await timetable.getByText(courseName, { exact: true }).count(), 0)
-      assert.ok(await week.isHidden() && await weekLabel.isHidden(), '待选教学班时隐藏周次控件')
+      assert.ok(await week.isHidden(), '待选教学班时隐藏周次控件')
       if (width === 390) await page.locator('#schedule-tab-list').click()
       await row.getByRole('button', { name: /结构力学Ⅱ/ }).click()
       await dialog.getByRole('heading', { name: courseName, exact: true }).waitFor()
@@ -375,9 +367,11 @@ for (const width of [1440, 390]) {
       if (width === 390) await page.locator('#schedule-tab-timetable').click()
       const scheduled = page.getByRole('button', { name: /结构力学Ⅱ.*03000101.*示例教室/ })
       await scheduled.waitFor()
-      assert.ok(await week.isVisible() && await weekLabel.isVisible())
+      assert.ok(await week.isVisible())
+      assert.ok(await emptyHint.isHidden())
       assert.equal(await page.getByRole('checkbox', { name: '当前周次' }).count(), 0)
       const summary = page.getByText('1 门课程 · 3 学分', { exact: true })
+      assert.ok(await summary.isVisible())
       const semesterDates = page.getByText('2027-03-01 ~ 2027-07-04', { exact: true })
       const previewHeight = (await timetable.boundingBox()).height
       const measureRows = () => timetable.locator('tbody tr').evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height))
@@ -398,7 +392,9 @@ for (const width of [1440, 390]) {
         const lit = await background(first)
         assert.notEqual(lit, idle)
         assert.equal(await background(second), lit)
-        assert.equal(await first.locator('svg').count(), 0)
+        assert.equal(await first.locator('svg').count(), 1)
+        assert.ok(Number(await first.locator('> div').evaluate(el => getComputedStyle(el).opacity)) > 0)
+        assert.equal(Number(await second.locator('> div').evaluate(el => getComputedStyle(el).opacity)), 0)
         for (const row of [3, 4, 5, 6, 7, 8, 9, 10, 11]) {
           // 从第 3 节起周一也为空，取第二个空格（周二）。
           await rows.nth(row - 1).locator('td[role="button"]').nth(1).hover()
@@ -422,16 +418,9 @@ for (const width of [1440, 390]) {
       }
       const datesBox = await semesterDates.boundingBox()
       const weekBox = await week.boundingBox()
-      assert.ok(datesBox.y >= weekBox.y + weekBox.height)
-      assert.ok(Math.abs(datesBox.x + datesBox.width - weekBox.x - weekBox.width) < 1)
-      const title = summary.locator('xpath=preceding-sibling::h3')
-      assert.equal((await title.textContent()).replaceAll(' ', ''), '2026-2027学年第2学期·土木工程')
-      for (const control of [weekLabel, week]) {
-        assert.ok(await control.evaluate(el => !el.closest('[title*="2027-03-01"]')), '周次控件不应显示学期日期提示')
-      }
-      await weekLabel.click()
-      assert.equal(await week.evaluate(el => el === document.activeElement), false, '点击周次文字不应聚焦下拉框')
-      assert.equal(await week.getAttribute('aria-expanded'), 'false')
+      assert.ok(datesBox.x + datesBox.width <= weekBox.x, '日期范围位于周次选择器左侧')
+      assert.ok(Math.abs((datesBox.y + datesBox.height / 2) - (weekBox.y + weekBox.height / 2)) < 2, '日期范围与周次选择器同行居中')
+      assert.ok(await week.evaluate(el => !el.closest('[title*="2027-03-01"]')), '周次控件不应显示学期日期提示')
       await week.click()
       await page.getByRole('option', { name: '第 3 周', exact: true }).click()
       await week.waitFor()
@@ -454,19 +443,22 @@ for (const width of [1440, 390]) {
       await scheduled.waitFor()
       await semesterDates.waitFor({ timeout: 3000 })
       assert.ok((await collapsedBar.innerText()).includes(responses.calendars[0].calendarName))
-      assert.ok((await timetable.innerText()).includes(responses.calendars[0].calendarName))
       assert.ok(await config.isHidden())
       await header.getByRole('button').click()
       await config.getByRole('button', { name: '清空已选配置' }).waitFor()
 
       if (width === 390) await page.locator('#schedule-tab-list').click()
       assert.match(await row.innerText(), /示例教师/)
-      await row.getByRole('button', { name: '清除', exact: true }).click()
-      assert.equal(await row.innerText(), beforeSelection, '清除教学班后恢复选班前的课程信息')
+      await row.getByRole('button', { name: '取消选班', exact: true }).click()
+      assert.equal(await row.innerText(), beforeSelection, '取消选班后恢复选班前的课程信息')
 
       const height = (await config.boundingBox()).height
       const reset = config.getByRole('button', { name: '清空已选配置' })
       await reset.click()
+      const confirmDialog = page.getByTestId('schedule-context-change-dialog')
+      await confirmDialog.waitFor()
+      await confirmDialog.getByRole('button', { name: '清空并更换', exact: true }).click()
+      await confirmDialog.waitFor({ state: 'hidden' })
       await reset.waitFor({ state: 'hidden' })
       assert.equal((await config.boundingBox()).height, height, '清空后配置卡片高度不变')
     } finally { await page.close() }

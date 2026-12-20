@@ -382,7 +382,7 @@ function handleExportClick() {
 }
 
 watch(
-  () => [store.state.timeTableData, store.state.weekView.week],
+  () => [store.state.timeTableData, store.state.weekView.week, store.state.majorSelected.calendarId],
   () => updateTimeTable(),
   { deep: true, immediate: true },
 )
