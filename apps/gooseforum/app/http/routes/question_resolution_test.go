@@ -9,6 +9,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/forum"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/middleware"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/category"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/postRevisions"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topicCategoryIndex"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
@@ -142,6 +143,68 @@ func TestQuestionResolutionHTTP(t *testing.T) {
 	set(other, true, denied)
 	set(token, true, "")
 	set(token, false, "")
+}
+
+func TestQuestionResolutionPendingRevisionHTTP(t *testing.T) {
+	setupHTTPContractTest(t)
+	conn := setupAgentForumTestDB(t)
+	router := agentForumRouter()
+	router.GET("/p/post/:id", middleware.JWTAuth, forum.TopicDetail)
+	owner := createHTTPContractUser(t, conn, contractTestID())
+	peer := createHTTPContractUser(t, conn, contractTestID())
+	token := contractSessionToken(t, owner)
+	id := contractTestID()
+	createContractPublishedTopic(t, conn, id, id+1, owner.Id)
+	createContractReplyPost(t, conn, id+2, id, peer.Id)
+	if err := conn.Table("posts").Where("id = ?", id+1).Update("content_type", posts.ContentTypeQuestion).Error; err != nil {
+		t.Fatal(err)
+	}
+	// A pending first-post edit is projected onto the owner's detail preview,
+	// while the published row (and SetSolved) stays on the normal row.
+	published := postRevisions.Entity{PostId: id + 1, Version: 1, EditorId: owner.Id, Title: "Published title", Content: "published", RenderedHTML: "<p>published</p>", ContentType: posts.ContentTypeQuestion, ProcessStatus: posts.ProcessStatusNormal}
+	if err := conn.Create(&published).Error; err != nil {
+		t.Fatal(err)
+	}
+	pending := postRevisions.Entity{PostId: id + 1, Version: 2, EditorId: owner.Id, Title: "Pending title", Content: "pending edit", RenderedHTML: "<p>pending edit</p>", ContentType: posts.ContentTypeQuestion, ProcessStatus: posts.ProcessStatusPending}
+	if err := conn.Create(&pending).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.Table("posts").Where("id = ?", id+1).Updates(map[string]any{
+		"latest_revision_id":    pending.Id,
+		"published_revision_id": published.Id,
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+	type detailPage struct {
+		Props struct {
+			Topic struct {
+				Title  string
+				Solved *bool
+			}
+			Permissions struct{ CanSetSolved *bool }
+		}
+	}
+	checkDetail := func(wantSolved, wantAllowed bool) {
+		t.Helper()
+		rec := getTopicPage(router, id, token)
+		var page detailPage
+		if err := json.Unmarshal(rec.Body.Bytes(), &page); err != nil || rec.Code != 200 || page.Props.Topic.Title != "Pending title" || page.Props.Topic.Solved == nil || *page.Props.Topic.Solved != wantSolved || page.Props.Permissions.CanSetSolved == nil || *page.Props.Permissions.CanSetSolved != wantAllowed {
+			t.Fatalf("pending revision detail want solved=%v allowed=%v, got %d %.500s", wantSolved, wantAllowed, rec.Code, rec.Body.String())
+		}
+	}
+	checkDetail(false, true)
+	rec := serveJSON(router, "/api/forum/topics/solution", fmt.Sprintf(`{"topicId":%d,"solved":true}`, id), token)
+	env := decodeContractEnvelope(t, rec)
+	if rec.Code != http.StatusOK || env.Code != 0 || string(env.Result) != "true" {
+		t.Fatalf("set solved during pending revision: %d %s", rec.Code, rec.Body.String())
+	}
+	checkDetail(true, true)
+	rec = serveJSON(router, "/api/forum/topics/solution", fmt.Sprintf(`{"topicId":%d,"solved":false}`, id), token)
+	env = decodeContractEnvelope(t, rec)
+	if rec.Code != http.StatusOK || env.Code != 0 || string(env.Result) != "true" {
+		t.Fatalf("reopen during pending revision: %d %s", rec.Code, rec.Body.String())
+	}
+	checkDetail(false, true)
 }
 
 func TestQuestionResolutionFeedHTTP(t *testing.T) {

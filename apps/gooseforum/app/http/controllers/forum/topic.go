@@ -21,6 +21,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/moderationservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/postservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/topicaccessservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/topicpolicyservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/topicunseenservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/topicviewservice"
 	"github.com/gin-gonic/gin"
@@ -72,7 +73,8 @@ func TopicDetail(c *gin.Context) {
 		renderNotFound(c)
 		return
 	}
-	publicationservice.OwnerSnapshot(&topic, &firstPost, loginUser.UserId, false)
+	liveTopic, liveFirstPost := topic, firstPost
+	revision := publicationservice.OwnerSnapshot(&topic, &firstPost, loginUser.UserId, false)
 	postservice.EnsureRenderedHTML(&firstPost)
 	if loginUser.UserId > 0 {
 		if err := topicunseenservice.MarkVisited(loginUser.UserId, topic.Id, topic.LastPostId, time.Now()); err != nil {
@@ -80,6 +82,12 @@ func TopicDetail(c *gin.Context) {
 		}
 	}
 	props := buildTopicDetailProps(c, &topic, &firstPost, postNo)
+	if revision.Id != 0 {
+		// OwnerSnapshot projects the pending first-post revision onto the copies
+		// used for display, while SetSolved validates the persisted public rows.
+		// Keep the detail permission hint on that same published state.
+		props.Permissions.CanSetSolved = topicpolicyservice.CanSetSolved(c.Request.Context(), loginUser.UserId, &liveTopic, &liveFirstPost)
+	}
 	payload := PagePayload{
 		Component: PageComponentTopic,
 		Props:     props,
