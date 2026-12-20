@@ -294,6 +294,10 @@ abstract class PostPayload with _$PostPayload {
     required int likeCount,
     required bool isLiked,
     required bool isBookmarked,
+    /// True when the question owner marked this reply floor as a solution.
+    @Default(false) bool isSolution,
+    /// True only for the question owner on a public reply by another account.
+    @Default(false) bool canMarkSolution,
     /// Topic gallery, only on the visible first post (issue #1228).
     List<String>? images,
   }) = _PostPayload;
@@ -352,7 +356,6 @@ abstract class TopicDetailProps with _$TopicDetailProps {
 abstract class TopicDetailPermissions with _$TopicDetailPermissions {
   const factory TopicDetailPermissions({
     @Default(false) bool canManageAgentReplies,
-    @Default(false) bool canSetSolved,
     required bool isOwnTopic,
     required bool canPost,
     required bool canModerateTopic,

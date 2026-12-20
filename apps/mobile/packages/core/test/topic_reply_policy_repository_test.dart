@@ -6,39 +6,29 @@ import 'push_repository_test.dart' show Tokens;
 
 void main() {
   test(
-    'question state defaults safely and explicit reopening sends false',
+    'post solution marks a reply floor and parses the recomputed topic state',
     () async {
       final requests = <RequestOptions>[];
       final dio = Dio();
       addTearDown(dio.close);
       dio.httpClientAdapter = MockAdapter((request) async {
         requests.add(request);
-        return ResponseData(200, {'code': 0, 'result': true});
+        final body = Map<String, dynamic>.from(request.data as Map);
+        return ResponseData(200, {
+          'code': 0,
+          'result': {'topicId': 42, 'solved': body['solved']},
+        });
       });
       final repo = TopicRepository(
         GfApiClient(dio: dio, tokenStorage: Tokens()),
       );
       for (final solved in [true, false]) {
-        await repo.setTopicSolution(topicId: 42, solved: solved);
-        expect(requests.last.path, '/api/forum/topics/solution');
-        expect(requests.last.data, {'topicId': 42, 'solved': solved});
+        final result = await repo.setPostSolution(postId: 77, solved: solved);
+        expect(requests.last.path, '/api/forum/posts/solution');
+        expect(requests.last.data, {'postId': 77, 'solved': solved});
+        expect(result.topicId, 42);
+        expect(result.solved, solved);
       }
-      const permissions = {
-        'isOwnTopic': true,
-        'canPost': true,
-        'canModerateTopic': false,
-      };
-      expect(
-        TopicDetailPermissions.fromJson(permissions).canSetSolved,
-        isFalse,
-      );
-      expect(
-        TopicDetailPermissions.fromJson({
-          ...permissions,
-          'canSetSolved': true,
-        }).canSetSolved,
-        isTrue,
-      );
       expect(QuotedTopicPayload.fromJson({'id': 42}).solved, isFalse);
       expect(
         QuotedTopicPayload.fromJson({'id': 42, 'solved': true}).solved,

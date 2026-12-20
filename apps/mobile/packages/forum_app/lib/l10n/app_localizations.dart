@@ -924,17 +924,23 @@ abstract class AppLocalizations {
   /// **'Unsolved'**
   String get questionUnsolved;
 
-  /// No description provided for @questionMarkSolved.
+  /// No description provided for @questionSolutionCheck.
   ///
   /// In en, this message translates to:
-  /// **'Mark as solved'**
-  String get questionMarkSolved;
+  /// **'Done'**
+  String get questionSolutionCheck;
 
-  /// No description provided for @questionReopen.
+  /// No description provided for @questionSolutionStamp.
   ///
   /// In en, this message translates to:
-  /// **'Reopen question'**
-  String get questionReopen;
+  /// **'Solution'**
+  String get questionSolutionStamp;
+
+  /// No description provided for @questionSolutionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark this reply as a solution (several allowed)'**
+  String get questionSolutionHint;
 
   /// No description provided for @questionFailed.
   ///

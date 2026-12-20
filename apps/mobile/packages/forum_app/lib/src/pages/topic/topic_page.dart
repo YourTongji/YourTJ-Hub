@@ -1,7 +1,8 @@
 import '../../widgets/email_verification_recovery.dart';
 import '../../widgets/user_decoration.dart';
 import '../../realtime/realtime_updates.dart';
-import 'question_solution.dart';
+import '../../question_state.dart';
+import 'post_solution_check.dart';
 import 'agent_reply_setting.dart';
 import '../../report_content.dart';
 import '../../widgets/stickers/sticker_suggestion_bar.dart';
@@ -558,6 +559,31 @@ class _TopicPageState extends ConsumerState<TopicPage>
         isBookmarked: patch.isBookmarked,
         likeCount: patch.likeCount,
       ),
+    );
+  }
+
+  /// 楼主勾选/取消某楼层为解决方案后，原地更新楼层与话题已解决状态，
+  /// 并把话题级状态发布给保留在会话中的筛选列表。
+  void _onPostSolutionChanged(
+    int postId,
+    bool isSolution,
+    bool topicSolved,
+  ) {
+    if (!mounted) return;
+    final current = _page.valueOrNull;
+    if (current == null) return;
+    setState(() {
+      final int index = _posts.indexWhere((PostPayload post) => post.id == postId);
+      if (index >= 0) {
+        _posts[index] = _posts[index].copyWith(isSolution: isSolution);
+      }
+      _page = AsyncValue.data(
+        current.copyWith(topic: current.topic.copyWith(solved: topicSolved)),
+      );
+    });
+    ref.read(questionChangeProvider.notifier).state = QuestionChange(
+      current.topic.id,
+      topicSolved,
     );
   }
 
@@ -2692,32 +2718,6 @@ class _TopicPageState extends ConsumerState<TopicPage>
                     canManage: props.permissions.canManageAgentReplies,
                     onChanged: () => _load(silent: true, postNo: _currentFloor),
                   ),
-                if (!_mainPostUnavailable && props.topic.contentType == 1)
-                  QuestionSolution(
-                    key: ValueKey(props.topic.id),
-                    topicId: props.topic.id,
-                    solved: props.topic.solved,
-                    canManage: _topicAvailable && props.permissions.canSetSolved,
-                    onChanged: (solved) {
-                      final current = _page.valueOrNull;
-                      if (current == null || current.topic.id != props.topic.id) {
-                        return;
-                      }
-                      setState(() {
-                        _page = AsyncValue.data(
-                          current.copyWith(
-                            topic: current.topic.copyWith(solved: solved),
-                            permissions: solved
-                                ? current.permissions
-                                : current.permissions.copyWith(
-                                    canSetSolved: false,
-                                  ),
-                          ),
-                        );
-                      });
-                      _load(silent: true, postNo: _currentFloor);
-                    },
-                  ),
                 if (!split)
                   SizedBox(
                     height: 8,
@@ -2828,6 +2828,8 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                                 silent: true,
                                                 postNo: _currentFloor,
                                               ),
+                                              onSolutionChanged:
+                                                  _onPostSolutionChanged,
                                               onLongPress: () =>
                                                   _showPostContextMenu(
                                                     tileContext,
@@ -2872,6 +2874,8 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                                 silent: true,
                                                 postNo: _currentFloor,
                                               ),
+                                              onSolutionChanged:
+                                                  _onPostSolutionChanged,
                                               onLongPress: () =>
                                                   _showPostContextMenu(
                                                     tileContext,
@@ -2948,6 +2952,8 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                           silent: true,
                                           postNo: _currentFloor,
                                         ),
+                                        onSolutionChanged:
+                                            _onPostSolutionChanged,
                                         onLongPress: () => _showPostContextMenu(
                                           tileContext,
                                           post,
@@ -3892,6 +3898,7 @@ class _PostCard extends StatelessWidget {
     required this.onReport,
     required this.onPostPatched,
     required this.onChanged,
+    required this.onSolutionChanged,
     this.onLongPress,
   });
 
@@ -3909,6 +3916,7 @@ class _PostCard extends StatelessWidget {
   final VoidCallback onReport;
   final ValueChanged<PostPayload> onPostPatched;
   final Future<void> Function() onChanged;
+  final PostSolutionChanged onSolutionChanged;
   final VoidCallback? onLongPress;
 
   @override
@@ -4027,6 +4035,26 @@ class _PostCard extends StatelessWidget {
                 ),
             ],
           ),
+          if (post.isSolution || (!readOnly && post.canMarkSolution)) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: <Widget>[
+                if (post.isSolution)
+                  PostSolutionStamp(
+                    key: Key('post-solution-stamp-${post.id}'),
+                    label: l10n.questionSolutionStamp,
+                  ),
+                if (!readOnly && post.canMarkSolution)
+                  PostSolutionCheck(
+                    postId: post.id,
+                    isSolution: post.isSolution,
+                    onChanged: onSolutionChanged,
+                  ),
+              ],
+            ),
+          ],
           if (post.replyToUsername != null) ...[
             const SizedBox(height: 8),
             if (showReplyQuote)

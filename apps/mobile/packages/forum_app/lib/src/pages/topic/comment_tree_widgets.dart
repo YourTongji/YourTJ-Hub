@@ -13,6 +13,7 @@ import '../../widgets/user_decoration.dart';
 import '../../widgets/user_profile_preview.dart';
 import 'comment_tree.dart';
 import 'post_actions.dart';
+import 'post_solution_check.dart';
 
 /// Content-column indent of a root comment (`16` outer padding + `34` avatar +
 /// `10` gap). Child avatars, expand toggles, and inter-thread dividers align
@@ -44,6 +45,7 @@ class TreeRootCommentTile extends StatelessWidget {
     required this.onReport,
     required this.onPostPatched,
     required this.onChanged,
+    this.onSolutionChanged,
     this.onLongPress,
   });
 
@@ -57,6 +59,7 @@ class TreeRootCommentTile extends StatelessWidget {
   final VoidCallback onReport;
   final ValueChanged<PostPayload> onPostPatched;
   final Future<void> Function() onChanged;
+  final PostSolutionChanged? onSolutionChanged;
   final VoidCallback? onLongPress;
 
   @override
@@ -83,6 +86,27 @@ class TreeRootCommentTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   _TreeAuthorHeader(post: post, isOp: isOp, nameFontSize: 15),
+                  if (post.isSolution ||
+                      (!readOnly && post.canMarkSolution)) ...<Widget>[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        if (post.isSolution)
+                          PostSolutionStamp(
+                            key: Key('post-solution-stamp-${post.id}'),
+                            label: l10n.questionSolutionStamp,
+                          ),
+                        if (!readOnly && post.canMarkSolution)
+                          PostSolutionCheck(
+                            postId: post.id,
+                            isSolution: post.isSolution,
+                            onChanged: onSolutionChanged ?? (_, _, _) {},
+                          ),
+                      ],
+                    ),
+                  ],
                   if (thread.orphanReplyTarget != null) ...<Widget>[
                     const SizedBox(height: 6),
                     _OrphanReplyHint(target: thread.orphanReplyTarget!),
@@ -154,6 +178,7 @@ class TreeChildCommentTile extends StatelessWidget {
     required this.onReport,
     required this.onPostPatched,
     required this.onChanged,
+    this.onSolutionChanged,
     this.onLongPress,
   });
 
@@ -166,6 +191,7 @@ class TreeChildCommentTile extends StatelessWidget {
   final VoidCallback onReport;
   final ValueChanged<PostPayload> onPostPatched;
   final Future<void> Function() onChanged;
+  final PostSolutionChanged? onSolutionChanged;
   final VoidCallback? onLongPress;
 
   @override
@@ -203,6 +229,27 @@ class TreeChildCommentTile extends StatelessWidget {
                     isOp: isOp,
                     nameFontSize: 14,
                   ),
+                  if (post.isSolution ||
+                      (!readOnly && post.canMarkSolution)) ...<Widget>[
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: <Widget>[
+                        if (post.isSolution)
+                          PostSolutionStamp(
+                            key: Key('post-solution-stamp-${post.id}'),
+                            label: l10n.questionSolutionStamp,
+                          ),
+                        if (!readOnly && post.canMarkSolution)
+                          PostSolutionCheck(
+                            postId: post.id,
+                            isSolution: post.isSolution,
+                            onChanged: onSolutionChanged ?? (_, _, _) {},
+                          ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 3),
                   if (post.isAuthorDeleted || post.isModeratorRemoved)
                     GfText(

@@ -3592,6 +3592,12 @@ mixin _$PostPayload {
   bool get isLiked => throw _privateConstructorUsedError;
   bool get isBookmarked => throw _privateConstructorUsedError;
 
+  /// True when the question owner marked this reply floor as a solution.
+  bool get isSolution => throw _privateConstructorUsedError;
+
+  /// True only for the question owner on a public reply by another account.
+  bool get canMarkSolution => throw _privateConstructorUsedError;
+
   /// Topic gallery, only on the visible first post (issue #1228).
   List<String>? get images => throw _privateConstructorUsedError;
 
@@ -3638,6 +3644,8 @@ abstract class $PostPayloadCopyWith<$Res> {
     int likeCount,
     bool isLiked,
     bool isBookmarked,
+    bool isSolution,
+    bool canMarkSolution,
     List<String>? images,
   });
 
@@ -3685,6 +3693,8 @@ class _$PostPayloadCopyWithImpl<$Res, $Val extends PostPayload>
     Object? likeCount = null,
     Object? isLiked = null,
     Object? isBookmarked = null,
+    Object? isSolution = null,
+    Object? canMarkSolution = null,
     Object? images = freezed,
   }) {
     return _then(
@@ -3789,6 +3799,14 @@ class _$PostPayloadCopyWithImpl<$Res, $Val extends PostPayload>
                 ? _value.isBookmarked
                 : isBookmarked // ignore: cast_nullable_to_non_nullable
                       as bool,
+            isSolution: null == isSolution
+                ? _value.isSolution
+                : isSolution // ignore: cast_nullable_to_non_nullable
+                      as bool,
+            canMarkSolution: null == canMarkSolution
+                ? _value.canMarkSolution
+                : canMarkSolution // ignore: cast_nullable_to_non_nullable
+                      as bool,
             images: freezed == images
                 ? _value.images
                 : images // ignore: cast_nullable_to_non_nullable
@@ -3858,6 +3876,8 @@ abstract class _$$PostPayloadImplCopyWith<$Res>
     int likeCount,
     bool isLiked,
     bool isBookmarked,
+    bool isSolution,
+    bool canMarkSolution,
     List<String>? images,
   });
 
@@ -3906,6 +3926,8 @@ class __$$PostPayloadImplCopyWithImpl<$Res>
     Object? likeCount = null,
     Object? isLiked = null,
     Object? isBookmarked = null,
+    Object? isSolution = null,
+    Object? canMarkSolution = null,
     Object? images = freezed,
   }) {
     return _then(
@@ -4010,6 +4032,14 @@ class __$$PostPayloadImplCopyWithImpl<$Res>
             ? _value.isBookmarked
             : isBookmarked // ignore: cast_nullable_to_non_nullable
                   as bool,
+        isSolution: null == isSolution
+            ? _value.isSolution
+            : isSolution // ignore: cast_nullable_to_non_nullable
+                  as bool,
+        canMarkSolution: null == canMarkSolution
+            ? _value.canMarkSolution
+            : canMarkSolution // ignore: cast_nullable_to_non_nullable
+                  as bool,
         images: freezed == images
             ? _value._images
             : images // ignore: cast_nullable_to_non_nullable
@@ -4048,6 +4078,8 @@ class _$PostPayloadImpl implements _PostPayload {
     required this.likeCount,
     required this.isLiked,
     required this.isBookmarked,
+    this.isSolution = false,
+    this.canMarkSolution = false,
     final List<String>? images,
   }) : _mentions = mentions,
        _images = images;
@@ -4116,6 +4148,16 @@ class _$PostPayloadImpl implements _PostPayload {
   @override
   final bool isBookmarked;
 
+  /// True when the question owner marked this reply floor as a solution.
+  @override
+  @JsonKey()
+  final bool isSolution;
+
+  /// True only for the question owner on a public reply by another account.
+  @override
+  @JsonKey()
+  final bool canMarkSolution;
+
   /// Topic gallery, only on the visible first post (issue #1228).
   final List<String>? _images;
 
@@ -4131,7 +4173,7 @@ class _$PostPayloadImpl implements _PostPayload {
 
   @override
   String toString() {
-    return 'PostPayload(mentions: $mentions, id: $id, topicId: $topicId, postNo: $postNo, content: $content, renderedContent: $renderedContent, processStatus: $processStatus, isHidden: $isHidden, isAuthorDeleted: $isAuthorDeleted, isModeratorRemoved: $isModeratorRemoved, canModerate: $canModerate, author: $author, isAnonymous: $isAnonymous, createdAt: $createdAt, replyToPostId: $replyToPostId, replyToUserId: $replyToUserId, replyToUsername: $replyToUsername, isOwnPost: $isOwnPost, updatedAt: $updatedAt, lastEditor: $lastEditor, lastEditedAt: $lastEditedAt, revisionCount: $revisionCount, likeCount: $likeCount, isLiked: $isLiked, isBookmarked: $isBookmarked, images: $images)';
+    return 'PostPayload(mentions: $mentions, id: $id, topicId: $topicId, postNo: $postNo, content: $content, renderedContent: $renderedContent, processStatus: $processStatus, isHidden: $isHidden, isAuthorDeleted: $isAuthorDeleted, isModeratorRemoved: $isModeratorRemoved, canModerate: $canModerate, author: $author, isAnonymous: $isAnonymous, createdAt: $createdAt, replyToPostId: $replyToPostId, replyToUserId: $replyToUserId, replyToUsername: $replyToUsername, isOwnPost: $isOwnPost, updatedAt: $updatedAt, lastEditor: $lastEditor, lastEditedAt: $lastEditedAt, revisionCount: $revisionCount, likeCount: $likeCount, isLiked: $isLiked, isBookmarked: $isBookmarked, isSolution: $isSolution, canMarkSolution: $canMarkSolution, images: $images)';
   }
 
   @override
@@ -4182,6 +4224,10 @@ class _$PostPayloadImpl implements _PostPayload {
             (identical(other.isLiked, isLiked) || other.isLiked == isLiked) &&
             (identical(other.isBookmarked, isBookmarked) ||
                 other.isBookmarked == isBookmarked) &&
+            (identical(other.isSolution, isSolution) ||
+                other.isSolution == isSolution) &&
+            (identical(other.canMarkSolution, canMarkSolution) ||
+                other.canMarkSolution == canMarkSolution) &&
             const DeepCollectionEquality().equals(other._images, _images));
   }
 
@@ -4214,6 +4260,8 @@ class _$PostPayloadImpl implements _PostPayload {
     likeCount,
     isLiked,
     isBookmarked,
+    isSolution,
+    canMarkSolution,
     const DeepCollectionEquality().hash(_images),
   ]);
 
@@ -4258,6 +4306,8 @@ abstract class _PostPayload implements PostPayload {
     required final int likeCount,
     required final bool isLiked,
     required final bool isBookmarked,
+    final bool isSolution,
+    final bool canMarkSolution,
     final List<String>? images,
   }) = _$PostPayloadImpl;
 
@@ -4314,6 +4364,14 @@ abstract class _PostPayload implements PostPayload {
   bool get isLiked;
   @override
   bool get isBookmarked;
+
+  /// True when the question owner marked this reply floor as a solution.
+  @override
+  bool get isSolution;
+
+  /// True only for the question owner on a public reply by another account.
+  @override
+  bool get canMarkSolution;
 
   /// Topic gallery, only on the visible first post (issue #1228).
   @override
@@ -5273,7 +5331,6 @@ TopicDetailPermissions _$TopicDetailPermissionsFromJson(
 /// @nodoc
 mixin _$TopicDetailPermissions {
   bool get canManageAgentReplies => throw _privateConstructorUsedError;
-  bool get canSetSolved => throw _privateConstructorUsedError;
   bool get isOwnTopic => throw _privateConstructorUsedError;
   bool get canPost => throw _privateConstructorUsedError;
   bool get canModerateTopic => throw _privateConstructorUsedError;
@@ -5297,7 +5354,6 @@ abstract class $TopicDetailPermissionsCopyWith<$Res> {
   @useResult
   $Res call({
     bool canManageAgentReplies,
-    bool canSetSolved,
     bool isOwnTopic,
     bool canPost,
     bool canModerateTopic,
@@ -5323,7 +5379,6 @@ class _$TopicDetailPermissionsCopyWithImpl<
   @override
   $Res call({
     Object? canManageAgentReplies = null,
-    Object? canSetSolved = null,
     Object? isOwnTopic = null,
     Object? canPost = null,
     Object? canModerateTopic = null,
@@ -5333,10 +5388,6 @@ class _$TopicDetailPermissionsCopyWithImpl<
             canManageAgentReplies: null == canManageAgentReplies
                 ? _value.canManageAgentReplies
                 : canManageAgentReplies // ignore: cast_nullable_to_non_nullable
-                      as bool,
-            canSetSolved: null == canSetSolved
-                ? _value.canSetSolved
-                : canSetSolved // ignore: cast_nullable_to_non_nullable
                       as bool,
             isOwnTopic: null == isOwnTopic
                 ? _value.isOwnTopic
@@ -5367,7 +5418,6 @@ abstract class _$$TopicDetailPermissionsImplCopyWith<$Res>
   @useResult
   $Res call({
     bool canManageAgentReplies,
-    bool canSetSolved,
     bool isOwnTopic,
     bool canPost,
     bool canModerateTopic,
@@ -5390,7 +5440,6 @@ class __$$TopicDetailPermissionsImplCopyWithImpl<$Res>
   @override
   $Res call({
     Object? canManageAgentReplies = null,
-    Object? canSetSolved = null,
     Object? isOwnTopic = null,
     Object? canPost = null,
     Object? canModerateTopic = null,
@@ -5400,10 +5449,6 @@ class __$$TopicDetailPermissionsImplCopyWithImpl<$Res>
         canManageAgentReplies: null == canManageAgentReplies
             ? _value.canManageAgentReplies
             : canManageAgentReplies // ignore: cast_nullable_to_non_nullable
-                  as bool,
-        canSetSolved: null == canSetSolved
-            ? _value.canSetSolved
-            : canSetSolved // ignore: cast_nullable_to_non_nullable
                   as bool,
         isOwnTopic: null == isOwnTopic
             ? _value.isOwnTopic
@@ -5427,7 +5472,6 @@ class __$$TopicDetailPermissionsImplCopyWithImpl<$Res>
 class _$TopicDetailPermissionsImpl implements _TopicDetailPermissions {
   const _$TopicDetailPermissionsImpl({
     this.canManageAgentReplies = false,
-    this.canSetSolved = false,
     required this.isOwnTopic,
     required this.canPost,
     required this.canModerateTopic,
@@ -5440,9 +5484,6 @@ class _$TopicDetailPermissionsImpl implements _TopicDetailPermissions {
   @JsonKey()
   final bool canManageAgentReplies;
   @override
-  @JsonKey()
-  final bool canSetSolved;
-  @override
   final bool isOwnTopic;
   @override
   final bool canPost;
@@ -5451,7 +5492,7 @@ class _$TopicDetailPermissionsImpl implements _TopicDetailPermissions {
 
   @override
   String toString() {
-    return 'TopicDetailPermissions(canManageAgentReplies: $canManageAgentReplies, canSetSolved: $canSetSolved, isOwnTopic: $isOwnTopic, canPost: $canPost, canModerateTopic: $canModerateTopic)';
+    return 'TopicDetailPermissions(canManageAgentReplies: $canManageAgentReplies, isOwnTopic: $isOwnTopic, canPost: $canPost, canModerateTopic: $canModerateTopic)';
   }
 
   @override
@@ -5461,8 +5502,6 @@ class _$TopicDetailPermissionsImpl implements _TopicDetailPermissions {
             other is _$TopicDetailPermissionsImpl &&
             (identical(other.canManageAgentReplies, canManageAgentReplies) ||
                 other.canManageAgentReplies == canManageAgentReplies) &&
-            (identical(other.canSetSolved, canSetSolved) ||
-                other.canSetSolved == canSetSolved) &&
             (identical(other.isOwnTopic, isOwnTopic) ||
                 other.isOwnTopic == isOwnTopic) &&
             (identical(other.canPost, canPost) || other.canPost == canPost) &&
@@ -5475,7 +5514,6 @@ class _$TopicDetailPermissionsImpl implements _TopicDetailPermissions {
   int get hashCode => Object.hash(
     runtimeType,
     canManageAgentReplies,
-    canSetSolved,
     isOwnTopic,
     canPost,
     canModerateTopic,
@@ -5502,7 +5540,6 @@ class _$TopicDetailPermissionsImpl implements _TopicDetailPermissions {
 abstract class _TopicDetailPermissions implements TopicDetailPermissions {
   const factory _TopicDetailPermissions({
     final bool canManageAgentReplies,
-    final bool canSetSolved,
     required final bool isOwnTopic,
     required final bool canPost,
     required final bool canModerateTopic,
@@ -5513,8 +5550,6 @@ abstract class _TopicDetailPermissions implements TopicDetailPermissions {
 
   @override
   bool get canManageAgentReplies;
-  @override
-  bool get canSetSolved;
   @override
   bool get isOwnTopic;
   @override

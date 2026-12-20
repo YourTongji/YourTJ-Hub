@@ -349,6 +349,8 @@ _$PostPayloadImpl _$$PostPayloadImplFromJson(
   likeCount: (json['likeCount'] as num).toInt(),
   isLiked: json['isLiked'] as bool,
   isBookmarked: json['isBookmarked'] as bool,
+  isSolution: json['isSolution'] as bool? ?? false,
+  canMarkSolution: json['canMarkSolution'] as bool? ?? false,
   images: (json['images'] as List<dynamic>?)?.map((e) => e as String).toList(),
 );
 
@@ -379,6 +381,8 @@ Map<String, dynamic> _$$PostPayloadImplToJson(_$PostPayloadImpl instance) =>
       'likeCount': instance.likeCount,
       'isLiked': instance.isLiked,
       'isBookmarked': instance.isBookmarked,
+      'isSolution': instance.isSolution,
+      'canMarkSolution': instance.canMarkSolution,
       'images': instance.images,
     };
 
@@ -464,7 +468,6 @@ _$TopicDetailPermissionsImpl _$$TopicDetailPermissionsImplFromJson(
   Map<String, dynamic> json,
 ) => _$TopicDetailPermissionsImpl(
   canManageAgentReplies: json['canManageAgentReplies'] as bool? ?? false,
-  canSetSolved: json['canSetSolved'] as bool? ?? false,
   isOwnTopic: json['isOwnTopic'] as bool,
   canPost: json['canPost'] as bool,
   canModerateTopic: json['canModerateTopic'] as bool,
@@ -474,7 +477,6 @@ Map<String, dynamic> _$$TopicDetailPermissionsImplToJson(
   _$TopicDetailPermissionsImpl instance,
 ) => <String, dynamic>{
   'canManageAgentReplies': instance.canManageAgentReplies,
-  'canSetSolved': instance.canSetSolved,
   'isOwnTopic': instance.isOwnTopic,
   'canPost': instance.canPost,
   'canModerateTopic': instance.canModerateTopic,

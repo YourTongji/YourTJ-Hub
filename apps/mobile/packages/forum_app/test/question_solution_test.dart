@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
-import 'package:forum_app/src/pages/topic/question_solution.dart';
+import 'package:forum_app/src/pages/topic/post_solution_check.dart';
 import 'package:forum_app/src/providers.dart';
 import 'package:forum_app/src/question_state.dart';
 import 'package:forum_app/src/widgets/repost_sheet.dart';
@@ -27,13 +27,15 @@ class _Topics extends TopicRepository {
   bool fail = false;
 
   @override
-  Future<void> setTopicSolution({
-    required int topicId,
+  Future<({int topicId, bool solved})> setPostSolution({
+    required int postId,
     required bool solved,
   }) async {
-    changes.add((topicId, solved));
+    changes.add((postId, solved));
     if (fail) throw StateError('denied');
     await pending?.future;
+    // Single-floor fixture: the topic stays solved exactly while it is marked.
+    return (topicId: 42, solved: solved);
   }
 }
 
@@ -240,14 +242,14 @@ void main() {
   Future<ProviderContainer> mount(
     WidgetTester tester,
     _Topics repo, {
-    bool canManage = true,
+    bool canMark = true,
     bool initial = false,
   }) async {
     final container = ProviderContainer(
       overrides: [topicRepositoryProvider.overrideWithValue(repo)],
     );
     addTearDown(container.dispose);
-    var solved = initial;
+    var marked = initial;
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -258,11 +260,27 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: StatefulBuilder(
-              builder: (context, setState) => QuestionSolution(
-                topicId: 42,
-                canManage: canManage,
-                solved: solved,
-                onChanged: (value) => setState(() => solved = value),
+              builder: (context, setState) => Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  if (marked)
+                    PostSolutionStamp(
+                      key: const Key('post-solution-stamp-43'),
+                      label: '解决方案',
+                    ),
+                  if (canMark)
+                    PostSolutionCheck(
+                      postId: 43,
+                      isSolution: marked,
+                      onChanged: (_, isSolution, topicSolved) {
+                        setState(() => marked = isSolution);
+                        container
+                            .read(questionChangeProvider.notifier)
+                            .state = QuestionChange(42, topicSolved);
+                      },
+                    ),
+                ],
               ),
             ),
           ),
@@ -278,31 +296,33 @@ void main() {
     (tester) async {
       final repo = _Topics()..fail = true;
       final container = await mount(tester, repo);
-      await tester.tap(find.text('标为已解决'));
+      await tester.tap(find.byKey(const Key('post-solution-check-43')));
       await tester.pumpAndSettle();
-      expect(find.text('标为已解决'), findsOneWidget);
-      expect(find.byKey(const Key('question-error')), findsOneWidget);
+      expect(find.text('完成'), findsOneWidget);
+      expect(find.byKey(const Key('post-solution-error-43')), findsOneWidget);
+      expect(find.text('解决方案'), findsNothing);
       expect(container.read(questionChangeProvider), isNull);
       repo.fail = false;
-      await tester.tap(find.text('标为已解决'));
+      await tester.tap(find.byKey(const Key('post-solution-check-43')));
       await tester.pumpAndSettle();
-      expect(find.text('已解决'), findsOneWidget);
+      expect(find.text('解决方案'), findsOneWidget);
       expect(container.read(questionChangeProvider)?.solved, isTrue);
-      await tester.tap(find.text('标为未解决'));
+      await tester.tap(find.byKey(const Key('post-solution-check-43')));
       await tester.pumpAndSettle();
-      expect(repo.changes, [(42, true), (42, true), (42, false)]);
+      expect(repo.changes, [(43, true), (43, true), (43, false)]);
       expect(container.read(questionChangeProvider)?.solved, isFalse);
-      expect(find.byKey(const Key('question-error')), findsNothing);
+      expect(find.text('解决方案'), findsNothing);
+      expect(find.byKey(const Key('post-solution-error-43')), findsNothing);
     },
   );
 
   testWidgets(
-    'readers see a solved label without author controls, unavailable quotes reveal no state',
+    'readers see a solved stamp without author controls, unavailable quotes reveal no state',
     (tester) async {
-      await mount(tester, _Topics(), canManage: false, initial: true);
-      expect(find.text('已解决'), findsOneWidget);
-      expect(find.byType(GfButton), findsNothing);
-      final context = tester.element(find.byType(QuestionSolution));
+      await mount(tester, _Topics(), canMark: false, initial: true);
+      expect(find.text('解决方案'), findsOneWidget);
+      expect(find.byType(Checkbox), findsNothing);
+      final context = tester.element(find.byType(PostSolutionStamp));
       const quote = QuotedTopicPayload(
         id: 42,
         contentType: 1,
@@ -322,15 +342,19 @@ void main() {
   ) async {
     final repo = _Topics()..pending = Completer<void>();
     final container = await mount(tester, repo);
-    await tester.tap(find.text('标为已解决'));
+    await tester.tap(find.byKey(const Key('post-solution-check-43')));
     await tester.pump();
-    await tester.tap(find.text('标为已解决'));
+    await tester.tap(find.byKey(const Key('post-solution-check-43')));
     container.read(offlineCacheEpochProvider.notifier).invalidate();
     repo.pending!.complete();
     await tester.pumpAndSettle();
-    expect(repo.changes, [(42, true)]);
+    expect(repo.changes, [(43, true)]);
     expect(container.read(questionChangeProvider), isNull);
-    expect(find.text('已解决'), findsNothing);
+    expect(find.text('解决方案'), findsNothing);
+    expect(
+      tester.widget<Checkbox>(find.byKey(const Key('post-solution-check-43'))).value,
+      isFalse,
+    );
   });
 
   for (final home in [true, false]) {
