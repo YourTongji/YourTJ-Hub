@@ -8,6 +8,7 @@ const Size duoInnerPortraitSize = Size(669, 951);
 const Size duoLandscapeSize = Size(951, 669);
 const Size largeTabletSize = Size(1100, 800);
 const Rect duoDivision = Rect.fromLTRB(455.5, 0, 495.5, 669);
+const Rect duoPortraitDivision = Rect.fromLTRB(0, 455.5, 669, 495.5);
 
 /// A partially open Duo with its status area on the right. Larger text
 /// can collapse a directory without clearing the native division.

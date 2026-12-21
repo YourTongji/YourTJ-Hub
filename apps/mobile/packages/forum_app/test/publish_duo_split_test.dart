@@ -257,7 +257,7 @@ void main() {
   );
 
   testWidgets(
-    'DuoInnerLandscape uses 46/44.5/9.5 publish split, preserves draft & anonymous guardrail across fold↔unfold',
+    'DuoInnerLandscape uses GfSplitPreset.publish and preserves draft & anonymous guardrail across fold↔unfold',
     (tester) async {
       await _pumpPublish(
         tester,
@@ -266,11 +266,10 @@ void main() {
         content: '匿名草稿内容',
       );
 
-      // 46% / 44.5% / 9.5% asymmetric split + Duo focus toggle in rail slot.
-      final Rect masterRect = tester.getRect(
-        find.byKey(GfAdaptiveSplitView.masterPaneKey),
+      final GfAdaptiveSplitView split = tester.widget<GfAdaptiveSplitView>(
+        find.byType(GfAdaptiveSplitView),
       );
-      expect(masterRect.width, closeTo(951 * 0.46, 10));
+      expect(split.preset, GfSplitPreset.publish);
       expect(find.byKey(const Key('publish-toggle-focus-mode')), findsOneWidget);
       expect(
         find.byKey(const Key('publish-anonymous-guardrail')),

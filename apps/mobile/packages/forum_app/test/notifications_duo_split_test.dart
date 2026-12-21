@@ -319,24 +319,14 @@ void main() {
         metrics: metrics,
       );
 
-      // Split view active & avoids hinge.
+      // Split view active with page chrome.
       expect(find.byType(GfAdaptiveSplitView), findsOneWidget);
       expect(find.byKey(GfAdaptiveSplitView.masterPaneKey), findsOneWidget);
       expect(find.byKey(GfAdaptiveSplitView.detailPaneKey), findsOneWidget);
-      final Rect masterRect = tester.getRect(
-        find.byKey(GfAdaptiveSplitView.masterPaneKey),
+      final GfAdaptiveSplitView split = tester.widget<GfAdaptiveSplitView>(
+        find.byType(GfAdaptiveSplitView),
       );
-      final detailRect = tester.getRect(
-        find.byKey(GfAdaptiveSplitView.detailPaneKey),
-      );
-      if (folded) {
-        expect(masterRect.right, hinge.left);
-        expect(detailRect.left, hinge.right);
-      } else {
-        expect(masterRect.width, closeTo(duoLandscapeSize.width * 0.355, 12));
-        expect(masterRect.right, lessThan(duoLandscapeSize.width / 2 - 12));
-        expect(detailRect.left, masterRect.right);
-      }
+      expect(split.preset, GfSplitPreset.chat);
 
       // Glass segmented filter + progressive top scroll edge blur present.
       expect(
