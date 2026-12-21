@@ -10,6 +10,7 @@ import 'package:forum_app/src/providers.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'fixtures/folded_duo.dart';
 import 'fixtures/page_fixtures.dart';
 
 class _Tokens implements TokenStorage {
@@ -173,7 +174,7 @@ void main() {
       await _pumpNotifications(
         tester,
         repo: repo,
-        surfaceSize: const Size(951, 669),
+        surfaceSize: duoLandscapeSize,
       );
       final rows = find.byType(GfNotificationRow);
       final colors = GfTheme.colorsOf(tester.element(rows.first));
@@ -201,7 +202,7 @@ void main() {
     final router = await _pumpNotifications(
       tester,
       repo: repo,
-      surfaceSize: const Size(951, 669),
+      surfaceSize: duoLandscapeSize,
     );
     expect(repo.markedRead, isEmpty);
     await tester.tap(find.byKey(const Key('notification-detail-open-target')));
@@ -242,7 +243,7 @@ void main() {
     await _pumpNotifications(
       tester,
       repo: repo,
-      surfaceSize: const Size(951, 669),
+      surfaceSize: duoLandscapeSize,
     );
     final detail = find.byKey(const Key('notification-detail-pane'));
     final rows = find.byType(GfNotificationRow);
@@ -298,13 +299,12 @@ void main() {
   testWidgets(
     'Duo landscape shows GfAdaptiveSplitView(chat), glass segmented filter, and live detail preview',
     (WidgetTester tester) async {
-      const Size duoLandscape = Size(951, 669);
       final folded = posture.currentValue == 'folded';
-      const hinge = Rect.fromLTRB(455.5, 0, 495.5, 669);
+      const hinge = duoDivision;
       final FoldableLayoutMetrics metrics = FoldableLayoutMetrics.resolve(
-        size: duoLandscape,
+        size: duoLandscapeSize,
         nativeWindow: GfNativeWindowSnapshot(
-          size: duoLandscape,
+          size: duoLandscapeSize,
           safeArea: const EdgeInsets.only(right: 84, bottom: 20),
           divisionRects: folded ? const [hinge] : const [],
         ),
@@ -315,7 +315,7 @@ void main() {
       final GoRouter router = await _pumpNotifications(
         tester,
         repo: repo,
-        surfaceSize: duoLandscape,
+        surfaceSize: duoLandscapeSize,
         metrics: metrics,
       );
 
@@ -333,8 +333,8 @@ void main() {
         expect(masterRect.right, hinge.left);
         expect(detailRect.left, hinge.right);
       } else {
-        expect(masterRect.width, closeTo(duoLandscape.width * 0.355, 12));
-        expect(masterRect.right, lessThan(duoLandscape.width / 2 - 12));
+        expect(masterRect.width, closeTo(duoLandscapeSize.width * 0.355, 12));
+        expect(masterRect.right, lessThan(duoLandscapeSize.width / 2 - 12));
         expect(detailRect.left, masterRect.right);
       }
 
@@ -431,7 +431,7 @@ void main() {
         await _pumpNotifications(
           tester,
           repo: repo,
-          surfaceSize: const Size(1100, 800),
+          surfaceSize: largeTabletSize,
           brightness: brightness,
           highContrast: true,
         );

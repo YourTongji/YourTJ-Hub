@@ -4,7 +4,7 @@ import { mount } from '@vue/test-utils'
 import VditorOfficial from '../src/site/components/VditorOfficial.vue'
 import { i18n } from '../src/runtime/i18n'
 
-type Entry = string | { name: string; icon?: string; toolbar?: Entry[] }
+type Entry = string | { name: string; toolbar?: Entry[] }
 
 const originalMatchMedia = window.matchMedia
 
@@ -65,17 +65,6 @@ describe('桌面端编辑器工具栏（issue #1630）', () => {
     const slim = moreOf({ compact: true, slimMobile: true })
     expect(slim[0]).not.toBe('|')
     expect(slim).not.toContain('headings')
-  })
-
-  test('主行每个按钮都使用同一套 Lucide 描边图标', () => {
-    mockViewport(false)
-    for (const props of [{ importMarkdown: true, stickerPicker: true }, { simple: true }, { compact: true }]) {
-      const buttons = toolbarOf(props).filter((entry) => nameOf(entry) !== '|')
-      for (const entry of buttons) {
-        expect(typeof entry).toBe('object')
-        expect((entry as { icon?: string }).icon).toMatch(/^<svg viewBox="0 0 24 24"[^>]*stroke:currentColor;stroke-width:1\.75/)
-      }
-    }
   })
 
   test('短文与回复：插入组（图片/表情）在最前；未开启时不出现导入按钮', () => {

@@ -6,6 +6,7 @@ import 'package:forum_app/src/realtime/realtime_updates.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'fixtures/folded_duo.dart';
 import 'chat_visible_read_test.dart' show pumpChat;
 import 'pages_behavior_test.dart' show makeChatMessage;
 
@@ -19,20 +20,19 @@ void main() {
   testWidgets(
     'iPhone Duo landscape renders 3-zone GfSplitPreset.chat split avoiding hinge',
     (WidgetTester tester) async {
-      const Size duoLandscape = Size(951, 669);
       final folded = posture.currentValue == 'folded';
-      const hinge = Rect.fromLTRB(455.5, 0, 495.5, 669);
+      const hinge = duoDivision;
       final FoldableLayoutMetrics metrics = FoldableLayoutMetrics.resolve(
-        size: duoLandscape,
+        size: duoLandscapeSize,
         nativeWindow: GfNativeWindowSnapshot(
-          size: duoLandscape,
+          size: duoLandscapeSize,
           safeArea: const EdgeInsets.only(right: 84, bottom: 20),
           divisionRects: folded ? const [hinge] : const [],
         ),
       );
       await pumpChat(
         tester,
-        surfaceSize: duoLandscape,
+        surfaceSize: duoLandscapeSize,
         targetUserId: 2,
         messages: List.generate(12, (i) => makeChatMessage(i + 1)),
         pageWrapper: (Widget page) => FoldableLayoutScope(
@@ -40,7 +40,7 @@ void main() {
           child: ReadingWindowScope(
             hasRail: true,
             edgeNavigation: true,
-            navigationWidth: duoLandscape.width,
+            navigationWidth: duoLandscapeSize.width,
             child: page,
           ),
         ),
@@ -60,8 +60,8 @@ void main() {
         expect(masterRect.right, hinge.left);
         expect(detailRect.left, hinge.right);
       } else {
-        expect(masterRect.width, closeTo(duoLandscape.width * 0.355, 12));
-        expect(masterRect.right, lessThan(duoLandscape.width / 2 - 12));
+        expect(masterRect.width, closeTo(duoLandscapeSize.width * 0.355, 12));
+        expect(masterRect.right, lessThan(duoLandscapeSize.width / 2 - 12));
         expect(detailRect.left, masterRect.right);
       }
 
@@ -97,23 +97,23 @@ void main() {
       expect(find.byType(GfConversationRow), findsNothing);
 
       // DuoCover (466×678): single pane.
-      await tester.binding.setSurfaceSize(const Size(466, 678));
+      await tester.binding.setSurfaceSize(duoCoverSize);
       await tester.pumpAndSettle();
       expect(find.byKey(GfAdaptiveSplitView.masterPaneKey), findsNothing);
 
       // DuoInnerPortrait (669×951): single pane.
-      await tester.binding.setSurfaceSize(const Size(669, 951));
+      await tester.binding.setSurfaceSize(duoInnerPortraitSize);
       await tester.pumpAndSettle();
       expect(find.byKey(GfAdaptiveSplitView.masterPaneKey), findsNothing);
 
       // DuoInnerLandscape (951×669): split view active.
-      await tester.binding.setSurfaceSize(const Size(951, 669));
+      await tester.binding.setSurfaceSize(duoLandscapeSize);
       await tester.pumpAndSettle();
       expect(find.byKey(GfAdaptiveSplitView.masterPaneKey), findsOneWidget);
       expect(find.byType(GfConversationRow), findsNWidgets(2));
 
       // LargeTablet (1100×800): split view active.
-      await tester.binding.setSurfaceSize(const Size(1100, 800));
+      await tester.binding.setSurfaceSize(largeTabletSize);
       await tester.pumpAndSettle();
       expect(find.byKey(GfAdaptiveSplitView.masterPaneKey), findsOneWidget);
       expect(find.byType(GfConversationRow), findsNWidgets(2));
@@ -124,14 +124,13 @@ void main() {
   testWidgets(
     'landscape keyboard crunch preserves split columns, compacts composer, and keeps draft/scroll intact',
     (WidgetTester tester) async {
-      const Size duoLandscape = Size(951, 669);
       tester.view.devicePixelRatio = 1.0;
-      tester.view.physicalSize = duoLandscape;
+      tester.view.physicalSize = duoLandscapeSize;
       addTearDown(tester.view.reset);
 
       await pumpChat(
         tester,
-        surfaceSize: duoLandscape,
+        surfaceSize: duoLandscapeSize,
         targetUserId: 2,
         messages: List.generate(40, (i) => makeChatMessage(i + 1)),
       );
@@ -205,7 +204,7 @@ void main() {
     (WidgetTester tester) async {
       final app = await pumpChat(
         tester,
-        surfaceSize: const Size(951, 669),
+        surfaceSize: duoLandscapeSize,
         targetUserId: 2,
         messages: List.generate(30, (i) => makeChatMessage(i + 1)),
       );
@@ -265,13 +264,13 @@ void main() {
     ) async {
       await pumpChat(
         tester,
-        surfaceSize: const Size(951, 669),
+        surfaceSize: duoLandscapeSize,
         brightness: brightness,
         targetUserId: 2,
         messages: [makeChatMessage(1), makeChatMessage(2).copyWith(isSelf: true)],
         pageWrapper: (Widget page) => MediaQuery(
           data: const MediaQueryData(
-            size: Size(951, 669),
+            size: duoLandscapeSize,
             highContrast: true,
           ),
           child: page,

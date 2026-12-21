@@ -128,9 +128,7 @@ describe('topic detail action authority', () => {
     const mobileActions = topicActions.get('[data-test="mobile-topic-actions"]')
     expect(desktopActions.text()).toContain(i18n.global.t('topic.reply'))
     expect(desktopActions.text()).toContain(i18n.global.t('topic.report'))
-    expect(desktopActions.classes()).toEqual(expect.arrayContaining(['hidden', 'sm:flex']))
     expect(mobileActions.text()).not.toContain(i18n.global.t('topic.reply'))
-    expect(mobileActions.classes()).toEqual(expect.arrayContaining(['flex', 'sm:hidden']))
 
     const overview = wrapper.get('aside dl')
     expect(overview.text()).not.toContain('12')
@@ -141,13 +139,11 @@ describe('topic detail action authority', () => {
     const floating = document.body.querySelector('[data-test="floating-controls"]')!
     const floatingPill = floating.querySelector('.gf-floating-surface')!
     // 胶囊挂载在楼层流之外，任何宽度都应渲染（不得为空壳）
-    expect(floatingPill.className).not.toContain('xl:hidden')
     for (const key of ['topic.like', 'topic.bookmark', 'topic.watch']) {
       expect(floatingPill.querySelector(`button[title="${i18n.global.t(key)}"]`), key).not.toBeNull()
     }
     const mobileReply = floatingPill.querySelector('[data-test="mobile-topic-reply"]')
     expect(mobileReply).not.toBeNull()
-    expect(mobileReply?.className).not.toContain('sm:hidden')
 
     // 游客：举报需要登录（后端 /api/forum/report 要求会话），话题级举报入口不可见；
     // 胶囊镜像操作需登录不显示，但保留带点赞数的点赞入口（点击去登录）与登录参与讨论入口

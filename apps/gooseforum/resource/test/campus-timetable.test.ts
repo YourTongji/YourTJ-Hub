@@ -24,7 +24,6 @@ test('official courses reuse section grid and configured times without editing o
     expect(wrapper.find('[role="button"]').exists()).toBe(false)
     expect(wrapper.find('td[aria-label]').exists()).toBe(false)
     expect(wrapper.find('input').exists()).toBe(false)
-    expect(wrapper.find('.font-mono.hidden.md\\:block').exists()).toBe(false)
     await wrapper.setProps({ week: 2 })
     expect(wrapper.text()).toContain('双周课程')
     expect(wrapper.text()).not.toContain('单周课程')

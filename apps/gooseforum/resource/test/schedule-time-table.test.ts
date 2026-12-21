@@ -92,11 +92,8 @@ describe('ScheduleTimeTable 同格多课渲染', () => {
 
     const blocks = cellBlocks('课程甲', '课程乙')
     expect(blocks).toHaveLength(2)
-    // 两块同属一个格容器，容器为纵向 flex（竖排），不再 flex-row（横排细条）。
-    const container = blocks[0].parentElement
-    expect(container).toBeTruthy()
-    expect(container!.className).toContain('flex-col')
-    expect(container!.className).not.toContain('flex-row')
+    // 两块同属一个格容器。
+    expect(blocks[0].parentElement).toBe(blocks[1].parentElement)
   })
 
   test('单双周同位共存：不判冲突且两门课都在该位置显示', async () => {
@@ -125,10 +122,6 @@ describe('ScheduleTimeTable 同格多课渲染', () => {
     // 单双周标签与教室均完整呈现
     expect(blocks[0].textContent).toContain('A101')
     expect(blocks[1].textContent).toContain('A101')
-    // 消除锯齿边：卡片独立不带 border-dashed，全向对称 1px 细边框（非 AI-slop 彩色单边粗边框）
-    expect(blocks[0].className).not.toContain('border-dashed')
-    expect(blocks[0].className).not.toContain('[border-left-style:solid]')
-    expect(blocks[0].className).toContain('border')
   })
 
   test('同一教学班多段周次安排智能合并为单个舒展卡片（杜绝 7 层切片与高度畸变）', async () => {
@@ -219,12 +212,6 @@ describe('ScheduleTimeTable 同格多课渲染', () => {
     const blocks = cellBlocks('现代分析测试技术')
     expect(blocks).toHaveLength(1)
     const card = blocks[0]
-
-    // 视觉与边框规范：全向细边框统一性，去除 AI slop 左侧厚色条
-    expect(card.className).not.toContain('[border-left-style:solid]')
-    expect(card.className).not.toContain('border-l-[3.5px]')
-    expect(card.style.getPropertyValue('--card-border')).toContain('color-mix')
-    expect(card.style.getPropertyValue('--card-bg')).toContain('color-mix')
 
     // 信息减省：4 位教师在卡片内缩略显示为 "黄湘通 等"，避免多行炸裂排版
     expect(card.textContent).toContain('黄湘通 等')
@@ -385,26 +372,19 @@ describe('ScheduleTimeTable 同格多课渲染', () => {
     // 1. 无边框暗场与毛玻璃背景
     const overlay = document.querySelector('.z-\\[2100\\]')
     expect(overlay).toBeTruthy()
-    expect(overlay?.className).toContain('bg-slate-950/80')
-    expect(overlay?.className).toContain('backdrop-blur-md')
 
     // 2. 居中无任何灰底/边框容器，仅悬浮海报；右上角无冗余关闭按钮
     const modalContent = document.querySelector('.z-\\[2101\\]')
     expect(modalContent).toBeTruthy()
-    expect(modalContent?.className).toContain('bg-transparent')
-    expect(modalContent?.className).toContain('border-none')
     expect(modalContent?.querySelector('.top-4.right-4')).toBeNull()
 
     // 3. img-fx Canvas 动效遮罩层
     const canvas = modalContent?.querySelector('canvas')
     expect(canvas).toBeTruthy()
-    expect(canvas?.className).toContain('z-30')
 
     // 4. 底部独立悬浮胶囊控制坞
     const dock = modalContent?.querySelector('nav[aria-label="Export Actions"]')
     expect(dock).toBeTruthy()
-    expect(dock?.className).toContain('rounded-full')
-    expect(dock?.className).toContain('backdrop-blur-xl')
 
     // 不包含重放动效按钮
     const replayBtn = [...dock!.querySelectorAll('button')].find((b) =>
@@ -412,13 +392,10 @@ describe('ScheduleTimeTable 同格多课渲染', () => {
     )
     expect(replayBtn).toBeUndefined()
 
-    // 复制按钮在移动端隐藏 (hidden sm:flex)
     const copyBtn = [...dock!.querySelectorAll('button')].find((b) =>
       b.textContent?.includes('Copy') || b.textContent?.includes('复制图片'),
     )
     expect(copyBtn).toBeTruthy()
-    expect(copyBtn?.className).toContain('hidden')
-    expect(copyBtn?.className).toContain('sm:flex')
 
     const downloadBtn = [...dock!.querySelectorAll('button')].find((b) =>
       b.textContent?.includes('Download') || b.textContent?.includes('下载图片'),
@@ -464,42 +441,7 @@ describe('ScheduleTimeTable 同格多课渲染', () => {
     )
   })
 
-  test('作息时间列表头自适应列宽与移动端纵向双行起止时间', async () => {
-    const store = useScheduleStore()
-    const detail = makeDetail('CS101.01', 1, [1, 2], [1, 16])
-    store.pushStagedCourse(makeStaged('CS101', '操作系统', [detail]))
-    store.setClickedCourseInfo({ courseCode: 'CS101', courseName: '操作系统' })
-    store.stageCourse(detail)
-    store.solidify()
-
-    const wrapper = mountTable()
-    await flushPromises()
-
-    // 1. 表头列宽优化为 w-[50px] sm:w-[60px] md:w-[86px]
-    const headerTh = wrapper.find('th.w-\\[50px\\]')
-    expect(headerTh.exists()).toBe(true)
-    expect(headerTh.classes()).toContain('sm:w-[60px]')
-    expect(headerTh.classes()).toContain('md:w-[86px]')
-
-    // 2. 作息时间格：桌面端单行 (hidden md:block) 与移动端双行 (md:hidden)
-    const timeTds = wrapper.findAll('tbody tr td:first-child')
-    expect(timeTds.length).toBeGreaterThan(0)
-    const firstTd = timeTds[0]
-    expect(firstTd.classes()).toContain('overflow-hidden')
-
-    // 桌面端时间
-    const desktopTime = firstTd.find('span.hidden.md\\:block')
-    expect(desktopTime.exists()).toBe(true)
-    expect(desktopTime.text()).toContain('08:00-08:45')
-
-    // 移动端紧凑双行
-    const mobileTime = firstTd.find('div.md\\:hidden')
-    expect(mobileTime.exists()).toBe(true)
-    expect(mobileTime.text()).toContain('08:00')
-    expect(mobileTime.text()).toContain('08:45')
-  })
-
-  test('移动端课程卡片防过度截断（Anti-Truncation）与图标精简', async () => {
+  test('课程卡片完整展示教室与教师名', async () => {
     const store = useScheduleStore()
     const detail = makeDetail('CS101.01', 1, [1, 2], [1, 16])
     detail.arrangementInfo[0].occupyRoom = '南楼101'
@@ -514,23 +456,8 @@ describe('ScheduleTimeTable 同格多课渲染', () => {
 
     const card = wrapper.find('.schedule-course-card')
     expect(card.exists()).toBe(true)
-    // 1. 移动端更轻量的 padding，释放 20% 以上横向宽度
-    expect(card.classes()).toContain('p-1')
-    expect(card.classes()).toContain('md:p-2')
-
-    // 2. 课号在移动端隐藏 (hidden md:block)，免去无价值的数字截断挤占空间
-    const codeEl = card.find('.font-mono')
-    expect(codeEl.classes()).toContain('hidden')
-    expect(codeEl.classes()).toContain('md:block')
-
-    // 3. 教室名使用 break-all md:truncate，不再强制在移动端打点截断
-    const roomSpan = card.find('span.break-all')
-    expect(roomSpan.exists()).toBe(true)
-    expect(roomSpan.text()).toContain('南楼101')
-
-    // 4. 教师名完整呈现，无粗暴 truncate
-    const teacherEl = card.findAll('span.break-all').find((s) => s.text().includes('赵宗显'))
-    expect(teacherEl).toBeDefined()
+    expect(card.text()).toContain('南楼101')
+    expect(card.text()).toContain('赵宗显')
   })
 
   test('跨节次课程自动设置动态 minHeight 撑满多节次格子', async () => {

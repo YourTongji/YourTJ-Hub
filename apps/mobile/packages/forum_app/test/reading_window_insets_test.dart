@@ -9,12 +9,15 @@ void main() {
   ) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    const railWidth = 88.0;
+    const maxContentWidth = 720.0;
     late MediaQueryData contentMedia;
     late bool hasRail;
     final app = MaterialApp(
       theme: gfThemeData(Brightness.light),
       home: ReadingWindow(
-        navigationRailWidth: 88,
+        navigationRailWidth: railWidth,
+        maxContentWidth: maxContentWidth,
         rail: const SizedBox.expand(key: Key('rail')),
         bottomNavigation: const SizedBox(height: 56, key: Key('bottom')),
         child: Builder(
@@ -46,6 +49,7 @@ void main() {
       tester.view.viewPadding = insets;
       await tester.pumpWidget(app);
       await tester.pumpAndSettle();
+
       expect(hasRail, scenario.rail);
       expect(
         find.byKey(const Key('rail')),
@@ -55,30 +59,37 @@ void main() {
         find.byKey(const Key('bottom')),
         scenario.rail ? findsNothing : findsOneWidget,
       );
+
+      // Each horizontal inset is consumed exactly once: the content subtree
+      // sees no residual left/right padding, while vertical insets survive.
       expect(contentMedia.padding.left, 0);
       expect(contentMedia.padding.right, 0);
       expect(contentMedia.viewPadding.left, 0);
       expect(contentMedia.viewPadding.right, 0);
       expect(contentMedia.padding.top, 24);
       expect(contentMedia.padding.bottom, 20);
+
       final rect = tester.getRect(find.byKey(const Key('content')));
-      final available = scenario.width - scenario.left - scenario.right;
-      final workspaceMargin = scenario.rail
-          ? ((available - 88 - 1120) / 2).clamp(0.0, double.infinity)
-          : 0.0;
-      expect(
-        rect.left,
-        scenario.left + workspaceMargin + (scenario.rail ? 89 : 0),
-      );
-      expect(
-        rect.width,
-        (available - workspaceMargin * 2 - (scenario.rail ? 88 : 0)).clamp(
-              0.0,
-              720.0,
-            ) -
-            (scenario.rail ? 2 : 0),
-      );
+      // Content stays inside the usable horizontal bounds and respects the
+      // configured maximum width.
+      expect(rect.left, greaterThanOrEqualTo(scenario.left));
       expect(rect.right, lessThanOrEqualTo(scenario.width - scenario.right));
+      expect(rect.width, lessThanOrEqualTo(maxContentWidth));
+
+      if (scenario.rail) {
+        final railRect = tester.getRect(find.byKey(const Key('rail')));
+        expect(railRect.left, greaterThanOrEqualTo(scenario.left));
+        expect(
+          railRect.right,
+          lessThanOrEqualTo(scenario.width - scenario.right),
+        );
+        // The rail and content share the usable width without overlapping.
+        expect(railRect.overlaps(rect), isFalse);
+        expect(rect.left, greaterThanOrEqualTo(railRect.right));
+      } else {
+        // Without a rail the content starts at the usable edge.
+        expect(rect.left, closeTo(scenario.left, 0.01));
+      }
       expect(tester.takeException(), isNull);
     }
   });

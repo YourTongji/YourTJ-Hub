@@ -4,6 +4,8 @@ import 'package:forum_app/src/navigation/reading_window.dart';
 import 'package:forum_app/src/navigation/window_reserved_regions.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'fixtures/folded_duo.dart';
+
 Iterable<DecoratedBox> _verticalBorderBoxes(
   WidgetTester tester,
   Finder scope,
@@ -31,7 +33,7 @@ void main() {
 
       for (final size in const [
         Size(390, 844), // CompactSlab
-        Size(466, 678), // DuoCover
+        duoCoverSize, // DuoCover
         Size(720, 900), // Exact maxContentWidth boundary
       ]) {
         tester.view.physicalSize = size;
@@ -93,13 +95,13 @@ void main() {
     'D-08: ReadingWindow omits vertical edge borders in full-bleed Duo side-pocket mode',
     (tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(951, 669);
+      tester.view.physicalSize = duoLandscapeSize;
       tester.view.padding = const FakeViewPadding(right: 84, bottom: 20);
       tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 20);
       addTearDown(tester.view.reset);
 
       const reserved = WindowReservedRegions(
-        size: Size(951, 669),
+        size: duoLandscapeSize,
         safeArea: EdgeInsets.only(right: 84, bottom: 20),
         occlusions: [Rect.fromLTWH(867, 0, 84, 150)],
       );

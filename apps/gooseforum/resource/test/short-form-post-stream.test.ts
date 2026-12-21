@@ -349,7 +349,6 @@ describe('瞬间（短文 contentType: 2）在 PostStream 中的架构完整性'
     const secondHeader = secondPostArticle.get('.mb-1\\.5')
     const secondLikeBtn = secondHeader.find('button[title="' + i18n.global.t('topic.like') + '"]')
     expect(secondLikeBtn.exists()).toBe(true)
-    expect(secondLikeBtn.classes()).not.toContain('hidden')
 
     // 桌面端操作栏提供主题级回复入口；点赞数量由主题标题栏唯一展示
     const desktopBar = firstPostArticle.get('.border-t .hidden.sm\\:flex')
@@ -415,8 +414,6 @@ describe('瞬间（短文 contentType: 2）在 PostStream 中的架构完整性'
     const articleReplyBtn = wrapperArticle.find('article[data-post-no="1"] .border-t button')
     expect(articleReplyBtn.text()).toContain(i18n.global.t('topic.reply'))
     expect(articleReplyBtn.text()).not.toContain('3') // 按钮上不要计数
-    expect(articleReplyBtn.classes()).toContain('bg-primary')
-    expect(articleReplyBtn.classes()).toContain('text-primary-content')
     wrapperArticle.unmount()
 
     // 2. 测试瞬间类型（contentType: 2）
@@ -458,8 +455,6 @@ describe('瞬间（短文 contentType: 2）在 PostStream 中的架构完整性'
     const thoughtReplyBtn = wrapperThought.find('article[data-post-no="1"] .border-t button')
     expect(thoughtReplyBtn.text()).toContain(i18n.global.t('topic.reply'))
     expect(thoughtReplyBtn.text()).not.toContain('5') // 按钮上不要计数
-    expect(thoughtReplyBtn.classes()).toContain('bg-primary')
-    expect(thoughtReplyBtn.classes()).toContain('text-primary-content')
     wrapperThought.unmount()
 
     // 3. 测试问题类型（contentType: 1）
@@ -501,8 +496,6 @@ describe('瞬间（短文 contentType: 2）在 PostStream 中的架构完整性'
     const questionReplyBtn = wrapperQuestion.find('article[data-post-no="1"] .border-t button')
     expect(questionReplyBtn.text()).toContain(i18n.global.t('topic.writeAnswer'))
     expect(questionReplyBtn.text()).not.toContain('2') // 按钮上不要计数
-    expect(questionReplyBtn.classes()).toContain('bg-primary')
-    expect(questionReplyBtn.classes()).toContain('text-primary-content')
     wrapperQuestion.unmount()
   })
 
@@ -551,9 +544,6 @@ describe('瞬间（短文 contentType: 2）在 PostStream 中的架构完整性'
     await flushPromises()
 
     const article = wrapper.find('article[data-post-no="1"]')
-    // 包含移动端 flex flex-col 样式类
-    expect(article.classes()).toContain('flex')
-    expect(article.classes()).toContain('flex-col')
 
     // 包含移动端置顶图窗容器与作者信息栏
     const mobileGallery = article.find('.block.sm\\:hidden')

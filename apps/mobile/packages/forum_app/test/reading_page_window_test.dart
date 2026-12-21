@@ -10,6 +10,7 @@ import 'package:forum_app/src/navigation/reading_window.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'fixtures/folded_duo.dart';
 import 'pages_smoke_test.dart' show MemoryTokenStorage;
 
 void main() {
@@ -18,8 +19,8 @@ void main() {
   testWidgets(
     'a single column stays on one side of an active division after SafeArea',
     (tester) async {
-      const size = Size(951, 669);
-      const fold = Rect.fromLTRB(455.5, 0, 495.5, 669);
+      const size = duoLandscapeSize;
+      const fold = duoDivision;
       const key = Key('form-page');
       addTearDown(tester.view.reset);
       tester.view

@@ -10,16 +10,17 @@ import 'package:forum_app/src/widgets/root_surface.dart';
 import 'package:forum_app/src/widgets/account_drawer.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'fixtures/folded_duo.dart';
 import 'fixtures/page_fixtures.dart';
 
 void main() {
   const right = WindowReservedRegions(
-    size: Size(466, 678),
+    size: duoCoverSize,
     safeArea: EdgeInsets.only(right: 84, bottom: 34),
     occlusions: [Rect.fromLTWH(382, 0, 84, 190)],
   );
   const media = MediaQueryData(
-    size: Size(466, 678),
+    size: duoCoverSize,
     padding: EdgeInsets.only(right: 84, bottom: 34),
     viewPadding: EdgeInsets.only(right: 84, bottom: 34),
   );
@@ -30,7 +31,7 @@ void main() {
       final frame = right.navigationFrame(media, media.size)!;
       expect(frame, const Rect.fromLTRB(382, 190, 466, 644));
       const left = WindowReservedRegions(
-        size: Size(466, 678),
+        size: duoCoverSize,
         safeArea: EdgeInsets.only(left: 84, bottom: 34),
         occlusions: [
           Rect.fromLTWH(0, 0, 84, 190),
@@ -71,7 +72,7 @@ void main() {
       isNull,
     );
     const covered = WindowReservedRegions(
-      size: Size(466, 678),
+      size: duoCoverSize,
       safeArea: EdgeInsets.only(right: 84, bottom: 34),
       occlusions: [Rect.fromLTWH(382, 0, 84, 500)],
     );
@@ -117,7 +118,7 @@ void main() {
   testWidgets(
     'adaptive rail respects the selected edge when the native pocket is opposite',
     (tester) async {
-      const size = Size(951, 669);
+      const size = duoLandscapeSize;
       const safe = EdgeInsets.only(right: 84, bottom: 20);
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
@@ -214,12 +215,12 @@ void main() {
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(466, 678);
+    tester.view.physicalSize = duoCoverSize;
     tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
     tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
     addTearDown(tester.view.reset);
     const reserved = WindowReservedRegions(
-      size: Size(466, 678),
+      size: duoCoverSize,
       safeArea: EdgeInsets.only(right: 84, bottom: 34),
       occlusions: [Rect.fromLTWH(382, 0, 84, 190)],
     );
@@ -451,7 +452,7 @@ void main() {
   testWidgets('Duo preview notice consumes top once and clears the side HUD', (
     tester,
   ) async {
-    const size = Size(951, 669);
+    const size = duoLandscapeSize;
     const insets = FakeViewPadding(top: 38, right: 84, bottom: 20);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
@@ -534,8 +535,8 @@ void main() {
   testWidgets('campus title stays clear of the vertical division', (
     tester,
   ) async {
-    const size = Size(951, 669);
-    const fold = Rect.fromLTRB(455.5, 0, 495.5, 669);
+    const size = duoLandscapeSize;
+    const fold = duoDivision;
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);

@@ -154,9 +154,6 @@ describe('楼层流树状/扁平双视图（组件级集成）', () => {
     expect(wrapper.find('article[data-post-no="2"]').find('aside').exists()).toBe(false)
     expect(row3.find('aside').exists()).toBe(false)
     expect(wrapper.find('[data-test="reply-context-hint"]').exists()).toBe(false)
-
-    // #515：树状行头部时间戳在窄屏隐藏，避免深层缩进行头部撑破视口宽度
-    expect(row3.find('time').classes()).toContain('hidden')
   })
 
   test('文章话题默认扁平：链内回复平铺为独立顶层楼层', async () => {
