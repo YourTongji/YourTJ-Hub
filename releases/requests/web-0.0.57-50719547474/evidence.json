@@ -1,0 +1,222 @@
+{
+  "schemaVersion": 1,
+  "sourceSha": "af6bac6bff7f71ff1885c6f031914baee2a76919",
+  "inventories": {
+    "web": [
+      "apps/gooseforum/app/models/forum/wikiPages/wikiPages_rep.go",
+      "apps/gooseforum/app/service/courseservice/catalog.go",
+      "apps/gooseforum/app/service/courseservice/catalog_capacity_test.go",
+      "apps/gooseforum/app/service/wikiservice/perf_regression_test.go",
+      "apps/gooseforum/app/service/wikiservice/query.go",
+      "apps/gooseforum/app/service/wikiservice/search.go",
+      "deploy/config.toml.example",
+      "deploy/config.toml.tmpl",
+      "deploy/render_config_test.py",
+      "releases/requests/web-0.0.56-50260365159/evidence.json",
+      "releases/requests/web-0.0.56-50260365159/manifest.json",
+      "releases/requests/web-0.0.56-50260365159/operators.zh-CN.md",
+      "releases/requests/web-0.0.56-50260365159/web.zh-CN.md"
+    ],
+    "operators": [
+      "apps/gooseforum/app/models/forum/wikiPages/wikiPages_rep.go",
+      "apps/gooseforum/app/service/courseservice/catalog.go",
+      "apps/gooseforum/app/service/courseservice/catalog_capacity_test.go",
+      "apps/gooseforum/app/service/wikiservice/perf_regression_test.go",
+      "apps/gooseforum/app/service/wikiservice/query.go",
+      "apps/gooseforum/app/service/wikiservice/search.go",
+      "deploy/config.toml.example",
+      "deploy/config.toml.tmpl",
+      "deploy/render_config_test.py",
+      "releases/requests/web-0.0.56-50260365159/evidence.json",
+      "releases/requests/web-0.0.56-50260365159/manifest.json",
+      "releases/requests/web-0.0.56-50260365159/operators.zh-CN.md",
+      "releases/requests/web-0.0.56-50260365159/web.zh-CN.md"
+    ]
+  },
+  "commits": [
+    "295101d60eacf01fe5b63e53716e874c6487daab Merge pull request #1858 from YourTongji/codex/release/web-0.0.56-50260365159",
+    "af6bac6bff7f71ff1885c6f031914baee2a76919 Merge pull request #1870 from YourTongji/hotfix/issue-1869-wiki-catalog-perf"
+  ],
+  "pullRequests": [
+    {
+      "number": 1870,
+      "title": "fix(perf): project wiki metadata, batch wiki search, and raise catalog/DB pool capacity",
+      "url": "https://github.com/YourTongji/YourTJ-Hub/pull/1870",
+      "branch": "YourTongji/hotfix/issue-1869-wiki-catalog-perf",
+      "body": "## Summary / 摘要\n\nRefs #1869\n\n针对生产选课高峰期（140–220 QPS）下 PostgreSQL 内网带宽放大（`wiki_pages` 大行全字段查询与 N+1 读取）及课程目录 2 并发硬限导致的频繁 HTTP `503`（`course catalog busy`）问题，本 hotfix 在不引入数据库迁移、不改变 OpenAPI 契约的前提下实施四项无损后端与部署配置优化：\n\n1. 在 `wikiPages` 仓储层新增列投影查询 `ListAllMeta()`、`ListMetaByIDs()` 与 `GetContributorsMeta()`，避免元数据路径拉取 `content` / `rendered_html` / `toc` / `para_anchors` / `contributors_json` 大字段（保留既有 `Get` / `ListAll` / `ListByIDs` 向后兼容）。\n2. 重构 `wikiservice.SearchPages()`，对 Meilisearch 段落命中按 `pageId` 去重后使用 `wikiPages.ListMetaByIDs()` 与 `topics.GetMapByIds()` 批量查询，消除单次搜索触发几十次 N+1 `SELECT *` 大行拉取。\n3. 将 `wikiservice` 的 `buildTree()`、`BuildAdminTree()`、`BuildNamespaceSummaries()`、`BuildHome()` 切换为 `ListAllMeta()`（并消除 `BuildHome()` 的重复全表扫描），`BuildContributors()` 切换为 `GetContributorsMeta()`。\n4. 将 `courseservice` 并发槽位 `catalogSlots` 从 `2` 提升至 `8`，同步将 `deploy/config.toml.tmpl` 与 `deploy/config.toml.example` 的 `[db.default]` 连接池从 `3/5` 提升至 `8/20`（与 PostgreSQL `max_connections = 100` 及当前主机容量匹配）。\n\n## Background & research / 背景与调研\n\n- 详细生产复现现象与定位见 Issue #1869；无需额外外部产品调研，属于明确的生产性能缺陷修复。\n- 实测事实：\n  - `wiki_pages` 含百万字节级课程汇总页面（单行超 1 MB）；`SearchPages()` 对最多 `limit*3`（默认 36 条）段落命中逐条执行 `wikiPages.Get(hit.PageId)`（`SELECT *`）与 `topics.Get(page.TopicId)`，且未对相同 `pageId` 去重，导致高并发下 PostgreSQL → 应用内网流量长期放大至数百 Mbps。\n  - `query.go` 中的树/摘要/首页路径从未读取 `Content` / `RenderedHTML` / `Toc` / `ParaAnchors` / `ContributorsJSON`，`BuildContributors()` 仅读取 `LastCommitAt` 与 `ContributorsJSON`。\n  - `courseservice/catalog.go` 将 `catalogSlots` 硬编码为 `2`，且 `deploy/config.toml.tmpl` 主库 `[db.default]` 仅配置 `maxOpenConnections = 5`，高峰期第 3 个并发查课请求即刻被拒绝为 `503`，伴随大量数据库连接等待超时。\n\n## Target users & user stories / 目标用户与用户故事\n\n- `US-1`（受影响主要角色：选课高峰期使用全站搜索、课程目录、课评与 Wiki 的访客与已登录学生）：在并发检索课程与 Wiki 时希望页面响应稳定，不再因极低的并发槽位与数据库拥塞频繁遇到 `503` 或超时。\n- `US-2`（平台维护者）：希望以零停机、无迁移、无契约变更的最小 hotfix 消除 `wiki_pages` 大行内网流量放大，并使数据库连接池与课程目录并发槽匹配当前生产规格。\n\n## Behavior change / 行为变更\n\n- **API / 数据 / 权限**：无对外 HTTP 路径、响应结构、排序/可见性过滤逻辑或数据库 Schema 变更；无迁移步骤。\n- **内部查询行为**：\n  - `wikiservice.SearchPages()` 从逐命中 N+1 `SELECT * FROM wiki_pages` + `topics.Get` 改为去重后的 1 次 `wiki_pages` 元数据列批量查询 + 1 次 `topics` 批量查询。\n  - `wikiservice` 导航树、命名空间摘要、首页与贡献者查询改为列投影，不再读取正文/HTML/TOC/锚点大列，`BuildHome()` 合并为单次 `wiki_pages` 查询。\n- **并发与部署配置**：\n  - `courseservice` 课程目录并发槽 `catalogSlots` 从 `2` 调整为 `8`（超出时仍即时返回 `ErrCatalogBusy` 保护后端）。\n  - `deploy/config.toml.tmpl` 与 `deploy/config.toml.example` 中 `[db.default]` 从 `maxIdleConnections = 3, maxOpenConnections = 5` 调整为 `maxIdleConnections = 8, maxOpenConnections = 20`（`[db.file]` SQLite 保持 `3/5` 不变），随常规 Web 部署由 `apply-config.sh` 原子渲染生效。\n- **回滚方案**：直接回退本 PR 合并提交并重新发布 Web patch 即可无损恢复，无数据残留。\n\n## Visual change declaration / 视觉变更声明表\n\n不适用：本 PR 仅涉及后端数据库查询列投影、批量化、课程目录并发槽与部署配置模板，无任何用户可见前端界面、样式或文案变化。\n\n| 呈现面 | 变更类别 | 特性 delta（旧 → 新；范围来源） | 移除/弱化元素 |\n|---|---|---|---|\n| 不适用 | 不适用 | 纯后端查询与连接池优化，无用户可见界面变化 | 无 |\n\n## Acceptance criteria & results / 验收标准与结果\n\n| AC / 关联故事或场景 | 验收标准 | 结果 | 证据（测试/人工操作/产物） |\n|---|---|---|---|\n| `AC-1 → US-1/US-2` | `ListAllMeta` / `ListMetaByIDs` 不加载 `content`、`rendered_html`、`toc`、`para_anchors`、`contributors_json`；`GetContributorsMeta` 仅加载贡献者所需列 | 通过 | `TestSearchPagesBatchesAndAvoidsLargeWikiColumns`、`TestWikiQueryMetadataAvoidsLargeBodyColumns/{BuildHome,BuildTree,BuildContributors}`（SQL 拦截断言红→绿通过） |\n| `AC-2 → US-1/US-2` | `SearchPages()` 同页多段命中去重批量查询，不触发 N+1 `SELECT *`，过滤隐藏/已删页面、标题命中与分数排序语义不变 | 通过 | `TestSearchPagesBatchesAndAvoidsLargeWikiColumns`（4 条命中跨 2 个可见/隐藏页仅执行 1 次 `wiki_pages` 投影查询 + 1 次 `topics` 批量查询，结果顺序与 `anchors`/`titleHit` 断言通过） |\n| `AC-3 → US-1` | `BuildTree`、`BuildAdminTree`、`BuildNamespaceSummaries`、`BuildHome`、`BuildContributors` 输出语义不变且不拉取正文大字段，`BuildHome` 不重复扫表 | 通过 | `TestWikiQueryMetadataAvoidsLargeBodyColumns` 验证 `BuildHome` 仅执行 1 次 `wiki_pages` 投影查询，所有路径返回元数据正确且 SQL 不含大字段列 |\n| `AC-4 → US-1/US-2` | `catalogSlots` 支持 8 并发且超载仍拒绝；`deploy/config.toml.tmpl` 与 `config.toml.example` 同步更新并通过配置渲染测试 | 通过 | `TestCatalogRejectsExcessWorkWithoutStartingSearch`（红：`got 2` → 绿：`>= 8` 且第 9 并发返回 `ErrCatalogBusy`）；`python3 deploy/render_config_test.py` 165/165 通过 |\n\n## Verification / 验证\n\n**先红后绿回归验证（本地 Linux / Go 1.27 / Python 3）**：\n\n1. **Red（修复前运行新增/加强回归测试）**：\n   - `go test -v -run 'TestSearchPagesBatchesAndAvoidsLargeWikiColumns|TestWikiQueryMetadataAvoidsLargeBodyColumns' ./app/service/wikiservice/...` → 失败（`SearchPages`、`BuildHome`、`BuildTree`、`BuildContributors` 均触发 `SELECT * FROM wiki_pages`）。\n   - `go test -v -run 'TestCatalogRejectsExcessWorkWithoutStartingSearch' ./app/service/courseservice/...` → 失败（`expected catalogSlots capacity >= 8 for peak course traffic, got 2`）。\n2. **Green（修复后全量相关验证）**：\n   - [x] `gofmt -l` 对全部修改 `.go` 文件无输出（格式合规）\n   - [x] `cd apps/gooseforum && go test -count=1 ./app/service/wikiservice/... ./app/service/courseservice/...` → PASS（含新增/更新回归测试）\n   - [x] `cd apps/gooseforum && go vet ./...` → PASS\n   - [x] `cd apps/gooseforum && go test ./app/http/controllers/... ./app/service/searchservice/... ./app/service/contentdeleteservice/...` → PASS\n   - [x] `python3 deploy/render_config_test.py` → `165 passed, 0 failed`\n   - [x] `git diff --check` → PASS（无输出）\n   - [x] `node scripts/run-gates.mjs` → `OK (5 governance gates)`\n\n> 注：以上为本地子集验证结果，完整门禁以本 PR 关联的 GitHub Actions CI 结果为准。\n\n## Docs & contract impact / 文档与契约影响\n\n- OpenAPI 契约与生成产物：无变更（未改动任何 HTTP 接口签名与响应结构）。\n- 部署模板与样例：`deploy/config.toml.tmpl` 与 `deploy/config.toml.example` 已保持同步，并更新 `deploy/render_config_test.py` 将 `db.default` 与 `db.file` 连接池期望拆开校验。\n- 代码注释：已在 `wikiPages_rep.go`、`search.go`、`query.go`、`catalog.go` 补充说明注释。\n\n## Known gaps / 已知缺口\n\n- 本 PR 仅先合入 `main` 用于快速发布 Web hotfix（`v0.0.57`）；上线验证后需按发布规范开启回流 PR 将本 hotfix 及发布元数据同步回 `dev`（届时关闭 Issue #1869）。\n- 生产实际内网带宽降幅与 503 清零效果需待 Web 正式发布上线后通过线上监控确认。\n\n## Supplementary materials / 补充材料\n\n- 关联 Issue：#1869"
+    }
+  ],
+  "uncertainties": [],
+  "evidence": [
+    {
+      "id": "5fb79977717b629565ed2c52",
+      "channels": [
+        "web"
+      ],
+      "title": "apps/gooseforum/app/models/forum/wikiPages/wikiPages_rep.go",
+      "paths": [
+        "apps/gooseforum/app/models/forum/wikiPages/wikiPages_rep.go"
+      ],
+      "detail": "diff --git a/apps/gooseforum/app/models/forum/wikiPages/wikiPages_rep.go b/apps/gooseforum/app/models/forum/wikiPages/wikiPages_rep.go\nindex 33af1ea56..0874a5fa0 100644\n--- a/apps/gooseforum/app/models/forum/wikiPages/wikiPages_rep.go\n+++ b/apps/gooseforum/app/models/forum/wikiPages/wikiPages_rep.go\n@@ -3,15 +3,40 @@ package wikiPages\n import (\n \t\"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/queryopt\"\n \t\"gorm.io/gorm\"\n )\n \n+// metaColumns 仅包含页面元数据列，排除 content/rendered_html/toc/para_anchors/contributors_json\n+// 等大字段，避免树、首页、摘要与搜索聚合场景反复从 PG 拉取 MB 级 TOAST 正文（issue #1869）。\n+var metaColumns = []string{\n+\t\"id\",\n+\t\"topic_id\",\n+\t\"namespace\",\n+\t\"path\",\n+\t\"parent_id\",\n+\t\"sort_order\",\n+\t\"source_path\",\n+\t\"title\",\n+\t\"content_hash\",\n+\t\"last_commit_sha\",\n+\t\"last_commit_at\",\n+\t\"published_revision_no\",\n+\t\"created_at\",\n+\t\"updated_at\",\n+}\n+\n func Get(id uint64) (entity Entity) {\n \tbuilder().First(&entity, id)\n \treturn\n }\n \n+// GetContributorsMeta 仅加载页面贡献者展示所需列，避免读取正文与渲染快照大字段。\n+func GetContributorsMeta(id uint64) (entity Entity) {\n+\tbuilder().Select(\"id\", \"last_commit_at\", \"contributors_json\").First(&entity, id)\n+\treturn\n+}\n+\n // GetTx 事务内按 id 获取页面（避免单连接测试库下事务内走全局连接死锁）。\n func GetTx(tx *gorm.DB, id uint64) (entity Entity) {\n \ttx.Table(tableName).First(&entity, id)\n \treturn\n }\n@@ -43,10 +68,23 @@ func ListAll() ([]*Entity, error) {\n \t\tOrder(queryopt.Asc(\"id\")).\n \t\tFind(&entities).Error\n \treturn entities, err\n }\n \n+// ListAllMeta 仅返回全部页面元数据列（按 namespace/sort_order/id 升序），\n+// 供导航树、首页与命名空间摘要使用，避免整表拉取正文大字段。\n+func ListAllMeta() ([]*Entity, error) {\n+\tvar entities []*Entity\n+\terr := builder().\n+\t\tSelect(metaColumns).\n+\t\tOrder(queryopt.Asc(\"namespace\")).\n+\t\tOrder(queryopt.Asc(\"sort_order\")).\n+\t\tOrder(queryopt.Asc(\"id\")).\n+\t\tFind(&entities).Error\n+\treturn entities, err\n+}\n+\n // ListByIDs 按 id 集合批量返回页面（审核队列取 path 用，避免 ListAll 全表扫，\n // review N2/查询优化）。\n func ListByIDs(ids []uint64) []*Entity {\n \tif len(ids) == 0 {\n \t\treturn nil\n@@ -54,10 +92,20 @@ func ListByIDs(ids []uint64) []*Entity {\n \tvar entities []*Entity\n \tbuilder().Where(queryopt.In(\"id\", ids)).Find(&entities)\n \treturn entities\n }\n \n+// ListMetaByIDs 按 id 集合批量返回页面元数据列（供搜索聚合等热路径使用）。\n+func ListMetaByIDs(ids []uint64) []*Entity {\n+\tif len(ids) == 0 {\n+\t\treturn nil\n+\t}\n+\tvar entities []*Entity\n+\tbuilder().Select(metaColumns).Where(queryopt.In(\"id\", ids)).Find(&entities)\n+\treturn entities\n+}\n+\n func Create(entity *Entity) error {\n \treturn builder().Create(entity).Error\n }\n \n func CreateTx(tx *gorm.DB, entity *Entity) error {"
+    },
+    {
+      "id": "ffe6f04a1b0481f991858dad",
+      "channels": [
+        "web"
+      ],
+      "title": "apps/gooseforum/app/service/courseservice/catalog.go",
+      "paths": [
+        "apps/gooseforum/app/service/courseservice/catalog.go"
+      ],
+      "detail": "diff --git a/apps/gooseforum/app/service/courseservice/catalog.go b/apps/gooseforum/app/service/courseservice/catalog.go\nindex efbf37803..322185195 100644\n--- a/apps/gooseforum/app/service/courseservice/catalog.go\n+++ b/apps/gooseforum/app/service/courseservice/catalog.go\n@@ -141,13 +141,13 @@ type CatalogPage struct {\n \n const CatalogRequestTimeout = 4 * time.Second\n \n var ErrCatalogBusy = errors.New(\"course catalog busy\")\n \n-// Two catalog requests can use the shared five-connection pool at once; excess\n-// work is rejected immediately, rather than retained after clients disconnect.\n-var catalogSlots = make(chan struct{}, 2)\n+// Up to eight catalog requests can run concurrently against the shared DB pool;\n+// excess work is rejected immediately, rather than retained after clients disconnect.\n+var catalogSlots = make(chan struct{}, 8)\n var searchCatalogCandidates = searchservice.SearchCourseCandidates\n \n // ListCatalog 返回课程目录分页（canonical course 一页，B1 携带评分聚合）。\n func ListCatalog(q CatalogQuery) (CatalogPage, error) {\n \treturn ListCatalogContext(context.Background(), q)"
+    },
+    {
+      "id": "bf6a187e07d992cfc5a68945",
+      "channels": [
+        "web"
+      ],
+      "title": "apps/gooseforum/app/service/courseservice/catalog_capacity_test.go",
+      "paths": [
+        "apps/gooseforum/app/service/courseservice/catalog_capacity_test.go"
+      ],
+      "detail": "diff --git a/apps/gooseforum/app/service/courseservice/catalog_capacity_test.go b/apps/gooseforum/app/service/courseservice/catalog_capacity_test.go\nindex 6e241731d..fee62f340 100644\n--- a/apps/gooseforum/app/service/courseservice/catalog_capacity_test.go\n+++ b/apps/gooseforum/app/service/courseservice/catalog_capacity_test.go\n@@ -38,10 +38,13 @@ func TestCatalogCandidatesKeepDatabaseVisibilityFiltersAndOrdering(t *testing.T)\n \t\tt.Fatalf(\"empty matches became an unfiltered catalog: %+v %v\", empty, err)\n \t}\n }\n \n func TestCatalogRejectsExcessWorkWithoutStartingSearch(t *testing.T) {\n+\tif cap(catalogSlots) < 8 {\n+\t\tt.Fatalf(\"expected catalogSlots capacity >= 8 for peak course traffic, got %d\", cap(catalogSlots))\n+\t}\n \tprevious := searchCatalogCandidates\n \tt.Cleanup(func() { searchCatalogCandidates = previous })\n \tsearchCatalogCandidates = func(context.Context, string) ([]uint64, bool, error) {\n \t\tt.Fatal(\"overloaded request started search\")\n \t\treturn nil, false, nil"
+    },
+    {
+      "id": "32eb1169e28ca57f89ee2e4e",
+      "channels": [
+        "web"
+      ],
+      "title": "apps/gooseforum/app/service/wikiservice/perf_regression_test.go",
+      "paths": [
+        "apps/gooseforum/app/service/wikiservice/perf_regression_test.go"
+      ],
+      "detail": "diff --git a/apps/gooseforum/app/service/wikiservice/perf_regression_test.go b/apps/gooseforum/app/service/wikiservice/perf_regression_test.go\nnew file mode 100644\nindex 000000000..85dbcbbe9\n--- /dev/null\n+++ b/apps/gooseforum/app/service/wikiservice/perf_regression_test.go\n@@ -0,0 +1,172 @@\n+package wikiservice\n+\n+import (\n+\t\"strings\"\n+\t\"testing\"\n+\t\"time\"\n+\n+\t\"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect\"\n+\t\"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics\"\n+\t\"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/wikiPages\"\n+\t\"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/searchservice\"\n+\t\"gorm.io/gorm\"\n+)\n+\n+func recordWikiQueries(t *testing.T) *[]string {\n+\tt.Helper()\n+\tvar sqls []string\n+\tconn := dbconnect.Connect()\n+\tcbName := \"test:record_wiki_queries_\" + t.Name()\n+\terr := conn.Callback().Query().After(\"gorm:query\").Register(cbName, func(tx *gorm.DB) {\n+\t\tif tx.Statement != nil {\n+\t\t\tsqls = append(sqls, tx.Statement.SQL.String())\n+\t\t}\n+\t})\n+\tif err != nil {\n+\t\tt.Fatalf(\"register query callback: %v\", err)\n+\t}\n+\tt.Cleanup(func() {\n+\t\t_ = conn.Callback().Query().Remove(cbName)\n+\t})\n+\treturn &sqls\n+}\n+\n+func assertNoLargeWikiColumns(t *testing.T, label string, sqls []string) {\n+\tt.Helper()\n+\tfor _, q := range sqls {\n+\t\tlower := strings.ToLower(q)\n+\t\tif !strings.Contains(lower, \"wiki_pages\") {\n+\t\t\tcontinue\n+\t\t}\n+\t\tif strings.Contains(lower, \"select *\") ||\n+\t\t\tstrings.Contains(lower, \"rendered_html\") ||\n+\t\t\tstrings.Contains(lower, \"para_anchors\") {\n+\t\t\tt.Fatalf(\"%s selected large wiki_pages body columns in SQL: %s\", label, q)\n+\t\t}\n+\t}\n+}\n+\n+func TestSearchPagesBatchesAndAvoidsLargeWikiColumns(t *testing.T) {\n+\tsetupWikiTestDB(t)\n+\tnow := time.Now().UTC().Truncate(time.Second)\n+\n+\tpub := seedProjectedWikiPage(t, \"老乌龙茶\", \"老乌龙茶/必修课\", \"必修课\", now)\n+\tpub.Content = strings.Repeat(\"高数评价正文\", 1000)\n+\tpub.RenderedHTML = \"<p>\" + strings.Repeat(\"高数评价正文\", 1000) + \"</p>\"\n+\tpub.Toc = `[{\"id\":\"s1\",\"text\":\"s1\",\"level\":2}]`\n+\tpub.ParaAnchors = `[{\"anchor\":\"p1\",\"heading\":\"s1\",\"text\":\"高数\"}]`\n+\tif err := wikiPages.Save(&pub); err != nil {\n+\t\tt.Fatalf(\"save public wiki page: %v\", err)\n+\t}\n+\n+\thidden := seedProjectedWikiPage(t, \"老乌龙茶\", \"老乌龙茶/草稿\", \"草稿\", now)\n+\tif err := dbconnect.Connect().Model(&topics.Entity{}).\n+\t\tWhere(\"id = ?\", hidden.TopicId).\n+\t\tUpdate(\"status\", 0).Error; err != nil {\n+\t\tt.Fatalf(\"hide topic: %v\", err)\n+\t}\n+\n+\tprevHits := searchWikiPageHits\n+\tprevCount := countWikiPages\n+\tt.Cleanup(func() {\n+\t\tsearchWikiPageHits = prevHits\n+\t\tcountWikiPages = prevCount\n+\t})\n+\tsearchWikiPageHits = func(query string, limit int) (*searchservice.WikiPageSearchResponse, error) {\n+\t\thits := make([]searchservice.WikiPageHit, 0, 12)\n+\t\tfor i := range 10 {\n+\t\t\thits = append(hits, searchservice.WikiPageHit{\n+\t\t\t\tPageId:  pub.Id,\n+\t\t\t\tTitle:   pub.Title,\n+\t\t\t\tHeading: \"高数\",\n+\t\t\t\tAnchor:  \"p\" + string(rune('a'+i)),\n+\t\t\t\tSnippet: \"高数\",\n+\t\t\t\tScore:   float64(10 - i),\n+\t\t\t})\n+\t\t}\n+\t\thits = append(hits, searchservice.WikiPageHit{\n+\t\t\tPageId:  hidden.Id,\n+\t\t\tTitle:   hidden.Title,\n+\t\t\tAnchor:  \"p1\",\n+\t\t\tSnippet: \"草稿\",\n+\t\t\tScore:   99,\n+\t\t})\n+\t\treturn &searchservice.WikiPageSearchResponse{Hits: hits, Total: int64(len(hits))}, nil\n+\t}\n+\tcountWikiPages = func(query string) (int64, error) { return 1, nil }\n+\n+\tsqls := recordWikiQueries(t)\n+\tresp, err := SearchPages(\"高数\", 12)\n+\tif err != nil {\n+\t\tt.Fatalf(\"SearchPages failed: %v\", err)\n+\t}\n+\tif len(resp.Items) != 1 || resp.Items[0].Path != pub.Path || len(resp.Items[0].Anchors) != 10 {\n+\t\tt.Fatalf(\"unexpected search aggregation: %+v\", resp.Items)\n+\t}\n+\tif resp.Items[0].Score != 10 {\n+\t\tt.Fatalf(\"expected max score 10, got %v\", resp.Items[0].Score)\n+\t}\n+\tassertNoLargeWikiColumns(t, \"SearchPages\", *sqls)\n+\tif len(*sqls) > 2 {\n+\t\tt.Fatalf(\"expected batched queries (<=2 SQL) for 11 hits across 2 pages, got %d SQLs: %v\", len(*sqls), *sqls)\n+\t}\n+}\n+\n+func TestWikiQueryMetadataAvoidsLargeBodyColumns(t *testing.T) {\n+\tsetupWikiTestDB(t)\n+\tnow := time.Now().UTC().Truncate(time.Second)\n+\n+\tpage := seedProjectedWikiPage(t, \"老乌龙茶\", \"老乌龙茶/必修课\", \"必修课\", now)\n+\tpage.Content = strings.Repeat(\"正文\", 1000)\n+\tpage.RenderedHTML = \"<p>\" + strings.Repeat(\"正文\", 1000) + \"</p>\"\n+\tpage.Toc = `[{\"id\":\"a\",\"text\":\"a\",\"level\":2}]`\n+\tpage.ParaAnchors = `[{\"anchor\":\"p1\",\"heading\":\"a\",\"text\":\"正文\"}]`\n+\tpage.LastCommitAt = &now\n+\tpage.ContributorsJSON = `[{\"name\":\"Alice\",\"username\":\"alice\",\"count\":3}]`\n+\tif err := wikiPages.Save(&page); err != nil {\n+\t\tt.Fatalf(\"save wiki page: %v\", err)\n+\t}\n+\n+\tt.Run(\"BuildHome\", func(t *testing.T) {\n+\t\tsqls := recordWikiQueries(t)\n+\t\thome, err := BuildHome()\n+\t\tif err != nil {\n+\t\t\tt.Fatalf(\"BuildHome: %v\", err)\n+\t\t}\n+\t\tif len(home.Namespaces) != 1 || len(home.Recent) != 1 {\n+\t\t\tt.Fatalf(\"unexpected home data: %+v\", home)\n+\t\t}\n+\t\tassertNoLargeWikiColumns(t, \"BuildHome\", *sqls)\n+\t\twikiPageQueries := 0\n+\t\tfor _, q := range *sqls {\n+\t\t\tif strings.Contains(strings.ToLower(q), \"wiki_pages\") {\n+\t\t\t\twikiPageQueries++\n+\t\t\t}\n+\t\t}\n+\t\tif wikiPageQueries != 1 {\n+\t\t\tt.Fatalf(\"expected BuildHome to query wiki_pages once, got %d queries\", wikiPageQueries)\n+\t\t}\n+\t})\n+\n+\tt.Run(\"BuildTree\", func(t *testing.T) {\n+\t\tInvalidateTreeCache()\n+\t\tsqls := recordWikiQueries(t)\n+\t\ttree, err := BuildTree(page.Path)\n+\t\tif err != nil {\n+\t\t\tt.Fatalf(\"BuildTree: %v\", err)\n+\t\t}\n+\t\tif len(tree) != 1 || len(tree[0].Nodes) != 1 {\n+\t\t\tt.Fatalf(\"unexpected tree: %+v\", tree)\n+\t\t}\n+\t\tassertNoLargeWikiColumns(t, \"BuildTree\", *sqls)\n+\t})\n+\n+\tt.Run(\"BuildContributors\", func(t *testing.T) {\n+\t\tsqls := recordWikiQueries(t)\n+\t\tcontributors := BuildContributors(page.Id)\n+\t\tif len(contributors) != 1 || contributors[0].Username != \"Alice\" || contributors[0].Count != 3 {\n+\t\t\tt.Fatalf(\"unexpected contributors: %+v\", contributors)\n+\t\t}\n+\t\tassertNoLargeWikiColumns(t, \"BuildContributors\", *sqls)\n+\t})\n+}"
+    },
+    {
+      "id": "3334ccdb8abf29703f5a873b",
+      "channels": [
+        "web"
+      ],
+      "title": "apps/gooseforum/app/service/wikiservice/query.go",
+      "paths": [
+        "apps/gooseforum/app/service/wikiservice/query.go"
+      ],
+      "detail": "diff --git a/apps/gooseforum/app/service/wikiservice/query.go b/apps/gooseforum/app/service/wikiservice/query.go\nindex 24d474f00..648d64afb 100644\n--- a/apps/gooseforum/app/service/wikiservice/query.go\n+++ b/apps/gooseforum/app/service/wikiservice/query.go\n@@ -164,11 +164,11 @@ func buildTree(activePath string, contractShape bool) ([]TreeNamespace, error) {\n \t\t\treturn nil, fmt.Errorf(\"list wiki namespaces: %w\", err)\n \t\t}\n \t\tif len(namespaces) == 0 {\n \t\t\treturn []TreeNamespace{}, nil\n \t\t}\n-\t\tallPages, err := filterPublicPages(wikiPages.ListAll())\n+\t\tallPages, err := filterPublicPages(wikiPages.ListAllMeta())\n \t\tif err != nil {\n \t\t\treturn nil, err\n \t\t}\n \t\tbyNamespace := make(map[string][]*wikiPages.Entity)\n \t\tfor _, page := range allPages {\n@@ -303,11 +303,11 @@ func BuildAdminTree() ([]AdminTreeNamespace, error) {\n \t\treturn nil, fmt.Errorf(\"list wiki namespaces: %w\", err)\n \t}\n \tif len(namespaces) == 0 {\n \t\treturn []AdminTreeNamespace{}, nil\n \t}\n-\tallPages, err := wikiPages.ListAll()\n+\tallPages, err := wikiPages.ListAllMeta()\n \tif err != nil {\n \t\treturn nil, fmt.Errorf(\"list wiki pages: %w\", err)\n \t}\n \tbyNamespace := make(map[string][]*wikiPages.Entity)\n \tfor _, page := range allPages {\n@@ -401,17 +401,21 @@ type NamespaceSummary struct {\n }\n \n // BuildNamespaceSummaries 返回 namespace 摘要列表（页面数 + 最近更新时间）。\n // 分组按仓库目录名（page.Namespace），目录名即显示名与 URL 首段（slug 已移除）。\n func BuildNamespaceSummaries() ([]NamespaceSummary, error) {\n-\tnamespaces, err := wikiNamespaces.List()\n+\tpages, err := filterPublicPages(wikiPages.ListAllMeta())\n \tif err != nil {\n-\t\treturn nil, fmt.Errorf(\"list wiki namespaces: %w\", err)\n+\t\treturn nil, err\n \t}\n-\tpages, err := filterPublicPages(wikiPages.ListAll())\n+\treturn buildNamespaceSummariesFromPages(pages)\n+}\n+\n+func buildNamespaceSummariesFromPages(pages []*wikiPages.Entity) ([]NamespaceSummary, error) {\n+\tnamespaces, err := wikiNamespaces.List()\n \tif err != nil {\n-\t\treturn nil, err\n+\t\treturn nil, fmt.Errorf(\"list wiki namespaces: %w\", err)\n \t}\n \tbyNamespace := make(map[string][]*wikiPages.Entity)\n \tfor _, p := range pages {\n \t\tbyNamespace[p.Namespace] = append(byNamespace[p.Namespace], p)\n \t}\n@@ -464,15 +468,15 @@ type HomeData struct {\n \tRecent     []RecentPage       `json:\"recent\"`\n }\n \n // BuildHome 组装 wiki 首页数据（最近更新 = 页面投影更新时间降序前 10）。\n func BuildHome() (HomeData, error) {\n-\tpages, err := filterPublicPages(wikiPages.ListAll())\n+\tpages, err := filterPublicPages(wikiPages.ListAllMeta())\n \tif err != nil {\n \t\treturn HomeData{}, err\n \t}\n-\tsummaries, err := BuildNamespaceSummaries()\n+\tsummaries, err := buildNamespaceSummariesFromPages(pages)\n \tif err != nil {\n \t\treturn HomeData{}, err\n \t}\n \n \t// 最近更新：按页面投影 updated_at 降序取 10。\n@@ -512,11 +516,11 @@ type Contributor struct {\n }\n \n // BuildContributors 返回页面贡献者（读 wiki_pages.contributors_json 缓存；\n // 由同步器从 git log 生成，GitHub 贡献者无论坛账号，userId 恒为空）。\n func BuildContributors(pageId uint64) []Contributor {\n-\tpage := wikiPages.Get(pageId)\n+\tpage := wikiPages.GetContributorsMeta(pageId)\n \tif page.Id == 0 || page.ContributorsJSON == \"\" {\n \t\treturn []Contributor{}\n \t}\n \tvar raw []gitContributor\n \tif err := json.Unmarshal([]byte(page.ContributorsJSON), &raw); err != nil {"
+    },
+    {
+      "id": "ffd1328a640e678239fb7de8",
+      "channels": [
+        "web"
+      ],
+      "title": "apps/gooseforum/app/service/wikiservice/search.go",
+      "paths": [
+        "apps/gooseforum/app/service/wikiservice/search.go"
+      ],
+      "detail": "diff --git a/apps/gooseforum/app/service/wikiservice/search.go b/apps/gooseforum/app/service/wikiservice/search.go\nindex be18d5838..c0f84a18a 100644\n--- a/apps/gooseforum/app/service/wikiservice/search.go\n+++ b/apps/gooseforum/app/service/wikiservice/search.go\n@@ -26,59 +26,99 @@ type PageSearchResult struct {\n type PageSearchResponse struct {\n \tItems []PageSearchResult `json:\"items\"`\n \tTotal int64              `json:\"total\"`\n }\n \n-// isPagePublic 判断页面是否对公开读可见（与 filterPublicPages 同一条件）：\n+// isTopicPublic 判断页面对应 topic 是否对公开读可见（与 filterPublicPages 同一条件）：\n // topic 已发布、未封禁/待审、未软删、可见性正常。\n-func isPagePublic(page *wikiPages.Entity) bool {\n-\tif page == nil || page.Id == 0 {\n-\t\treturn false\n-\t}\n-\ttopic := topics.Get(page.TopicId)\n-\tif topic.Id == 0 {\n+func isTopicPublic(topic *topics.Entity) bool {\n+\tif topic == nil || topic.Id == 0 {\n \t\treturn false\n \t}\n \treturn topic.Status == 1 &&\n \t\ttopic.VisibilityStatus == topics.VisibilityActive &&\n \t\ttopic.ProcessStatus == topics.ProcessStatusNormal\n }\n \n+var (\n+\tsearchWikiPageHits = searchservice.SearchWikiPageHits\n+\tcountWikiPages     = searchservice.CountWikiPages\n+)\n+\n // SearchPages wiki 站内全文搜索：Meilisearch 段落级命中 → 过滤可见性 →\n // 聚合为页面级结果（按 score 降序）。TitleHit=true 表示标题命中。\n // total 是页面级结果数（distinct pageId，review P2）：段落索引按段建文档，\n // 段落级 EstimatedTotalHits 会把同一页的多段命中重复计数，不能作为页面数。\n func SearchPages(query string, limit int) (*PageSearchResponse, error) {\n \tif limit <= 0 || limit > 20 {\n \t\tlimit = 12\n \t}\n-\tresp, err := searchservice.SearchWikiPageHits(query, limit*3)\n+\tresp, err := searchWikiPageHits(query, limit*3)\n \tif err != nil {\n \t\treturn nil, err\n \t}\n-\tpageTotal, err := searchservice.CountWikiPages(query)\n+\tpageTotal, err := countWikiPages(query)\n \tif err != nil {\n \t\treturn nil, err\n \t}\n \tresult := &PageSearchResponse{Items: []PageSearchResult{}, Total: pageTotal}\n \tif len(resp.Hits) == 0 {\n \t\treturn result, nil\n \t}\n \n+\t// 按 pageId 去重后批量读取元数据列与 topic 可见性，避免多段命中触发 N+1 SELECT *\n+\t// 反复拉取百万字节级正文与渲染 HTML（issue #1869）。\n+\tseenPageID := make(map[uint64]struct{}, len(resp.Hits))\n+\tuniquePageIDs := make([]uint64, 0, len(resp.Hits))\n+\tfor _, hit := range resp.Hits {\n+\t\tif hit.PageId == 0 {\n+\t\t\tcontinue\n+\t\t}\n+\t\tif _, ok := seenPageID[hit.PageId]; ok {\n+\t\t\tcontinue\n+\t\t}\n+\t\tseenPageID[hit.PageId] = struct{}{}\n+\t\tuniquePageIDs = append(uniquePageIDs, hit.PageId)\n+\t}\n+\tpages := wikiPages.ListMetaByIDs(uniquePageIDs)\n+\tpageByID := make(map[uint64]*wikiPages.Entity, len(pages))\n+\ttopicIDs := make([]uint64, 0, len(pages))\n+\tfor _, p := range pages {\n+\t\tif p == nil || p.Id == 0 {\n+\t\t\tcontinue\n+\t\t}\n+\t\tpageByID[p.Id] = p\n+\t\tif p.TopicId != 0 {\n+\t\t\ttopicIDs = append(topicIDs, p.TopicId)\n+\t\t}\n+\t}\n+\ttopicMap := map[uint64]topics.Entity{}\n+\tif len(topicIDs) > 0 {\n+\t\tvar err error\n+\t\ttopicMap, err = topics.GetMapByIds(topicIDs)\n+\t\tif err != nil {\n+\t\t\treturn nil, err\n+\t\t}\n+\t}\n+\n \t// 页面聚合：同 pageId 的段落命中合并为一条结果；先按 hit 顺序收集，最后\n \t// 按最高 score 降序。不可见页面（topic 已删/隐藏）直接剔除。\n \tbyPage := make(map[uint64]*PageSearchResult)\n \tvar order []uint64\n \tfor _, hit := range resp.Hits {\n-\t\tpage := wikiPages.Get(hit.PageId)\n-\t\tif page.Id == 0 || !isPagePublic(&page) {\n+\t\tpage := pageByID[hit.PageId]\n+\t\tif page == nil {\n+\t\t\tcontinue\n+\t\t}\n+\t\ttopic, hasTopic := topicMap[page.TopicId]\n+\t\tif !hasTopic || !isTopicPublic(&topic) {\n \t\t\tcontinue\n \t\t}\n \t\taggregated, ok := byPage[hit.PageId]\n \t\tif !ok {\n \t\t\taggregated = &PageSearchResult{\n-\t\t\t\tNamespace: displayNamespaceName(&page),\n+\t\t\t\tNamespace: displayNamespaceName(page),\n \t\t\t\tPath:      page.Path,\n \t\t\t\tTitle:     hit.Title,\n \t\t\t\tTitleHit:  hit.TitleHit,\n \t\t\t\tAnchors:   []string{},\n \t\t\t\tSnippet:   hit.Snippet,"
+    },
+    {
+      "id": "7c70e3ea3fc36624467e7190",
+      "channels": [
+        "web"
+      ],
+      "title": "deploy/config.toml.example",
+      "paths": [
+        "deploy/config.toml.example"
+      ],
+      "detail": "diff --git a/deploy/config.toml.example b/deploy/config.toml.example\nindex bf081eb98..a39cfb3ac 100644\n--- a/deploy/config.toml.example\n+++ b/deploy/config.toml.example\n@@ -69,12 +69,12 @@ connection = \"postgres\"\n # 部署时由 init-server.sh 用 .env 的 POSTGRES_* 生成真实 DSN 替换\n # （main/dev 分别使用 yourtj_main / yourtj_dev 数据库）。\n # postgres: \"host=postgres user=... password=... dbname=... port=5432 sslmode=disable\"\n url = \"REPLACE_POSTGRES_DSN\"\n path = \"./storage/database/sqlite.db\"\n-maxIdleConnections = 3\n-maxOpenConnections = 5\n+maxIdleConnections = 8\n+maxOpenConnections = 20\n maxLifeSeconds = 300\n \n [db.file]\n connection = \"sqlite\"\n path = \"./storage/database/file.db\""
+    },
+    {
+      "id": "1a32d486fc89be73be89122b",
+      "channels": [
+        "web"
+      ],
+      "title": "deploy/config.toml.tmpl",
+      "paths": [
+        "deploy/config.toml.tmpl"
+      ],
+      "detail": "diff --git a/deploy/config.toml.tmpl b/deploy/config.toml.tmpl\nindex 9e67d64b4..29b749a0d 100644\n--- a/deploy/config.toml.tmpl\n+++ b/deploy/config.toml.tmpl\n@@ -64,12 +64,12 @@ spec = \"0 3 * * *\"\n connection = \"postgres\"\n # 实例数据库 DSN 由 CI 从 PG_DSN secret 注入（main/dev 分别指向 yourtj_main / yourtj_dev）。\n # postgres: \"host=postgres user=... password=... dbname=... port=5432 sslmode=disable\"\n url = {{PG_DSN}}\n path = \"./storage/database/sqlite.db\"\n-maxIdleConnections = 3\n-maxOpenConnections = 5\n+maxIdleConnections = 8\n+maxOpenConnections = 20\n maxLifeSeconds = 300\n \n [db.file]\n connection = \"sqlite\"\n path = \"./storage/database/file.db\""
+    },
+    {
+      "id": "a05696bdf98b530b8d696417",
+      "channels": [
+        "web"
+      ],
+      "title": "deploy/render_config_test.py",
+      "paths": [
+        "deploy/render_config_test.py"
+      ],
+      "detail": "diff --git a/deploy/render_config_test.py b/deploy/render_config_test.py\nindex 1dbe198f8..db5851fcb 100644\n--- a/deploy/render_config_test.py\n+++ b/deploy/render_config_test.py\n@@ -477,11 +477,16 @@ SQLITE_DAILY_BACKUP = {\n     \"backupSqlite\": True,\n     \"backupDir\": \"./storage/databasebackup/\",\n     \"keep\": 3,\n     \"spec\": \"0 3 * * *\",\n }\n-DB_POOL = {\n+DEFAULT_DB_POOL = {\n+    \"maxIdleConnections\": 8,\n+    \"maxOpenConnections\": 20,\n+    \"maxLifeSeconds\": 300,\n+}\n+FILE_DB_POOL = {\n     \"maxIdleConnections\": 3,\n     \"maxOpenConnections\": 5,\n     \"maxLifeSeconds\": 300,\n }\n \n@@ -534,19 +539,19 @@ def check_sqlite_daily_backup(label, db, dbname, backup_sqlite=True, keep=3):\n     check_eq(\n         f\"{label} db.default.path\",\n         \"./storage/database/sqlite.db\",\n         db[\"default\"][\"path\"],\n     )\n-    for key, want in DB_POOL.items():\n+    for key, want in DEFAULT_DB_POOL.items():\n         check_eq(f\"{label} db.default.{key}\", want, db[\"default\"][key])\n     check_eq(f\"{label} db.file.connection\", \"sqlite\", db[\"file\"][\"connection\"])\n     check_eq(\n         f\"{label} db.file.path\",\n         \"./storage/database/file.db\",\n         db[\"file\"][\"path\"],\n     )\n-    for key, want in DB_POOL.items():\n+    for key, want in FILE_DB_POOL.items():\n         check_eq(f\"{label} db.file.{key}\", want, db[\"file\"][key])\n     if dbname is not None:\n         check_eq(\n             f\"{label} dsn dbname\",\n             dbname,"
+    },
+    {
+      "id": "5a58cbdb99be54bda855fad0",
+      "channels": [
+        "operators"
+      ],
+      "title": "deploy/config.toml.example",
+      "paths": [
+        "deploy/config.toml.example"
+      ],
+      "detail": "diff --git a/deploy/config.toml.example b/deploy/config.toml.example\nindex bf081eb98..a39cfb3ac 100644\n--- a/deploy/config.toml.example\n+++ b/deploy/config.toml.example\n@@ -69,12 +69,12 @@ connection = \"postgres\"\n # 部署时由 init-server.sh 用 .env 的 POSTGRES_* 生成真实 DSN 替换\n # （main/dev 分别使用 yourtj_main / yourtj_dev 数据库）。\n # postgres: \"host=postgres user=... password=... dbname=... port=5432 sslmode=disable\"\n url = \"REPLACE_POSTGRES_DSN\"\n path = \"./storage/database/sqlite.db\"\n-maxIdleConnections = 3\n-maxOpenConnections = 5\n+maxIdleConnections = 8\n+maxOpenConnections = 20\n maxLifeSeconds = 300\n \n [db.file]\n connection = \"sqlite\"\n path = \"./storage/database/file.db\""
+    },
+    {
+      "id": "484aba05ed28a011bc298fe1",
+      "channels": [
+        "operators"
+      ],
+      "title": "deploy/config.toml.tmpl",
+      "paths": [
+        "deploy/config.toml.tmpl"
+      ],
+      "detail": "diff --git a/deploy/config.toml.tmpl b/deploy/config.toml.tmpl\nindex 9e67d64b4..29b749a0d 100644\n--- a/deploy/config.toml.tmpl\n+++ b/deploy/config.toml.tmpl\n@@ -64,12 +64,12 @@ spec = \"0 3 * * *\"\n connection = \"postgres\"\n # 实例数据库 DSN 由 CI 从 PG_DSN secret 注入（main/dev 分别指向 yourtj_main / yourtj_dev）。\n # postgres: \"host=postgres user=... password=... dbname=... port=5432 sslmode=disable\"\n url = {{PG_DSN}}\n path = \"./storage/database/sqlite.db\"\n-maxIdleConnections = 3\n-maxOpenConnections = 5\n+maxIdleConnections = 8\n+maxOpenConnections = 20\n maxLifeSeconds = 300\n \n [db.file]\n connection = \"sqlite\"\n path = \"./storage/database/file.db\""
+    },
+    {
+      "id": "718ce7142bf8f0c49e2c0c1d",
+      "channels": [
+        "operators"
+      ],
+      "title": "deploy/render_config_test.py",
+      "paths": [
+        "deploy/render_config_test.py"
+      ],
+      "detail": "diff --git a/deploy/render_config_test.py b/deploy/render_config_test.py\nindex 1dbe198f8..db5851fcb 100644\n--- a/deploy/render_config_test.py\n+++ b/deploy/render_config_test.py\n@@ -477,11 +477,16 @@ SQLITE_DAILY_BACKUP = {\n     \"backupSqlite\": True,\n     \"backupDir\": \"./storage/databasebackup/\",\n     \"keep\": 3,\n     \"spec\": \"0 3 * * *\",\n }\n-DB_POOL = {\n+DEFAULT_DB_POOL = {\n+    \"maxIdleConnections\": 8,\n+    \"maxOpenConnections\": 20,\n+    \"maxLifeSeconds\": 300,\n+}\n+FILE_DB_POOL = {\n     \"maxIdleConnections\": 3,\n     \"maxOpenConnections\": 5,\n     \"maxLifeSeconds\": 300,\n }\n \n@@ -534,19 +539,19 @@ def check_sqlite_daily_backup(label, db, dbname, backup_sqlite=True, keep=3):\n     check_eq(\n         f\"{label} db.default.path\",\n         \"./storage/database/sqlite.db\",\n         db[\"default\"][\"path\"],\n     )\n-    for key, want in DB_POOL.items():\n+    for key, want in DEFAULT_DB_POOL.items():\n         check_eq(f\"{label} db.default.{key}\", want, db[\"default\"][key])\n     check_eq(f\"{label} db.file.connection\", \"sqlite\", db[\"file\"][\"connection\"])\n     check_eq(\n         f\"{label} db.file.path\",\n         \"./storage/database/file.db\",\n         db[\"file\"][\"path\"],\n     )\n-    for key, want in DB_POOL.items():\n+    for key, want in FILE_DB_POOL.items():\n         check_eq(f\"{label} db.file.{key}\", want, db[\"file\"][key])\n     if dbname is not None:\n         check_eq(\n             f\"{label} dsn dbname\",\n             dbname,"
+    }
+  ],
+  "evidencePullRequests": {
+    "5fb79977717b629565ed2c52": [
+      1870
+    ],
+    "ffe6f04a1b0481f991858dad": [
+      1870
+    ],
+    "bf6a187e07d992cfc5a68945": [
+      1870
+    ],
+    "32eb1169e28ca57f89ee2e4e": [
+      1870
+    ],
+    "3334ccdb8abf29703f5a873b": [
+      1870
+    ],
+    "ffd1328a640e678239fb7de8": [
+      1870
+    ],
+    "7c70e3ea3fc36624467e7190": [
+      1870
+    ],
+    "1a32d486fc89be73be89122b": [
+      1870
+    ],
+    "a05696bdf98b530b8d696417": [
+      1870
+    ],
+    "5a58cbdb99be54bda855fad0": [
+      1870
+    ],
+    "484aba05ed28a011bc298fe1": [
+      1870
+    ],
+    "718ce7142bf8f0c49e2c0c1d": [
+      1870
+    ]
+  }
+}
