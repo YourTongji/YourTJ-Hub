@@ -479,7 +479,12 @@ SQLITE_DAILY_BACKUP = {
     "keep": 3,
     "spec": "0 3 * * *",
 }
-DB_POOL = {
+DEFAULT_DB_POOL = {
+    "maxIdleConnections": 8,
+    "maxOpenConnections": 20,
+    "maxLifeSeconds": 300,
+}
+FILE_DB_POOL = {
     "maxIdleConnections": 3,
     "maxOpenConnections": 5,
     "maxLifeSeconds": 300,
@@ -536,7 +541,7 @@ def check_sqlite_daily_backup(label, db, dbname, backup_sqlite=True, keep=3):
         "./storage/database/sqlite.db",
         db["default"]["path"],
     )
-    for key, want in DB_POOL.items():
+    for key, want in DEFAULT_DB_POOL.items():
         check_eq(f"{label} db.default.{key}", want, db["default"][key])
     check_eq(f"{label} db.file.connection", "sqlite", db["file"]["connection"])
     check_eq(
@@ -544,7 +549,7 @@ def check_sqlite_daily_backup(label, db, dbname, backup_sqlite=True, keep=3):
         "./storage/database/file.db",
         db["file"]["path"],
     )
-    for key, want in DB_POOL.items():
+    for key, want in FILE_DB_POOL.items():
         check_eq(f"{label} db.file.{key}", want, db["file"][key])
     if dbname is not None:
         check_eq(
