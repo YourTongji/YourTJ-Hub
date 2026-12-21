@@ -28,7 +28,7 @@ type PageSearchResponse struct {
 	Total int64              `json:"total"`
 }
 
-// isPagePublic 判断页面是否对公开读可见（与 filterPublicPages 同一条件）：
+// isPagePublic 判断页面及对应 topic 是否对公开读可见（与 filterPublicPages 同一条件）：
 // topic 已发布、未封禁/待审、未软删、可见性正常。
 func isPagePublic(page *wikiPages.Entity, topic *topics.Entity) bool {
 	if page == nil || page.Id == 0 || topic == nil || topic.Id == 0 {
@@ -39,7 +39,12 @@ func isPagePublic(page *wikiPages.Entity, topic *topics.Entity) bool {
 		topic.ProcessStatus == topics.ProcessStatusNormal
 }
 
-func loadPublicWikiPages(hits []searchservice.WikiPageHit) map[uint64]*wikiPages.Entity {
+var (
+	searchWikiPageHits = searchservice.SearchWikiPageHits
+	countWikiPages     = searchservice.CountWikiPages
+)
+
+func loadPublicWikiPages(hits []searchservice.WikiPageHit) (map[uint64]*wikiPages.Entity, error) {
 	seenPage := make(map[uint64]struct{}, len(hits))
 	pageIDs := make([]uint64, 0, len(hits))
 	for _, hit := range hits {
@@ -52,9 +57,10 @@ func loadPublicWikiPages(hits []searchservice.WikiPageHit) map[uint64]*wikiPages
 		seenPage[hit.PageId] = struct{}{}
 		pageIDs = append(pageIDs, hit.PageId)
 	}
-	pages := wikiPages.ListByIDs(pageIDs)
+	// 仅批量加载页面元数据列，避免按段落命中拉取百万字节级正文与渲染 HTML（issue #1869）。
+	pages := wikiPages.ListMetaByIDs(pageIDs)
 	if len(pages) == 0 {
-		return nil
+		return nil, nil
 	}
 
 	seenTopic := make(map[uint64]struct{}, len(pages))
@@ -69,9 +75,13 @@ func loadPublicWikiPages(hits []searchservice.WikiPageHit) map[uint64]*wikiPages
 		seenTopic[page.TopicId] = struct{}{}
 		topicIDs = append(topicIDs, page.TopicId)
 	}
-	topicMap, err := topics.GetMapByIds(topicIDs)
-	if err != nil {
-		return nil
+	topicMap := map[uint64]topics.Entity{}
+	if len(topicIDs) > 0 {
+		var err error
+		topicMap, err = topics.GetMapByIds(topicIDs)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	publicPages := make(map[uint64]*wikiPages.Entity, len(pages))
@@ -85,7 +95,7 @@ func loadPublicWikiPages(hits []searchservice.WikiPageHit) map[uint64]*wikiPages
 		}
 		publicPages[page.Id] = page
 	}
-	return publicPages
+	return publicPages, nil
 }
 
 // SearchPages wiki 站内全文搜索：Meilisearch 段落级命中 → 过滤可见性 →
@@ -96,11 +106,11 @@ func SearchPages(query string, limit int) (*PageSearchResponse, error) {
 	if limit <= 0 || limit > 20 {
 		limit = 12
 	}
-	resp, err := searchservice.SearchWikiPageHits(query, limit*3)
+	resp, err := searchWikiPageHits(query, limit*3)
 	if err != nil {
 		return nil, err
 	}
-	pageTotal, err := searchservice.CountWikiPages(query)
+	pageTotal, err := countWikiPages(query)
 	if err != nil {
 		return nil, err
 	}
@@ -109,8 +119,11 @@ func SearchPages(query string, limit int) (*PageSearchResponse, error) {
 		return result, nil
 	}
 
-	// 批量预加载命中页面及其 topic，避免按段落命中逐条查库。
-	publicPages := loadPublicWikiPages(resp.Hits)
+	// 批量预加载命中页面元数据及其 topic，避免按段落命中逐条查库与拉取正文大字段。
+	publicPages, err := loadPublicWikiPages(resp.Hits)
+	if err != nil {
+		return nil, err
+	}
 	if len(publicPages) == 0 {
 		return result, nil
 	}
