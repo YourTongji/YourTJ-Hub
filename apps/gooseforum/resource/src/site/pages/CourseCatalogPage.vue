@@ -126,7 +126,7 @@ const loginHref = computed(() => {
   return `/login?next=${next}`
 })
 
-const hasClearableFilters = computed(() => selectedFilterChips.value.some(chip => chip.key !== 'sortBy'))
+const clearableFilterChips = computed(() => selectedFilterChips.value.filter(chip => chip.key !== 'sortBy'))
 const clearFiltersHref = computed(() => buildQuery({
   department: undefined,
   term: undefined,
@@ -540,7 +540,8 @@ async function loadMore() {
               method="get"
               role="search"
             >
-              <input v-for="chip in selectedFilterChips" :key="`${chip.key}:${chip.value}`" type="hidden" :name="chip.key" :value="chip.value" />
+              <input v-if="query.sortBy" type="hidden" name="sortBy" :value="query.sortBy" />
+              <input v-for="chip in clearableFilterChips" :key="`${chip.key}:${chip.value}`" type="hidden" :name="chip.key" :value="chip.value" />
               <label class="sr-only" for="course-keyword">{{ t('coursesPage.search') }}</label>
               <Search class="ml-3 h-4 w-4 shrink-0 text-base-content/40" />
               <input
@@ -611,7 +612,7 @@ async function loadMore() {
               <a
                 :href="buildQuery({ department: undefined })"
                 class="shrink-0 rounded-md px-3 py-1.5 text-sm font-medium"
-                :class="hasActiveFilters ? 'bg-base-200 text-base-content/60 hover:bg-base-200/80' : 'bg-primary text-primary-content'"
+                :class="query.department.length ? 'bg-base-200 text-base-content/60 hover:bg-base-200/80' : 'bg-primary text-primary-content'"
               >
                 {{ t('coursesPage.allDepartments') }}
               </a>
@@ -716,7 +717,7 @@ async function loadMore() {
               <input type="hidden" name="sortBy" :value="draftSortBy" />
             </div>
             <div class="mt-3 flex items-center gap-2">
-              <a v-if="hasClearableFilters" :href="clearFiltersHref" class="gf-button gf-button-md gf-button-ghost">
+              <a v-if="clearableFilterChips.length" :href="clearFiltersHref" class="gf-button gf-button-md gf-button-ghost">
                 <Eraser class="h-4 w-4" />
                 {{ t('coursesPage.clearFilters') }}
               </a>
@@ -733,7 +734,7 @@ async function loadMore() {
             :title="hasActiveFilters ? t('coursesPage.noFilterResults') : t('coursesPage.emptyTitle')"
             :description="hasActiveFilters ? t('coursesPage.noFilterResultsDesc') : t('coursesPage.emptyDescription')"
           >
-            <a v-if="hasClearableFilters" :href="clearFiltersHref" class="gf-button gf-button-md gf-button-outline">
+            <a v-if="clearableFilterChips.length" :href="clearFiltersHref" class="gf-button gf-button-md gf-button-outline">
               {{ t('coursesPage.clearFilters') }}
             </a>
           </EmptyState>

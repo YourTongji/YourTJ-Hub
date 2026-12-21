@@ -41,10 +41,10 @@ test('更多筛选与快捷筛选都保留搜索框当前的课程名', async ()
   }
 })
 
-test('重新搜索课名时保留已应用的多选条件和排序，不带入旧页码', async () => {
+test.each(['rating', 'reviewCount'])('重新搜索课名时保留已应用的多选条件和排序 %s，不带入旧页码', async (sortBy) => {
   const wrapper = mountCatalog({
     keyword: '物理', department: ['物理科学与工程学院'], term: ['2025-1', '2025-2'],
-    campus: ['四平路', '嘉定'], instructor: ['张老师'], onlyWithReviews: true, sortBy: 'rating', page: 3,
+    campus: ['四平路', '嘉定'], instructor: ['张老师'], onlyWithReviews: true, sortBy, page: 3,
   })
   try {
     const input = wrapper.get<HTMLInputElement>('#course-keyword')
@@ -56,7 +56,7 @@ test('重新搜索课名时保留已应用的多选条件和排序，不带入�
     expect(data.getAll('campus')).toEqual(['四平路', '嘉定'])
     expect(data.getAll('instructor')).toEqual(['张老师'])
     expect(data.get('onlyWithReviews')).toBe('1')
-    expect(data.get('sortBy')).toBe('rating')
+    expect(data.getAll('sortBy')).toEqual([sortBy])
     expect(data.has('page')).toBe(false)
   } finally {
     wrapper.unmount()
@@ -82,12 +82,16 @@ test('筛选面板和空结果页清除全部筛选时保留当前课名和已�
   }
 })
 
-test('点击全部院系只取消院系限制，保留课名和其他条件', () => {
+test('点击全部院系只取消院系限制，保留课名和其他条件并恢复高亮', async () => {
   const wrapper = mountCatalog({ keyword: '物理', department: ['物理科学与工程学院'], term: ['2025-1'], page: 3 })
   try {
     const all = wrapper.findAll('a').find(link => link.text() === '全部院系')!
+    expect(all.classes()).not.toContain('bg-primary')
     const params = new URL(all.attributes('href'), 'https://example.com').searchParams
     expect([...params]).toEqual([['keyword', '物理'], ['term', '2025-1']])
+    const props = wrapper.props('props')
+    await wrapper.setProps({ props: { ...props, query: { ...props.query, department: [], page: 1 } } })
+    expect(all.classes()).toContain('bg-primary')
   } finally {
     wrapper.unmount()
   }
