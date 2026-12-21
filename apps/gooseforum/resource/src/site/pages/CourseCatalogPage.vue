@@ -2,6 +2,9 @@
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   Bookmark,
   BookOpen,
   Building2,
@@ -71,8 +74,7 @@ const hasActiveFilters = computed(() => {
       (q.term?.length ?? 0) ||
       (q.campus?.length ?? 0) ||
       (q.instructor?.length ?? 0) ||
-      q.onlyWithReviews ||
-      q.sortBy,
+      q.onlyWithReviews,
   )
 })
 
@@ -85,16 +87,13 @@ const activeFilterCount = computed(() => {
   if (q.campus?.length) count++
   if (q.instructor?.length) count++
   if (q.onlyWithReviews) count++
-  if (q.sortBy) count++
   return count
 })
 
 const moreFiltersOpen = ref(false)
-// 排序是单值的两项选择，用分段切换器表达（与自建多选控件同族）；
-// 选中值经隐藏 input 随「应用筛选」提交，与其余字段保持"先选后应用"的一致语义。
-const draftSortBy = ref(page.props.query.sortBy ?? '')
+const instructorInput = ref('')
 
-// 顶部筛选栏单行回显「更多筛选」中已选中的条件；未选中时不占空间。
+// 顶部筛选栏单行回显「更多筛选」中已选中的条件。
 type FilterChip = { key: string; value: string; label: string }
 const selectedFilterChips = computed<FilterChip[]>(() => {
   const q = query.value
@@ -107,14 +106,13 @@ const selectedFilterChips = computed<FilterChip[]>(() => {
   for (const campus of q.campus ?? []) chips.push({ key: 'campus', value: campus, label: campus })
   for (const instructor of q.instructor ?? []) chips.push({ key: 'instructor', value: instructor, label: instructor })
   if (q.onlyWithReviews) chips.push({ key: 'onlyWithReviews', value: '1', label: t('coursesPage.onlyWithReviews') })
-  if (q.sortBy === 'rating') chips.push({ key: 'sortBy', value: 'rating', label: t('coursesPage.sortByRating') })
   return chips
 })
 
 // 移除某个已选条件（数组维度只去掉这一项，标量维度整体移除）。
 function removeChipHref(chip: FilterChip): string {
   const q = query.value
-  if (chip.key === 'onlyWithReviews' || chip.key === 'sortBy') {
+  if (chip.key === 'onlyWithReviews') {
     return buildQuery({ [chip.key]: undefined })
   }
   const arr = (q as unknown as Record<string, string[] | undefined>)[chip.key] ?? []
@@ -126,22 +124,29 @@ const loginHref = computed(() => {
   return `/login?next=${next}`
 })
 
-// 快捷标签 / 课程表格「全部 + 各学院」共用的查询串构造。
+const keywordInput = ref(page.props.query.keyword ?? '')
+const clearFiltersHref = computed(() => buildQuery({
+  department: undefined,
+  term: undefined,
+  campus: undefined,
+  instructor: undefined,
+  onlyWithReviews: undefined,
+}))
+
+// 快捷筛选和移除标签时保留搜索框当前输入。
 // department/term/campus/instructor 支持 string[] 多值（序列化为重复参数）；
 // 传空数组或 undefined 表示移除该维度。
 function buildQuery(overrides: Record<string, string | string[] | undefined>): string {
-  // SSR 阶段没有 window，无法读取当前查询串；返回路径占位，href 会在客户端水合后补全。
-  if (typeof window === 'undefined') return '/courses'
   const params = new URLSearchParams()
-  const current = new URLSearchParams(window.location.search)
+  const current = query.value
   const merged: Record<string, string | string[] | undefined> = {
-    keyword: current.get('keyword') ?? undefined,
-    department: current.getAll('department'),
-    term: current.getAll('term'),
-    campus: current.getAll('campus'),
-    instructor: current.getAll('instructor'),
-    onlyWithReviews: current.get('onlyWithReviews') ?? undefined,
-    sortBy: current.get('sortBy') ?? undefined,
+    keyword: keywordInput.value.trim(),
+    department: current.department,
+    term: current.term,
+    campus: current.campus,
+    instructor: current.instructor,
+    onlyWithReviews: current.onlyWithReviews ? '1' : undefined,
+    sortBy: current.sortBy,
     ...overrides,
   }
   for (const [key, value] of Object.entries(merged)) {
@@ -157,27 +162,45 @@ function buildQuery(overrides: Record<string, string | string[] | undefined>): s
   return qs ? `/courses?${qs}` : '/courses'
 }
 
-// 快捷标签激活态判断（多值维度按包含判断）。
-function quickActive(override: Record<string, string | undefined>): boolean {
-  const q = query.value
-  return Object.entries(override).every(([key, value]) => {
-    const expected = value ?? ''
-    if (key === 'onlyWithReviews') {
-      return expected === '1' ? Boolean(q.onlyWithReviews) : !q.onlyWithReviews
-    }
-    const actual = (q as unknown as Record<string, string | string[] | undefined>)[key]
-    if (Array.isArray(actual)) return actual.includes(expected)
-    return (actual ?? '') === expected
+// 「高评分」和评分降序共用 sortBy=rating，表头再次点击则切换到升序。
+const sortHeaders = computed(() => {
+  const { sortBy } = query.value
+  return [
+    { key: 'rating', label: t('coursesPage.columnRating') },
+    { key: 'reviewCount', label: t('coursesPage.columnReviewCount') },
+  ].map(({ key, label }) => {
+    const asc = key + 'Asc'
+    const direction = sortBy === key ? 'descending' : sortBy === asc ? 'ascending' : undefined
+    const next = sortBy === key ? asc : sortBy === asc ? undefined : key
+    return { key, label, direction, href: buildQuery({ sortBy: next }) } as const
   })
-}
+})
 
-// 「常用筛选」快捷标签（真实派生：评分 / 仅看有评价 / 本学期）。
 const quickFilters = computed(() => {
-  const items: { key: string; href: string; label: string; active: boolean }[] = []
-  items.push({ key: 'rating', href: buildQuery({ sortBy: 'rating' }), label: t('coursesPage.quickHighRated'), active: quickActive({ sortBy: 'rating' }) })
-  items.push({ key: 'reviews', href: buildQuery({ onlyWithReviews: '1' }), label: t('coursesPage.quickWithReviews'), active: quickActive({ onlyWithReviews: '1' }) })
-  if (page.props.terms.length) {
-    items.push({ key: 'term', href: buildQuery({ term: page.props.terms[0].value }), label: t('coursesPage.quickThisTerm'), active: quickActive({ term: page.props.terms[0].value }) })
+  const { sortBy, onlyWithReviews, term } = query.value
+  const items = [
+    {
+      key: 'rating',
+      label: t('coursesPage.quickHighRated'),
+      active: sortBy === 'rating',
+      href: buildQuery({ sortBy: sortBy === 'rating' ? undefined : 'rating' }),
+    },
+    {
+      key: 'reviews',
+      label: t('coursesPage.quickWithReviews'),
+      active: Boolean(onlyWithReviews),
+      href: buildQuery({ onlyWithReviews: onlyWithReviews ? undefined : '1' }),
+    },
+  ]
+  const currentTerm = page.props.terms[0]?.value
+  if (currentTerm) {
+    const active = term.includes(currentTerm)
+    items.push({
+      key: 'term',
+      label: t('coursesPage.quickThisTerm'),
+      active,
+      href: buildQuery({ term: active ? term.filter(value => value !== currentTerm) : [...term, currentTerm] }),
+    })
   }
   return items
 })
@@ -185,7 +208,6 @@ const quickFilters = computed(() => {
 // —— 搜索框：打字机 placeholder + 清空搜索 ——
 // 占位符按常见课程名循环打字；尊重 prefers-reduced-motion（静止显示首个示例）。
 const searchExamples = ['高等数学', '线性代数', '大学物理', '概率论与数理统计', '计算机组成原理']
-const keywordInput = ref(page.props.query.keyword ?? '')
 const keywordInputEl = ref<HTMLInputElement | null>(null)
 const placeholderText = ref(searchExamples[0])
 
@@ -250,7 +272,7 @@ function clearSearch() {
   const wasSearching = Boolean(query.value.keyword?.trim())
   keywordInput.value = ''
   if (wasSearching) {
-    // 已提交过关键词：清空并回到未过滤状态（与页面现有的整页导航一致）。
+    // 只清空已提交的关键词，保留筛选条件。
     window.location.href = buildQuery({ keyword: undefined })
   } else {
     nextTick(() => keywordInputEl.value?.focus())
@@ -286,6 +308,14 @@ function openPreview(courseId: number, event?: MouseEvent | KeyboardEvent) {
   previewTriggerEl.value = (event?.currentTarget as HTMLElement | null) ?? null
 }
 
+function togglePreview(courseId: number, event: MouseEvent | KeyboardEvent) {
+  if (previewCourseId.value === courseId) {
+    closePreview()
+    return
+  }
+  openPreview(courseId, event)
+}
+
 // 收纳项切换：课程仍在当前列表则直接切预览；已被筛选移除则进入课程详情页兜底。
 function onPreviewSelectCourse(courseId: number) {
   if (courses.value.some((course) => course.id === courseId)) {
@@ -302,7 +332,7 @@ function onCourseRowClick(courseId: number, event: MouseEvent) {
   const trigger = event.currentTarget as Element | null
   const interactive = target.closest('a, button, input, select, label, [role="button"]')
   if (interactive && interactive !== trigger) return
-  openPreview(courseId, event)
+  togglePreview(courseId, event)
 }
 
 // 移动端卡片键控激活（与 role="button" 语义配套）；仅卡片本体聚焦时响应，
@@ -310,7 +340,7 @@ function onCourseRowClick(courseId: number, event: MouseEvent) {
 function onCourseCardKeydown(courseId: number, event: KeyboardEvent) {
   if (event.target !== event.currentTarget) return
   event.preventDefault()
-  openPreview(courseId, event)
+  togglePreview(courseId, event)
 }
 
 function closePreview() {
@@ -397,6 +427,7 @@ watch(
     loadingMore.value = false
     loadError.value = ''
     keywordInput.value = query.value.keyword ?? ''
+    instructorInput.value = query.value.instructor.join(', ')
   },
   { immediate: true },
 )
@@ -533,6 +564,8 @@ async function loadMore() {
               method="get"
               role="search"
             >
+              <input v-if="query.sortBy" type="hidden" name="sortBy" :value="query.sortBy" />
+              <input v-for="chip in selectedFilterChips" :key="`${chip.key}:${chip.value}`" type="hidden" :name="chip.key" :value="chip.value" />
               <label class="sr-only" for="course-keyword">{{ t('coursesPage.search') }}</label>
               <Search class="ml-3 h-4 w-4 shrink-0 text-base-content/40" />
               <input
@@ -599,18 +632,14 @@ async function loadMore() {
 
           <!-- 筛选栏：单行，仅回显「更多筛选」中已选中的条件（院系全列表收敛到更多筛选面板） -->
           <div class="flex items-center gap-2 border-b border-line/70 px-4 py-3">
-            <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 lg:flex-nowrap lg:overflow-x-auto">
-              <a
-                href="/courses"
-                class="shrink-0 rounded-md px-3 py-1.5 text-sm font-medium"
-                :class="hasActiveFilters ? 'bg-base-200 text-base-content/60 hover:bg-base-200/80' : 'bg-primary text-primary-content'"
-              >
-                {{ t('coursesPage.allDepartments') }}
-              </a>
+            <div class="gf-scrollbar-none flex h-8 min-w-0 flex-1 items-center gap-2 overflow-x-auto">
+              <span v-if="!selectedFilterChips.length" class="inline-flex h-full shrink-0 items-center rounded-md bg-base-200 px-3 text-sm font-medium text-base-content/60">
+                {{ t('coursesPage.noFilters') }}
+              </span>
               <template v-for="chip in selectedFilterChips" :key="`${chip.key}:${chip.value}`">
                 <a
                   :href="removeChipHref(chip)"
-                  class="group inline-flex shrink-0 items-center gap-1 rounded-md border border-primary/40 bg-info/10 px-3 py-1.5 text-sm text-primary"
+                  class="group inline-flex h-full shrink-0 items-center gap-1 rounded-md border border-primary/40 bg-info/10 px-3 text-sm text-primary"
                 >
                   <span class="max-w-[12rem] truncate">{{ chip.label }}</span>
                   <X class="h-3.5 w-3.5 shrink-0 text-primary/70 transition group-hover:text-primary" />
@@ -619,7 +648,7 @@ async function loadMore() {
             </div>
             <button
               type="button"
-              class="flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1.5 text-sm text-base-content/60 transition hover:text-base-content"
+              class="flex h-8 shrink-0 items-center gap-1 rounded-md px-2.5 text-sm text-base-content/60 transition hover:text-base-content"
               :aria-expanded="moreFiltersOpen"
               aria-controls="course-more-filters"
               @click="moreFiltersOpen = !moreFiltersOpen"
@@ -631,16 +660,18 @@ async function loadMore() {
             </button>
           </div>
 
-          <!-- 更多筛选展开面板（院系/学期/校区/教师/仅看有评价/排序）：
-               第二行三列统一为 h-10 字段（输入 / 复选 / 排序），图标均贴左内缘，共享对齐边；底部「清除全部筛选 ⇄ 应用筛选」两端布局。 -->
+          <!-- 更多筛选 -->
           <form v-if="moreFiltersOpen" id="course-more-filters" class="border-b border-line/70 bg-base-200/30 p-4" action="/courses" method="get" role="search">
+            <input v-if="query.sortBy" type="hidden" name="sortBy" :value="query.sortBy" />
+            <input v-if="keywordInput.trim()" type="hidden" name="keyword" :value="keywordInput.trim()" />
             <div class="grid gap-2 sm:grid-cols-3">
               <CourseCatalogMultiSelect
                 model-name="department"
                 form="course-more-filters"
                 :label="t('coursesPage.allDepartments')"
+                :selected-label="t('coursesPage.partialDepartments')"
                 :options="page.props.departments.map((d) => ({ value: d, label: d }))"
-                :selected="page.props.query.department ?? []"
+                :selected="query.department"
                 :placeholder="t('common.search')"
                 :icon="Building2"
               />
@@ -648,8 +679,9 @@ async function loadMore() {
                 model-name="term"
                 form="course-more-filters"
                 :label="t('coursesPage.allTerms')"
+                :selected-label="t('coursesPage.partialTerms')"
                 :options="page.props.terms.map((term) => ({ value: term.value, label: term.label }))"
-                :selected="page.props.query.term ?? []"
+                :selected="query.term"
                 :placeholder="t('common.search')"
                 :icon="CalendarDays"
               />
@@ -657,8 +689,9 @@ async function loadMore() {
                 model-name="campus"
                 form="course-more-filters"
                 :label="t('coursesPage.allCampuses')"
+                :selected-label="t('coursesPage.partialCampuses')"
                 :options="page.props.campuses.map((c) => ({ value: c, label: c }))"
-                :selected="page.props.query.campus ?? []"
+                :selected="query.campus"
                 :placeholder="t('common.search')"
                 :icon="MapPin"
               />
@@ -666,7 +699,7 @@ async function loadMore() {
             <div class="mt-2 grid gap-2 sm:grid-cols-3">
               <div class="relative">
                 <UsersRound class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-base-content/40" />
-                <input id="course-instructor" name="instructor" type="text" :value="(page.props.query.instructor ?? []).join(', ')" :placeholder="t('coursesPage.teacher')" class="gf-input gf-input-md w-full pl-9" />
+                <input id="course-instructor" name="instructor" type="text" v-model="instructorInput" :placeholder="t('coursesPage.teacher')" class="gf-input gf-input-md w-full pl-9" />
               </div>
               <!-- 「仅看有评价」：布尔开关（switch），第一性上不是输入字段——
                    设置行样式（左文案右开关）而非大字段壳；选中态轨道转 primary，一眼可辨。 -->
@@ -678,36 +711,9 @@ async function loadMore() {
                   aria-hidden="true"
                 />
               </label>
-              <!-- 排序：两项分段切换器（自建控件族，替代浏览器原生下拉）；选中值经隐藏 input 随表单提交 -->
-              <div
-                class="flex h-10 w-full items-center gap-1 rounded-[var(--gf-radius-field)] border border-line/70 bg-base-100 p-1"
-                role="group"
-                :aria-label="t('coursesPage.sortLabel')"
-              >
-                <button
-                  type="button"
-                  class="flex h-8 flex-1 items-center justify-center rounded-md text-[13px] font-medium transition-colors duration-150"
-                  :class="draftSortBy === '' ? 'bg-primary text-primary-content shadow-sm' : 'text-base-content/60 hover:bg-base-200 hover:text-base-content'"
-                  :aria-pressed="draftSortBy === ''"
-                  @click="draftSortBy = ''"
-                >
-                  {{ t('coursesPage.sortDefault') }}
-                </button>
-                <button
-                  type="button"
-                  class="flex h-8 flex-1 items-center justify-center gap-1 rounded-md text-[13px] font-medium transition-colors duration-150"
-                  :class="draftSortBy === 'rating' ? 'bg-primary text-primary-content shadow-sm' : 'text-base-content/60 hover:bg-base-200 hover:text-base-content'"
-                  :aria-pressed="draftSortBy === 'rating'"
-                  @click="draftSortBy = 'rating'"
-                >
-                  <Star class="h-3.5 w-3.5" aria-hidden="true" />
-                  {{ t('coursesPage.sortByRating') }}
-                </button>
-              </div>
-              <input type="hidden" name="sortBy" :value="draftSortBy" />
             </div>
             <div class="mt-3 flex items-center gap-2">
-              <a v-if="hasActiveFilters" href="/courses" class="gf-button gf-button-md gf-button-ghost">
+              <a v-if="activeFilterCount" :href="clearFiltersHref" class="gf-button gf-button-md gf-button-ghost">
                 <Eraser class="h-4 w-4" />
                 {{ t('coursesPage.clearFilters') }}
               </a>
@@ -724,7 +730,7 @@ async function loadMore() {
             :title="hasActiveFilters ? t('coursesPage.noFilterResults') : t('coursesPage.emptyTitle')"
             :description="hasActiveFilters ? t('coursesPage.noFilterResultsDesc') : t('coursesPage.emptyDescription')"
           >
-            <a v-if="hasActiveFilters" href="/courses" class="gf-button gf-button-md gf-button-outline">
+            <a v-if="activeFilterCount" :href="clearFiltersHref" class="gf-button gf-button-md gf-button-outline">
               {{ t('coursesPage.clearFilters') }}
             </a>
           </EmptyState>
@@ -761,18 +767,21 @@ async function loadMore() {
                         </span>
                         <span v-else-if="course.reviewCount" class="text-base-content/50">{{ t('coursesPage.noRating') }}</span>
                         <span class="tabular-nums text-base-content/70">{{ t('coursesPage.creditUnit') }} {{ course.creditX10 ? (course.creditX10 / 10).toFixed(1).replace(/\.0$/, '') : '—' }}</span>
-                        <span class="inline-flex flex-wrap items-center gap-1.5">
+                        <span class="gf-scrollbar-none inline-flex min-w-16 flex-1 items-center gap-1.5 overflow-x-auto">
                           <template v-if="courseTermList[course.id]?.length">
                             <button
                               v-if="courseTermList[course.id].length > 1"
                               type="button"
-                              class="inline-flex h-6 min-w-8 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-line/60 bg-base-200/50 px-1.5 text-xs font-medium text-primary transition-colors duration-150 hover:bg-base-200/80"
+                              class="inline-flex h-6 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-full border border-line/60 bg-base-200/50 px-1.5 text-xs font-medium text-primary transition-colors duration-150 hover:bg-base-200/80"
                               :aria-expanded="expandedTermRows.has(course.id)"
                               @click.stop="toggleTermExpand(course.id)"
                             >
                               <span>{{ shortTerm(courseTermList[course.id][0]) }}</span>
-                              <span class="tabular-nums text-base-content/50">
-                                {{ expandedTermRows.has(course.id) ? `−${courseTermList[course.id].length - 1}` : `+${courseTermList[course.id].length - 1}` }}
+                              <span
+                                v-if="!expandedTermRows.has(course.id)"
+                                class="inline-flex min-w-4 justify-center tabular-nums text-base-content/50"
+                              >
+                                +{{ courseTermList[course.id].length - 1 }}
                               </span>
                             </button>
                             <span v-else class="inline-flex h-6 items-center whitespace-nowrap rounded-full border border-line/60 bg-base-200/50 px-2 text-xs text-base-content/70">
@@ -812,26 +821,43 @@ async function loadMore() {
             <div class="hidden overflow-x-auto lg:block">
               <table class="w-full min-w-[760px] table-fixed text-left text-sm">
                 <colgroup>
-                  <col class="w-[21%]" />
                   <col class="w-[11%]" />
-                  <col class="w-[13%]" />
-                  <col class="w-[13%]" />
-                  <col class="w-[9%]" />
+                  <col class="w-[20%]" />
+                  <col class="w-[10%]" />
+                  <col class="w-[16%]" />
                   <col class="w-[7%]" />
-                  <col class="w-[7%]" />
-                  <col class="w-[11%]" />
+                  <col class="w-[12%]" />
+                  <col class="w-[8%]" />
+                  <col class="w-[8%]" />
                   <col class="w-[8%]" />
                 </colgroup>
                 <thead class="border-b border-line/70 bg-base-200/40 text-xs text-base-content/55">
                   <tr>
-                    <th class="px-3 py-3 font-medium">{{ t('coursesPage.columnCourse') }}</th>
                     <th class="px-3 py-3 font-medium">{{ t('coursesPage.columnCode') }}</th>
+                    <th class="px-3 py-3 font-medium">{{ t('coursesPage.columnCourse') }}</th>
                     <th class="px-3 py-3 font-medium">{{ t('coursesPage.columnTeacher') }}</th>
                     <th class="px-3 py-3 font-medium">{{ t('coursesPage.columnDepartment') }}</th>
-                    <th class="px-3 py-3 font-medium">{{ t('coursesPage.columnRating') }}</th>
-                    <th class="px-3 py-3 font-medium">{{ t('coursesPage.columnReviewCount') }}</th>
                     <th class="px-3 py-3 font-medium">{{ t('coursesPage.columnCredit') }}</th>
                     <th class="px-3 py-3 font-medium">{{ t('coursesPage.columnTerms') }}</th>
+                    <th
+                      v-for="header in sortHeaders"
+                      :key="header.key"
+                      scope="col"
+                      :aria-sort="header.direction"
+                      class="font-medium"
+                    >
+                      <a
+                        :href="header.href"
+                        :title="header.label"
+                        class="flex items-center gap-0.5 py-3 pl-2 transition-colors hover:text-primary xl:gap-1 xl:pl-3"
+                        :class="{ 'text-primary': header.direction }"
+                      >
+                        <span class="truncate">{{ header.label }}</span>
+                        <ArrowDown v-if="header.direction === 'descending'" class="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <ArrowUp v-else-if="header.direction === 'ascending'" class="h-3 w-3 shrink-0" aria-hidden="true" />
+                        <ArrowUpDown v-else class="h-3 w-3 shrink-0" aria-hidden="true" />
+                      </a>
+                    </th>
                     <th class="px-3 py-3 text-right font-medium">{{ t('coursesPage.columnActions') }}</th>
                   </tr>
                 </thead>
@@ -839,13 +865,14 @@ async function loadMore() {
                   <tr
                     v-for="course in courses"
                     :key="course.id"
-                    class="cursor-pointer transition hover:bg-base-200/40 focus-within:bg-base-200/40"
+                    class="h-[55px] cursor-pointer transition hover:bg-base-200/40 focus-within:bg-base-200/40"
                     :class="{ 'bg-info/5': previewCourseId === course.id }"
                     :aria-current="previewCourseId === course.id ? 'true' : undefined"
-                    :title="t('coursesPage.rowHint')"
+                    :title="previewCourseId === course.id ? t('coursesPage.exitPreview') : t('coursesPage.rowHint')"
                     tabindex="-1"
                     @click="onCourseRowClick(course.id, $event)"
                   >
+                    <td class="px-3 py-3 text-base-content/55"><span class="block truncate" :title="course.primaryCode">{{ course.primaryCode }}</span></td>
                     <td class="min-w-0 px-3 py-3">
                       <a
                         :href="`/courses/${course.id}`"
@@ -854,7 +881,6 @@ async function loadMore() {
                         @click.stop
                       >{{ course.name }}</a>
                     </td>
-                    <td class="px-3 py-3 text-base-content/55"><span class="block truncate" :title="course.primaryCode">{{ course.primaryCode }}</span></td>
                     <td class="min-w-0 px-3 py-3 text-base-content/75">
                       <span class="block truncate" :title="course.teacherName || course.instructors?.join('、') || t('coursesPage.noTeacher')">
                         {{ course.teacherName || course.instructors?.join('、') || t('coursesPage.noTeacher') }}
@@ -863,16 +889,8 @@ async function loadMore() {
                     <td class="min-w-0 px-3 py-3 text-base-content/55">
                       <span class="block truncate" :title="course.department">{{ course.department }}</span>
                     </td>
-                    <td class="px-3 py-3">
-                      <span v-if="course.ratingAvg != null" class="inline-flex items-center gap-1 text-amber-500">
-                        <Star class="h-3.5 w-3.5 fill-warning text-warning" />
-                        <span class="tabular-nums font-medium text-base-content">{{ course.ratingAvg.toFixed(1) }}</span>
-                      </span>
-                      <span v-else-if="course.reviewCount" class="text-base-content/50">{{ t('coursesPage.noRating') }}</span>
-                    </td>
-                    <td class="px-3 py-3 text-base-content/55"><span class="tabular-nums">({{ course.reviewCount ?? 0 }})</span></td>
                     <td class="px-3 py-3 text-base-content/75 tabular-nums">{{ course.creditX10 ? (course.creditX10 / 10).toFixed(1).replace(/\.0$/, '') : '—' }}</td>
-                    <td class="px-3 py-3 text-base-content/55">
+                    <td class="px-3 align-middle text-base-content/55">
                       <div v-if="courseTermList[course.id]?.length" class="flex flex-col items-start gap-1">
                         <button
                           v-if="courseTermList[course.id].length > 1"
@@ -882,20 +900,31 @@ async function loadMore() {
                           @click.stop="toggleTermExpand(course.id)"
                         >
                           <span>{{ shortTerm(courseTermList[course.id][0]) }}</span>
-                          <span class="rounded-full bg-base-200/80 px-1.5 py-0.5 text-xs leading-none tabular-nums text-base-content/60">
-                            {{ expandedTermRows.has(course.id) ? `−${courseTermList[course.id].length - 1}` : `+${courseTermList[course.id].length - 1}` }}
+                          <span
+                            :class="{ invisible: expandedTermRows.has(course.id) }"
+                            class="inline-flex min-w-7 justify-center rounded-full bg-base-200/80 px-1.5 py-0.5 text-xs leading-none tabular-nums text-base-content/60"
+                          >
+                            +{{ courseTermList[course.id].length - 1 }}
                           </span>
                         </button>
                         <span v-else>{{ shortTerm(courseTermList[course.id][0]) }}</span>
                         <div
                           v-if="expandedTermRows.has(course.id) && courseTermList[course.id].length > 1"
-                          class="flex flex-wrap gap-x-2 gap-y-0.5 text-xs text-base-content/50"
+                          class="gf-scrollbar-none flex max-w-full gap-2 overflow-x-auto whitespace-nowrap text-xs text-base-content/50"
                         >
                           <span v-for="term in courseTermList[course.id].slice(1)" :key="term">{{ shortTerm(term) }}</span>
                         </div>
                       </div>
                       <span v-else>—</span>
                     </td>
+                    <td class="px-3 py-3">
+                      <span v-if="course.ratingAvg != null" class="inline-flex items-center gap-1 text-amber-500">
+                        <Star class="h-3.5 w-3.5 fill-warning text-warning" />
+                        <span class="tabular-nums font-medium text-base-content">{{ course.ratingAvg.toFixed(1) }}</span>
+                      </span>
+                      <span v-else-if="course.reviewCount" class="text-base-content/50">{{ t('coursesPage.noRating') }}</span>
+                    </td>
+                    <td class="px-3 py-3 text-base-content/55"><span class="tabular-nums">({{ course.reviewCount ?? 0 }})</span></td>
                     <td class="px-3 py-3 text-right">
                       <div class="inline-flex items-center justify-end gap-0.5">
                         <button
@@ -906,9 +935,10 @@ async function loadMore() {
                               ? 'bg-primary/10 text-primary'
                               : 'text-base-content/40 hover:bg-base-200 hover:text-primary'
                           "
-                          :aria-label="t('coursesPage.previewCourse')"
-                          :title="t('coursesPage.previewCourse')"
-                          @click.stop="openPreview(course.id, $event)"
+                          :aria-label="previewCourseId === course.id ? t('coursesPage.exitPreview') : t('coursesPage.previewCourse')"
+                          :title="previewCourseId === course.id ? t('coursesPage.exitPreview') : t('coursesPage.previewCourse')"
+                          :aria-expanded="previewCourseId === course.id"
+                          @click.stop="togglePreview(course.id, $event)"
                         >
                           <Eye class="h-4 w-4" aria-hidden="true" />
                         </button>

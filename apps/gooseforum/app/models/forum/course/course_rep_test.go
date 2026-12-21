@@ -231,6 +231,30 @@ func TestListCoursesSortByRating(t *testing.T) {
 		t.Fatalf("sortBy=rating: total=%d ids=%v, want total=5 ids=%v", total, courseIDs(got), want)
 	}
 
+	for _, tc := range []struct {
+		sortBy string
+		want   []uint64
+	}{
+		{"ratingAsc", []uint64{c, a, b, e, d}},
+		{"reviewCount", []uint64{a, c, b, e, d}},
+		{"reviewCountAsc", []uint64{e, d, c, b, a}},
+	} {
+		t.Run(tc.sortBy, func(t *testing.T) {
+			// 跨页检查排序，同值按 id 倒序，无统计行的评价数视为 0。
+			var ids []uint64
+			for page := 1; page <= 3; page++ {
+				rows, count, err := ListCourses(ListCourseQuery{SortBy: tc.sortBy, Page: page, Size: 2})
+				if err != nil || count != 5 {
+					t.Fatalf("page=%d total=%d err=%v", page, count, err)
+				}
+				ids = append(ids, courseIDs(rows)...)
+			}
+			if !slices.Equal(ids, tc.want) {
+				t.Fatalf("ids=%v, want %v", ids, tc.want)
+			}
+		})
+	}
+
 	// 前台默认排序：有评价（review_count > 0）的课程优先——仅排序不筛选，
 	// 无评论课程仍排在后面；组内保持 id 倒序。
 	// 有评价组：a/b/c（id 倒序 c > b > a）；无评价组：d（无统计行）与 e（review_count=0），id 倒序 e > d。

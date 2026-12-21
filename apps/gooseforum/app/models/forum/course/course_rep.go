@@ -83,7 +83,7 @@ type ListCourseQuery struct {
 	Campus       []string // 校区（通过 offering 关联，多值取并集）
 	Instructor   []string // 教师姓名包含（%v% LIKE course_instructor.name/归一化/拼音/首字母，多值取并集）
 	HasReview    bool     // 仅看有评价（course_review_stats.review_count > 0）
-	SortBy       string   // 排序：rating 按评分降序（零评分排末尾）；其它值/空串见 ListCourses 排序分支
+	SortBy       string   // rating / reviewCount 降序，追加 Asc 升序；无评分的课程在评分排序时始终排末尾
 	Page         int
 	Size         int
 	// IncludeHidden 为 true 时不过滤 status（管理端查看隐藏课程）；false 仅返回可见课程。
@@ -176,22 +176,25 @@ OR EXISTS (
 	if q.Page <= 0 {
 		q.Page = 1
 	}
-	// 排序（与 COUNT 无关，已在上方按同一套 WHERE 过滤完成；LEFT JOIN course_review_stats
-	// 的 course_id 主键唯一，不放大行数）：
-	//   - SortBy=rating：按平均分降序，零/无评分课程垫底（组内 id 倒序）；
-	//   - 前台默认：有可见评价（review_count > 0）的课程优先——仅排序不筛选，无评论课程
-	//     仍留在后面；组内保持 id 倒序；
-	//   - 管理端（IncludeHidden=true）：保持 id 倒序（管理侧按导入/ID 检索，不受评价影响）。
-	// 三种排序的排序键 (标志位/score, id) 均为全序，OFFSET 分页稳定。
-	switch {
-	case q.SortBy == "rating":
-		b = b.Joins("LEFT JOIN course_review_stats s ON s.course_id = course.id AND s.deleted_at IS NULL").
-			Order("CASE WHEN s.rating_count > 0 THEN 0 ELSE 1 END ASC, COALESCE(s.rating_sum * 1.0 / NULLIF(s.rating_count, 0), 0) DESC, course.id DESC")
-	case !q.IncludeHidden:
-		b = b.Joins("LEFT JOIN course_review_stats sr ON sr.course_id = course.id AND sr.deleted_at IS NULL").
-			Order("CASE WHEN sr.review_count > 0 THEN 0 ELSE 1 END ASC, course.id DESC")
+	// 先排序再分页。统计表每门课只有一行，同值按 id 倒序保证分页稳定。
+	// 仅使用固定排序表达式，未识别的参数回退到默认顺序。
+	const statsJoin = "LEFT JOIN course_review_stats s ON s.course_id = course.id AND s.deleted_at IS NULL"
+	const ratingOrder = "CASE WHEN s.rating_count > 0 THEN 0 ELSE 1 END ASC, s.rating_sum * 1.0 / NULLIF(s.rating_count, 0)"
+	switch q.SortBy {
+	case "rating":
+		b = b.Joins(statsJoin).Order(ratingOrder + " DESC, course.id DESC")
+	case "ratingAsc":
+		b = b.Joins(statsJoin).Order(ratingOrder + " ASC, course.id DESC")
+	case "reviewCount":
+		b = b.Joins(statsJoin).Order("COALESCE(s.review_count, 0) DESC, course.id DESC")
+	case "reviewCountAsc":
+		b = b.Joins(statsJoin).Order("COALESCE(s.review_count, 0) ASC, course.id DESC")
 	default:
-		b = b.Order("id DESC")
+		if q.IncludeHidden {
+			b = b.Order("course.id DESC")
+		} else {
+			b = b.Joins(statsJoin).Order("CASE WHEN s.review_count > 0 THEN 0 ELSE 1 END ASC, course.id DESC")
+		}
 	}
 	err = b.Offset((q.Page - 1) * q.Size).Limit(q.Size).Find(&entities).Error
 	return

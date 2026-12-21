@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ChevronDown, Search } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 
@@ -12,6 +12,7 @@ const props = defineProps<{
   form: string
   /** 按钮上的标题（如「全部院系」）。 */
   label: string
+  selectedLabel: string
   /** 选项列表。 */
   options: Option[]
   /** 已选中的值（数组）。 */
@@ -34,7 +35,11 @@ const panelStyle = ref<Record<string, string>>({})
 const optionsStyle = ref<Record<string, string>>({})
 const panelId = `course-filter-${Math.random().toString(36).slice(2, 9)}`
 
-const count = computed(() => props.selected.length)
+const draft = ref(props.selected)
+watch(() => props.selected, (selected) => {
+  draft.value = selected
+})
+const count = computed(() => draft.value.length)
 
 // 选项全部渲染（v-show 隐藏），避免搜索过滤时把已勾选项移出 DOM 导致 GET 提交丢失。
 const filtered = computed(() => {
@@ -147,7 +152,7 @@ onBeforeUnmount(() => {
         :is="icon"
         class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-base-content/40"
       />
-      <span class="flex-1 truncate">{{ label }}</span>
+      <span class="flex-1 truncate">{{ count ? selectedLabel : label }}</span>
       <span v-if="count" class="rounded-full bg-primary px-1.5 py-0.5 text-xs font-medium leading-none tabular-nums text-primary-content">
         {{ count }}
       </span>
@@ -190,7 +195,7 @@ onBeforeUnmount(() => {
               :name="modelName"
               :form="form"
               :value="opt.value"
-              :checked="selected.includes(opt.value)"
+              v-model="draft"
               class="h-3.5 w-3.5 shrink-0 accent-primary"
             />
             <span class="truncate">{{ opt.label }}</span>

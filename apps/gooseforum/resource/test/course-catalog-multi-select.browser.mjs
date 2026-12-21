@@ -28,7 +28,10 @@ test('搜索后的方向键只遍历可见选项，隐藏选中项仍随 GET 表
     assert.deepEqual(await page.locator('#course-more-filters').evaluate((form) => [...new FormData(form).getAll('department')]), ['CS'])
     await page.getByLabel('数学科学学院', { exact: true }).press('Escape')
     assert.equal(await page.getByRole('group').isVisible(), false)
-    assert.equal(await page.getByRole('button', { name: '全部院系' }).evaluate((el) => el === document.activeElement), true)
+    assert.equal(await page.getByRole('button', { name: '部分院系' }).evaluate((el) => el === document.activeElement), true)
+    await page.getByRole('button', { name: '部分院系' }).click()
+    await page.getByLabel('计算机科学与技术', { exact: true }).uncheck()
+    assert.equal(await page.getByRole('button', { name: '全部院系' }).isVisible(), true)
   } finally { await page.close() }
 })
 
