@@ -14,6 +14,7 @@ import 'package:forum_app/src/pages/messages/messages_page.dart';
 import 'package:forum_app/src/providers.dart';
 import 'package:forum_app/src/router.dart';
 
+import 'fixtures/folded_duo.dart';
 import 'pages_behavior_test.dart'
     show
         CountingPageRepository,
@@ -32,7 +33,7 @@ void main() {
       'chat input clears keyboard in full shell, notice $noticeHeight',
       (tester) async {
         tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = const Size(466, 678);
+        tester.view.physicalSize = duoCoverSize;
         tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
         tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
         addTearDown(tester.view.reset);
@@ -116,9 +117,9 @@ void main() {
         final input = tester.widget<TextField>(field).controller!;
 
         for (final size in [
-          const Size(466, 678),
-          const Size(951, 669),
-          const Size(466, 678),
+          duoCoverSize,
+          duoLandscapeSize,
+          duoCoverSize,
         ]) {
           tester.view.physicalSize = size;
           tester.view.padding = const FakeViewPadding(right: 84);

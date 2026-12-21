@@ -449,7 +449,7 @@ void main() {
       expect(find.byType(TopicPage), findsNothing);
       expect(find.byType(GfTopicList), findsOneWidget);
       // An unusually narrow window keeps its floating action.
-      tester.view.physicalSize = const Size(240, 678);
+      tester.view.physicalSize = Size(240, duoCoverSize.height);
       await tester.pumpAndSettle();
       expect(tester.getCenter(compose).dy, greaterThan(500));
 

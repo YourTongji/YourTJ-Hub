@@ -8,6 +8,8 @@ import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:forum_app/src/pages/settings/profile_image_editor.dart';
 import 'package:forum_app/src/widgets/profile_image_crop.dart';
 
+import 'fixtures/folded_duo.dart';
+
 ProfileCropSource stripes() {
   final image = img.Image(width: 30, height: 10);
   for (final pixel in image) {
@@ -92,8 +94,8 @@ void main() {
     testWidgets('tabletop separates the crop and tools (cover=$cover)', (
       tester,
     ) async {
-      const size = Size(669, 951);
-      const fold = Rect.fromLTRB(0, 455.5, 669, 495.5);
+      const size = duoInnerPortraitSize;
+      const fold = duoPortraitDivision;
       const safe = EdgeInsets.only(top: 82, bottom: 34);
       tester.view
         ..devicePixelRatio = 1
@@ -165,7 +167,7 @@ void main() {
       'short landscape shows the whole crop and controls cover=$cover',
       (tester) async {
         tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = const Size(678, 422);
+        tester.view.physicalSize = duoCoverLandscapeNoticeSize;
         tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
         tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
         addTearDown(tester.view.reset);
@@ -201,7 +203,7 @@ void main() {
   ) async {
     tester.view
       ..devicePixelRatio = 1
-      ..physicalSize = const Size(382, 634);
+      ..physicalSize = duoCoverHudNoticeSize;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
@@ -235,7 +237,7 @@ void main() {
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(382, 634);
+    tester.view.physicalSize = duoCoverHudNoticeSize;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
@@ -271,9 +273,9 @@ void main() {
     final initial = selectedCenter();
     expect(initial, greaterThan(.51));
     for (final size in [
-      const Size(867, 625),
-      const Size(594, 422),
-      const Size(382, 634),
+      duoLandscapeHudNoticeSize,
+      duoCoverLandscapeHudNoticeSize,
+      duoCoverHudNoticeSize,
     ]) {
       tester.view.physicalSize = size;
       await tester.pumpAndSettle();

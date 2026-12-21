@@ -14,6 +14,7 @@ import 'package:forum_app/src/pages/wiki/wiki_page.dart';
 import 'package:forum_app/src/providers.dart';
 
 import 'fixtures/page_fixtures.dart';
+import 'fixtures/folded_duo.dart';
 
 /// 测试用内存 TokenStorage。
 class _MemoryTokenStorage implements TokenStorage {
@@ -211,7 +212,7 @@ void main() {
   ) async {
     final wiki = _FakeWikiRepository(_client(), data: _homeData());
     final pages = _FakePageRepository(_client(), payloads: {});
-    await tester.binding.setSurfaceSize(const Size(1100, 800));
+    await tester.binding.setSurfaceSize(largeTabletSize);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await _pumpApp(tester, pages: pages, wiki: wiki);
     expect(find.byKey(const Key('wiki-namespace-sidebar')), findsOneWidget);
@@ -223,7 +224,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('wiki-namespace-sidebar')), findsNothing);
     expect(find.text('指南'), findsOneWidget);
-    await tester.binding.setSurfaceSize(const Size(1100, 800));
+    await tester.binding.setSurfaceSize(largeTabletSize);
     await tester.pumpAndSettle();
     expect(wiki.homeCalls, 1);
     tester.platformDispatcher.textScaleFactorTestValue = 2;
@@ -249,7 +250,7 @@ void main() {
         ),
       },
     );
-    await tester.binding.setSurfaceSize(const Size(1100, 800));
+    await tester.binding.setSurfaceSize(largeTabletSize);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final router = await _pumpApp(
       tester,
@@ -279,7 +280,7 @@ void main() {
       same(view.controller),
     );
     expect(view.controller!.offset, closeTo(offset, 1));
-    await tester.binding.setSurfaceSize(const Size(1100, 800));
+    await tester.binding.setSurfaceSize(largeTabletSize);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('wiki-toc-sidebar')), findsOneWidget);
     tester.platformDispatcher.textScaleFactorTestValue = 2;
@@ -570,9 +571,9 @@ void main() {
     // Check the actual labeled control after resizing the same article.
     addTearDown(() => tester.binding.setSurfaceSize(null));
     for (final (size, usesRail) in const [
-      (Size(466, 678), false),
-      (Size(951, 669), true),
-      (Size(669, 951), false),
+      (duoCoverSize, false),
+      (duoLandscapeSize, true),
+      (duoInnerPortraitSize, false),
       (Size(402, 874), false),
     ]) {
       await tester.binding.setSurfaceSize(size);

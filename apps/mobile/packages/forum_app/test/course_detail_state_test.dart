@@ -13,6 +13,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import 'courses_page_test.dart' show FakeCourseRepository;
 import 'pages_smoke_test.dart' show MemoryTokenStorage;
+import 'fixtures/folded_duo.dart';
 
 class _ReviewRequest {
   _ReviewRequest(this.offeringId, this.cursor);
@@ -168,7 +169,7 @@ void main() {
   Future<void> pumpDetail(
     WidgetTester tester, {
     bool bookmarked = false,
-    Size physicalSize = const Size(1100, 800),
+    Size physicalSize = largeTabletSize,
     bool longRelated = false,
     bool settle = true,
   }) async {

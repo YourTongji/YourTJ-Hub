@@ -5,6 +5,7 @@ import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:forum_app/src/pages/campus/campus_page.dart';
 import 'campus_native_test.dart' show campusTestApp;
 import 'fixtures/campus_fixtures.dart';
+import 'fixtures/folded_duo.dart';
 
 void main() {
   testWidgets(
@@ -43,8 +44,8 @@ void main() {
         (tester) async {
           tester.view.devicePixelRatio = 1;
           tester.view.physicalSize = Size(
-            brightness == Brightness.dark ? 320 : 951,
-            678,
+            brightness == Brightness.dark ? 320 : duoLandscapeSize.width,
+            duoCoverSize.height,
           );
           addTearDown(tester.view.reset);
           final repo = FakeCampusRepository()

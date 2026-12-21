@@ -22,6 +22,7 @@ import 'package:ui_kit/ui_kit.dart';
 import 'fixtures/page_fixtures.dart';
 import 'fixtures/sticker_fixtures.dart';
 import 'pages_smoke_test.dart' show MemoryTokenStorage;
+import 'fixtures/folded_duo.dart';
 
 class _Picker extends ImagePicker {
   int multiCalls = 0;
@@ -235,7 +236,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     tester.view
-      ..physicalSize = const Size(678, 422)
+      ..physicalSize = duoCoverLandscapeNoticeSize
       ..padding = const FakeViewPadding(right: 84)
       ..viewPadding = const FakeViewPadding(right: 84)
       ..viewInsets = const FakeViewPadding(bottom: 230);

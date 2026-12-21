@@ -12,6 +12,7 @@ import 'package:forum_app/src/providers.dart';
 import 'package:ui_kit/ui_kit.dart';
 import 'pages_smoke_test.dart' show MemoryTokenStorage;
 import 'fixtures/admin_webview_fakes.dart';
+import 'fixtures/folded_duo.dart';
 
 void main() {
   testWidgets(
@@ -40,8 +41,8 @@ void main() {
         ],
       );
       addTearDown(container.dispose);
-      const size = Size(951, 669);
-      const fold = Rect.fromLTRB(455.5, 0, 495.5, 669);
+      const size = duoLandscapeSize;
+      const fold = duoDivision;
       final divided = ValueNotifier(false);
       addTearDown(divided.dispose);
       addTearDown(tester.view.reset);

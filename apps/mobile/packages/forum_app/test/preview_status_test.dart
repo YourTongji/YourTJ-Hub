@@ -9,6 +9,8 @@ import 'package:forum_app/src/app_config.dart';
 import 'package:forum_app/src/updates/preview_status.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'fixtures/folded_duo.dart';
+
 void main() {
   final now = DateTime.fromMillisecondsSinceEpoch(1000000);
   const sha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
@@ -129,8 +131,8 @@ void main() {
   testWidgets('expanded build details follow a fold without moving the app', (
     tester,
   ) async {
-    const size = Size(951, 669);
-    const fold = Rect.fromLTRB(455.5, 0, 495.5, 669);
+    const size = duoLandscapeSize;
+    const fold = duoDivision;
     const content = Key('preview-content');
     tester.view
       ..physicalSize = size
@@ -287,9 +289,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     for (final (size, right, scale) in [
-      (const Size(466, 678), 84.0, 1.0),
+      (duoCoverSize, 84.0, 1.0),
       (const Size(320, 568), 0.0, 2.0),
-      (const Size(951, 669), 84.0, 1.0),
+      (duoLandscapeSize, 84.0, 1.0),
     ]) {
       tester.view.physicalSize = size;
       tester.view.padding = tester.view.viewPadding = FakeViewPadding(

@@ -26,6 +26,7 @@ import 'package:forum_app/src/widgets/markdown_view.dart';
 import 'package:forum_app/src/router.dart';
 import 'package:forum_app/src/providers.dart';
 import 'fixtures/sticker_fixtures.dart';
+import 'fixtures/folded_duo.dart';
 import 'package:forum_app/src/widgets/stickers/sticker_picker.dart';
 import 'package:forum_app/src/widgets/stickers/sticker_image.dart';
 import 'package:forum_app/src/widgets/stickers/sticker_library_state.dart';
@@ -665,7 +666,7 @@ void main() {
     (tester) async {
       tester.view
         ..devicePixelRatio = 1
-        ..physicalSize = const Size(951, 625)
+        ..physicalSize = duoLandscapeNoticeSize
         ..viewPadding = const FakeViewPadding(right: 84, bottom: 34)
         ..padding = const FakeViewPadding(right: 84);
       addTearDown(tester.view.reset);
@@ -731,7 +732,7 @@ void main() {
       (tester) async {
         // 678×466 cover with a 44 pt preview strip above the app.
         tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = const Size(678, 422);
+        tester.view.physicalSize = duoCoverLandscapeNoticeSize;
         tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
         addTearDown(tester.view.reset);
         Future<void> keyboard(double height) async {
@@ -769,7 +770,7 @@ void main() {
         await tester.enterText(search, 'Smile');
         final focus = tester.widget<TextField>(search).focusNode!;
         await keyboard(230);
-        for (final size in [const Size(678, 422), const Size(790, 358)]) {
+        for (final size in [duoCoverLandscapeNoticeSize, const Size(790, 358)]) {
           tester.view.physicalSize = size;
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
@@ -1240,7 +1241,7 @@ void main() {
       (tester) async {
         // Landscape Duo cover after the dev status strip.
         tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = const Size(678, 422);
+        tester.view.physicalSize = duoCoverLandscapeNoticeSize;
         tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
         tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
         addTearDown(tester.view.reset);
@@ -1334,7 +1335,7 @@ void main() {
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(678, 422);
+    tester.view.physicalSize = duoCoverLandscapeNoticeSize;
     addTearDown(tester.view.reset);
     await pumpPublishPage(tester, editing: false, contentType: 2);
     final body = find.byKey(const Key('publish-editor'));
@@ -1362,7 +1363,7 @@ void main() {
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(678, 422);
+    tester.view.physicalSize = duoCoverLandscapeNoticeSize;
     addTearDown(tester.view.reset);
     await pumpPublishPage(tester, editing: false, contentType: 1);
     final title = find.byKey(const Key('publish-title'));

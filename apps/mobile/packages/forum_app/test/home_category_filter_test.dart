@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import 'fixtures/page_fixtures.dart';
+import 'fixtures/folded_duo.dart';
 
 class _Tokens implements TokenStorage {
   @override
@@ -241,7 +242,7 @@ void main() {
     tester,
   ) async {
     final pages = _Pages();
-    final router = await _mount(tester, pages, size: const Size(951, 669));
+    final router = await _mount(tester, pages, size: duoLandscapeSize);
     final feed = tester.getRect(find.byType(GfTopicList));
     expect(find.byType(GfAdaptiveSplitView), findsOneWidget);
     expect(feed.width, closeTo(951 * 0.355, 8));
@@ -282,7 +283,7 @@ void main() {
     await _mount(
       tester,
       pages,
-      size: const Size(951, 669),
+      size: duoLandscapeSize,
       tickersEnabled: true,
     );
     await tester.tap(find.text('热门'));
@@ -313,7 +314,7 @@ void main() {
         );
         tester.view.padding = padding;
         tester.view.viewPadding = padding;
-        await _mount(tester, _Pages(), size: const Size(951, 669));
+        await _mount(tester, _Pages(), size: duoLandscapeSize);
         final feed = tester.getRect(find.byType(GfTopicList));
         final toolbar = tester.getRect(
           find.byKey(const ValueKey('home-category-rail')),
@@ -335,15 +336,15 @@ void main() {
     tester,
   ) async {
     final pages = _Pages();
-    await _mount(tester, pages, size: const Size(951, 669));
+    await _mount(tester, pages, size: duoLandscapeSize);
     _position(tester).jumpTo(210);
     await tester.pumpAndSettle();
     final position = _position(tester);
     final calls = List<String>.of(pages.calls);
     for (final size in [
-      const Size(466, 678),
-      const Size(669, 951),
-      const Size(951, 669),
+      duoCoverSize,
+      duoInnerPortraitSize,
+      duoLandscapeSize,
       const Size(1120, 900),
     ]) {
       tester.view.physicalSize = size;

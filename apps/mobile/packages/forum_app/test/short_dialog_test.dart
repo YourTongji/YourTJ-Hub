@@ -6,6 +6,8 @@ import 'package:forum_app/src/private_notes.dart';
 import 'package:forum_app/src/report_content.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'fixtures/folded_duo.dart';
+
 void main() {
   for (final (kind, title) in const [
     ('note', '私有备注'),
@@ -18,7 +20,7 @@ void main() {
         final note = kind == 'note';
         tester.view
           ..devicePixelRatio = 1
-          ..physicalSize = const Size(678, 422)
+          ..physicalSize = duoCoverLandscapeNoticeSize
           ..viewPadding = const FakeViewPadding(right: 84, bottom: 34)
           ..padding = const FakeViewPadding(right: 84, bottom: 34);
         addTearDown(tester.view.reset);
@@ -95,14 +97,14 @@ void main() {
         const duo = FakeViewPadding(right: 84, bottom: 34);
         const pro = FakeViewPadding(left: 62, right: 62, bottom: 20);
         for (final (size, safe, inset) in const [
-          (Size(466, 678), duo, 304.0),
+          (duoCoverSize, duo, 304.0),
           // A few points less content width also covers the extra line
           // produced by the iOS system font on the Duo cover.
           (Size(375, 678), FakeViewPadding(bottom: 34), 304.0),
-          (Size(678, 422), duo, 230.0),
+          (duoCoverLandscapeNoticeSize, duo, 230.0),
           (Size(874, 402), pro, 224.0),
           (Size(402, 874), FakeViewPadding(top: 62, bottom: 34), 328.0),
-          (Size(466, 678), duo, 304.0),
+          (duoCoverSize, duo, 304.0),
         ]) {
           tester.view
             ..physicalSize = size

@@ -11,6 +11,7 @@ import 'package:forum_app/src/pages/courses/review_form_sheet.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import 'pages_smoke_test.dart' show MemoryTokenStorage;
+import 'fixtures/folded_duo.dart';
 
 void main() {
   Future<BuildContext> pumpSheet(
@@ -77,7 +78,7 @@ void main() {
     testWidgets(
       'landscape review keeps the writing area and actions above the keyboard pro=$pro scale=$scale',
       (tester) async {
-        final size = pro ? const Size(874, 402) : const Size(678, 422);
+        final size = pro ? const Size(874, 402) : duoCoverLandscapeNoticeSize;
         final safe = pro
             ? const FakeViewPadding(left: 62, right: 62, bottom: 20)
             : const FakeViewPadding(right: 84, bottom: 34);
@@ -235,7 +236,7 @@ void main() {
     const name = '一位正在编辑课程评价而且昵称特别长的同学';
     final page = await pumpSheet(
       tester,
-      size: const Size(678, 422),
+      size: duoCoverLandscapeNoticeSize,
       textScale: 2,
       overrides: [
         reviewPublisherProvider.overrideWith(
