@@ -28,20 +28,21 @@ type PageSearchResponse struct {
 	Total int64              `json:"total"`
 }
 
-// isPagePublic 判断页面是否对公开读可见（与 filterPublicPages 同一条件）：
+// isTopicPublic 判断页面对应 topic 是否对公开读可见（与 filterPublicPages 同一条件）：
 // topic 已发布、未封禁/待审、未软删、可见性正常。
-func isPagePublic(page *wikiPages.Entity) bool {
-	if page == nil || page.Id == 0 {
-		return false
-	}
-	topic := topics.Get(page.TopicId)
-	if topic.Id == 0 {
+func isTopicPublic(topic *topics.Entity) bool {
+	if topic == nil || topic.Id == 0 {
 		return false
 	}
 	return topic.Status == 1 &&
 		topic.VisibilityStatus == topics.VisibilityActive &&
 		topic.ProcessStatus == topics.ProcessStatusNormal
 }
+
+var (
+	searchWikiPageHits = searchservice.SearchWikiPageHits
+	countWikiPages     = searchservice.CountWikiPages
+)
 
 // SearchPages wiki 站内全文搜索：Meilisearch 段落级命中 → 过滤可见性 →
 // 聚合为页面级结果（按 score 降序）。TitleHit=true 表示标题命中。
@@ -51,11 +52,11 @@ func SearchPages(query string, limit int) (*PageSearchResponse, error) {
 	if limit <= 0 || limit > 20 {
 		limit = 12
 	}
-	resp, err := searchservice.SearchWikiPageHits(query, limit*3)
+	resp, err := searchWikiPageHits(query, limit*3)
 	if err != nil {
 		return nil, err
 	}
-	pageTotal, err := searchservice.CountWikiPages(query)
+	pageTotal, err := countWikiPages(query)
 	if err != nil {
 		return nil, err
 	}
@@ -64,19 +65,58 @@ func SearchPages(query string, limit int) (*PageSearchResponse, error) {
 		return result, nil
 	}
 
+	// 按 pageId 去重后批量读取元数据列与 topic 可见性，避免多段命中触发 N+1 SELECT *
+	// 反复拉取百万字节级正文与渲染 HTML（issue #1869）。
+	seenPageID := make(map[uint64]struct{}, len(resp.Hits))
+	uniquePageIDs := make([]uint64, 0, len(resp.Hits))
+	for _, hit := range resp.Hits {
+		if hit.PageId == 0 {
+			continue
+		}
+		if _, ok := seenPageID[hit.PageId]; ok {
+			continue
+		}
+		seenPageID[hit.PageId] = struct{}{}
+		uniquePageIDs = append(uniquePageIDs, hit.PageId)
+	}
+	pages := wikiPages.ListMetaByIDs(uniquePageIDs)
+	pageByID := make(map[uint64]*wikiPages.Entity, len(pages))
+	topicIDs := make([]uint64, 0, len(pages))
+	for _, p := range pages {
+		if p == nil || p.Id == 0 {
+			continue
+		}
+		pageByID[p.Id] = p
+		if p.TopicId != 0 {
+			topicIDs = append(topicIDs, p.TopicId)
+		}
+	}
+	topicMap := map[uint64]topics.Entity{}
+	if len(topicIDs) > 0 {
+		var err error
+		topicMap, err = topics.GetMapByIds(topicIDs)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	// 页面聚合：同 pageId 的段落命中合并为一条结果；先按 hit 顺序收集，最后
 	// 按最高 score 降序。不可见页面（topic 已删/隐藏）直接剔除。
 	byPage := make(map[uint64]*PageSearchResult)
 	var order []uint64
 	for _, hit := range resp.Hits {
-		page := wikiPages.Get(hit.PageId)
-		if page.Id == 0 || !isPagePublic(&page) {
+		page := pageByID[hit.PageId]
+		if page == nil {
+			continue
+		}
+		topic, hasTopic := topicMap[page.TopicId]
+		if !hasTopic || !isTopicPublic(&topic) {
 			continue
 		}
 		aggregated, ok := byPage[hit.PageId]
 		if !ok {
 			aggregated = &PageSearchResult{
-				Namespace: displayNamespaceName(&page),
+				Namespace: displayNamespaceName(page),
 				Path:      page.Path,
 				Title:     hit.Title,
 				TitleHit:  hit.TitleHit,

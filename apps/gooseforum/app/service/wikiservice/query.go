@@ -166,7 +166,7 @@ func buildTree(activePath string, contractShape bool) ([]TreeNamespace, error) {
 		if len(namespaces) == 0 {
 			return []TreeNamespace{}, nil
 		}
-		allPages, err := filterPublicPages(wikiPages.ListAll())
+		allPages, err := filterPublicPages(wikiPages.ListAllMeta())
 		if err != nil {
 			return nil, err
 		}
@@ -305,7 +305,7 @@ func BuildAdminTree() ([]AdminTreeNamespace, error) {
 	if len(namespaces) == 0 {
 		return []AdminTreeNamespace{}, nil
 	}
-	allPages, err := wikiPages.ListAll()
+	allPages, err := wikiPages.ListAllMeta()
 	if err != nil {
 		return nil, fmt.Errorf("list wiki pages: %w", err)
 	}
@@ -403,13 +403,17 @@ type NamespaceSummary struct {
 // BuildNamespaceSummaries 返回 namespace 摘要列表（页面数 + 最近更新时间）。
 // 分组按仓库目录名（page.Namespace），目录名即显示名与 URL 首段（slug 已移除）。
 func BuildNamespaceSummaries() ([]NamespaceSummary, error) {
+	pages, err := filterPublicPages(wikiPages.ListAllMeta())
+	if err != nil {
+		return nil, err
+	}
+	return buildNamespaceSummariesFromPages(pages)
+}
+
+func buildNamespaceSummariesFromPages(pages []*wikiPages.Entity) ([]NamespaceSummary, error) {
 	namespaces, err := wikiNamespaces.List()
 	if err != nil {
 		return nil, fmt.Errorf("list wiki namespaces: %w", err)
-	}
-	pages, err := filterPublicPages(wikiPages.ListAll())
-	if err != nil {
-		return nil, err
 	}
 	byNamespace := make(map[string][]*wikiPages.Entity)
 	for _, p := range pages {
@@ -466,11 +470,11 @@ type HomeData struct {
 
 // BuildHome 组装 wiki 首页数据（最近更新 = 页面投影更新时间降序前 10）。
 func BuildHome() (HomeData, error) {
-	pages, err := filterPublicPages(wikiPages.ListAll())
+	pages, err := filterPublicPages(wikiPages.ListAllMeta())
 	if err != nil {
 		return HomeData{}, err
 	}
-	summaries, err := BuildNamespaceSummaries()
+	summaries, err := buildNamespaceSummariesFromPages(pages)
 	if err != nil {
 		return HomeData{}, err
 	}
@@ -514,7 +518,7 @@ type Contributor struct {
 // BuildContributors 返回页面贡献者（读 wiki_pages.contributors_json 缓存；
 // 由同步器从 git log 生成，GitHub 贡献者无论坛账号，userId 恒为空）。
 func BuildContributors(pageId uint64) []Contributor {
-	page := wikiPages.Get(pageId)
+	page := wikiPages.GetContributorsMeta(pageId)
 	if page.Id == 0 || page.ContributorsJSON == "" {
 		return []Contributor{}
 	}
