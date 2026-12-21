@@ -5,8 +5,33 @@ import (
 	"gorm.io/gorm"
 )
 
+// metaColumns 仅包含页面元数据列，排除 content/rendered_html/toc/para_anchors/contributors_json
+// 等大字段，避免树、首页、摘要与搜索聚合场景反复从 PG 拉取 MB 级 TOAST 正文（issue #1869）。
+var metaColumns = []string{
+	"id",
+	"topic_id",
+	"namespace",
+	"path",
+	"parent_id",
+	"sort_order",
+	"source_path",
+	"title",
+	"content_hash",
+	"last_commit_sha",
+	"last_commit_at",
+	"published_revision_no",
+	"created_at",
+	"updated_at",
+}
+
 func Get(id uint64) (entity Entity) {
 	builder().First(&entity, id)
+	return
+}
+
+// GetContributorsMeta 仅加载页面贡献者展示所需列，避免读取正文与渲染快照大字段。
+func GetContributorsMeta(id uint64) (entity Entity) {
+	builder().Select("id", "last_commit_at", "contributors_json").First(&entity, id)
 	return
 }
 
@@ -45,6 +70,19 @@ func ListAll() ([]*Entity, error) {
 	return entities, err
 }
 
+// ListAllMeta 仅返回全部页面元数据列（按 namespace/sort_order/id 升序），
+// 供导航树、首页与命名空间摘要使用，避免整表拉取正文大字段。
+func ListAllMeta() ([]*Entity, error) {
+	var entities []*Entity
+	err := builder().
+		Select(metaColumns).
+		Order(queryopt.Asc("namespace")).
+		Order(queryopt.Asc("sort_order")).
+		Order(queryopt.Asc("id")).
+		Find(&entities).Error
+	return entities, err
+}
+
 // ListByIDs 按 id 集合批量返回页面（审核队列取 path 用，避免 ListAll 全表扫，
 // review N2/查询优化）。
 func ListByIDs(ids []uint64) []*Entity {
@@ -53,6 +91,16 @@ func ListByIDs(ids []uint64) []*Entity {
 	}
 	var entities []*Entity
 	builder().Where(queryopt.In("id", ids)).Find(&entities)
+	return entities
+}
+
+// ListMetaByIDs 按 id 集合批量返回页面元数据列（供搜索聚合等热路径使用）。
+func ListMetaByIDs(ids []uint64) []*Entity {
+	if len(ids) == 0 {
+		return nil
+	}
+	var entities []*Entity
+	builder().Select(metaColumns).Where(queryopt.In("id", ids)).Find(&entities)
 	return entities
 }
 

@@ -40,6 +40,9 @@ func TestCatalogCandidatesKeepDatabaseVisibilityFiltersAndOrdering(t *testing.T)
 }
 
 func TestCatalogRejectsExcessWorkWithoutStartingSearch(t *testing.T) {
+	if cap(catalogSlots) < 8 {
+		t.Fatalf("expected catalogSlots capacity >= 8 for peak course traffic, got %d", cap(catalogSlots))
+	}
 	previous := searchCatalogCandidates
 	t.Cleanup(func() { searchCatalogCandidates = previous })
 	searchCatalogCandidates = func(context.Context, string) ([]uint64, bool, error) {

@@ -143,9 +143,9 @@ const CatalogRequestTimeout = 4 * time.Second
 
 var ErrCatalogBusy = errors.New("course catalog busy")
 
-// Two catalog requests can use the shared five-connection pool at once; excess
-// work is rejected immediately, rather than retained after clients disconnect.
-var catalogSlots = make(chan struct{}, 2)
+// Up to eight catalog requests can run concurrently against the shared DB pool;
+// excess work is rejected immediately, rather than retained after clients disconnect.
+var catalogSlots = make(chan struct{}, 8)
 var searchCatalogCandidates = searchservice.SearchCourseCandidates
 
 // ListCatalog 返回课程目录分页（canonical course 一页，B1 携带评分聚合）。

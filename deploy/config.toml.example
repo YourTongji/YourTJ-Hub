@@ -71,8 +71,8 @@ connection = "postgres"
 # postgres: "host=postgres user=... password=... dbname=... port=5432 sslmode=disable"
 url = "REPLACE_POSTGRES_DSN"
 path = "./storage/database/sqlite.db"
-maxIdleConnections = 3
-maxOpenConnections = 5
+maxIdleConnections = 8
+maxOpenConnections = 20
 maxLifeSeconds = 300
 
 [db.file]
