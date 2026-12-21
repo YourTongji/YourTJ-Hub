@@ -126,22 +126,29 @@ const loginHref = computed(() => {
   return `/login?next=${next}`
 })
 
-// 快捷标签 / 课程表格「全部 + 各学院」共用的查询串构造。
+const hasClearableFilters = computed(() => selectedFilterChips.value.some(chip => chip.key !== 'sortBy'))
+const clearFiltersHref = computed(() => buildQuery({
+  department: undefined,
+  term: undefined,
+  campus: undefined,
+  instructor: undefined,
+  onlyWithReviews: undefined,
+}))
+
+// 快捷筛选和移除标签时保留搜索框当前输入。
 // department/term/campus/instructor 支持 string[] 多值（序列化为重复参数）；
 // 传空数组或 undefined 表示移除该维度。
 function buildQuery(overrides: Record<string, string | string[] | undefined>): string {
-  // SSR 阶段没有 window，无法读取当前查询串；返回路径占位，href 会在客户端水合后补全。
-  if (typeof window === 'undefined') return '/courses'
   const params = new URLSearchParams()
-  const current = new URLSearchParams(window.location.search)
+  const current = query.value
   const merged: Record<string, string | string[] | undefined> = {
-    keyword: current.get('keyword') ?? undefined,
-    department: current.getAll('department'),
-    term: current.getAll('term'),
-    campus: current.getAll('campus'),
-    instructor: current.getAll('instructor'),
-    onlyWithReviews: current.get('onlyWithReviews') ?? undefined,
-    sortBy: current.get('sortBy') ?? undefined,
+    keyword: keywordInput.value.trim(),
+    department: current.department,
+    term: current.term,
+    campus: current.campus,
+    instructor: current.instructor,
+    onlyWithReviews: current.onlyWithReviews ? '1' : undefined,
+    sortBy: current.sortBy,
     ...overrides,
   }
   for (const [key, value] of Object.entries(merged)) {
@@ -533,6 +540,7 @@ async function loadMore() {
               method="get"
               role="search"
             >
+              <input v-for="chip in selectedFilterChips" :key="`${chip.key}:${chip.value}`" type="hidden" :name="chip.key" :value="chip.value" />
               <label class="sr-only" for="course-keyword">{{ t('coursesPage.search') }}</label>
               <Search class="ml-3 h-4 w-4 shrink-0 text-base-content/40" />
               <input
@@ -601,7 +609,7 @@ async function loadMore() {
           <div class="flex items-center gap-2 border-b border-line/70 px-4 py-3">
             <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 lg:flex-nowrap lg:overflow-x-auto">
               <a
-                href="/courses"
+                :href="buildQuery({ department: undefined })"
                 class="shrink-0 rounded-md px-3 py-1.5 text-sm font-medium"
                 :class="hasActiveFilters ? 'bg-base-200 text-base-content/60 hover:bg-base-200/80' : 'bg-primary text-primary-content'"
               >
@@ -634,6 +642,7 @@ async function loadMore() {
           <!-- 更多筛选展开面板（院系/学期/校区/教师/仅看有评价/排序）：
                第二行三列统一为 h-10 字段（输入 / 复选 / 排序），图标均贴左内缘，共享对齐边；底部「清除全部筛选 ⇄ 应用筛选」两端布局。 -->
           <form v-if="moreFiltersOpen" id="course-more-filters" class="border-b border-line/70 bg-base-200/30 p-4" action="/courses" method="get" role="search">
+            <input v-if="keywordInput.trim()" type="hidden" name="keyword" :value="keywordInput.trim()" />
             <div class="grid gap-2 sm:grid-cols-3">
               <CourseCatalogMultiSelect
                 model-name="department"
@@ -707,7 +716,7 @@ async function loadMore() {
               <input type="hidden" name="sortBy" :value="draftSortBy" />
             </div>
             <div class="mt-3 flex items-center gap-2">
-              <a v-if="hasActiveFilters" href="/courses" class="gf-button gf-button-md gf-button-ghost">
+              <a v-if="hasClearableFilters" :href="clearFiltersHref" class="gf-button gf-button-md gf-button-ghost">
                 <Eraser class="h-4 w-4" />
                 {{ t('coursesPage.clearFilters') }}
               </a>
@@ -724,7 +733,7 @@ async function loadMore() {
             :title="hasActiveFilters ? t('coursesPage.noFilterResults') : t('coursesPage.emptyTitle')"
             :description="hasActiveFilters ? t('coursesPage.noFilterResultsDesc') : t('coursesPage.emptyDescription')"
           >
-            <a v-if="hasActiveFilters" href="/courses" class="gf-button gf-button-md gf-button-outline">
+            <a v-if="hasClearableFilters" :href="clearFiltersHref" class="gf-button gf-button-md gf-button-outline">
               {{ t('coursesPage.clearFilters') }}
             </a>
           </EmptyState>
