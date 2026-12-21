@@ -8,7 +8,7 @@
 <main>
     <h1>{{.Payload.Layout.Site.Name}}</h1>
     {{if .Payload.Meta.Description}}<p>{{.Payload.Meta.Description}}</p>{{end}}
-    {{template "partials/topic_list.gohtml" (dict "Topics" .Payload.Props.Topics "Lang" .Lang)}}
+    {{template "partials/topic_list.gohtml" (dict "Topics" .Payload.Props.Topics "Tabs" .Payload.Props.Tabs "Lang" .Lang)}}
     {{if or .Payload.Meta.PrevURL .Payload.Meta.NextURL}}
     <nav aria-label="Pagination">
         {{if .Payload.Meta.PrevURL}}<a href="{{.Payload.Meta.PrevURL}}" rel="prev">{{ t .Lang "prevPage" }}</a>{{end}}

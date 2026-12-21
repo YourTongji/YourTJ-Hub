@@ -45,7 +45,11 @@ func Home(c *gin.Context) {
 		return
 	}
 	topicPage := hotdataserve.GetLatestTopicsSimpleVoPaginated(component.LoginUserId(c), page, sort)
-	props := buildHomeProps(c, page, sort, withOwnPendingTopics(topicPage.Topics, component.LoginUserId(c), page), topicPage.HasNext)
+	list := topicPage.Topics
+	if !topics.IsQuestionSort(sort) {
+		list = withOwnPendingTopics(list, component.LoginUserId(c), page)
+	}
+	props := buildHomeProps(c, page, sort, list, topicPage.HasNext)
 	items := []feedservice.Candidate{}
 	for _, t := range topicPage.Topics {
 		if len(items) < 20 {

@@ -379,7 +379,7 @@ export interface HomeProps {
   actualSort?: string
   degradeReason?: string
   feedTrace?: string
-  /** Server-defined sort keys include following (sign-in required). */
+  /** Server-defined sort keys include following (sign-in required), solved and unsolved (questions only). */
   sort: string
   tabs: Array<{ key: string; label?: string; url: string; active: boolean }>
   topics: TopicPayload[]
@@ -406,6 +406,7 @@ export interface TopicDetailProps {
 }
 
 export interface TopicDetailPayload {
+  solved?: boolean
   /** Missing on older servers; defaults to allowing Agent replies. */
   agentRepliesDisabled?: boolean
   id: number
@@ -502,6 +503,10 @@ export interface PostPayload {
   isLiked: boolean
   isBookmarked: boolean
   isAnswer: boolean
+  /** True when the question owner marked this reply floor as a solution. */
+  isSolution?: boolean
+  /** True only for the question owner on a public reply by another account. */
+  canMarkSolution?: boolean
   /** Topic gallery, only on the visible first post (issue #1228). */
   images?: string[]
 }
@@ -541,6 +546,7 @@ export interface PostWindowPayload {
 }
 
 export interface QuotedTopicPayload {
+  solved?: boolean
   id: number
   title?: string
   description?: string
@@ -568,6 +574,7 @@ export interface RepostTopicResult {
 }
 
 export interface TopicPayload {
+  solved?: boolean
   feedTrace?: string
   feedPosition?: number
   feedReason?: string

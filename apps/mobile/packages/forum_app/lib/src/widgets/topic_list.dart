@@ -714,13 +714,15 @@ Widget _topicRow(
       pinned: topic.pinWeight > 0,
       pinnedLabel: l10n.topicPinned,
       contentType: switch (topic.contentType) {
-        1 => GfTopicContentType.question,
+        1 => topic.solved
+            ? GfTopicContentType.solvedQuestion
+            : GfTopicContentType.question,
         2 => GfTopicContentType.moment,
         3 => GfTopicContentType.article,
         _ => null,
       },
       contentTypeLabel: switch (topic.contentType) {
-        1 => l10n.publishQuestion,
+        1 => topic.solved ? l10n.questionSolved : l10n.publishQuestion,
         2 => l10n.publishMoment,
         3 => l10n.publishArticle,
         _ => null,
@@ -804,6 +806,9 @@ Widget buildTopicFeedCard(
       final Widget card = FeedVisibility(
         topic: topic,
         child: GfTopicCard(
+          solvedLabel: topic.contentType == 1 && topic.solved
+              ? l10n.questionSolved
+              : null,
           feedContext: _feedContext(l10n, topic),
           avatarFrameColors: decorationColors(
             context,

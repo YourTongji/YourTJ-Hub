@@ -59,6 +59,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/profileprivacyservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/searchservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/themeservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/topicpolicyservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/topicunseenservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/unreadservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/urlconfig"
@@ -328,6 +329,7 @@ type AnnouncementItemPayload struct {
 }
 
 type QuotedTopicPayload struct {
+	Solved      bool                `json:"solved,omitempty"`
 	ID          uint64              `json:"id"`
 	Title       string              `json:"title,omitempty"`
 	Description string              `json:"description,omitempty"`
@@ -340,6 +342,7 @@ type QuotedTopicPayload struct {
 }
 
 type TopicPayload struct {
+	Solved         bool                     `json:"solved"`
 	FeedTrace      string                   `json:"feedTrace,omitempty"`
 	FeedPosition   *int                     `json:"feedPosition,omitempty"`
 	FeedReason     string                   `json:"feedReason,omitempty"`
@@ -397,6 +400,7 @@ type TopicDetailProps struct {
 }
 
 type TopicDetailPayload struct {
+	Solved               bool                   `json:"solved"`
 	AgentRepliesDisabled bool                   `json:"agentRepliesDisabled"`
 	ID                   uint64                 `json:"id"`
 	Title                string                 `json:"title"`
@@ -453,6 +457,11 @@ type PostPayload struct {
 	IsLiked            bool                      `json:"isLiked"`
 	IsBookmarked       bool                      `json:"isBookmarked"`
 	IsAnswer           bool                      `json:"isAnswer"`
+	// IsSolution marks a reply floor the question owner selected as a solution.
+	IsSolution bool `json:"isSolution"`
+	// CanMarkSolution is true only for the question owner on a public reply
+	// written by another account.
+	CanMarkSolution bool `json:"canMarkSolution"`
 	// Images is the topic gallery (topics.Entity.PublicGallery), only on the visible first
 	// post (postNo 1) of a post window; omitted for replies and for a hidden,
 	// author-deleted or moderator-removed first post (issue #1228).
@@ -1210,6 +1219,8 @@ func buildHomeTabs(sort string, userID uint64, lang string) []TabPayload {
 	return append(tabs,
 		TabPayload{Key: "hot", URL: "/?sort=hot", Active: sort == "hot"},
 		TabPayload{Key: "popular", Label: dailyTabLabel(lang), URL: "/?sort=popular", Active: sort == "popular"},
+		TabPayload{Key: topics.SortUnsolved, URL: buildHomePageURL(topics.SortUnsolved, 1), Active: sort == topics.SortUnsolved},
+		TabPayload{Key: topics.SortSolved, URL: buildHomePageURL(topics.SortSolved, 1), Active: sort == topics.SortSolved},
 	)
 }
 
@@ -1324,6 +1335,7 @@ func buildTopicPayloadsContext(ctx context.Context, topics []*vo.TopicsSimpleVo)
 			ActivityText:   topic.LastUpdateTime,
 			LastUpdateTime: topic.LastUpdateTime,
 			ContentType:    topic.ContentType,
+			Solved:         topic.Solved,
 		})
 	}
 	byTopic := map[uint64][]TopicAuthorPayload{}
@@ -1435,9 +1447,19 @@ func buildHomeMeta(c *gin.Context, page int, sort string, hasNext bool) PageMeta
 	return meta
 }
 
-func buildTopicDetailProps(c *gin.Context, topic *topics.Entity, firstPost *posts.Entity, anchorPostNo uint64) TopicDetailProps {
+func buildTopicDetailProps(c *gin.Context, topic *topics.Entity, firstPost *posts.Entity, liveTopic *topics.Entity, liveFirstPost *posts.Entity, anchorPostNo uint64) TopicDetailProps {
 	currentUserID := component.LoginUserId(c)
 	canModerate := moderationservice.CanModerateAnyCategory(currentUserID, topic.CategoryIds)
+	if liveTopic == nil {
+		liveTopic = topic
+	}
+	if liveFirstPost == nil {
+		liveFirstPost = firstPost
+	}
+	questionOwnerID := uint64(0)
+	if topicpolicyservice.IsMarkableQuestion(liveTopic, liveFirstPost) {
+		questionOwnerID = liveTopic.UserId
+	}
 	postEntities, hasBefore, hasAfter := topicInitialPosts(topic, anchorPostNo, posts.WindowViewer{UserID: currentUserID, CanModerate: canModerate})
 	if anchorPostNo <= 1 && len(postEntities) == 0 && firstPost != nil && firstPost.Id != 0 {
 		postEntities = append(postEntities, firstPost)
@@ -1490,17 +1512,24 @@ func buildTopicDetailProps(c *gin.Context, topic *topics.Entity, firstPost *post
 			topic.PostSeq,
 			0,
 			firstPost,
+			questionOwnerID,
 		),
 		HotTopics: buildTopicHotTopics(currentUserID, topic.Id),
 		Permissions: TopicPermissions{
 			CanManageAgentReplies: currentUserID != 0 && currentUserID == topic.UserId && topic.TopicType == topics.TopicTypeForum && topic.VisibilityStatus == topics.VisibilityActive,
 			IsOwnTopic:            currentUserID == topic.UserId,
 			// 待审话题只有作者与审核员能看到：通过前不开放回复（回复接口同样拒绝）。
-			CanPost: currentUserID > 0 && (topic.ProcessStatus == topics.ProcessStatusNormal || canModerate) &&
-				(firstPost.ContentType == posts.ContentTypeRegular || firstPost.ContentType == posts.ContentTypeQuestion || firstPost.ContentType == posts.ContentTypeThought || firstPost.ContentType == posts.ContentTypeArticle),
+			CanPost:          canPostTopic(currentUserID, topic, firstPost, canModerate),
 			CanModerateTopic: canModerate,
 		},
 	}
+}
+
+// canPostTopic mirrors the reply gate on the topic's published state: a
+// pending revision is only a preview and does not block replies.
+func canPostTopic(currentUserID uint64, topic *topics.Entity, firstPost *posts.Entity, canModerate bool) bool {
+	return currentUserID > 0 && (topic.ProcessStatus == topics.ProcessStatusNormal || canModerate) &&
+		(firstPost.ContentType == posts.ContentTypeRegular || firstPost.ContentType == posts.ContentTypeQuestion || firstPost.ContentType == posts.ContentTypeThought || firstPost.ContentType == posts.ContentTypeArticle)
 }
 
 func topicInitialPosts(topic *topics.Entity, anchorPostNo uint64, viewer posts.WindowViewer) ([]*posts.Entity, bool, bool) {
@@ -1516,7 +1545,7 @@ func topicInitialPosts(topic *topics.Entity, anchorPostNo uint64, viewer posts.W
 	return items, anchorPostNo > 1, hasAfter
 }
 
-func buildPostWindowPayloadFromEntities(postEntities []*posts.Entity, userMap map[uint64]*users.EntityComplete, currentUserID uint64, canModerate bool, hasBefore bool, hasAfter bool, total int64, maxPostNo uint64, anchorPostID uint64, firstPost *posts.Entity) PostWindowPayload {
+func buildPostWindowPayloadFromEntities(postEntities []*posts.Entity, userMap map[uint64]*users.EntityComplete, currentUserID uint64, canModerate bool, hasBefore bool, hasAfter bool, total int64, maxPostNo uint64, anchorPostID uint64, firstPost *posts.Entity, questionOwnerID uint64) PostWindowPayload {
 	// 对非版主过滤待审（ProcessStatus=2）帖子：待审内容不应出现在普通用户流中，
 	// 避免渲染为空占位；作者自己的待审帖保留（issue #975：作者能看到自己审核中的
 	// 内容）。封禁帖（ProcessStatus=1）保留现有"已处理"占位语义。
@@ -1530,7 +1559,7 @@ func buildPostWindowPayloadFromEntities(postEntities []*posts.Entity, userMap ma
 		}
 		postEntities = filtered
 	}
-	payloadPosts, replyTargets := buildPostPayloads(postEntities, userMap, currentUserID, canModerate, firstPost)
+	payloadPosts, replyTargets := buildPostPayloads(postEntities, userMap, currentUserID, canModerate, firstPost, questionOwnerID)
 	var beforePostNo uint64
 	var afterPostNo uint64
 	if len(postEntities) > 0 {
@@ -1550,7 +1579,27 @@ func buildPostWindowPayloadFromEntities(postEntities []*posts.Entity, userMap ma
 	}
 }
 
-func buildPostPayloads(postEntities []*posts.Entity, userMap map[uint64]*users.EntityComplete, currentUserID uint64, canModerate bool, firstPost *posts.Entity) ([]PostPayload, []ReplyTargetPayload) {
+func buildPostPayloads(postEntities []*posts.Entity, userMap map[uint64]*users.EntityComplete, currentUserID uint64, canModerate bool, firstPost *posts.Entity, questionOwnerID uint64) ([]PostPayload, []ReplyTargetPayload) {
+	// Eligibility is decided from the persisted public rows before pending
+	// owner revisions are projected onto the display copies below.
+	canMarkSolution := make(map[uint64]bool, len(postEntities))
+	if questionOwnerID != 0 && currentUserID == questionOwnerID {
+		for _, item := range postEntities {
+			if topicpolicyservice.CanMarkSolution(currentUserID, questionOwnerID, item) {
+				canMarkSolution[item.Id] = true
+			}
+		}
+	}
+	// A hidden, removed, blocked or purged floor must not keep showing the
+	// solution stamp after the topic-level mirror has cleared.
+	visibleSolution := make(map[uint64]bool, len(postEntities))
+	for _, item := range postEntities {
+		if item != nil && item.IsSolution && item.PostNo > 1 && !item.DeletedAt.Valid &&
+			item.ProcessStatus == posts.ProcessStatusNormal && item.VisibilityStatus == posts.VisibilityActive &&
+			item.RetentionStatus != posts.RetentionPurged {
+			visibleSolution[item.Id] = true
+		}
+	}
 	owned := make([]*posts.Entity, 0, len(postEntities))
 	for _, item := range postEntities {
 		if item == nil {
@@ -1729,6 +1778,8 @@ func buildPostPayloads(postEntities []*posts.Entity, userMap map[uint64]*users.E
 			LastEditor:         lastEditor,
 			LastEditedAt:       lastEditedAt,
 			IsAnswer:           isAnswer,
+			IsSolution:         visibleSolution[item.Id],
+			CanMarkSolution:    canMarkSolution[item.Id],
 		})
 	}
 
@@ -1924,6 +1975,7 @@ func buildTopicDetailPayload(c *gin.Context, topic *topics.Entity, firstPost *po
 		CreatedAt:    createdAt.Format(time.RFC3339),
 		UpdatedAt:    updatedAt.Format(time.RFC3339),
 		ContentType:  resolveTopicContentType(firstPost.ContentType),
+		Solved:       topic.Solved && topic.TopicType == topics.TopicTypeForum && firstPost.ContentType == posts.ContentTypeQuestion,
 	}
 }
 
@@ -2670,6 +2722,7 @@ func buildQuotedTopicPayloadsContext(ctx context.Context, quoteIDs []uint64) map
 			Images:      gallery,
 			CreatedAt:   quoted.CreatedAt.Format(time.RFC3339),
 			ContentType: contentType,
+			Solved:      quoted.Solved && contentType == posts.ContentTypeQuestion,
 		}
 	}
 	return out
@@ -3374,6 +3427,8 @@ func buildCategoryTabs(category *category.Entity, sort string) []TabPayload {
 	return []TabPayload{
 		{Key: "latest", URL: categorySortURL(category, "latest"), Active: sort == "" || sort == "latest"},
 		{Key: "new", URL: categorySortURL(category, "new"), Active: sort == "new"},
+		{Key: topics.SortUnsolved, URL: categorySortURL(category, topics.SortUnsolved), Active: sort == topics.SortUnsolved},
+		{Key: topics.SortSolved, URL: categorySortURL(category, topics.SortSolved), Active: sort == topics.SortSolved},
 	}
 }
 

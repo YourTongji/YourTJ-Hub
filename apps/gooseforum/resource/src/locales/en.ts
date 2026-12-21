@@ -3137,6 +3137,14 @@ export default {
     edit: 'Edit',
     reasonLabel: 'Reviewer’s reason',
   },
+  questionStatus: {
+    solved: "Solved",
+    unsolved: "Unsolved",
+    solutionMark: "Mark as solution",
+    solutionUnmark: "Remove solution",
+    solutionStamp: "Solution",
+    failed: "Couldn’t update the question. Try again.",
+  },
   topic: {
     body: 'Body',
     originalPost: 'Original post',

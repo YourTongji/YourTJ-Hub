@@ -327,13 +327,12 @@ class _PostActionsState extends ConsumerState<PostActions> {
     final bool hasLeft = widget.leadingMeta != null || showReply;
 
     final Widget? leftGroup = hasLeft
-        ? Row(
-            mainAxisSize: MainAxisSize.min,
+        ? Wrap(
+            spacing: 6,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: <Widget>[
-              if (widget.leadingMeta != null)
-                Flexible(child: widget.leadingMeta!),
-              if (widget.leadingMeta != null && showReply)
-                const SizedBox(width: 6),
+              if (widget.leadingMeta != null) widget.leadingMeta!,
               if (showReply)
                 MergeSemantics(
                   child: Semantics(
@@ -359,6 +358,8 @@ class _PostActionsState extends ConsumerState<PostActions> {
                         ),
                         child: GfText(
                           l10n.topicReply,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GfTheme.typographyOf(context).caption.copyWith(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,

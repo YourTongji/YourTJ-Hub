@@ -126,6 +126,12 @@ func migrateSchema() error {
 	if err = upgradePkAudienceSchema(db); err != nil {
 		return fmt.Errorf("dbconnect pk audience schema upgrade failed: %w", err)
 	}
+	if err = upgradeTopicSolution(db); err != nil {
+		return fmt.Errorf("dbconnect topic solution upgrade failed: %w", err)
+	}
+	if err = upgradePostSolution(db); err != nil {
+		return fmt.Errorf("dbconnect post solution upgrade failed: %w", err)
+	}
 	if err = upgradeTopicAgentCommentPolicy(db); err != nil {
 		return fmt.Errorf("dbconnect topic agent comment policy upgrade failed: %w", err)
 	}
@@ -1041,4 +1047,32 @@ func upgradePostAgentEventDepth(db *gorm.DB) error {
 		return nil
 	}
 	return db.Exec("ALTER TABLE posts ADD COLUMN agent_event_depth INTEGER NOT NULL DEFAULT 0").Error
+}
+
+// Add the per-floor solution flag before AutoMigrate creates its partial index.
+// The earlier topic-level solved flag has no floor to point at, so any legacy
+// solved topics return to unsolved. Both statements share one transaction so a
+// failed reset cannot leave the column behind and let a retry skip it.
+func upgradePostSolution(db *gorm.DB) error {
+	if !db.Migrator().HasTable(&posts.Entity{}) || db.Migrator().HasColumn(&posts.Entity{}, "is_solution") {
+		return nil
+	}
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Exec("ALTER TABLE posts ADD COLUMN is_solution BOOLEAN NOT NULL DEFAULT FALSE").Error; err != nil {
+			return err
+		}
+		if tx.Migrator().HasTable(&topics.Entity{}) && tx.Migrator().HasColumn(&topics.Entity{}, "solved") {
+			return tx.Exec("UPDATE topics SET solved = FALSE WHERE solved = TRUE").Error
+		}
+		return nil
+	})
+}
+
+// Add the column before AutoMigrate creates the solution list index. Existing
+// topics remain unsolved without a table rebuild or a data backfill.
+func upgradeTopicSolution(db *gorm.DB) error {
+	if !db.Migrator().HasTable(&topics.Entity{}) || db.Migrator().HasColumn(&topics.Entity{}, "solved") {
+		return nil
+	}
+	return db.Exec("ALTER TABLE topics ADD COLUMN solved BOOLEAN NOT NULL DEFAULT FALSE").Error
 }

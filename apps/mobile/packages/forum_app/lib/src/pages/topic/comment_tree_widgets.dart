@@ -13,6 +13,8 @@ import '../../widgets/user_decoration.dart';
 import '../../widgets/user_profile_preview.dart';
 import 'comment_tree.dart';
 import 'post_actions.dart';
+import 'post_author_line.dart';
+import 'post_solution_check.dart';
 
 /// Content-column indent of a root comment (`16` outer padding + `34` avatar +
 /// `10` gap). Child avatars, expand toggles, and inter-thread dividers align
@@ -44,6 +46,7 @@ class TreeRootCommentTile extends StatelessWidget {
     required this.onReport,
     required this.onPostPatched,
     required this.onChanged,
+    this.onSolutionChanged,
     this.onLongPress,
   });
 
@@ -57,6 +60,7 @@ class TreeRootCommentTile extends StatelessWidget {
   final VoidCallback onReport;
   final ValueChanged<PostPayload> onPostPatched;
   final Future<void> Function() onChanged;
+  final PostSolutionChanged? onSolutionChanged;
   final VoidCallback? onLongPress;
 
   @override
@@ -83,7 +87,7 @@ class TreeRootCommentTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   _TreeAuthorHeader(post: post, isOp: isOp, nameFontSize: 15),
-                  if (thread.orphanReplyTarget != null) ...<Widget>[
+                  if (thread.orphanReplyTarget != null) ...[
                     const SizedBox(height: 6),
                     _OrphanReplyHint(target: thread.orphanReplyTarget!),
                   ],
@@ -114,7 +118,22 @@ class TreeRootCommentTile extends StatelessWidget {
                   if (!readOnly)
                     PostActions(
                       compact: true,
-                      leadingMeta: timeMeta,
+                      leadingMeta: (!readOnly && post.canMarkSolution)
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Flexible(child: timeMeta),
+                                const SizedBox(width: 8),
+                                PostSolutionCheck(
+                                  topicId: post.topicId,
+                                  postId: post.id,
+                                  isSolution: post.isSolution,
+                                  onChanged:
+                                      onSolutionChanged ?? (_, _, _) {},
+                                ),
+                              ],
+                            )
+                          : timeMeta,
                       post: post,
                       topicTitle: topicTitle,
                       topicAvailable: topicAvailable,
@@ -154,6 +173,7 @@ class TreeChildCommentTile extends StatelessWidget {
     required this.onReport,
     required this.onPostPatched,
     required this.onChanged,
+    this.onSolutionChanged,
     this.onLongPress,
   });
 
@@ -166,6 +186,7 @@ class TreeChildCommentTile extends StatelessWidget {
   final VoidCallback onReport;
   final ValueChanged<PostPayload> onPostPatched;
   final Future<void> Function() onChanged;
+  final PostSolutionChanged? onSolutionChanged;
   final VoidCallback? onLongPress;
 
   @override
@@ -231,7 +252,22 @@ class TreeChildCommentTile extends StatelessWidget {
                   if (!readOnly)
                     PostActions(
                       compact: true,
-                      leadingMeta: timeMeta,
+                      leadingMeta: (!readOnly && post.canMarkSolution)
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Flexible(child: timeMeta),
+                                const SizedBox(width: 8),
+                                PostSolutionCheck(
+                                  topicId: post.topicId,
+                                  postId: post.id,
+                                  isSolution: post.isSolution,
+                                  onChanged:
+                                      onSolutionChanged ?? (_, _, _) {},
+                                ),
+                              ],
+                            )
+                          : timeMeta,
                       post: post,
                       topicTitle: topicTitle,
                       topicAvailable: topicAvailable,
@@ -401,94 +437,71 @@ class _TreeAuthorHeader extends StatelessWidget {
             post.author.username,
             post.author.nickname,
           );
+    final TextStyle caption = GfTheme.typographyOf(context).caption;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: <Widget>[
-        Expanded(
-          child: Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 6,
-            runSpacing: 2,
-            children: <Widget>[
-              InkWell(
-                onTap: post.author.publicUid != null
-                    ? () => context.push('/a/${post.author.publicUid}')
-                    : post.author.id > 0 && !post.isAnonymous
-                    ? () => context.push('/u/${post.author.id}')
-                    : null,
-                child: GfDecoratedName(
-                  displayName,
-                  colors: post.isAnonymous
-                      ? const <Color>[]
-                      : decorationColors(
-                          context,
-                          post.author.decoration?.nicknameStyle,
-                        ),
-                  style: GfTheme.typographyOf(context).caption.copyWith(
-                    fontSize: nameFontSize,
-                    fontWeight: FontWeight.w500,
-                    height: 1.3,
-                    color: colors.textSecondary,
-                  ),
+    return PostAuthorLine(
+      name: InkWell(
+        onTap: post.author.publicUid != null
+            ? () => context.push('/a/${post.author.publicUid}')
+            : post.author.id > 0 && !post.isAnonymous
+            ? () => context.push('/u/${post.author.id}')
+            : null,
+        child: GfDecoratedName(
+          displayName,
+          colors: post.isAnonymous
+              ? const <Color>[]
+              : decorationColors(
+                  context,
+                  post.author.decoration?.nicknameStyle,
                 ),
-              ),
-              if (isOp)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.primarySoft,
-                    borderRadius: BorderRadius.circular(GfRadius.xs),
-                  ),
-                  child: GfText(
-                    l10n.commentAuthorOp,
-                    style: GfTheme.typographyOf(context).caption.copyWith(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      height: 1.2,
-                      color: colors.toneOnSoft(GfTone.primary),
-                    ),
-                  ),
-                ),
-              if (post.author.publicUid != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceTonal,
-                    borderRadius: BorderRadius.circular(GfRadius.xs),
-                  ),
-                  child: GfText(
-                    post.isOwnPost ? l10n.anonymousTagOwn : l10n.anonymousTag,
-                    style: GfTheme.typographyOf(context).caption.copyWith(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w500,
-                      height: 1.2,
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ),
-            ],
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: caption.copyWith(
+            fontSize: nameFontSize,
+            fontWeight: FontWeight.w500,
+            height: 1.3,
+            color: colors.textSecondary,
           ),
         ),
-        if (post.postNo > 0) ...<Widget>[
-          const SizedBox(width: 6),
-          GfText(
-            '#${post.postNo}',
-            style: GfTheme.typographyOf(context).caption.copyWith(
-              fontSize: 13,
+      ),
+      tags: <PostAuthorTag>[
+        if (isOp)
+          PostAuthorTag(
+            label: l10n.commentAuthorOp,
+            style: caption.copyWith(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
               height: 1.2,
-              color: colors.textPlaceholder,
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+              color: colors.toneOnSoft(GfTone.primary),
             ),
+            backgroundColor: colors.primarySoft,
           ),
-        ],
+        if (post.author.publicUid != null)
+          PostAuthorTag(
+            label: post.isOwnPost ? l10n.anonymousTagOwn : l10n.anonymousTag,
+            style: caption.copyWith(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w500,
+              height: 1.2,
+              color: colors.textSecondary,
+            ),
+            backgroundColor: colors.surfaceTonal,
+          ),
       ],
+      showStamp:
+          post.isSolution &&
+          !post.isHidden &&
+          !post.isAuthorDeleted &&
+          !post.isModeratorRemoved,
+      stampLabel: l10n.questionSolutionStamp,
+      stampKey: Key('post-solution-stamp-${post.id}'),
+      postNo: post.postNo,
+      postNoStyle: caption.copyWith(
+        fontSize: 13,
+        height: 1.2,
+        color: colors.textPlaceholder,
+        fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+      ),
     );
   }
 }

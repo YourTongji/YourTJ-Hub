@@ -912,6 +912,42 @@ abstract class AppLocalizations {
   /// **'Replying to {name}'**
   String topicReplyTarget(String name);
 
+  /// No description provided for @questionSolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Solved'**
+  String get questionSolved;
+
+  /// No description provided for @questionUnsolved.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsolved'**
+  String get questionUnsolved;
+
+  /// No description provided for @questionSolutionMark.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark as solution'**
+  String get questionSolutionMark;
+
+  /// No description provided for @questionSolutionUnmark.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove solution'**
+  String get questionSolutionUnmark;
+
+  /// No description provided for @questionSolutionStamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Solution'**
+  String get questionSolutionStamp;
+
+  /// No description provided for @questionFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t update the question. Try again.'**
+  String get questionFailed;
+
   /// No description provided for @topicTitle.
   ///
   /// In en, this message translates to:

@@ -1,4 +1,7 @@
 {
+  "questionSolved": "解決済み",
+  "questionUnsolved": "未解決",
+  "questionFilter": "質問フィルター",
   "followingFeed": "フォロー中",
   "search": "検索",
   "prevPage": "前のページ",

@@ -1,4 +1,7 @@
 {
+  "questionSolved": "Solved",
+  "questionUnsolved": "Unsolved",
+  "questionFilter": "Question filter",
   "followingFeed": "Following",
   "search": "Search",
   "prevPage": "Previous",

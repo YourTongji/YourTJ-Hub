@@ -1,4 +1,7 @@
 {
+  "questionSolved": "Gelöst",
+  "questionUnsolved": "Offen",
+  "questionFilter": "Fragenfilter",
   "followingFeed": "Gefolgt",
   "search": "Suchen",
   "prevPage": "Zurück",

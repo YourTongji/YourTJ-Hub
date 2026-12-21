@@ -173,6 +173,11 @@ func SubmitWithEditorHooks(ctx context.Context, topic *topics.Entity, post *post
 		if err := tx.Model(&posts.Entity{}).Where("id = ?", post.Id).Updates(changes).Error; err != nil {
 			return err
 		}
+		if !preserveLive && live.PostNo > 1 && live.IsSolution {
+			if err := posts.SyncTopicSolvedTx(tx, live.TopicId); err != nil {
+				return err
+			}
+		}
 		if err := fileusageservice.RegisterRevisionImagesTx(tx, revision.Id, post.UserId, images); err != nil {
 			return err
 		}

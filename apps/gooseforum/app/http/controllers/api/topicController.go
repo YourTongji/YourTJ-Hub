@@ -1254,6 +1254,11 @@ func updatePostWithMaintenance(req component.BetterRequest[UpdatePostReq], maint
 		if err := posts.SaveTx(tx, &postEntity); err != nil {
 			return err
 		}
+		if postEntity.PostNo > 1 && postEntity.IsSolution {
+			if err := posts.SyncTopicSolvedTx(tx, postEntity.TopicId); err != nil {
+				return err
+			}
+		}
 		if postEntity.ProcessStatus != posts.ProcessStatusNormal || postEntity.IsAnonymous {
 			targetPostID := postEntity.Id
 			if isFirstPost {

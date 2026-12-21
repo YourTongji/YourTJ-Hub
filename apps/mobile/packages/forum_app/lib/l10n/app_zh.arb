@@ -212,6 +212,12 @@
       }
     }
   },
+  "questionSolved": "已解决",
+  "questionUnsolved": "未解决",
+  "questionSolutionMark": "标为解决方案",
+  "questionSolutionUnmark": "取消解决方案",
+  "questionSolutionStamp": "解决方案",
+  "questionFailed": "未能更新解决状态，请重试",
   "topicTitle": "话题",
   "topicSelectionPrompt": "选择一个话题，查看正文和回复",
   "topicReply": "回复",

@@ -10,7 +10,7 @@
         <h1>{{.Payload.Props.Category.Name}}</h1>
         {{if .Payload.Props.Category.Description}}<p>{{.Payload.Props.Category.Description}}</p>{{end}}
     </header>
-    {{template "partials/topic_list.gohtml" (dict "Topics" .Payload.Props.Topics "Lang" .Lang)}}
+    {{template "partials/topic_list.gohtml" (dict "Topics" .Payload.Props.Topics "Tabs" .Payload.Props.Tabs "Lang" .Lang)}}
     {{if or .Payload.Meta.PrevURL .Payload.Meta.NextURL}}
     <nav aria-label="Pagination">
         {{if .Payload.Meta.PrevURL}}<a href="{{.Payload.Meta.PrevURL}}" rel="prev">{{ t .Lang "prevPage" }}</a>{{end}}

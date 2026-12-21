@@ -21,6 +21,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/moderationservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/postservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/topicaccessservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/topicpolicyservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/topicunseenservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/topicviewservice"
 	"github.com/gin-gonic/gin"
@@ -72,14 +73,21 @@ func TopicDetail(c *gin.Context) {
 		renderNotFound(c)
 		return
 	}
-	publicationservice.OwnerSnapshot(&topic, &firstPost, loginUser.UserId, false)
+	liveTopic, liveFirstPost := topic, firstPost
+	revision := publicationservice.OwnerSnapshot(&topic, &firstPost, loginUser.UserId, false)
 	postservice.EnsureRenderedHTML(&firstPost)
 	if loginUser.UserId > 0 {
 		if err := topicunseenservice.MarkVisited(loginUser.UserId, topic.Id, topic.LastPostId, time.Now()); err != nil {
 			slog.Warn("mark topic visited failed", "userId", loginUser.UserId, "topicId", topic.Id, "error", err)
 		}
 	}
-	props := buildTopicDetailProps(c, &topic, &firstPost, postNo)
+	props := buildTopicDetailProps(c, &topic, &firstPost, &liveTopic, &liveFirstPost, postNo)
+	if revision.Id != 0 {
+		// OwnerSnapshot projects the pending first-post revision onto the copies
+		// used for display, while write paths validate the persisted public rows.
+		// Keep the reply permission hint on that same published state.
+		props.Permissions.CanPost = canPostTopic(loginUser.UserId, &liveTopic, &liveFirstPost, moderationservice.CanModerateAnyCategory(loginUser.UserId, liveTopic.CategoryIds))
+	}
 	payload := PagePayload{
 		Component: PageComponentTopic,
 		Props:     props,
@@ -235,6 +243,10 @@ func PostWindow(req component.BetterRequest[PostWindowReq]) component.Response {
 		post := posts.Get(topicEntity.FirstPostId)
 		firstPost = &post
 	}
+	questionOwnerID := uint64(0)
+	if topicpolicyservice.IsMarkableQuestion(&topicEntity, firstPost) {
+		questionOwnerID = topicEntity.UserId
+	}
 
 	window := buildPostWindowPayloadFromEntities(
 		postEntities,
@@ -247,6 +259,7 @@ func PostWindow(req component.BetterRequest[PostWindowReq]) component.Response {
 		maxPostNo,
 		req.Params.AnchorPostID,
 		firstPost,
+		questionOwnerID,
 	)
 	attachFirstPostGallery(window.Posts, topicEntity.PublicGallery())
 	return component.SuccessResponse(window)

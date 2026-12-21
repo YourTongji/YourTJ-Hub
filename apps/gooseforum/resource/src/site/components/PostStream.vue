@@ -26,13 +26,15 @@ export interface PostStreamTopicActions {
 </script>
 
 <script setup lang="ts">
+import QuestionBadge from '@/site/components/QuestionBadge.vue'
+import PostSolutionCheck from '@/site/components/PostSolutionCheck.vue'
 import { useWriteRecovery } from '@/site/composables/useWriteRecovery'
 import UserNickname from '@/site/components/UserNickname.vue'
 import PersonaTag from './PersonaTag.vue'
 import { authorURL, authorKey } from '@/runtime/anonymous-identity'
 import { userDisplayName } from '@/runtime/private-notes'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, Teleport, useSlots, watch, type ComponentPublicInstance } from 'vue'
-import { AlertTriangle, Ban, Bell, BookOpen, Bookmark, ChevronsUp, Clock, CornerDownLeft, Flag, Heart, HelpCircle, History, Loader2, PencilLine, RotateCcw, Share2, Sparkles, Trash2, X } from '@lucide/vue'
+import { AlertTriangle, Ban, Bell, BookOpen, Bookmark, ChevronsUp, Clock, CornerDownLeft, Flag, Heart, History, Loader2, PencilLine, RotateCcw, Share2, Sparkles, Trash2, X } from '@lucide/vue'
 import { showModerationBlocked } from '@/runtime/moderation-blocked'
 import { ApiResponseError, bookmarkTopic, deletePost, deleteTopic, getPostRevisions, getPostWindow, likeTopic, repostTopic, createPost, sensitiveWordsFromError, submitReport, updateModerationTopicStatus, updateModerationPostStatus, updatePost, watchTopic, likePost, bookmarkPost, reportContentEvent, type PostRevisionResult, pendingReviewMessage } from '@/runtime/api'
 import { formatDateTime, formatNumber } from '@/runtime/format'
@@ -71,6 +73,7 @@ const props = withDefaults(defineProps<{
    */
   topicEditTitle?: string
   contentType?: 0 | 1 | 2 | 3
+  solved?: boolean
   topicImages?: string[]
   categories?: Array<{ id: number; name?: string }>
   initialPostStream: PostWindowPayload
@@ -107,6 +110,7 @@ const emit = defineEmits<{
   'topic-state': [likeCount: number]
   'repost-state': [state: { repostCount: number; isReposted: boolean }]
   'interaction-state': [state: { likeCount: number; isLiked: boolean; isBookmarked: boolean; isWatched: boolean }]
+  'solution-changed': [solved: boolean]
 }>()
 
 const { t } = useI18n()
@@ -1624,6 +1628,12 @@ function isFirstPost(post: PostPayload) {
   return post.postNo === 1
 }
 
+function onSolutionChanged(post: PostPayload, isSolution: boolean, topicSolved: boolean) {
+  const target = posts.value.find(item => item.id === post.id)
+  if (target) target.isSolution = isSolution
+  emit('solution-changed', topicSolved)
+}
+
 function isPostRemoved(post: PostPayload) {
   return post.isAuthorDeleted || post.isModeratorRemoved
 }
@@ -2220,13 +2230,7 @@ defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
                   </a>
                   <span v-else class="min-w-0 truncate font-semibold text-sm text-base-content/55">{{ t('topic.authorAnonymous') }}</span>
                   <PersonaTag v-if="post.author.publicUid" :own="post.isOwnPost" />
-                  <span
-                    v-if="props.contentType === 1"
-                    class="shrink-0 inline-flex items-center gap-0.5 rounded-full bg-success/15 px-1.5 py-0.2 text-[10px] font-semibold text-success"
-                  >
-                    <HelpCircle class="h-2.5 w-2.5" />
-                    {{ t('publish.contentTypes.question') }}
-                  </span>
+                  <QuestionBadge v-if="props.contentType === 1" :solved="props.solved" />
                   <span
                     v-else-if="props.contentType === 2"
                     class="shrink-0 inline-flex items-center gap-0.5 rounded-full bg-purple-500/15 px-1.5 py-0.2 text-[10px] font-semibold text-purple-600 dark:text-purple-400"
@@ -2279,16 +2283,26 @@ defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
                   <a v-if="!isAnonymousPost(post)" :href="authorURL(post.author)" class="min-w-0 truncate font-semibold text-base-content hover:text-primary"><UserNickname :style-definition="post.author.decoration?.nicknameStyle">{{ authorDisplayName(post.author) }}</UserNickname></a>
                   <span v-else class="min-w-0 truncate font-semibold text-base-content/55">{{ t('topic.authorAnonymous') }}</span>
                   <PersonaTag v-if="post.author.publicUid" :own="post.isOwnPost" />
+                  <span v-if="post.isSolution && !post.isHidden && !post.isAuthorDeleted && !post.isModeratorRemoved" class="hidden shrink-0 -rotate-6 select-none rounded-[3px] border-[1.5px] border-emerald-600/80 px-1 py-[1px] text-[11px] font-black leading-none tracking-[1.5px] text-emerald-700/90 dark:border-emerald-400/80 dark:text-emerald-300 sm:inline-block" data-test="solution-stamp">{{ t('questionStatus.solutionStamp') }}</span>
                   <span v-if="post.postNo" class="hidden shrink-0 text-xs font-semibold tabular-nums text-base-content/55 sm:inline">#{{ formatNumber(post.postNo) }}</span>
                   <span v-if="isQuestionTopic && post.isAnswer" class="hidden shrink-0 rounded bg-success/20 px-1.5 py-0.5 text-[11px] font-semibold text-success sm:inline">{{ t('topic.answer') }}</span>
                 </div>
-                <div class="mt-0.5 flex items-center gap-2 text-xs text-base-content/55 sm:hidden">
-                  <span v-if="post.postNo" class="font-semibold tabular-nums text-base-content/55">#{{ formatNumber(post.postNo) }}</span>
+                <div class="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-base-content/55 sm:hidden">
+                  <span v-if="post.isSolution && !post.isHidden && !post.isAuthorDeleted && !post.isModeratorRemoved" class="shrink-0 -rotate-6 select-none rounded-[3px] border-[1.5px] border-emerald-600/80 px-1 py-[1px] text-[11px] font-black leading-none tracking-[1.5px] text-emerald-700/90 dark:border-emerald-400/80 dark:text-emerald-300 sm:hidden" data-test="solution-stamp">{{ t('questionStatus.solutionStamp') }}</span>
+                  <span v-if="post.postNo" class="shrink-0 font-semibold tabular-nums text-base-content/55">#{{ formatNumber(post.postNo) }}</span>
                   <span v-if="isQuestionTopic && post.isAnswer" class="shrink-0 rounded bg-success/20 px-1.5 py-0.5 text-[11px] font-semibold text-success">{{ t('topic.answer') }}</span>
-                  <time class="truncate">{{ formatDateTime(post.createdAt) }}</time>
+                  <time class="min-w-0 truncate">{{ formatDateTime(post.createdAt) }}</time>
                 </div>
               </div>
               <div data-test="post-action-strip" class="flex shrink-0 items-center gap-1 sm:gap-1.5">
+                <!-- 0. 楼主完成勾选：把该回复楼层标为解决方案（可多选） -->
+                <PostSolutionCheck
+                  v-if="isQuestionTopic && post.canMarkSolution"
+                  :topic-id="topicId"
+                  :post-id="post.id"
+                  :checked="post.isSolution === true"
+                  @changed="(isSolution, topicSolved) => onSolutionChanged(post, isSolution, topicSolved)"
+                />
                 <!-- 1. 编辑按钮：作者/可编辑者可见（首楼与回复楼层均可用） -->
                 <button
                   v-if="canEditPost(post)"
@@ -2411,13 +2425,7 @@ defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
 
                 <!-- 首楼内容类型徽章：只显示唯一且明确的类型徽章，未配置时回退为“正文” -->
                 <template v-if="isFirstPost(post)">
-                  <span
-                    v-if="props.contentType === 1"
-                    class="shrink-0 self-center inline-flex items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-semibold text-success"
-                  >
-                    <HelpCircle class="h-3 w-3" />
-                    {{ t('publish.contentTypes.question') }}
-                  </span>
+                  <QuestionBadge v-if="props.contentType === 1" :solved="props.solved" />
                   <span
                     v-else-if="props.contentType === 2"
                     class="shrink-0 self-center inline-flex items-center gap-1 rounded-full bg-purple-500/15 px-2 py-0.5 text-[11px] font-semibold text-purple-600 dark:text-purple-400"
@@ -2548,6 +2556,7 @@ defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
               :key="row.post.id"
               :data-post-no="row.post.postNo"
               :post="row.post"
+              :is-question-topic="isQuestionTopic"
               :highlighted="highlightedPostId === row.post.id"
               :authenticated="viewer.isAuthenticated"
               :can-post="canPost"
@@ -2558,6 +2567,7 @@ defineExpose({ openFloatingPostComposer, focusPostComposer, syncPostHash })
               :indent-level="treeIndentLevel(row.depth)"
               :collapsible="row.hasChildren"
               :collapsed="collapsedIds.has(row.post.id)"
+              @solution-changed="(isSolution, topicSolved) => onSolutionChanged(row.post, isSolution, topicSolved)"
               @reply="replyTo(row.post)"
               @edit="startEditPost(row.post)"
               @delete="requestDeletePost(row.post)"

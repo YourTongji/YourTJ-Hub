@@ -665,6 +665,22 @@ export async function bookmarkPost(postId: number, action: 1 | 2): Promise<boole
   return readApiResponse<boolean>(response, t('api.bookmarkFailed'))
 }
 
+export interface PostSolutionResult {
+  topicId: number
+  solved: boolean
+}
+
+export async function setPostSolution(postId: number, solved: boolean): Promise<PostSolutionResult> {
+  const response = await fetch('/api/forum/posts/solution', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ postId, solved }),
+  })
+  const result = await readApiResponse<PostSolutionResult>(response, t('questionStatus.failed'))
+  if (!result || typeof result.topicId !== 'number' || typeof result.solved !== 'boolean') throw new Error(t('questionStatus.failed'))
+  return result
+}
+
 export async function updateTopicAgentReplies(topicId: number, agentRepliesDisabled: boolean): Promise<boolean> {
   const response = await fetch('/api/forum/topics/agent-replies', {
     method: 'POST',

@@ -1,4 +1,13 @@
 {{define "partials/topic_list.gohtml"}}
+{{if .Tabs}}
+<nav aria-label="{{ t $.Lang "questionFilter" }}">
+    {{range .Tabs}}
+    {{if or (eq .Key "unsolved") (eq .Key "solved")}}
+    <a href="{{.URL}}"{{if .Active}} aria-current="page"{{end}}>{{if eq .Key "solved"}}{{ t $.Lang "questionSolved" }}{{else}}{{ t $.Lang "questionUnsolved" }}{{end}}</a>
+    {{end}}
+    {{end}}
+</nav>
+{{end}}
 {{if .Topics}}
 <section class="gf-crawler-topic-list" aria-label="{{ t $.Lang "topics" }}">
     <div class="gf-crawler-topic-list-head" aria-hidden="true">
@@ -12,7 +21,7 @@
     <li class="gf-crawler-topic-row">
         <div class="gf-crawler-topic-main">
             <article>
-            <h2 class="gf-crawler-topic-title"><a href="{{.URL}}" rel="bookmark">{{topicListLabel .Title .Description}}</a></h2>
+            <h2 class="gf-crawler-topic-title"><a href="{{.URL}}" rel="bookmark">{{topicListLabel .Title .Description}}</a>{{if .Solved}} <strong>{{ t $.Lang "questionSolved" }}</strong>{{end}}</h2>
             {{if or .Author.Username .Categories}}
             <p class="gf-crawler-topic-meta">
                 {{if .Author.Username}}<a href="{{if .Author.ProfileURL}}{{.Author.ProfileURL}}{{else if .Author.ID}}/u/{{.Author.ID}}{{else}}#{{end}}" rel="author">{{.Author.Username}}</a>{{if .Author.PublicUID}} <span>{{t $.Lang "anonymous.identity"}}</span>{{end}}{{end}}

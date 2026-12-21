@@ -49,7 +49,9 @@ GfQuotedTopicData buildQuotedTopicData(
 
   return GfQuotedTopicData(
     id: quoted.id,
-    title: title,
+    title: quoted.contentType == 1 && quoted.solved
+        ? [l10n.questionSolved, if (title.isNotEmpty) title].join(' · ')
+        : title,
     description: description,
     authorName: authorName,
     authorAvatarUrl: resolveApiAssetUrl(author?.avatarUrl ?? ''),

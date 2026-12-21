@@ -183,6 +183,7 @@ abstract class QuotedTopicPayload with _$QuotedTopicPayload {
     List<String>? images,
     String? createdAt,
     int? contentType,
+    @Default(false) bool solved,
     @Default(false) bool unavailable,
   }) = _QuotedTopicPayload;
 
@@ -200,6 +201,7 @@ abstract class TopicPayload with _$TopicPayload {
     required String title,
     required String description,
     @Default(3) int contentType,
+    @Default(false) bool solved,
     String? firstImageUrl,
     List<String>? images,
     List<TopicImageMetadataPayload>? imageMetadata,
@@ -235,6 +237,7 @@ abstract class TopicDetailPayload with _$TopicDetailPayload {
     required String title,
     required String description,
     @Default(3) int contentType,
+    @Default(false) bool solved,
     String? firstImageUrl,
     List<String>? images,
     required String url,
@@ -291,6 +294,10 @@ abstract class PostPayload with _$PostPayload {
     required int likeCount,
     required bool isLiked,
     required bool isBookmarked,
+    /// True when the question owner marked this reply floor as a solution.
+    @Default(false) bool isSolution,
+    /// True only for the question owner on a public reply by another account.
+    @Default(false) bool canMarkSolution,
     /// Topic gallery, only on the visible first post (issue #1228).
     List<String>? images,
   }) = _PostPayload;

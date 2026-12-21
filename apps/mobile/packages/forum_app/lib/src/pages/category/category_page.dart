@@ -8,6 +8,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../../question_state.dart';
 import '../../server_messages.dart';
 import '../../theme/glass_preferences_provider.dart';
 import '../../widgets/app_refresh_indicator.dart';
@@ -36,6 +37,10 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
   final GlobalKey _masterKey = GlobalKey();
   final Map<int, GlobalKey> _embeddedTopicKeys = <int, GlobalKey>{};
   bool _loadingMore = false;
+  bool _refreshing = false;
+  bool _questionsDirty = false;
+  String _sort = '';
+  int _loadRevision = 0;
   GfTopicFeedMode _feedMode = GfTopicFeedMode.card;
   bool _pinnedExpanded = false;
   int? _selectedTopicId;
@@ -65,14 +70,22 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
   }
 
   Future<void> _load({bool silent = false}) async {
-    if (!silent) setState(() => _page = const AsyncValue.loading());
+    final revision = ++_loadRevision;
+    final epoch = ref.read(offlineCacheEpochProvider);
+    bool current() => revision == _loadRevision &&
+        epoch == ref.read(offlineCacheEpochProvider);
+    setState(() {
+      _loadingMore = false;
+      _refreshing = true;
+      if (!silent) _page = const AsyncValue.loading();
+    });
     try {
       final PagePayload payload = await ref
           .read(pageRepositoryProvider)
-          .category(widget.slug, widget.categoryId);
-      if (!mounted) return;
+          .category(widget.slug, widget.categoryId, sort: _sort);
+      if (!mounted || !current()) return;
       final props = parsePageProps<CategoryPageProps>(payload);
-      if (props == null) {
+      if (props == null || props.category.id != widget.categoryId) {
         setState(
           () => _page = AsyncValue.error(
             AppLocalizations.of(context).commonParseFailed,
@@ -85,29 +98,57 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
         _page = AsyncValue.data(props);
         _topics.clear();
         _topics.addAll(props.topics);
+        _questionsDirty = false;
       });
     } catch (e, st) {
-      if (!mounted) return;
+      if (!mounted || !current()) return;
+      if (silent && _page.hasValue) {
+        showGfToast(
+          context,
+          AppLocalizations.of(context).refreshFailedRetained,
+          error: true,
+        );
+        return;
+      }
       setState(() => _page = AsyncValue.error(e, st));
+    } finally {
+      if (mounted && revision == _loadRevision) {
+        setState(() => _refreshing = false);
+      }
     }
   }
 
   Future<void> _loadMore() async {
+    if (_refreshing) return;
+    if (_questionsDirty) {
+      // A question change can move rows across pages, so the retained nextUrl
+      // is no longer a safe offset. Retry page one instead of appending.
+      await _load(silent: true);
+      return;
+    }
     final CategoryPageProps? props = _page.value;
     if (props == null || !props.pagination.hasNext || _loadingMore) return;
     final String nextUrl = props.pagination.nextUrl;
     if (nextUrl.isEmpty) return;
+    final revision = _loadRevision;
+    final epoch = ref.read(offlineCacheEpochProvider);
     setState(() => _loadingMore = true);
     try {
       // 真实分页:按后端 nextUrl 请求下一页(页面级数据通道)。
       final PagePayload payload = await ref
           .read(pageRepositoryProvider)
           .fetch(nextUrl);
-      if (!mounted) return;
+      if (!mounted ||
+          revision != _loadRevision ||
+          epoch != ref.read(offlineCacheEpochProvider)) {
+        return;
+      }
       final CategoryPageProps? next = parsePageProps<CategoryPageProps>(
         payload,
       );
-      if (next != null && next.topics.isNotEmpty) {
+      if (next != null &&
+          next.sort == props.sort &&
+          next.category.id == widget.categoryId) {
         setState(() {
           final seen = _topics.map((topic) => topic.id).toSet();
           _topics.addAll(next.topics.where((topic) => seen.add(topic.id)));
@@ -117,7 +158,9 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
     } catch (_) {
       // 加载更多失败静默(用户可再次点击)。
     } finally {
-      if (mounted) setState(() => _loadingMore = false);
+      if (mounted && revision == _loadRevision) {
+        setState(() => _loadingMore = false);
+      }
     }
   }
 
@@ -179,6 +222,7 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
               MediaQuery.paddingOf(context).top + kToolbarHeight;
           final double bottomInset = MediaQuery.paddingOf(context).bottom;
           final bool collapsePinned = props.sort == 'latest';
+          final hasFilters = props.tabs.any((tab) => isQuestionFeed(tab.key));
           final Widget? descriptionHeader = props.category.description.isEmpty
               ? null
               : Column(
@@ -222,7 +266,38 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
               child: GfTopicList(
                 controller: controller,
                 padding: EdgeInsets.only(top: topInset, bottom: bottomInset),
-                header: descriptionHeader,
+                header: !hasFilters
+                    ? descriptionHeader
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ?descriptionHeader,
+                          GfTabBar(
+                            tabs: [
+                              for (final tab in props.tabs)
+                                if (tab.key == 'latest' ||
+                                    tab.key == 'new' ||
+                                    isQuestionFeed(tab.key))
+                                  GfTab(
+                                    value: tab.key,
+                                    label: switch (tab.key) {
+                                      'solved' => l10n.questionSolved,
+                                      'unsolved' => l10n.questionUnsolved,
+                                      'new' => l10n.sortNew,
+                                      _ => l10n.sortLatest,
+                                    },
+                                  ),
+                            ],
+                            selected: props.sort,
+                            onSelected: (value) {
+                              if (value == props.sort) return;
+                              _sort = value == 'latest' ? '' : value as String;
+                              _questionsDirty = false;
+                              _load();
+                            },
+                          ),
+                        ],
+                      ),
                 loading: _loadingMore,
                 topics: _topics,
                 collapsePinned: collapsePinned,
@@ -291,6 +366,16 @@ class _CategoryPageState extends ConsumerState<CategoryPage> {
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(questionChangeProvider, (_, change) {
+      if (change == null) return;
+      setState(() {
+        change.applyTo(_topics, _sort);
+        if (isQuestionFeed(_sort)) _questionsDirty = true;
+      });
+      if (isQuestionFeed(_sort) || _loadingMore || _page.isLoading) {
+        _load(silent: true);
+      }
+    });
     final FoldableLayoutMetrics ambientMetrics = FoldableLayoutMetrics.of(
       context,
     );

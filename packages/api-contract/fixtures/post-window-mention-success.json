@@ -26,6 +26,8 @@
         "isLiked": false,
         "isBookmarked": false,
         "isAnswer": false,
+        "isSolution": false,
+        "canMarkSolution": false,
         "mentions": [
           {
             "username": "contract-window-author",

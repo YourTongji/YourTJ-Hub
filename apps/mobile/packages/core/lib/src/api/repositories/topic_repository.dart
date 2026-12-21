@@ -164,6 +164,24 @@ class TopicRepository {
     );
   }
 
+  Future<({int topicId, bool solved})> setPostSolution({
+    required int postId,
+    required bool solved,
+  }) async {
+    final result = await _client.post<Object?>(
+      '/api/forum/posts/solution',
+      body: {'postId': postId, 'solved': solved},
+    );
+    if (result is Map<String, dynamic>) {
+      final topicId = (result['topicId'] as num?)?.toInt();
+      final topicSolved = result['solved'];
+      if (topicId != null && topicSolved is bool) {
+        return (topicId: topicId, solved: topicSolved);
+      }
+    }
+    throw StateError('invalid post solution response');
+  }
+
   Future<void> updateAgentReplies({
     required int topicId,
     required bool disabled,

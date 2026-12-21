@@ -4,6 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/localcache"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/category"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/dailyStats"
@@ -66,8 +68,11 @@ func TestTopicListCacheReadsTopics(t *testing.T) {
 }
 
 func TestInvalidateTopicListCacheForCategories(t *testing.T) {
-	ClearTopicListCache()
-	defer ClearTopicListCache()
+	// Hold every sort/page for the home feed and both test categories at
+	// once. Capacity eviction is independent of targeted invalidation.
+	previous := topicSimpleVoCache
+	topicSimpleVoCache = &localcache.Cache[TopicSimpleVoPage]{MaxEntries: uint64(3 * maxCachedTopicPage * len(topicListSorts))}
+	t.Cleanup(func() { topicSimpleVoCache = previous })
 
 	for page := 1; page <= maxCachedTopicPage; page++ {
 		for _, sort := range topicListSorts {

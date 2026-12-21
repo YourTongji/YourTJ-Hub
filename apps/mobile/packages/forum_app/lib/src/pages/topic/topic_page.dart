@@ -1,6 +1,9 @@
 import '../../widgets/email_verification_recovery.dart';
 import '../../widgets/user_decoration.dart';
 import '../../realtime/realtime_updates.dart';
+import '../../question_state.dart';
+import 'post_author_line.dart';
+import 'post_solution_check.dart';
 import 'agent_reply_setting.dart';
 import '../../report_content.dart';
 import '../../widgets/stickers/sticker_suggestion_bar.dart';
@@ -558,6 +561,34 @@ class _TopicPageState extends ConsumerState<TopicPage>
         likeCount: patch.likeCount,
       ),
     );
+  }
+
+  /// 楼主勾选/取消某楼层为解决方案后，原地更新楼层与话题已解决状态，
+  /// 并把话题级状态发布给保留在会话中的筛选列表。
+  void _onPostSolutionChanged(
+    int postId,
+    bool isSolution,
+    bool topicSolved,
+  ) {
+    if (!mounted) return;
+    final current = _page.valueOrNull;
+    if (current == null) return;
+    final bool previousSolved = current.topic.solved;
+    setState(() {
+      final int index = _posts.indexWhere((PostPayload post) => post.id == postId);
+      if (index >= 0) {
+        _posts[index] = _posts[index].copyWith(isSolution: isSolution);
+      }
+      _page = AsyncValue.data(
+        current.copyWith(topic: current.topic.copyWith(solved: topicSolved)),
+      );
+    });
+    if (previousSolved != topicSolved) {
+      ref.read(questionChangeProvider.notifier).state = QuestionChange(
+        current.topic.id,
+        topicSolved,
+      );
+    }
   }
 
   Future<void> _load({
@@ -2801,6 +2832,8 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                                 silent: true,
                                                 postNo: _currentFloor,
                                               ),
+                                              onSolutionChanged:
+                                                  _onPostSolutionChanged,
                                               onLongPress: () =>
                                                   _showPostContextMenu(
                                                     tileContext,
@@ -2845,6 +2878,8 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                                 silent: true,
                                                 postNo: _currentFloor,
                                               ),
+                                              onSolutionChanged:
+                                                  _onPostSolutionChanged,
                                               onLongPress: () =>
                                                   _showPostContextMenu(
                                                     tileContext,
@@ -2921,6 +2956,8 @@ class _TopicPageState extends ConsumerState<TopicPage>
                                           silent: true,
                                           postNo: _currentFloor,
                                         ),
+                                        onSolutionChanged:
+                                            _onPostSolutionChanged,
                                         onLongPress: () => _showPostContextMenu(
                                           tileContext,
                                           post,
@@ -3865,6 +3902,7 @@ class _PostCard extends StatelessWidget {
     required this.onReport,
     required this.onPostPatched,
     required this.onChanged,
+    required this.onSolutionChanged,
     this.onLongPress,
   });
 
@@ -3882,6 +3920,7 @@ class _PostCard extends StatelessWidget {
   final VoidCallback onReport;
   final ValueChanged<PostPayload> onPostPatched;
   final Future<void> Function() onChanged;
+  final PostSolutionChanged onSolutionChanged;
   final VoidCallback? onLongPress;
 
   @override
@@ -3936,61 +3975,64 @@ class _PostCard extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: InkWell(
-                  onTap: post.author.publicUid != null
-                      ? () => context.push('/a/${post.author.publicUid}')
-                      : post.author.id > 0 && !post.isAnonymous
-                      ? () => context.push('/u/${post.author.id}')
-                      : null,
-                  child: GfDecoratedName(
-                    post.isAnonymous
-                        ? (post.author.nickname ?? post.author.username)
-                        : privateDisplayName(
-                            context,
-                            post.author.id,
-                            post.author.username,
-                            post.author.nickname,
-                          ),
-                    colors: post.isAnonymous
-                        ? const []
-                        : decorationColors(
-                            context,
-                            post.author.decoration?.nicknameStyle,
-                          ),
-                    style: GfTheme.typographyOf(context).bodyStrong.copyWith(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      height: 1.33,
-                      color: colors.textPrimary,
+                child: PostAuthorLine(
+                  name: InkWell(
+                    onTap: post.author.publicUid != null
+                        ? () => context.push('/a/${post.author.publicUid}')
+                        : post.author.id > 0 && !post.isAnonymous
+                        ? () => context.push('/u/${post.author.id}')
+                        : null,
+                    child: GfDecoratedName(
+                      post.isAnonymous
+                          ? (post.author.nickname ?? post.author.username)
+                          : privateDisplayName(
+                              context,
+                              post.author.id,
+                              post.author.username,
+                              post.author.nickname,
+                            ),
+                      colors: post.isAnonymous
+                          ? const []
+                          : decorationColors(
+                              context,
+                              post.author.decoration?.nicknameStyle,
+                            ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GfTheme.typographyOf(context).bodyStrong.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        height: 1.33,
+                        color: colors.textPrimary,
+                      ),
                     ),
                   ),
-                ),
-              ),
-              if (post.author.publicUid != null) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceTonal,
-                    borderRadius: BorderRadius.circular(GfRadius.full),
-                  ),
-                  child: GfText(
-                    post.isOwnPost ? l10n.anonymousTagOwn : l10n.anonymousTag,
-                    style: GfTheme.typographyOf(context).caption.copyWith(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                      color: colors.textSecondary,
-                    ),
-                  ),
-                ),
-                if (post.postNo > 0) const SizedBox(width: 6),
-              ],
-              if (post.postNo > 0)
-                GfText(
-                  '#${post.postNo}',
-                  style: GfTheme.typographyOf(context).caption.copyWith(
+                  tags: <PostAuthorTag>[
+                    if (post.author.publicUid != null)
+                      PostAuthorTag(
+                        label: post.isOwnPost
+                            ? l10n.anonymousTagOwn
+                            : l10n.anonymousTag,
+                        style: GfTheme.typographyOf(context).caption.copyWith(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
+                          color: colors.textSecondary,
+                        ),
+                        backgroundColor: colors.surfaceTonal,
+                        horizontalPadding: 6,
+                        verticalPadding: 2,
+                        borderRadius: BorderRadius.circular(GfRadius.full),
+                      ),
+                  ],
+                  showStamp:
+                      post.isSolution &&
+                      !post.isHidden &&
+                      !post.isAuthorDeleted &&
+                      !post.isModeratorRemoved,
+                  stampLabel: l10n.questionSolutionStamp,
+                  stampKey: Key('post-solution-stamp-${post.id}'),
+                  postNo: post.postNo,
+                  postNoStyle: GfTheme.typographyOf(context).caption.copyWith(
                     fontSize: 12,
                     color: colors.textSecondary,
                     fontFeatures: const <FontFeature>[
@@ -3998,6 +4040,7 @@ class _PostCard extends StatelessWidget {
                     ],
                   ),
                 ),
+              ),
             ],
           ),
           if (post.replyToUsername != null) ...[
@@ -4049,11 +4092,28 @@ class _PostCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 6),
-          GfText(
-            timeAgo(post.createdAt, l10n: l10n),
-            style: GfTheme.typographyOf(
-              context,
-            ).caption.copyWith(fontSize: 12, color: colors.textSecondary),
+          Row(
+            children: <Widget>[
+              Flexible(
+                child: GfText(
+                  timeAgo(post.createdAt, l10n: l10n),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GfTheme.typographyOf(
+                    context,
+                  ).caption.copyWith(fontSize: 12, color: colors.textSecondary),
+                ),
+              ),
+              if (!readOnly && post.canMarkSolution) ...<Widget>[
+                const SizedBox(width: 10),
+                PostSolutionCheck(
+                  topicId: post.topicId,
+                  postId: post.id,
+                  isSolution: post.isSolution,
+                  onChanged: onSolutionChanged,
+                ),
+              ],
+            ],
           ),
           // Actions use the complete reading column. Sharing a flex row with
           // the date needlessly forced a phone's five actions onto two lines.

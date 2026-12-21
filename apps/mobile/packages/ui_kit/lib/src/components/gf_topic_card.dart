@@ -57,6 +57,7 @@ class GfTopicCard extends StatefulWidget {
     this.nicknameColors = const [],
     required this.authorAvatarUrl,
     required this.categories,
+    this.solvedLabel,
     required this.imageUrls,
     required this.activityText,
     required this.replyCount,
@@ -111,6 +112,7 @@ class GfTopicCard extends StatefulWidget {
   final List<Color> avatarFrameColors, nicknameColors;
   final String authorAvatarUrl;
   final List<GfTopicCategory> categories;
+  final String? solvedLabel;
   final List<String> imageUrls;
   final String activityText;
   final int replyCount;
@@ -298,6 +300,7 @@ class _GfTopicCardState extends State<GfTopicCard> {
           avatarUrl: widget.authorAvatarUrl,
           activityText: widget.activityText,
           categories: widget.categories,
+          solvedLabel: widget.solvedLabel,
           hot: widget.hot,
           pinned: widget.pinned,
           onAuthorTap: widget.onAuthorTap,
@@ -947,6 +950,7 @@ class _AuthorMeta extends StatelessWidget {
     required this.avatarUrl,
     required this.activityText,
     required this.categories,
+    this.solvedLabel,
     required this.hot,
     required this.pinned,
     this.onAuthorTap,
@@ -957,6 +961,7 @@ class _AuthorMeta extends StatelessWidget {
   final String avatarUrl;
   final String activityText;
   final List<GfTopicCategory> categories;
+  final String? solvedLabel;
   final bool hot;
   final bool pinned;
   final VoidCallback? onAuthorTap;
@@ -988,6 +993,10 @@ class _AuthorMeta extends StatelessWidget {
       height: 19 / 13,
     );
     final markers = <Widget>[
+      if (solvedLabel != null)
+        metadataSlot(
+          GfChip(label: solvedLabel!, color: colors.success, compact: true),
+        ),
       for (final category in categories)
         metadataSlot(
           GfChip(

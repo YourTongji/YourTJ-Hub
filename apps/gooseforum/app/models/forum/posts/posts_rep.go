@@ -22,8 +22,14 @@ func SaveOrCreateById(entity *Entity) int64 {
 	return builder().Save(entity).RowsAffected
 }
 
+// SaveNoUpdate persists only the rendered HTML cache columns. It used to save
+// the whole row, which let read-time cache rebuilds overwrite a solution mark
+// written concurrently by the owner.
 func SaveNoUpdate(entity *Entity) error {
-	return builder().Omit("updated_at").Save(entity).Error
+	return builder().Where("id = ?", entity.Id).UpdateColumns(map[string]any{
+		"rendered_html":    entity.RenderedHTML,
+		"rendered_version": entity.RenderedVersion,
+	}).Error
 }
 
 func Create(entity *Entity) error {
@@ -45,11 +51,13 @@ func Save(entity *Entity) error {
 
 // SaveTx saves a post inside the caller's content transaction.
 // Persona callers must already hold existing post/topic locks.
+// is_solution is owned by SetSolutionTx; the Entity field's <-:create tag is
+// the primary guard against stale struct saves and this Omit is defense in depth.
 func SaveTx(tx *gorm.DB, entity *Entity) error {
 	if err := identity.ValidateWriterTx(tx, entity.UserId, entity.PersonaUID); err != nil {
 		return err
 	}
-	return tx.Table(tableName).Save(entity).Error
+	return tx.Table(tableName).Omit("is_solution").Save(entity).Error
 }
 
 func Get(id uint64) (entity Entity) {
@@ -143,7 +151,10 @@ func UpdateProcessStatusTx(tx *gorm.DB, id uint64, processStatus int8) error {
 	if result.RowsAffected == 0 {
 		return gorm.ErrRecordNotFound
 	}
-	return markPostProjectionTx(tx, id)
+	if err := markPostProjectionTx(tx, id); err != nil {
+		return err
+	}
+	return syncTopicSolvedAfterPostChangeTx(tx, id)
 
 }
 
@@ -319,7 +330,10 @@ func markDeletedTx(tx *gorm.DB, id uint64, visibility string, deletedBy uint64, 
 	if result.RowsAffected == 0 {
 		return gorm.ErrRecordNotFound
 	}
-	return markPostProjectionTx(tx, id)
+	if err := markPostProjectionTx(tx, id); err != nil {
+		return err
+	}
+	return syncTopicSolvedAfterPostChangeTx(tx, id)
 }
 
 // SoftDeleteByIDs 按回复 ID 列表软删（级联删除），返回受影响行数。
@@ -369,7 +383,10 @@ func RestoreTx(tx *gorm.DB, id uint64) error {
 	if result.RowsAffected == 0 {
 		return gorm.ErrRecordNotFound
 	}
-	return markPostProjectionTx(tx, id)
+	if err := markPostProjectionTx(tx, id); err != nil {
+		return err
+	}
+	return syncTopicSolvedAfterPostChangeTx(tx, id)
 }
 
 // MarkPurged 标记回复为已永久删除（不再可恢复，仅审计可查）。
@@ -420,7 +437,10 @@ func MarkPurgedOwned(id uint64, ownerID uint64) error {
 		if result.RowsAffected == 0 {
 			return gorm.ErrRecordNotFound
 		}
-		return markPostProjectionTx(tx, id)
+		if err := markPostProjectionTx(tx, id); err != nil {
+			return err
+		}
+		return syncTopicSolvedAfterPostChangeTx(tx, id)
 	})
 }
 
@@ -440,7 +460,10 @@ func MarkPrivacyErased(id uint64, erasedBy uint64, reason string) error {
 		}).Error; err != nil {
 			return err
 		}
-		return markPostProjectionTx(tx, id)
+		if err := markPostProjectionTx(tx, id); err != nil {
+			return err
+		}
+		return syncTopicSolvedAfterPostChangeTx(tx, id)
 	})
 }
 
@@ -547,7 +570,10 @@ func RestoreCascadeDeletedByTopicIDWithVisibility(topicID uint64, deletedBy uint
 		if affected == 0 {
 			return nil
 		}
-		return feed.MarkProjectionTx(tx, topicID)
+		if err := feed.MarkProjectionTx(tx, topicID); err != nil {
+			return err
+		}
+		return SyncTopicSolvedTx(tx, topicID)
 	})
 	if err != nil {
 		return 0

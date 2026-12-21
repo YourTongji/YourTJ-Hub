@@ -90,6 +90,7 @@ func TestTopicListPartialLocalized(t *testing.T) {
 	}
 	type topic struct {
 		URL, Title, Description string
+		Solved                  bool
 		Categories              []category
 		Author                  author
 		ReplyCount, ViewCount   int
@@ -101,12 +102,18 @@ func TestTopicListPartialLocalized(t *testing.T) {
 	var buf bytes.Buffer
 	data := map[string]any{
 		"Lang":   "en",
-		"Topics": []topic{{URL: "/t/1", Title: "Hello", Description: "Topic excerpt", Author: author{ID: 1, Username: "author"}, Categories: []category{{URL: "/c/general/1", Name: "General"}}, ReplyCount: 3, ViewCount: 9, ActivityText: "now"}},
+		"Tabs":   []TabPayload{{Key: "solved", URL: "/?sort=solved", Active: true}, {Key: "unsolved", URL: "/?sort=unsolved"}},
+		"Topics": []topic{{URL: "/t/1", Solved: true, Title: "Hello", Description: "Topic excerpt", Author: author{ID: 1, Username: "author"}, Categories: []category{{URL: "/c/general/1", Name: "General"}}, ReplyCount: 3, ViewCount: 9, ActivityText: "now"}},
 	}
 	if err := tmpl.ExecuteTemplate(&buf, "partials/topic_list.gohtml", data); err != nil {
 		t.Fatalf("render populated partial: %v", err)
 	}
 	out := buf.String()
+	for _, want := range []string{`aria-label="Question filter"`, `href="/?sort=solved" aria-current="page"`, `href="/?sort=unsolved"`, `>Unsolved</a>`, `<strong>Solved</strong>`} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %s in question list: %s", want, out)
+		}
+	}
 	if !strings.Contains(out, "replies") || !strings.Contains(out, "views") {
 		t.Errorf("partial not localized to English: %q", out)
 	}

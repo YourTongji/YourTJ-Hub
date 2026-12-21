@@ -6,7 +6,7 @@
 >
 > Owner: Platform maintainers
 >
-> Last verified: 2026-12-11
+> Last verified: 2026-12-18
 
 The Flutter app combines the forum, course catalog, scheduler and Wiki. Ordinary browsing and
 writing use native pages. Management uses the same first-party workspaces and permission checks as
@@ -47,6 +47,12 @@ each page switch. Request and account guards still apply after prefetching. Star
 route-aware fallback resumes when the launch surface leaves.
 
 ## Navigation and reading
+
+`Current` Home and category feeds use the server's Solved and Unsolved tabs to filter
+[questions](forum.md#提问的解决状态). Solved labels appear in both list layouts and in available quotes.
+Only the eligible owner of a live question sees the action. A successful change updates retained
+lists, including split views, and invalidates filtered pagination. A failed save leaves the label
+unchanged. Cached detail pages are read-only and a response from a previous account is discarded.
 
 `Current`: topic cards, list rows and pinned titles share the same text fallback: use the title,
 otherwise the readable summary, otherwise the localized “Untitled” label. An untitled summary

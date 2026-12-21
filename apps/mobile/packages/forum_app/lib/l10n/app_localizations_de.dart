@@ -462,6 +462,25 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get questionSolved => 'Gelöst';
+
+  @override
+  String get questionUnsolved => 'Offen';
+
+  @override
+  String get questionSolutionMark => 'Als Lösung markieren';
+
+  @override
+  String get questionSolutionUnmark => 'Lösung entfernen';
+
+  @override
+  String get questionSolutionStamp => 'Lösung';
+
+  @override
+  String get questionFailed =>
+      'Status konnte nicht geändert werden. Bitte erneut versuchen.';
+
+  @override
   String get topicTitle => 'Thema';
 
   @override

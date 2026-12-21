@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import QuestionBadge from '@/site/components/QuestionBadge.vue'
 import { authorURL } from '@/runtime/anonymous-identity'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
-import { MessageSquare, Pin, Sparkles, HelpCircle, BookOpen } from '@lucide/vue'
+import { MessageSquare, Pin, Sparkles, BookOpen } from '@lucide/vue'
 import { useI18n } from 'vue-i18n'
 import { formatNumber, timeAgo } from '@/runtime/format'
 import {
@@ -209,10 +210,7 @@ onBeforeUnmount(() => {
             aria-hidden="true"
           />
           <!-- Content type badge -->
-          <span v-if="topic.contentType === 1" class="inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-success/15 px-1.5 text-[11px] font-semibold text-success">
-            <HelpCircle class="h-3 w-3" />
-            <span>{{ t('publish.contentTypes.question') }}</span>
-          </span>
+          <QuestionBadge v-if="topic.contentType === 1" :solved="topic.solved" />
           <span v-else-if="topic.contentType === 2" class="inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-purple-500/15 px-1.5 text-[11px] font-semibold text-purple-600 dark:text-purple-400">
             <Sparkles class="h-3 w-3" />
             <span>{{ t('publish.contentTypes.thought') }}</span>

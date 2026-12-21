@@ -3136,6 +3136,14 @@ export default {
     edit: 'Bearbeiten',
     reasonLabel: 'Begründung der Prüfung',
   },
+  questionStatus: {
+    solved: "Gelöst",
+    unsolved: "Offen",
+    solutionMark: "Als Lösung markieren",
+    solutionUnmark: "Lösung entfernen",
+    solutionStamp: "Lösung",
+    failed: "Status konnte nicht geändert werden. Bitte erneut versuchen.",
+  },
   topic: {
     body: 'Inhalt',
     originalPost: 'Ursprünglicher Beitrag',

@@ -2163,6 +2163,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/forum/posts/solution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark or clear one reply floor as a solution of your question
+         * @description Only the owner of a published, visible forum question can mark a reply
+         *     floor as a solution. Several floors may be marked at once. Only public,
+         *     approved replies written by another account are eligible; the first
+         *     floor, own replies, hidden, removed or purged replies are rejected. The
+         *     topic is solved while at least one visible solution floor remains and
+         *     returns to unsolved when the last one is cleared or disappears.
+         *     Repeated writes of the current state succeed. The response result
+         *     carries the topic id and the recomputed topic-level solved state.
+         *     Missing or invalid fields return `common.request.invalidParams`. Missing
+         *     posts return `post.notFound`. Unsupported topics, non-owners and
+         *     ineligible floors return `topic.operationDenied`.
+         */
+        post: operations["setPostSolution"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/forum/topics/agent-replies": {
         parameters: {
             query?: never;
@@ -14143,6 +14173,10 @@ export interface components {
             isBookmarked: boolean;
             /** @description True only when the topic is a Question (contentType=1), the post is not the first post, and it replies to the question itself. */
             isAnswer: boolean;
+            /** @description True when the question owner marked this reply floor as a solution. Several floors may be marked. */
+            isSolution: boolean;
+            /** @description True only for the question owner on a public, approved reply floor written by another account. */
+            canMarkSolution: boolean;
             /** @description Topic gallery image URLs (topics.image_urls, falling back to the legacy firstImageUrl when empty, like the web topic list; at most nine; usually site-relative `/file/img/...`, absolute when the storage public URL prefix is set). Present only on the first post (postNo 1) when it is visible; omitted for replies and when the first post is hidden, author-deleted or moderator-removed. Older servers omit this field. */
             images?: string[];
         };
@@ -15591,6 +15625,8 @@ export interface components {
             color: string;
         };
         QuotedTopicPayload: {
+            /** @description True for a resolved question. Omitted if unavailable. */
+            solved?: boolean;
             /** Format: uint64 */
             id: number;
             title?: string;
@@ -15607,6 +15643,11 @@ export interface components {
             feedTrace?: string;
             feedPosition?: number;
             feedReason?: string;
+            /**
+             * @description True only for resolved forum questions.
+             * @default false
+             */
+            solved: boolean;
             contentType?: number;
             /** Format: uint64 */
             id: number;
@@ -17175,6 +17216,25 @@ export interface components {
             proof: string;
             credentialId: string;
         };
+        SetPostSolutionRequest: {
+            /**
+             * Format: uint64
+             * @description Reply floor in the caller's question. Missing or zero fails validation with `common.request.invalidParams`.
+             */
+            postId: number;
+            /** @description True marks this reply floor as a solution; false clears the mark. Several floors may be marked. */
+            solved: boolean;
+        };
+        SetPostSolutionResult: {
+            /** Format: uint64 */
+            topicId: number;
+            /** @description Topic-level solved state after the write; true while at least one visible solution floor remains. */
+            solved: boolean;
+        };
+        SetPostSolutionSuccess: components["schemas"]["ApiSuccess"] & {
+            result: components["schemas"]["SetPostSolutionResult"];
+        };
+        SetPostSolutionResponse: components["schemas"]["SetPostSolutionSuccess"] | components["schemas"]["ApiFailure"];
         UpdateTopicAgentRepliesRequest: {
             /** Format: uint64 */
             topicId: number;
@@ -23562,6 +23622,58 @@ export interface operations {
                 };
             };
             /** @description Topic-writing rate limit exceeded. */
+            429: {
+                headers: {
+                    "Retry-After": number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimitedFailure"];
+                };
+            };
+        };
+    };
+    setPostSolution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPostSolutionRequest"];
+            };
+        };
+        responses: {
+            /** @description Solution flag applied (or already in the target state), or a legacy business failure envelope. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SetPostSolutionResponse"];
+                };
+            };
+            /** @description Missing, invalid, expired, or revoked access token. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Authenticated account is frozen or its account information cannot be resolved. A cross-site cookie-authenticated request (missing or mismatched Origin/Referer) is rejected by the CSRF gate before the handler with HTTP 403 `auth.csrf.rejected`; the session cookie is not cleared (issue #406). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Interaction rate limit (action `interact`) exceeded. */
             429: {
                 headers: {
                     "Retry-After": number;
