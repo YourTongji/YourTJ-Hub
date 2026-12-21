@@ -1958,7 +1958,6 @@ export default {
     unreadStyleHint: "Ausgeschaltet erscheinen nur Punkte. Die Einstellung gilt für dieses Konto im Web und in der App. Lesestatus und Push-Mitteilungen bleiben gleich.",
     unreadStyleSaving: "Anzeige wird gespeichert…",
     systemPushDefaultDescription: "Standardmäßig werden nur Prüfergebnisse gemeldet. Erneutes Einschalten aktiviert auch gewöhnliche Systemhinweise und Abzeichen.",
-    noDirectTarget: "Diese Benachrichtigung hat keine direkt zugänglichen Details.",
     presentation: {
       mention: "{actor} hat dich erwähnt",
       mentionTopic: "{actor} hat dich in „{topic}“ erwähnt",
@@ -1973,7 +1972,8 @@ export default {
       follow: "{actor} folgt dir",
       wiki: "Eine abonnierte Wiki-Seite wurde aktualisiert",
       wikiTopic: "„{topic}“ wurde aktualisiert",
-      badge: "Du hast das Abzeichen „{badge}“ erhalten",
+      badge: "Du hast das Abzeichen {badge} erhalten",
+      badgeLabel: "„{badge}“",
     },
     pushGroups: {
       title: "System-Push-Kategorien",

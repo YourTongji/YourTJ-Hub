@@ -34,7 +34,7 @@ func TestProfilePreviewsUseContentAuthorAndRespectVisibility(t *testing.T) {
 		}
 		t.Cleanup(func() { db.Unscoped().Delete(row) })
 	}
-	notifications := BuildNotificationPayloads([]*eventNotification.Entity{nil, {
+	notifications := notificationItemsForTest(t, []*eventNotification.Entity{nil, {
 		EventType: eventNotification.EventTypeLike,
 		Payload:   eventNotification.NotificationPayload{ActorId: author.Id, ActorName: author.Username, TopicId: topic.Id, PostId: reply.Id, PostNo: reply.PostNo},
 	}, {EventType: eventNotification.EventTypeLike, Payload: eventNotification.NotificationPayload{ActorId: author.Id, TopicId: hidden.Id, PostId: hiddenReply.Id}},
@@ -121,7 +121,7 @@ func TestProfilePreviewsExcludeTombstonesAndHiddenFirstPosts(t *testing.T) {
 				}
 				t.Cleanup(func() { db.Unscoped().Delete(row) })
 			}
-			notifications := BuildNotificationPayloads([]*eventNotification.Entity{{EventType: eventNotification.EventTypeLike, Payload: eventNotification.NotificationPayload{TopicId: topic.Id, PostId: reply.Id}}})
+			notifications := notificationItemsForTest(t, []*eventNotification.Entity{{EventType: eventNotification.EventTypeLike, Payload: eventNotification.NotificationPayload{TopicId: topic.Id, PostId: reply.Id}}})
 			if len(notifications) != 1 || notifications[0].Content != "" {
 				t.Errorf("non-public reply rehydrated: %+v", notifications)
 			}

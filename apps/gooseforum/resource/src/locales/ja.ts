@@ -1958,7 +1958,6 @@ export default {
     unreadStyleHint: "オフにすると点のみを表示します。このアカウントの Web と App で同期し、既読状態やプッシュ通知は変更しません。",
     unreadStyleSaving: "表示方法を保存中…",
     systemPushDefaultDescription: "初期設定では審査結果のみ通知します。再度オンにすると通常のシステム通知とバッジも通知します。",
-    noDirectTarget: "この通知には直接開ける詳細がありません。",
     presentation: {
       mention: "{actor} があなたに言及しました",
       mentionTopic: "{actor} が「{topic}」であなたに言及しました",
@@ -1973,7 +1972,8 @@ export default {
       follow: "{actor} があなたをフォローしました",
       wiki: "購読中の Wiki ページが更新されました",
       wikiTopic: "「{topic}」が更新されました",
-      badge: "「{badge}」バッジを獲得しました",
+      badge: "{badge}バッジを獲得しました",
+      badgeLabel: "「{badge}」",
     },
     pushGroups: {
       title: "システムプッシュの種類",

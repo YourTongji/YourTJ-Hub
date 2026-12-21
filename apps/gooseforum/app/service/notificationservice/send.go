@@ -137,10 +137,7 @@ func SendMentionNotifications(userIds []uint64, topicId uint64, postId uint64, p
 		if userId == 0 {
 			continue
 		}
-		// 行级 has_direct_mention 只用于「回复里同时 @ 了我」这类需要从回复分类
-		// 提升到 mention 分类的行（分类查询里 event_type='mention' 已经能选中
-		// 纯 mention 行）；纯 mention 行不再冗余写该列，payload 上的标记保留作
-		// 推送文案优先级的判据。
+		// 分类按 event_type 判断。纯提及只在 payload 保留提及原因，供推送文案使用。
 		notifications = append(notifications, &eventNotification.Entity{
 			UserId:    userId,
 			EventType: eventNotification.EventTypeMention,

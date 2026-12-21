@@ -171,7 +171,7 @@ func TestCategoriesFilterBeforeLimitAndPreserveMentionReason(t *testing.T) {
 		category string
 		unread   bool
 		want     uint64
-	}{{"mentions", true, rows[0].Id}, {"mentions", false, rows[3].Id}, {"replies", true, rows[1].Id}, {"likes", true, rows[2].Id}, {"system", true, rows[4].Id}}
+	}{{"mentions", false, rows[3].Id}, {"replies", true, rows[1].Id}, {"likes", true, rows[2].Id}, {"system", true, rows[4].Id}}
 	for _, tt := range tests {
 		got, err := QueryByUserId(owner, 1, 0, tt.unread, tt.category)
 		if err != nil || len(got) != 1 || got[0].Id != tt.want {
@@ -182,7 +182,7 @@ func TestCategoriesFilterBeforeLimitAndPreserveMentionReason(t *testing.T) {
 		categories []string
 		want       int64
 	}{
-		{[]string{}, 0}, {[]string{"replies"}, 1}, {[]string{"mentions"}, 1},
+		{[]string{}, 0}, {[]string{"replies"}, 2}, {[]string{"mentions"}, 0},
 		{[]string{"likes"}, 1}, {[]string{"following"}, 0}, {[]string{"system"}, 1},
 		{[]string{"replies", "mentions"}, 2},
 		{[]string{"replies", "mentions", "likes", "following", "system"}, 4},
@@ -193,8 +193,11 @@ func TestCategoriesFilterBeforeLimitAndPreserveMentionReason(t *testing.T) {
 		}
 	}
 
-	got, err := QueryByUserId(owner, 1, rows[3].Id, false, "mentions")
+	if mentions, err := QueryByUserId(owner, 10, 0, true, "mentions"); err != nil || len(mentions) != 0 {
+		t.Fatalf("reply leaked into unread mentions: %+v %v", mentions, err)
+	}
+	got, err := QueryByUserId(owner, 1, rows[1].Id, true, "replies")
 	if err != nil || len(got) != 1 || got[0].Id != rows[0].Id || !got[0].Payload.HasDirectMention {
-		t.Fatalf("mention cursor reason: %+v %v", got, err)
+		t.Fatalf("reply cursor reason: %+v %v", got, err)
 	}
 }

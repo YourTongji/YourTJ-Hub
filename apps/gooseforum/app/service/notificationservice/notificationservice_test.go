@@ -47,7 +47,7 @@ func TestHydrateReviewKeepsReviewedVersionSubject(t *testing.T) {
 				subject = "C******t"
 			}
 			notice := &eventNotification.Entity{EventType: event, Payload: eventNotification.NotificationPayload{TopicId: topic.Id, TopicTitle: subject}}
-			if err := hydrateNotifications([]*eventNotification.Entity{notice}); err != nil {
+			if _, err := HydrateNotifications([]*eventNotification.Entity{notice}); err != nil {
 				t.Fatal(err)
 			}
 			if notice.Payload.TopicTitle != subject {
@@ -55,7 +55,7 @@ func TestHydrateReviewKeepsReviewedVersionSubject(t *testing.T) {
 			}
 		}
 		social := &eventNotification.Entity{EventType: eventNotification.EventTypeLike, Payload: eventNotification.NotificationPayload{TopicId: topic.Id, TopicTitle: "Old snapshot"}}
-		if err := hydrateNotifications([]*eventNotification.Entity{social}); err != nil {
+		if _, err := HydrateNotifications([]*eventNotification.Entity{social}); err != nil {
 			t.Fatal(err)
 		}
 		if social.Payload.TopicTitle != liveTitle {

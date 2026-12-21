@@ -1959,7 +1959,6 @@ export default {
     unreadStyleHint: "Turn off to show dots. This setting syncs between Web and App for this account without marking anything read or changing push delivery.",
     unreadStyleSaving: "Saving indicator style…",
     systemPushDefaultDescription: "By default, only moderation results alert you. Turning this back on also enables ordinary system notices and badges.",
-    noDirectTarget: "This notification has no directly accessible details.",
     presentation: {
       mention: "{actor} mentioned you",
       mentionTopic: "{actor} mentioned you in “{topic}”",
@@ -1974,7 +1973,8 @@ export default {
       follow: "{actor} followed you",
       wiki: "A Wiki page you follow was updated",
       wikiTopic: "“{topic}” was updated",
-      badge: "You earned the “{badge}” badge",
+      badge: "You earned the {badge} badge",
+      badgeLabel: "“{badge}”",
     },
     pushGroups: {
       title: "System push categories",

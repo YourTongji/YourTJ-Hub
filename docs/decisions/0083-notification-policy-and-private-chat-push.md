@@ -27,8 +27,9 @@ cannot reliably prove that second reason.
 ## Decision Outcome
 
 Use six activity categories: all, mentions, replies, likes, following and system, independently of the
-unread filter. New directly mentioned recipients carry `hasDirectMention`; this reason takes
-precedence in presentation and category selection while retaining the legacy event type and one row.
+unread filter. Category selection and unread counts follow the recipient's event type. A direct
+reply stays in replies even when it mentions the recipient. Other mentioned recipients see it in
+mentions. The single event retains `hasDirectMention` for push copy.
 Historical replies are not inferred or backfilled from content.
 
 Mentions, replies and chat default to enabled after transport consent. Likes, follows, subscribed topic

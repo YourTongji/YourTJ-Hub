@@ -67,7 +67,10 @@ func TestNotificationCategoriesOnPostgreSQL(t *testing.T) {
 		unread   bool
 		cursor   uint64
 		want     uint64
-	}{{"mentions", true, 0, 2}, {"mentions", false, 0, 5}, {"mentions", false, 5, 2}, {"replies", true, 0, 3}, {"replies", true, 3, 1}, {"likes", true, 0, 4}, {"following", true, 0, 8}, {"system", true, 0, 6}}
+	}{{"mentions", false, 0, 5}, {"replies", true, 0, 3}, {"replies", true, 3, 2}, {"replies", true, 2, 1}, {"likes", true, 0, 4}, {"following", true, 0, 8}, {"system", true, 0, 6}}
+	if got, err := queryByUserId(conn, 1, 10, 5, false, "mentions"); err != nil || len(got) != 0 {
+		t.Fatalf("reply also appeared in mentions: %+v %v", got, err)
+	}
 	for _, tt := range tests {
 		got, err := queryByUserId(conn, 1, 1, tt.cursor, tt.unread, tt.category)
 		if err != nil || len(got) != 1 || got[0].Id != tt.want {

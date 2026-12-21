@@ -239,9 +239,11 @@ func badgeCategoryScope(conn *gorm.DB, categories []string) *gorm.DB {
 	for _, category := range categories {
 		switch category {
 		case "mentions":
-			scope = scope.Or("event_type = ? OR has_direct_mention = ?", EventTypeMention, true)
+			// A reply may also mention its recipient. Its event type already reflects
+			// recipient priority, including for historical rows carrying both reasons.
+			scope = scope.Or("event_type = ?", EventTypeMention)
 		case "replies":
-			scope = scope.Or("event_type IN ? AND has_direct_mention = ?", []string{EventTypeComment, EventTypePostReply, EventTypeQuote}, false)
+			scope = scope.Or("event_type IN ?", []string{EventTypeComment, EventTypePostReply, EventTypeQuote})
 		case "likes":
 			scope = scope.Or("event_type IN ?", []string{EventTypeLike, EventTypeRepost})
 		case "following":

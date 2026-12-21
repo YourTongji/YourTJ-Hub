@@ -10,6 +10,12 @@ export function appealNotice(item: Pick<NotificationPayload, 'eventType' | 'payl
   return ''
 }
 
+export function notificationBadgeName(item: Pick<NotificationPayload, 'payload'>): string {
+  // Older notices stored the badge name in templateParams.
+  const legacy = item.payload.templateParams as { badgeName?: string } | undefined
+  return item.payload.metadata?.badgeName?.trim() || legacy?.badgeName?.trim() || ''
+}
+
 // System notification callers must pass only public presentation fields.
 export function notificationText(item: Pick<NotificationPayload, 'eventType' | 'payload'> & Partial<NotificationPayload>, t: (key: string, params?: Record<string, string>) => string): string {
   const actor = item.actor?.username || item.payload.actorName || item.payload.metadata?.followerName || t('notifications.actorFallback')
@@ -22,8 +28,9 @@ export function notificationText(item: Pick<NotificationPayload, 'eventType' | '
   }
   if (event.startsWith('review_')) return t(`notifications.templates.${appealNotice(item) || key[event]}`)
   if (event === 'badge') {
-    const badge = item.payload.metadata?.badgeName || (item.payload.templateParams as {badgeName?: string} | undefined)?.badgeName
-    return badge ? t('notifications.presentation.badge', { badge }) : t('notifications.badgeGeneric')
+    const badge = notificationBadgeName(item)
+    if (!badge) return t('notifications.badgeGeneric')
+    return t('notifications.presentation.badge', { badge: t('notifications.presentation.badgeLabel', { badge }) })
   }
   const withTopic = topic && ['mention', 'comment', 'topic_post', 'wiki_updated'].includes(event)
   return t(`notifications.presentation.${key[event]}${withTopic ? 'Topic' : ''}`, { actor, topic })
