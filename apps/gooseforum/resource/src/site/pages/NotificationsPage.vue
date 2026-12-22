@@ -260,7 +260,7 @@ function notificationIcon(item: NotificationPayload) {
 // Private contact labels belong only to the authenticated list, never push copy.
 function notificationDescription(item: NotificationPayload) {
   const actor = item.actor
-  return describeNotification(actor ? { ...item, actor: { ...actor, username: userDisplayName(actor.id, actor.username, actor.nickname) } } : item, t)
+  return describeNotification(actor ? { ...item, actor: { ...actor, username: userDisplayName(actor.id, actor.username, actor.nickname) } } : item, t, 'list')
 }
 
 function notificationText(item: NotificationPayload) {
@@ -352,8 +352,6 @@ async function markAllRead() {
       lists.unread.items = []
       lists.unread.nextCursor = 0
       lists.unread.hasNext = false
-      lists.unread.loaded = true
-      lists.unread.loadError = undefined
       unreadCount.value = 0
     }
     // Reconcile either filter after confirmation. New notifications can arrive
@@ -362,6 +360,7 @@ async function markAllRead() {
     for (const list of Object.values(lists)) {
       list.loaded = false
       list.loading = false
+      list.loadError = undefined
     }
     void loadNotifications(activeFilter.value, true)
   } catch (error) {

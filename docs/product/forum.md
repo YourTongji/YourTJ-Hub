@@ -273,7 +273,7 @@ PWA standalone 触摸设备在页顶支持下拉刷新，以第一页替换列�
 
 `Current`：公开首楼与回复向符合条件的提及用户发通知；自提及、既有 Wiki 单条匿名、草稿、待审及删除内容不发送；持久匿名 persona 的公开回复可发送匿名署名通知。
 编辑只通知相对旧正文新增的提及用户。收件人优先级为 `post_reply > mention > comment > topic_post`，
-楼层回复即使同时 @ 了被回复人，也只在对方的“回复”分类中显示。同一楼里另外被 @ 的人收到“@我”通知。分类未读数采用相同规则。
+楼层回复即使同时 @ 了被回复人，也只在对方的“回复”分类中显示。同一楼里另外被 @ 的人收到“@我”通知。Web 和移动端的列表文案、分类未读数都按[收件人的事件类型](../decisions/0140-notification-categories-by-recipient-event.md)确定。浏览器通知和推送仍可突出显示提及。
 每次事件最多 20 个 mention 收件人，其余已订阅者仍可收到普通话题通知。
 重新发布不重复通知已有 mention 收件人；待审回复编辑获批时因缺少旧正文快照，不补发 mention。
 
@@ -329,7 +329,7 @@ Web 通知链接优先 `/p/post/{topicId}/{postNo}`，无楼层号时保留历�
 拒审/候审推送不包含未公开标题、正文或审核原因。私信与转发使用独立消息来源，默认推送仅含
 公开发送者和动作，点击进入当前账号的受控对话；幂等重试与回滚不产生额外外投。
 推送前复核屏蔽、已读、删除、会话静音和用户偏好，低价值提示按用户/对象短窗限频。
-默认值与隐私取舍见[决策 0083](../decisions/0083-notification-policy-and-private-chat-push.md)。
+[决策 0140](../decisions/0140-notification-categories-by-recipient-event.md)沿用[决策 0083](../decisions/0083-notification-policy-and-private-chat-push.md)的推送默认值与隐私规则。
 
 ## Links, Markdown and stickers
 

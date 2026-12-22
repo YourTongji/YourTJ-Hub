@@ -17,10 +17,14 @@ export function notificationBadgeName(item: Pick<NotificationPayload, 'payload'>
 }
 
 // System notification callers must pass only public presentation fields.
-export function notificationText(item: Pick<NotificationPayload, 'eventType' | 'payload'> & Partial<NotificationPayload>, t: (key: string, params?: Record<string, string>) => string): string {
+export function notificationText(
+  item: Pick<NotificationPayload, 'eventType' | 'payload'> & Partial<NotificationPayload>,
+  t: (key: string, params?: Record<string, string>) => string,
+  surface: 'list' | 'push' = 'push',
+): string {
   const actor = item.actor?.username || item.payload.actorName || item.payload.metadata?.followerName || t('notifications.actorFallback')
   const topic = item.topic?.title || item.payload.topicTitle || ''
-  const event = item.payload.hasDirectMention ? 'mention' : item.eventType
+  const event = surface === 'push' && item.payload.hasDirectMention ? 'mention' : item.eventType
   const key: Record<string, string> = { mention: 'mention', post_reply: 'reply', comment: 'comment', topic_post: 'topicPost', like: 'like', repost: 'repost', quote: 'quote', follow: 'follow', wiki_updated: 'wiki', badge: 'badge', review_pending: 'reviewPending', review_approved: 'reviewApproved', review_rejected: 'reviewRejected' }
   if (!key[event]) {
     const title = (item.title || item.payload.title || '').trim()

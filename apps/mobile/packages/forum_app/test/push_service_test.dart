@@ -9,7 +9,6 @@ import 'package:forum_app/src/providers.dart';
 import 'package:forum_app/src/current_user.dart';
 import 'package:forum_app/src/push/push_service.dart';
 import 'package:forum_app/src/router.dart';
-import 'package:forum_app/src/pages/notifications/notification_text.dart';
 
 class MemoryStorage implements TokenStorage {
   String? value = 'session';
@@ -786,18 +785,5 @@ void main() {
     ]) {
       expect(pushRoute(route), null);
     }
-  });
-  test('direct mention reason wins over the legacy reply event', () {
-    final item = NotificationPayload.fromJson({
-      'id': 1,
-      'eventType': 'post_reply',
-      'isRead': false,
-      'createdAt': '',
-      'title': '',
-      'content': '',
-      'actor': {'id': 7, 'username': 'Alice'},
-      'payload': {'actorId': 7, 'hasDirectMention': true},
-    });
-    expect(notificationEvent(item), 'mention');
   });
 }

@@ -417,6 +417,32 @@ test('a failed optimistic read restores only the decrement actually applied to a
   expectCount(0)
 })
 
+test('mark-all from unread clears a stale pagination error when returning to all', async () => {
+  api.fetchNotifications
+    .mockResolvedValueOnce({ ...payload(1), hasNext: true, nextCursor: 42 })
+    .mockRejectedValueOnce(new Error('Failed second page'))
+    .mockResolvedValueOnce(payload(1))
+    .mockResolvedValueOnce({ ...payload(0), items: [] })
+    .mockResolvedValueOnce({ ...payload(0), items: [{ ...item, isRead: true }] })
+  api.markAllNotificationsRead.mockResolvedValueOnce(true)
+  await mountPage()
+  await click('Mentions')
+  await flushPromises()
+  await click('Load more')
+  await flushPromises()
+  expect(wrapper!.text()).toContain('Failed second page')
+  const unread = wrapper!.get('input[type="checkbox"]')
+  await unread.setValue(true)
+  await flushPromises()
+  await click('Mark all read')
+  await flushPromises()
+  await unread.setValue(false)
+  await flushPromises()
+  expect(wrapper!.text()).not.toContain('Failed second page')
+  expect(api.fetchNotifications).toHaveBeenLastCalledWith('all', 0, 20, 'mentions')
+  expect(wrapper!.text()).toContain('Campus')
+})
+
 test('mark-all reconciles notifications that arrived after the server applied it', async () => {
   const mark = deferred<boolean>()
   const postCommitList = deferred<ReturnType<typeof payload>>()

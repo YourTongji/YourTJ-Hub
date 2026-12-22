@@ -113,6 +113,19 @@ test('badge notices show one sentence and link only the quoted badge name', asyn
   wrapper.unmount()
 })
 
+test('a reply with a direct mention still says reply without an actor link', async () => {
+  await setLocale('zh')
+  const reply = item('post_reply')
+  reply.actor.id = reply.payload.actorId = 0
+  reply.payload.hasDirectMention = true
+  const wrapper = mount(NotificationsPage, {
+    props: { layout: {} as any, props: { notifications: [reply], total: 1, unreadCount: 1, pagination: { page: 1, nextPage: 0, hasNext: false, nextUrl: '' } } },
+    global: { plugins: [i18n] },
+  })
+  expect(wrapper.get('article').text()).toContain('回复了你')
+  wrapper.unmount()
+})
+
 test.each(['like', 'post_reply', 'mention'])('%s separates the topic preview from the reply', async event => {
   await setLocale('zh')
   const notices = ['原帖开头…', '  '].map((title, index) => ({

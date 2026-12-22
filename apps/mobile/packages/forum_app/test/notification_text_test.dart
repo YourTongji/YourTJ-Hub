@@ -87,6 +87,27 @@ void main() {
     }
   });
 
+  test('a direct reply stays a reply even when it mentions its recipient', () {
+    for (final template in [null, 'notifications.templates.postReply']) {
+      final item = NotificationPayload.fromJson({
+        'id': 1,
+        'eventType': 'post_reply',
+        'isRead': false,
+        'createdAt': '',
+        'title': '',
+        'content': '',
+        'actor': {'id': 7, 'username': 'Alice'},
+        'payload': {
+          'actorId': 7,
+          'hasDirectMention': true,
+          'templateKey': ?template,
+        },
+      });
+      expect(notificationText(item, AppLocalizationsZh()).$1, 'Alice 回复了你');
+      expect(notificationEvent(item), 'post_reply');
+    }
+  });
+
   test('mention text in every locale and stable floor navigation', () {
     for (final locale in <AppLocalizations>[
       AppLocalizationsZh(),
