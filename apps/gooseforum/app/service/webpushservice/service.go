@@ -438,12 +438,13 @@ func buildPushContent(notification eventNotification.Entity, lang string) *pushC
 		url = payload.Extra.ProfileURL
 		title = truncateTitle(payload.Title)
 	case eventNotification.EventTypeFollow:
-		url = urlconfig.User(payload.ActorId)
-		if payload.Extra.FollowerName != "" {
-			title = truncateTitle(payload.Extra.FollowerName)
-		} else {
-			title = truncateTitle(actorName(payload))
+		// A queued follow may outlive the account. Never use the stored display name.
+		title = truncateTitle(actorName(payload))
+		if payload.ActorId == 0 || title == "" {
+			return nil
 		}
+		url = urlconfig.User(payload.ActorId)
+		body = title + " " + body
 	case eventNotification.EventTypeComment, eventNotification.EventTypePostReply,
 		eventNotification.EventTypeTopicPost, eventNotification.EventTypeMention,
 		eventNotification.EventTypeLike, eventNotification.EventTypeRepost,
@@ -473,7 +474,7 @@ func buildPushContent(notification eventNotification.Entity, lang string) *pushC
 
 	// Public actors are resolved through persona-aware payload fields.
 	switch eventType {
-	case eventNotification.EventTypeComment, eventNotification.EventTypePostReply, eventNotification.EventTypeMention, eventNotification.EventTypeLike, eventNotification.EventTypeRepost, eventNotification.EventTypeQuote, eventNotification.EventTypeFollow, eventNotification.EventTypeTopicPost:
+	case eventNotification.EventTypeComment, eventNotification.EventTypePostReply, eventNotification.EventTypeMention, eventNotification.EventTypeLike, eventNotification.EventTypeRepost, eventNotification.EventTypeQuote, eventNotification.EventTypeTopicPost:
 		name := actorName(payload)
 		if name == "" {
 			name = map[string]string{"zh": "一位用户", "en": "A user", "ja": "ユーザー", "de": "Ein Nutzer"}[lang]
@@ -545,9 +546,6 @@ func actorName(payload eventNotification.NotificationPayload) string {
 	}
 	if payload.ActorId == 0 {
 		return ""
-	}
-	if payload.ActorName != "" {
-		return payload.ActorName
 	}
 	userMap := users.GetMapByIds([]uint64{payload.ActorId})
 	if user, ok := userMap[payload.ActorId]; ok {

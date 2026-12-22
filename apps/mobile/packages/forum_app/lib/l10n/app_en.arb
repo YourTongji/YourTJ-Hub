@@ -1050,7 +1050,8 @@
       }
     }
   },
-  "notificationLike": "{actor} liked your reply",
+  "notificationContentUnavailable": "Content unavailable",
+  "notificationLike": "{actor} gave you a like",
   "@notificationLike": {
     "placeholders": {
       "actor": {

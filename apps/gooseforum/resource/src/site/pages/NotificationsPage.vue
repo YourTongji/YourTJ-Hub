@@ -44,21 +44,22 @@ const { t } = useI18n()
 const unreadStatus = useUnreadStatus()
 let loadObserver: IntersectionObserver | undefined
 
+function initialList(filter: NotificationFilter, awaitingOwnerPayload = false): NotificationListState {
+  const selected = !awaitingOwnerPayload && filter === (page.props.filter ?? 'all')
+  const failed = selected && page.props.loadFailed
+  return {
+    items: selected ? copyNotifications(page.props.notifications) : [],
+    nextCursor: selected ? initialNextCursor() : 0,
+    hasNext: selected ? page.props.pagination.hasNext : true,
+    loaded: selected && !failed,
+    loading: false,
+    loadError: failed ? { message: t('api.notificationsLoadFailed'), reset: true } : undefined,
+  }
+}
+
 const lists = reactive<Record<NotificationFilter, NotificationListState>>({
-  all: {
-    items: page.props.filter === 'unread' ? [] : copyNotifications(page.props.notifications),
-    nextCursor: initialNextCursor(),
-    hasNext: page.props.pagination.hasNext,
-    loading: false,
-    loaded: page.props.filter !== 'unread',
-  },
-  unread: {
-    items: page.props.filter === 'unread' ? copyNotifications(page.props.notifications) : [],
-    nextCursor: page.props.filter === 'unread' ? initialNextCursor() : 0,
-    hasNext: page.props.filter === 'unread' ? page.props.pagination.hasNext : true,
-    loading: false,
-    loaded: page.props.filter === 'unread',
-  },
+  all: initialList('all'),
+  unread: initialList('unread'),
 })
 
 const hasUnread = computed(() => unreadCount.value > 0)
@@ -69,7 +70,7 @@ const emptyTitle = computed(() => activeFilter.value === 'unread' ? t('notificat
 const emptyDescription = computed(() => activeFilter.value === 'unread' ? t('notifications.unreadEmptyDescription') : t('notifications.emptyDescription'))
 
 watch(
-  [() => page.props.notifications, () => page.layout.viewer?.id, () => page.layout.viewer?.isAuthenticated] as const,
+  [() => page.props.notifications, () => page.layout.viewer?.id, () => page.layout.viewer?.isAuthenticated, () => page.props.loadFailed] as const,
   ([items, owner, authenticated], [previousItems, previousOwner, previousAuthenticated]) => {
     const ownerChanged = owner !== previousOwner || authenticated !== previousAuthenticated
     const awaitingOwnerPayload = ownerChanged && items === previousItems
@@ -91,14 +92,7 @@ watch(
       activeCategory.value = incomingCategory
       activeFilter.value = incomingFilter
       for (const filter of ['all', 'unread'] as const) {
-        Object.assign(lists[filter], {
-          items: filter === incomingFilter && !awaitingOwnerPayload ? copyNotifications(items) : [],
-          nextCursor: filter === incomingFilter && !awaitingOwnerPayload ? initialNextCursor() : 0,
-          hasNext: filter === incomingFilter && !awaitingOwnerPayload ? page.props.pagination.hasNext : true,
-          loaded: filter === incomingFilter && !awaitingOwnerPayload,
-          loading: false,
-          loadError: undefined,
-        })
+        Object.assign(lists[filter], initialList(filter, awaitingOwnerPayload))
       }
       actionError.value = ''
     }
@@ -514,6 +508,7 @@ function markItemRead(item: NotificationPayload) {
             <p v-if="isReviewResult(item)" class="mt-0.5 text-xs text-base-content/55">
               {{ reviewDetail(item) }}
             </p>
+            <p v-else-if="item.contentUnavailable" class="mt-0.5 text-xs text-base-content/55">{{ t('notifications.contentUnavailable') }}</p>
             <p v-else-if="showNotificationContent(item)" class="mt-0.5 line-clamp-1 text-xs text-base-content/55">{{ item.content }}</p>
             <time class="mt-1 block text-xs text-base-content/55 md:hidden">{{ formatDateTime(item.createdAt) }}</time>
           </div>

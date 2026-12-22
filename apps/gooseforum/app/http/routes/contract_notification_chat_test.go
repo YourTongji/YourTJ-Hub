@@ -159,6 +159,18 @@ func createNotificationContractTopic(t *testing.T, conn *gorm.DB, userID uint64)
 	return topic
 }
 
+func createNotificationContractReply(t *testing.T, conn *gorm.DB, userID uint64, actor users.EntityComplete) {
+	t.Helper()
+	topic := createNotificationContractTopic(t, conn, userID)
+	reply := posts.Entity{Id: 4096, TopicId: topic.Id, PostNo: 8, UserId: actor.Id, Content: "**当前**回复正文"}
+	for _, row := range []any{&actor, &reply} {
+		if err := conn.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { conn.Unscoped().Delete(row) })
+	}
+}
+
 func TestNotificationListHTTPContract(t *testing.T) {
 	t.Run("like hydrates public avatar and visible reply preview", func(t *testing.T) {
 		conn, router := setupNotificationChatContractTest(t)
@@ -188,12 +200,9 @@ func TestNotificationListHTTPContract(t *testing.T) {
 		conn, router := setupNotificationChatContractTest(t)
 		user := createHTTPContractUser(t, conn, contractTestID())
 		actor := users.EntityComplete{Id: 978611, Username: "nickname_actor", Nickname: "昵称演员"}
-		if err := conn.Create(&actor).Error; err != nil {
-			t.Fatal(err)
-		}
-		t.Cleanup(func() { conn.Unscoped().Delete(&actor) })
+		createNotificationContractReply(t, conn, user.Id, actor)
 		createContractNotification(t, conn, 978612, user.Id, eventNotification.EventTypePostReply, false,
-			eventNotification.NotificationPayload{ActorId: actor.Id, ActorName: actor.Username},
+			eventNotification.NotificationPayload{ActorId: actor.Id, ActorName: actor.Username, TopicId: 512, PostId: 4096, PostNo: 8},
 			time.Date(2026, 8, 15, 10, 20, 30, 0, time.UTC))
 		recorder := serveAuthSecurityJSON(router, http.MethodGet, "/api/forum/notifications", "", contractSessionToken(t, user))
 		if recorder.Code != http.StatusOK {
@@ -218,7 +227,7 @@ func TestNotificationListHTTPContract(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		conn, router := setupNotificationChatContractTest(t)
 		user := createHTTPContractUser(t, conn, contractTestID())
-		createNotificationContractTopic(t, conn, user.Id)
+		createNotificationContractReply(t, conn, user.Id, users.EntityComplete{Id: 1024, Username: "tongji_user"})
 		createContractNotification(t, conn, 2048, user.Id, eventNotification.EventTypePostReply, false,
 			eventNotification.NotificationPayload{
 				Title:      "你的回复收到了新回复",
@@ -241,7 +250,7 @@ func TestNotificationListHTTPContract(t *testing.T) {
 	t.Run("mention success", func(t *testing.T) {
 		conn, router := setupNotificationChatContractTest(t)
 		user := createHTTPContractUser(t, conn, contractTestID())
-		createNotificationContractTopic(t, conn, user.Id)
+		createNotificationContractReply(t, conn, user.Id, users.EntityComplete{Id: 1024, Username: "tongji_user"})
 		createContractNotification(t, conn, 2049, user.Id, eventNotification.EventTypeMention, false,
 			eventNotification.NotificationPayload{
 				HasDirectMention: true,
@@ -262,6 +271,11 @@ func TestNotificationListHTTPContract(t *testing.T) {
 			t.Fatalf("notifications status = %d, want 200: %s", recorder.Code, recorder.Body.String())
 		}
 		assertFixtureEnvelope(t, decodeContractEnvelope(t, recorder), contractFixture(t, "notifications-mention-success.json"))
+		if err := conn.AutoMigrate(&users.BlockEntity{}); err != nil {
+			t.Fatal(err)
+		}
+		delivery := serveAuthSecurityJSON(router, http.MethodGet, "/api/forum/notifications?category=all&filter=delivery&cursor=2050&limit=1", "", contractSessionToken(t, user))
+		assertFixtureEnvelope(t, decodeContractEnvelope(t, delivery), contractFixture(t, "notifications-mention-success.json"))
 	})
 
 	t.Run("missing session returns 401", func(t *testing.T) {

@@ -48,8 +48,8 @@ func TestProfilePreviewsUseContentAuthorAndRespectVisibility(t *testing.T) {
 	if notifications[1].Content != "" || notifications[2].Content != "" || notifications[3].Content != "" {
 		t.Fatal("inconsistent hidden notification target exposed content")
 	}
-	if notifications[4].Content != "" || notifications[4].Payload.TemplateParams.Preview != "Stored preview" {
-		t.Fatal("stored preview was replaced")
+	if notifications[4].Content != "Readable reply" || notifications[4].Payload.TemplateParams.Preview != "Readable reply" {
+		t.Fatal("stale like preview survived a content edit")
 	}
 	likes := buildUserLikes([]topicUserAction.LikedTopicRef{{ID: 1, TopicID: topic.Id, LikedAt: time.Now()}, {ID: 2, TopicID: hidden.Id}})
 	raw, err := json.Marshal(likes)

@@ -262,3 +262,42 @@ test('stale single-item mark-read failure never rolls back a newer category unre
  expect(unreadRefresh).toHaveBeenCalledWith(true)
  wrapper.unmount()
 })
+
+test('failed server page retries the same category and filter from the beginning', async () => {
+  await setLocale('zh')
+  const props = { notifications: [], category: 'likes' as const, filter: 'unread' as const, loadFailed: true, total: 0, unreadCount: 1, pagination: { page: 1, nextPage: 0, hasNext: false, nextUrl: '' } }
+  const wrapper = mount(NotificationsPage, { props: { layout: {} as any, props }, global: { plugins: [i18n] } })
+  await flushPromises()
+  expect(wrapper.text()).toContain(i18n.global.t('api.notificationsLoadFailed'))
+  expect(wrapper.text()).not.toContain(i18n.global.t('notifications.unreadEmptyTitle'))
+  expect(fetchNotifications).not.toHaveBeenCalled()
+  fetchNotifications.mockResolvedValueOnce({ items: [item('like')], unreadCount: 1, nextCursor: 0, hasNext: false })
+  await wrapper.findAll('button').find(b => b.text() === i18n.global.t('common.retry'))!.trigger('click')
+  await flushPromises()
+  expect(fetchNotifications).toHaveBeenCalledWith('unread', 0, 20, 'likes')
+  expect(wrapper.get('article').text()).toContain('Alice')
+  expect(wrapper.text()).not.toContain(i18n.global.t('api.notificationsLoadFailed'))
+  wrapper.unmount()
+})
+
+test.each([
+  ['zh', '赞了你'], ['en', 'gave you a like'], ['ja', 'あなたにいいねしました'], ['de', 'hat dir ein Like gegeben'],
+] as const)('short like copy in %s', async (locale, verb) => {
+  await setLocale(locale)
+  expect(notificationText(item('like'), i18n.global.t, 'list')).toContain(verb)
+  expect(i18n.global.t('notifications.templates.like')).toBe(verb)
+})
+
+test('hidden reply retains its row but suppresses stale text', async () => {
+  await setLocale('zh')
+  const hidden = { ...item(), content: 'stale text', contentUnavailable: true }
+  const wrapper = mount(NotificationsPage, {
+    props: { layout: {} as any, props: { notifications: [hidden], total: 1, unreadCount: 1, pagination: { page: 1, nextPage: 0, hasNext: false, nextUrl: '' } } },
+    global: { plugins: [i18n] },
+  })
+  const row = wrapper.get('article')
+  expect(row.text()).toContain('内容不可见')
+  expect(row.text()).not.toContain(hidden.content)
+  expect(row.get('a[href="/p/post/42/2"]').text()).toBe('Campus')
+  wrapper.unmount()
+})

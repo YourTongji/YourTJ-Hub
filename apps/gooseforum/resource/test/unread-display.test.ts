@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 
-vi.mock('../src/runtime/browser-notification', () => ({ maybeNotifyUnread: vi.fn() }))
+vi.mock('../src/runtime/browser-notification', () => ({ maybeNotifyUnread: vi.fn(), resetBrowserNotificationCursor: vi.fn() }))
 vi.mock('../src/runtime/document-title', () => ({ setUnreadMessagesDocumentTitle: vi.fn() }))
 
 let status: ReturnType<typeof import('../src/runtime/unread-status').useUnreadStatus>

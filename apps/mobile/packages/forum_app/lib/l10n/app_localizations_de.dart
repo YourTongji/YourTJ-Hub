@@ -2040,8 +2040,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get notificationContentUnavailable => 'Inhalt nicht verfügbar';
+
+  @override
   String notificationLike(String actor) {
-    return '$actor gefällt deine Antwort';
+    return '$actor hat dir ein Like gegeben';
   }
 
   @override

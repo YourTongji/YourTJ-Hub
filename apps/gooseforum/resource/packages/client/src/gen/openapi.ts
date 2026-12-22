@@ -3852,7 +3852,7 @@ export interface paths {
          * List the caller's notifications with cursor pagination
          * @description Cursor-paginated notification feed (mounts NoUpdateUserActivity). Query
          *     binding is strict: malformed values fail with HTTP 400 and
-         *     `common.request.parseFailed`. A filter outside ""/all/unread fails with
+         *     `common.request.parseFailed`. A filter outside ""/all/unread/delivery fails with
          *     `common.request.invalidParams` (HTTP 200). limit <= 0 falls back to 20 and
          *     values above 50 clamp to 50. A service-side query failure surfaces as HTTP
          *     200 `common.request.parseFailed` with params error. Pass the returned
@@ -11377,13 +11377,15 @@ export interface components {
         NotificationPayload: {
             /** Format: uint64 */
             id: number;
-            /** @description Notification event type (comment/post_reply/topic_post/mention/follow/badge/like/wiki_updated/system/review_pending/review_approved/review_rejected); the payload shape varies with it. AI approval is quiet. `review_pending` notifies transfer to human review and links to the pending topic/post; human `review_approved` links to the approved version. `review_rejected` links to content management for editing/resubmission, with topic/post identifiers and a subject snapshot retaining only its first/last Unicode character around six asterisks; title/content/preview fields carry no rejected original text. */
+            /** @description Notification event type (comment/post_reply/topic_post/mention/quote/repost/follow/badge/like/wiki_updated/system/review_pending/review_approved/review_rejected); the payload shape varies with it. AI approval is quiet. `review_pending` notifies transfer to human review and links to the pending topic/post; human `review_approved` links to the approved version. `review_rejected` links to content management for editing/resubmission, with topic/post identifiers and a subject snapshot retaining only its first/last Unicode character around six asterisks; title/content/preview fields carry no rejected original text. */
             eventType: string;
             isRead: boolean;
+            /** @description The referenced interaction is currently unavailable. Suppress cached previews and keep the notification and its read state. */
+            contentUnavailable?: boolean;
             /** @description Notification creation time in RFC 3339 format. */
             createdAt: string;
             title: string;
-            /** @description Stored preview; for likes without one, a readable excerpt of the currently visible referenced reply. */
+            /** @description For post interactions, a plain-text preview of the current visible source. Empty when the source cannot be verified. */
             content: string;
             /** @description Actor identity with the current public avatar hydrated in a batch when the actor exists; id 0 for system and moderation feedback. */
             actor: components["schemas"]["NotificationActorPayload"];
@@ -26615,7 +26617,7 @@ export interface operations {
         parameters: {
             query?: {
                 category?: "all" | "mentions" | "replies" | "likes" | "following" | "system";
-                filter?: "" | "all" | "unread";
+                filter?: "" | "all" | "unread" | "delivery";
                 cursor?: number;
                 limit?: number;
             };

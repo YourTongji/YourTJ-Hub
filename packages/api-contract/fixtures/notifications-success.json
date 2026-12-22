@@ -6,12 +6,12 @@
         "eventType": "post_reply",
         "isRead": false,
         "createdAt": "2026-08-15T10:20:30Z",
-        "title": "你的回复收到了新回复",
-        "content": "tongji_user 回复了你的评论",
+        "title": "",
+        "content": "当前回复正文",
         "actor": {
           "id": 1024,
           "username": "tongji_user",
-          "avatarUrl": ""
+          "avatarUrl": "/static/pic/default-avatar.webp"
         },
         "topic": {
           "id": 512,
@@ -19,16 +19,19 @@
           "url": "/p/post/512/8"
         },
         "payload": {
-          "title": "你的回复收到了新回复",
-          "content": "tongji_user 回复了你的评论",
-          "templateParams": {},
+          "content": "当前回复正文",
+          "templateParams": {
+            "preview": "当前回复正文"
+          },
           "actorId": 1024,
           "actorName": "tongji_user",
           "topicId": 512,
           "topicTitle": "期中复习资料汇总",
           "postId": 4096,
           "postNo": 8,
-          "metadata": { "followerName": "" }
+          "metadata": {
+            "followerName": ""
+          }
         }
       }
     ],

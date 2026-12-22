@@ -2015,8 +2015,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get notificationContentUnavailable => 'Content unavailable';
+
+  @override
   String notificationLike(String actor) {
-    return '$actor liked your reply';
+    return '$actor gave you a like';
   }
 
   @override

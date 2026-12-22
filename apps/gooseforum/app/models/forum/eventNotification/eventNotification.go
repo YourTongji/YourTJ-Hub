@@ -152,3 +152,37 @@ func RedactReviewRejectedPayload(payload NotificationPayload) NotificationPayloa
 	payload.TemplateParams.Preview = ""
 	return payload
 }
+
+func IsPostInteraction(event string) bool {
+	switch event {
+	case EventTypeLike, EventTypePostReply, EventTypeMention,
+		EventTypeComment, EventTypeTopicPost, EventTypeRepost, EventTypeQuote:
+		return true
+	}
+	return false
+}
+
+func (n *Entity) IsReaction() bool {
+	return n.EventType == EventTypeLike || n.EventType == EventTypeRepost
+}
+
+// ClearActor removes cached member fields. Anonymous display names must be
+// resolved from public persona records, never the stored actor name.
+func (p *NotificationPayload) ClearActor() {
+	p.Title = ""
+	p.ActorId, p.ActorName, p.Extra.FollowerName, p.Extra.ProfileURL = 0, "", "", ""
+}
+
+// ProjectActor applies the same identity boundary to inbox reads and queued
+// delivery. The persona of a liked/reposted post never identifies the reactor.
+func (n *Entity) ProjectActor(anonymous bool, sourceUID string) {
+	p := &n.Payload
+	if anonymous || sourceUID != "" || n.PrivateActorID != 0 || p.ActorPersonaUID != "" {
+		p.ClearActor()
+		if n.IsReaction() {
+			p.ActorPersonaUID = ""
+		} else if anonymous || sourceUID != "" {
+			p.ActorPersonaUID = sourceUID
+		}
+	}
+}

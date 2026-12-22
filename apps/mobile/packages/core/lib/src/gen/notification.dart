@@ -63,6 +63,7 @@ abstract class NotificationPayload with _$NotificationPayload {
     required int id,
     required String eventType,
     required bool isRead,
+    @Default(false) bool contentUnavailable,
     required String createdAt,
     required String title,
     required String content,

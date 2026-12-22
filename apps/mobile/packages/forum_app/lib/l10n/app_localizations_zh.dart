@@ -1968,8 +1968,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get notificationContentUnavailable => '内容不可见';
+
+  @override
   String notificationLike(String actor) {
-    return '$actor 赞了你的回复';
+    return '$actor 赞了你';
   }
 
   @override

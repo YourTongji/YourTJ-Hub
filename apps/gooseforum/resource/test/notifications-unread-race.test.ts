@@ -5,7 +5,7 @@ import type { NotificationPayload, NotificationsPageProps } from '@gooseforum/cl
 
 const api = vi.hoisted(() => ({ fetchNotifications: vi.fn(), markAllNotificationsRead: vi.fn(), markNotificationRead: vi.fn() }))
 vi.mock('../src/runtime/api', () => api)
-vi.mock('../src/runtime/browser-notification', () => ({ maybeNotifyUnread: vi.fn() }))
+vi.mock('../src/runtime/browser-notification', () => ({ maybeNotifyUnread: vi.fn(), resetBrowserNotificationCursor: vi.fn() }))
 vi.mock('../src/runtime/document-title', () => ({ setUnreadMessagesDocumentTitle: vi.fn() }))
 
 let status: ReturnType<typeof import('../src/runtime/unread-status').useUnreadStatus>

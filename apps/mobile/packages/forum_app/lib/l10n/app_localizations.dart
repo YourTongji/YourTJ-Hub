@@ -3762,10 +3762,16 @@ abstract class AppLocalizations {
   /// **'{actor} followed you'**
   String notificationFollow(String actor);
 
+  /// No description provided for @notificationContentUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Content unavailable'**
+  String get notificationContentUnavailable;
+
   /// No description provided for @notificationLike.
   ///
   /// In en, this message translates to:
-  /// **'{actor} liked your reply'**
+  /// **'{actor} gave you a like'**
   String notificationLike(String actor);
 
   /// No description provided for @notificationWikiUpdated.

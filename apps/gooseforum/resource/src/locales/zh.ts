@@ -2017,6 +2017,7 @@ export default {
     loadingMore: '加载中...',
     noMore: '没有更多通知',
     fallback: "你有一条新的系统通知",
+    contentUnavailable: '内容不可见',
     actorFallback: '用户',
     markAllReadFailed: '标记已读失败',
     checkFailed: '通知检查失败',

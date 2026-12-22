@@ -89,3 +89,8 @@ type Entity struct {
 func (itself *Entity) TableName() string {
 	return tableName
 }
+
+// PublicForPreview excludes tombstones that keep their original body for recovery.
+func (p *Entity) PublicForPreview() bool {
+	return p != nil && p.ProcessStatus == ProcessStatusNormal && p.VisibilityStatus == VisibilityActive && p.RetentionStatus != RetentionPurged && !p.DeletedAt.Valid
+}

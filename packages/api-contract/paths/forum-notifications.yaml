@@ -42,7 +42,7 @@ getNotifications:
     description: |
       Cursor-paginated notification feed (mounts NoUpdateUserActivity). Query
       binding is strict: malformed values fail with HTTP 400 and
-      `common.request.parseFailed`. A filter outside ""/all/unread fails with
+      `common.request.parseFailed`. A filter outside ""/all/unread/delivery fails with
       `common.request.invalidParams` (HTTP 200). limit <= 0 falls back to 20 and
       values above 50 clamp to 50. A service-side query failure surfaces as HTTP
       200 `common.request.parseFailed` with params error. Pass the returned
@@ -62,8 +62,8 @@ getNotifications:
         in: query
         schema:
           type: string
-          enum: ['', all, unread]
-          description: Empty or `all` returns every notification, `unread` restricts to unread ones; any other value fails with `common.request.invalidParams` (HTTP 200).
+          enum: ['', all, unread, delivery]
+          description: Empty or `all` returns every notification, `unread` restricts to unread ones; `delivery` checks only the caller's unread notification at cursor minus one against external push policy (limit 1, category all or omitted). Denied or missing sources return an empty list without advancing the cursor.
       - name: cursor
         in: query
         schema:

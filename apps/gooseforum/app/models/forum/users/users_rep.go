@@ -421,3 +421,20 @@ func BotBadgeBackfillBatch(after uint64, limit int) ([]EntityComplete, error) {
 	err := builder().Where("id > ? AND actor_type = ? AND worn_badge_code = ''", after, ActorTypeBot).Order("id asc").Limit(limit).Find(&rows).Error
 	return rows, err
 }
+
+// PushAccounts checks both parties in one query. Closed accounts are absent;
+// callers may still deliver a public anonymous persona after account closure.
+func PushAccounts(recipient, actor uint64) (allowed, actorPresent bool, err error) {
+	var accounts []EntityComplete
+	if err := builder().Select("id", fieldIsFrozen).Where("id IN ?", []uint64{recipient, actor}).Find(&accounts).Error; err != nil {
+		return false, false, err
+	}
+	for _, account := range accounts {
+		if account.IsFrozen == StatusFrozen {
+			return false, false, nil
+		}
+		allowed = allowed || account.Id == recipient
+		actorPresent = actorPresent || account.Id == actor
+	}
+	return allowed, actorPresent, nil
+}

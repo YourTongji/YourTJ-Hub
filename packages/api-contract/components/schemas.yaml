@@ -5501,9 +5501,12 @@ NotificationPayload:
       minimum: 1
     eventType:
       type: string
-      description: Notification event type (comment/post_reply/topic_post/mention/follow/badge/like/wiki_updated/system/review_pending/review_approved/review_rejected); the payload shape varies with it. AI approval is quiet. `review_pending` notifies transfer to human review and links to the pending topic/post; human `review_approved` links to the approved version. `review_rejected` links to content management for editing/resubmission, with topic/post identifiers and a subject snapshot retaining only its first/last Unicode character around six asterisks; title/content/preview fields carry no rejected original text.
+      description: Notification event type (comment/post_reply/topic_post/mention/quote/repost/follow/badge/like/wiki_updated/system/review_pending/review_approved/review_rejected); the payload shape varies with it. AI approval is quiet. `review_pending` notifies transfer to human review and links to the pending topic/post; human `review_approved` links to the approved version. `review_rejected` links to content management for editing/resubmission, with topic/post identifiers and a subject snapshot retaining only its first/last Unicode character around six asterisks; title/content/preview fields carry no rejected original text.
     isRead:
       type: boolean
+    contentUnavailable:
+      type: boolean
+      description: The referenced interaction is currently unavailable. Suppress cached previews and keep the notification and its read state.
     createdAt:
       type: string
       description: Notification creation time in RFC 3339 format.
@@ -5511,7 +5514,7 @@ NotificationPayload:
       type: string
     content:
       type: string
-      description: Stored preview; for likes without one, a readable excerpt of the currently visible referenced reply.
+      description: For post interactions, a plain-text preview of the current visible source. Empty when the source cannot be verified.
     actor:
       $ref: '#/NotificationActorPayload'
       description: Actor identity with the current public avatar hydrated in a batch when the actor exists; id 0 for system and moderation feedback.

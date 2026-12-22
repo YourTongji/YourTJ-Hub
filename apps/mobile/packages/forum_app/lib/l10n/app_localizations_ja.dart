@@ -1973,8 +1973,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get notificationContentUnavailable => 'コンテンツを表示できません';
+
+  @override
   String notificationLike(String actor) {
-    return '$actor があなたの返信にいいねしました';
+    return '$actor があなたにいいねしました';
   }
 
   @override

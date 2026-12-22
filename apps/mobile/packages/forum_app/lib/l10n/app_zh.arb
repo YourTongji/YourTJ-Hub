@@ -980,7 +980,8 @@
       }
     }
   },
-  "notificationLike": "{actor} 赞了你的回复",
+  "notificationContentUnavailable": "内容不可见",
+  "notificationLike": "{actor} 赞了你",
   "@notificationLike": {
     "placeholders": {
       "actor": {

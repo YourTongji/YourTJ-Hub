@@ -746,9 +746,10 @@ The following presets apply when the display is flat.
   Session changes clear pending relationship state. Self rows and old-server rows without relationship
   state omit the action; guests are directed to sign-in and return to the viewed list before following,
   without automatically replaying the action.
-- `Current`: notification entries use a small event glyph (pink heart for likes), the actor's
+- `Current`: notification entries use the same short like action as Web (赞了你 in Chinese). They show a small event glyph (pink heart for likes), the actor's
   avatar, a bold actor name within the localized action, inline time and a muted three-line preview.
-  Avatar URLs are resolved in a server batch; likes without a stored preview use the visible reply excerpt.
+  Avatar URLs are resolved in a server batch. Interaction previews use the current visible post.
+  Unavailable content keeps its read state and shows a localized notice in place of the preview.
   Member avatars open a profile preview, while actor names open the full profile; persona targets
   retain their anonymous profile. These actions are independent of the notification's read action. Unread dots,
   acknowledged-read updates and failure retries remain available.

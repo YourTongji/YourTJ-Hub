@@ -107,9 +107,16 @@ func GetMapByIds(ids []uint64) map[uint64]*Entity {
 }
 
 func GetMapByIdsContext(ctx context.Context, ids []uint64) map[uint64]*Entity {
+	result, _ := GetMapByIdsWithError(ctx, ids)
+	return result
+}
+
+func GetMapByIdsWithError(ctx context.Context, ids []uint64) (map[uint64]*Entity, error) {
 	var list []*Entity
 	if len(ids) > 0 {
-		builder().WithContext(ctx).Where("id in ?", ids).Find(&list)
+		if err := builder().WithContext(ctx).Where("id in ?", ids).Find(&list).Error; err != nil {
+			return nil, err
+		}
 	}
 	result := make(map[uint64]*Entity, len(list))
 	for _, item := range list {
@@ -117,7 +124,7 @@ func GetMapByIdsContext(ctx context.Context, ids []uint64) map[uint64]*Entity {
 			result[item.Id] = item
 		}
 	}
-	return result
+	return result, nil
 }
 
 // GetMapByIdsUnscoped 返回含已删除（软删）在内的回复 map。
@@ -802,9 +809,11 @@ func SetAgentEventDepthTx(tx *gorm.DB, postID uint64, depth int) error {
 	return tx.Model(&Entity{}).Where("id = ?", postID).Update("agent_event_depth", depth).Error
 }
 
-// PushSourceVisible rechecks deletion/moderation before external delivery.
-func PushSourceVisible(id, topicID uint64) (bool, error) {
-	var count int64
-	err := builder().Where("id = ? AND topic_id = ? AND process_status = ? AND visibility_status = ? AND retention_status <> ? AND deleted_at IS NULL", id, topicID, ProcessStatusNormal, VisibilityActive, RetentionPurged).Count(&count).Error
-	return count == 1, err
+// GetPushSource rechecks visibility and anonymity without loading the post body.
+func GetPushSource(id, topicID uint64) (Entity, error) {
+	var source Entity
+	err := builder().Select("id", "user_id", "persona_uid", "is_anonymous").
+		Where("id = ? AND topic_id = ? AND process_status = ? AND visibility_status = ? AND retention_status <> ? AND deleted_at IS NULL", id, topicID, ProcessStatusNormal, VisibilityActive, RetentionPurged).
+		First(&source).Error
+	return source, err
 }

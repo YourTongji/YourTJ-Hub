@@ -83,6 +83,9 @@ import '../../../l10n/app_localizations.dart';
                   orElse: () => l10n.notificationNew,
                 ),
         };
+  if (item.contentUnavailable) {
+    return (title, l10n.notificationContentUnavailable);
+  }
   final isReview =
       event == 'review_pending' ||
       event == 'review_approved' ||

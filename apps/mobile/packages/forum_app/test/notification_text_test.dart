@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
@@ -36,6 +38,43 @@ NotificationPayload notification({
 );
 
 void main() {
+  test(
+    'hidden replies keep their action and never display a cached preview',
+    () {
+      final item = notification(event: 'post_reply', content: 'old text');
+      final json = jsonDecode(jsonEncode(item)) as Map<String, dynamic>;
+      json.remove('contentUnavailable');
+      expect(NotificationPayload.fromJson(json).contentUnavailable, isFalse);
+      json['contentUnavailable'] = true;
+      final hidden = NotificationPayload.fromJson(json);
+      for (final locale in <AppLocalizations>[
+        AppLocalizationsZh(),
+        AppLocalizationsEn(),
+        AppLocalizationsDe(),
+        AppLocalizationsJa(),
+      ]) {
+        final (title, subtitle) = notificationText(hidden, locale);
+        expect(title, notificationText(item, locale).$1);
+        expect(subtitle, locale.notificationContentUnavailable);
+      }
+    },
+  );
+
+  test('likes use the short action in all four languages', () {
+    final item = notification(
+      event: 'like',
+      template: 'notifications.templates.like',
+    );
+    for (final (locale, expected) in [
+      (AppLocalizationsZh(), 'Alice 赞了你'),
+      (AppLocalizationsEn(), 'Alice gave you a like'),
+      (AppLocalizationsJa(), 'Alice があなたにいいねしました'),
+      (AppLocalizationsDe(), 'Alice hat dir ein Like gegeben'),
+    ]) {
+      expect(notificationText(item, locale).$1, expected);
+    }
+  });
+
   test(
     'review copy uses the reviewed subject instead of legacy preview text',
     () {
