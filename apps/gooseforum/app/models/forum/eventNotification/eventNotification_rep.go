@@ -63,13 +63,13 @@ func queryByUserId(conn *gorm.DB, userId uint64, limit int, startId uint64, unre
 	return
 }
 
-// GetByID 返回指定通知行（不存在时返回零值实体，调用方用 Id==0 判断）。
-// 推送 worker 用：读取通知行作为推送事件源（类型/标题/已读状态）。
-func GetByID(id uint64) (entity Entity) {
-	builder().
-		Where(queryopt.Eq("id", id)).
-		First(&entity)
-	return
+// GetUnreadByID returns a zero row for a missing, read or foreign source.
+// Database failures must reach the caller so delivery can retry.
+func GetUnreadByID(userID, id uint64) (Entity, error) {
+	var row Entity
+	err := builder().Where("user_id = ? AND id = ? AND is_read = ?", userID, id, false).
+		Limit(1).Find(&row).Error
+	return row, err
 }
 
 // GetLastUnread 获取用户未读通知数量

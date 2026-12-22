@@ -100,6 +100,17 @@ type NotificationPayload struct {
 	Extra Extra `json:"metadata"`
 }
 
+// SetWikiSource refreshes every copy of the page title and its deep link.
+// A missing source removes the target entirely, including the forum fallback.
+func (p *NotificationPayload) SetWikiSource(topicID uint64, title, path string) {
+	p.TopicId = topicID
+	p.Title, p.Content, p.TopicTitle, p.TemplateParams.Preview = title, title, title, title
+	p.Extra.ProfileURL = ""
+	if topicID != 0 {
+		p.Extra.ProfileURL = "/wiki/" + path
+	}
+}
+
 // ClearTopicSnapshot keeps the link and actor but removes all cached text.
 func (p *NotificationPayload) ClearTopicSnapshot() {
 	p.Title, p.TopicTitle, p.Content, p.TemplateParams.Preview = "", "", "", ""

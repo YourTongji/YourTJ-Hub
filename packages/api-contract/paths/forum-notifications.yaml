@@ -63,7 +63,7 @@ getNotifications:
         schema:
           type: string
           enum: ['', all, unread, delivery]
-          description: Empty or `all` returns every notification, `unread` restricts to unread ones; `delivery` checks only the caller's unread notification at cursor minus one against external push policy (limit 1, category all or omitted). Denied or missing sources return an empty list without advancing the cursor.
+          description: Empty or `all` returns every notification, `unread` restricts to unread ones; `delivery` checks only the caller's unread notification at cursor minus one against external push policy (limit 1, category all or omitted). Delivery omits body previews, including first-post excerpts used as titles. Denied or missing sources return an empty list without advancing the cursor. A failed delivery lookup returns `common.operation.failed`.
       - name: cursor
         in: query
         schema:
@@ -92,6 +92,8 @@ getNotifications:
                 externalValue: ../fixtures/notifications-like-preview-success.json
               mention:
                 externalValue: ../fixtures/notifications-mention-success.json
+              delivery:
+                externalValue: ../fixtures/notifications-delivery-success.json
               invalidFilter:
                 externalValue: ../fixtures/invalid-params.json
       '400':

@@ -3744,6 +3744,17 @@ func BuildNotificationPayloads(page notificationservice.Page) []NotificationPayl
 	return items
 }
 
+// BuildBrowserNotification omits inbox-only previews, including the first
+// post used as the display title of an untitled topic.
+func BuildBrowserNotification(n eventNotification.Entity, personas map[string]anonymousidentityservice.PublicPersona) NotificationPayload {
+	n.Payload.Content, n.Payload.TemplateParams.Preview = "", ""
+	switch n.EventType {
+	case eventNotification.EventTypeReviewPending, eventNotification.EventTypeReviewRejected:
+		n.Payload.ClearTopicSnapshot()
+	}
+	return buildNotificationPayload(&n, personas)
+}
+
 func buildNotificationPayload(notification *eventNotification.Entity, personas map[string]anonymousidentityservice.PublicPersona) NotificationPayload {
 	payload := notification.Payload
 	if notification.EventType == eventNotification.EventTypeReviewRejected {

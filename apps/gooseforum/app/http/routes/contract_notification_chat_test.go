@@ -275,7 +275,7 @@ func TestNotificationListHTTPContract(t *testing.T) {
 			t.Fatal(err)
 		}
 		delivery := serveAuthSecurityJSON(router, http.MethodGet, "/api/forum/notifications?category=all&filter=delivery&cursor=2050&limit=1", "", contractSessionToken(t, user))
-		assertFixtureEnvelope(t, decodeContractEnvelope(t, delivery), contractFixture(t, "notifications-mention-success.json"))
+		assertFixtureEnvelope(t, decodeContractEnvelope(t, delivery), contractFixture(t, "notifications-delivery-success.json"))
 	})
 
 	t.Run("missing session returns 401", func(t *testing.T) {

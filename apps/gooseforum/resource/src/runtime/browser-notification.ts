@@ -171,7 +171,10 @@ function mentionTarget(item?: NotificationPayload): string {
 export function showBrowserNotification(type: string, item?: NotificationPayload, sourceId = item?.id ?? 0): boolean {
   const source = sourceId > 0 ? `notification:${sourceId}` : ''
   if (!canShowBrowserNotification(source)) return false
-  const target = item?.topic?.url || (type === 'mention' ? mentionTarget(item) : '/notifications')
+  const event = item?.eventType ?? type
+  const target = event === 'review_pending' || event === 'review_rejected'
+    ? '/settings?tab=content'
+    : item?.topic?.url || (event === 'mention' ? mentionTarget(item) : '/notifications')
   const notification = new window.Notification(i18n.global.t('notifications.title'), {
     body: notificationText(item ?? { eventType: type, payload: { actorId: 0 } }, i18n.global.t),
     icon: NOTIFICATION_ICON,

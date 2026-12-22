@@ -36,6 +36,7 @@ export function notificationText(
     if (!badge) return t('notifications.badgeGeneric')
     return t('notifications.presentation.badge', { badge: t('notifications.presentation.badgeLabel', { badge }) })
   }
-  const withTopic = topic && ['mention', 'comment', 'topic_post', 'wiki_updated'].includes(event)
+  // The list renders the topic as a separate link even when there is no actor link.
+  const withTopic = surface === 'push' && topic && ['mention', 'comment', 'topic_post', 'wiki_updated'].includes(event)
   return t(`notifications.presentation.${key[event]}${withTopic ? 'Topic' : ''}`, { actor, topic })
 }

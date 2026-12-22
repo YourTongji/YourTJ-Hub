@@ -165,7 +165,7 @@ func browserDelivery(req component.BetterRequest[NotificationListReq]) component
 			return component.FailResponseCode(component.MessageOperationFailed, nil)
 		}
 		if !page.ContentUnavailable(&n) {
-			resp.Items = forumcontroller.BuildNotificationPayloads(page)
+			resp.Items = append(resp.Items, forumcontroller.BuildBrowserNotification(n, page.Personas))
 		}
 	}
 	resp.UnreadCount, _ = eventNotification.GetUnreadCount(req.UserId)

@@ -62,7 +62,7 @@ func normalizePageSize(pageSize int) int {
 // HydrateNotifications refreshes the public actor and subject without per-item queries.
 func HydrateNotifications(rows []*eventNotification.Entity) (Page, error) {
 	page := Page{Items: make([]*eventNotification.Entity, 0, len(rows))}
-	var postIDs, topicIDs []uint64
+	var postIDs, topicIDs, wikiIDs []uint64
 	for _, n := range rows {
 		if n == nil {
 			continue
@@ -73,8 +73,16 @@ func HydrateNotifications(rows []*eventNotification.Entity) (Page, error) {
 			postIDs = append(postIDs, p.PostId)
 		}
 		if p.TopicId != 0 {
-			topicIDs = append(topicIDs, p.TopicId)
+			if n.EventType == eventNotification.EventTypeWikiUpdated {
+				wikiIDs = append(wikiIDs, p.TopicId)
+			} else {
+				topicIDs = append(topicIDs, p.TopicId)
+			}
 		}
+	}
+	wikiSources, err := topics.GetWikiNotificationSources(wikiIDs)
+	if err != nil {
+		return Page{}, fmt.Errorf("load wiki notification sources: %w", err)
 	}
 	topicMap, err := topics.GetPublishedMapByIds(topicIDs)
 	if err != nil {
@@ -123,12 +131,16 @@ func HydrateNotifications(rows []*eventNotification.Entity) (Page, error) {
 		}
 		// Review subjects describe the reviewed version, not the live topic.
 		switch n.EventType {
+		case eventNotification.EventTypeWikiUpdated:
+			source := wikiSources[p.TopicId]
+			p.SetWikiSource(source.ID, source.Title, source.Path)
+			continue
 		case eventNotification.EventTypeReviewPending, eventNotification.EventTypeReviewApproved, eventNotification.EventTypeReviewRejected:
 			continue
 		}
 		if topic, ok := page.Topics[p.TopicId]; ok {
 			p.TopicTitle = topic.Title
-		} else if p.TopicId != 0 && n.EventType != eventNotification.EventTypeSystem && n.EventType != eventNotification.EventTypeWikiUpdated {
+		} else if p.TopicId != 0 && n.EventType != eventNotification.EventTypeSystem {
 			// Missing and non-public topics must never fall back to an old snapshot.
 			p.ClearTopicSnapshot()
 		}
@@ -138,6 +150,9 @@ func HydrateNotifications(rows []*eventNotification.Entity) (Page, error) {
 
 // ContentUnavailable is derived at read time, independent of the read flag.
 func (page Page) ContentUnavailable(n *eventNotification.Entity) bool {
+	if n.EventType == eventNotification.EventTypeWikiUpdated {
+		return n.Payload.TopicId == 0
+	}
 	if !eventNotification.IsPostInteraction(n.EventType) {
 		return false
 	}

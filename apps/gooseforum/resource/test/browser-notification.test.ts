@@ -480,3 +480,17 @@ describe('browser notification retries', () => {
     expect(FakeNotification.instances).toHaveLength(1)
   })
 })
+
+test.each([
+  ['review_pending', 'notifications.templates.appealSubmitted', '/settings?tab=content'],
+  ['review_pending', 'notifications.templates.reviewPending', '/settings?tab=content'],
+  ['review_approved', 'notifications.templates.appealApproved', '/p/post/42/2'],
+  ['wiki_updated', 'notifications.templates.wikiUpdated', '/wiki/docs/current'],
+])('browser click opens the delivery target for %s (%s)', async (eventType, templateKey, target) => {
+  enableForTest()
+  const url = eventType === 'wiki_updated' ? target : '/p/post/42/2'
+  fetchNotifications.mockResolvedValue({ items: [{ id: 100, isRead: false, eventType, topic: { id: 42, url }, payload: { templateKey } }] })
+  await mod.maybeNotifyUnread(false, true, eventType, 100)
+  FakeNotification.instances[0].onclick?.()
+  expect(window.location.href).toBe(target)
+})

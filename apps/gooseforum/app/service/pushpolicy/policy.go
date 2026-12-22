@@ -184,9 +184,9 @@ func Resolve(t Task) (eventNotification.Entity, *messages.Entity, error) {
 	if kind != Notification {
 		return eventNotification.Entity{}, nil, nil
 	}
-	n := eventNotification.GetByID(id)
-	if n.Id == 0 || n.UserId != t.UserId || n.IsRead {
-		return eventNotification.Entity{}, nil, nil
+	n, err := eventNotification.GetUnreadByID(t.UserId, id)
+	if err != nil || n.Id == 0 {
+		return eventNotification.Entity{}, nil, err
 	}
 	actor := n.PrivateActorID
 	if actor == 0 {
@@ -202,7 +202,14 @@ func Resolve(t Task) (eventNotification.Entity, *messages.Entity, error) {
 	var sourceUID string
 	var anonymous bool
 	// Only publicly visible topic/post names can enter third-party payloads.
-	if n.Payload.TopicId != 0 && n.EventType != "review_pending" && n.EventType != "review_rejected" {
+	if n.EventType == eventNotification.EventTypeWikiUpdated {
+		sources, err := topics.GetWikiNotificationSources([]uint64{n.Payload.TopicId})
+		source, ok := sources[n.Payload.TopicId]
+		if err != nil || !ok {
+			return eventNotification.Entity{}, nil, err
+		}
+		n.Payload.SetWikiSource(source.ID, source.Title, source.Path)
+	} else if n.Payload.TopicId != 0 && n.EventType != "review_pending" && n.EventType != "review_rejected" {
 		topic, err := topics.GetPushSource(n.Payload.TopicId)
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return eventNotification.Entity{}, nil, nil

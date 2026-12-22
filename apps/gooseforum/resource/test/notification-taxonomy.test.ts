@@ -301,3 +301,23 @@ test('hidden reply retains its row but suppresses stale text', async () => {
   expect(row.get('a[href="/p/post/42/2"]').text()).toBe('Campus')
   wrapper.unmount()
 })
+
+test.each(['wiki_updated', 'mention', 'comment', 'topic_post'])('%s without a profile shows the linked title once', async event => {
+  await setLocale('zh')
+  const notice = item(event)
+  notice.actor = { id: 0, username: '' }
+  notice.payload.actorId = 0
+  if (event === 'wiki_updated') {
+    notice.topic!.url = '/wiki/docs/campus'
+    notice.content = 'Campus'
+  }
+  const wrapper = mount(NotificationsPage, {
+    props: { layout: {} as any, props: { notifications: [notice], total: 1, unreadCount: 1, pagination: { page: 1, nextPage: 0, hasNext: false, nextUrl: '' } } },
+    global: { plugins: [i18n] },
+  })
+  const row = wrapper.get('article')
+  expect(row.get('a').text()).toBe('Campus')
+  expect(row.text().match(/Campus/g)).toHaveLength(1)
+  expect(notificationText(notice, i18n.global.t)).toContain('Campus')
+  wrapper.unmount()
+})

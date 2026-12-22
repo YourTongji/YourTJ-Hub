@@ -959,6 +959,35 @@ func PendingByAuthor(userID uint64, limit int) (entities []*Entity) {
 	return
 }
 
+// WikiNotificationSource contains only what a watcher notification may expose.
+type WikiNotificationSource struct {
+	ID    uint64
+	Title string
+	Path  string
+}
+
+// GetWikiNotificationSources checks the page, backing wiki topic and first
+// post together. Forum pushes continue to use the forum-only public scope.
+func GetWikiNotificationSources(ids []uint64) (map[uint64]WikiNotificationSource, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var rows []WikiNotificationSource
+	err := builder().Select("topics.id, wiki_pages.title, wiki_pages.path").
+		Joins("JOIN wiki_pages ON wiki_pages.topic_id = topics.id AND wiki_pages.deleted_at IS NULL").
+		Where("topics.id IN ? AND topics.topic_type = ? AND wiki_pages.path <> ''", ids, TopicTypeWiki).
+		Where(publishedBasePredicate(tableName)).Where(FirstPostVisiblePredicate(tableName)).
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[uint64]WikiNotificationSource, len(rows))
+	for _, row := range rows {
+		result[row.ID] = row
+	}
+	return result, nil
+}
+
 // GetPushSource returns only currently public topic metadata.
 func GetPushSource(id uint64) (Entity, error) {
 	var topic Entity
