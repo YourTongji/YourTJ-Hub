@@ -9,6 +9,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/moderationservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/notificationservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/pushpolicy"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/realtimeservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/unreadservice"
 )
@@ -86,6 +87,8 @@ func NotificationList(req component.BetterRequest[NotificationListReq]) componen
 	unreadOnly := false
 	switch req.Params.Filter {
 	case "", "all":
+	case "delivery":
+		return browserDelivery(req)
 	case "unread":
 		unreadOnly = true
 	default:
@@ -142,4 +145,29 @@ func MarkAllAsRead(req component.BetterRequest[MarkAllAsReadReq]) component.Resp
 	realtimeservice.PublishNotificationsChanged(req.UserId, "read-all")
 
 	return component.SuccessResponseCode("标记全部已读成功", component.MessageNotificationMarkAllSuccess, nil)
+}
+
+// Browser polling must check the same exact source as queued delivery. A
+// denied or missing source never falls through to an older inbox item.
+func browserDelivery(req component.BetterRequest[NotificationListReq]) component.Response {
+	q := req.Params
+	if q.Cursor <= 1 || q.Limit != 1 || (q.Category != "" && q.Category != "all") {
+		return component.FailResponseCode(component.MessageRequestInvalidParams, nil)
+	}
+	n, _, err := pushpolicy.Resolve(pushpolicy.Task{UserId: req.UserId, NotificationId: q.Cursor - 1})
+	if err != nil {
+		return component.FailResponseCode(component.MessageOperationFailed, nil)
+	}
+	resp := NotificationListResp{Items: []forumcontroller.NotificationPayload{}}
+	if n.Id != 0 {
+		page, err := notificationservice.HydrateNotifications([]*eventNotification.Entity{&n})
+		if err != nil {
+			return component.FailResponseCode(component.MessageOperationFailed, nil)
+		}
+		if !page.ContentUnavailable(&n) {
+			resp.Items = append(resp.Items, forumcontroller.BuildBrowserNotification(n, page.Personas))
+		}
+	}
+	resp.UnreadCount, _ = eventNotification.GetUnreadCount(req.UserId)
+	return component.SuccessResponse(resp)
 }

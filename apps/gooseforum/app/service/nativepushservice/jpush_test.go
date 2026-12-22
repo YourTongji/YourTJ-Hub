@@ -109,8 +109,13 @@ func TestJPushWorkerRoutesAndPreservesUnmatchedRegistration(t *testing.T) {
 	if err := conn.Create(&posts.Entity{Id: 4201, TopicId: 42, PostNo: 1}).Error; err != nil {
 		t.Fatal(err)
 	}
+	reply := posts.Entity{TopicId: 42, PostNo: 2}
+	if err := conn.Create(&reply).Error; err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { conn.Unscoped().Delete(&reply) })
 	notification := eventNotification.Entity{UserId: 1, EventType: eventNotification.EventTypeComment,
-		Payload: eventNotification.NotificationPayload{TopicId: 42, TopicTitle: "Course review", PostNo: 2}}
+		Payload: eventNotification.NotificationPayload{TopicId: 42, TopicTitle: "Course review", PostId: reply.Id, PostNo: 2}}
 	if err := eventNotification.Create(&notification); err != nil {
 		t.Fatal(err)
 	}

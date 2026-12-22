@@ -1968,8 +1968,11 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get notificationContentUnavailable => '内容不可见';
+
+  @override
   String notificationLike(String actor) {
-    return '$actor 赞了你的回复';
+    return '$actor 赞了你';
   }
 
   @override
@@ -4644,7 +4647,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get unreadBadgeCategoriesHint =>
-      '仅选中的分类计入通知角标。包含直接 @ 的回复归入“提及”。不会标记已读，也不改变推送或私信角标。';
+      '仅选中的分类计入通知角标。别人回复你时，即使同时 @ 了你，也只计入“回复”。不会标记已读，也不改变推送或私信角标。';
 
   @override
   String get settingsCommentView => '评论视图';

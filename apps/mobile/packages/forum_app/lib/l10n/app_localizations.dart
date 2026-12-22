@@ -3762,10 +3762,16 @@ abstract class AppLocalizations {
   /// **'{actor} followed you'**
   String notificationFollow(String actor);
 
+  /// No description provided for @notificationContentUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Content unavailable'**
+  String get notificationContentUnavailable;
+
   /// No description provided for @notificationLike.
   ///
   /// In en, this message translates to:
-  /// **'{actor} liked your reply'**
+  /// **'{actor} gave you a like'**
   String notificationLike(String actor);
 
   /// No description provided for @notificationWikiUpdated.
@@ -8741,7 +8747,7 @@ abstract class AppLocalizations {
   /// No description provided for @unreadBadgeCategoriesHint.
   ///
   /// In en, this message translates to:
-  /// **'Only selected categories count toward notification badges. Replies containing a direct @ mention count as Mentions. This does not mark notifications read or change push or private message badges.'**
+  /// **'Only selected categories count toward notification badges. Direct replies count only toward Replies, even if they also mention you. This does not mark notifications read or change push or private message badges.'**
   String get unreadBadgeCategoriesHint;
 
   /// No description provided for @settingsCommentView.

@@ -24,6 +24,7 @@ mixin _$NotificationPayload {
   int get id => throw _privateConstructorUsedError;
   String get eventType => throw _privateConstructorUsedError;
   bool get isRead => throw _privateConstructorUsedError;
+  bool get contentUnavailable => throw _privateConstructorUsedError;
   String get createdAt => throw _privateConstructorUsedError;
   String get title => throw _privateConstructorUsedError;
   String get content => throw _privateConstructorUsedError;
@@ -52,6 +53,7 @@ abstract class $NotificationPayloadCopyWith<$Res> {
     int id,
     String eventType,
     bool isRead,
+    bool contentUnavailable,
     String createdAt,
     String title,
     String content,
@@ -83,6 +85,7 @@ class _$NotificationPayloadCopyWithImpl<$Res, $Val extends NotificationPayload>
     Object? id = null,
     Object? eventType = null,
     Object? isRead = null,
+    Object? contentUnavailable = null,
     Object? createdAt = null,
     Object? title = null,
     Object? content = null,
@@ -103,6 +106,10 @@ class _$NotificationPayloadCopyWithImpl<$Res, $Val extends NotificationPayload>
             isRead: null == isRead
                 ? _value.isRead
                 : isRead // ignore: cast_nullable_to_non_nullable
+                      as bool,
+            contentUnavailable: null == contentUnavailable
+                ? _value.contentUnavailable
+                : contentUnavailable // ignore: cast_nullable_to_non_nullable
                       as bool,
             createdAt: null == createdAt
                 ? _value.createdAt
@@ -181,6 +188,7 @@ abstract class _$$NotificationPayloadImplCopyWith<$Res>
     int id,
     String eventType,
     bool isRead,
+    bool contentUnavailable,
     String createdAt,
     String title,
     String content,
@@ -214,6 +222,7 @@ class __$$NotificationPayloadImplCopyWithImpl<$Res>
     Object? id = null,
     Object? eventType = null,
     Object? isRead = null,
+    Object? contentUnavailable = null,
     Object? createdAt = null,
     Object? title = null,
     Object? content = null,
@@ -234,6 +243,10 @@ class __$$NotificationPayloadImplCopyWithImpl<$Res>
         isRead: null == isRead
             ? _value.isRead
             : isRead // ignore: cast_nullable_to_non_nullable
+                  as bool,
+        contentUnavailable: null == contentUnavailable
+            ? _value.contentUnavailable
+            : contentUnavailable // ignore: cast_nullable_to_non_nullable
                   as bool,
         createdAt: null == createdAt
             ? _value.createdAt
@@ -271,6 +284,7 @@ class _$NotificationPayloadImpl implements _NotificationPayload {
     required this.id,
     required this.eventType,
     required this.isRead,
+    this.contentUnavailable = false,
     required this.createdAt,
     required this.title,
     required this.content,
@@ -289,6 +303,9 @@ class _$NotificationPayloadImpl implements _NotificationPayload {
   @override
   final bool isRead;
   @override
+  @JsonKey()
+  final bool contentUnavailable;
+  @override
   final String createdAt;
   @override
   final String title;
@@ -303,7 +320,7 @@ class _$NotificationPayloadImpl implements _NotificationPayload {
 
   @override
   String toString() {
-    return 'NotificationPayload(id: $id, eventType: $eventType, isRead: $isRead, createdAt: $createdAt, title: $title, content: $content, actor: $actor, topic: $topic, payload: $payload)';
+    return 'NotificationPayload(id: $id, eventType: $eventType, isRead: $isRead, contentUnavailable: $contentUnavailable, createdAt: $createdAt, title: $title, content: $content, actor: $actor, topic: $topic, payload: $payload)';
   }
 
   @override
@@ -315,6 +332,8 @@ class _$NotificationPayloadImpl implements _NotificationPayload {
             (identical(other.eventType, eventType) ||
                 other.eventType == eventType) &&
             (identical(other.isRead, isRead) || other.isRead == isRead) &&
+            (identical(other.contentUnavailable, contentUnavailable) ||
+                other.contentUnavailable == contentUnavailable) &&
             (identical(other.createdAt, createdAt) ||
                 other.createdAt == createdAt) &&
             (identical(other.title, title) || other.title == title) &&
@@ -331,6 +350,7 @@ class _$NotificationPayloadImpl implements _NotificationPayload {
     id,
     eventType,
     isRead,
+    contentUnavailable,
     createdAt,
     title,
     content,
@@ -361,6 +381,7 @@ abstract class _NotificationPayload implements NotificationPayload {
     required final int id,
     required final String eventType,
     required final bool isRead,
+    final bool contentUnavailable,
     required final String createdAt,
     required final String title,
     required final String content,
@@ -378,6 +399,8 @@ abstract class _NotificationPayload implements NotificationPayload {
   String get eventType;
   @override
   bool get isRead;
+  @override
+  bool get contentUnavailable;
   @override
   String get createdAt;
   @override

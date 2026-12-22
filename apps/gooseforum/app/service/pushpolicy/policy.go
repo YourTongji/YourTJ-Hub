@@ -14,6 +14,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/taskQueue"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/anonymousidentityservice"
 	"gorm.io/gorm"
 )
 
@@ -142,7 +143,7 @@ func Enqueue(tx *gorm.DB, channel string, userID, id uint64, kind string) error 
 }
 func Resolve(t Task) (eventNotification.Entity, *messages.Entity, error) {
 	kind, id := t.Source()
-	if t.UserId == 0 || id == 0 || users.IsAccountClosed(t.UserId) {
+	if t.UserId == 0 || id == 0 {
 		return eventNotification.Entity{}, nil, nil
 	}
 	if kind == ChatMessage {
@@ -151,6 +152,10 @@ func Resolve(t Task) (eventNotification.Entity, *messages.Entity, error) {
 			return eventNotification.Entity{}, nil, nil
 		}
 		if err != nil {
+			return eventNotification.Entity{}, nil, err
+		}
+		active, present, err := users.PushAccounts(t.UserId, msg.SenderId)
+		if err != nil || !active || !present {
 			return eventNotification.Entity{}, nil, err
 		}
 		member, err := imUserChatConfigs.PushRecipientAllowed(t.UserId, msg.SenderId, msg.ConvId)
@@ -179,12 +184,32 @@ func Resolve(t Task) (eventNotification.Entity, *messages.Entity, error) {
 	if kind != Notification {
 		return eventNotification.Entity{}, nil, nil
 	}
-	n := eventNotification.GetByID(id)
-	if n.Id == 0 || n.UserId != t.UserId || n.IsRead {
-		return eventNotification.Entity{}, nil, nil
+	n, err := eventNotification.GetUnreadByID(t.UserId, id)
+	if err != nil || n.Id == 0 {
+		return eventNotification.Entity{}, nil, err
 	}
+	actor := n.PrivateActorID
+	if actor == 0 {
+		actor = n.Payload.ActorId
+	}
+	interaction := eventNotification.IsPostInteraction(n.EventType)
+	if interaction {
+		if n.Payload.TopicId == 0 || (n.Payload.PostId == 0 && (!n.IsReaction() || n.Payload.PostNo != 0)) {
+			return eventNotification.Entity{}, nil, nil
+		}
+		n.Payload.ClearTopicSnapshot()
+	}
+	var sourceUID string
+	var anonymous bool
 	// Only publicly visible topic/post names can enter third-party payloads.
-	if n.Payload.TopicId != 0 && n.EventType != "review_pending" && n.EventType != "review_rejected" {
+	if n.EventType == eventNotification.EventTypeWikiUpdated {
+		sources, err := topics.GetWikiNotificationSources([]uint64{n.Payload.TopicId})
+		source, ok := sources[n.Payload.TopicId]
+		if err != nil || !ok {
+			return eventNotification.Entity{}, nil, err
+		}
+		n.Payload.SetWikiSource(source.ID, source.Title, source.Path)
+	} else if n.Payload.TopicId != 0 && n.EventType != "review_pending" && n.EventType != "review_rejected" {
 		topic, err := topics.GetPushSource(n.Payload.TopicId)
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return eventNotification.Entity{}, nil, nil
@@ -194,19 +219,27 @@ func Resolve(t Task) (eventNotification.Entity, *messages.Entity, error) {
 		}
 		n.Payload.TopicTitle = topic.Title
 		if n.Payload.PostId != 0 {
-			visible, err := posts.PushSourceVisible(n.Payload.PostId, n.Payload.TopicId)
-			if !visible && err == nil {
+			post, err := posts.GetPushSource(n.Payload.PostId, n.Payload.TopicId)
+			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return eventNotification.Entity{}, nil, nil
 			}
 			if err != nil {
 				return eventNotification.Entity{}, nil, err
 			}
+			anonymous, sourceUID = post.IsAnonymous, post.PersonaUID
+			if interaction && !n.IsReaction() && post.UserId != 0 {
+				if actor != 0 && actor != post.UserId {
+					return eventNotification.Entity{}, nil, nil
+				}
+				actor = post.UserId
+			}
+		} else if n.IsReaction() {
+			sourceUID = topic.PersonaUID
 		}
 	}
-
-	actor := n.PrivateActorID
-	if actor == 0 {
-		actor = n.Payload.ActorId
+	active, present, err := users.PushAccounts(t.UserId, actor)
+	if err != nil || !active || (n.EventType == eventNotification.EventTypeFollow && !present) {
+		return eventNotification.Entity{}, nil, err
 	}
 	blocked, err := users.InteractionBlocked(t.UserId, actor)
 	if err != nil || blocked {
@@ -221,6 +254,11 @@ func Resolve(t Task) (eventNotification.Entity, *messages.Entity, error) {
 	}
 	if err != nil || !allowed {
 		return eventNotification.Entity{}, nil, err
+	}
+	n.ProjectActor(anonymous, sourceUID)
+	if uid := n.Payload.ActorPersonaUID; uid != "" {
+		persona := anonymousidentityservice.Lookup([]string{uid})[uid]
+		n.Payload.ActorName, n.Payload.Extra.ProfileURL = persona.Name, persona.ProfileURL
 	}
 	return n, nil, nil
 }

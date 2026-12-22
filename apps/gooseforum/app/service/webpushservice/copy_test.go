@@ -4,7 +4,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/eventNotification"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/urlconfig"
 )
 
@@ -310,5 +312,27 @@ func TestBuildPushContentAppealTemplates(t *testing.T) {
 				t.Fatalf("%s missing %s copy", tc.template, lang)
 			}
 		}
+	}
+}
+
+func TestFollowCopyCannotUseStaleMemberSnapshot(t *testing.T) {
+	db := dbconnect.Connect()
+	if err := db.AutoMigrate(&users.EntityComplete{}); err != nil {
+		t.Fatal(err)
+	}
+	user := users.EntityComplete{Username: "current-handle"}
+	if err := db.Create(&user).Error; err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Unscoped().Delete(&user) })
+	n := eventNotification.Entity{EventType: eventNotification.EventTypeFollow, Payload: eventNotification.NotificationPayload{ActorId: user.Id, ActorName: "old-handle", Extra: eventNotification.Extra{FollowerName: "old-display"}}}
+	if got := BuildPushCopy(n, "zh"); got == nil || got.Title != user.Username || got.URL != urlconfig.User(user.Id) || got.Body != user.Username+" 关注了你" {
+		t.Fatalf("live follow: %+v", got)
+	}
+	if err := db.Delete(&user).Error; err != nil {
+		t.Fatal(err)
+	}
+	if got := BuildPushCopy(n, "zh"); got != nil {
+		t.Errorf("delivery to a missing profile: %+v", got)
 	}
 }

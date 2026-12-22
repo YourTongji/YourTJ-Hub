@@ -1,7 +1,7 @@
 import { computed, readonly, ref } from 'vue'
 import { i18n } from './i18n'
 import { resolveApiMessage } from './api-message'
-import { maybeNotifyUnread } from './browser-notification'
+import { maybeNotifyUnread, resetBrowserNotificationCursor } from './browser-notification'
 import { setUnreadMessagesDocumentTitle } from './document-title'
 import type { UnreadBadgeCategory, UnreadBadgeStyle, UnreadStatusPayload } from '@gooseforum/client'
 
@@ -158,6 +158,7 @@ function stopPolling(clearOwner = false) {
   requestAbort = undefined
   inFlight = null
   if (clearOwner) {
+    resetBrowserNotificationCursor()
     ownerGeneration++
     ownerId = 0
     preferenceRevision++

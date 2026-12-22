@@ -25,7 +25,6 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/eventNotification"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pushSubscription"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/taskQueue"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/pushpolicy"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/urlconfig"
@@ -438,18 +437,21 @@ func buildPushContent(notification eventNotification.Entity, lang string) *pushC
 		url = payload.Extra.ProfileURL
 		title = truncateTitle(payload.Title)
 	case eventNotification.EventTypeFollow:
-		url = urlconfig.User(payload.ActorId)
-		if payload.Extra.FollowerName != "" {
-			title = truncateTitle(payload.Extra.FollowerName)
-		} else {
-			title = truncateTitle(actorName(payload))
+		// A queued follow may outlive the account. Never use the stored display name.
+		title = truncateTitle(actorName(payload))
+		if payload.ActorId == 0 || title == "" {
+			return nil
 		}
+		url = urlconfig.User(payload.ActorId)
+		body = title + " " + body
 	case eventNotification.EventTypeComment, eventNotification.EventTypePostReply,
 		eventNotification.EventTypeTopicPost, eventNotification.EventTypeMention,
 		eventNotification.EventTypeLike, eventNotification.EventTypeRepost,
 		eventNotification.EventTypeQuote, eventNotification.EventTypeReviewApproved:
 		url = topicURL(payload)
-		title = truncateTitle(topicTitle(payload))
+		// Resolve already checked visibility. An empty title is valid and
+		// must not trigger a second read of a potentially different version.
+		title = truncateTitle(strings.TrimSpace(payload.TopicTitle))
 	case eventNotification.EventTypeReviewPending:
 		url = "/settings?tab=content"
 		title = body
@@ -473,7 +475,7 @@ func buildPushContent(notification eventNotification.Entity, lang string) *pushC
 
 	// Public actors are resolved through persona-aware payload fields.
 	switch eventType {
-	case eventNotification.EventTypeComment, eventNotification.EventTypePostReply, eventNotification.EventTypeMention, eventNotification.EventTypeLike, eventNotification.EventTypeRepost, eventNotification.EventTypeQuote, eventNotification.EventTypeFollow, eventNotification.EventTypeTopicPost:
+	case eventNotification.EventTypeComment, eventNotification.EventTypePostReply, eventNotification.EventTypeMention, eventNotification.EventTypeLike, eventNotification.EventTypeRepost, eventNotification.EventTypeQuote, eventNotification.EventTypeTopicPost:
 		name := actorName(payload)
 		if name == "" {
 			name = map[string]string{"zh": "一位用户", "en": "A user", "ja": "ユーザー", "de": "Ein Nutzer"}[lang]
@@ -516,28 +518,6 @@ func topicURL(payload eventNotification.NotificationPayload) string {
 	return base
 }
 
-// topicTitle 返回通知 payload 的话题标题（写入时多数类型不携带，需要时
-// best-effort 查 topics 表补全；查不到返回空串，由调用方回落通用标题）。
-func topicTitle(payload eventNotification.NotificationPayload) string {
-	if payload.TopicTitle != "" {
-		return payload.TopicTitle
-	}
-	if payload.TopicId == 0 {
-		return ""
-	}
-	topicMap, err := topics.GetMapByIds([]uint64{payload.TopicId})
-	if err != nil {
-		return ""
-	}
-	if topic, ok := topicMap[payload.TopicId]; ok {
-		if topic.ProcessStatus == topics.ProcessStatusNormal && !topic.DeletedAt.Valid && topic.VisibilityStatus == topics.VisibilityActive {
-			return topic.Title
-		}
-		return ""
-	}
-	return ""
-}
-
 // actorName 返回通知触发者用户名（follow 通知标题用）；查不到返回空串。
 func actorName(payload eventNotification.NotificationPayload) string {
 	if payload.ActorPersonaUID != "" {
@@ -545,9 +525,6 @@ func actorName(payload eventNotification.NotificationPayload) string {
 	}
 	if payload.ActorId == 0 {
 		return ""
-	}
-	if payload.ActorName != "" {
-		return payload.ActorName
 	}
 	userMap := users.GetMapByIds([]uint64{payload.ActorId})
 	if user, ok := userMap[payload.ActorId]; ok {

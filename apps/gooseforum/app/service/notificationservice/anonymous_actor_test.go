@@ -53,7 +53,7 @@ func TestAnonymousNotificationPersistenceAndHydrationNeverRestoreOwner(t *testin
 	}
 	// A stale/old actor field must not beat the immutable public persona reference.
 	persisted.Payload.ActorId = owner
-	if err := hydrateNotifications([]*eventNotification.Entity{&persisted, like}); err != nil {
+	if _, err := HydrateNotifications([]*eventNotification.Entity{&persisted, like}); err != nil {
 		t.Fatal(err)
 	}
 	if persisted.Payload.ActorName != "新花名" || persisted.Payload.ActorId != 0 || like.Payload.ActorName != "" {
@@ -72,7 +72,7 @@ func TestAnonymousNotificationPersistenceAndHydrationNeverRestoreOwner(t *testin
 		t.Fatal(err)
 	}
 	persisted.Payload.ActorId = owner
-	if err := hydrateNotifications([]*eventNotification.Entity{&persisted}); err != nil {
+	if _, err := HydrateNotifications([]*eventNotification.Entity{&persisted}); err != nil {
 		t.Fatal(err)
 	}
 	if persisted.Payload.ActorId != 0 || persisted.Payload.ActorName == "private-notification-owner" {

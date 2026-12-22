@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { appealNotice, notificationText as describeNotification } from '@/runtime/notification-text'
+import { appealNotice, notificationBadgeName, notificationText as describeNotification } from '@/runtime/notification-text'
 import UserNickname from '@/site/components/UserNickname.vue'
 import { authorURL } from '@/runtime/anonymous-identity'
 import { userDisplayName } from '@/runtime/private-notes'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { Award, Bell, CircleSlash, Clock, Check, CheckCheck, CheckCircle2, Info, MessageCircle, Scale, ShieldAlert, UserPlus, XCircle } from '@lucide/vue'
-import { useI18n } from 'vue-i18n'
+import { Award, Bell, CircleSlash, Clock, Check, CheckCheck, CheckCircle2, Heart, Info, MessageCircle, Scale, ShieldAlert, UserPlus, XCircle } from '@lucide/vue'
+import { I18nT, useI18n } from 'vue-i18n'
 import { fetchNotifications, markAllNotificationsRead, markNotificationRead } from '@/runtime/api'
 import { formatDateTime } from '@/runtime/format'
 import { useUnreadStatus } from '@/runtime/unread-status'
@@ -25,7 +25,7 @@ interface NotificationListState {
   hasNext: boolean
   loading: boolean
   loaded: boolean
-  firstPageError?: string
+  loadError?: { message: string; reset: boolean }
 }
 
 const pageSize = 20
@@ -44,21 +44,22 @@ const { t } = useI18n()
 const unreadStatus = useUnreadStatus()
 let loadObserver: IntersectionObserver | undefined
 
+function initialList(filter: NotificationFilter, awaitingOwnerPayload = false): NotificationListState {
+  const selected = !awaitingOwnerPayload && filter === (page.props.filter ?? 'all')
+  const failed = selected && page.props.loadFailed
+  return {
+    items: selected ? copyNotifications(page.props.notifications) : [],
+    nextCursor: selected ? initialNextCursor() : 0,
+    hasNext: selected ? page.props.pagination.hasNext : true,
+    loaded: selected && !failed,
+    loading: false,
+    loadError: failed ? { message: t('api.notificationsLoadFailed'), reset: true } : undefined,
+  }
+}
+
 const lists = reactive<Record<NotificationFilter, NotificationListState>>({
-  all: {
-    items: page.props.filter === 'unread' ? [] : copyNotifications(page.props.notifications),
-    nextCursor: initialNextCursor(),
-    hasNext: page.props.pagination.hasNext,
-    loading: false,
-    loaded: page.props.filter !== 'unread',
-  },
-  unread: {
-    items: page.props.filter === 'unread' ? copyNotifications(page.props.notifications) : [],
-    nextCursor: page.props.filter === 'unread' ? initialNextCursor() : 0,
-    hasNext: page.props.filter === 'unread' ? page.props.pagination.hasNext : true,
-    loading: false,
-    loaded: page.props.filter === 'unread',
-  },
+  all: initialList('all'),
+  unread: initialList('unread'),
 })
 
 const hasUnread = computed(() => unreadCount.value > 0)
@@ -69,7 +70,7 @@ const emptyTitle = computed(() => activeFilter.value === 'unread' ? t('notificat
 const emptyDescription = computed(() => activeFilter.value === 'unread' ? t('notifications.unreadEmptyDescription') : t('notifications.emptyDescription'))
 
 watch(
-  [() => page.props.notifications, () => page.layout.viewer?.id, () => page.layout.viewer?.isAuthenticated] as const,
+  [() => page.props.notifications, () => page.layout.viewer?.id, () => page.layout.viewer?.isAuthenticated, () => page.props.loadFailed] as const,
   ([items, owner, authenticated], [previousItems, previousOwner, previousAuthenticated]) => {
     const ownerChanged = owner !== previousOwner || authenticated !== previousAuthenticated
     const awaitingOwnerPayload = ownerChanged && items === previousItems
@@ -91,14 +92,7 @@ watch(
       activeCategory.value = incomingCategory
       activeFilter.value = incomingFilter
       for (const filter of ['all', 'unread'] as const) {
-        Object.assign(lists[filter], {
-          items: filter === incomingFilter && !awaitingOwnerPayload ? copyNotifications(items) : [],
-          nextCursor: filter === incomingFilter && !awaitingOwnerPayload ? initialNextCursor() : 0,
-          hasNext: filter === incomingFilter && !awaitingOwnerPayload ? page.props.pagination.hasNext : true,
-          loaded: filter === incomingFilter && !awaitingOwnerPayload,
-          loading: false,
-          firstPageError: undefined,
-        })
+        Object.assign(lists[filter], initialList(filter, awaitingOwnerPayload))
       }
       actionError.value = ''
     }
@@ -115,14 +109,14 @@ async function selectCategory(category: NotificationCategory) {
   activeCategory.value = category
   categoryGeneration++
   for (const filter of ['all', 'unread'] as const) {
-    Object.assign(lists[filter], { items: [], nextCursor: 0, hasNext: true, loading: false, loaded: false, firstPageError: undefined })
+    Object.assign(lists[filter], { items: [], nextCursor: 0, hasNext: true, loading: false, loaded: false, loadError: undefined })
   }
   await loadNotifications(activeFilter.value, true)
 }
 
 watch(activeFilter, async (filter) => {
   actionError.value = ''
-  if (!lists[filter].loaded) {
+  if (!lists[filter].loaded && !lists[filter].loadError) {
     await loadNotifications(filter, true)
   }
   await nextTick()
@@ -163,9 +157,9 @@ function lastNotification(items: NotificationPayload[]) {
 
 function observeLoadMore() {
   loadObserver?.disconnect()
-  if (!loadMoreEl.value || !activeList.value.hasNext || !('IntersectionObserver' in window)) return
+  if (!loadMoreEl.value || activeList.value.loadError || !activeList.value.hasNext || !('IntersectionObserver' in window)) return
   loadObserver = new IntersectionObserver((entries) => {
-    if (entries[0]?.isIntersecting) {
+    if (entries[0]?.isIntersecting && !activeList.value.loadError) {
       void loadNotifications(activeFilter.value)
     }
   }, { rootMargin: '160px 0px' })
@@ -175,13 +169,13 @@ function observeLoadMore() {
 async function loadNotifications(filter: NotificationFilter, reset = false) {
   const list = lists[filter]
   if (list.loading) return
-  if (!reset && (!list.hasNext || list.firstPageError)) return
+  if (!reset && !list.hasNext) return
 
   const generation = categoryGeneration
   const request = unreadStatus.captureNotificationRequest()
   let retry = false
   list.loading = true
-  list.firstPageError = undefined
+  list.loadError = undefined
   actionError.value = ''
   try {
     const payload = await fetchNotifications(filter, reset ? 0 : list.nextCursor, pageSize, activeCategory.value)
@@ -202,11 +196,8 @@ async function loadNotifications(filter: NotificationFilter, reset = false) {
   } catch (error) {
     if (generation !== categoryGeneration || !unreadStatus.isCurrentNotificationOwner(request)) return
     const message = error instanceof Error ? error.message : t('api.notificationsLoadFailed')
-    if (!list.loaded && !list.items.length) {
-      list.firstPageError = error instanceof TypeError || !message ? t('api.notificationsLoadFailed') : message
-    } else {
-      actionError.value = message
-    }
+    // Pause the observer until a manual retry, preserving rows and the failed cursor.
+    list.loadError = { message: error instanceof TypeError || !message ? t('api.notificationsLoadFailed') : message, reset }
   } finally {
     if (generation !== categoryGeneration || !unreadStatus.isCurrentNotificationOwner(request)) return
     list.loading = false
@@ -253,6 +244,7 @@ function notificationIcon(item: NotificationPayload) {
   if (item.eventType === 'review_pending') return Clock
   if (item.eventType === 'review_approved') return CheckCircle2
   if (item.eventType === 'review_rejected') return ShieldAlert
+  if (item.eventType === 'like') return Heart
   if (item.eventType === 'follow') return UserPlus
   if (item.eventType === 'badge') return Award
   if (item.eventType === 'system') return Info
@@ -262,82 +254,66 @@ function notificationIcon(item: NotificationPayload) {
 // Private contact labels belong only to the authenticated list, never push copy.
 function notificationDescription(item: NotificationPayload) {
   const actor = item.actor
-  return describeNotification(actor ? { ...item, actor: { ...actor, username: userDisplayName(actor.id, actor.username, actor.nickname) } } : item, t)
+  return describeNotification(actor ? { ...item, actor: { ...actor, username: userDisplayName(actor.id, actor.username, actor.nickname) } } : item, t, 'list')
 }
 
 function notificationText(item: NotificationPayload) {
-  return item.topic?.title || notificationDescription(item)
+  if (item.topic) return item.topic.title?.trim() || t('contentReview.view')
+  return item.eventType === 'like' ? '' : notificationDescription(item)
 }
 
-function notificationTitleText(item: NotificationPayload) {
-  return notificationDescription(item)
-}
-
-function notificationTemplateText(item: NotificationPayload) {
-  const templateKey = item.payload.templateKey
-  switch (templateKey) {
-    case 'notifications.templates.comment':
-      return t('notifications.templates.comment')
-    case 'notifications.templates.mention':
-      return t('notifications.templates.mention')
-    case 'notifications.templates.repost':
-      return t('notifications.templates.repost')
-    case 'notifications.templates.quote':
-      return t('notifications.templates.quote')
-    case 'notifications.templates.postReply':
-      return t('notifications.templates.postReply')
-    case 'notifications.templates.topicPost':
-      return t('notifications.templates.topicPost')
-    case 'notifications.templates.follow':
-      return t('notifications.templates.follow')
-    case 'notifications.templates.badge': {
-      // 兼容旧数据：模板参数中的 badgeName 已随收敛移除（简化落地中候选1），
-      // 历史通知可能仍带该字段，运行时继续读取；新数据统一走 metadata。
-      const legacyParams = item.payload.templateParams as { badgeName?: string } | undefined
-      return t('notifications.templates.badge', { badge: legacyParams?.badgeName || item.payload.metadata?.badgeName || '' })
-    }
-    case 'notifications.templates.wikiUpdated':
-      return t('notifications.templates.wikiUpdated')
-    case 'notifications.templates.reviewPending':
-      return t('notifications.templates.reviewPending')
-    case 'notifications.templates.reviewApproved':
-      return t('notifications.templates.reviewApproved')
-    case 'notifications.templates.reviewRejected':
-      return t('notifications.templates.reviewRejected')
-    case 'notifications.templates.appealSubmitted':
-    case 'notifications.templates.appealApproved':
-    case 'notifications.templates.appealRejected':
-    case 'notifications.templates.appealStale':
-      return t(`notifications.templates.${appealNotice(item)}`)
-    default:
-      return ''
-  }
+function showNotificationContent(item: NotificationPayload) {
+  if (!item.content) return false
+  const title = item.topic?.title?.trim()
+  if (!title || item.payload.topicTitle?.trim()) return item.content !== notificationText(item)
+  // An untitled first post supplies both previews. A reply is separate even if it starts the same way.
+  if (item.payload.postNo !== 1) return true
+  return item.content !== title && !(title.endsWith('…') && item.content.startsWith(title.slice(0, -1)))
 }
 
 function notificationTone(item: NotificationPayload) {
-  if (appealNotice(item) === 'appealStale') return 'text-base-content/55'
-  if (item.eventType === 'review_approved') return item.isRead ? 'text-base-content/55' : 'text-success'
-  if (item.eventType === 'review_rejected') return item.isRead ? 'text-base-content/55' : 'text-error'
-  if (item.eventType === 'follow') return item.isRead ? 'text-base-content/55' : 'text-success'
-  if (item.eventType === 'repost') return item.isRead ? 'text-base-content/55' : 'text-success'
-  if (item.eventType === 'badge') return item.isRead ? 'text-base-content/55' : 'text-warning'
-  if (item.eventType === 'system') return item.isRead ? 'text-base-content/55' : 'text-warning'
-  return item.isRead ? 'text-base-content/55' : 'text-primary'
+  if (item.isRead || appealNotice(item) === 'appealStale') return 'text-base-content/55'
+  switch (item.eventType) {
+    case 'like':
+    case 'review_rejected': return 'text-error'
+    case 'review_approved':
+    case 'follow':
+    case 'repost': return 'text-success'
+    case 'badge':
+    case 'system': return 'text-warning'
+    default: return 'text-primary'
+  }
 }
 
+// The actor is rendered separately. Legacy rows without a template also need a verb only.
 function notificationVerb(item: NotificationPayload) {
-  const templateText = notificationTemplateText(item)
-  if (templateText && item.eventType !== 'badge') return templateText
-  if (item.eventType === 'follow') return t('notifications.verb.follow')
-  if (item.eventType === 'badge') return ''
-  if (item.eventType === 'mention') return t('notifications.templates.mention')
-  if (item.eventType === 'post_reply') return t('notifications.verb.reply')
-  if (item.eventType === 'comment' || item.eventType === 'topic_post') return t('notifications.verb.comment')
-  return notificationTitleText(item)
+  const key = item.payload.templateKey
+  if (item.eventType === 'like') return t('notifications.templates.like')
+  switch (key) {
+    case 'notifications.templates.comment':
+    case 'notifications.templates.mention':
+    case 'notifications.templates.repost':
+    case 'notifications.templates.quote':
+    case 'notifications.templates.postReply':
+    case 'notifications.templates.topicPost':
+    case 'notifications.templates.follow':
+    case 'notifications.templates.wikiUpdated':
+      return t(key)
+  }
+  switch (item.eventType) {
+    case 'follow': return t('notifications.verb.follow')
+    case 'mention': return t('notifications.templates.mention')
+    case 'post_reply': return t('notifications.verb.reply')
+    case 'comment':
+    case 'topic_post': return t('notifications.verb.comment')
+    case 'quote': return t('notifications.templates.quote')
+    case 'repost': return t('notifications.templates.repost')
+    case 'wiki_updated': return t('notifications.templates.wikiUpdated')
+    default: return notificationDescription(item)
+  }
 }
 
 function actorName(item: NotificationPayload) {
-  if (item.eventType === 'badge') return notificationTemplateText(item) || item.title || t('notifications.actorFallback')
   return userDisplayName(item.actor.id, item.actor.username || item.payload.actorName || item.payload.metadata?.followerName || t('notifications.actorFallback'), item.actor.nickname)
 }
 
@@ -349,7 +325,6 @@ function targetURL(item: NotificationPayload) {
   if (item.eventType === 'review_rejected' || appealNotice(item) === 'appealSubmitted') return '/settings?tab=content'
   if (item.topic) return item.topic.url
   if (item.eventType === 'badge') return item.payload.metadata?.profileUrl || actorURL(item)
-  if (item.eventType === 'follow') return actorURL(item)
   return ''
 }
 
@@ -371,8 +346,6 @@ async function markAllRead() {
       lists.unread.items = []
       lists.unread.nextCursor = 0
       lists.unread.hasNext = false
-      lists.unread.loaded = true
-      lists.unread.firstPageError = undefined
       unreadCount.value = 0
     }
     // Reconcile either filter after confirmation. New notifications can arrive
@@ -381,6 +354,7 @@ async function markAllRead() {
     for (const list of Object.values(lists)) {
       list.loaded = false
       list.loading = false
+      list.loadError = undefined
     }
     void loadNotifications(activeFilter.value, true)
   } catch (error) {
@@ -434,10 +408,6 @@ function markItemRead(item: NotificationPayload) {
     }
     void unreadStatus.refresh(true).catch(() => undefined)
   })
-}
-
-function markItemReadAndNavigate(item: NotificationPayload) {
-  markItemRead(item)
 }
 </script>
 
@@ -496,47 +466,50 @@ function markItemReadAndNavigate(item: NotificationPayload) {
           >
             <component :is="notificationIcon(item)" class="h-4 w-4" :class="notificationTone(item)" />
           </div>
-          <div class="min-w-0">
-            <div class="flex min-w-0 items-center gap-1.5 text-sm leading-5" :class="{ 'flex-wrap': isReviewResult(item) }">
-              <a v-if="actorURL(item) && item.eventType !== 'badge'" :href="actorURL(item)" class="max-w-[42%] shrink-0 truncate font-semibold text-base-content hover:text-primary" @click="markItemReadAndNavigate(item)">
-                <UserNickname :style-definition="item.actor?.decoration?.nicknameStyle">{{ actorName(item) }}</UserNickname>
-              </a>
-              <span v-else class="shrink-0 font-semibold text-base-content" :class="isReviewResult(item) ? 'w-full' : 'max-w-[42%] truncate'">{{ item.eventType === 'follow' ? actorName(item) : notificationTitleText(item) }}</span>
-              <span class="shrink-0 text-base-content/55">{{ item.actor.id || item.actor.publicUid || item.eventType === 'follow' ? notificationVerb(item) : '' }}</span>
-              <a v-if="isReviewResult(item) && targetURL(item)" :href="targetURL(item)" class="min-w-0 truncate font-medium text-primary" @click="markItemReadAndNavigate(item)">{{ item.payload.topicTitle || t('contentReview.view') }}</a>
-              <span v-else-if="isReviewResult(item)" class="min-w-0 truncate font-medium text-base-content/75">{{ item.payload.topicTitle }}</span>
-              <a
-                v-else-if="item.topic"
-                :href="item.topic.url"
-                class="min-w-0 max-w-full truncate font-semibold text-primary hover:text-primary"
-                @click="markItemReadAndNavigate(item)"
-              >
-                {{ notificationText(item) }}
-              </a>
-              <a
-                v-else-if="item.eventType === 'badge' && targetURL(item)"
-                :href="targetURL(item)"
-                class="font-semibold text-warning hover:text-warning"
-                @click="markItemReadAndNavigate(item)"
-              >
-                {{ notificationText(item) }}
-              </a>
-              <a
-                v-else-if="item.eventType === 'follow' && actorURL(item)"
-                :href="actorURL(item)"
-                class="font-semibold text-success hover:text-success/90"
-                @click="markItemReadAndNavigate(item)"
-              >
-                {{ t('notifications.viewProfile') }}
-              </a>
-              <span v-else-if="item.actor.id || item.actor.publicUid || item.eventType === 'follow'" class="font-medium text-base-content/75">{{ notificationText(item) }}</span>
-              <span v-if="!item.isRead" class="h-1.5 w-1.5 rounded-full bg-primary" />
+          <div class="min-w-0" :class="{ 'max-md:pr-8': !item.isRead }">
+            <div class="flex min-w-0 items-center gap-x-1.5 gap-y-0.5 text-sm leading-5 max-md:flex-wrap" :class="{ 'flex-wrap': isReviewResult(item) }">
+              <template v-if="item.eventType === 'badge'">
+                <I18nT v-if="notificationBadgeName(item)" keypath="notifications.presentation.badge" scope="global" tag="span" class="min-w-0 break-words font-semibold text-base-content">
+                  <template #badge>
+                    <a v-if="targetURL(item)" :href="targetURL(item)" class="text-warning transition-colors duration-150 hover:text-warning/80" @click="markItemRead(item)">{{ t('notifications.presentation.badgeLabel', { badge: notificationBadgeName(item) }) }}</a>
+                    <span v-else class="text-warning">{{ t('notifications.presentation.badgeLabel', { badge: notificationBadgeName(item) }) }}</span>
+                  </template>
+                </I18nT>
+                <a v-else-if="targetURL(item)" :href="targetURL(item)" class="font-semibold text-base-content transition-colors duration-150 hover:text-base-content/80" @click="markItemRead(item)">{{ t('notifications.badgeGeneric') }}</a>
+                <span v-else class="font-semibold text-base-content">{{ t('notifications.badgeGeneric') }}</span>
+              </template>
+              <template v-else>
+                <a v-if="actorURL(item)" :href="actorURL(item)" class="max-w-[42%] shrink-0 truncate font-semibold text-base-content hover:text-primary" @click="markItemRead(item)">
+                  <UserNickname :style-definition="item.actor?.decoration?.nicknameStyle">{{ actorName(item) }}</UserNickname>
+                </a>
+                <span v-else class="shrink-0 font-semibold text-base-content" :class="isReviewResult(item) ? 'w-full' : 'max-w-[42%] truncate'">{{ item.eventType === 'follow' ? actorName(item) : notificationDescription(item) }}</span>
+                <span v-if="actorURL(item) || item.eventType === 'follow'" class="max-w-full shrink-0 break-words text-base-content/55">{{ notificationVerb(item) }}</span>
+                <a v-if="isReviewResult(item) && targetURL(item)" :href="targetURL(item)" class="min-w-0 truncate font-medium text-primary transition-colors duration-150 hover:text-primary/80" @click="markItemRead(item)">{{ item.payload.topicTitle || t('contentReview.view') }}</a>
+                <span v-else-if="isReviewResult(item)" class="min-w-0 truncate font-medium text-base-content/75">{{ item.payload.topicTitle }}</span>
+                <a
+                  v-else-if="item.topic"
+                  :href="item.topic.url"
+                  class="min-w-0 max-w-full truncate font-semibold text-primary transition-colors duration-150 hover:text-primary/80"
+                  @click="markItemRead(item)"
+                >
+                  {{ notificationText(item) }}
+                </a>
+                <a
+                  v-else-if="item.eventType === 'follow' && actorURL(item)"
+                  :href="actorURL(item)"
+                  class="font-semibold text-success transition-colors duration-150 hover:text-success/80"
+                  @click="markItemRead(item)"
+                >
+                  {{ t('notifications.viewProfile') }}
+                </a>
+              </template>
+              <span v-if="!item.isRead" class="h-1.5 w-1.5 shrink-0 rounded-full bg-primary max-md:absolute max-md:left-10 max-md:top-2" />
             </div>
             <p v-if="isReviewResult(item)" class="mt-0.5 text-xs text-base-content/55">
               {{ reviewDetail(item) }}
             </p>
-            <p v-else-if="item.content && item.content !== notificationText(item)" class="mt-0.5 line-clamp-1 text-xs text-base-content/55">{{ item.content }}</p>
-            <p v-if="!targetURL(item)" class="mt-0.5 text-xs text-base-content/55">{{ t('notifications.noDirectTarget') }}</p>
+            <p v-else-if="item.contentUnavailable" class="mt-0.5 text-xs text-base-content/55">{{ t('notifications.contentUnavailable') }}</p>
+            <p v-else-if="showNotificationContent(item)" class="mt-0.5 line-clamp-1 text-xs text-base-content/55">{{ item.content }}</p>
             <time class="mt-1 block text-xs text-base-content/55 md:hidden">{{ formatDateTime(item.createdAt) }}</time>
           </div>
           <time class="hidden text-right text-xs font-medium tabular-nums text-base-content/55 md:block">{{ formatDateTime(item.createdAt) }}</time>
@@ -555,15 +528,15 @@ function markItemReadAndNavigate(item: NotificationPayload) {
 
       <EmptyState v-else-if="activeList.loading" :icon="Bell" :title="t('notifications.loadingMore')" loading />
 
-      <EmptyState v-else-if="activeList.firstPageError" :icon="Bell" :title="activeList.firstPageError">
-        <button type="button" class="gf-button gf-button-sm gf-button-secondary" @click="loadNotifications(activeFilter, true)">
+      <EmptyState v-else-if="!activeList.loadError" :icon="Bell" :title="emptyTitle" :description="emptyDescription" />
+
+      <EmptyState v-if="activeList.loadError" :icon="Bell" :title="activeList.loadError.message">
+        <button type="button" class="gf-button gf-button-sm gf-button-secondary" @click="loadNotifications(activeFilter, activeList.loadError.reset)">
           {{ t('common.retry') }}
         </button>
       </EmptyState>
 
-      <EmptyState v-else :icon="Bell" :title="emptyTitle" :description="emptyDescription" />
-
-      <div v-if="!activeList.firstPageError" ref="loadMoreEl" class="border-t border-line px-4 py-3 text-center text-xs font-semibold text-base-content/55">
+      <div v-else ref="loadMoreEl" class="border-t border-line px-4 py-3 text-center text-xs font-semibold text-base-content/55">
         <button
           v-if="activeList.hasNext"
           type="button"

@@ -1973,8 +1973,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get notificationContentUnavailable => 'コンテンツを表示できません';
+
+  @override
   String notificationLike(String actor) {
-    return '$actor があなたの返信にいいねしました';
+    return '$actor があなたにいいねしました';
   }
 
   @override
@@ -4704,7 +4707,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get unreadBadgeCategoriesHint =>
-      '選択した種類のみ通知バッジに含めます。直接 @ を含む返信は「メンション」に分類されます。既読状態、プッシュ通知、個別メッセージのバッジは変わりません。';
+      '選択した種類のみ通知バッジに含めます。あなたへの返信は、あなたへのメンションを含む場合も「返信」にのみカウントされます。既読状態、プッシュ通知、個別メッセージのバッジは変わりません。';
 
   @override
   String get settingsCommentView => 'コメント表示';

@@ -19,7 +19,9 @@
           "url": "/p/post/512/8"
         },
         "payload": {
-          "templateParams": {},
+          "templateParams": {
+            "preview": "Readable reply"
+          },
           "actorId": 978601,
           "actorName": "preview_actor",
           "topicId": 512,
@@ -29,7 +31,8 @@
           "metadata": {
             "followerName": ""
           },
-          "templateKey": "notifications.templates.like"
+          "templateKey": "notifications.templates.like",
+          "content": "Readable reply"
         }
       }
     ],

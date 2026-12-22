@@ -2,17 +2,19 @@ package pushpolicy
 
 import (
 	"encoding/json"
+	"testing"
+	"time"
+
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/chat/imUserChatConfigs"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/chat/messages"
+	identity "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/anonymousIdentity"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/eventNotification"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/taskQueue"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	"gorm.io/gorm"
-	"testing"
-	"time"
 )
 
 func setup(t *testing.T) {
@@ -66,6 +68,18 @@ func TestChatSourceChecksAndRollback(t *testing.T) {
 	_, chat, err := Resolve(task)
 	if err != nil || chat == nil || chat.Content != "" {
 		t.Fatalf("safe source load: %+v %v", chat, err)
+	}
+	for _, id := range []uint64{task.UserId, chat.SenderId} {
+		account := conn.Model(&users.EntityComplete{}).Where("id = ?", id)
+		if err := account.Update("is_frozen", users.StatusFrozen).Error; err != nil {
+			t.Fatal(err)
+		}
+		if _, got, err := Resolve(task); err != nil || got != nil {
+			t.Fatalf("chat sent with frozen user %d: %v", id, err)
+		}
+		if err := account.Update("is_frozen", 0).Error; err != nil {
+			t.Fatal(err)
+		}
 	}
 	for _, column := range []string{"is_muted", "is_deleted"} {
 		conn.Model(&imUserChatConfigs.Entity{}).Where("user_id = ? AND conv_id = ?", 98001, 98004).Update(column, 1)
@@ -178,7 +192,7 @@ func TestLowValueThrottleIgnoresOtherTaskFamilies(t *testing.T) {
 }
 
 func TestCompleteEventPolicyGroups(t *testing.T) {
-	for typ, want := range map[string]string{"mention": "mentionsAndReplies", "post_reply": "mentionsAndReplies", "comment": "mentionsAndReplies", "like": "activity", "follow": "following", "topic_post": "following", "wiki_updated": "following", "badge": "system", "system": "system", "review_pending": "system", "review_approved": "system", "review_rejected": "system", "chat_message": "chat", "inboxmail.delivery": "inboxmail", "unregistered_future": "unknown"} {
+	for typ, want := range map[string]string{"mention": "mentionsAndReplies", "post_reply": "mentionsAndReplies", "comment": "mentionsAndReplies", "quote": "mentionsAndReplies", "repost": "activity", "like": "activity", "follow": "following", "topic_post": "following", "wiki_updated": "following", "badge": "system", "system": "system", "review_pending": "system", "review_approved": "system", "review_rejected": "system", "chat_message": "chat", "inboxmail.delivery": "inboxmail", "unregistered_future": "unknown"} {
 		if got := Group(typ); got != want {
 			t.Fatalf("%s group %s want %s", typ, got, want)
 		}
@@ -201,7 +215,7 @@ func TestNotificationSourceRejectsDraftAndPurgedContent(t *testing.T) {
 	if err := conn.Create(&posts.Entity{Id: postID, TopicId: topicID}).Error; err != nil {
 		t.Fatal(err)
 	}
-	if err := conn.Create(&eventNotification.Entity{Id: notificationID, UserId: 98001, EventType: eventNotification.EventTypeMention, Payload: eventNotification.NotificationPayload{TopicId: topicID, PostId: postID}}).Error; err != nil {
+	if err := conn.Create(&eventNotification.Entity{Id: notificationID, UserId: 98001, EventType: eventNotification.EventTypeMention, Payload: eventNotification.NotificationPayload{TopicId: topicID, PostId: postID, ActorId: 98002, ActorName: "private-member"}}).Error; err != nil {
 		t.Fatal(err)
 	}
 	task := Task{UserId: 98001, NotificationId: notificationID}
@@ -212,8 +226,72 @@ func TestNotificationSourceRejectsDraftAndPurgedContent(t *testing.T) {
 	if n, _, err := Resolve(task); err != nil || n.Id == 0 {
 		t.Fatalf("public source suppressed: %+v %v", n, err)
 	}
+	if err := conn.Model(&posts.Entity{}).Where("id = ?", postID).Update("is_anonymous", true).Error; err != nil {
+		t.Fatal(err)
+	}
+	if n, _, err := Resolve(task); err != nil || n.Id == 0 || n.Payload.ActorId != 0 || n.Payload.ActorName != "" {
+		t.Errorf("legacy anonymous actor exposed: %+v %v", n.Payload, err)
+	}
 	conn.Model(&posts.Entity{}).Where("id = ?", postID).Update("retention_status", posts.RetentionPurged)
 	if n, _, err := Resolve(task); err != nil || n.Id != 0 {
 		t.Fatalf("purged post delivered: %+v %v", n, err)
+	}
+}
+
+func TestResolveRechecksPublicIdentityAndAccounts(t *testing.T) {
+	setup(t)
+	conn := db.Connect()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(conn.AutoMigrate(&topics.Entity{}, &posts.Entity{}, &identity.Persona{}))
+	create := func(v any) {
+		t.Helper()
+		must(conn.Create(v).Error)
+		t.Cleanup(func() { conn.Unscoped().Delete(v) })
+	}
+	persona := identity.Persona{UID: "cb128888888888888888888888888888", Name: "New alias"}
+	create(&persona)
+	topic := topics.Entity{Status: 1, Title: "Public"}
+	create(&topic)
+	post := posts.Entity{TopicId: topic.Id, UserId: 98002, PostNo: 1, IsAnonymous: true, PersonaUID: persona.UID}
+	create(&post)
+	must(conn.Model(&topic).Update("first_post_id", post.Id).Error)
+	on := true
+	_, err := Update(98001, Changes{Activity: &on, Following: &on})
+	must(err)
+	resolve := func(kind string, p eventNotification.NotificationPayload) eventNotification.Entity {
+		t.Helper()
+		n := eventNotification.Entity{UserId: 98001, EventType: kind, Payload: p}
+		create(&n)
+		got, _, err := Resolve(Task{UserId: n.UserId, NotificationId: n.Id})
+		must(err)
+		return got
+	}
+	p := eventNotification.NotificationPayload{TopicId: topic.Id, PostId: post.Id, ActorId: 98002, ActorName: "private", ActorPersonaUID: persona.UID}
+	if n := resolve("post_reply", p); n.Id == 0 || n.Payload.ActorId != 0 || n.Payload.ActorName != persona.Name {
+		t.Errorf("stale actor: %+v", n.Payload)
+	}
+	if n := resolve("like", p); n.Id == 0 || n.Payload.ActorPersonaUID != "" || n.Payload.ActorName != "" || n.Payload.ActorId != 0 {
+		t.Errorf("like inherited target identity: %+v", n.Payload)
+	}
+	p.ActorId = 0
+	for _, id := range []uint64{98001, 98002} {
+		must(conn.Model(&users.EntityComplete{}).Where("id = ?", id).Update("is_frozen", users.StatusFrozen).Error)
+		if n := resolve("post_reply", p); n.Id != 0 {
+			t.Errorf("frozen %d delivered", id)
+		}
+		must(conn.Model(&users.EntityComplete{}).Where("id = ?", id).Update("is_frozen", 0).Error)
+	}
+	p.PostId, p.ActorId = 0, 98002
+	if n := resolve("post_reply", p); n.Id != 0 {
+		t.Error("unverifiable reply delivered")
+	}
+	must(conn.Delete(&users.EntityComplete{}, 98002).Error)
+	if n := resolve("follow", eventNotification.NotificationPayload{ActorId: 98002}); n.Id != 0 {
+		t.Error("closed follow delivered")
 	}
 }

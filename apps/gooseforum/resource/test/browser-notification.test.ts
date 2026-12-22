@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 const { fetchNotifications } = vi.hoisted(() => ({ fetchNotifications: vi.fn() }))
 vi.mock('../src/runtime/api', () => ({ fetchNotifications }))
-vi.mock('../src/runtime/web-push', () => ({ getPushPreferences: vi.fn(async () => ({chat:true,mentionsAndReplies:true,activity:true,following:true,system:true,systemDefaultOnly:false})) }))
+vi.mock('../src/runtime/document-title', () => ({ setUnreadMessagesDocumentTitle: vi.fn() }))
 
 import type * as BrowserNotificationModule from '../src/runtime/browser-notification'
 
@@ -88,7 +88,9 @@ function stubDocument() {
 
 beforeEach(async () => {
   fetchNotifications.mockReset()
-  fetchNotifications.mockResolvedValue({ items: [] })
+  fetchNotifications.mockImplementation(async (_filter, cursor) => ({
+    items: [{ id: cursor - 1, eventType: 'comment', isRead: false, payload: { actorId: 0 } }],
+  }))
   vi.useFakeTimers()
   pageHidden = true
   storage = createStorage()
@@ -254,12 +256,6 @@ describe('maybeNotifyUnread 翻转检测', () => {
     expect(FakeNotification.instances).toHaveLength(0)
   })
 
-  test('无未读→有未读翻转时弹通知', () => {
-    enableForTest()
-    mod.maybeNotifyUnread(false, true, 'comment')
-    expect(FakeNotification.instances).toHaveLength(1)
-    expect(FakeNotification.instances[0].options.body).toBe('用户 评论了你的主题')
-  })
 })
 
 describe('maybeNotifyUnread id 触发', async () => {
@@ -304,13 +300,14 @@ describe('maybeNotifyUnread id 触发', async () => {
     expect(FakeNotification.instances).toHaveLength(1)
   })
 
-  test('无 id 响应回落原翻转语义', async () => {
+  test('无 id 时无法验证投递权限，不弹系统通知', async () => {
     enableForTest()
     await mod.maybeNotifyUnread(true, true, 'comment', 0)
     expect(FakeNotification.instances).toHaveLength(0)
     vi.advanceTimersByTime(60_000)
     await mod.maybeNotifyUnread(false, true, 'comment', 0)
-    expect(FakeNotification.instances).toHaveLength(1)
+    expect(FakeNotification.instances).toHaveLength(0)
+    expect(fetchNotifications).not.toHaveBeenCalled()
   })
 })
 
@@ -340,31 +337,32 @@ describe('mention notifications', () => {
 
   test.each([['/p/post/512/8', 8], ['/p/post/512#post-4096', 0]])('opens the mentioned post at %s', async (url, postNo) => {
     enableForTest()
-    fetchNotifications.mockResolvedValue({ items: [{ id: 100, eventType: 'mention', actor: { username: 'Alice' }, topic: { id: 512 }, payload: { topicId: 512, postId: 4096, postNo } }] })
+    fetchNotifications.mockResolvedValue({ items: [{ id: 100, isRead: false, eventType: 'mention', actor: { username: 'Alice' }, topic: { id: 512 }, payload: { topicId: 512, postId: 4096, postNo } }] })
     await mod.maybeNotifyUnread(false, true, 'mention', 100)
-    expect(fetchNotifications).toHaveBeenCalledWith('all', 101, 1)
+    expect(fetchNotifications).toHaveBeenCalledWith('delivery', 101, 1)
     const notice = FakeNotification.instances[0]
     expect(notice.options.body).toBe('Alice 提到了你')
     notice.onclick?.()
     expect(window.location.href).toBe(url)
   })
 
-  test('query failure keeps mention copy and the notification-center fallback', async () => {
+  test('query failure never produces an unverified alert', async () => {
     enableForTest()
     fetchNotifications.mockRejectedValue(new Error('offline'))
     await mod.maybeNotifyUnread(false, true, 'mention', 100)
-    const notice = FakeNotification.instances[0]
-    expect(notice.options.body).toBe('用户 提到了你')
-    notice.onclick?.()
-    expect(window.location.href).toBe('/notifications')
+    expect(FakeNotification.instances).toHaveLength(0)
   })
 
-  test('missing fields and mismatched rows cannot redirect to an unrelated target', async () => {
+  test.each([
+    { id: 99, isRead: false },
+    { id: 100, isRead: true },
+    { id: 100, isRead: false, contentUnavailable: true },
+    { id: 100 },
+  ])('requires an exact unread and visible source %j', async row => {
     enableForTest()
-    fetchNotifications.mockResolvedValue({ items: [{ id: 99, eventType: 'mention', topic: { url: '//evil.example' } }] })
+    fetchNotifications.mockResolvedValue({ items: [{ ...row, eventType: 'mention', payload: { actorId: 0 } }] })
     await mod.maybeNotifyUnread(false, true, 'mention', 100)
-    FakeNotification.instances[0].onclick?.()
-    expect(window.location.href).toBe('/notifications')
+    expect(FakeNotification.instances).toHaveLength(0)
   })
 
   test('clearing unread state discards an in-flight mention', async () => {
@@ -373,7 +371,7 @@ describe('mention notifications', () => {
     fetchNotifications.mockReturnValue(new Promise(done => { resolve = done }))
     const pending = mod.maybeNotifyUnread(false, true, 'mention', 100)
     mod.maybeNotifyUnread(true, false, '', 0)
-    resolve({ items: [] })
+    resolve({ items: [{ id: 100, isRead: false, eventType: 'mention', payload: { actorId: 7 } }] })
     await pending
     expect(FakeNotification.instances).toHaveLength(0)
   })
@@ -405,22 +403,94 @@ describe('source-aware notification dedup', () => {
  })
 })
 
-describe('browser notification delivery preferences', () => {
- test('disabled groups retain unread facts without external presentation',async()=>{
+test.each(['quote', 'repost', 'follow', 'system', 'unknown'])('server denial silences %s polling', async event => {
   enableForTest()
-  const {getPushPreferences}=await import('../src/runtime/web-push')
-  vi.mocked(getPushPreferences).mockResolvedValueOnce({chat:true,mentionsAndReplies:false,activity:false,following:false,system:true,systemDefaultOnly:true})
-  await mod.maybeNotifyUnread(false,true,'mention',701)
+  fetchNotifications.mockResolvedValueOnce({ items: [] })
+  await mod.maybeNotifyUnread(false, true, event, 701)
+  expect(fetchNotifications).toHaveBeenCalledWith('delivery', 702, 1)
   expect(FakeNotification.instances).toHaveLength(0)
- })
- test('default system policy permits moderation results but keeps ordinary system notices quiet',async()=>{
+})
+
+describe('browser notification account changes', () => {
+  test.each(['logout', 'switch'])('discards a pending delivery on %s', async action => {
+    enableForTest()
+    Object.assign(window, { setInterval, clearInterval })
+    const status = (await import('../src/runtime/unread-status')).useUnreadStatus()
+    let resolve!: (value: unknown) => void
+    fetchNotifications.mockReturnValueOnce(new Promise(done => { resolve = done }))
+    const initial = { notifications: true, messages: false, latestNotificationType: 'comment', latestUnreadId: 500 }
+    status.startPolling(initial, 11)
+    expect(fetchNotifications).toHaveBeenCalledWith('delivery', 501, 1)
+    if (action === 'logout') status.stopPolling(true)
+    else status.startPolling({ ...initial, latestUnreadId: 401 }, 22)
+
+    resolve({ items: [{ id: 500, isRead: false, actor: { username: 'OldUser' }, eventType: 'comment', payload: { actorId: 7 } }] })
+    await vi.advanceTimersByTimeAsync(0)
+    status.stopPolling(true)
+    expect(FakeNotification.instances.some(n => n.options.body?.includes('OldUser'))).toBe(false)
+    if (action === 'switch') expect(fetchNotifications).toHaveBeenCalledWith('delivery', 402, 1)
+    expect(FakeNotification.instances).toHaveLength(action === 'switch' ? 1 : 0)
+  })
+})
+
+describe('browser notification retries', () => {
+  test('rechecks a failed source once on the next poll without duplicating the alert', async () => {
+    enableForTest()
+    fetchNotifications.mockRejectedValueOnce(new Error('offline'))
+    await mod.maybeNotifyUnread(false, true, 'comment', 808)
+    expect(FakeNotification.instances).toHaveLength(0)
+    await mod.maybeNotifyUnread(true, true, 'comment', 808)
+    await mod.maybeNotifyUnread(true, true, 'comment', 808)
+    expect(fetchNotifications).toHaveBeenCalledTimes(2)
+    expect(FakeNotification.instances).toHaveLength(1)
+  })
+
+  test('bounds retries and does not retry a policy denial', async () => {
+    enableForTest()
+    fetchNotifications.mockRejectedValueOnce(new Error('offline')).mockRejectedValueOnce(new Error('offline'))
+    fetchNotifications.mockResolvedValueOnce({ items: [] })
+    for (const id of [808, 808, 808, 809, 809]) await mod.maybeNotifyUnread(true, true, 'comment', id)
+    expect(fetchNotifications.mock.calls.map(call => call[1])).toEqual([809, 809, 810])
+    expect(FakeNotification.instances).toHaveLength(0)
+  })
+
+  test('returning to the foreground cancels the pending retry', async () => {
+    enableForTest()
+    fetchNotifications.mockRejectedValueOnce(new Error('offline'))
+    await mod.maybeNotifyUnread(false, true, 'comment', 808)
+    pageHidden = false
+    await mod.maybeNotifyUnread(true, true, 'comment', 808)
+    pageHidden = true
+    await mod.maybeNotifyUnread(true, true, 'comment', 808)
+    expect(fetchNotifications).toHaveBeenCalledTimes(1)
+    expect(FakeNotification.instances).toHaveLength(0)
+  })
+
+  test('a delayed failure cannot rewind a newer notification', async () => {
+    enableForTest()
+    let reject!: (reason: Error) => void
+    fetchNotifications.mockReturnValueOnce(new Promise((_, fail) => { reject = fail }))
+    const pending = mod.maybeNotifyUnread(false, true, 'comment', 808)
+    await mod.maybeNotifyUnread(true, true, 'comment', 809)
+    reject(new Error('late failure'))
+    await pending
+    await mod.maybeNotifyUnread(true, true, 'comment', 809)
+    await mod.maybeNotifyUnread(true, true, 'comment', 808)
+    expect(fetchNotifications).toHaveBeenCalledTimes(2)
+    expect(FakeNotification.instances).toHaveLength(1)
+  })
+})
+
+test.each([
+  ['review_pending', 'notifications.templates.appealSubmitted', '/settings?tab=content'],
+  ['review_pending', 'notifications.templates.reviewPending', '/settings?tab=content'],
+  ['review_approved', 'notifications.templates.appealApproved', '/p/post/42/2'],
+  ['wiki_updated', 'notifications.templates.wikiUpdated', '/wiki/docs/current'],
+])('browser click opens the delivery target for %s (%s)', async (eventType, templateKey, target) => {
   enableForTest()
-  const {getPushPreferences}=await import('../src/runtime/web-push')
-  vi.mocked(getPushPreferences).mockResolvedValueOnce({chat:true,mentionsAndReplies:true,activity:false,following:false,system:true,systemDefaultOnly:true})
-  await mod.maybeNotifyUnread(false,true,'system',702)
-  expect(FakeNotification.instances).toHaveLength(0)
-  vi.mocked(getPushPreferences).mockResolvedValueOnce({chat:true,mentionsAndReplies:true,activity:false,following:false,system:true,systemDefaultOnly:true})
-  await mod.maybeNotifyUnread(true,true,'review_approved',703)
-  expect(FakeNotification.instances).toHaveLength(1)
- })
+  const url = eventType === 'wiki_updated' ? target : '/p/post/42/2'
+  fetchNotifications.mockResolvedValue({ items: [{ id: 100, isRead: false, eventType, topic: { id: 42, url }, payload: { templateKey } }] })
+  await mod.maybeNotifyUnread(false, true, eventType, 100)
+  FakeNotification.instances[0].onclick?.()
+  expect(window.location.href).toBe(target)
 })

@@ -702,6 +702,7 @@ type SponsorsContactPayload = pageConfig.SponsorsContact
 type SponsorsRulePayload = pageConfig.SponsorsRule
 
 type NotificationsPageProps struct {
+	LoadFailed    bool                  `json:"loadFailed,omitempty"`
 	Category      string                `json:"category"`
 	Filter        string                `json:"filter"`
 	Total         int64                 `json:"total"`
@@ -730,15 +731,16 @@ type DraftPayload struct {
 }
 
 type NotificationPayload struct {
-	ID        uint64                                `json:"id"`
-	EventType string                                `json:"eventType"`
-	IsRead    bool                                  `json:"isRead"`
-	CreatedAt string                                `json:"createdAt"`
-	Title     string                                `json:"title"`
-	Content   string                                `json:"content"`
-	Actor     TopicAuthorPayload                    `json:"actor"`
-	Topic     *NotificationTopicPayload             `json:"topic,omitempty"`
-	Payload   eventNotification.NotificationPayload `json:"payload"`
+	ContentUnavailable bool                                  `json:"contentUnavailable,omitempty"`
+	ID                 uint64                                `json:"id"`
+	EventType          string                                `json:"eventType"`
+	IsRead             bool                                  `json:"isRead"`
+	CreatedAt          string                                `json:"createdAt"`
+	Title              string                                `json:"title"`
+	Content            string                                `json:"content"`
+	Actor              TopicAuthorPayload                    `json:"actor"`
+	Topic              *NotificationTopicPayload             `json:"topic,omitempty"`
+	Payload            eventNotification.NotificationPayload `json:"payload"`
 }
 
 type NotificationTopicPayload struct {
@@ -2618,7 +2620,11 @@ func buildUserProfileActivityTabs(userID uint64, section string, active string) 
 // summaries or author information. First posts are resolved in one batch so the
 // same rule also protects notification and reply-bookmark parent topics.
 func publicPreviewTopics(ids []uint64) map[uint64]*topics.Entity {
-	topicMap := topics.GetPointerMapByIds(ids)
+	return filterPublicPreviewTopics(topics.GetPointerMapByIds(ids), nil)
+}
+
+// When supplied, visit receives only verified public first posts, once per topic.
+func filterPublicPreviewTopics(topicMap map[uint64]*topics.Entity, visit func(*topics.Entity, *posts.Entity)) map[uint64]*topics.Entity {
 	firstIDs := make([]uint64, 0, len(topicMap))
 	for id, topic := range topicMap {
 		if topic.Status != 1 || topic.ProcessStatus != topics.ProcessStatusNormal || topic.VisibilityStatus != topics.VisibilityActive || topic.DeletedAt.Valid {
@@ -2632,15 +2638,17 @@ func publicPreviewTopics(ids []uint64) map[uint64]*topics.Entity {
 		first := firstPosts[topic.FirstPostId]
 		if !publicPreviewPost(first) || first.TopicId != topic.Id {
 			delete(topicMap, id)
+			continue
+		}
+		if visit != nil {
+			visit(topic, first)
 		}
 	}
 	return topicMap
 }
 
 func publicPreviewPost(post *posts.Entity) bool {
-	// User-deleted replies with children remain as unscoped tombstones, including
-	// their original body; process_status alone does not make that body public.
-	return post != nil && post.ProcessStatus == posts.ProcessStatusNormal && post.VisibilityStatus == posts.VisibilityActive && !post.DeletedAt.Valid
+	return post.PublicForPreview()
 }
 
 // buildQuotedTopicPayloadsContext batch-hydrates embedded quoted topic cards at
@@ -3610,7 +3618,7 @@ func buildNotificationsPageProps(c *gin.Context) NotificationsPageProps {
 	if c.Query("filter") == "unread" {
 		filter = "unread"
 	}
-	notifications, nextCursor, hasNext, _ := notificationservice.GetNotificationCursorList(userID, notificationservice.DefaultNotificationPageSize, 0, filter == "unread", category)
+	notifications, nextCursor, hasNext, err := notificationservice.GetNotificationCursorList(userID, notificationservice.DefaultNotificationPageSize, 0, filter == "unread", category)
 	unreadCount, _ := eventNotification.GetUnreadCount(userID)
 	items := BuildNotificationPayloads(notifications)
 	nextPage := 0
@@ -3618,7 +3626,8 @@ func buildNotificationsPageProps(c *gin.Context) NotificationsPageProps {
 		nextPage = 2
 	}
 	return NotificationsPageProps{
-		Category: category, Filter: filter,
+		LoadFailed: err != nil,
+		Category:   category, Filter: filter,
 		Total:         int64(len(items)),
 		UnreadCount:   unreadCount,
 		Notifications: items,
@@ -3682,55 +3691,71 @@ func buildDraftsPageProps(c *gin.Context) DraftsPageProps {
 	}
 }
 
-func BuildNotificationPayloads(notifications []*eventNotification.Entity) []NotificationPayload {
-	// Notification snapshots carry names, but avatar presentation is resolved in
-	// one batch. Do not add a lookup to the single-item snapshot converter.
-	actorIDs, postIDs, topicIDs := make([]uint64, 0), make([]uint64, 0), make([]uint64, 0)
-	for _, notification := range notifications {
-		if notification == nil {
-			continue
-		}
+func needsNotificationPreview(event string, payload eventNotification.NotificationPayload) bool {
+	return payload.TopicId != 0 && strings.TrimSpace(payload.TopicTitle) == "" && eventNotification.IsPostInteraction(event)
+}
+
+func notificationTopicPreview(topic *topics.Entity, first *posts.Entity) string {
+	const limit = 20
+	// ExtractPreview counts the ellipsis in its limit. A body of exactly
+	// limit+1 runes also needs its last rune replaced with an ellipsis.
+	preview := markdown2html.ExtractPreview(first.Content, limit+1)
+	if preview == "" && len(topic.PublicGallery()) > 0 {
+		return "[图片]"
+	}
+	if runes := []rune(preview); len(runes) > limit {
+		return strings.TrimSpace(string(runes[:limit])) + "…"
+	}
+	return preview
+}
+
+func BuildNotificationPayloads(page notificationservice.Page) []NotificationPayload {
+	parents := make(map[uint64]*topics.Entity)
+	for _, notification := range page.Items {
 		p := notification.Payload
-		if p.ActorId > 0 {
-			actorIDs = append(actorIDs, p.ActorId)
-		}
-		if notification.EventType == eventNotification.EventTypeLike && p.Content == "" && p.TemplateParams.Preview == "" && p.PostId > 0 {
-			postIDs = append(postIDs, p.PostId)
-			topicIDs = append(topicIDs, p.TopicId)
+		if needsNotificationPreview(notification.EventType, p) {
+			if topic, ok := page.Topics[p.TopicId]; ok {
+				parents[p.TopicId] = &topic
+			}
 		}
 	}
-	authors := users.GetMapByIds(actorIDs)
-	decorations := decorationservice.EffectiveBatch(context.Background(), actorIDs)
-	replies := posts.GetMapByIds(postIDs)
-	parents := publicPreviewTopics(topicIDs)
-	items := make([]NotificationPayload, 0, len(notifications))
-	for _, notification := range notifications {
-		if notification == nil {
-			continue
+	decorations := decorationservice.EffectiveBatch(context.Background(), lo.Keys(page.Authors))
+	previews := make(map[uint64]string)
+	filterPublicPreviewTopics(parents, func(topic *topics.Entity, first *posts.Entity) {
+		if topic.TopicType == topics.TopicTypeForum && strings.TrimSpace(topic.Title) == "" {
+			previews[topic.Id] = notificationTopicPreview(topic, first)
 		}
-		item := BuildNotificationPayload(notification)
-		if author := authors[item.Actor.ID]; author != nil {
+	})
+	items := make([]NotificationPayload, 0, len(page.Items))
+	for _, notification := range page.Items {
+		item := buildNotificationPayload(notification, page.Personas)
+		if item.Topic != nil && needsNotificationPreview(item.EventType, item.Payload) {
+			item.Topic.Title = previews[item.Topic.ID]
+		}
+		if author := page.Authors[item.Actor.ID]; author != nil {
 			item.Actor.AvatarURL = author.GetWebAvatarUrl()
 			applyAuthorDecoration(&item.Actor, decorations[item.Actor.ID])
-			if item.Actor.Username == "" {
-				item.Actor.Username = author.Username
-			}
 			// 昵称同样以当前用户行为准（备注名显示 note(display name) 需要）。
 			item.Actor.Nickname = author.Nickname
 		}
-		if notification.EventType == eventNotification.EventTypeLike && item.Content == "" && item.Payload.TemplateParams.Preview == "" {
-			post := replies[notification.Payload.PostId]
-			topic := parents[notification.Payload.TopicId]
-			if publicPreviewPost(post) && topic != nil && post.TopicId == topic.Id {
-				item.Content = bookmarkExcerpt(post.Content)
-			}
-		}
+		item.ContentUnavailable = page.ContentUnavailable(notification)
 		items = append(items, item)
 	}
 	return items
 }
 
-func BuildNotificationPayload(notification *eventNotification.Entity) NotificationPayload {
+// BuildBrowserNotification omits inbox-only previews, including the first
+// post used as the display title of an untitled topic.
+func BuildBrowserNotification(n eventNotification.Entity, personas map[string]anonymousidentityservice.PublicPersona) NotificationPayload {
+	n.Payload.Content, n.Payload.TemplateParams.Preview = "", ""
+	switch n.EventType {
+	case eventNotification.EventTypeReviewPending, eventNotification.EventTypeReviewRejected:
+		n.Payload.ClearTopicSnapshot()
+	}
+	return buildNotificationPayload(&n, personas)
+}
+
+func buildNotificationPayload(notification *eventNotification.Entity, personas map[string]anonymousidentityservice.PublicPersona) NotificationPayload {
 	payload := notification.Payload
 	if notification.EventType == eventNotification.EventTypeReviewRejected {
 		payload = eventNotification.RedactReviewRejectedPayload(payload)
@@ -3740,23 +3765,13 @@ func BuildNotificationPayload(notification *eventNotification.Entity) Notificati
 		EventType: notification.EventType,
 		IsRead:    notification.IsRead,
 		CreatedAt: notification.CreatedAt.Format(time.RFC3339),
-		Title:     notificationTitle(notification.EventType, payload),
+		Title:     payload.Title,
 		Content:   payload.Content,
-		Actor: TopicAuthorPayload{
-			Kind: func() string {
-				if payload.ActorPersonaUID != "" {
-					return "persona"
-				}
-				return ""
-			}(),
-			PublicUID: payload.ActorPersonaUID, ProfileURL: payload.Extra.ProfileURL,
-			ID:       payload.ActorId,
-			Username: payload.ActorName,
-		},
-		Payload: payload,
+		Actor:     TopicAuthorPayload{ID: payload.ActorId, Username: payload.ActorName, ProfileURL: payload.Extra.ProfileURL},
+		Payload:   payload,
 	}
-	if payload.ActorPersonaUID != "" {
-		item.Actor = personaAuthor(payload.ActorPersonaUID)
+	if uid := payload.ActorPersonaUID; uid != "" {
+		item.Actor = personaAuthorPayload(uid, personas[uid])
 	}
 	if item.Actor.Username == "" && payload.Extra.FollowerName != "" {
 		item.Actor.Username = payload.Extra.FollowerName
@@ -3782,27 +3797,6 @@ func BuildNotificationPayload(notification *eventNotification.Entity) Notificati
 		}
 	}
 	return item
-}
-
-func notificationTitle(eventType string, payload eventNotification.NotificationPayload) string {
-	if payload.Title != "" {
-		return payload.Title
-	}
-	if payload.TemplateKey != "" {
-		return ""
-	}
-	switch eventType {
-	case eventNotification.EventTypeComment:
-		return ""
-	case eventNotification.EventTypePostReply:
-		return ""
-	case eventNotification.EventTypeTopicPost:
-		return ""
-	case eventNotification.EventTypeFollow:
-		return ""
-	default:
-		return ""
-	}
 }
 
 func buildMessagesPageProps(c *gin.Context) MessagesPageProps {

@@ -63,13 +63,13 @@ func queryByUserId(conn *gorm.DB, userId uint64, limit int, startId uint64, unre
 	return
 }
 
-// GetByID 返回指定通知行（不存在时返回零值实体，调用方用 Id==0 判断）。
-// 推送 worker 用：读取通知行作为推送事件源（类型/标题/已读状态）。
-func GetByID(id uint64) (entity Entity) {
-	builder().
-		Where(queryopt.Eq("id", id)).
-		First(&entity)
-	return
+// GetUnreadByID returns a zero row for a missing, read or foreign source.
+// Database failures must reach the caller so delivery can retry.
+func GetUnreadByID(userID, id uint64) (Entity, error) {
+	var row Entity
+	err := builder().Where("user_id = ? AND id = ? AND is_read = ?", userID, id, false).
+		Limit(1).Find(&row).Error
+	return row, err
 }
 
 // GetLastUnread 获取用户未读通知数量
@@ -151,12 +151,7 @@ func ClearPreviewsByTopicWithRecipients(topicId uint64, postId uint64) ([]uint64
 			if postId != 0 && item.Payload.PostId != postId {
 				continue
 			}
-			item.Payload.TemplateParams.Preview = ""
-			item.Payload.Content = ""
-			// 标题/话题标题同样置空：通知列表不应再展示被删内容的原文标题
-			// （PRD R11「该内容已被删除」），仅保留可用于定位的 topicId/postId。
-			item.Payload.Title = ""
-			item.Payload.TopicTitle = ""
+			item.Payload.ClearTopicSnapshot()
 			// 显式序列化为 JSON 字节再写入：GORM 的 Updates(map[...]) 不会对值应用
 			// serializer:json，直接传结构体在两库驱动下都会报错。先 marshal 保证
 			// SQLite/PostgreSQL 的 JSON 列都能正常写入。
@@ -239,9 +234,11 @@ func badgeCategoryScope(conn *gorm.DB, categories []string) *gorm.DB {
 	for _, category := range categories {
 		switch category {
 		case "mentions":
-			scope = scope.Or("event_type = ? OR has_direct_mention = ?", EventTypeMention, true)
+			// A reply may also mention its recipient. Its event type already reflects
+			// recipient priority, including for historical rows carrying both reasons.
+			scope = scope.Or("event_type = ?", EventTypeMention)
 		case "replies":
-			scope = scope.Or("event_type IN ? AND has_direct_mention = ?", []string{EventTypeComment, EventTypePostReply, EventTypeQuote}, false)
+			scope = scope.Or("event_type IN ?", []string{EventTypeComment, EventTypePostReply, EventTypeQuote})
 		case "likes":
 			scope = scope.Or("event_type IN ?", []string{EventTypeLike, EventTypeRepost})
 		case "following":

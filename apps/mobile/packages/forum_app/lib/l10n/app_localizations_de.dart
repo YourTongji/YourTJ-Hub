@@ -2040,8 +2040,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get notificationContentUnavailable => 'Inhalt nicht verfügbar';
+
+  @override
   String notificationLike(String actor) {
-    return '$actor gefällt deine Antwort';
+    return '$actor hat dir ein Like gegeben';
   }
 
   @override
@@ -4947,7 +4950,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get unreadBadgeCategoriesHint =>
-      'Nur ausgewählte Kategorien zählen zum Abzeichen. Antworten mit direkter @-Erwähnung zählen als Erwähnungen. Lesestatus, Push-Mitteilungen und Abzeichen privater Nachrichten bleiben unverändert.';
+      'Nur ausgewählte Kategorien zählen zum Abzeichen. Antworten an dich zählen nur unter „Antworten“, auch wenn du darin erwähnt wirst. Lesestatus, Push-Mitteilungen und Abzeichen privater Nachrichten bleiben unverändert.';
 
   @override
   String get settingsCommentView => 'Kommentaransicht';

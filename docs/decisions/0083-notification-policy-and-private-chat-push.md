@@ -1,7 +1,7 @@
 # Notification policy and private chat push
 
 ## Status
-Accepted
+Superseded by [0140](0140-notification-categories-by-recipient-event.md)
 Class: feature
 
 ## Context and Problem Statement

@@ -100,6 +100,22 @@ type NotificationPayload struct {
 	Extra Extra `json:"metadata"`
 }
 
+// SetWikiSource refreshes every copy of the page title and its deep link.
+// A missing source removes the target entirely, including the forum fallback.
+func (p *NotificationPayload) SetWikiSource(topicID uint64, title, path string) {
+	p.TopicId = topicID
+	p.Title, p.Content, p.TopicTitle, p.TemplateParams.Preview = title, title, title, title
+	p.Extra.ProfileURL = ""
+	if topicID != 0 {
+		p.Extra.ProfileURL = "/wiki/" + path
+	}
+}
+
+// ClearTopicSnapshot keeps the link and actor but removes all cached text.
+func (p *NotificationPayload) ClearTopicSnapshot() {
+	p.Title, p.TopicTitle, p.Content, p.TemplateParams.Preview = "", "", "", ""
+}
+
 // NotificationTemplateParams 只承载正文预览；徽章/关注等结构化字段
 // 统一走 Extra（metadata），不再双写（简化落地中候选1）。
 type NotificationTemplateParams struct {
@@ -146,4 +162,38 @@ func RedactReviewRejectedPayload(payload NotificationPayload) NotificationPayloa
 	payload.Content = ""
 	payload.TemplateParams.Preview = ""
 	return payload
+}
+
+func IsPostInteraction(event string) bool {
+	switch event {
+	case EventTypeLike, EventTypePostReply, EventTypeMention,
+		EventTypeComment, EventTypeTopicPost, EventTypeRepost, EventTypeQuote:
+		return true
+	}
+	return false
+}
+
+func (n *Entity) IsReaction() bool {
+	return n.EventType == EventTypeLike || n.EventType == EventTypeRepost
+}
+
+// ClearActor removes cached member fields. Anonymous display names must be
+// resolved from public persona records, never the stored actor name.
+func (p *NotificationPayload) ClearActor() {
+	p.Title = ""
+	p.ActorId, p.ActorName, p.Extra.FollowerName, p.Extra.ProfileURL = 0, "", "", ""
+}
+
+// ProjectActor applies the same identity boundary to inbox reads and queued
+// delivery. The persona of a liked/reposted post never identifies the reactor.
+func (n *Entity) ProjectActor(anonymous bool, sourceUID string) {
+	p := &n.Payload
+	if anonymous || sourceUID != "" || n.PrivateActorID != 0 || p.ActorPersonaUID != "" {
+		p.ClearActor()
+		if n.IsReaction() {
+			p.ActorPersonaUID = ""
+		} else if anonymous || sourceUID != "" {
+			p.ActorPersonaUID = sourceUID
+		}
+	}
 }

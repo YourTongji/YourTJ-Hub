@@ -103,7 +103,27 @@ for (const locale of ['zh', 'de']) for (const width of [375, 1280]) {
   })
 }
 
-test('a failed first page of mentions waits for a manual retry', async () => {
+for (const width of [320, 375, 1280]) {
+  test('notification targets stay clickable next to mark-read at ' + width, async () => {
+    const page = await browser.newPage({ viewport: { width, height: 850 } })
+    try {
+      await page.goto(origin + '/assets/test/fixtures/browser/review-notifications.html?narrow=1')
+      const rows = page.locator('article').filter({ hasText: '楼层正文' })
+      await rows.first().waitFor()
+      assert.equal(await rows.count(), 3)
+      for (const row of await rows.all()) {
+        const link = row.locator('a[href="/p/post/42/2"]')
+        const target = await link.boundingBox()
+        const button = await row.getByRole('button', { name: '标为已读' }).boundingBox()
+        assert.ok(target.width >= 40, 'long nickname and verb must leave a readable link')
+        assert.ok(target.x + target.width <= button.x, 'mark-read must not cover the link')
+        await link.click({ trial: true, position: { x: target.width - 5, y: target.height / 2 } })
+      }
+    } finally { await page.close() }
+  })
+}
+
+for (const cursor of [0, 42]) test('failed mentions page waits for manual retry at cursor ' + cursor, async () => {
   const page = await browser.newPage({ locale: 'zh-CN' })
   const requests = []
   const secondRequest = Promise.withResolvers()
@@ -142,6 +162,17 @@ test('a failed first page of mentions waits for a manual retry', async () => {
       },
       props: { notifications: [], total: 0, unreadCount: 0, pagination: { page: 1, hasNext: false } },
     }
+    if (cursor) {
+      payload.props = {
+        category: 'mentions', total: 1, unreadCount: 0,
+        notifications: [{
+          id: cursor, eventType: 'mention', isRead: true, createdAt: '2026-11-01T09:00:00Z',
+          actor: { id: 2, username: 'Alice' }, topic: { id: 42, title: 'First page', url: '/p/post/42/1' },
+          payload: { actorId: 2, templateKey: 'notifications.templates.mention' }, content: '', title: '',
+        }],
+        pagination: { page: 1, hasNext: true, nextUrl: '/api/forum/notifications?cursor=' + cursor },
+      }
+    }
     await page.route(origin + '/notifications', route => route.fulfill({
       contentType: 'text/html; charset=utf-8',
       body: `<!doctype html><html lang="zh"><body>
@@ -149,8 +180,10 @@ test('a failed first page of mentions waits for a manual retry', async () => {
         <div id="goose-app"></div><script type="module" src="/assets/src/site/main.ts"></script></body></html>`,
     }))
     await page.goto(origin + '/notifications')
-    await page.getByRole('heading', { name: '暂无通知' }).waitFor()
-    await page.getByRole('button', { name: '@我', exact: true }).click()
+    if (!cursor) {
+      await page.getByRole('heading', { name: '暂无通知' }).waitFor()
+      await page.getByRole('button', { name: '@我', exact: true }).click()
+    }
 
     const retry = page.getByRole('button', { name: '重试', exact: true })
     assert.equal(await Promise.race([
@@ -160,14 +193,15 @@ test('a failed first page of mentions waits for a manual retry', async () => {
     await page.getByRole('heading', { name: '通知加载失败', exact: true }).waitFor()
     assert.equal(await page.getByText('暂无通知', { exact: true }).count(), 0)
     await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-    assert.deepEqual(requests, [['mentions', 'all', '0']])
+    assert.deepEqual(requests, [['mentions', 'all', String(cursor)]])
+    if (cursor) assert.ok(await page.getByRole('link', { name: 'First page' }).isVisible())
 
     await retry.click()
     await secondRequest.promise
     allowSecondResponse.resolve()
     await page.getByRole('link', { name: 'Recovered mention' }).waitFor()
-    assert.equal(await page.locator('article').count(), 1)
-    assert.deepEqual(requests, [['mentions', 'all', '0'], ['mentions', 'all', '0']])
+    assert.equal(await page.locator('article').count(), cursor ? 2 : 1)
+    assert.deepEqual(requests, [['mentions', 'all', String(cursor)], ['mentions', 'all', String(cursor)]])
     await page.getByRole('checkbox').check()
     await page.getByRole('heading', { name: '暂无未读通知' }).waitFor()
     assert.equal(await retry.count(), 0)

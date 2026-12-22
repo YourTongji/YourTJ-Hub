@@ -6,12 +6,12 @@
         "eventType": "mention",
         "isRead": false,
         "createdAt": "2026-08-15T10:20:30Z",
-        "title": "notifications.templates.mention",
-        "content": "tongji_user 提到了你",
+        "title": "",
+        "content": "当前回复正文",
         "actor": {
           "id": 1024,
           "username": "tongji_user",
-          "avatarUrl": ""
+          "avatarUrl": "/static/pic/default-avatar.webp"
         },
         "topic": {
           "id": 512,
@@ -19,10 +19,9 @@
           "url": "/p/post/512/8"
         },
         "payload": {
-          "title": "notifications.templates.mention",
-          "content": "tongji_user 提到了你",
+          "content": "当前回复正文",
           "templateParams": {
-            "preview": "正文预览"
+            "preview": "当前回复正文"
           },
           "actorId": 1024,
           "actorName": "tongji_user",

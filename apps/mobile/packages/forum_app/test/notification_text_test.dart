@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:core/core.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
@@ -36,6 +38,43 @@ NotificationPayload notification({
 );
 
 void main() {
+  test(
+    'hidden replies keep their action and never display a cached preview',
+    () {
+      final item = notification(event: 'post_reply', content: 'old text');
+      final json = jsonDecode(jsonEncode(item)) as Map<String, dynamic>;
+      json.remove('contentUnavailable');
+      expect(NotificationPayload.fromJson(json).contentUnavailable, isFalse);
+      json['contentUnavailable'] = true;
+      final hidden = NotificationPayload.fromJson(json);
+      for (final locale in <AppLocalizations>[
+        AppLocalizationsZh(),
+        AppLocalizationsEn(),
+        AppLocalizationsDe(),
+        AppLocalizationsJa(),
+      ]) {
+        final (title, subtitle) = notificationText(hidden, locale);
+        expect(title, notificationText(item, locale).$1);
+        expect(subtitle, locale.notificationContentUnavailable);
+      }
+    },
+  );
+
+  test('likes use the short action in all four languages', () {
+    final item = notification(
+      event: 'like',
+      template: 'notifications.templates.like',
+    );
+    for (final (locale, expected) in [
+      (AppLocalizationsZh(), 'Alice 赞了你'),
+      (AppLocalizationsEn(), 'Alice gave you a like'),
+      (AppLocalizationsJa(), 'Alice があなたにいいねしました'),
+      (AppLocalizationsDe(), 'Alice hat dir ein Like gegeben'),
+    ]) {
+      expect(notificationText(item, locale).$1, expected);
+    }
+  });
+
   test(
     'review copy uses the reviewed subject instead of legacy preview text',
     () {
@@ -80,7 +119,31 @@ void main() {
       expect(rejected.$1, l10n.notificationReviewRejected);
       expect(rejected.$2, contains(l10n.notificationReviewRejectedDetail));
       // 并非所有被拒内容都可申诉：指引须指向条目上实际出现的申诉按钮，而不是无条件承诺可申诉。
-      expect(l10n.notificationReviewRejectedDetail, contains(l10n.appealAction));
+      expect(
+        l10n.notificationReviewRejectedDetail,
+        contains(l10n.appealAction),
+      );
+    }
+  });
+
+  test('a direct reply stays a reply even when it mentions its recipient', () {
+    for (final template in [null, 'notifications.templates.postReply']) {
+      final item = NotificationPayload.fromJson({
+        'id': 1,
+        'eventType': 'post_reply',
+        'isRead': false,
+        'createdAt': '',
+        'title': '',
+        'content': '',
+        'actor': {'id': 7, 'username': 'Alice'},
+        'payload': {
+          'actorId': 7,
+          'hasDirectMention': true,
+          'templateKey': ?template,
+        },
+      });
+      expect(notificationText(item, AppLocalizationsZh()).$1, 'Alice 回复了你');
+      expect(notificationEvent(item), 'post_reply');
     }
   });
 
@@ -119,6 +182,7 @@ void main() {
         },
       });
       expect(item.payload.templateKey, 'notifications.templates.mention');
+      expect(notificationText(item, AppLocalizationsZh()).$2, '查看内容');
       expect(
         notificationTarget(item),
         floor == 8 ? '/p/512?postNo=8' : '/p/512',

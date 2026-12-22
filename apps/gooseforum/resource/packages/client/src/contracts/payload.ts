@@ -1006,6 +1006,7 @@ export interface SponsorsRulePayload {
 }
 
 export interface NotificationsPageProps {
+  loadFailed?: boolean
   category?: NotificationCategory
   filter?: NotificationFilter
   total: number
@@ -1079,6 +1080,7 @@ export interface NotificationPayload {
   id: number
   eventType: string
   isRead: boolean
+  contentUnavailable?: boolean
   createdAt: string
   title: string
   content: string

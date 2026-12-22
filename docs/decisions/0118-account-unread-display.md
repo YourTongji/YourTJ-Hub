@@ -36,8 +36,10 @@ style/category changes preserve unrelated choices. Saving invalidates cached unr
 existing private invalidation hints.
 
 Status includes style, categories and optional exact notification and message totals. Notification
-flags/counts apply the same category predicates as the notification center; directly mentioned replies
-belong to mentions, unknown event types to system. Latest unread ID/type remain unfiltered for
+flags and counts use the same recipient event type as the notification center. A reply counts only
+as a reply even if it mentions the recipient. Other people mentioned in that post receive a mention.
+This also applies to historical replies with both reasons. Unknown event types belong to system.
+The latest unread ID and type remain unfiltered for
 independent browser delivery. Unknown totals render a dot. Muted conversations remain unread. Numeric
 labels cap visually at `99+`; dot mode omits quantities from accessibility labels too.
 

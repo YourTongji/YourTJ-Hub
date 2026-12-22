@@ -868,7 +868,7 @@ export async function markNotificationRead(notificationId: number): Promise<bool
   return readApiResponse<boolean>(response, t('api.markReadFailed'))
 }
 
-export async function fetchNotifications(filter: NotificationFilter, cursor = 0, limit = 20, category: NotificationCategory = 'all'): Promise<NotificationListResponse> {
+export async function fetchNotifications(filter: NotificationFilter | 'delivery', cursor = 0, limit = 20, category: NotificationCategory = 'all'): Promise<NotificationListResponse> {
   const params = new URLSearchParams({
     filter,
     category,
@@ -876,6 +876,7 @@ export async function fetchNotifications(filter: NotificationFilter, cursor = 0,
     limit: String(limit),
   })
   const response = await feedFetch(`/api/forum/notifications?${params.toString()}`, {
+    cache: filter === 'delivery' ? 'no-store' : undefined,
     headers: {
       Accept: 'application/json',
     },

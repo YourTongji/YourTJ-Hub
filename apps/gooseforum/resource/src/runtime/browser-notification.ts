@@ -1,4 +1,3 @@
-import { getPushPreferences } from './web-push'
 import { notificationText } from './notification-text'
 import { i18n } from './i18n'
 import { navigateAppTo } from './app-navigation'
@@ -10,7 +9,7 @@ import type { NotificationPayload } from '@gooseforum/client'
  *
  * 纯前端通道：复用 unread-status 的 30s 轮询结果，按最新未读通知 id（latestUnreadId）推进触发：
  * 页面处于后台时出现比已通知 id 更新的未读才弹系统通知，未读持续期间新通知不漏报；
- * 响应不含 id（旧版本/兜底）时保留「无未读 → 有未读」翻转语义。需要用户显式开启
+ * 无来源 id 或服务端无法确认投递资格时，只保留站内提示。需要用户显式开启
  * （设置页 privacy 开关）并授予权限；权限被拒时优雅降级为铃铛红点 + 文档标题，不影响现有行为。
  */
 
@@ -32,6 +31,15 @@ let channel: BroadcastChannel | null | undefined
 // （跨标签页/SW 由来源 ID 账本负责；无 ID 的旧响应保留时间窗）。
 let lastNotifiedUnreadId = 0
 let unreadGeneration = 0
+let retryPending = false
+
+// Clearing unread state and leaving an account both invalidate pending lookups,
+// including those waiting for a cross-tab lock or the Cache API.
+export function resetBrowserNotificationCursor() {
+  unreadGeneration++
+  lastNotifiedUnreadId = 0
+  retryPending = false
+}
 
 // 模块加载即打开去重频道（不等首次弹出）：Web Push（sw.js）在弹出通知后会
 // 向同一频道广播 {source, at}。若只在 markShown 时才懒建频道，首个轮询翻转发生在
@@ -163,7 +171,10 @@ function mentionTarget(item?: NotificationPayload): string {
 export function showBrowserNotification(type: string, item?: NotificationPayload, sourceId = item?.id ?? 0): boolean {
   const source = sourceId > 0 ? `notification:${sourceId}` : ''
   if (!canShowBrowserNotification(source)) return false
-  const target = item?.topic?.url || (type === 'mention' ? mentionTarget(item) : '/notifications')
+  const event = item?.eventType ?? type
+  const target = event === 'review_pending' || event === 'review_rejected'
+    ? '/settings?tab=content'
+    : item?.topic?.url || (event === 'mention' ? mentionTarget(item) : '/notifications')
   const notification = new window.Notification(i18n.global.t('notifications.title'), {
     body: notificationText(item ?? { eventType: type, payload: { actorId: 0 } }, i18n.global.t),
     icon: NOTIFICATION_ICON,
@@ -181,29 +192,21 @@ export function showBrowserNotification(type: string, item?: NotificationPayload
   return true
 }
 
-async function showSourceNotification(id: number, type: string) {
+async function showSourceNotification(id: number, type: string, isRetry: boolean) {
   const generation = unreadGeneration
   const source = `notification:${id}`
   if (!canShowBrowserNotification(source)) return
   let item: NotificationPayload | undefined
   try {
-    // Cursor is exclusive: this bounded query selects this exact notification,
-    // even if newer arrivals have changed the first page in the meantime.
-    const result = await fetchNotifications('all', id + 1, 1)
+    // The server rechecks the exact unread source against the shared push policy.
+    const result = await fetchNotifications('delivery', id + 1, 1)
     item = result.items.find(candidate => candidate.id === id)
   } catch {
-    // Preserve the generic mention notice when the detail request is unavailable.
+    // Only a failed lookup can retry. A denied source returns an empty list.
+    if (!isRetry && generation === unreadGeneration && id === lastNotifiedUnreadId) retryPending = true
+    return
   }
-  if (generation !== unreadGeneration || item?.isRead) return
-  try {
-    const preferences = await getPushPreferences()
-    const semantic = item?.payload.hasDirectMention ? 'mention' : item?.eventType || type
-    const group = ['mention','post_reply','comment'].includes(semantic) ? 'mentionsAndReplies'
-      : semantic === 'like' ? 'activity'
-        : ['follow','topic_post','wiki_updated'].includes(semantic) ? 'following' : 'system'
-    if (!preferences[group]) return
-    if (group === 'system' && preferences.systemDefaultOnly && !['review_approved','review_rejected'].includes(semantic)) return
-  } catch { return } // No account policy proof: keep the unread indicator without external presentation.
+  if (generation !== unreadGeneration || item?.isRead !== false || item.contentUnavailable) return
   const show = async () => {
     if (generation !== unreadGeneration) return
     let cache: Cache | undefined
@@ -214,7 +217,7 @@ async function showSourceNotification(id: number, type: string) {
         if (await cache.match(key)) return
       }
     } catch { cache = undefined }
-    if (!showBrowserNotification(type, item, id) || !cache) return
+    if (generation !== unreadGeneration || !showBrowserNotification(type, item, id) || !cache) return
     try {
       await cache.put(key, new Response('1'))
       const keys = await cache.keys()
@@ -232,27 +235,23 @@ async function showSourceNotification(id: number, type: string) {
  * 语义：页面可见时用户在看红点/页面本身，只推进游标不弹（避免「已见还补弹」）；
  * 切后台后新 id 才会触发；每轮只弹最新 id，按来源 ID 去重。
  */
-export function maybeNotifyUnread(previous: boolean, current: boolean, type: string, latestUnreadId = 0) {
+export function maybeNotifyUnread(_previous: boolean, current: boolean, type: string, latestUnreadId = 0) {
   if (!current) {
-    // 已读清零：重置游标
-    lastNotifiedUnreadId = 0
-    unreadGeneration++
+    resetBrowserNotificationCursor()
     return
   }
   const id = latestUnreadId > 0 ? latestUnreadId : 0
-  if (id <= 0) {
-    // 无 id（旧响应/兜底）：保留原翻转语义
-    if (!previous) showBrowserNotification(type)
-    return
-  }
+  if (!Number.isSafeInteger(id + 1) || id <= 0) return
   if (!document.hidden) {
+    unreadGeneration++
+    retryPending = false
     lastNotifiedUnreadId = Math.max(lastNotifiedUnreadId, id)
     return
   }
-  // 页面在后台
-  if (id > lastNotifiedUnreadId) {
-    // 先推进再尝试弹：去重窗口/权限缺失抑制时避免下轮对同一 id 重复尝试
-    lastNotifiedUnreadId = id
-    if (Number.isSafeInteger(id + 1)) return showSourceNotification(id, type)
-  }
+  const isRetry = retryPending && id === lastNotifiedUnreadId
+  if (id <= lastNotifiedUnreadId && !isRetry) return
+  // 先占用本次机会，避免请求未结束时重复轮询同一条通知。
+  lastNotifiedUnreadId = id
+  retryPending = false
+  return showSourceNotification(id, type, isRetry)
 }

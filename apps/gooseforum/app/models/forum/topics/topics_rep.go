@@ -169,11 +169,20 @@ func QueryById(startId uint64, limit int) (entities []*Entity) {
 // 显式返回查询错误：wiki 读路径（filterPublicPages）必须区分 DB 故障与空结果，
 // 不能把 topics 查询失败伪装成空 wiki（issue #287）。
 func GetMapByIds(ids []uint64) (map[uint64]Entity, error) {
+	return getMapByIDs(builder(), ids)
+}
+
+// GetPublishedMapByIds only exposes titles of public topics and wiki pages with a visible first post.
+func GetPublishedMapByIds(ids []uint64) (map[uint64]Entity, error) {
+	return getMapByIDs(builder().Where(ExportScopePredicate(tableName)).Where(FirstPostVisiblePredicate(tableName)), ids)
+}
+
+func getMapByIDs(query *gorm.DB, ids []uint64) (map[uint64]Entity, error) {
 	var list []Entity
 	if len(ids) == 0 {
 		return map[uint64]Entity{}, nil
 	}
-	err := builder().Where("id in ?", ids).Find(&list).Error
+	err := query.Where("id in ?", ids).Find(&list).Error
 	result := make(map[uint64]Entity, len(list))
 	for _, item := range list {
 		result[item.Id] = item
@@ -950,11 +959,40 @@ func PendingByAuthor(userID uint64, limit int) (entities []*Entity) {
 	return
 }
 
+// WikiNotificationSource contains only what a watcher notification may expose.
+type WikiNotificationSource struct {
+	ID    uint64
+	Title string
+	Path  string
+}
+
+// GetWikiNotificationSources checks the page, backing wiki topic and first
+// post together. Forum pushes continue to use the forum-only public scope.
+func GetWikiNotificationSources(ids []uint64) (map[uint64]WikiNotificationSource, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	var rows []WikiNotificationSource
+	err := builder().Select("topics.id, wiki_pages.title, wiki_pages.path").
+		Joins("JOIN wiki_pages ON wiki_pages.topic_id = topics.id AND wiki_pages.deleted_at IS NULL").
+		Where("topics.id IN ? AND topics.topic_type = ? AND wiki_pages.path <> ''", ids, TopicTypeWiki).
+		Where(publishedBasePredicate(tableName)).Where(FirstPostVisiblePredicate(tableName)).
+		Find(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[uint64]WikiNotificationSource, len(rows))
+	for _, row := range rows {
+		result[row.ID] = row
+	}
+	return result, nil
+}
+
 // GetPushSource returns only currently public topic metadata.
 func GetPushSource(id uint64) (Entity, error) {
 	var topic Entity
 	err := builder().
-		Select("id", "title").
+		Select("id", "title", "persona_uid").
 		Where(queryopt.Eq("id", id)).
 		Where(PublicScopePredicate(tableName)).
 		Where(FirstPostVisiblePredicate(tableName)).

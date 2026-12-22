@@ -83,6 +83,9 @@ import '../../../l10n/app_localizations.dart';
                   orElse: () => l10n.notificationNew,
                 ),
         };
+  if (item.contentUnavailable) {
+    return (title, l10n.notificationContentUnavailable);
+  }
   final isReview =
       event == 'review_pending' ||
       event == 'review_approved' ||
@@ -114,6 +117,14 @@ import '../../../l10n/app_localizations.dart';
   if (detail.isNotEmpty) {
     return (title, [subtitle, detail].where((s) => s.isNotEmpty).join('\n'));
   }
+  if (!isReview &&
+      subtitle.isEmpty &&
+      topic.isEmpty &&
+      (item.topic?.id ?? item.payload.topicId ?? 0) > 0 &&
+      event != 'wiki_updated' &&
+      event != 'system') {
+    return (title, l10n.contentReviewView);
+  }
   return (title, subtitle);
 }
 
@@ -140,25 +151,24 @@ String notificationAppeal(NotificationPayload item) {
   return '';
 }
 
+// List titles and icons follow the recipient event. Push copy may prefer a direct mention.
 String notificationEvent(NotificationPayload item) =>
-    item.payload.hasDirectMention
-    ? 'mention'
-    : switch (item.payload.templateKey ?? '') {
-        'notifications.templates.comment' => 'comment',
-        'notifications.templates.mention' => 'mention',
-        'notifications.templates.postReply' => 'post_reply',
-        'notifications.templates.topicPost' => 'topic_post',
-        'notifications.templates.follow' => 'follow',
-        'notifications.templates.badge' => 'badge',
-        'notifications.templates.like' => 'like',
-        'notifications.templates.repost' => 'repost',
-        'notifications.templates.quote' => 'quote',
-        'notifications.templates.wikiUpdated' => 'wiki_updated',
-        'notifications.templates.reviewPending' => 'review_pending',
-        'notifications.templates.reviewApproved' => 'review_approved',
-        'notifications.templates.reviewRejected' => 'review_rejected',
-        _ => item.eventType,
-      };
+    switch (item.payload.templateKey ?? '') {
+      'notifications.templates.comment' => 'comment',
+      'notifications.templates.mention' => 'mention',
+      'notifications.templates.postReply' => 'post_reply',
+      'notifications.templates.topicPost' => 'topic_post',
+      'notifications.templates.follow' => 'follow',
+      'notifications.templates.badge' => 'badge',
+      'notifications.templates.like' => 'like',
+      'notifications.templates.repost' => 'repost',
+      'notifications.templates.quote' => 'quote',
+      'notifications.templates.wikiUpdated' => 'wiki_updated',
+      'notifications.templates.reviewPending' => 'review_pending',
+      'notifications.templates.reviewApproved' => 'review_approved',
+      'notifications.templates.reviewRejected' => 'review_rejected',
+      _ => item.eventType,
+    };
 
 String notificationActorName(
   NotificationPayload item,

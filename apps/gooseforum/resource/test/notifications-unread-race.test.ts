@@ -5,7 +5,7 @@ import type { NotificationPayload, NotificationsPageProps } from '@gooseforum/cl
 
 const api = vi.hoisted(() => ({ fetchNotifications: vi.fn(), markAllNotificationsRead: vi.fn(), markNotificationRead: vi.fn() }))
 vi.mock('../src/runtime/api', () => api)
-vi.mock('../src/runtime/browser-notification', () => ({ maybeNotifyUnread: vi.fn() }))
+vi.mock('../src/runtime/browser-notification', () => ({ maybeNotifyUnread: vi.fn(), resetBrowserNotificationCursor: vi.fn() }))
 vi.mock('../src/runtime/document-title', () => ({ setUnreadMessagesDocumentTitle: vi.fn() }))
 
 let status: ReturnType<typeof import('../src/runtime/unread-status').useUnreadStatus>
@@ -415,6 +415,32 @@ test('a failed optimistic read restores only the decrement actually applied to a
   expect(wrapper!.findAll('article button')).toHaveLength(1)
   expect(wrapper!.find('[data-unread-summary]').exists()).toBe(false)
   expectCount(0)
+})
+
+test('mark-all from unread clears a stale pagination error when returning to all', async () => {
+  api.fetchNotifications
+    .mockResolvedValueOnce({ ...payload(1), hasNext: true, nextCursor: 42 })
+    .mockRejectedValueOnce(new Error('Failed second page'))
+    .mockResolvedValueOnce(payload(1))
+    .mockResolvedValueOnce({ ...payload(0), items: [] })
+    .mockResolvedValueOnce({ ...payload(0), items: [{ ...item, isRead: true }] })
+  api.markAllNotificationsRead.mockResolvedValueOnce(true)
+  await mountPage()
+  await click('Mentions')
+  await flushPromises()
+  await click('Load more')
+  await flushPromises()
+  expect(wrapper!.text()).toContain('Failed second page')
+  const unread = wrapper!.get('input[type="checkbox"]')
+  await unread.setValue(true)
+  await flushPromises()
+  await click('Mark all read')
+  await flushPromises()
+  await unread.setValue(false)
+  await flushPromises()
+  expect(wrapper!.text()).not.toContain('Failed second page')
+  expect(api.fetchNotifications).toHaveBeenLastCalledWith('all', 0, 20, 'mentions')
+  expect(wrapper!.text()).toContain('Campus')
 })
 
 test('mark-all reconciles notifications that arrived after the server applied it', async () => {

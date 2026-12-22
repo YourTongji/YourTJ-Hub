@@ -57,24 +57,13 @@ func notifyWatchers(topicId uint64, pagePath string, title string, editorId uint
 			if userId == editorId {
 				continue
 			}
+			payload := eventNotification.NotificationPayload{TemplateKey: eventNotification.TemplateWikiUpdated, ActorId: editorId}
+			payload.SetWikiSource(topicId, title, pagePath)
 			notifications = append(notifications, &eventNotification.Entity{
 				UserId:    userId,
 				EventType: eventNotification.EventTypeWikiUpdated,
 				TopicID:   topicId,
-				Payload: eventNotification.NotificationPayload{
-					Title:       title,
-					Content:     title,
-					TemplateKey: eventNotification.TemplateWikiUpdated,
-					TemplateParams: eventNotification.NotificationTemplateParams{
-						Preview: title,
-					},
-					ActorId:    editorId,
-					TopicId:    topicId,
-					TopicTitle: title,
-					Extra: eventNotification.Extra{
-						ProfileURL: "/wiki/" + pagePath,
-					},
-				},
+				Payload:   payload,
 			})
 		}
 		if len(notifications) > 0 {

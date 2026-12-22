@@ -746,9 +746,10 @@ The following presets apply when the display is flat.
   Session changes clear pending relationship state. Self rows and old-server rows without relationship
   state omit the action; guests are directed to sign-in and return to the viewed list before following,
   without automatically replaying the action.
-- `Current`: notification entries use a small event glyph (pink heart for likes), the actor's
+- `Current`: notification entries use the same short like action as Web (赞了你 in Chinese). They show a small event glyph (pink heart for likes), the actor's
   avatar, a bold actor name within the localized action, inline time and a muted three-line preview.
-  Avatar URLs are resolved in a server batch; likes without a stored preview use the visible reply excerpt.
+  Avatar URLs are resolved in a server batch. Interaction previews use the current visible post.
+  Unavailable content keeps its read state and shows a localized notice in place of the preview.
   Member avatars open a profile preview, while actor names open the full profile; persona targets
   retain their anonymous profile. These actions are independent of the notification's read action. Unread dots,
   acknowledged-read updates and failure retries remain available.
@@ -877,8 +878,9 @@ The following presets apply when the display is flat.
   the app reloads actual messages, notification lists and unread badges through REST.
   Notification settings include account-synced badge categories (replies, mentions, likes, following,
   system), defaulting to all and allowing none, independently of number/dot style and push consent.
-  Directly mentioned replies belong to mentions. Filtering changes navigation notification counts only;
-  notification lists, read state and private-message badges retain their semantics. Reconnects and
+  Direct replies count only toward Replies even when they mention the recipient. Other people mentioned
+  in the same post receive a notification under Mentions. Filtering affects only navigation notification
+  counts. Notification lists, read state and private-message badges retain their semantics. Reconnects and
   resumed sessions reconcile again, and a failed or unsupported stream uses foreground polling until
   delivery recovers. Account changes cancel the previous connection and discard stale unread responses.
   Background push delivery is not provided by this stream.

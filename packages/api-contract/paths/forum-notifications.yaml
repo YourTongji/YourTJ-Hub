@@ -42,7 +42,7 @@ getNotifications:
     description: |
       Cursor-paginated notification feed (mounts NoUpdateUserActivity). Query
       binding is strict: malformed values fail with HTTP 400 and
-      `common.request.parseFailed`. A filter outside ""/all/unread fails with
+      `common.request.parseFailed`. A filter outside ""/all/unread/delivery fails with
       `common.request.invalidParams` (HTTP 200). limit <= 0 falls back to 20 and
       values above 50 clamp to 50. A service-side query failure surfaces as HTTP
       200 `common.request.parseFailed` with params error. Pass the returned
@@ -57,13 +57,13 @@ getNotifications:
           type: string
           enum: [all, mentions, replies, likes, following, system]
           default: all
-          description: Filter before pagination, independent of read status. Direct mentions take precedence over replies; unknown historical event types belong to system.
+          description: Filter by recipient event type before pagination, independently of read status. A reply that also mentions its recipient stays in replies. Other recipients mentioned in the same post receive a mention. Unknown historical event types belong to system.
       - name: filter
         in: query
         schema:
           type: string
-          enum: ['', all, unread]
-          description: Empty or `all` returns every notification, `unread` restricts to unread ones; any other value fails with `common.request.invalidParams` (HTTP 200).
+          enum: ['', all, unread, delivery]
+          description: Empty or `all` returns every notification, `unread` restricts to unread ones; `delivery` checks only the caller's unread notification at cursor minus one against external push policy (limit 1, category all or omitted). Delivery omits body previews, including first-post excerpts used as titles. Denied or missing sources return an empty list without advancing the cursor. A failed delivery lookup returns `common.operation.failed`.
       - name: cursor
         in: query
         schema:
@@ -92,6 +92,8 @@ getNotifications:
                 externalValue: ../fixtures/notifications-like-preview-success.json
               mention:
                 externalValue: ../fixtures/notifications-mention-success.json
+              delivery:
+                externalValue: ../fixtures/notifications-delivery-success.json
               invalidFilter:
                 externalValue: ../fixtures/invalid-params.json
       '400':
