@@ -1121,9 +1121,14 @@ change. The header keeps a small outer margin for its primary action.
   the current selection visually and announce their label, enabled state and format toggle together;
   undo and redo are disabled when their respective history is empty. The heading tool applies
   heading 2 with a tap and opens a level sheet on long press that offers heading 1–3 (matching the
-  Markdown round-trip); the current level is checked and re-picking it clears the heading. Moments
-  and questions show the image control while the keyboard is open and otherwise use the gallery
-  tile. Rich and simple body text use the same mobile reading scale. Preview hides the writing row.
+  Markdown round-trip); the current level is checked and re-picking it clears the heading.
+  Rich and simple body text use the same mobile reading scale. Preview hides the writing row.
+- `Current`: moments and questions share the topic reply keyboard and sticker panel behavior.
+  The image button, sticker/keyboard switch and hide button stay in that order while typing or
+  choosing stickers. The panel uses the last settled keyboard height when space permits. The
+  toolbar holds its position while the two surfaces trade places. Hide dismisses the active
+  surface and keeps the draft. When both are closed, hide is disabled and the gallery tile
+  provides image selection.
 - `Current`: photo uploads never block writing. Typing, stickers and further photo picks continue
   while earlier photos upload in order. Each article photo lands where the caret was when it was
   picked, following later edits; a compact thumbnail tray above the writing row shows progress,

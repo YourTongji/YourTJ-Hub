@@ -36,6 +36,7 @@ class GfInputAccessorySlot extends StatefulWidget {
     required this.panelBuilder,
     required this.availableHeight,
     this.minPanelHeight = 0,
+    this.minSearchHeight = 0,
     this.maxPanelWidth = 560,
   });
 
@@ -55,6 +56,9 @@ class GfInputAccessorySlot extends StatefulWidget {
   /// Content height the panel needs to be useful, bottom safe area excluded.
   /// The panel is at least this tall, still within the [availableHeight] cap.
   final double minPanelHeight;
+
+  /// Space for a search field beside the grid in short landscape windows.
+  final double minSearchHeight;
   final double maxPanelWidth;
 
   @override
@@ -270,10 +274,14 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
         open &&
         widget.panelFocusNode.hasFocus &&
         !widget.panelFocusNode.hasPrimaryFocus;
+    final searchRoom = math.max(0.0, widget.availableHeight - floor);
     final double panelHeight = searching
         ? math.min(
             _panelHeight(),
-            math.max(0.0, (widget.availableHeight - floor) * .3),
+            math.max(
+              searchRoom * .3,
+              math.min(searchRoom, widget.minSearchHeight),
+            ),
           )
         : _panelHeight();
     final Widget? panel = _panelMounted

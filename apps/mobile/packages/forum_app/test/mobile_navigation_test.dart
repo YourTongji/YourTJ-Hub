@@ -9,6 +9,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:forum_app/src/widgets/account_drawer.dart';
+import 'package:forum_app/src/widgets/compose_menu.dart';
 import 'package:forum_app/src/widgets/root_surface.dart';
 
 import 'fixtures/page_fixtures.dart';
@@ -122,6 +123,32 @@ bool _hasMissingMaterialText(WidgetTester tester) {
 }
 
 void main() {
+  testWidgets(
+    'anchored compose menu stays compact and lists questions before articles',
+    (tester) async {
+      await pumpNavigation(tester);
+      final anchor = tester.element(
+        find.byKey(const ValueKey('root-compose-action')),
+      );
+      final menu = showComposeMenu(anchor);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSize(find.byType(GfMenuSurface)).width,
+        inInclusiveRange(108, 120),
+      );
+      final l10n = AppLocalizations.of(anchor);
+      final items = tester.widgetList<GfMenuItem>(find.byType(GfMenuItem));
+      expect(items.map((item) => item.label), [
+        l10n.publishMoment,
+        l10n.publishQuestion,
+        l10n.publishArticle,
+      ]);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await menu;
+    },
+  );
+
   for (final value in [2, 3, 1]) {
     testWidgets('compose first level routes type $value only after choosing', (
       tester,
@@ -179,6 +206,10 @@ void main() {
     expect(opacityOf('x'), 1);
     expect(_hasMissingMaterialText(tester), isFalse);
     expect(opacityOf('plus'), 0);
+    double itemY(int type) =>
+        tester.getCenter(find.byKey(ValueKey('compose-$type'))).dy;
+    expect(itemY(2), lessThan(itemY(1)));
+    expect(itemY(1), lessThan(itemY(3)));
     for (final type in [1, 2, 3]) {
       expect(
         find.descendant(

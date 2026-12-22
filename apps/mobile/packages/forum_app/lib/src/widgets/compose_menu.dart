@@ -8,6 +8,13 @@ import 'package:ui_kit/ui_kit.dart';
 import '../../l10n/app_localizations.dart';
 import '../pages/publish/publish_type.dart';
 
+const _minComposeMenuWidth = 120.0;
+const _composeOrder = [
+  PublishType.moment,
+  PublishType.question,
+  PublishType.article,
+];
+
 /// Anchor the chooser to a toolbar control or, with [bottom], a floating
 /// action button. Both presentations block taps on the underlying feed.
 Future<void> showComposeMenu(
@@ -19,9 +26,10 @@ Future<void> showComposeMenu(
   final type = bottom == null
       ? await showGfPopoverMenu<PublishType>(
           context,
-          maxWidth: 220,
+          minWidth: _minComposeMenuWidth,
+          maxWidth: _composeMenuWidth(context, l10n),
           items: [
-            for (final option in PublishType.values)
+            for (final option in _composeOrder)
               GfPopoverMenuItem(
                 value: option,
                 label: option.label(l10n),
@@ -37,6 +45,27 @@ Future<void> showComposeMenu(
       context.push('/publish?type=${type.value}');
     }
   }
+}
+
+double _composeMenuWidth(BuildContext context, AppLocalizations l10n) {
+  final style = GfTheme.typographyOf(
+    context,
+  ).body.copyWith(fontWeight: FontWeight.w400);
+  final labelWidth = _composeOrder
+      .map(
+        (type) => TextPainter.computeWidth(
+          text: TextSpan(text: type.label(l10n), style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        ),
+      )
+      .reduce(math.max);
+  // Surface padding, item padding, leading icon and label gap.
+  const chrome = 2 * 6 + 2 * GfSpace.md + 28 + GfSpace.md;
+  return (chrome + labelWidth.ceilToDouble())
+      .clamp(_minComposeMenuWidth, 220.0)
+      .toDouble();
 }
 
 Future<PublishType?> _floatingChooser(
@@ -61,7 +90,6 @@ Future<PublishType?> _floatingChooser(
               sourceRight +
               MediaQuery.paddingOf(context).right)
           .clamp(0.0, window.size.width);
-  final options = PublishType.values;
   return showGeneralDialog<PublishType>(
     context: context,
     barrierDismissible: true,
@@ -92,13 +120,13 @@ Future<PublishType?> _floatingChooser(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    for (final (index, option) in options.indexed)
+                    for (final (index, option) in _composeOrder.indexed)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: _RiseFromAction(
                           animation: animation,
                           // The item nearest the action arrives first.
-                          order: options.length - 1 - index,
+                          order: _composeOrder.length - 1 - index,
                           child: GfGlassButton(
                             key: ValueKey('compose-${option.value}'),
                             autofocus: option == PublishType.moment,

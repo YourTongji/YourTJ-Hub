@@ -866,6 +866,9 @@ void main() {
           expect(tester.takeException(), isNull);
           tester.view.viewInsets = const FakeViewPadding();
           await tester.tap(find.byTooltip('键盘'));
+          await tester.pump();
+          // No IME insets arrive here. Let the hardware-keyboard hold expire.
+          await tester.pump(const Duration(milliseconds: 650));
           await tester.pumpAndSettle();
           expect(find.byType(StickerPicker), findsNothing);
           expect(tester.testTextInput.isVisible, isTrue);
@@ -1381,6 +1384,76 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 800));
   });
+
+  for (final type in [1, 2]) {
+    testWidgets(
+      'short composer keeps the keyboard and picker aligned type=$type',
+      (tester) async {
+        usePhoneViewport(tester);
+        tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+        await pumpPublishPage(
+          tester,
+          editing: false,
+          contentType: type,
+          withStickers: true,
+        );
+        final editor = find.byKey(const Key('publish-editor'));
+        final tools = find.byKey(const Key('publish-writing-tools'));
+        final toggle = find.byTooltip('表情库');
+        final hide = find.byTooltip('收起键盘');
+        await tester.enterText(editor, 'Before after');
+        final input = tester.widget<TextField>(editor).controller!;
+        const caret = TextSelection.collapsed(offset: 6);
+        input.selection = caret;
+        tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 200));
+        final origin = tester.getCenter(toggle);
+        final bodyTop = tester.getTopLeft(editor).dy;
+        final hidePosition = tester.getCenter(hide);
+        expect(hidePosition.dy, origin.dy);
+        expect(hidePosition.dx, greaterThan(origin.dx));
+        expect(tester.getBottomLeft(tools).dy, 844 - 336);
+
+        Future<void> frame(double inset, Finder switchButton) async {
+          tester.view
+            ..viewInsets = FakeViewPadding(bottom: inset)
+            ..padding = FakeViewPadding(bottom: inset == 0 ? 24 : 0);
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(
+            tester.getCenter(switchButton),
+            origin,
+            reason: 'inset $inset',
+          );
+          expect(tester.getTopLeft(editor).dy, bodyTop, reason: 'inset $inset');
+        }
+
+        await tester.tap(toggle);
+        for (final h in [336.0, 225.0, 80.0, 0.0]) {
+          await frame(h, find.byTooltip('键盘'));
+        }
+        await tester.pumpAndSettle();
+        expect(tester.getCenter(find.byTooltip('收起表情')), hidePosition);
+        await tester.tap(find.byTooltip('键盘'));
+        for (final h in [0.0, 80.0, 225.0, 336.0]) {
+          await frame(h, toggle);
+        }
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(editor).focusNode!.hasFocus, isTrue);
+        expect(input.selection, caret);
+        expect(input.text, 'Before after');
+        await tester.tap(toggle);
+        tester.view.viewInsets = const FakeViewPadding();
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('收起表情'));
+        await tester.pumpAndSettle();
+        expect(find.byType(StickerPicker), findsNothing);
+        expect(find.byKey(const Key('publish-gallery-add')), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 1));
+      },
+    );
+  }
 
   testWidgets('software keyboard leaves a useful moment writing viewport', (
     tester,
@@ -2018,7 +2091,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 600));
   });
 
-  for (final type in [2, 3]) {
+  for (final type in [1, 2, 3]) {
     testWidgets('dismiss keyboard preserves type $type draft', (tester) async {
       await pumpPublishPage(tester, editing: false, contentType: type);
       final editor = type == 3
@@ -2033,7 +2106,7 @@ void main() {
       final rich = type == 3
           ? tester.widget<QuillEditor>(editor).controller
           : null;
-      final simple = type == 2
+      final simple = type != 3
           ? tester.widget<TextField>(editor).controller
           : null;
       if (rich != null) rich.replaceText(0, 0, 'Unsent article', null);
