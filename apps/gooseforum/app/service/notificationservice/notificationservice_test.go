@@ -5,6 +5,7 @@ import (
 
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/eventNotification"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 )
@@ -32,15 +33,23 @@ func TestNormalizePageSize(t *testing.T) {
 
 func TestHydrateReviewKeepsReviewedVersionSubject(t *testing.T) {
 	conn := db.Connect()
-	if err := conn.AutoMigrate(&topics.Entity{}, &users.EntityComplete{}); err != nil {
+	if err := conn.AutoMigrate(&topics.Entity{}, &posts.Entity{}, &users.EntityComplete{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, liveTitle := range []string{"", "Old public title"} {
-		topic := topics.Entity{Title: liveTitle}
+		topic := topics.Entity{Title: liveTitle, Status: 1}
 		if err := conn.Create(&topic).Error; err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { conn.Delete(&topic) })
+		t.Cleanup(func() { conn.Unscoped().Delete(&topic) })
+		first := posts.Entity{TopicId: topic.Id, PostNo: 1}
+		if err := conn.Create(&first).Error; err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { conn.Unscoped().Delete(&first) })
+		if err := conn.Model(&topic).Update("first_post_id", first.Id).Error; err != nil {
+			t.Fatal(err)
+		}
 		for _, event := range []string{eventNotification.EventTypeReviewPending, eventNotification.EventTypeReviewApproved, eventNotification.EventTypeReviewRejected} {
 			subject := "Candidate body excerpt"
 			if event == eventNotification.EventTypeReviewRejected {

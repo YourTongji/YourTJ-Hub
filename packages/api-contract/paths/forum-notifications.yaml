@@ -57,7 +57,7 @@ getNotifications:
           type: string
           enum: [all, mentions, replies, likes, following, system]
           default: all
-          description: Filter before pagination, independent of read status. Direct mentions take precedence over replies; unknown historical event types belong to system.
+          description: Filter by recipient event type before pagination, independently of read status. A reply that also mentions its recipient stays in replies. Other recipients mentioned in the same post receive a mention. Unknown historical event types belong to system.
       - name: filter
         in: query
         schema:

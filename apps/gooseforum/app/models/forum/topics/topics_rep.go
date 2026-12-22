@@ -169,11 +169,20 @@ func QueryById(startId uint64, limit int) (entities []*Entity) {
 // 显式返回查询错误：wiki 读路径（filterPublicPages）必须区分 DB 故障与空结果，
 // 不能把 topics 查询失败伪装成空 wiki（issue #287）。
 func GetMapByIds(ids []uint64) (map[uint64]Entity, error) {
+	return getMapByIDs(builder(), ids)
+}
+
+// GetPublishedMapByIds only exposes titles of public topics and wiki pages with a visible first post.
+func GetPublishedMapByIds(ids []uint64) (map[uint64]Entity, error) {
+	return getMapByIDs(builder().Where(ExportScopePredicate(tableName)).Where(FirstPostVisiblePredicate(tableName)), ids)
+}
+
+func getMapByIDs(query *gorm.DB, ids []uint64) (map[uint64]Entity, error) {
 	var list []Entity
 	if len(ids) == 0 {
 		return map[uint64]Entity{}, nil
 	}
-	err := builder().Where("id in ?", ids).Find(&list).Error
+	err := query.Where("id in ?", ids).Find(&list).Error
 	result := make(map[uint64]Entity, len(list))
 	for _, item := range list {
 		result[item.Id] = item

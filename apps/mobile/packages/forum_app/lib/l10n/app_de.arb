@@ -1693,7 +1693,7 @@
   "unreadStyleSaving": "Anzeige wird gespeichert…",
   "previewBuildPending": "Ein neuer Dev-Build wird erstellt. Dies ist noch der neueste verfügbare Build für diese Plattform.",
   "unreadBadgeCategoriesTitle": "Kategorien für Benachrichtigungsabzeichen",
-  "unreadBadgeCategoriesHint": "Nur ausgewählte Kategorien zählen zum Abzeichen. Antworten mit direkter @-Erwähnung zählen als Erwähnungen. Lesestatus, Push-Mitteilungen und Abzeichen privater Nachrichten bleiben unverändert.",
+  "unreadBadgeCategoriesHint": "Nur ausgewählte Kategorien zählen zum Abzeichen. Antworten an dich zählen nur unter „Antworten“, auch wenn du darin erwähnt wirst. Lesestatus, Push-Mitteilungen und Abzeichen privater Nachrichten bleiben unverändert.",
   "settingsCommentView": "Kommentaransicht",
   "settingsCommentViewTreeDesc": "Antworten unter jedem Kommentar gruppieren",
   "settingsCommentViewFlatDesc": "Antworten chronologisch mit Zitat anzeigen",

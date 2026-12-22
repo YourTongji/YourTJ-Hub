@@ -4895,7 +4895,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get unreadBadgeCategoriesHint =>
-      'Only selected categories count toward notification badges. Replies containing a direct @ mention count as Mentions. This does not mark notifications read or change push or private message badges.';
+      'Only selected categories count toward notification badges. Direct replies count only toward Replies, even if they also mention you. This does not mark notifications read or change push or private message badges.';
 
   @override
   String get settingsCommentView => 'Comment view';

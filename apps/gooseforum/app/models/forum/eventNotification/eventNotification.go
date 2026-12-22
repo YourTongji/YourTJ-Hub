@@ -100,6 +100,11 @@ type NotificationPayload struct {
 	Extra Extra `json:"metadata"`
 }
 
+// ClearTopicSnapshot keeps the link and actor but removes all cached text.
+func (p *NotificationPayload) ClearTopicSnapshot() {
+	p.Title, p.TopicTitle, p.Content, p.TemplateParams.Preview = "", "", "", ""
+}
+
 // NotificationTemplateParams 只承载正文预览；徽章/关注等结构化字段
 // 统一走 Extra（metadata），不再双写（简化落地中候选1）。
 type NotificationTemplateParams struct {

@@ -75,7 +75,7 @@ func HydrateNotifications(rows []*eventNotification.Entity) (Page, error) {
 			topicIDs = append(topicIDs, p.TopicId)
 		}
 	}
-	topicMap, err := topics.GetMapByIds(topicIDs)
+	topicMap, err := topics.GetPublishedMapByIds(topicIDs)
 	if err != nil {
 		return Page{}, fmt.Errorf("load notification topic titles: %w", err)
 	}
@@ -97,6 +97,9 @@ func HydrateNotifications(rows []*eventNotification.Entity) (Page, error) {
 		}
 		if topic, ok := page.Topics[p.TopicId]; ok {
 			p.TopicTitle = topic.Title
+		} else if p.TopicId != 0 && n.EventType != eventNotification.EventTypeSystem && n.EventType != eventNotification.EventTypeWikiUpdated {
+			// Missing and non-public topics must never fall back to an old snapshot.
+			p.ClearTopicSnapshot()
 		}
 	}
 	return page, nil

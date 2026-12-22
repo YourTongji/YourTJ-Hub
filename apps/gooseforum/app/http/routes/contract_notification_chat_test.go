@@ -143,27 +143,37 @@ func TestUnreadStatusHTTPContract(t *testing.T) {
 	})
 }
 
+func createNotificationContractTopic(t *testing.T, conn *gorm.DB, userID uint64) topics.Entity {
+	t.Helper()
+	if err := conn.AutoMigrate(&topics.Entity{}, &posts.Entity{}); err != nil {
+		t.Fatal(err)
+	}
+	topic := topics.Entity{Id: 512, UserId: userID, Status: 1, FirstPostId: 978605, Title: "期中复习资料汇总"}
+	first := posts.Entity{Id: topic.FirstPostId, TopicId: topic.Id, PostNo: 1, UserId: userID, Content: topic.Title}
+	for _, row := range []any{&topic, &first} {
+		if err := conn.Create(row).Error; err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { conn.Unscoped().Delete(row) })
+	}
+	return topic
+}
+
 func TestNotificationListHTTPContract(t *testing.T) {
 	t.Run("like hydrates public avatar and visible reply preview", func(t *testing.T) {
 		conn, router := setupNotificationChatContractTest(t)
-		if err := conn.AutoMigrate(&topics.Entity{}, &posts.Entity{}); err != nil {
-			t.Fatal(err)
-		}
 		user := createHTTPContractUser(t, conn, contractTestID())
 		actor := users.EntityComplete{Id: 978601, Username: "preview_actor", AvatarUrl: "/static/pic/3.webp"}
 		if err := conn.Create(&actor).Error; err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { conn.Unscoped().Delete(&actor) })
-		topic := topics.Entity{Id: 512, UserId: user.Id, Status: 1, FirstPostId: 978605, Title: "期中复习资料汇总"}
-		reply := posts.Entity{Id: 4096, TopicId: 512, PostNo: 8, UserId: user.Id, Content: "**Readable** reply"}
-		first := posts.Entity{Id: 978605, TopicId: topic.Id, PostNo: 1, UserId: user.Id, Content: topic.Title}
-		for _, row := range []any{&topic, &first, &reply} {
-			if err := conn.Create(row).Error; err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { conn.Unscoped().Delete(row) })
+		topic := createNotificationContractTopic(t, conn, user.Id)
+		reply := posts.Entity{Id: 4096, TopicId: topic.Id, PostNo: 8, UserId: user.Id, Content: "**Readable** reply"}
+		if err := conn.Create(&reply).Error; err != nil {
+			t.Fatal(err)
 		}
+		t.Cleanup(func() { conn.Unscoped().Delete(&reply) })
 		createContractNotification(t, conn, 978604, user.Id, eventNotification.EventTypeLike, false, eventNotification.NotificationPayload{
 			TemplateKey: eventNotification.TemplateLike, ActorId: actor.Id, ActorName: actor.Username, TopicId: 512, TopicTitle: topic.Title, PostId: 4096, PostNo: 8,
 		}, time.Date(2026, 8, 15, 10, 20, 30, 0, time.UTC))
@@ -208,9 +218,7 @@ func TestNotificationListHTTPContract(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		conn, router := setupNotificationChatContractTest(t)
 		user := createHTTPContractUser(t, conn, contractTestID())
-		// 固定 id/时间戳/payload；actor/topic 名称直接存于 payload（hydrate 为
-		// best-effort 补强，无对应 users/topics 行时保留存储值），使响应与确定性
-		// fixture 精确一致。
+		createNotificationContractTopic(t, conn, user.Id)
 		createContractNotification(t, conn, 2048, user.Id, eventNotification.EventTypePostReply, false,
 			eventNotification.NotificationPayload{
 				Title:      "你的回复收到了新回复",
@@ -233,9 +241,7 @@ func TestNotificationListHTTPContract(t *testing.T) {
 	t.Run("mention success", func(t *testing.T) {
 		conn, router := setupNotificationChatContractTest(t)
 		user := createHTTPContractUser(t, conn, contractTestID())
-		// 固定 id/时间戳/payload；actor/topic 名称直接存于 payload（hydrate 为
-		// best-effort 补强，无对应 users/topics 行时保留存储值），使响应与确定性
-		// fixture 精确一致。
+		createNotificationContractTopic(t, conn, user.Id)
 		createContractNotification(t, conn, 2049, user.Id, eventNotification.EventTypeMention, false,
 			eventNotification.NotificationPayload{
 				HasDirectMention: true,

@@ -1954,7 +1954,7 @@ export default {
     unreadIndicator: "Ungelesen",
     unreadStyleNumbers: "Ungelesene Anzahl anzeigen",
     unreadCategories: "Im Badge gezählte Benachrichtigungen",
-    unreadCategoriesHint: "Gilt für dieses Konto und nur für Benachrichtigungs-Badges. Lesestatus, Push und Privatnachrichten bleiben unverändert. Antworten mit direkter {'@'}Erwähnung zählen als Erwähnungen. Ohne Auswahl wird das Benachrichtigungs-Badge ausgeblendet.",
+    unreadCategoriesHint: "Gilt für dieses Konto und nur für Benachrichtigungs-Badges. Lesestatus, Push und Privatnachrichten bleiben unverändert. Antworten an dich zählen nur unter „Antworten“, auch wenn du darin erwähnt wirst. Ohne Auswahl wird das Benachrichtigungs-Badge ausgeblendet.",
     unreadStyleHint: "Ausgeschaltet erscheinen nur Punkte. Die Einstellung gilt für dieses Konto im Web und in der App. Lesestatus und Push-Mitteilungen bleiben gleich.",
     unreadStyleSaving: "Anzeige wird gespeichert…",
     systemPushDefaultDescription: "Standardmäßig werden nur Prüfergebnisse gemeldet. Erneutes Einschalten aktiviert auch gewöhnliche Systemhinweise und Abzeichen.",

@@ -3654,7 +3654,7 @@ export interface paths {
         /**
          * Set the caller's account-wide unread indicator preferences
          * @description Changes display only: badgeCategories filters notification badge flags/counts, not stored unread facts, notification lists, messages or push consent.
-         *     Category semantics match the notification center: directly mentioned replies are mentions; unknown event types are system.
+         *     Badge counts follow the notification center. A reply counts only toward replies even if it mentions its recipient. Separate mention events count toward mentions. Unknown event types belong to system.
          *     Default categories include replies, mentions, likes, following and system. An empty array disables notification badges.
          *     Applies only to the caller, with last committed write winning per supplied field across devices; omitted/null fields are preserved. Pending email
          *     activation is allowed for this self-service preference; frozen accounts remain blocked.
@@ -17472,7 +17472,7 @@ export interface components {
         DisplayBadgesRequest: {
             badgeCodes: string[];
         };
-        /** @description Account-wide notification badge selection. Default all; empty means none. Replies with a direct mention count as mentions. */
+        /** @description Account-wide notification badge selection. All categories are selected by default. An empty array selects none. Replies that also mention their recipient count only toward replies. */
         categories: ("replies" | "mentions" | "likes" | "following" | "system")[];
         value: {
             /**

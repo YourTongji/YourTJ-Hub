@@ -877,8 +877,9 @@ The following presets apply when the display is flat.
   the app reloads actual messages, notification lists and unread badges through REST.
   Notification settings include account-synced badge categories (replies, mentions, likes, following,
   system), defaulting to all and allowing none, independently of number/dot style and push consent.
-  Directly mentioned replies belong to mentions. Filtering changes navigation notification counts only;
-  notification lists, read state and private-message badges retain their semantics. Reconnects and
+  Direct replies count only toward Replies even when they mention the recipient. Other people mentioned
+  in the same post receive a notification under Mentions. Filtering affects only navigation notification
+  counts. Notification lists, read state and private-message badges retain their semantics. Reconnects and
   resumed sessions reconcile again, and a failed or unsupported stream uses foreground polling until
   delivery recovers. Account changes cancel the previous connection and discard stale unread responses.
   Background push delivery is not provided by this stream.

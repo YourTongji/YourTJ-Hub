@@ -8741,7 +8741,7 @@ abstract class AppLocalizations {
   /// No description provided for @unreadBadgeCategoriesHint.
   ///
   /// In en, this message translates to:
-  /// **'Only selected categories count toward notification badges. Replies containing a direct @ mention count as Mentions. This does not mark notifications read or change push or private message badges.'**
+  /// **'Only selected categories count toward notification badges. Direct replies count only toward Replies, even if they also mention you. This does not mark notifications read or change push or private message badges.'**
   String get unreadBadgeCategoriesHint;
 
   /// No description provided for @settingsCommentView.

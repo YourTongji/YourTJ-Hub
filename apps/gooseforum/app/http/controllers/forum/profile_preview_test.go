@@ -93,7 +93,7 @@ func TestProfilePreviewsExcludeTombstonesAndHiddenFirstPosts(t *testing.T) {
 	if err := db.AutoMigrate(&topics.Entity{}, &posts.Entity{}); err != nil {
 		t.Fatal(err)
 	}
-	for _, scenario := range []string{"reply tombstone", "topic tombstone", "blocked first post", "deleted first post", "tombstone first post", "missing first post", "foreign first post"} {
+	for _, scenario := range []string{"reply tombstone", "topic tombstone", "pending topic", "blocked topic", "deleted topic", "blocked first post", "deleted first post", "tombstone first post", "missing first post", "foreign first post"} {
 		t.Run(scenario, func(t *testing.T) {
 			topic := topics.Entity{Id: 978510, Status: 1, FirstPostId: 978510, Title: "Private title", Excerpt: "Private summary", FirstImageURL: "/private.png"}
 			first := posts.Entity{Id: 978510, TopicId: topic.Id, PostNo: 1, Content: "Private first body"}
@@ -104,6 +104,12 @@ func TestProfilePreviewsExcludeTombstonesAndHiddenFirstPosts(t *testing.T) {
 				reply.RetentionStatus = posts.RetentionRecoverable
 			case "topic tombstone":
 				topic.VisibilityStatus = topics.VisibilityUserDeleted
+			case "pending topic":
+				topic.ProcessStatus = topics.ProcessStatusPending
+			case "blocked topic":
+				topic.ProcessStatus = topics.ProcessStatusBlocked
+			case "deleted topic":
+				topic.DeletedAt = gorm.DeletedAt{Time: time.Now(), Valid: true}
 			case "blocked first post":
 				first.ProcessStatus = posts.ProcessStatusBlocked
 			case "deleted first post":
@@ -129,6 +135,17 @@ func TestProfilePreviewsExcludeTombstonesAndHiddenFirstPosts(t *testing.T) {
 				t.Errorf("non-public reply bookmark: %+v", got)
 			}
 			if scenario != "reply tombstone" {
+				item := notificationItemsForTest(t, []*eventNotification.Entity{{
+					EventType: eventNotification.EventTypePostReply,
+					Payload: eventNotification.NotificationPayload{
+						TopicId: topic.Id, PostNo: 2, TopicTitle: "Old title", Title: "Old subject", Content: "Old body",
+						TemplateParams: eventNotification.NotificationTemplateParams{Preview: "Old preview"},
+					},
+				}})[0]
+				if item.Topic == nil || item.Topic.URL != "/p/post/978510/2" || item.Topic.Title != "" || item.Payload.TopicTitle != "" ||
+					item.Title != "" || item.Content != "" || item.Payload.Title != "" || item.Payload.Content != "" || item.Payload.TemplateParams.Preview != "" {
+					t.Errorf("expected only a link for non-public topic: %+v", item)
+				}
 				if got := buildUserLikes([]topicUserAction.LikedTopicRef{{TopicID: topic.Id}}); len(got) != 0 {
 					t.Errorf("non-public liked topic: %+v", got)
 				}

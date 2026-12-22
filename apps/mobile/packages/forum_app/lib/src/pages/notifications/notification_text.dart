@@ -114,6 +114,14 @@ import '../../../l10n/app_localizations.dart';
   if (detail.isNotEmpty) {
     return (title, [subtitle, detail].where((s) => s.isNotEmpty).join('\n'));
   }
+  if (!isReview &&
+      subtitle.isEmpty &&
+      topic.isEmpty &&
+      (item.topic?.id ?? item.payload.topicId ?? 0) > 0 &&
+      event != 'wiki_updated' &&
+      event != 'system') {
+    return (title, l10n.contentReviewView);
+  }
   return (title, subtitle);
 }
 
