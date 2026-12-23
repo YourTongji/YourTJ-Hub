@@ -1386,6 +1386,80 @@ void main() {
   });
 
   for (final type in [1, 2]) {
+    testWidgets('system keyboard dismissal without blur type=$type', (
+      tester,
+    ) async {
+      usePhoneViewport(tester);
+      await pumpPublishPage(tester, editing: false, contentType: type);
+      final editor = find.byKey(const Key('publish-editor'));
+      final gallery = find.byKey(const Key('publish-gallery-add'));
+      final image = find.byTooltip('添加图片');
+      final hide = find.byWidgetPredicate(
+        (w) => w is GfIconButton && w.symbol == 'keyboard-hide',
+      );
+      final focus = tester.widget<TextField>(editor).focusNode!;
+      await tester.enterText(editor, 'keep me');
+      for (final inset in [300.0, 0.0, 300.0, 0.0]) {
+        tester.view.viewInsets = FakeViewPadding(bottom: inset);
+        await tester.pumpAndSettle();
+        expect(focus.hasFocus, isTrue);
+        expect(gallery, inset == 0 ? findsOneWidget : findsNothing);
+        expect(image, inset == 0 ? findsNothing : findsOneWidget);
+        expect(tester.widget<GfIconButton>(hide).onPressed != null, inset > 0);
+        expect(tester.widget<TextField>(editor).controller!.text, 'keep me');
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets(
+      'short viewport leaves room for writing above the panel type=$type',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(678, 422);
+        tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
+        tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
+        addTearDown(tester.view.reset);
+        await pumpPublishPage(
+          tester,
+          editing: false,
+          contentType: type,
+          withStickers: true,
+        );
+        await tester.tap(find.byTooltip('表情库'));
+        await tester.pumpAndSettle();
+        for (final size in [const Size(678, 422), const Size(790, 358)]) {
+          tester.view.physicalSize = size;
+          await tester.pumpAndSettle();
+          final viewport = tester.getRect(
+            find.byType(SingleChildScrollView).first,
+          );
+          final panel = tester.getRect(
+            find.byKey(const Key('input-accessory-slot')),
+          );
+          final editor = tester.getRect(
+            find.byKey(const Key('publish-editor')),
+          );
+          final visible = viewport.intersect(editor).height;
+          expect(
+            visible,
+            greaterThanOrEqualTo(44),
+            reason:
+                'editor visible in $size, panel=${panel.height}, viewport=$viewport',
+          );
+          expect(
+            panel.height,
+            lessThanOrEqualTo((size.height - viewport.top) * .55 + .5),
+          );
+          expect(_pickerSticker('Smile').hitTestable(), findsWidgets);
+          expect(tester.takeException(), isNull);
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
+  for (final type in [1, 2]) {
     testWidgets(
       'short composer keeps the keyboard and picker aligned type=$type',
       (tester) async {
@@ -1442,6 +1516,11 @@ void main() {
         expect(tester.widget<TextField>(editor).focusNode!.hasFocus, isTrue);
         expect(input.selection, caret);
         expect(input.text, 'Before after');
+        // System Back after a panel handoff can leave the editor focused.
+        tester.view.viewInsets = const FakeViewPadding();
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(editor).focusNode!.hasFocus, isTrue);
+        expect(find.byKey(const Key('publish-gallery-add')), findsOneWidget);
         await tester.tap(toggle);
         tester.view.viewInsets = const FakeViewPadding();
         await tester.pumpAndSettle();
@@ -1449,6 +1528,16 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(StickerPicker), findsNothing);
         expect(find.byKey(const Key('publish-gallery-add')), findsOneWidget);
+
+        // Hardware keyboard: the editor gains focus but no IME arrives.
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('键盘'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 700));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('publish-gallery-add')), findsOneWidget);
+        expect(find.byType(StickerPicker), findsNothing);
         await tester.pumpWidget(const SizedBox.shrink());
         await tester.pump(const Duration(seconds: 1));
       },

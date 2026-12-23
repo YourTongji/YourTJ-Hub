@@ -135,6 +135,8 @@ class _PublishPageState extends ConsumerState<PublishPage>
   final FocusNode _simpleFocusNode = FocusNode(debugLabel: 'simple-body');
   final GlobalKey _bodyEditorContainerKey = GlobalKey();
   final _panelFocus = FocusNode(debugLabel: 'publish-sticker-panel');
+  // The accessory is an intent during a handoff. Focus can outlive the IME.
+  bool _keyboardVisible = false;
   GfInputAccessory _accessory = GfInputAccessory.none;
   bool get _stickerOpen => _accessory == GfInputAccessory.panel;
   bool get _showTools =>
@@ -143,8 +145,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
   bool get _showHeaderHide =>
       !_usesAccessorySlot && MediaQuery.viewInsetsOf(context).bottom > 0;
   bool get _inputActive =>
-      MediaQuery.viewInsetsOf(context).bottom > 0 ||
-      _accessory != GfInputAccessory.none;
+      _keyboardVisible || _accessory != GfInputAccessory.none;
   TextSelection? _stickerSelection;
   final List<String> _images = [];
   int _contentType = 3;
@@ -1036,15 +1037,33 @@ class _PublishPageState extends ConsumerState<PublishPage>
     }
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Android back can dismiss the IME without moving focus. Keep a pending
+    // panel-to-keyboard handoff only until an actual keyboard comes and goes.
+    final visible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (_keyboardVisible &&
+        !visible &&
+        _accessory == GfInputAccessory.keyboard) {
+      _accessory = GfInputAccessory.none;
+    }
+    _keyboardVisible = visible;
+  }
+
   void _bodyFocusChanged() {
     if (_simpleFocusNode.hasFocus ||
         _titleFocusNode.hasFocus ||
         _editorFocusNode.hasFocus) {
       _quill.skipRequestKeyboard = false;
-      final next = _usesAccessorySlot
-          ? GfInputAccessory.keyboard
-          : GfInputAccessory.none;
-      if (_accessory != next) setState(() => _accessory = next);
+      // Focus alone does not imply a soft keyboard (e.g. hardware Tab).
+      if (_stickerOpen) {
+        setState(
+          () => _accessory = _usesAccessorySlot
+              ? GfInputAccessory.keyboard
+              : GfInputAccessory.none,
+        );
+      }
     } else if (_accessory == GfInputAccessory.keyboard) {
       setState(() => _accessory = GfInputAccessory.none);
     }
@@ -1577,20 +1596,36 @@ class _PublishPageState extends ConsumerState<PublishPage>
         child: AbsorbPointer(
           absorbing: _submitting,
           child: _usesAccessorySlot
-              ? Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    toolbar,
-                    GfInputAccessorySlot(
-                      accessory: _accessory,
-                      panelFocusNode: _panelFocus,
-                      availableHeight: media.size.height,
-                      minPanelHeight: StickerPicker.comfortableHeight,
-                      minSearchHeight: GfControl.touch,
-                      panelBuilder: (_) =>
-                          StickerPicker(onInsert: _insertSticker),
-                    ),
-                  ],
+              ? LayoutBuilder(
+                  builder: (context, box) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      toolbar,
+                      GfInputAccessorySlot(
+                        accessory: _accessory,
+                        panelFocusNode: _panelFocus,
+                        onKeyboardUnavailable: () {
+                          if (_accessory == GfInputAccessory.keyboard) {
+                            setState(() => _accessory = GfInputAccessory.none);
+                          }
+                        },
+                        // The slot owns the bottom safe area and the IME. Reserve
+                        // the fixed header, step indicator and writing controls.
+                        availableHeight: math.max(
+                          0,
+                          box.maxHeight -
+                              media.padding.top -
+                              kToolbarHeight -
+                              _StepProgress.height -
+                              GfControl.large,
+                        ),
+                        minPanelHeight: StickerPicker.comfortableHeight,
+                        minSearchHeight: GfControl.touch,
+                        panelBuilder: (_) =>
+                            StickerPicker(onInsert: _insertSticker),
+                      ),
+                    ],
+                  ),
                 )
               : ConstrainedBox(
                   constraints: BoxConstraints(

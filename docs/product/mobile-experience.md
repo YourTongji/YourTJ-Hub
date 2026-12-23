@@ -621,9 +621,11 @@ The following presets apply when the display is flat.
   scheduler grids use their own scrolling behavior.
 - `Current`: Home places its compose button next to Search when the centered logo and both
   actions fit. Its menu opens below the trigger in the feed column. Narrower columns keep the
-  floating trigger above the bottom navigation. Both offer moment, article and question. Their Lucide icons and purple, amber and emerald tints match
-  Web. Choosing one opens the corresponding editor; tapping outside, the close button or system back
-  dismisses the menu over a lightweight non-blurring scrim. Campus and Notifications omit the floating
+  floating trigger above the bottom navigation. Both menus and the Drafts header offer moment,
+  question and article in that order, with purple, emerald and amber icons matching Web.
+  Home and Drafts header menus fit the labels (120–220 dp). The floating menu retains its
+  separate actions, blurred backdrop and close button. Choosing a type opens its editor.
+  Tapping outside or using system back dismisses either menu. Campus and Notifications omit the floating
   compose button (`showComposeAction: false`); Messages provides a direct new-chat button (floating on
   compact layouts and inside the master header in wide split mode). Topic pages keep reply and floor
   controls in the bottom dock or Duo side-action corridor.

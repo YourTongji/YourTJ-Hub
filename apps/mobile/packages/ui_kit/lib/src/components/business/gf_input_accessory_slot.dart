@@ -37,6 +37,7 @@ class GfInputAccessorySlot extends StatefulWidget {
     required this.availableHeight,
     this.minPanelHeight = 0,
     this.minSearchHeight = 0,
+    this.onKeyboardUnavailable,
     this.maxPanelWidth = 560,
   });
 
@@ -59,6 +60,10 @@ class GfInputAccessorySlot extends StatefulWidget {
 
   /// Space for a search field beside the grid in short landscape windows.
   final double minSearchHeight;
+
+  /// The panel handoff expired without a software keyboard appearing.
+  final VoidCallback? onKeyboardUnavailable;
+
   final double maxPanelWidth;
 
   @override
@@ -92,6 +97,7 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
   final Map<Orientation, double> _settledKeyboard = <Orientation, double>{};
   double _inset = 0;
   bool _holding = false;
+  bool _searching = false;
 
   /// Minimum height kept for a reserved keyboard, until one covers it again.
   double _reserve = 0;
@@ -165,11 +171,16 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
     } else if (from == GfInputAccessory.panel &&
         to == GfInputAccessory.keyboard) {
       _reveal.stop();
-      if (_inset >= _panelHeight() - .5) {
+      // Search already has a keyboard. Remove its strip immediately instead
+      // of holding a full-height sticker panel above that shorter keyboard.
+      if ((_searching && _inset > 0) || _inset >= _panelHeight() - .5) {
         _reveal.value = 0;
       } else {
         _holding = true;
-        _holdTimer = Timer(_holdLimit, () => _release(animate: true));
+        _holdTimer = Timer(_holdLimit, () {
+          _release(animate: true);
+          if (_inset == 0) widget.onKeyboardUnavailable?.call();
+        });
       }
     } else if (from == GfInputAccessory.panel || _holding) {
       _release(animate: true);
@@ -270,18 +281,18 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
     final bool open = widget.accessory == GfInputAccessory.panel;
     final bool visible = open || _holding || _reveal.value > 0;
     // A focused field inside the panel raises the keyboard below the panel.
-    final bool searching =
+    _searching =
         open &&
+        _inset > 0 &&
         widget.panelFocusNode.hasFocus &&
         !widget.panelFocusNode.hasPrimaryFocus;
     final searchRoom = math.max(0.0, widget.availableHeight - floor);
-    final double panelHeight = searching
+    final double panelHeight = _searching
         ? math.min(
             _panelHeight(),
-            math.max(
-              searchRoom * .3,
-              math.min(searchRoom, widget.minSearchHeight),
-            ),
+            // A short landscape IME can leave less than one field below
+            // the header. Keep search usable even when it needs that space.
+            math.max(searchRoom * .3, widget.minSearchHeight),
           )
         : _panelHeight();
     final Widget? panel = _panelMounted
@@ -304,7 +315,7 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
                   ),
                   child: Padding(
                     padding: EdgeInsets.only(
-                      bottom: searching ? 0 : safeBottom,
+                      bottom: _searching ? 0 : safeBottom,
                     ),
                     child: Center(
                       child: ConstrainedBox(
@@ -333,7 +344,7 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
             color: colors.base100,
             child: SizedBox(
               width: double.infinity,
-              height: searching
+              height: _searching
                   ? extent + floor
                   : math.max(math.max(floor, _reserve), visible ? extent : 0),
               child: ClipRect(child: child),

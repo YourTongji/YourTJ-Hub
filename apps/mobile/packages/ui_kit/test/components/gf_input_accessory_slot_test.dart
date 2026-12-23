@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart';
 
@@ -273,6 +274,62 @@ void main() {
     expect(editorBottom(tester), 844);
     expect(find.byKey(const Key('panel')), findsNothing);
   });
+
+  testWidgets('hardware Tab to a panel button preserves size and safe area', (
+    tester,
+  ) async {
+    useScreen(tester);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+    tester.view.padding = const FakeViewPadding(bottom: 34);
+    final button = FocusNode();
+    addTearDown(button.dispose);
+    final panel = TextButton(
+      focusNode: button,
+      onPressed: () {},
+      child: const Text('Sticker'),
+    );
+    await tester.pumpWidget(
+      _page(GfInputAccessory.panel, panelFocus, panel: panel),
+    );
+    panelFocus.requestFocus();
+    await tester.pumpAndSettle();
+    final before = editorBottom(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(button.hasPrimaryFocus, isTrue);
+    expect(editorBottom(tester), before);
+    expect(
+      tester.getBottomLeft(find.byType(TextButton)).dy,
+      lessThanOrEqualTo(844 - 34),
+    );
+  });
+
+  testWidgets(
+    'search to editor with a shorter visible keyboard skips panel hold',
+    (tester) async {
+      useScreen(tester);
+      final search = FocusNode();
+      addTearDown(search.dispose);
+      Widget page(GfInputAccessory intent) => _page(
+        intent,
+        panelFocus,
+        minPanelHeight: 300,
+        panel: TextField(focusNode: search),
+      );
+      await tester.pumpWidget(page(GfInputAccessory.panel));
+      search.requestFocus();
+      await animateKeyboard(tester, 0, 240);
+      await settle(tester);
+      expect(editorBottom(tester), lessThan(844 - 240));
+      search.unfocus();
+      await tester.pumpWidget(page(GfInputAccessory.keyboard));
+      for (final elapsed in [0, 16, 300, 600]) {
+        await tester.pump(Duration(milliseconds: elapsed));
+        expect(editorBottom(tester), 844 - 240);
+        expect(find.byType(TextField), findsNothing);
+      }
+    },
+  );
 
   testWidgets('a field inside the panel keeps it above its keyboard', (
     tester,
