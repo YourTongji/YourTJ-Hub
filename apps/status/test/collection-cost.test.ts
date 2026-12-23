@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
-import { collect } from '../server/collect'
+import { collect, DEVICES_TIMEOUT_MS, SOURCE_TIMEOUT_MS, UMAMI_TIMEOUT_MS } from '../server/collect'
 import { cacheKey, loadConfig } from '../server/config'
 import { serveSnapshot, type SnapshotStore, type Stored } from '../server/snapshots'
 
@@ -15,6 +15,36 @@ function memory() {
   }
   return { values, store }
 }
+
+it('applies source-specific timeout budgets to collector requests', async () => {
+  const { store } = memory()
+  const offline = vi.fn<typeof fetch>(async () => { throw new Error('offline') })
+  const timeout = vi.spyOn(AbortSignal, 'timeout')
+  try {
+    expect(UMAMI_TIMEOUT_MS).toBeGreaterThan(SOURCE_TIMEOUT_MS)
+    expect(DEVICES_TIMEOUT_MS).toBeGreaterThan(UMAMI_TIMEOUT_MS)
+    expect(DEVICES_TIMEOUT_MS).toBeLessThan(5 * 60_000)
+
+    const allSources = loadConfig({
+      STATUS_ENABLED: 'true',
+      UMAMI_URL: 'https://analytics.example.com', UMAMI_SHARE_ID: 'share',
+      UMAMI_USERNAME: 'readonly', UMAMI_PASSWORD: 'secret',
+      KOMARI_URL: 'https://probe.example.com', KOMARI_NODE_ID: 'e643a364-0372-43b2-a341-b05d858866ad',
+      UPTIME_URL: 'https://uptime.example.com', UPTIME_SLUG: 'a',
+    })
+    await collect('history', store, allSources, offline, () => now)
+    const historyBudgets = timeout.mock.calls.map(([ms]) => ms)
+    expect(historyBudgets).toContain(UMAMI_TIMEOUT_MS)
+    expect(historyBudgets).toContain(SOURCE_TIMEOUT_MS)
+    expect(historyBudgets).not.toContain(DEVICES_TIMEOUT_MS)
+
+    timeout.mockClear()
+    await collect('devices', store, allSources, offline, () => now)
+    expect(timeout.mock.calls.map(([ms]) => ms)).toContain(DEVICES_TIMEOUT_MS)
+  } finally {
+    timeout.mockRestore()
+  }
+})
 
 it('does not run authenticated device reports with the more frequent history collector', async () => {
   const { values, store } = memory()
