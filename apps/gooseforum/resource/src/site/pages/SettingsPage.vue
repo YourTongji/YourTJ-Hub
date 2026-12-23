@@ -987,14 +987,15 @@ async function saveEmail() {
 
   savingEmail.value = true
   try {
-    await saveUserEmail(email, emailForm.password)
+    const messageCode = await saveUserEmail(email, emailForm.password)
     editingEmail.value = false
     emailForm.password = ''
     // 两阶段换绑（issue #678）：验证开启时提交只暂存新邮箱，当前邮箱不变；
     // 验证关闭时立即切换。两条路径的最终状态（pending 横幅/新邮箱）都由
     // SSR props 承载，短暂展示提示后刷新页面拿到权威状态。
-    showStatus(t('settings.status.emailChangeStaged'))
-    window.setTimeout(() => window.location.reload(), 1200)
+    const needsRetry = messageCode === 'user.emailChange.emailRetry'
+    showStatus(needsRetry ? t('server.user.emailChange.emailRetry') : t('settings.status.emailChangeStaged'))
+    window.setTimeout(() => window.location.reload(), needsRetry ? 3500 : 1200)
   } catch (err) {
     showError(err instanceof Error ? err.message : t('api.emailSaveFailed'))
   } finally {

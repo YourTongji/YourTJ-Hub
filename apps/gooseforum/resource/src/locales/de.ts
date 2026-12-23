@@ -4134,6 +4134,9 @@ export default {
       notFound: 'Benutzer nicht gefunden',
       updateFailed: 'Aktualisieren der Benutzerinformationen fehlgeschlagen',
       updateSuccess: 'Erfolgreich aktualisiert',
+      emailChange: {
+        emailRetry: 'Deine neue E-Mail-Adresse wartet auf Bestätigung. Der Versandauftrag konnte nicht bestätigt werden. Wenn keine E-Mail ankommt, sende sie in den E-Mail-Einstellungen erneut.',
+      },
     },
     auth: {
       required: 'Melde dich an, bevor du fortfährst',

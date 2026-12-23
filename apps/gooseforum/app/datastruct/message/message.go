@@ -42,6 +42,8 @@ const (
 	MessageUserSelfFollow       MessageCode = "user.selfFollow"              // 不能关注自己（issue #594）。
 	MessageUserUpdateFailed     MessageCode = "user.updateFailed"            // 用户信息保存失败。
 	MessageUserUpdateSuccess    MessageCode = "user.updateSuccess"           // 用户信息保存成功。
+
+	MessageUserEmailChangeEmailRetry MessageCode = "user.emailChange.emailRetry" // 换绑暂存成功，但确认邮件入队未获确认。
 )
 
 const (

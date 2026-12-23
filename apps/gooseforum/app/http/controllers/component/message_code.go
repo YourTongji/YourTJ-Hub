@@ -26,6 +26,7 @@ const (
 	MessageUserSelfFollow                     = message.MessageUserSelfFollow
 	MessageUserUpdateFailed                   = message.MessageUserUpdateFailed
 	MessageUserUpdateSuccess                  = message.MessageUserUpdateSuccess
+	MessageUserEmailChangeEmailRetry          = message.MessageUserEmailChangeEmailRetry
 	MessageAuthRequired                       = message.MessageAuthRequired
 	MessageAuthSignupDisabled                 = message.MessageAuthSignupDisabled
 	MessageAuthMailNotConfigured              = message.MessageAuthMailNotConfigured

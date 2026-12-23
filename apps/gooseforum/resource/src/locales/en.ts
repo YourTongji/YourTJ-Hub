@@ -4135,6 +4135,9 @@ export default {
       notFound: 'User not found',
       updateFailed: 'Failed to update user information',
       updateSuccess: 'Updated successfully',
+      emailChange: {
+        emailRetry: 'Your new email address is pending. We could not confirm that a message was queued. If it does not arrive, resend it from email settings.',
+      },
     },
     auth: {
       required: 'Please sign in first',

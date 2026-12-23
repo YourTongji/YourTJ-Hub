@@ -21,6 +21,7 @@ vi.mock('../src/runtime/api', () => ({
   disableTotp: vi.fn(async () => true),
   enableTotp: vi.fn(async () => ({ recoveryCodes: [] })),
   getDeletedContent: vi.fn(async () => ({ items: [], hasMore: false, nextCursorId: 0 })),
+  getDecorations: vi.fn(async () => ({ catalog: [], ownedCodes: [], equipped: { avatarFrame: '', nicknameStyle: '' } })),
   getMyContent: vi.fn(async () => ({ items: [], hasMore: false, nextCursorId: 0 })),
   getOAuthBindings: vi.fn(async () => ({})),
   getTotpSetup: vi.fn(async () => ({ otpauthUrl: '' })),
@@ -250,6 +251,21 @@ describe('SettingsPage public and private profile fields (issue #665)', () => {
     await save.trigger('click')
     await flushPromises()
     expect(saveUserEmail).toHaveBeenCalledWith('new@example.com', 'current-password')
+    wrapper.unmount()
+  })
+
+  test('shows resend guidance rather than a success claim when the confirmation receipt is missing', async () => {
+    vi.mocked(saveUserEmail).mockResolvedValueOnce('user.emailChange.emailRetry')
+    const wrapper = mountPage(false)
+    const section = wrapper.findAll('section').reverse().find(section =>
+      section.find('section-header-stub').attributes('title') === i18n.global.t('settings.privateAccount.title'))!
+    await section.find('button').trigger('click')
+    await section.find('input[type="email"]').setValue('new@example.com')
+    await section.find('input[type="password"]').setValue('current-password')
+    await section.findAll('button').find(button => button.text() === i18n.global.t('common.save'))!.trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain(i18n.global.t('server.user.emailChange.emailRetry'))
+    expect(wrapper.text()).not.toContain(i18n.global.t('settings.status.emailChangeStaged'))
     wrapper.unmount()
   })
 

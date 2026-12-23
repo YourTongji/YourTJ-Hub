@@ -4134,6 +4134,9 @@ export default {
       notFound: 'ユーザーが見つかりません',
       updateFailed: 'ユーザー情報の更新に失敗しました',
       updateSuccess: '更新しました',
+      emailChange: {
+        emailRetry: '新しいメールアドレスは確認待ちです。確認メールの送信手配を確認できませんでした。届かない場合はメール設定から再送してください。',
+      },
     },
     auth: {
       required: '先にログインしてください',
