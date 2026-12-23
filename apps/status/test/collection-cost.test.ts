@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, it, vi } from 'vitest'
-import { collect } from '../server/collect'
+import { collect, DEVICES_TIMEOUT_MS, UMAMI_TIMEOUT_MS } from '../server/collect'
 import { cacheKey, loadConfig } from '../server/config'
 import { serveSnapshot, type SnapshotStore, type Stored } from '../server/snapshots'
 
@@ -15,6 +15,12 @@ function memory() {
   }
   return { values, store }
 }
+
+it('gives slow Umami sources a bounded budget above the default timeout and within the job timeout', () => {
+  expect(UMAMI_TIMEOUT_MS).toBeGreaterThan(8_000)
+  expect(DEVICES_TIMEOUT_MS).toBeGreaterThan(UMAMI_TIMEOUT_MS)
+  expect(DEVICES_TIMEOUT_MS).toBeLessThan(5 * 60_000)
+})
 
 it('does not run authenticated device reports with the more frequent history collector', async () => {
   const { values, store } = memory()
