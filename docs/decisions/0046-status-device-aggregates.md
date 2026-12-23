@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted
+Superseded by [0136](0136-status-collection-timeouts.md)
 Class: architecture
 
 ## Context and Problem Statement
