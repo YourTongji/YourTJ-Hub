@@ -118,6 +118,7 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
     final double inset = MediaQuery.viewInsetsOf(context).bottom;
     if (inset == _inset) return;
     _inset = inset;
+    _syncSearch();
     _settleTimer?.cancel();
     _settleTimer = Timer(_settle, _keyboardSettled);
     if (_holding && inset >= _panelHeight() - .5) _release(animate: false);
@@ -131,10 +132,13 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
   @override
   void didUpdateWidget(covariant GfInputAccessorySlot oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final wasSearching = _searching;
     if (oldWidget.panelFocusNode != widget.panelFocusNode) {
       oldWidget.panelFocusNode.removeListener(_panelFocusChanged);
       widget.panelFocusNode.addListener(_panelFocusChanged);
+      _searching = false;
     }
+    _syncSearch();
     final GfInputAccessory from = oldWidget.accessory;
     final GfInputAccessory to = widget.accessory;
     if (from == to) return;
@@ -173,7 +177,7 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
       _reveal.stop();
       // Search already has a keyboard. Remove its strip immediately instead
       // of holding a full-height sticker panel above that shorter keyboard.
-      if ((_searching && _inset > 0) || _inset >= _panelHeight() - .5) {
+      if ((wasSearching && _inset > 0) || _inset >= _panelHeight() - .5) {
         _reveal.value = 0;
       } else {
         _holding = true;
@@ -199,7 +203,18 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
   }
 
   void _panelFocusChanged() {
-    if (mounted) setState(() {});
+    if (mounted) setState(_syncSearch);
+  }
+
+  // Search gives focus back to the panel before the IME starts descending.
+  // Keep its layout until the IME is gone or the composer leaves the panel.
+  void _syncSearch() {
+    final focus = widget.panelFocusNode;
+    if (widget.accessory != GfInputAccessory.panel || _inset == 0) {
+      _searching = false;
+    } else if (focus.hasFocus && !focus.hasPrimaryFocus) {
+      _searching = true;
+    }
   }
 
   void _revealStatusChanged(AnimationStatus status) {
@@ -208,7 +223,8 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
 
   void _keyboardSettled() {
     if (!mounted) return;
-    if (_inset >= _minKeyboard) {
+    // Search can use a different keyboard. Preserve the original panel size.
+    if (!_searching && _inset >= _minKeyboard) {
       _settledKeyboard[MediaQuery.orientationOf(context)] = _inset;
     }
     if (_holding && _inset > 0) {
@@ -280,21 +296,21 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
     final double floor = math.max(_inset, safeBottom);
     final bool open = widget.accessory == GfInputAccessory.panel;
     final bool visible = open || _holding || _reveal.value > 0;
-    // A focused field inside the panel raises the keyboard below the panel.
-    _searching =
-        open &&
-        _inset > 0 &&
-        widget.panelFocusNode.hasFocus &&
-        !widget.panelFocusNode.hasPrimaryFocus;
-    final searchRoom = math.max(0.0, widget.availableHeight - floor);
+    final normalHeight = _panelHeight();
+    // The IME first replaces the bottom of the panel. Only lift the toolbar
+    // when the remaining panel can no longer fit the search strip and grid.
+    // The normal height already includes the safe area, which is part of
+    // the floor during search. Never count it twice, even on tall screens.
+    final searchHeight = math.max(
+      widget.minSearchHeight,
+      (widget.availableHeight - floor) * .3,
+    );
     final double panelHeight = _searching
         ? math.min(
-            _panelHeight(),
-            // A short landscape IME can leave less than one field below
-            // the header. Keep search usable even when it needs that space.
-            math.max(searchRoom * .3, widget.minSearchHeight),
+            math.max(0.0, normalHeight - safeBottom),
+            math.max(normalHeight - floor, searchHeight),
           )
-        : _panelHeight();
+        : normalHeight;
     final Widget? panel = _panelMounted
         ? Offstage(
             offstage: !visible,

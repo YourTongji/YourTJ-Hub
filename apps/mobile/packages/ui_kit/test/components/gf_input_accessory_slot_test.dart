@@ -11,6 +11,8 @@ Widget _page(
   bool reduceMotion = false,
   Widget? panel,
   double minPanelHeight = 0,
+  double minSearchHeight = 0,
+  double? availableHeight,
 }) => MaterialApp(
   theme: gfThemeData(Brightness.light),
   builder: (context, child) => MediaQuery(
@@ -31,7 +33,8 @@ Widget _page(
           GfInputAccessorySlot(
             accessory: accessory,
             panelFocusNode: panelFocus,
-            availableHeight: box.maxHeight,
+            availableHeight: availableHeight ?? box.maxHeight,
+            minSearchHeight: minSearchHeight,
             minPanelHeight: minPanelHeight,
             panelBuilder: (_) =>
                 panel ?? const SizedBox.expand(key: Key('panel')),
@@ -330,6 +333,87 @@ void main() {
       }
     },
   );
+
+  for (final (size, keyboard) in [
+    (const Size(390, 844), 300.0),
+    (const Size(1024, 1366), 300.0),
+    (const Size(390, 844), 360.0),
+    (const Size(678, 422), 230.0),
+    (const Size(790, 358), 230.0),
+  ]) {
+    testWidgets(
+      'search animation tracks the IME in both directions $size / $keyboard',
+      (tester) async {
+        useScreen(tester);
+        tester.view.physicalSize = size;
+        tester.view.viewPadding = const FakeViewPadding(bottom: 34);
+        final search = FocusNode();
+        addTearDown(search.dispose);
+        await tester.pumpWidget(
+          _page(
+            GfInputAccessory.panel,
+            panelFocus,
+            availableHeight: size.height - 106,
+            minPanelHeight: 296,
+            minSearchHeight: 44,
+            panel: SizedBox.expand(child: TextField(focusNode: search)),
+          ),
+        );
+        panelFocus.requestFocus();
+        await tester.pumpAndSettle();
+        final anchor = editorBottom(tester);
+        search.requestFocus();
+        await tester.pumpAndSettle();
+        const frames = 10;
+        final opening = await animateKeyboard(
+          tester,
+          0,
+          keyboard,
+          frames: frames,
+        );
+        await settle(tester);
+        final raised = editorBottom(tester);
+        // Closing the picker search returns focus before the IME starts moving.
+        panelFocus.requestFocus();
+        await tester.pumpAndSettle();
+        final closing = await animateKeyboard(
+          tester,
+          keyboard,
+          0,
+          frames: frames,
+        );
+        await settle(tester);
+        if (keyboard / frames <= 34) {
+          expect(
+            opening[1],
+            anchor,
+            reason: 'The first inset is within the safe area',
+          );
+        }
+        expect(raised, lessThanOrEqualTo(size.height - keyboard - 44));
+        expect(editorBottom(tester), anchor);
+        // Compare both curves in the opening direction, including the
+        // frame after focus returns but before the first IME inset changes.
+        for (final trace in [opening, closing.reversed.toList()]) {
+          expect(trace.first, anchor);
+          expect(trace.last, raised);
+          for (var i = 1; i < trace.length; i++) {
+            // The editor may stay still or follow the IME, never reverse
+            // direction or move farther than the keyboard did in this frame.
+            expect(
+              trace[i - 1] - trace[i],
+              inInclusiveRange(-.01, keyboard / frames + .01),
+              reason: 'frame $i: $trace',
+            );
+            expect(
+              trace[i] + 44,
+              lessThanOrEqualTo(size.height - keyboard * i / frames + .01),
+            );
+          }
+        }
+      },
+    );
+  }
 
   testWidgets('a field inside the panel keeps it above its keyboard', (
     tester,

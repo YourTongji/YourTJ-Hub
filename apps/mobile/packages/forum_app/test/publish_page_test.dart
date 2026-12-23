@@ -1461,6 +1461,73 @@ void main() {
 
   for (final type in [1, 2]) {
     testWidgets(
+      'picker search follows the keyboard frame by frame type=$type',
+      (tester) async {
+        usePhoneViewport(tester);
+        tester.view.viewPadding = const FakeViewPadding(bottom: 24);
+        await pumpPublishPage(
+          tester,
+          editing: false,
+          contentType: type,
+          withStickers: true,
+        );
+        await tester.tap(find.byTooltip('表情库'));
+        await tester.pumpAndSettle();
+        final tools = find.byKey(const Key('publish-writing-tools'));
+        double edge() => tester.getBottomLeft(tools).dy;
+        final anchor = edge();
+        final picker = find.byType(StickerPicker);
+        await tester.tap(find.byTooltip('搜索全部表情'));
+        await tester.pumpAndSettle();
+        final search = find.descendant(
+          of: picker,
+          matching: find.byType(TextField),
+        );
+        await tester.tap(search);
+        await tester.pumpAndSettle();
+        expect(edge(), anchor);
+
+        Future<void> moveKeyboard({required bool opening}) async {
+          for (var i = 1; i <= 10; i++) {
+            final inset = 30.0 * (opening ? i : 10 - i);
+            final before = edge();
+            tester.view.viewInsets = FakeViewPadding(bottom: inset);
+            await tester.pump(const Duration(milliseconds: 16));
+            final delta = opening ? before - edge() : edge() - before;
+            expect(
+              delta,
+              inInclusiveRange(-.01, 30.01),
+              reason: 'inset $inset',
+            );
+            if (opening) {
+              expect(
+                tester.getBottomLeft(search).dy,
+                lessThanOrEqualTo(844 - inset),
+              );
+            }
+          }
+        }
+
+        await moveKeyboard(opening: true);
+        await tester.pumpAndSettle();
+        final raised = edge();
+        expect(raised, lessThan(anchor));
+        await tester.tap(
+          find.descendant(of: picker, matching: find.text('取消')),
+        );
+        await tester.pumpAndSettle();
+        expect(search, findsNothing);
+        expect(edge(), raised);
+        await moveKeyboard(opening: false);
+        await tester.pumpAndSettle();
+        expect(edge(), anchor);
+        expect(_pickerSticker('Smile').hitTestable(), findsWidgets);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(seconds: 1));
+      },
+    );
+
+    testWidgets(
       'short composer keeps the keyboard and picker aligned type=$type',
       (tester) async {
         usePhoneViewport(tester);
