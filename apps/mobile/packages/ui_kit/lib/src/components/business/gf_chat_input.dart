@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -37,6 +38,13 @@ class GfChatInput extends StatefulWidget {
     this.clarity,
     this.tier,
   });
+
+  /// On iOS a live marked range can still contain phonetic input awaiting
+  /// candidate selection. Android keyboards also mark ordinary predictive words.
+  static bool hasIOSMarkedText(TextEditingValue value) =>
+      defaultTargetPlatform == TargetPlatform.iOS &&
+      value.isComposingRangeValid &&
+      !value.composing.isCollapsed;
 
   final ValueChanged<String> onSend;
   final TextEditingController? controller;
@@ -176,12 +184,18 @@ class _GfChatInputState extends State<GfChatInput> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  bool get _ready =>
+      widget.enabled &&
+      widget.canSend &&
+      !GfChatInput.hasIOSMarkedText(_controller.value) &&
+      _controller.text.trim().isNotEmpty;
+
   void _send() {
-    if (!widget.enabled || !widget.canSend) return;
-    final String text = _controller.text.trim();
-    if (text.isEmpty) return;
+    // Keyboard shortcuts and a tap queued before the next frame bypass the
+    // button's enabled state. Recheck the live value without touching the IME.
+    if (!_ready) return;
     final submittedValue = _controller.value;
-    widget.onSend(text);
+    widget.onSend(submittedValue.text.trim());
     // A synchronous caller may install another draft after accepting the send.
     if (widget.clearOnSend && _controller.value == submittedValue) {
       _controller.clear();
@@ -226,8 +240,7 @@ class _GfChatInputState extends State<GfChatInput> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final colors = GfTheme.colorsOf(context);
-    final ready =
-        widget.enabled && widget.canSend && _controller.text.trim().isNotEmpty;
+    final ready = _ready;
     final media = MediaQuery.of(context);
     final view = View.of(context);
     // Scaffold may consume the bottom inset. Read the actual keyboard here
