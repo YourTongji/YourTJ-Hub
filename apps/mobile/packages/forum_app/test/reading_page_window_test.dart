@@ -10,6 +10,7 @@ import 'package:forum_app/src/navigation/reading_window.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'fixtures/folded_duo.dart';
 import 'pages_smoke_test.dart' show MemoryTokenStorage;
 
 void main() {
@@ -18,18 +19,18 @@ void main() {
   testWidgets(
     'a single column stays on one side of an active division after SafeArea',
     (tester) async {
-      const size = Size(951, 669);
-      const fold = Rect.fromLTRB(455.5, 0, 495.5, 669);
+      const size = duoLandscapeSize;
+      const fold = duoDivision;
       const key = Key('form-page');
       addTearDown(tester.view.reset);
       tester.view
         ..devicePixelRatio = 1
         ..physicalSize = size;
-      for (final (safe, split, division, x, width) in const [
-        (EdgeInsets.only(right: 84), false, fold, 0.0, 455.5),
-        (EdgeInsets.only(left: 84), false, fold, 495.5, 455.5),
+      for (final (safe, split, division, x, width) in [
+        (EdgeInsets.only(right: 84), false, fold, 0.0, fold.left),
+        (EdgeInsets.only(left: 84), false, fold, fold.right, fold.left),
         // An equal split stays at the reading start.
-        (EdgeInsets.zero, false, fold, 0.0, 455.5),
+        (EdgeInsets.zero, false, fold, 0.0, fold.left),
         // A split workspace needs both panes. Ordinary flat screens
         // and stale, off-screen divisions keep the centered column.
         (EdgeInsets.only(left: 84), true, fold, 84.0, 867.0),

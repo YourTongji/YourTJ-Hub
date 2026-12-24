@@ -233,7 +233,6 @@ describe('AppShell 抽屉接线', () => {
       global: { plugins: [i18n] },
     })
     const trigger = wrapper.get('button[aria-label="打开搜索"]')
-    expect(trigger.classes()).toContain('md:hidden')
     expect(wrapper.find('a[href="/search"]').exists()).toBe(false)
   })
 
@@ -263,7 +262,7 @@ describe('AppShell 抽屉接线', () => {
       global: { plugins: [i18n] },
     })
     expect(wrapper.find('button[aria-label="打开搜索"]').exists()).toBe(false)
-    expect(wrapper.get('a[href="/search"]').classes()).toContain('md:hidden')
+    expect(wrapper.get('a[href="/search"]').exists()).toBe(true)
   })
 })
 

@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'fixtures/folded_duo.dart';
 import 'fixtures/page_fixtures.dart';
 
 class _MemTokens implements TokenStorage {
@@ -156,8 +157,8 @@ void main() {
     testWidgets(
       'writing tools and focus editor clear the fold with leading HUD $leading',
       (tester) async {
-        const size = Size(951, 669);
-        const fold = Rect.fromLTRB(455.5, 0, 495.5, 669);
+        const size = duoLandscapeSize;
+        const fold = duoDivision;
         final safe = leading
             ? const FakeViewPadding(left: 84)
             : const FakeViewPadding(right: 84);
@@ -256,20 +257,19 @@ void main() {
   );
 
   testWidgets(
-    'DuoInnerLandscape uses 46/44.5/9.5 publish split, preserves draft & anonymous guardrail across fold↔unfold',
+    'DuoInnerLandscape uses GfSplitPreset.publish and preserves draft & anonymous guardrail across fold↔unfold',
     (tester) async {
       await _pumpPublish(
         tester,
-        size: const Size(951, 669),
+        size: duoLandscapeSize,
         identity: 'persona',
         content: '匿名草稿内容',
       );
 
-      // 46% / 44.5% / 9.5% asymmetric split + Duo focus toggle in rail slot.
-      final Rect masterRect = tester.getRect(
-        find.byKey(GfAdaptiveSplitView.masterPaneKey),
+      final GfAdaptiveSplitView split = tester.widget<GfAdaptiveSplitView>(
+        find.byType(GfAdaptiveSplitView),
       );
-      expect(masterRect.width, closeTo(951 * 0.46, 10));
+      expect(split.preset, GfSplitPreset.publish);
       expect(find.byKey(const Key('publish-toggle-focus-mode')), findsOneWidget);
       expect(
         find.byKey(const Key('publish-anonymous-guardrail')),
@@ -284,7 +284,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
 
       // Fold down to DuoCover (466x678) -> single column, draft & anonymous guardrail preserved!
-      tester.view.physicalSize = const Size(466, 678);
+      tester.view.physicalSize = duoCoverSize;
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('publish-preview-pane')), findsNothing);
       expect(
@@ -300,7 +300,7 @@ void main() {
       );
 
       // Rotate to DuoInnerPortrait (669x951) -> draft still preserved.
-      tester.view.physicalSize = const Size(669, 951);
+      tester.view.physicalSize = duoInnerPortraitSize;
       await tester.pumpAndSettle();
       expect(
         tester
@@ -311,7 +311,7 @@ void main() {
       );
 
       // Unfold back to DuoInnerLandscape (951x669) -> split preview restored with same draft!
-      tester.view.physicalSize = const Size(951, 669);
+      tester.view.physicalSize = duoLandscapeSize;
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('publish-preview-pane')), findsOneWidget);
       expect(

@@ -12,6 +12,7 @@ import 'package:forum_app/src/realtime/realtime_updates.dart';
 
 import 'chat_avatar_profile_test.dart' show pumpConversation;
 import 'chat_visible_read_test.dart' show pumpChat;
+import 'fixtures/folded_duo.dart';
 import 'fixtures/page_fixtures.dart' show messagesPayloadJson, parsePayload;
 import 'pages_behavior_test.dart' show CountingPageRepository, makeChatMessage;
 
@@ -21,7 +22,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({});
   });
 
-  for (final size in [const Size(466, 678), const Size(951, 669)]) {
+  for (final size in [duoCoverSize, duoLandscapeSize]) {
     testWidgets('all timeline rows stay beside the side capsule at $size', (
       tester,
     ) async {
@@ -105,7 +106,7 @@ void main() {
   testWidgets(
     'edge navigation keeps the new-messages FAB clear of the capsule',
     (tester) async {
-      const size = Size(466, 678);
+      const size = duoCoverSize;
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = size;
       tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
@@ -185,7 +186,7 @@ void main() {
     final app = await pumpChat(
       tester,
       targetUserId: null,
-      surfaceSize: const Size(951, 669),
+      surfaceSize: duoLandscapeSize,
       messages: [makeChatMessage(1)],
     );
     await tester.tap(find.text('bob'));
@@ -205,7 +206,7 @@ void main() {
         targetUserId: null,
         messages: List.generate(40, (index) => makeChatMessage(index + 1)),
       );
-      await tester.binding.setSurfaceSize(const Size(1100, 800));
+      await tester.binding.setSurfaceSize(largeTabletSize);
       await tester.pumpAndSettle();
       await tester.tap(find.text('bob'));
       await tester.pumpAndSettle();
@@ -243,7 +244,7 @@ void main() {
         same(scroll),
       );
 
-      await tester.binding.setSurfaceSize(const Size(1100, 800));
+      await tester.binding.setSurfaceSize(largeTabletSize);
       await tester.pumpAndSettle();
       expect(find.byType(GfConversationRow), findsNWidgets(2));
       expect(
@@ -276,7 +277,7 @@ void main() {
           .controller!;
       await tester.enterText(find.byType(TextField).last, 'compact draft');
       // The pushed chat is above the shell. No rail covers its right edge.
-      await tester.binding.setSurfaceSize(const Size(951, 669));
+      await tester.binding.setSurfaceSize(duoLandscapeSize);
       await tester.pumpAndSettle();
       expect(
         tester.getRect(find.byType(GfChatInput)).right,
@@ -285,7 +286,7 @@ void main() {
           1,
         ),
       );
-      await tester.binding.setSurfaceSize(const Size(1100, 800));
+      await tester.binding.setSurfaceSize(largeTabletSize);
       await tester.pumpAndSettle();
       expect(find.byType(GfConversationRow), findsNWidgets(2));
       expect(
@@ -300,7 +301,7 @@ void main() {
     'switching peers and target routes keeps drafts with their owner',
     (tester) async {
       final router = await pumpConversation(tester, messages: []);
-      await tester.binding.setSurfaceSize(const Size(1100, 800));
+      await tester.binding.setSurfaceSize(largeTabletSize);
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).last, 'Bob only');
       await tester.tap(find.text('carol'));
@@ -375,7 +376,7 @@ void main() {
     tester,
   ) async {
     final app = await pumpChat(tester, targetUserId: 2, messages: []);
-    await tester.binding.setSurfaceSize(const Size(1100, 800));
+    await tester.binding.setSurfaceSize(largeTabletSize);
     await tester.pumpAndSettle();
     app.navigator.currentState!.push(
       MaterialPageRoute<void>(
@@ -429,7 +430,7 @@ void main() {
     'wide new conversations stay in the detail pane and retain drafts',
     (tester) async {
       final app = await pumpChat(tester, targetUserId: null, messages: []);
-      await tester.binding.setSurfaceSize(const Size(1100, 800));
+      await tester.binding.setSurfaceSize(largeTabletSize);
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('New message'));
       await tester.pumpAndSettle();
@@ -470,7 +471,7 @@ void main() {
       await tester.pump(const Duration(seconds: 16));
       await tester.pumpAndSettle();
       expect(pages.fetchCalls, compactCalls);
-      await tester.binding.setSurfaceSize(const Size(1100, 800));
+      await tester.binding.setSurfaceSize(largeTabletSize);
       await tester.pumpAndSettle();
       expect(find.byType(GfConversationRow), findsNWidgets(2));
       final input = tester

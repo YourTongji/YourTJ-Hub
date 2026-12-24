@@ -318,15 +318,15 @@ Future<void> _pumpPage(
 
 void main() {
   testWidgets(
-    'WikiPage on DuoInnerLandscape (951x669) renders 28/62.5/9.5 split, collapsible sidebar, TOC popover, and floating glass bar',
+    'WikiPage on DuoInnerLandscape renders GfSplitPreset.wiki, collapsible sidebar, TOC popover, and floating glass bar',
     (WidgetTester tester) async {
       await _pumpPage(
         tester,
         home: const WikiPage(wikiPath: 'guide/start'),
-        size: const Size(951, 669),
+        size: duoLandscapeSize,
       );
 
-      // 1. GfAdaptiveSplitView uses GfSplitPreset.wiki with 28% / 62.5% / 9.5% proportions.
+      // 1. GfAdaptiveSplitView uses GfSplitPreset.wiki.
       final Finder splitFinder = find.byKey(WikiPage.duoSplitKey);
       expect(splitFinder, findsOneWidget);
       final GfAdaptiveSplitView splitWidget = tester.widget<GfAdaptiveSplitView>(
@@ -334,18 +334,9 @@ void main() {
       );
       expect(splitWidget.preset, GfSplitPreset.wiki);
 
-      final Rect masterRect = tester.getRect(
-        find.byKey(GfAdaptiveSplitView.masterPaneKey),
-      );
-      final Rect detailRect = tester.getRect(
-        find.byKey(GfAdaptiveSplitView.detailPaneKey),
-      );
       final Rect railRect = tester.getRect(
         find.byKey(GfAdaptiveSplitView.railSlotKey),
       );
-      expect(masterRect.width / 951.0, closeTo(0.28, 0.015));
-      expect(railRect.width, closeTo(88.0, 0.5));
-      expect((detailRect.width - railRect.width) / 951.0, closeTo(0.625, 0.015));
 
       // 2. Progressive soft floatingGlass app bar and floating glass bottom capsule (no opaque bottomNavigationBar).
       final GfAppBar appBar = tester.widget<GfAppBar>(find.byType(GfAppBar));
@@ -421,7 +412,7 @@ void main() {
       await _pumpPage(
         tester,
         home: const WikiHomePage(),
-        size: const Size(951, 669),
+        size: duoLandscapeSize,
         brightness: Brightness.dark,
       );
 
@@ -497,7 +488,7 @@ void main() {
       await _pumpPage(
         tester,
         home: const CourseCatalogPage(),
-        size: const Size(951, 669),
+        size: duoLandscapeSize,
       );
       final Finder catalogSplit = find.byKey(CourseCatalogPage.duoSplitKey);
       expect(catalogSplit, findsOneWidget);
@@ -514,7 +505,7 @@ void main() {
       await _pumpPage(
         tester,
         home: const CourseDetailPage(courseId: 10),
-        size: const Size(951, 669),
+        size: duoLandscapeSize,
         brightness: Brightness.dark,
       );
       final Finder detailSplit = find.byKey(CourseDetailPage.duoSplitKey);

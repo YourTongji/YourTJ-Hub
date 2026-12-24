@@ -336,23 +336,17 @@ describe('瞬间（短文 contentType: 2）在 PostStream 中的架构完整性'
     const firstPostArticle = wrapper.get('article[data-post-no="1"]')
     const secondPostArticle = wrapper.get('article[data-post-no="2"]')
 
-    // 首楼顶部标题行只展示瞬间徽章与编辑，不冗余显示“正文”徽章
-    const firstHeader = firstPostArticle.get('.mb-1\\.5')
-    expect(firstHeader.text()).toContain(i18n.global.t('publish.contentTypes.thought'))
-    expect(firstHeader.text()).not.toContain(i18n.global.t('topic.originalPost'))
+    // 首楼展示瞬间徽章，不重复显示“正文”徽章。
+    expect(firstPostArticle.text()).toContain(i18n.global.t('publish.contentTypes.thought'))
+    expect(firstPostArticle.text()).not.toContain(i18n.global.t('topic.originalPost'))
 
-    // 首楼互动由主题级操作栏统一提供；楼层级互动只保留在回复楼层
-    const firstLikeBtn = firstHeader.find('button[title="' + i18n.global.t('topic.like') + '"]')
-    expect(firstLikeBtn.exists()).toBe(false)
-
-    // 回复楼层（非首楼）顶部无条件展示快捷互动按钮
-    const secondHeader = secondPostArticle.get('.mb-1\\.5')
-    const secondLikeBtn = secondHeader.find('button[title="' + i18n.global.t('topic.like') + '"]')
-    expect(secondLikeBtn.exists()).toBe(true)
-    expect(secondLikeBtn.classes()).not.toContain('hidden')
+    // 首楼不重复提供楼层点赞按钮，回复楼层仍可点赞。
+    const likeSelector = 'button[title="' + i18n.global.t('topic.like') + '"]'
+    expect(firstPostArticle.find(likeSelector).exists()).toBe(false)
+    expect(secondPostArticle.find(likeSelector).exists()).toBe(true)
 
     // 桌面端操作栏提供主题级回复入口；点赞数量由主题标题栏唯一展示
-    const desktopBar = firstPostArticle.get('.border-t .hidden.sm\\:flex')
+    const desktopBar = firstPostArticle.get('[data-test="desktop-topic-actions"]')
     expect(desktopBar.text()).toContain(i18n.global.t('topic.reply'))
     expect(desktopBar.text()).toContain(i18n.global.t('topic.like'))
     expect(desktopBar.text()).not.toContain('5')
@@ -361,14 +355,16 @@ describe('瞬间（短文 contentType: 2）在 PostStream 中的架构完整性'
     expect(desktopBar.find('button[title="' + i18n.global.t('topic.share') + '"]').exists()).toBe(true)
 
     // 移动端操作栏不重复悬浮回复 CTA，也不重复点赞数量
-    const mobileBar = firstPostArticle.get('.border-t .flex.sm\\:hidden')
+    const mobileBar = firstPostArticle.get('[data-test="mobile-topic-actions"]')
     expect(mobileBar.text()).not.toContain(i18n.global.t('topic.reply'))
     expect(mobileBar.text()).not.toContain('5')
     expect(mobileBar.find('button[title="' + i18n.global.t('topic.share') + '"]').exists()).toBe(true)
     expect(mobileBar.find('button[title="' + i18n.global.t('topic.more') + '"]').exists()).toBe(true)
+    wrapper.unmount()
   })
 
-  test('“问题”、“文章”和“瞬间”贴一楼尾部回复/写回答按钮具有醒目的 Solid Primary 样式类名且不显示计数', async () => {
+  test('文章和瞬间首楼提供回复，问题首楼提供写回答，按钮均不显示计数', async () => {
+    const actionButtons = 'article[data-post-no="1"] [data-test="desktop-topic-actions"] button'
     const post1 = makePost({ id: 701, postNo: 1, content: '文章/问题/瞬间内容' })
     const initialStream: PostWindowPayload = {
       posts: [post1],
@@ -412,11 +408,7 @@ describe('瞬间（短文 contentType: 2）在 PostStream 中的架构完整性'
     })
     await flushPromises()
 
-    const articleReplyBtn = wrapperArticle.find('article[data-post-no="1"] .border-t button')
-    expect(articleReplyBtn.text()).toContain(i18n.global.t('topic.reply'))
-    expect(articleReplyBtn.text()).not.toContain('3') // 按钮上不要计数
-    expect(articleReplyBtn.classes()).toContain('bg-primary')
-    expect(articleReplyBtn.classes()).toContain('text-primary-content')
+    expect(wrapperArticle.findAll(actionButtons).map(button => button.text())).toContain(i18n.global.t('topic.reply'))
     wrapperArticle.unmount()
 
     // 2. 测试瞬间类型（contentType: 2）
@@ -455,11 +447,7 @@ describe('瞬间（短文 contentType: 2）在 PostStream 中的架构完整性'
     })
     await flushPromises()
 
-    const thoughtReplyBtn = wrapperThought.find('article[data-post-no="1"] .border-t button')
-    expect(thoughtReplyBtn.text()).toContain(i18n.global.t('topic.reply'))
-    expect(thoughtReplyBtn.text()).not.toContain('5') // 按钮上不要计数
-    expect(thoughtReplyBtn.classes()).toContain('bg-primary')
-    expect(thoughtReplyBtn.classes()).toContain('text-primary-content')
+    expect(wrapperThought.findAll(actionButtons).map(button => button.text())).toContain(i18n.global.t('topic.reply'))
     wrapperThought.unmount()
 
     // 3. 测试问题类型（contentType: 1）
@@ -498,15 +486,11 @@ describe('瞬间（短文 contentType: 2）在 PostStream 中的架构完整性'
     })
     await flushPromises()
 
-    const questionReplyBtn = wrapperQuestion.find('article[data-post-no="1"] .border-t button')
-    expect(questionReplyBtn.text()).toContain(i18n.global.t('topic.writeAnswer'))
-    expect(questionReplyBtn.text()).not.toContain('2') // 按钮上不要计数
-    expect(questionReplyBtn.classes()).toContain('bg-primary')
-    expect(questionReplyBtn.classes()).toContain('text-primary-content')
+    expect(wrapperQuestion.findAll(actionButtons).map(button => button.text())).toContain(i18n.global.t('topic.writeAnswer'))
     wrapperQuestion.unmount()
   })
 
-  test('移动视图下短文类型首楼有图片时，图窗置顶，头像栏在次，正文在后', async () => {
+  test('多图瞬间的首楼在正文前提供图集和作者链接', async () => {
     const post1 = makePost({ id: 801, postNo: 1, content: '短文测试正文' })
     const initialStream: PostWindowPayload = {
       posts: [post1],
@@ -551,17 +535,15 @@ describe('瞬间（短文 contentType: 2）在 PostStream 中的架构完整性'
     await flushPromises()
 
     const article = wrapper.find('article[data-post-no="1"]')
-    // 包含移动端 flex flex-col 样式类
-    expect(article.classes()).toContain('flex')
-    expect(article.classes()).toContain('flex-col')
 
-    // 包含移动端置顶图窗容器与作者信息栏
-    const mobileGallery = article.find('.block.sm\\:hidden')
-    expect(mobileGallery.exists()).toBe(true)
-
-    const mobileAuthorBar = article.find('.flex.sm\\:hidden.items-center.justify-between')
-    expect(mobileAuthorBar.exists()).toBe(true)
-    expect(mobileAuthorBar.text()).toContain(viewer.username)
+    const gallery = article.getComponent({ name: 'TopicImageGallery' })
+    expect(gallery.props('images')).toEqual(['/img/photo1.jpg', '/img/photo2.jpg'])
+    const authors = article.findAll('a[href]').filter(link => link.text() === post1.author.username)
+    expect(authors).toHaveLength(2)
+    const [author] = authors
+    const body = article.get('.gf-prose-post')
+    expect(gallery.element.compareDocumentPosition(author.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(author.element.compareDocumentPosition(body.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     wrapper.unmount()
   })

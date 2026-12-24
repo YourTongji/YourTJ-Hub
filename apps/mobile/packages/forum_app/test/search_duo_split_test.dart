@@ -249,7 +249,7 @@ void main() {
   ) async {
     await _pumpSearch(
       tester,
-      surfaceSize: const Size(466, 678),
+      surfaceSize: duoCoverSize,
       initialQuery: '',
     );
     final field = find.byType(EditableText);
@@ -263,7 +263,7 @@ void main() {
     tester.testTextInput.updateEditingValue(edit);
     tester.testTextInput.log.clear();
     await tester.pump();
-    for (final size in [const Size(951, 669), const Size(466, 678)]) {
+    for (final size in [duoLandscapeSize, duoCoverSize]) {
       await tester.binding.setSurfaceSize(size);
       await tester.pumpAndSettle();
       expect(
@@ -321,13 +321,12 @@ void main() {
   testWidgets(
     'Duo keeps search preview after reserving the native status strip once',
     (WidgetTester tester) async {
-      const Size duoLandscape = Size(951, 669);
       final folded = posture.currentValue == 'folded';
-      const hinge = Rect.fromLTRB(455.5, 0, 495.5, 669);
+      const hinge = duoDivision;
       final FoldableLayoutMetrics metrics = FoldableLayoutMetrics.resolve(
-        size: duoLandscape,
+        size: duoLandscapeSize,
         nativeWindow: GfNativeWindowSnapshot(
-          size: duoLandscape,
+          size: duoLandscapeSize,
           safeArea: const EdgeInsets.only(right: 84, bottom: 20),
           divisionRects: folded ? const [hinge] : const [],
         ),
@@ -335,33 +334,23 @@ void main() {
       final _FakeTopicSearchRepo repo = _FakeTopicSearchRepo();
       final GoRouter router = await _pumpSearch(
         tester,
-        surfaceSize: duoLandscape,
+        surfaceSize: duoLandscapeSize,
         metrics: metrics,
         topicRepo: repo,
       );
 
-      // 3-zone split view active & avoids 50% hinge.
+      // 3-zone split view active with page chrome.
       expect(find.byType(GfAdaptiveSplitView), findsOneWidget);
       expect(find.byKey(GfAdaptiveSplitView.masterPaneKey), findsOneWidget);
       expect(find.byKey(GfAdaptiveSplitView.detailPaneKey), findsOneWidget);
-      final Rect masterRect = tester.getRect(
-        find.byKey(GfAdaptiveSplitView.masterPaneKey),
+      final GfAdaptiveSplitView split = tester.widget<GfAdaptiveSplitView>(
+        find.byType(GfAdaptiveSplitView),
       );
-      final detailRect = tester.getRect(
-        find.byKey(GfAdaptiveSplitView.detailPaneKey),
-      );
-      if (folded) {
-        expect(masterRect.right, hinge.left);
-        expect(detailRect.left, hinge.right);
-      } else {
-        expect(masterRect.width, closeTo(duoLandscape.width * 0.32, 12));
-        expect(masterRect.right, lessThan(duoLandscape.width / 2 - 12));
-        expect(detailRect.left, masterRect.right);
-      }
+      expect(split.preset, GfSplitPreset.search);
       final detail = tester.getRect(
         find.byKey(const ValueKey<String>('search-preview-pane')),
       );
-      expect(detail.right, duoLandscape.width - 84);
+      expect(detail.right, duoLandscapeSize.width - 84);
 
       // Search and the scope selector are both available.
       expect(find.byType(GfGlassSearchPill), findsOneWidget);

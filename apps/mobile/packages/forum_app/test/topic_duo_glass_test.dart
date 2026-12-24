@@ -21,6 +21,7 @@ import 'package:ui_kit/ui_kit.dart';
 // ignore: depend_on_referenced_packages
 import 'package:visibility_detector/visibility_detector.dart';
 
+import 'fixtures/folded_duo.dart';
 import 'fixtures/page_fixtures.dart';
 import 'pages_smoke_test.dart' show MemoryTokenStorage, NoopOfflineCache;
 
@@ -171,10 +172,10 @@ void main() {
     'expanded topic and replies respect both edges of the active fold',
     (tester) async {
       const native = GfNativeWindowSnapshot(
-        size: Size(951, 669),
+        size: duoLandscapeSize,
         safeArea: EdgeInsets.only(left: 84, bottom: 34),
         userInterfaceIdiom: GfUserInterfaceIdiom.phone,
-        divisionRects: [Rect.fromLTRB(455.5, 0, 495.5, 669)],
+        divisionRects: [duoDivision],
       );
       await _pumpTopic(
         tester,
@@ -201,9 +202,9 @@ void main() {
     testWidgets(
       'large-text topic and input share the safe pane (HUD on left: $leftHUD)',
       (tester) async {
-        const gap = Rect.fromLTRB(455.5, 0, 495.5, 669);
+        const gap = duoDivision;
         final window = GfNativeWindowSnapshot(
-          size: const Size(951, 669),
+          size: duoLandscapeSize,
           safeArea: EdgeInsets.only(
             left: leftHUD ? 84 : 0,
             right: leftHUD ? 0 : 84,
@@ -291,12 +292,12 @@ void main() {
   });
 
   const coverPocket = WindowReservedRegions(
-    size: Size(466, 678),
+    size: duoCoverSize,
     safeArea: EdgeInsets.only(right: 84, bottom: 34),
     occlusions: [Rect.fromLTWH(382, 0, 84, 208)],
   );
   const innerPocket = WindowReservedRegions(
-    size: Size(951, 669),
+    size: duoLandscapeSize,
     safeArea: EdgeInsets.only(right: 84, bottom: 20),
     occlusions: [Rect.fromLTWH(867, 0, 84, 140)],
   );
@@ -424,10 +425,10 @@ void main() {
   ) async {
     await _pumpTopic(
       tester,
-      size: const Size(466, 678),
+      size: duoCoverSize,
       padding: const EdgeInsets.only(right: 84, bottom: 20),
       reserved: const WindowReservedRegions(
-        size: Size(466, 678),
+        size: duoCoverSize,
         safeArea: EdgeInsets.only(right: 84, bottom: 20),
         occlusions: [Rect.fromLTWH(382, 0, 84, 120)],
       ),
@@ -462,10 +463,10 @@ void main() {
     (tester) async {
       await _pumpTopic(
         tester,
-        size: const Size(951, 669),
+        size: duoLandscapeSize,
         padding: const EdgeInsets.only(right: 84, bottom: 20),
         reserved: const WindowReservedRegions(
-          size: Size(951, 669),
+          size: duoLandscapeSize,
           safeArea: EdgeInsets.only(right: 84, bottom: 20),
           occlusions: [Rect.fromLTWH(867, 0, 84, 120)],
         ),

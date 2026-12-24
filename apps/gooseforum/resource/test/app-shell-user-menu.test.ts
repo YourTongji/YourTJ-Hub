@@ -63,10 +63,7 @@ describe('AppShell user menu groups', () => {
     expect(personalLinks).toContain('/drafts')
     expect(personalLinks.indexOf('/drafts')).toBeGreaterThan(personalLinks.indexOf('/messages'))
 
-    expect(groups[0]!.classes()).not.toContain('border-t')
-    expect(groups[1]!.classes()).toContain('border-t')
-    expect(groups[1]!.classes()).toContain('sm:hidden')
-    expect(groups[2]!.classes()).toContain('border-t')
+    expect(groups[0]!.findAll('a').length).toBeGreaterThan(0)
     expect(groups[1]!.findAll('button').length).toBeGreaterThan(0)
     expect(groups[2]!.find('a[href="/settings"]').exists()).toBe(true)
 

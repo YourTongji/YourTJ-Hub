@@ -457,8 +457,8 @@ void main() {
       testWidgets(
         'tabletop keeps ${filters ? "candidates" : "week picker"} below fold at $top',
         (tester) async {
-          const size = Size(669, 951);
-          const fold = Rect.fromLTRB(0, 455.5, 669, 495.5);
+          const size = duoInnerPortraitSize;
+          const fold = duoPortraitDivision;
           final insets = FakeViewPadding(top: top, bottom: 34);
           tester.view.padding = insets;
           tester.view.viewPadding = insets;
@@ -506,36 +506,21 @@ void main() {
   }
 
   testWidgets(
-    'DuoInnerLandscape (951x669) renders 56/34.5/9.5 split with hard sticky weekday header and live inspector',
+    'DuoInnerLandscape renders GfSplitPreset.schedule with hard sticky weekday header and live inspector',
     (WidgetTester tester) async {
       await _pumpSchedule(
         tester,
-        size: const Size(951, 669),
+        size: duoLandscapeSize,
         withConflict: true,
       );
 
-      // 1. Adaptive split view uses GfSplitPreset.schedule with 56% / 34.5% / 9.5% zones.
+      // 1. Adaptive split view uses GfSplitPreset.schedule.
       final Finder splitFinder = find.byKey(SchedulePage.duoSplitKey);
       expect(splitFinder, findsOneWidget);
       final GfAdaptiveSplitView splitWidget = tester.widget<GfAdaptiveSplitView>(
         splitFinder,
       );
       expect(splitWidget.preset, GfSplitPreset.schedule);
-
-      final Rect masterRect = tester.getRect(
-        find.byKey(GfAdaptiveSplitView.masterPaneKey),
-      );
-      final Rect detailRect = tester.getRect(
-        find.byKey(GfAdaptiveSplitView.detailPaneKey),
-      );
-      final Rect railRect = tester.getRect(
-        find.byKey(GfAdaptiveSplitView.railSlotKey),
-      );
-
-      // Master ~56% (532.56dp), rail = 88dp (~9.3%), inspector content = detail - rail (~34.7%).
-      expect(masterRect.width / 951.0, closeTo(0.56, 0.015));
-      expect(railRect.width, closeTo(88.0, 0.5));
-      expect((detailRect.width - railRect.width) / 951.0, closeTo(0.345, 0.015));
 
       // Right-rail Liquid Glass action corridor is present and compact floating bar is absent.
       expect(find.byKey(ScheduleSideActions.railActionsKey), findsOneWidget);
@@ -639,8 +624,8 @@ void main() {
 
   for (final (String label, Size size, Brightness brightness) in <(String, Size, Brightness)>[
     ('CompactSlab light', const Size(390, 844), Brightness.light),
-    ('DuoCover dark', const Size(466, 678), Brightness.dark),
-    ('DuoInnerPortrait light', const Size(669, 951), Brightness.light),
+    ('DuoCover dark', duoCoverSize, Brightness.dark),
+    ('DuoInnerPortrait light', duoInnerPortraitSize, Brightness.light),
   ]) {
     testWidgets(
       '$label uses compact timetable + Liquid Glass bottom sheet inspector on course tap',

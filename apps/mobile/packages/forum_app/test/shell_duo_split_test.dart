@@ -21,6 +21,7 @@ import 'package:ui_kit/ui_kit.dart';
 // ignore: depend_on_referenced_packages
 import 'package:visibility_detector/visibility_detector.dart';
 
+import 'fixtures/folded_duo.dart';
 import 'fixtures/page_fixtures.dart';
 
 class _MemTokens implements TokenStorage {
@@ -242,13 +243,13 @@ void main() {
       expect(find.byType(GfSideThumbRail), findsNothing);
 
       // 2. DuoCover (466x678): compact floating glass dock.
-      tester.view.physicalSize = const Size(466, 678);
+      tester.view.physicalSize = duoCoverSize;
       await tester.pumpAndSettle();
       expect(find.byType(GfFloatingTabDock), findsOneWidget);
       expect(find.byType(GfSideThumbRail), findsNothing);
 
       // 3. DuoInnerPortrait (669x951): ergonomic bottom floating dock.
-      tester.view.physicalSize = const Size(669, 951);
+      tester.view.physicalSize = duoInnerPortraitSize;
       await tester.pumpAndSettle();
       expect(find.byType(GfFloatingTabDock), findsOneWidget);
       final edge = find.ancestor(
@@ -270,7 +271,7 @@ void main() {
       expect(find.byType(GfSideThumbRail), findsNothing);
 
       // 4. DuoInnerLandscape (951x669): right-edge vertical GfSideThumbRail.
-      tester.view.physicalSize = const Size(951, 669);
+      tester.view.physicalSize = duoLandscapeSize;
       await tester.pumpAndSettle();
       final railFinder = find.byType(GfSideThumbRail);
       expect(railFinder, findsOneWidget);
@@ -283,7 +284,7 @@ void main() {
       expect(find.byType(ReadingNavigationRail), findsOneWidget);
 
       // Left-hand rail mirror override on DuoInnerLandscape (951x669).
-      tester.view.physicalSize = const Size(951, 669);
+      tester.view.physicalSize = duoLandscapeSize;
       final leftRouter = GoRouter(
         routes: [
           StatefulShellRoute.indexedStack(
@@ -332,7 +333,7 @@ void main() {
               enableDuoAdaptiveShell: true,
               maxContentWidth: 1120,
               reservedRegions: WindowReservedRegions(
-                size: Size(466, 678),
+                size: duoCoverSize,
                 safeArea: EdgeInsets.only(right: 84, bottom: 34),
                 occlusions: [Rect.fromLTWH(382, 0, 84, 190)],
               ),
@@ -357,7 +358,7 @@ void main() {
       );
       addTearDown(router.dispose);
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(951, 669);
+      tester.view.physicalSize = duoLandscapeSize;
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(_wrapApp(router: router, pages: pages));
@@ -423,7 +424,7 @@ void main() {
       expect(tester.getRect(find.byType(TopicPage)).right, closeTo(1280, 1));
 
       // Folding down to DuoCover (466x678) preserves the selected topic cleanly.
-      tester.view.physicalSize = const Size(466, 678);
+      tester.view.physicalSize = duoCoverSize;
       await tester.pumpAndSettle();
       expect(find.byType(TopicPage), findsOneWidget);
       expect(find.text('嵌入式详情正文 #200'), findsOneWidget);
@@ -456,9 +457,9 @@ void main() {
       final logo = find.byKey(const ValueKey('home-logo-scroll-to-top'));
       for (final size in const [
         Size(402, 874),
-        Size(669, 951),
+        duoInnerPortraitSize,
         Size(360, 800),
-        Size(466, 678),
+        duoCoverSize,
       ]) {
         tester.view.physicalSize = size;
         await tester.pumpAndSettle();
@@ -507,7 +508,7 @@ void main() {
       );
       addTearDown(router.dispose);
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(951, 669);
+      tester.view.physicalSize = duoLandscapeSize;
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(_wrapApp(router: router, pages: pages));
@@ -551,7 +552,7 @@ void main() {
       );
       addTearDown(router.dispose);
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(951, 669);
+      tester.view.physicalSize = duoLandscapeSize;
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(_wrapApp(router: router, pages: pages));
