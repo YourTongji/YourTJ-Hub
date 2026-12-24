@@ -30,13 +30,14 @@ void main() {
       ),
     );
 
-    // Synthetic asymmetric windows, not hard-coded device specifications.
+    // Expected inner widths for mirrored safe areas. The rail layouts have
+    // a one-pixel border on each side of the 644- or 720-pixel column.
     for (final scenario in [
-      (width: 640.0, left: 0.0, right: 96.0, rail: false),
-      (width: 640.0, left: 96.0, right: 0.0, rail: false),
-      (width: 840.0, left: 32.0, right: 76.0, rail: true),
-      (width: 840.0, left: 76.0, right: 32.0, rail: true),
-      (width: 1440.0, left: 40.0, right: 80.0, rail: true),
+      (width: 640.0, left: 0.0, right: 96.0, rail: false, content: 544.0),
+      (width: 640.0, left: 96.0, right: 0.0, rail: false, content: 544.0),
+      (width: 840.0, left: 32.0, right: 76.0, rail: true, content: 642.0),
+      (width: 840.0, left: 76.0, right: 32.0, rail: true, content: 642.0),
+      (width: 1440.0, left: 40.0, right: 80.0, rail: true, content: 718.0),
     ]) {
       tester.view.physicalSize = Size(scenario.width, 700);
       final insets = FakeViewPadding(
@@ -70,14 +71,15 @@ void main() {
       expect(contentMedia.padding.bottom, 20);
 
       final rect = tester.getRect(find.byKey(const Key('content')));
-      // Content stays inside the usable horizontal bounds and respects the
-      // configured maximum width.
+      // Staying inside the bounds alone would allow the insets to be
+      // subtracted twice or the content to collapse.
       expect(rect.left, greaterThanOrEqualTo(scenario.left));
       expect(rect.right, lessThanOrEqualTo(scenario.width - scenario.right));
-      expect(rect.width, lessThanOrEqualTo(maxContentWidth));
+      expect(rect.width, closeTo(scenario.content, 0.01), reason: '$scenario');
 
       if (scenario.rail) {
         final railRect = tester.getRect(find.byKey(const Key('rail')));
+        expect(railRect.width, closeTo(railWidth, 0.01), reason: '$scenario');
         expect(railRect.left, greaterThanOrEqualTo(scenario.left));
         expect(
           railRect.right,
