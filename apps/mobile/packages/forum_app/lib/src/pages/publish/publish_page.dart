@@ -134,7 +134,18 @@ class _PublishPageState extends ConsumerState<PublishPage>
   final StickerTextEditingController _simple = StickerTextEditingController();
   final FocusNode _simpleFocusNode = FocusNode(debugLabel: 'simple-body');
   final GlobalKey _bodyEditorContainerKey = GlobalKey();
-  bool _stickerOpen = false;
+  final _panelFocus = FocusNode(debugLabel: 'publish-sticker-panel');
+  // The accessory is an intent during a handoff. Focus can outlive the IME.
+  bool _keyboardVisible = false;
+  GfInputAccessory _accessory = GfInputAccessory.none;
+  bool get _stickerOpen => _accessory == GfInputAccessory.panel;
+  bool get _showTools =>
+      _mode == _ComposeMode.edit && !_loading && _loadError.isEmpty;
+  bool get _usesAccessorySlot => _contentType != 3 && _showTools;
+  bool get _showHeaderHide =>
+      !_usesAccessorySlot && MediaQuery.viewInsetsOf(context).bottom > 0;
+  bool get _inputActive =>
+      _keyboardVisible || _accessory != GfInputAccessory.none;
   TextSelection? _stickerSelection;
   final List<String> _images = [];
   int _contentType = 3;
@@ -553,7 +564,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
 
   void _selectMode(_ComposeMode mode) {
     if (mode == _mode) return;
-    _stickerOpen = false;
+    _accessory = GfInputAccessory.none;
     _quill.skipRequestKeyboard = false;
     final revision = ++_modeRevision;
     if (mode == _ComposeMode.preview) {
@@ -727,6 +738,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
     _pageScrollController.dispose();
     _previewScrollController.dispose();
     _editorScrollController.dispose();
+    _panelFocus.dispose();
     _simpleFocusNode.dispose();
     _editorFocusNode.dispose();
     _captchaCode.dispose();
@@ -742,9 +754,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
   Future<void> _goBack() async {
     if (_submitting) return;
     if (_stickerOpen) {
-      FocusManager.instance.primaryFocus?.unfocus();
-      _quill.skipRequestKeyboard = false;
-      setState(() => _stickerOpen = false);
+      _hideAccessory();
       return;
     }
     if (_uploading) {
@@ -1027,14 +1037,42 @@ class _PublishPageState extends ConsumerState<PublishPage>
     }
   }
 
-  void _bodyFocusChanged() {
-    if (_stickerOpen &&
-        (_simpleFocusNode.hasFocus ||
-            _editorFocusNode.hasFocus ||
-            _titleFocusNode.hasFocus)) {
-      _quill.skipRequestKeyboard = false;
-      setState(() => _stickerOpen = false);
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Android back can dismiss the IME without moving focus. Keep a pending
+    // panel-to-keyboard handoff only until an actual keyboard comes and goes.
+    final visible = MediaQuery.viewInsetsOf(context).bottom > 0;
+    if (_keyboardVisible &&
+        !visible &&
+        _accessory == GfInputAccessory.keyboard) {
+      _accessory = GfInputAccessory.none;
     }
+    _keyboardVisible = visible;
+  }
+
+  void _bodyFocusChanged() {
+    if (_simpleFocusNode.hasFocus ||
+        _titleFocusNode.hasFocus ||
+        _editorFocusNode.hasFocus) {
+      _quill.skipRequestKeyboard = false;
+      // Focus alone does not imply a soft keyboard (e.g. hardware Tab).
+      if (_stickerOpen) {
+        setState(
+          () => _accessory = _usesAccessorySlot
+              ? GfInputAccessory.keyboard
+              : GfInputAccessory.none,
+        );
+      }
+    } else if (_accessory == GfInputAccessory.keyboard) {
+      setState(() => _accessory = GfInputAccessory.none);
+    }
+  }
+
+  void _hideAccessory() {
+    _quill.skipRequestKeyboard = false;
+    setState(() => _accessory = GfInputAccessory.none);
+    FocusManager.instance.primaryFocus?.unfocus();
   }
 
   // The IME, draft status and animated counter can resize the form after
@@ -1075,19 +1113,28 @@ class _PublishPageState extends ConsumerState<PublishPage>
   }
 
   void _pickSticker() {
-    if (!_stickerOpen) {
-      _stickerSelection = _contentType == 3
-          ? _quill.selection
-          : _simple.selection;
-    }
-    FocusManager.instance.primaryFocus?.unfocus();
     if (_stickerOpen) {
       _quill.skipRequestKeyboard = false;
-      setState(() => _stickerOpen = false);
+      setState(
+        () => _accessory = _usesAccessorySlot
+            ? GfInputAccessory.keyboard
+            : GfInputAccessory.none,
+      );
       (_contentType == 3 ? _editorFocusNode : _simpleFocusNode).requestFocus();
+      return;
+    }
+    _stickerSelection = _contentType == 3
+        ? _quill.selection
+        : _simple.selection;
+    final replacingKeyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    setState(() => _accessory = GfInputAccessory.panel);
+    if (_usesAccessorySlot) {
+      // Hand off focus after declaring the target, just like topic replies.
+      _panelFocus.requestFocus();
+      if (!replacingKeyboard) _keepEditorVisible();
     } else {
+      FocusManager.instance.primaryFocus?.unfocus();
       _quill.skipRequestKeyboard = true;
-      setState(() => _stickerOpen = true);
       _keepEditorVisible();
     }
   }
@@ -1461,6 +1508,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
         if (!didPop) _goBack();
       },
       child: Scaffold(
+        resizeToAvoidBottomInset: !_usesAccessorySlot,
         backgroundColor: GfTheme.colorsOf(context).base100,
         appBar: GfAppBar(
           style: GfAppBarStyle.floatingGlass,
@@ -1490,7 +1538,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
             style: GfTheme.typographyOf(context).bodyStrong,
           ),
           actions: <Widget>[
-            if (MediaQuery.viewInsetsOf(context).bottom > 0)
+            if (_showHeaderHide)
               GfGlassIconButton.regular(
                 symbol: 'keyboard-hide',
                 tooltip: l10n.commonHideKeyboard,
@@ -1516,49 +1564,79 @@ class _PublishPageState extends ConsumerState<PublishPage>
           ],
         ),
         body: AbsorbPointer(absorbing: _submitting, child: _buildBody(l10n)),
-        bottomNavigationBar:
-            _mode == _ComposeMode.edit && !_loading && _loadError.isEmpty
-            ? Padding(
-                padding: EdgeInsets.only(
-                  // SafeArea consumes the side HUD below.
-                  right: math.max(
-                    0,
-                    _writingPaneInsets(context).right -
-                        MediaQuery.paddingOf(context).right,
-                  ),
-                  bottom: MediaQuery.viewInsetsOf(context).bottom,
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: _stickerOpen
-                          ? ((MediaQuery.sizeOf(context).height -
-                                        MediaQuery.viewInsetsOf(
-                                          context,
-                                        ).bottom -
-                                        MediaQuery.paddingOf(
-                                          context,
-                                        ).vertical -
-                                        kToolbarHeight -
-                                        _StepProgress.height) *
-                                    .65)
-                                .clamp(0.0, double.infinity)
-                          : double.infinity,
-                    ),
-                    child: AbsorbPointer(
-                      absorbing: _submitting,
-                      child: _buildWritingToolbar(l10n),
-                    ),
-                  ),
-                ),
-              )
-            : null,
+        bottomNavigationBar: _showTools ? _buildWritingBar(l10n) : null,
       ),
     );
     return GfStatusBarScrollToTop(
       scrollController: _pageScrollController,
       child: page,
+    );
+  }
+
+  Widget _buildWritingBar(AppLocalizations l10n) {
+    final media = MediaQuery.of(context);
+    final toolbar = _buildWritingToolbar(l10n);
+    final available =
+        media.size.height -
+        media.viewInsets.bottom -
+        media.padding.vertical -
+        kToolbarHeight -
+        _StepProgress.height;
+    return Padding(
+      padding: EdgeInsets.only(
+        right: math.max(
+          0,
+          _writingPaneInsets(context).right - media.padding.right,
+        ),
+        bottom: _usesAccessorySlot ? 0 : media.viewInsets.bottom,
+      ),
+      child: SafeArea(
+        top: false,
+        bottom: !_usesAccessorySlot,
+        child: AbsorbPointer(
+          absorbing: _submitting,
+          child: _usesAccessorySlot
+              ? LayoutBuilder(
+                  builder: (context, box) => Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      toolbar,
+                      GfInputAccessorySlot(
+                        accessory: _accessory,
+                        panelFocusNode: _panelFocus,
+                        onKeyboardUnavailable: () {
+                          if (_accessory == GfInputAccessory.keyboard) {
+                            setState(() => _accessory = GfInputAccessory.none);
+                          }
+                        },
+                        // The slot owns the bottom safe area and the IME. Reserve
+                        // the fixed header, step indicator and writing controls.
+                        availableHeight: math.max(
+                          0,
+                          box.maxHeight -
+                              media.padding.top -
+                              kToolbarHeight -
+                              _StepProgress.height -
+                              GfControl.large,
+                        ),
+                        minPanelHeight: StickerPicker.comfortableHeight,
+                        minSearchHeight: GfControl.touch,
+                        panelBuilder: (_) =>
+                            StickerPicker(onInsert: _insertSticker),
+                      ),
+                    ],
+                  ),
+                )
+              : ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: _stickerOpen
+                        ? math.max(0, available * .65)
+                        : double.infinity,
+                  ),
+                  child: toolbar,
+                ),
+        ),
+      ),
     );
   }
 
@@ -1583,7 +1661,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
         40 -
         16 -
         (editing ? 0 : 44) -
-        (MediaQuery.viewInsetsOf(context).bottom > 0 ? 44 : 0);
+        (_showHeaderHide ? 44 : 0);
     final compact = text.width + 24 > available || text.height > 32;
     text.dispose();
     final enabled =
@@ -1638,14 +1716,14 @@ class _PublishPageState extends ConsumerState<PublishPage>
           }
         }
         _lastSplitWorkspace = wide;
-        final typing =
-            _mode == _ComposeMode.edit && (keyboardOpen || _stickerOpen);
+        final typing = _mode == _ComposeMode.edit && _inputActive;
         final articleImages = _mode == _ComposeMode.preview && _contentType == 3
             ? documentImageUrls(_quill.document)
             : const <String>[];
         final pane = wide ? EdgeInsets.zero : _writingPaneInsets(context);
         final pagePadding =
-            pane + EdgeInsets.symmetric(horizontal: 20, vertical: typing ? 8 : 16);
+            pane +
+            EdgeInsets.symmetric(horizontal: 20, vertical: typing ? 8 : 16);
 
         final List<Widget> sharedStatusWidgets = <Widget>[
           if (_localStatus.isNotEmpty) ...[
@@ -1697,11 +1775,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
               when _mode == _ComposeMode.edit || wide) ...[
             const SizedBox(height: 12),
             GfQuotedTopicCard(
-              data: buildQuotedTopicData(
-                context,
-                quoted,
-                interactive: false,
-              ),
+              data: buildQuotedTopicData(context, quoted, interactive: false),
               onRemove: _currentTopicId > 0
                   ? null
                   : () {
@@ -1742,12 +1816,9 @@ class _PublishPageState extends ConsumerState<PublishPage>
                 padding: const EdgeInsets.only(bottom: 12),
                 child: GfText(
                   l10n.publishCaptchaExplanation,
-                            style: GfTheme.typographyOf(context).caption
-                                .copyWith(
-                                  color: GfTheme.colorsOf(
-                                    context,
-                                  ).textSecondary,
-                                ),
+                  style: GfTheme.typographyOf(context).caption.copyWith(
+                    color: GfTheme.colorsOf(context).textSecondary,
+                  ),
                 ),
               ),
             Row(
@@ -2740,6 +2811,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
         // or searches. Keep its return action beside the picker in short
         // windows so the input above both remains visible.
         final sideAction =
+            _contentType == 3 &&
             _stickerOpen &&
             constraints.maxHeight <
                 StickerPicker.oneRowHeight + GfControl.large &&
@@ -2792,9 +2864,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
                     children: [
                       // Publish owns media insertion; the shared toolbar handles
                       // Markdown formatting only.
-                      if (!sideAction &&
-                          (_contentType == 3 ||
-                              MediaQuery.viewInsetsOf(context).bottom > 0))
+                      if (!sideAction && (_contentType == 3 || _inputActive))
                         _toolButton(
                           symbol: _activelyUploading ? 'clock' : 'gallery',
                           tooltip: l10n.publishToolImage,
@@ -2808,6 +2878,14 @@ class _PublishPageState extends ConsumerState<PublishPage>
                         selected: _stickerOpen,
                         onPressed: _pickingImage ? null : _pickSticker,
                       ),
+                      if (_usesAccessorySlot)
+                        _toolButton(
+                          symbol: 'keyboard-hide',
+                          tooltip: _stickerOpen
+                              ? StickerStrings(context).hidePanel
+                              : l10n.commonHideKeyboard,
+                          onPressed: _inputActive ? _hideAccessory : null,
+                        ),
                       if (!sideAction && _contentType == 3) ...[
                         Container(
                           width: gfHairline(context),
@@ -2820,7 +2898,7 @@ class _PublishPageState extends ConsumerState<PublishPage>
                     ],
                   ),
                 ),
-                if (_stickerOpen)
+                if (_contentType == 3 && _stickerOpen)
                   Flexible(
                     key: const ValueKey('publish-sticker-panel'),
                     flex: 3,

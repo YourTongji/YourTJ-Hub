@@ -520,9 +520,22 @@ void main() {
     final store = WritingStore();
     await _mount(tester, store);
     final l10n = AppLocalizations.of(tester.element(find.byType(DraftsPage)));
-    await tester.tap(find.byTooltip(l10n.navPublish));
+    final action = find.byTooltip(l10n.navPublish);
+    final button = tester.getRect(action);
+    await tester.tap(action);
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('compose-3')));
+    final surface = find.byType(GfMenuSurface);
+    expect(surface, findsOneWidget);
+    final menu = tester.getRect(surface);
+    expect(menu.top - button.bottom, inInclusiveRange(-1, 24));
+    expect(button.center.dx, inInclusiveRange(menu.left, menu.right));
+    final items = tester.widgetList<GfMenuItem>(find.byType(GfMenuItem));
+    expect(items.map((item) => item.label), [
+      l10n.publishMoment,
+      l10n.publishQuestion,
+      l10n.publishArticle,
+    ]);
+    await tester.tap(find.widgetWithText(GfMenuItem, l10n.publishArticle));
     await tester.pumpAndSettle();
     expect(find.text('editing-null'), findsOneWidget);
     await store.save(_scope, _article);

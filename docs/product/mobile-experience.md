@@ -621,9 +621,11 @@ The following presets apply when the display is flat.
   scheduler grids use their own scrolling behavior.
 - `Current`: Home places its compose button next to Search when the centered logo and both
   actions fit. Its menu opens below the trigger in the feed column. Narrower columns keep the
-  floating trigger above the bottom navigation. Both offer moment, article and question. Their Lucide icons and purple, amber and emerald tints match
-  Web. Choosing one opens the corresponding editor; tapping outside, the close button or system back
-  dismisses the menu over a lightweight non-blurring scrim. Campus and Notifications omit the floating
+  floating trigger above the bottom navigation. Both menus and the Drafts header offer moment,
+  question and article in that order, with purple, emerald and amber icons matching Web.
+  Home and Drafts header menus fit the labels (120–220 dp). The floating menu retains its
+  separate actions, blurred backdrop and close button. Choosing a type opens its editor.
+  Tapping outside or using system back dismisses either menu. Campus and Notifications omit the floating
   compose button (`showComposeAction: false`); Messages provides a direct new-chat button (floating on
   compact layouts and inside the master header in wide split mode). Topic pages keep reply and floor
   controls in the bottom dock or Duo side-action corridor.
@@ -1123,9 +1125,14 @@ change. The header keeps a small outer margin for its primary action.
   the current selection visually and announce their label, enabled state and format toggle together;
   undo and redo are disabled when their respective history is empty. The heading tool applies
   heading 2 with a tap and opens a level sheet on long press that offers heading 1–3 (matching the
-  Markdown round-trip); the current level is checked and re-picking it clears the heading. Moments
-  and questions show the image control while the keyboard is open and otherwise use the gallery
-  tile. Rich and simple body text use the same mobile reading scale. Preview hides the writing row.
+  Markdown round-trip); the current level is checked and re-picking it clears the heading.
+  Rich and simple body text use the same mobile reading scale. Preview hides the writing row.
+- `Current`: moments and questions share the topic reply keyboard and sticker panel behavior.
+  The image button, sticker/keyboard switch and hide button stay in that order while typing or
+  choosing stickers. The panel uses the last settled keyboard height when space permits. The
+  toolbar holds its position while the two surfaces trade places. Hide dismisses the active
+  surface and keeps the draft. When both are closed, hide is disabled and the gallery tile
+  provides image selection.
 - `Current`: photo uploads never block writing. Typing, stickers and further photo picks continue
   while earlier photos upload in order. Each article photo lands where the caret was when it was
   picked, following later edits; a compact thumbnail tray above the writing row shows progress,

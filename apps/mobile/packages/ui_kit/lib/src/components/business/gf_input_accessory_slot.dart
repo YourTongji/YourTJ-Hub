@@ -36,6 +36,8 @@ class GfInputAccessorySlot extends StatefulWidget {
     required this.panelBuilder,
     required this.availableHeight,
     this.minPanelHeight = 0,
+    this.minSearchHeight = 0,
+    this.onKeyboardUnavailable,
     this.maxPanelWidth = 560,
   });
 
@@ -55,6 +57,13 @@ class GfInputAccessorySlot extends StatefulWidget {
   /// Content height the panel needs to be useful, bottom safe area excluded.
   /// The panel is at least this tall, still within the [availableHeight] cap.
   final double minPanelHeight;
+
+  /// Space for a search field beside the grid in short landscape windows.
+  final double minSearchHeight;
+
+  /// The panel handoff expired without a software keyboard appearing.
+  final VoidCallback? onKeyboardUnavailable;
+
   final double maxPanelWidth;
 
   @override
@@ -88,6 +97,7 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
   final Map<Orientation, double> _settledKeyboard = <Orientation, double>{};
   double _inset = 0;
   bool _holding = false;
+  bool _searching = false;
 
   /// Minimum height kept for a reserved keyboard, until one covers it again.
   double _reserve = 0;
@@ -108,6 +118,7 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
     final double inset = MediaQuery.viewInsetsOf(context).bottom;
     if (inset == _inset) return;
     _inset = inset;
+    _syncSearch();
     _settleTimer?.cancel();
     _settleTimer = Timer(_settle, _keyboardSettled);
     if (_holding && inset >= _panelHeight() - .5) _release(animate: false);
@@ -121,10 +132,13 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
   @override
   void didUpdateWidget(covariant GfInputAccessorySlot oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final wasSearching = _searching;
     if (oldWidget.panelFocusNode != widget.panelFocusNode) {
       oldWidget.panelFocusNode.removeListener(_panelFocusChanged);
       widget.panelFocusNode.addListener(_panelFocusChanged);
+      _searching = false;
     }
+    _syncSearch();
     final GfInputAccessory from = oldWidget.accessory;
     final GfInputAccessory to = widget.accessory;
     if (from == to) return;
@@ -161,11 +175,16 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
     } else if (from == GfInputAccessory.panel &&
         to == GfInputAccessory.keyboard) {
       _reveal.stop();
-      if (_inset >= _panelHeight() - .5) {
+      // Search already has a keyboard. Remove its strip immediately instead
+      // of holding a full-height sticker panel above that shorter keyboard.
+      if ((wasSearching && _inset > 0) || _inset >= _panelHeight() - .5) {
         _reveal.value = 0;
       } else {
         _holding = true;
-        _holdTimer = Timer(_holdLimit, () => _release(animate: true));
+        _holdTimer = Timer(_holdLimit, () {
+          _release(animate: true);
+          if (_inset == 0) widget.onKeyboardUnavailable?.call();
+        });
       }
     } else if (from == GfInputAccessory.panel || _holding) {
       _release(animate: true);
@@ -184,7 +203,18 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
   }
 
   void _panelFocusChanged() {
-    if (mounted) setState(() {});
+    if (mounted) setState(_syncSearch);
+  }
+
+  // Search gives focus back to the panel before the IME starts descending.
+  // Keep its layout until the IME is gone or the composer leaves the panel.
+  void _syncSearch() {
+    final focus = widget.panelFocusNode;
+    if (widget.accessory != GfInputAccessory.panel || _inset == 0) {
+      _searching = false;
+    } else if (focus.hasFocus && !focus.hasPrimaryFocus) {
+      _searching = true;
+    }
   }
 
   void _revealStatusChanged(AnimationStatus status) {
@@ -193,7 +223,8 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
 
   void _keyboardSettled() {
     if (!mounted) return;
-    if (_inset >= _minKeyboard) {
+    // Search can use a different keyboard. Preserve the original panel size.
+    if (!_searching && _inset >= _minKeyboard) {
       _settledKeyboard[MediaQuery.orientationOf(context)] = _inset;
     }
     if (_holding && _inset > 0) {
@@ -265,17 +296,21 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
     final double floor = math.max(_inset, safeBottom);
     final bool open = widget.accessory == GfInputAccessory.panel;
     final bool visible = open || _holding || _reveal.value > 0;
-    // A focused field inside the panel raises the keyboard below the panel.
-    final bool searching =
-        open &&
-        widget.panelFocusNode.hasFocus &&
-        !widget.panelFocusNode.hasPrimaryFocus;
-    final double panelHeight = searching
+    final normalHeight = _panelHeight();
+    // The IME first replaces the bottom of the panel. Only lift the toolbar
+    // when the remaining panel can no longer fit the search strip and grid.
+    // The normal height already includes the safe area, which is part of
+    // the floor during search. Never count it twice, even on tall screens.
+    final searchHeight = math.max(
+      widget.minSearchHeight,
+      (widget.availableHeight - floor) * .3,
+    );
+    final double panelHeight = _searching
         ? math.min(
-            _panelHeight(),
-            math.max(0.0, (widget.availableHeight - floor) * .3),
+            math.max(0.0, normalHeight - safeBottom),
+            math.max(normalHeight - floor, searchHeight),
           )
-        : _panelHeight();
+        : normalHeight;
     final Widget? panel = _panelMounted
         ? Offstage(
             offstage: !visible,
@@ -296,7 +331,7 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
                   ),
                   child: Padding(
                     padding: EdgeInsets.only(
-                      bottom: searching ? 0 : safeBottom,
+                      bottom: _searching ? 0 : safeBottom,
                     ),
                     child: Center(
                       child: ConstrainedBox(
@@ -325,7 +360,7 @@ class _GfInputAccessorySlotState extends State<GfInputAccessorySlot>
             color: colors.base100,
             child: SizedBox(
               width: double.infinity,
-              height: searching
+              height: _searching
                   ? extent + floor
                   : math.max(math.max(floor, _reserve), visible ? extent : 0),
               child: ClipRect(child: child),

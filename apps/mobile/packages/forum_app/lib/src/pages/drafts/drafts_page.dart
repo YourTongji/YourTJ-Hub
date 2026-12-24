@@ -592,7 +592,20 @@ class _DraftsPageState extends ConsumerState<DraftsPage> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        child: GfText(l10n.publishContinue),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            GfSymbol(
+                              'square-pen',
+                              size: 14,
+                              color: _managing
+                                  ? colors.textDisabled
+                                  : colors.primary,
+                            ),
+                            const SizedBox(width: GfSpace.xs + 1),
+                            Flexible(child: GfText(l10n.publishContinue)),
+                          ],
+                        ),
                       ),
                       Tooltip(
                         message: l10n.draftDeleteLocal,
@@ -809,13 +822,14 @@ class _DraftsPageState extends ConsumerState<DraftsPage> {
       appBar: GfAppBar(
         title: GfText(l10n.draftsTitle),
         actions: [
-          GfIconButton(
-            symbol: 'plus',
-            tooltip: l10n.navPublish,
-            onPressed: () => showComposeMenu(
-              context,
-              bottom: 16,
-              onCompose: (type) => _open('/publish?type=${type.value}'),
+          Builder(
+            builder: (anchor) => GfIconButton(
+              symbol: 'plus',
+              tooltip: l10n.navPublish,
+              onPressed: () => showComposeMenu(
+                anchor,
+                onCompose: (type) => _open('/publish?type=${type.value}'),
+              ),
             ),
           ),
         ],
