@@ -1,0 +1,372 @@
+skillMeta:
+  get:
+    security: []
+    operationId: getCourseSelectionSkillMeta
+    summary: Get compact semester calendars and elective category IDs
+    tags: [Skills]
+    parameters:
+      - name: calendarId
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+    responses:
+      '200':
+        description: Compact metadata for initializing course planning
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [activeCalendarId, calendars, optionalTypes]
+              properties:
+                activeCalendarId:
+                  type: integer
+                calendars:
+                  type: array
+                  items:
+                    type: object
+                    required: [id, name]
+                    properties:
+                      id: { type: integer }
+                      name: { type: string }
+                      start: { type: string }
+                      end: { type: string }
+                optionalTypes:
+                  type: array
+                  items:
+                    type: object
+                    required: [id, name]
+                    properties:
+                      id: { type: integer }
+                      name: { type: string }
+
+skillMajors:
+  get:
+    security: []
+    operationId: getCourseSelectionSkillMajors
+    summary: List available grades and search major codes compactly
+    tags: [Skills]
+    parameters:
+      - name: calendarId
+        in: query
+        schema: { type: integer, minimum: 1 }
+      - name: grade
+        in: query
+        schema: { type: integer, minimum: 1 }
+      - name: q
+        in: query
+        schema: { type: string }
+    responses:
+      '200':
+        description: Available grades and matching majors
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [calendarId, grades, total, majors]
+              properties:
+                calendarId: { type: integer }
+                grade: { type: integer }
+                grades:
+                  type: array
+                  items: { type: integer }
+                total: { type: integer }
+                majors:
+                  type: array
+                  items:
+                    type: object
+                    required: [code, name]
+                    properties:
+                      code: { type: string }
+                      name: { type: string }
+
+skillPlan:
+  get:
+    security: []
+    operationId: getCourseSelectionSkillPlan
+    summary: Get a major's required and selective courses with compact schedule slots and optional review briefs
+    tags: [Skills]
+    parameters:
+      - name: calendarId
+        in: query
+        schema: { type: integer, minimum: 1 }
+      - name: grade
+        in: query
+        required: true
+        schema: { type: integer, minimum: 1 }
+      - name: majorCode
+        in: query
+        required: true
+        schema: { type: string }
+      - name: nature
+        in: query
+        schema:
+          type: string
+          enum: [all, required, selective, major_required, major_selective, general_required, general_selective, other]
+      - name: q
+        in: query
+        schema: { type: string }
+      - name: campus
+        in: query
+        schema: { type: string }
+      - name: includeReviews
+        in: query
+        schema: { type: boolean, default: false }
+      - name: includeClasses
+        in: query
+        schema: { type: boolean, default: true }
+      - name: limit
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      - name: offset
+        in: query
+        schema: { type: integer, minimum: 0, default: 0 }
+    responses:
+      '200':
+        description: Compact classified curriculum plan with optional review briefs
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [calendarId, grade, majorCode, counts, total, offset, returned, hasMore, courses]
+              properties:
+                calendarId: { type: integer }
+                grade: { type: integer }
+                majorCode: { type: string }
+                counts:
+                  type: object
+                  required: [required, selective, other]
+                  properties:
+                    required: { type: integer }
+                    selective: { type: integer }
+                    other: { type: integer }
+                total: { type: integer }
+                offset: { type: integer }
+                returned: { type: integer }
+                hasMore: { type: boolean }
+                courses:
+                  type: array
+                  items:
+                    type: object
+                    required: [code, name, credit, nature, category]
+                    properties:
+                      code: { type: string }
+                      name: { type: string }
+                      credit: { type: number }
+                      nature:
+                        type: string
+                        enum: [major_required, major_selective, general_required, general_selective, required, selective, other]
+                      category:
+                        type: string
+                        enum: [required, selective, other]
+                      labels:
+                        type: array
+                        items: { type: string }
+                      review:
+                        type: object
+                        required: [count]
+                        properties:
+                          courseId: { type: integer }
+                          rating: { type: [number, 'null'] }
+                          count: { type: integer }
+                          ai:
+                            type: object
+                            required: [consensus]
+                            properties:
+                              consensus: { type: string }
+                              keywords:
+                                type: array
+                                items: { type: string }
+                              pros:
+                                type: array
+                                items: { type: string }
+                              cons:
+                                type: array
+                                items: { type: string }
+                      classes:
+                        type: array
+                        items:
+                          type: object
+                          required: [code]
+                          properties:
+                            code: { type: string }
+                            teachers:
+                              type: array
+                              items: { type: string }
+                            campus: { type: string }
+                            lang: { type: string }
+                            excl: { type: boolean }
+                            slots:
+                              type: array
+                              items: { type: string }
+      '400':
+        description: Missing required grade or majorCode
+
+skillElectives:
+  get:
+    security: []
+    operationId: getCourseSelectionSkillElectives
+    summary: Search elective courses by category, time slot, or keyword with hydrated teachers/slots and optional review briefs
+    tags: [Skills]
+    parameters:
+      - name: calendarId
+        in: query
+        schema: { type: integer, minimum: 1 }
+      - name: typeIds
+        in: query
+        schema: { type: string }
+      - name: day
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 7 }
+      - name: section
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 6 }
+      - name: q
+        in: query
+        schema: { type: string }
+      - name: campus
+        in: query
+        schema: { type: string }
+      - name: faculty
+        in: query
+        schema: { type: string }
+      - name: includeReviews
+        in: query
+        schema: { type: boolean, default: false }
+      - name: limit
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      - name: offset
+        in: query
+        schema: { type: integer, minimum: 0, default: 0 }
+    responses:
+      '200':
+        description: Compact elective search results
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [calendarId, total, offset, returned, hasMore, courses]
+              properties:
+                calendarId: { type: integer }
+                total: { type: integer }
+                offset: { type: integer }
+                returned: { type: integer }
+                hasMore: { type: boolean }
+                courses:
+                  type: array
+                  items:
+                    type: object
+                    required: [code, name]
+                    properties:
+                      code: { type: string }
+                      name: { type: string }
+                      credit: { type: number }
+                      faculty: { type: string }
+                      labels:
+                        type: array
+                        items: { type: string }
+                      campus:
+                        type: array
+                        items: { type: string }
+                      teachers:
+                        type: array
+                        items: { type: string }
+                      slots:
+                        type: array
+                        items: { type: string }
+                      review:
+                        type: object
+                        required: [count]
+                        properties:
+                          courseId: { type: integer }
+                          rating: { type: [number, 'null'] }
+                          count: { type: integer }
+                          ai:
+                            type: object
+                            required: [consensus]
+                            properties:
+                              consensus: { type: string }
+                              keywords:
+                                type: array
+                                items: { type: string }
+                              pros:
+                                type: array
+                                items: { type: string }
+                              cons:
+                                type: array
+                                items: { type: string }
+      '400':
+        description: Invalid typeIds or day/section range
+
+skillReviews:
+  get:
+    security: []
+    operationId: getCourseSelectionSkillReviews
+    summary: Get a compact review digest and cached read-only AI summary for a course
+    tags: [Skills]
+    parameters:
+      - name: courseId
+        in: query
+        schema: { type: integer, minimum: 1 }
+      - name: courseCode
+        in: query
+        schema: { type: string }
+      - name: teacherName
+        in: query
+        schema: { type: string }
+      - name: calendarId
+        in: query
+        schema: { type: integer, minimum: 1 }
+      - name: limit
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 20, default: 5 }
+      - name: maxChars
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 1000, default: 280 }
+    responses:
+      '200':
+        description: Compact course review digest
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courseId, name, count, reviews]
+              properties:
+                courseId: { type: integer }
+                code: { type: string }
+                name: { type: string }
+                teacher: { type: string }
+                rating: { type: [number, 'null'] }
+                count: { type: integer }
+                dist:
+                  type: array
+                  items: { type: integer }
+                ai:
+                  type: object
+                  required: [consensus]
+                  properties:
+                    consensus: { type: string }
+                    keywords:
+                      type: array
+                      items: { type: string }
+                    pros:
+                      type: array
+                      items: { type: string }
+                    cons:
+                      type: array
+                      items: { type: string }
+                reviews:
+                  type: array
+                  items:
+                    type: object
+                    required: [text]
+                    properties:
+                      rating: { type: [integer, 'null'] }
+                      text: { type: string }
+                      helpful: { type: integer }
+                      date: { type: string }
+      '400':
+        description: Missing courseId or courseCode
+      '404':
+        description: Course or requested teacher not found

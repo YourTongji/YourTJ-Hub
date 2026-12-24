@@ -76,9 +76,9 @@ func setupPkContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 
 	router := gin.New()
 	pkApi := router.Group("/api/pk")
-	pkApi.GET("calendars", pkNoReq(pkcontroller.ListCalendars))
-	pkApi.GET("campuses", pkNoReq(pkcontroller.ListCampuses))
-	pkApi.GET("faculties", pkNoReq(pkcontroller.ListFaculties))
+	pkApi.GET("calendars", pkQueryReq(pkcontroller.ListCalendars))
+	pkApi.GET("campuses", pkQueryReq(pkcontroller.ListCampuses))
+	pkApi.GET("faculties", pkQueryReq(pkcontroller.ListFaculties))
 	pkApi.POST("grades", pkJsonReq(pkcontroller.Grades))
 	pkApi.POST("majors", pkJsonReq(pkcontroller.Majors))
 	pkApi.POST("courses-by-major", pkJsonReq(pkcontroller.CoursesByMajor))

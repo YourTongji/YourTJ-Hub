@@ -46,6 +46,38 @@ async function openMenu(wrapper: ReturnType<typeof mountBar>) {
 }
 
 describe('SchedulePlanBar 方案管理', () => {
+  test('清空确认框只提供取消和清空，删除方案保留在菜单中', async () => {
+    const wrapper = mountBar()
+    try {
+      await openMenu(wrapper)
+      const actions = wrapper.findAll('button.gf-menu-item')
+      expect(actions.map(action => action.text())).toContain(i18n.global.t('schedule.planDelete'))
+      const clear = i18n.global.t('schedule.planClearCurrent')
+      await actions.find(action => action.text() === clear)!.trigger('click')
+      await flushPromises()
+      const buttons = document.querySelectorAll('[role="dialog"] button')
+      expect(Array.from(buttons, button => button.textContent?.trim())).toEqual([i18n.global.t('schedule.cancel'), clear])
+    } finally {
+      wrapper.unmount()
+    }
+  })
+
+  test('点击菜单外部或按 Escape 收起更多操作', async () => {
+    const wrapper = mountBar()
+    const trigger = wrapper.get('button[aria-label="More actions"]')
+    await openMenu(wrapper)
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    document.body.click()
+    await nextTick()
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+
+    await openMenu(wrapper)
+    expect(trigger.attributes('aria-expanded')).toBe('true')
+    await trigger.trigger('keydown', { key: 'Escape' })
+    expect(trigger.attributes('aria-expanded')).toBe('false')
+    wrapper.unmount()
+  })
+
   test('重命名方案：菜单 → 弹窗 → 保存生效', async () => {
     const wrapper = mountBar()
     const store = useScheduleStore()
@@ -68,6 +100,7 @@ describe('SchedulePlanBar 方案管理', () => {
     await flushPromises()
 
     expect(store.state.plans[0].name).toBe('新学期')
+    expect(wrapper.get('[role="combobox"]').text()).toBe('新学期')
   })
 
   test('创建副本：复制并激活新方案', async () => {

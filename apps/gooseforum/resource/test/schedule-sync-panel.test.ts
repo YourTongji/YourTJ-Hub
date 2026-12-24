@@ -45,3 +45,25 @@ it('requires a choice only for conflicting fields and leaves a clear recovery ac
   expect(wrapper.findAll('input')).toHaveLength(0)
   wrapper.unmount()
 })
+it('offers a single busy-guarded action to adopt local plans for this account', async () => {
+  vi.spyOn(scheduleSync, 'needsOwnerConfirmation').mockReturnValue(true)
+  let finish!: (ok: boolean) => void
+  const save = vi
+    .spyOn(scheduleSync, 'saveNow')
+    .mockImplementation(() => new Promise<boolean>((resolve) => (finish = resolve)))
+  const wrapper = mount(ScheduleSyncPanel, {
+    global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: { en } })] },
+  })
+  expect(wrapper.text()).toContain(en.planSync.adoptTitle)
+  const button = wrapper.get('button')
+  expect(button.text()).toBe(en.planSync.adopt)
+  await button.trigger('click')
+  await button.trigger('click')
+  expect(save).toHaveBeenCalledTimes(1)
+  expect(save).toHaveBeenCalledWith(true)
+  expect(button.attributes('disabled')).toBeDefined()
+  finish(true)
+  await new Promise((resolve) => setTimeout(resolve))
+  expect(button.attributes('disabled')).toBeUndefined()
+  wrapper.unmount()
+})

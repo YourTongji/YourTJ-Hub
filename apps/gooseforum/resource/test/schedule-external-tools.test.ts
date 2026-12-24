@@ -26,14 +26,14 @@ describe('ScheduleExternalToolsTip', () => {
 
     const trigger = wrapper.find('[data-testid="schedule-external-tools-trigger"]')
     expect(trigger.exists()).toBe(true)
-    expect(trigger.text()).toContain('其他工具')
+    expect(trigger.text()).toContain('其它工具')
 
     // No blinking/ping beacon dot
     const pingDot = trigger.find('.animate-ping')
     expect(pingDot.exists()).toBe(false)
 
     // Contains accessible aria-label
-    expect(trigger.attributes('aria-label')).toBe('其他选课与排课工具')
+    expect(trigger.attributes('aria-label')).toBe('其它选课与排课工具')
   })
 
   test('clicking trigger opens popover bubble with 2 external tools and the historical Wiki entry', async () => {
@@ -49,7 +49,7 @@ describe('ScheduleExternalToolsTip', () => {
     // Popover portal renders to document.body
     const popover = document.querySelector('[data-testid="schedule-external-tools-popover"]')
     expect(popover).toBeTruthy()
-    expect(popover?.textContent).toContain('其他选课与排课工具')
+    expect(popover?.textContent).toContain('其它选课与排课工具')
     expect(popover?.textContent).toContain('同济同学开发的实用辅助工具')
 
     const links = popover?.querySelectorAll('a')

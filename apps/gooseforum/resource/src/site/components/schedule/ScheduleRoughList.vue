@@ -1,12 +1,20 @@
 <script setup lang="ts">
 // 已选课程列表（v2 富卡片）：课名+班次数、冲突红标、课号、学院·学分、教师、
 // 排课摘要、退课按钮；顶部「搜索课程名/课号」纯前端过滤。
-// 点击课程行写入 clickedCourseInfo 并 emit('openDetail')，由父级弹出
+// 点击课程行通过 openDetail 传递课程，由父级弹出
 // 浮动「选择教学班」弹窗（左右栏高度不再受内联班级列影响）。
 import { computed, ref } from 'vue'
-import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import {
+  DialogContent,
+  DialogDescription,
+  DialogOverlay,
+  DialogPortal,
+  DialogRoot,
+  DialogTitle,
+} from 'reka-ui'
+import SectionHeader from '@/site/components/SectionHeader.vue'
 import { useI18n } from 'vue-i18n'
-import { BookOpen, Save, Search, X } from '@lucide/vue'
+import { AlertTriangle, ArrowRight, BookOpen, Info, Save, Search, X } from '@lucide/vue'
 import EmptyState from '@/site/components/EmptyState.vue'
 import { useFlashMessages } from '@/runtime/flash-message'
 import { deriveConflicts } from '@/site/utils/pkConflict'
@@ -23,8 +31,8 @@ const pendingDrop = ref<PkStagedCourse | null>(null)
 const keyword = ref('')
 
 const emit = defineEmits<{
-  openPicker: []
-  openDetail: []
+  openPicker: [tab?: 'search']
+  openDetail: [course: PkStagedCourse]
 }>()
 
 const dropDialogOpen = computed({
@@ -55,21 +63,29 @@ const filteredCourses = computed(() => {
 function statusLabel(course: PkStagedCourse): string {
   if (course.status === 2) return t('schedule.statusSelected')
   if (course.status === 1) return t('schedule.statusStaged')
-  return t('schedule.statusUnselected')
+  return t('schedule.awaitingClass')
 }
 
+// 只有「待选教学班」需要用户处理，才用提醒色；备选是正常中间态，用中性色。
 function statusClass(course: PkStagedCourse): string {
   if (course.status === 2) return 'gf-badge gf-badge-success'
-  if (course.status === 1) return 'gf-badge gf-badge-warning'
-  return 'gf-badge gf-badge-muted'
+  if (course.status === 1) return 'gf-badge gf-badge-muted'
+  return 'gf-badge gf-badge-warning'
 }
 
-function selectCourse(course: PkStagedCourse) {
-  store.setClickedCourseInfo({
-    courseCode: course.courseCode,
-    courseName: course.courseNameReserved,
-  })
-  emit('openDetail')
+/** 行内操作按状态命名，避免同一个「清除」既删课又取消选班。 */
+function actionLabel(course: PkStagedCourse): string {
+  if (course.status === COURSE_STATUS.SELECTED) return t('schedule.dropCourse')
+  if (course.status === COURSE_STATUS.STAGED) return t('schedule.unassignClass')
+  return t('schedule.removeCourse')
+}
+
+function conflictText(course: PkStagedCourse): string {
+  const items = courseConflicts(course)
+  const first = items[0]?.courseName ?? ''
+  return items.length > 1
+    ? t('schedule.conflictsBanner', { course: first, count: items.length })
+    : t('schedule.conflictBanner', { course: first })
 }
 
 function dropCourse(course: PkStagedCourse) {
@@ -140,23 +156,62 @@ function teacherSummary(course: PkStagedCourse): string {
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-col gap-3">
-    <!-- 顶部操作区：两行解耦，彻底避免 352px 侧栏内搜索框被挤压至 108px 导致占位文本截断 -->
-    <div class="flex flex-col gap-2">
-      <!-- 行 1：全宽搜索栏 + 左侧 Search 图标 + 右侧一键清空 X 按钮 -->
-      <div class="relative w-full">
+  <div class="gf-panel flex min-h-0 flex-col overflow-hidden rounded-2xl border border-line/70">
+    <SectionHeader :title="t('schedule.listTitle')" class="min-h-12 py-1.5! [&_h2]:text-base" />
+    <div class="flex flex-wrap items-center gap-2 border-b border-line/70 p-3">
+      <button
+        type="button"
+        class="gf-button gf-button-primary grow h-10 justify-center gap-2 rounded-xl text-sm font-semibold shadow-xs transition-transform active:scale-[0.96]"
+        @click="emit('openPicker')"
+      >
+        <BookOpen class="h-4 w-4" />
+        <span>{{ t('schedule.openPicker') }}</span>
+      </button>
+      <button
+        type="button"
+        class="gf-button gf-button-secondary shrink-0 h-10 justify-center gap-1.5 rounded-xl border border-line/80 bg-base-100 px-3.5 text-sm font-medium text-base-content/80 shadow-xs transition-all hover:bg-base-200 hover:text-base-content active:scale-[0.96]"
+        :title="t('schedule.saveTimetable')"
+        @click="saveTimetable"
+      >
+        <Save class="h-4 w-4 text-base-content/60" />
+        <span>{{ t('schedule.saveTimetable') }}</span>
+      </button>
+      <!-- 识别误差与补救路径常驻在入口按钮下：悬停提示在触屏上不可见、桌面上也很难被注意到。
+           用中性底色而非警告色，链接直达高级检索；研究生没有专业课识别，不显示。 -->
+      <p
+        v-if="!store.isGraduate()"
+        class="flex w-full items-start gap-2 rounded-lg bg-base-200/60 px-2.5 py-2 text-xs leading-5 text-base-content/65 text-pretty"
+        data-testid="schedule-academic-info"
+      >
+        <Info class="mt-0.5 size-3.5 shrink-0 text-base-content/45" aria-hidden="true" />
+        <span class="min-w-0">
+          <span class="block">{{ t('schedule.academicInfoNotice') }}</span>
+          <button
+            type="button"
+            class="mt-0.5 inline-flex items-center gap-0.5 rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            @click="emit('openPicker', 'search')"
+          >
+            {{ t('schedule.academicInfoAction') }}
+            <ArrowRight class="size-3 rtl:-scale-x-100" aria-hidden="true" />
+          </button>
+        </span>
+      </p>
+    </div>
+
+    <div class="flex min-h-0 flex-1 flex-col">
+      <div class="relative shrink-0 border-b border-line/70">
         <Search class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-base-content/40" />
         <input
           v-model="keyword"
           type="search"
-          class="gf-input gf-input-md w-full pl-9 pr-8 rounded-xl transition-all"
+          class="block h-10 w-full bg-transparent pl-9 pr-9 text-sm placeholder:text-base-content/50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary/60 [&::-webkit-search-cancel-button]:hidden"
           :placeholder="t('schedule.listSearchPlaceholder')"
           :aria-label="t('schedule.listSearchPlaceholder')"
         />
         <button
           v-if="keyword"
           type="button"
-          class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-base-content/40 hover:text-base-content hover:bg-base-200 focus-visible:outline-none transition-colors"
+          class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-base-content/40 hover:text-base-content hover:bg-base-200 focus-visible:outline-2 focus-visible:outline-primary transition-colors"
           :title="t('schedule.clearSearch')"
           :aria-label="t('schedule.clearSearch')"
           @click="keyword = ''"
@@ -164,130 +219,84 @@ function teacherSummary(course: PkStagedCourse): string {
           <X class="h-3.5 w-3.5" />
         </button>
       </div>
+      <p v-if="keyword.trim()" class="border-b border-line/60 px-3 py-2 text-xs text-base-content/60">
+        {{ t('schedule.searchResultsCount', { count: filteredCourses.length }) }}
+      </p>
 
-      <!-- 行 2：主副动作分级排布（主动作「选择课程」占据主体比例，辅助动作「保存课表」作为紧凑工具按钮），视觉重心平稳自洽 -->
-      <div class="flex items-center gap-2">
-        <button
-          type="button"
-          class="gf-button gf-button-primary flex-1 h-10 justify-center gap-2 rounded-xl text-sm font-semibold shadow-xs transition-transform active:scale-[0.96]"
-          @click="emit('openPicker')"
+      <EmptyState
+        v-if="!store.state.commonLists.stagedCourses.length"
+        class="p-6"
+        :icon="BookOpen"
+        :title="t('schedule.emptyStagedTitle')"
+        :description="t(store.isGraduate() ? 'schedule.emptyStagedHintGraduate' : 'schedule.emptyStagedHint')"
+      />
+      <EmptyState
+        v-else-if="!filteredCourses.length"
+        class="p-6"
+        :icon="Search"
+        :title="t('schedule.listSearchEmpty')"
+        :description="t('schedule.emptySearchHint')"
+      />
+
+      <!-- 两栏时随左栏高度内部滚动；堆叠时限高滚动，避免长列表把课表推到很远；
+           移动端不在 schedule 容器内，交给页面原生滚动。 -->
+      <ul
+        v-else
+        class="gf-scrollbar-thin flex-1 divide-y divide-line/60 @max-[66rem]/schedule:max-h-[min(28rem,60vh)] @max-[66rem]/schedule:overflow-y-auto @max-[66rem]/schedule:overscroll-contain @min-[66rem]/schedule:min-h-56 @min-[66rem]/schedule:[contain:size] @min-[66rem]/schedule:overflow-y-auto @min-[66rem]/schedule:overscroll-contain"
+      >
+        <li
+          v-for="course in filteredCourses"
+          :key="course.courseCode"
+          class="px-3 py-2.5 transition-colors duration-150 hover:bg-base-200/40"
         >
-          <BookOpen class="h-4 w-4" />
-          <span>{{ t('schedule.openPicker') }}</span>
-        </button>
-        <button
-          type="button"
-          class="gf-button gf-button-secondary shrink-0 h-10 justify-center gap-1.5 rounded-xl border border-line/80 bg-base-100 px-3.5 text-sm font-medium text-base-content/80 shadow-xs transition-all hover:bg-base-200 hover:text-base-content active:scale-[0.96]"
-          :title="t('schedule.saveTimetable')"
-          @click="saveTimetable"
-        >
-          <Save class="h-4 w-4 text-base-content/60" />
-          <span>{{ t('schedule.saveTimetable') }}</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- 搜索结果计数反馈栏 -->
-    <div
-      v-if="keyword.trim()"
-      class="flex items-center justify-between px-1 text-xs text-base-content/60"
-    >
-      <span>{{ t('schedule.searchResultsCount', { count: filteredCourses.length }) }}</span>
-      <button
-        type="button"
-        class="text-xs text-primary hover:underline"
-        @click="keyword = ''"
-      >
-        {{ t('schedule.clearSearch') }}
-      </button>
-    </div>
-
-    <EmptyState
-      v-if="!store.state.commonLists.stagedCourses.length"
-      class="gf-panel rounded-2xl border border-line/70 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] flex-1 p-6"
-      :icon="BookOpen"
-      :title="t('schedule.emptyStagedTitle')"
-      :description="t('schedule.emptyStagedHint')"
-    >
-      <button
-        type="button"
-        class="gf-button gf-button-sm gf-button-primary mt-1 shadow-sm transition-transform active:scale-[0.96]"
-        @click="emit('openPicker')"
-      >
-        <BookOpen class="h-3.5 w-3.5" />
-        {{ t('schedule.emptyStagedAction') }}
-      </button>
-    </EmptyState>
-    <EmptyState
-      v-else-if="!filteredCourses.length"
-      class="gf-panel rounded-2xl border border-line/70 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] flex-1 p-6"
-      :icon="Search"
-      :title="t('schedule.listSearchEmpty')"
-      :description="t('schedule.emptySearchHint')"
-    >
-      <button
-        type="button"
-        class="gf-button gf-button-sm gf-button-ghost mt-1 border border-line/70 transition-transform active:scale-[0.96]"
-        @click="keyword = ''"
-      >
-        <X class="h-3.5 w-3.5" />
-        {{ t('schedule.clearSearch') }}
-      </button>
-    </EmptyState>
-
-    <ul v-else class="gf-panel rounded-2xl border border-line/70 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)] gf-scrollbar-thin flex-1 divide-y divide-line/60 lg:overflow-y-auto lg:overscroll-contain">
-      <li
-        v-for="course in filteredCourses"
-        :key="course.courseCode"
-        class="px-3 py-2.5 transition-colors duration-150 hover:bg-base-200/40"
-        :class="courseConflicts(course).length > 0 ? 'bg-error/5' : ''"
-      >
-        <div class="flex items-start gap-2">
-          <button
-            type="button"
-            class="group min-w-0 flex-1 text-left"
-            @click="selectCourse(course)"
-          >
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span
-                class="truncate text-[13px] font-semibold text-base-content group-hover:text-primary transition-colors duration-150"
-                :title="course.courseNameReserved"
-              >
-                {{ course.courseNameReserved }}
-              </span>
-              <span
+          <div class="flex items-start gap-2">
+            <button
+              type="button"
+              class="group min-w-0 flex-1 text-left"
+              @click="emit('openDetail', course)"
+            >
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span
+                  class="truncate text-[13px] font-semibold text-base-content group-hover:text-primary transition-colors duration-150"
+                  :title="course.courseNameReserved"
+                >
+                  {{ course.courseNameReserved }}
+                </span>
+                <span :class="statusClass(course)">{{ statusLabel(course) }}</span>
+              </div>
+              <p class="mt-0.5 truncate text-[11px] text-primary/75">
+                {{ course.courseCode }}
+                <span class="text-base-content/50"> · {{ t('schedule.credit', { credit: course.credit }) }}</span>
+                <template v-if="arrangedClassCount(course) > 0">
+                  <span class="text-base-content/50"> · </span>{{ t('schedule.classCount', { count: arrangedClassCount(course) }) }}
+                </template>
+              </p>
+              <p v-if="teacherSummary(course)" class="mt-0.5 truncate text-[11px] text-base-content/55">
+                {{ teacherSummary(course) }}
+              </p>
+              <p v-if="arrangementSummary(course)" class="mt-0.5 line-clamp-2 text-[11px] text-base-content/50">
+                {{ arrangementSummary(course) }}
+              </p>
+              <!-- 冲突写明与哪门课冲突（文字 + 图标），不再整行染红。 -->
+              <p
                 v-if="courseConflicts(course).length > 0"
-                class="gf-badge gf-badge-error"
-                :title="courseConflicts(course).map((item) => item.courseName).join('、')"
+                class="mt-1 flex items-start gap-1 text-[11px] font-medium text-error"
               >
-                {{ t('schedule.conflictBadge') }}
-              </span>
-              <span :class="statusClass(course)">{{ statusLabel(course) }}</span>
-            </div>
-            <p class="mt-0.5 truncate text-[11px] text-primary/75">
-              {{ course.courseCode }}
-              <span class="text-base-content/50"> · {{ t('schedule.credit', { credit: course.credit }) }}</span>
-              <template v-if="arrangedClassCount(course) > 0">
-                <span class="text-base-content/50"> · </span>{{ t('schedule.classCount', { count: arrangedClassCount(course) }) }}
-              </template>
-            </p>
-            <p v-if="teacherSummary(course)" class="mt-0.5 truncate text-[11px] text-base-content/55">
-              {{ teacherSummary(course) }}
-            </p>
-            <p v-if="arrangementSummary(course)" class="mt-0.5 line-clamp-2 text-[11px] text-base-content/50">
-              {{ arrangementSummary(course) }}
-            </p>
-          </button>
-          <button
-            type="button"
-            class="gf-button gf-button-sm gf-button-ghost shrink-0 transition-transform active:scale-[0.96]"
-            @click="course.status === 2 ? dropCourse(course) : clearCourseClass(course)"
-          >
-            {{ course.status === 2 ? t('schedule.dropCourse') : t('schedule.clear') }}
-          </button>
-        </div>
-      </li>
-    </ul>
+                <AlertTriangle class="mt-px size-3 shrink-0" aria-hidden="true" />
+                <span class="min-w-0">{{ conflictText(course) }}</span>
+              </p>
+            </button>
+            <button
+              type="button"
+              class="gf-button gf-button-sm gf-button-ghost shrink-0 transition-transform active:scale-[0.96]"
+              @click="course.status === 2 ? dropCourse(course) : clearCourseClass(course)"
+            >
+              {{ actionLabel(course) }}
+            </button>
+          </div>
+        </li>
+      </ul>
+    </div>
 
     <!-- 退课确认弹窗 -->
     <DialogRoot v-model:open="dropDialogOpen">

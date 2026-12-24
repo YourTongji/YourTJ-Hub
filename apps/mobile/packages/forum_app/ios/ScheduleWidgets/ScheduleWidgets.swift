@@ -224,12 +224,12 @@ private func compactUpdatedText(_ date: Date) -> String {
 // sRGB mirrors resource/src/styles/tokens.css --gf-color-course-1...8.
 // SwiftUI cannot read the web CSS variables inside a WidgetKit extension.
 private let lightCourseStripeRGB: [UInt32] = [
-    0x2A44BC, 0x005F67, 0x006630, 0x923100,
-    0xAC0024, 0x3C3990, 0x005A99, 0x7F3E7A,
+    0x925A27, 0x756A29, 0x3F7932, 0x2E776A,
+    0x2D7387, 0x3E68AD, 0x7457A3, 0x954A7E,
 ]
 private let darkCourseStripeRGB: [UInt32] = [
-    0x6FA2FF, 0x48B7BD, 0x59B47D, 0xD5A13C,
-    0xF2716A, 0x9793E6, 0x32B3E6, 0xCB7FC5,
+    0xE29858, 0xBDAC4A, 0x81BD74, 0x4FC1AD,
+    0x4DBBDA, 0x83ACEE, 0xB699EB, 0xDD8CC3,
 ]
 
 private func courseStripeColor(_ slot: Int, scheme: ColorScheme) -> Color {

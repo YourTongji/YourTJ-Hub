@@ -16,9 +16,10 @@ import {
   X,
 } from '@lucide/vue'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
+import SlotMultiSelect from './SlotMultiSelect.vue'
 import { useScheduleStore } from '@/site/composables/useScheduleStore'
-import { getPkCourseDetails, getPkCoursesByTime } from '@/runtime/pk-api'
-import { getCourseBaseCode, type PkConflictItem } from '@/site/utils/pkConflict'
+import { getPkCourseDetails, getPkCoursesByMajor, getPkCoursesByTime } from '@/runtime/pk-api'
+import { findCourseOfClass, getCourseBaseCode, type PkConflictItem } from '@/site/utils/pkConflict'
 import { sortPlannedFirst, sortPlannedCoursesFirst } from '@/site/utils/pkCourseOrder'
 import { getRowSection, getSectionRangeText } from '@/site/utils/timetable'
 import type { PkCourse, PkCourseDetail, PkCourseOnTable, PkStagedCourse } from '@/site/types/pk'
@@ -71,7 +72,44 @@ interface CellCandidate {
   detail: PkCourseDetail
 }
 
-/** 搜索关键词 */
+const nature = ref<string[]>([])
+const campus = ref<string[]>([])
+const scope = ref<string[]>([])
+// Restoring a timetable does not necessarily restore the course picker cache.
+const localPlan = ref<PkCourse[]>([])
+const planCourses = computed(() => store.state.commonLists.compulsoryCourses.length
+  ? store.state.commonLists.compulsoryCourses : localPlan.value)
+const plan = computed(() => new Set(planCourses.value.map(c => c.courseCode)))
+const majorKey = computed(() => {
+  const { grade, major, calendarId } = store.state.majorSelected
+  return JSON.stringify([calendarId, grade, major])
+})
+watch(majorKey, () => { localPlan.value = []; scope.value = [] })
+async function loadPlan() {
+  const key = majorKey.value
+  const { grade, major, calendarId } = store.state.majorSelected
+  if (!grade || !major || !calendarId || plan.value.size) return
+  try {
+    const courses = await getPkCoursesByMajor(grade, major, calendarId)
+    if (key === majorKey.value) localPlan.value = courses
+  } catch {
+    // Leave plan filtering unavailable if the curriculum could not be loaded.
+  }
+}
+function clearFilters() {
+  nature.value = []
+  campus.value = []
+  scope.value = []
+  searchKeyword.value = ''
+}
+watch(() => store.state.majorSelected.calendarId, () => { clearFilters(); classCache.value.clear() })
+watch(plan, () => { scope.value = [] })
+function matches(code: string, labels?: string[], sites?: string | string[]) {
+  return (!nature.value.length || labels?.some(label => nature.value.includes(label))) &&
+    (!campus.value.length || campusText(sites).split('、').some(site => campus.value.includes(site))) &&
+    (!scope.value.length || (plan.value.size > 0 && scope.value.includes(plan.value.has(code) ? 'in' : 'out')))
+}
+
 const searchKeyword = ref('')
 
 /** 备选课程中该时段教学班（排除正在替换的班级本身） */
@@ -83,6 +121,7 @@ const stagedCandidates = computed<CellCandidate[]>(() => {
 
   for (const course of store.state.commonLists.stagedCourses) {
     for (const detail of course.courseDetail) {
+      if (!matches(course.courseCode, course.courseNature?.length ? course.courseNature : slotElectives.value.find(c => c.courseCode === course.courseCode)?.courseNature, detail.campus)) continue
       if (replacingClassCode && detail.code === replacingClassCode) {
         // 排除当前正在替换的原班级
         continue
@@ -112,7 +151,7 @@ const stagedCandidates = computed<CellCandidate[]>(() => {
       }
     }
   }
-  const plannedCodes = new Set(store.state.commonLists.compulsoryCourses.map((course) => course.courseCode))
+  const plannedCodes = plan.value
   return sortPlannedFirst(
     list,
     (candidate) => candidate.detail.isExclusive === true || plannedCodes.has(candidate.courseCode),
@@ -135,6 +174,8 @@ function campusText(campus?: string | string[]): string {
   return Array.isArray(campus) ? campus.join('、') : campus
 }
 
+const natures = computed(() => [...new Set([...slotElectives.value, ...store.state.commonLists.stagedCourses].flatMap(c => c.courseNature || []))].filter(Boolean))
+const campuses = computed(() => [...new Set([...slotElectives.value.flatMap(c => campusText(c.campus).split('、')), ...store.state.commonLists.stagedCourses.flatMap(c => c.courseDetail.flatMap(d => campusText(d.campus).split('、')))])].filter(Boolean))
 const filteredSlotElectives = computed(() => {
   const kw = searchKeyword.value.trim().toLowerCase()
   const filtered = !kw
@@ -147,19 +188,21 @@ const filteredSlotElectives = computed(() => {
           campusText(course.campus).toLowerCase().includes(kw)
         )
       })
-  return sortPlannedCoursesFirst(filtered, store.state.commonLists.compulsoryCourses)
+  return sortPlannedCoursesFirst(filtered.filter(c => matches(c.courseCode, c.courseNature, c.campus)), planCourses.value)
 })
 
 async function fetchSlotCourses() {
   if (!props.open || props.day === null || props.section === null) return
   const calendarId = store.state.majorSelected.calendarId ?? 0
-  const rowSec = getRowSection(props.section, calendarId)
+  // P10 groups period 10 with 11–12, unlike the visual timetable.
+  const rowSec = props.section === 10 ? 6 : getRowSection(props.section, calendarId)
+  void loadPlan()
   const seq = ++slotRequestSeq
 
   loadingSlotCourses.value = true
   slotCoursesError.value = ''
   try {
-    const res = await getPkCoursesByTime(calendarId, props.day, rowSec)
+    const res = await getPkCoursesByTime(calendarId, props.day, rowSec, true)
     if (seq !== slotRequestSeq) return
     slotElectives.value = res.courses || []
   } catch (err) {
@@ -176,10 +219,12 @@ watch(
   [() => props.open, () => props.day, () => props.section],
   ([open, day, section]) => {
     if (open && day !== null && section !== null) {
+      slotElectives.value = []
       searchKeyword.value = ''
       expandedCourseCodes.value = new Set()
       void fetchSlotCourses()
     } else {
+      slotRequestSeq++
       slotElectives.value = []
       loadingSlotCourses.value = false
       slotCoursesError.value = ''
@@ -219,7 +264,7 @@ async function toggleExpandCourse(course: PkCourse) {
 }
 
 function getCourseClasses(code: string): PkCourseDetail[] {
-  return classCache.value.get(code) || []
+  return (classCache.value.get(code) || []).filter(d => !campus.value.length || campusText(d.campus).split('、').some(site => campus.value.includes(site)))
 }
 
 function isSlotMatch(detail: PkCourseDetail): boolean {
@@ -262,7 +307,9 @@ function applySelect(
   const isReplacing = Boolean(props.replacingCourse)
   const oldCourseName = props.replacingCourse?.courseName || props.replacingCourse?.code || ''
   const oldClassCode = props.replacingCourse?.code || ''
-  const oldBaseCode = getCourseBaseCode(oldClassCode)
+  const oldBaseCode = oldClassCode
+    ? findCourseOfClass(store.state.commonLists.stagedCourses, oldClassCode)?.courseCode ?? getCourseBaseCode(oldClassCode)
+    : ''
 
   if (isReplacing) {
     // 若替换为不同课程，先从备选/课表中移除原课程
@@ -385,6 +432,16 @@ function tryStageStagedCandidate(candidate: CellCandidate) {
           </div>
         </div>
 
+        <div class="grid grid-cols-2 items-center gap-2 border-b border-base-200 px-4 py-3 sm:grid-cols-[1fr_1fr_1fr_auto] sm:px-5">
+          <SlotMultiSelect v-model="nature" :label="t('schedule.slotNature')"
+            :options="natures.map(value => ({ value, label: value }))" searchable />
+          <SlotMultiSelect v-model="campus" :label="t('schedule.slotSite')"
+            :options="campuses.map(value => ({ value, label: value }))" />
+          <SlotMultiSelect v-if="plan.size" v-model="scope" :label="t('schedule.slotPlan')"
+            :options="[{value: 'in', label: t('schedule.slotIn')}, {value: 'out', label: t('schedule.slotOut')}]" />
+          <span v-else class="px-2 text-xs text-base-content/55">{{ t('schedule.slotNoPlan') }}</span>
+          <button type="button" class="rounded-lg px-3 py-2 text-xs font-medium text-primary hover:bg-primary/10" @click="clearFilters">{{ t('schedule.slotReset') }}</button>
+        </div>
         <!-- 内容区域 -->
         <div class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4 gf-scrollbar-thin">
           <!-- Section 1: 备选课程中该时段课程 -->

@@ -116,7 +116,7 @@ const tools = computed<ExternalToolItem[]>(() => [
     <PopoverTrigger as-child>
       <button
         type="button"
-        class="group inline-flex items-center gap-1.5 rounded-full border border-line/70 bg-base-100 px-2.5 py-1 text-[11px] font-medium text-base-content/75 transition-all duration-150 hover:border-primary/40 hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 active:scale-[0.96] cursor-pointer select-none"
+        class="group flex items-center gap-1.5 rounded-full border border-line/70 bg-base-100 px-2.5 py-1 text-[12px] font-semibold text-base-content/75 hover:border-primary/40 hover:bg-primary/5 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 transition-colors cursor-pointer active:scale-[0.96] select-none"
         :class="{ 'bg-primary/10 border-primary/45 text-primary ring-1 ring-primary/25': open }"
         :aria-label="t('schedule.externalToolsTitle')"
         data-testid="schedule-external-tools-trigger"
@@ -125,8 +125,8 @@ const tools = computed<ExternalToolItem[]>(() => [
         @click="handleTriggerClick"
       >
         <Hammer
-          class="h-3.5 w-3.5 shrink-0 text-base-content/65 transition-all duration-200 group-hover:scale-110 group-hover:rotate-12 group-hover:text-primary"
-          :class="{ 'text-primary rotate-12': open }"
+          class="h-3.5 w-3.5 shrink-0 transition-transform duration-150 group-hover:scale-110 group-hover:text-primary"
+          :class="open ? 'text-primary' : 'text-base-content/65'"
         />
         <span>{{ t('schedule.externalToolsBadge') }}</span>
       </button>

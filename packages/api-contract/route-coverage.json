@@ -223,6 +223,11 @@
     },
     {
       "method": "GET",
+      "path": "/skills/:skill/:file",
+      "reason": "Agent Skill Markdown 文本（.agents/skills 镜像），非 JSON API"
+    },
+    {
+      "method": "GET",
       "path": "/sw.js",
       "reason": "PWA Service Worker 静态文件，非 JSON API"
     },

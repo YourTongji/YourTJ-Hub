@@ -4,11 +4,12 @@
 // - 移植 Jakub Antalik 的 img-fx (https://github.com/Jakubantalik/img-fx) 像素马赛克流光与对角粒子消融显现动效；
 // - 课表下方独立悬浮交互按钮坞（关闭、复制、下载）；
 // - 固定 1140px 高清画幅，双向动态等比缩放自适应任何屏幕尺寸，杜绝视口容器切割与内容截断；
-// - 品牌标识与主标题在水平对位轴上严密对称平衡，彻底杜绝 AI slop 模板感。
+// - 画布固定浅色主题并复用课表页的课程配色；只保留看课表要用的信息（学期、课程、地点、教师、周次），
+//   班级课号留给 CSV/XLS 导出；品牌与生成时间作为页脚。
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { toPng } from 'html-to-image'
-import { Check, Clock, Copy, Download, Loader2, MapPin, User, X } from '@lucide/vue'
+import { Check, Copy, Download, Loader2, MapPin, User, X } from '@lucide/vue'
 import {
   DialogContent,
   DialogDescription,
@@ -17,10 +18,11 @@ import {
   DialogRoot,
   DialogTitle,
 } from 'reka-ui'
+import SchedulePlanBadge from './SchedulePlanBadge.vue'
 import logoUrl from '@/site/assets/logo.svg?url'
 import { useFlashMessages } from '@/runtime/flash-message'
 import { useScheduleStore } from '@/site/composables/useScheduleStore'
-import { courseColorSlotFor, courseSlotVar } from '@/site/utils/courseColors'
+import { timetableCourseStyle } from '@/site/utils/timetableCourseStyle'
 import { conflictBaseOf, CUSTOM_EVENT_CODE_PREFIX } from '@/site/utils/pkConflict'
 import { sectionTimesFor } from '@/site/utils/sectionTimes'
 import {
@@ -52,7 +54,9 @@ const props = defineProps<{
   activeCalendar: PkCalendar | null
   activePlanName: string
   weekViewLabel: string
+  academicText: string
   exportSummaryText: string
+  dateRange: string
 }>()
 
 const emit = defineEmits<{
@@ -67,7 +71,6 @@ const dialogOpen = computed({
 })
 
 const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
-const WEEKDAY_EN = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'] as const
 
 const posterCanvasRef = ref<HTMLElement | null>(null)
 const posterStageRef = ref<HTMLElement | null>(null)
@@ -197,31 +200,7 @@ function isCustomEvent(course: PkCourseOnTable): boolean {
 }
 
 function courseCardStyle(course: PkCourseOnTable): Record<string, string> {
-  if (isCustomEvent(course)) {
-    return {
-      '--card-accent': '#475569',
-      '--card-bg': '#f8fafc',
-      '--card-border': '#94a3b8',
-      '--card-title': '#090d16',
-      '--card-sub': '#1e293b',
-      backgroundColor: '#f8fafc',
-      borderColor: '#94a3b8',
-      color: '#090d16',
-    }
-  }
-  const seed = course.code || course.courseName || course.showText || 'course'
-  const slot = courseColorSlotFor(seed)
-  const slotVar = courseSlotVar(slot)
-  return {
-    '--card-accent': `var(${slotVar})`,
-    '--card-bg': `color-mix(in oklab, var(${slotVar}) 16%, #ffffff)`,
-    '--card-border': `color-mix(in oklab, var(${slotVar}) 32%, #94a3b8)`,
-    '--card-title': '#090d16',
-    '--card-sub': '#1e293b',
-    backgroundColor: `color-mix(in oklab, var(${slotVar}) 16%, #ffffff)`,
-    borderColor: `color-mix(in oklab, var(${slotVar}) 32%, #94a3b8)`,
-    color: '#090d16',
-  }
+  return timetableCourseStyle(course.code || course.courseName || course.showText || 'course', isCustomEvent(course))
 }
 
 function teacherName(course: PkCourseOnTable): string {
@@ -232,8 +211,10 @@ function compactTeacherName(raw: string): string {
   return compactTeacherNames(raw, 3)
 }
 
+/** 海报不截断周次文本：文本已写明单/双周时不再重复徽标。 */
 function weekParityBadge(weeks: readonly number[] | undefined): string {
-  return weekParityLabel(weeks, t) ?? ''
+  const label = weekParityLabel(weeks, t) ?? ''
+  return label && !formatDisplayWeeks(weeks).includes(label) ? label : ''
 }
 
 function formatDisplayWeeks(weeks: readonly number[] | undefined): string {
@@ -383,12 +364,11 @@ async function handleCopy() {
             <!-- 实际 1140px 独立高清课表海报画布 -->
             <div
               ref="posterCanvasRef"
-              class="relative select-none rounded-2xl bg-white p-6 text-slate-800 border border-slate-200/80 shadow-2xl shadow-black/45"
+              data-theme="gf-light"
+              class="relative select-none rounded-2xl bg-white p-7 text-slate-800 shadow-2xl shadow-black/45"
               :style="{
                 width: `${CANVAS_WIDTH}px`,
                 backgroundColor: '#ffffff',
-                backgroundImage: 'radial-gradient(circle, #e2e8f0 1.2px, transparent 1.2px)',
-                backgroundSize: '20px 20px',
                 fontFamily: 'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \'Segoe UI\', Roboto, sans-serif',
               }"
             >
@@ -404,78 +384,33 @@ async function handleCopy() {
                 class="pointer-events-none absolute inset-0 z-30 rounded-2xl transition-opacity duration-300"
               />
 
-              <!-- 极简转角十字标 -->
-              <div class="pointer-events-none absolute left-3 top-3 font-mono text-[11px] font-bold text-slate-300 select-none">＋</div>
-              <div class="pointer-events-none absolute right-3 top-3 font-mono text-[11px] font-bold text-slate-300 select-none">＋</div>
-              <div class="pointer-events-none absolute left-3 bottom-3 font-mono text-[11px] font-bold text-slate-300 select-none">＋</div>
-              <div class="pointer-events-none absolute right-3 bottom-3 font-mono text-[11px] font-bold text-slate-300 select-none">＋</div>
-
-              <!-- 海报顶部横幅：双层水平轴对称结构，实现品牌标识与各布局要素的完美重心平衡 (/better-layout & /better-ui) -->
-              <header class="border-b border-slate-200/90 pb-3.5 space-y-2.5">
-                <!-- 顶层主轴：左侧标题与学期，右侧品牌标识徽标，顶边缘基线完美对齐 -->
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-3">
-                    <h1 class="text-2xl font-black text-slate-950 tracking-tight leading-none">
-                      {{ t('schedule.timetable') }}
-                    </h1>
-                    <span
-                      v-if="activeCalendar?.calendarName"
-                      class="inline-flex items-center whitespace-nowrap rounded-lg bg-slate-100/90 border border-slate-200/90 px-2.5 py-1 font-mono text-xs font-bold text-slate-700"
-                    >
-                      {{ activeCalendar.calendarName }}
-                    </span>
+              <header class="flex items-end justify-between gap-8">
+                <div class="min-w-0">
+                  <div class="flex min-w-0 items-center gap-2.5">
+                    <h1 class="min-w-0 text-[22px] font-bold leading-7 tracking-tight text-slate-950 [overflow-wrap:anywhere]">{{ academicText || t('schedule.previewTitle') }}</h1>
+                    <SchedulePlanBadge :name="activePlanName" class="shrink!" />
                   </div>
-
-                  <!-- 品牌标识：作为第一行顶层右侧锚点，与主标题形成水平对位呼应，消除孤立浮空感 -->
-                  <div class="flex shrink-0 items-center gap-2 rounded-xl border border-slate-200/90 bg-white px-3 py-1.5 shadow-2xs">
-                    <img :src="logoUrl" alt="YourTJ Logo" class="h-4 w-4 object-contain shrink-0" />
-                    <span class="text-xs font-bold text-slate-800 tracking-tight whitespace-nowrap">
-                      {{ t('schedule.exportBrandTag') }}
-                    </span>
-                  </div>
+                  <p class="mt-1.5 text-[13px] text-slate-500 tabular-nums">{{ exportSummaryText }}</p>
                 </div>
-
-                <!-- 次层信息轴：左侧方案、周次与汇总统计，右侧生成时间戳，底边缘基线对齐 -->
-                <div class="flex items-center justify-between text-xs">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="inline-flex items-center whitespace-nowrap rounded-lg bg-slate-100 border border-slate-300/80 px-2.5 py-1 font-bold text-slate-800">
-                      {{ activePlanName }}
-                    </span>
-                    <span class="inline-flex items-center whitespace-nowrap rounded-lg bg-primary/10 border border-primary/30 px-2.5 py-1 font-bold text-primary">
-                      {{ weekViewLabel }}
-                    </span>
-                    <span v-if="exportSummaryText" class="inline-flex items-center whitespace-nowrap text-slate-700 font-bold pl-1">
-                      {{ exportSummaryText }}
-                    </span>
-                  </div>
-
-                  <!-- 时间戳：作为次层右侧锚点，平衡右下方视觉重心 -->
-                  <div class="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-slate-500 tabular-nums">
-                    <Clock class="h-3.5 w-3.5 text-slate-400 stroke-[2]" />
-                    <span>{{ exportTimestamp }}</span>
-                  </div>
+                <div class="shrink-0 text-right text-[13px] leading-5 tabular-nums">
+                  <p class="font-semibold text-slate-800">{{ weekViewLabel }}</p>
+                  <p v-if="dateRange" class="text-slate-500">{{ dateRange }}</p>
                 </div>
               </header>
 
-              <!-- 课表网格结构 (固定 1140px 排版，列宽与行高舒展充足) -->
-              <div class="mt-4 overflow-hidden rounded-xl border border-slate-300 bg-white/95 shadow-2xs">
+              <div class="mt-5 overflow-hidden rounded-xl border border-slate-200">
                 <table class="w-full table-fixed border-collapse">
                   <thead>
-                    <tr class="h-10 bg-slate-100/90 border-b border-slate-300">
-                      <th class="w-[88px] border-r border-slate-300 p-1 text-center font-mono text-xs font-black text-slate-700 uppercase tracking-wider">
+                    <tr class="h-10 border-b border-slate-200 bg-slate-50">
+                      <th class="w-[84px] border-r border-slate-200 p-1 text-center text-xs font-semibold text-slate-500">
                         {{ t('schedule.arrangement') }}
                       </th>
                       <th
-                        v-for="(day, dIndex) in WEEKDAY_KEYS"
+                        v-for="day in WEEKDAY_KEYS"
                         :key="day"
-                        class="border-r last:border-r-0 border-slate-300 p-2 text-center"
+                        class="border-r border-slate-200 p-2 text-center text-[13px] font-semibold text-slate-800 last:border-r-0"
                       >
-                        <div class="font-black text-[13px] text-slate-900 tracking-tight">
-                          {{ t(`schedule.weekdays.${day}`) }}
-                        </div>
-                        <div class="font-mono text-[10px] font-bold text-slate-600 tracking-wider">
-                          {{ WEEKDAY_EN[dIndex] }}
-                        </div>
+                        {{ t(`schedule.weekdays.${day}`) }}
                       </th>
                     </tr>
                   </thead>
@@ -483,101 +418,72 @@ async function handleCopy() {
                     <tr
                       v-for="(row, rIndex) in cellCourses"
                       :key="rIndex"
-                      class="border-b last:border-b-0 border-slate-200/80"
+                      class="border-b border-slate-100 last:border-b-0"
                       :style="{ height: `${computedRowHeights[rIndex]}px` }"
-                      :class="rIndex % 2 === 0 ? 'bg-white' : 'bg-slate-50/40'"
                     >
-                      <!-- 节次与时间侧栏 -->
-                      <td class="h-px border-r border-slate-300 p-1 text-center align-middle bg-slate-100/40">
-                        <span v-if="dayPartLabelAt(rIndex)" class="mb-0.5 block text-[10px] font-black text-primary">
+                      <td class="h-px border-r border-slate-200 p-1 text-center align-middle">
+                        <span v-if="dayPartLabelAt(rIndex)" class="mb-0.5 block text-[10px] font-semibold text-primary">
                           {{ dayPartLabelAt(rIndex) }}
                         </span>
-                        <div class="font-mono text-sm font-black text-slate-900 leading-tight">
-                          {{ String(rIndex + 1).padStart(2, '0') }}
+                        <div class="text-sm font-semibold leading-tight text-slate-900 tabular-nums">
+                          {{ rIndex + 1 }}
                         </div>
-                        <span v-if="sectionTimeText(rIndex)" class="mt-0.5 block font-mono text-[9.5px] font-bold text-slate-600 tabular-nums leading-none">
+                        <span v-if="sectionTimeText(rIndex)" class="mt-0.5 block text-[10px] leading-none text-slate-500 tabular-nums">
                           {{ sectionTimeText(rIndex) }}
                         </span>
                       </td>
 
-                      <!-- 7 列课程格 -->
                       <template v-for="(courses, dayIndex) in row" :key="dayIndex">
                         <td
                           v-if="!occupiedGrid[rIndex][dayIndex]"
                           :rowspan="cellSpans[rIndex][dayIndex]"
-                          class="h-px border-r last:border-r-0 border-slate-200/80 p-1 align-top"
+                          class="h-px border-r border-slate-100 p-1 align-top last:border-r-0"
                         >
                           <div
                             v-if="courses.length > 0"
-                            class="h-full w-full flex min-h-0 flex-col"
+                            class="flex h-full w-full min-h-0 flex-col"
                             :class="courses.length > 1 ? 'gap-1' : ''"
                             :style="{ minHeight: `${cellInnerHeight(rIndex, dayIndex)}px` }"
                           >
                             <div
                               v-for="(course, cIdx) in courses"
                               :key="course.code + '_' + cIdx"
-                              class="relative flex min-h-0 min-w-0 flex-1 flex-col justify-between rounded-xl border text-left select-none shadow-2xs transition-all"
-                              :class="[
-                                cellSpans[rIndex][dayIndex] === 1 || courses.length > 1 ? 'p-1.5 gap-1' : 'p-2.5 gap-1.5',
-                              ]"
+                              class="relative flex min-h-0 min-w-0 flex-1 flex-col justify-between rounded-lg border text-left"
+                              :class="cellSpans[rIndex][dayIndex] === 1 || courses.length > 1 ? 'gap-1 p-1.5' : 'gap-1.5 p-2.5'"
                               :style="[courseCardStyle(course), { minHeight: `${cardMinHeight(rIndex, dayIndex, courses.length)}px` }]"
                             >
-                              <!-- 顶部：不包裹短胶囊条（呼应参考图） -->
-                              <div class="min-w-0">
-                                <div
-                                  v-if="!isCustomEvent(course)"
-                                  class="mx-auto rounded-full opacity-90"
-                                  :class="cellSpans[rIndex][dayIndex] === 1 || courses.length > 1 ? 'mb-1 h-[2.5px] w-6' : 'mb-1.5 h-[3.5px] w-8'"
-                                  :style="{ backgroundColor: 'var(--card-accent)' }"
-                                  aria-hidden="true"
-                                />
-                                <h4
-                                  class="font-black leading-snug break-words tracking-tight"
-                                  :class="cellSpans[rIndex][dayIndex] === 1 || courses.length > 1 ? 'text-[11.5px]' : 'text-[13px]'"
-                                  :style="{ color: 'var(--card-title)' }"
-                                >
-                                  {{ course.courseName || course.code }}
-                                </h4>
-                                <div
-                                  v-if="course.code && !isCustomEvent(course)"
-                                  class="font-mono text-[9.5px] font-bold text-slate-600 tabular-nums leading-none mt-0.5"
-                                >
-                                  #{{ course.code }}
-                                </div>
-                              </div>
-
-                              <!-- 中部：教室地点（特制字重、主视觉强化，方便看图瞬间锁定） -->
-                              <div v-if="course.occupyRoom" class="min-w-0">
-                                <div
-                                  class="flex items-center gap-1 font-black break-words tracking-tight"
-                                  :class="cellSpans[rIndex][dayIndex] === 1 || courses.length > 1 ? 'text-[11px]' : 'text-[12px]'"
-                                  :style="{ color: 'var(--card-title)' }"
-                                >
-                                  <MapPin class="h-3.5 w-3.5 shrink-0 text-primary stroke-[2.2]" />
-                                  <span>{{ course.occupyRoom }}</span>
-                                </div>
-                              </div>
-
-                              <!-- 底部：教师与周次信息（特制字重与高对比字色） -->
-                              <div
-                                class="min-w-0 leading-tight"
-                                :class="cellSpans[rIndex][dayIndex] === 1 || courses.length > 1 ? 'space-y-0.5 text-[10px]' : 'space-y-1 text-[11px]'"
-                                :style="{ color: 'var(--card-sub)' }"
+                              <h4
+                                class="min-w-0 font-semibold leading-snug tracking-tight break-words text-[var(--card-title)]"
+                                :class="cellSpans[rIndex][dayIndex] === 1 || courses.length > 1 ? 'text-[11.5px]' : 'text-[13px]'"
                               >
-                                <div v-if="teacherName(course) && !isCustomEvent(course)" class="flex items-center gap-1 font-bold break-words text-slate-800">
-                                  <User class="h-3 w-3 shrink-0 text-slate-700 stroke-[2]" />
+                                {{ course.courseName || course.code }}
+                              </h4>
+
+                              <div
+                                v-if="course.occupyRoom"
+                                class="flex min-w-0 items-center gap-1 font-medium break-words text-[var(--card-title)]"
+                                :class="cellSpans[rIndex][dayIndex] === 1 || courses.length > 1 ? 'text-[11px]' : 'text-[12px]'"
+                              >
+                                <MapPin class="size-3 shrink-0 opacity-70" aria-hidden="true" />
+                                <span>{{ course.occupyRoom }}</span>
+                              </div>
+
+                              <div
+                                class="min-w-0 leading-tight text-[var(--card-sub)]"
+                                :class="cellSpans[rIndex][dayIndex] === 1 || courses.length > 1 ? 'space-y-0.5 text-[10px]' : 'space-y-1 text-[11px]'"
+                              >
+                                <div v-if="teacherName(course) && !isCustomEvent(course)" class="flex items-center gap-1 break-words">
+                                  <User class="size-3 shrink-0 opacity-70" aria-hidden="true" />
                                   <span>{{ compactTeacherName(teacherName(course)) }}</span>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-1">
                                   <span
                                     v-if="weekParityBadge(course.occupyWeek)"
-                                    class="rounded px-1.5 py-0.2 text-[8.5px] font-black bg-primary/15 text-primary border border-primary/30 shrink-0 whitespace-nowrap"
+                                    class="shrink-0 whitespace-nowrap rounded bg-[var(--card-badge-bg,transparent)] px-1 text-[9px] font-semibold"
                                   >
                                     {{ weekParityBadge(course.occupyWeek) }}
                                   </span>
-                                  <span class="font-bold font-mono tabular-nums whitespace-nowrap text-slate-800">
-                                    {{ formatDisplayWeeks(course.occupyWeek) }}
-                                  </span>
+                                  <span class="whitespace-nowrap tabular-nums">{{ formatDisplayWeeks(course.occupyWeek) }}</span>
                                 </div>
                               </div>
                             </div>
@@ -588,6 +494,16 @@ async function handleCopy() {
                   </tbody>
                 </table>
               </div>
+
+              <footer class="mt-4 flex items-center justify-between text-xs text-slate-400">
+                <div class="flex items-center gap-1.5">
+                  <img :src="logoUrl" alt="YourTJ Logo" class="size-4 shrink-0 object-contain" />
+                  <span class="font-medium text-slate-500">{{ t('schedule.exportBrandTag') }}</span>
+                </div>
+                <time :datetime="exportTimestamp.replaceAll('.', '-').replace(' ', 'T')" class="tabular-nums">
+                  {{ exportTimestamp }}
+                </time>
+              </footer>
             </div>
           </div>
         </div>

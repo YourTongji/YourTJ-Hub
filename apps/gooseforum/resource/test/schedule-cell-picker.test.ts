@@ -1,15 +1,17 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 
 import { i18n } from '../src/runtime/i18n'
 
+import SlotMultiSelect from '../src/site/components/schedule/SlotMultiSelect.vue'
 import ScheduleCellPicker from '../src/site/components/schedule/ScheduleCellPicker.vue'
 import { useScheduleStore } from '../src/site/composables/useScheduleStore'
-import { getPkCourseDetails, getPkCoursesByTime } from '../src/runtime/pk-api'
+import { getPkCourseDetails, getPkCoursesByMajor, getPkCoursesByTime } from '../src/runtime/pk-api'
 import type { PkCourse, PkCourseDetail, PkCourseOnTable, PkStagedCourse } from '../src/site/types/pk'
 
 vi.mock('../src/runtime/pk-api', () => ({
+  getPkCoursesByMajor: vi.fn(async () => []),
   getPkCoursesByTime: vi.fn(async () => ({ courses: [], auxiliaryReady: true })),
   getPkCourseDetails: vi.fn(async () => ({})),
 }))
@@ -93,8 +95,8 @@ async function clickCandidate(index: number): Promise<void> {
   await flushPromises()
 }
 
+enableAutoUnmount(afterEach)
 afterEach(() => {
-  document.body.innerHTML = ''
   vi.clearAllMocks()
 })
 
@@ -249,7 +251,7 @@ describe('ScheduleCellPicker 时段备选课程选择框', () => {
 
     // 验证调用了 getPkCoursesByTime(calendarId=121, day=2, section=2)
     // 节次 3 对应第 2 大节（3-4节）
-    expect(getPkCoursesByTime).toHaveBeenCalledWith(121, 2, 2)
+    expect(getPkCoursesByTime).toHaveBeenCalledWith(121, 2, 2, true)
 
     // 对话框中能看到该课程
     const dialog = document.querySelector('[role="dialog"]')
@@ -324,5 +326,59 @@ describe('ScheduleCellPicker 时段备选课程选择框', () => {
     // 触发 replaced 和 close 事件
     expect(wrapper.emitted('replaced')).toHaveLength(1)
     expect(wrapper.emitted('close')).toHaveLength(1)
+  })
+  test('周五第一节按课程性质、校区、培养方案交叉筛选和重置', async () => {
+    const store = useScheduleStore()
+    store.setCompulsoryCourses([makeCourse('A')])
+    vi.mocked(getPkCoursesByTime).mockResolvedValue({
+      auxiliaryReady: true,
+      courses: ['A','B','C','D'].map(code => ({
+        ...makeCourse(code),
+        campus: [code === 'C' ? '嘉定校区' : '四平路校区'],
+        courseNature: [code === 'D' ? '通识必修课' : '专业选修课'],
+      })),
+    })
+    const wrapper = mountPicker(5, 1)
+    await flushPromises()
+    const [type, site, plan] = wrapper.findAllComponents(SlotMultiSelect)
+    type!.vm.$emit('update:modelValue', ['专业选修课'])
+    site!.vm.$emit('update:modelValue', ['四平路校区'])
+    plan!.vm.$emit('update:modelValue', ['out'])
+    await flushPromises()
+    const names = () => document.querySelector('[role="dialog"]')?.textContent
+    expect(names()).toContain('课程B')
+    expect(names()).not.toMatch(/课程[ACD]/)
+    plan!.vm.$emit('update:modelValue', ['in'])
+    await flushPromises()
+    expect(names()).toContain('课程A')
+    expect(names()).not.toContain('课程B')
+    type!.vm.$emit('update:modelValue', ['专业选修课', '通识必修课'])
+    plan!.vm.$emit('update:modelValue', ['in', 'out'])
+    await flushPromises()
+    expect(names()).toContain('课程D')
+    expect(names()).toContain('课程B')
+    expect(names()).not.toContain('课程C')
+    site!.vm.$emit('update:modelValue', ['四平路校区', '嘉定校区'])
+    await flushPromises()
+    expect(names()).toContain('课程C')
+    site!.vm.$emit('update:modelValue', ['四平路校区'])
+    await flushPromises()
+    const reset = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(b => b.textContent?.trim() === i18n.global.t('schedule.slotReset'))
+    reset!.click()
+    await flushPromises()
+    expect(names()).toContain('课程C')
+  })
+
+  test('第十节按 P10 的第六组查询，包含必修课', async () => {
+    mountPicker(1, 10)
+    await flushPromises()
+    expect(getPkCoursesByTime).toHaveBeenCalledWith(expect.any(Number), 1, 6, true)
+  })
+  test('恢复课表后直接打开空格也可使用培养方案筛选', async () => {
+    vi.mocked(getPkCoursesByMajor).mockResolvedValueOnce([makeCourse('A')])
+    const wrapper = mountPicker(3, 2)
+    await flushPromises()
+    expect(getPkCoursesByMajor).toHaveBeenCalledWith(2025, '00301', 121)
+    expect(wrapper.findAllComponents(SlotMultiSelect)).toHaveLength(3)
   })
 })

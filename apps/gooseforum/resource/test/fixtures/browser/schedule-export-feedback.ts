@@ -7,7 +7,7 @@ import '../../../src/styles/resource.css'
 
 await setLocale('zh')
 createBrowserApp({ render: () => h('div', [
-  h(ScheduleExportDialog, { open: true, cellCourses: [], cellSpans: [], occupiedGrid: [], activeCalendar: null, activePlanName: '测试方案', weekViewLabel: '', exportSummaryText: '' }),
+  h(ScheduleExportDialog, { open: true, cellCourses: [], cellSpans: [], occupiedGrid: [], activeCalendar: null, activePlanName: '测试方案', weekViewLabel: '', academicText: '', exportSummaryText: '', dateRange: '' }),
   h(GlobalFlash),
 ]) }).use(i18n).mount('#app')
 document.documentElement.dataset.ready = 'true'

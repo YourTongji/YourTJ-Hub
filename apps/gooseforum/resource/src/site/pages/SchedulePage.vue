@@ -1,10 +1,11 @@
 <script setup lang="ts">
 // 排课器主页面（/schedule，course.schedule）—— v2 布局。
-// 桌面左右两栏同高（grid stretch）：左栏（方案条 / 学期·年级·专业 / 统计卡 /
-// 已选课程列表）内部滚动；右栏课表为主视觉。点击课程弹出浮动「选择教学班」
+// 内容区够宽（容器 ≥66rem）时左右两栏同高：左栏统计卡 + 选课列表内部滚动，右栏课表为主视觉；
+// 不够宽时上下堆叠、课表占满整行（按容器宽度而非视口断点，侧边栏展开时也不挤压课表）。
+// 点击课程弹出浮动「选择教学班」
 // 弹窗（取代内联班级列），避免左右栏高度互相牵制。移动端双 tab（课表/选课）。
 // 数据全部走 /api/pk/* JSON API 异步加载（SSR 空壳）；localStorage 持久化由 store 负责。
-// 数据过期提示 + 「同步最新」：P11 latest-update 对比本地 updateTime，P12 course-info-sync
+// 数据过期提示 + 「更新课程」：P11 latest-update 对比本地 updateTime，P12 course-info-sync
 // 以全方案课程并集请求，applySyncToAllPlans 各方案保留排课状态。
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -12,8 +13,9 @@ import {
   DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle,
   DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger,
 } from 'reka-ui'
-import { CloudUpload, Download, Loader2, RefreshCw, Star, X } from '@lucide/vue'
+import { ArrowRightLeft, Cloud, Download, Loader2, RefreshCw, Star, X } from '@lucide/vue'
 import PageHeader from '@/site/components/PageHeader.vue'
+import ScheduleExternalToolsTip from '@/site/components/schedule/ScheduleExternalToolsTip.vue'
 import ScheduleSyncPanel from '@/site/components/schedule/ScheduleSyncPanel.vue'
 import ScheduleConfigSection from '@/site/components/schedule/ScheduleConfigSection.vue'
 import ScheduleStatsCard from '@/site/components/schedule/ScheduleStatsCard.vue'
@@ -28,9 +30,10 @@ import { useFlashMessages } from '@/runtime/flash-message'
 import { codesToCsvRows, codesToXlsRows, downloadCsv, downloadXls, jsonToCsv, xlsRowsToXml } from '@/site/utils/pkExport'
 import { fetchPage } from '@/runtime/router'
 import { createSectionTimesRefresher } from '@/site/utils/sectionTimesRefresh'
+import { handoffTokenFromHash } from '@/site/utils/scheduleHandoff'
 import type { LayoutPayload, SchedulePageProps } from '@gooseforum/client'
 import type { PkConflictItem } from '@/site/utils/pkConflict'
-import type { PkCourseDetail, PkCourseOnTable } from '@/site/types/pk'
+import type { PkAudience, PkCourseDetail, PkCourseOnTable, PkStagedCourse } from '@/site/types/pk'
 
 const ScheduleCoursePicker = defineAsyncComponent({
   loader: () => import('@/site/components/schedule/ScheduleCoursePicker.vue'),
@@ -44,6 +47,11 @@ const ScheduleCellPicker = defineAsyncComponent({
 })
 const ScheduleCustomEventDialog = defineAsyncComponent({
   loader: () => import('@/site/components/schedule/ScheduleCustomEventDialog.vue'),
+  loadingComponent: ScheduleModalLoading,
+  delay: 150,
+})
+const ScheduleHandoffDialog = defineAsyncComponent({
+  loader: () => import('@/site/components/schedule/ScheduleHandoffDialog.vue'),
   loadingComponent: ScheduleModalLoading,
   delay: 150,
 })
@@ -85,9 +93,70 @@ function handleMobileTabKeydown(event: KeyboardEvent) {
 }
 
 const pickerOpen = ref(false)
+const pickerTab = ref<'search' | undefined>()
+
+function openPicker(tab?: 'search') {
+  pickerTab.value = tab
+  pickerOpen.value = true
+}
 const customizeOpen = ref(false)
+/** 研究生模式点空格打开占位弹窗时预填的星期/节次。 */
+const customizePreset = ref<{ day: number; section: number } | null>(null)
+
+function openCustomize() {
+  customizePreset.value = null
+  customizeOpen.value = true
+}
 /** 点击课程 → 浮动「选择教学班」弹窗（内容 = ScheduleDetailList）。 */
 const classPickOpen = ref(false)
+
+function openClassPicker(course: PkStagedCourse) {
+  store.setClickedCourseInfo({
+    courseCode: course.courseCode,
+    courseName: course.courseNameReserved || course.courseName,
+  })
+  classPickOpen.value = true
+}
+
+/** 「时间待定」条中的课程：按课号找到备选课程后打开选班弹窗。 */
+function openClassPickerByCode(courseCode: string) {
+  const course = store.state.commonLists.stagedCourses.find((item) => item.courseCode === courseCode)
+  if (course) openClassPicker(course)
+}
+
+function classPickerSummary(course: PkStagedCourse): string {
+  const nature = course.courseNature?.[0]?.trim() || (
+    course.courseType === '必' ? t('schedule.classPickerRequired')
+      : course.courseType === '选' ? t('schedule.classPickerElective') : course.courseType
+  )
+  return [
+    t('schedule.credit', { credit: course.credit }),
+    nature,
+    t('schedule.classPickerCount', course.courseDetail.length),
+  ].filter(Boolean).join(' · ')
+}
+
+/**
+ * 「交给 Agent」票据弹窗。首次打开后保持挂载，关掉再开时粘贴内容还在
+ * （例如先去切换学期再回来导入）。#import= 令牌只在 fragment 里，读完即从地址栏移除。
+ */
+const handoffOpen = ref(false)
+const handoffMounted = ref(false)
+const handoffToken = ref<string | undefined>()
+
+function openHandoff(token?: string) {
+  handoffToken.value = token
+  handoffMounted.value = true
+  handoffOpen.value = true
+}
+
+function consumeImportHash() {
+  const token = handoffTokenFromHash(window.location.hash)
+  if (!token) return
+  history.replaceState(history.state, '', window.location.pathname + window.location.search)
+  openHandoff(token)
+}
+
 /** 选择教学班弹窗内的快捷课评面板展开状态。 */
 const detailReviewOpen = ref(false)
 
@@ -103,7 +172,8 @@ const cellPick = ref<{ day: number; section: number } | null>(null)
 /** 同时段替换目标课程（从 ScheduleDetailCard 点击「同时段替换」发起） */
 const replacingCourse = ref<PkCourseOnTable | null>(null)
 
-const syncing = ref(false)
+const updatingCourses = ref(false)
+const syncingPlans = ref(false)
 
 const { push: flash } = useFlashMessages()
 
@@ -126,16 +196,28 @@ watch(scheduleSync.mergeBlocked, (blocked) => {
     )
 })
 
-/** 手动保存（「保存课表」按钮）：立即上传本地方案到云端。 */
-async function saveTimetableNow() {
+async function syncPlans() {
+  if (syncingPlans.value) return
   if (!pageProps.layout.viewer?.isAuthenticated) {
     flash(t('schedule.syncLoginRequired'), 'warning')
     return
   }
-  const adoptPreviousOwner = scheduleSync.needsOwnerConfirmation()
-  if (adoptPreviousOwner && !window.confirm(t('planSync.adoptHint'))) return
-  const ok = await scheduleSync.saveNow(adoptPreviousOwner)
-  flash(ok ? t('schedule.syncSaved') : t('schedule.syncSaveFailed'), ok ? 'success' : 'error')
+  if (scheduleSync.needsOwnerConfirmation()) {
+    // 归属确认就在同步面板的卡片里：带用户过去并聚焦按钮，而不是再弹一个原生确认框。
+    const adopt = document.getElementById('schedule-adopt-plans')
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    adopt?.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' })
+    adopt?.focus({ preventScroll: true })
+    return
+  }
+  syncingPlans.value = true
+  try {
+    const ok = await scheduleSync.saveNow()
+    if (scheduleSync.mergeBlocked.value || scheduleSync.conflicts.value.length) return
+    flash(ok ? t('schedule.syncSaved') : t('schedule.syncFailed'), ok ? 'success' : 'error')
+  } finally {
+    syncingPlans.value = false
+  }
 }
 
 /** 学期字典由 MajorSelector 的 loadCalendars 回填 store（P1 含起止日期），
@@ -178,50 +260,40 @@ function allPlansCourseCodes(): { majorCodes: string[]; otherCodes: string[] } {
   return { majorCodes: [...major], otherCodes: [...other] }
 }
 
-async function syncLatest() {
-  if (syncing.value) return // 防重入
-  // 同步最新：逐方案三方对账与课程元数据刷新并行；重叠字段由冲突面板处理。
-  const reconcilePromise = scheduleSync.syncOnPageEnter()
-  const calendarId = store.state.majorSelected.calendarId
+async function updateCourses() {
+  if (updatingCourses.value) return
+  const { calendarId, grade, major } = store.state.majorSelected
   const { majorCodes, otherCodes } = allPlansCourseCodes()
-  let metaOk = true
-  if (calendarId === undefined || (majorCodes.length === 0 && otherCodes.length === 0)) {
-    store.syncLatestData()
-  } else {
-    const grade = store.state.majorSelected.grade
-    const major = store.state.majorSelected.major
-
-    syncing.value = true
-    try {
-      const result = await syncPkCourseInfo({
-        calendarId,
-        majorCourseCodes: majorCodes,
-        otherCourseCodes: otherCodes,
-        majorInfo: { grade: grade ?? 0, code: major ?? '' },
-      })
-
-      // 各方案按课号命中替换详情，保留各方案自己的排课状态。
-      store.applySyncToAllPlans(result)
-    } catch (err) {
-      metaOk = false
-      flash(err instanceof Error ? err.message : t('schedule.loadFailed'), 'error')
-    } finally {
-      syncing.value = false
-    }
+  const codes = [...new Set([...majorCodes, ...otherCodes])]
+  if (!codes.length) {
+    flash(t('schedule.noCoursesToUpdate'))
+    return
+  }
+  if (calendarId === undefined) {
+    flash(t('schedule.updateNeedsTerm'), 'warning')
+    return
   }
 
-  // 方案层对账结果提示（#571）：merged 已由 notice watch 提示，blocked 已由
-  // mergeBlocked watch 提示错误（此处不再叠加成功提示）；uploaded/idle 由元数据的
-  // syncSuccess 覆盖；adopted/failed 此处显式补提示。
-  const reconcile = await reconcilePromise
-  if (reconcile === 'adopted') {
-    flash(t('schedule.syncAdopted'), 'success')
-  } else if (reconcile === 'failed') {
-    flash(t('schedule.syncFailed'), 'error')
-  } else if (reconcile === 'blocked') {
-    // 容量受限：mergeBlocked watch 已 flash 错误，保持静默避免「同步成功」误导。
-  } else if (metaOk) {
-    flash(t('schedule.syncSuccess'), 'success')
+  updatingCourses.value = true
+  try {
+    const result = await syncPkCourseInfo({
+      calendarId,
+      majorCourseCodes: majorCodes,
+      otherCourseCodes: otherCodes,
+      majorInfo: { grade: grade ?? 0, code: major ?? '' },
+    })
+    if (store.state.majorSelected.calendarId !== calendarId) return
+    const count = codes.filter(code => result[code]?.length).length
+    if (count) store.applySyncToAllPlans(result)
+    if (count === codes.length) {
+      flash(t('schedule.coursesUpdated'), 'success')
+    } else {
+      flash(t('schedule.coursesMissing', { count, missing: codes.length - count }), 'warning')
+    }
+  } catch (err) {
+    flash(err instanceof Error ? err.message : t('api.pkCourseInfoSyncFailed'), 'error')
+  } finally {
+    updatingCourses.value = false
   }
 }
 
@@ -242,6 +314,12 @@ function handleOpenDetail(course: PkCourseOnTable) {
 }
 
 function handleCellClick(day: number, section: number) {
+  // 研究生课程没有上课时间，按时段查课没有意义：空格直接用于添加占位。
+  if (store.isGraduate()) {
+    customizePreset.value = { day, section }
+    customizeOpen.value = true
+    return
+  }
   // 点击课表空格：弹出该时段可选课程
   replacingCourse.value = null
   cellPick.value = { day, section }
@@ -321,6 +399,26 @@ function handleVisibilityChange() {
   if (document.visibilityState === 'visible') void sectionTimesRefresher.refresh()
 }
 
+/** 云同步只覆盖本科方案：研究生模式或未登录时不启动。 */
+function startSyncForViewer() {
+  const viewer = pageProps.layout.viewer
+  if (store.isGraduate() || !viewer?.isAuthenticated) return
+  startScheduleSync(viewer.id)
+  // 本地加载后逐方案对账；不相交修改自动合并，重叠字段留待用户选择。
+  void scheduleSync.syncOnPageEnter()
+}
+
+/**
+ * 切换本科生/研究生。顺序不能反：同步器按 store.state.plans 与云端对账，
+ * 若换入研究生方案时同步仍在运行，本科云端方案会被当作「本地已删除」。
+ * 因此先停同步，再换命名空间；回到本科后从本科命名空间加载完毕再启动同步。
+ */
+function switchAudience(next: PkAudience) {
+  stopScheduleSync()
+  store.setAudience(next)
+  startSyncForViewer()
+}
+
 onMounted(() => {
   store.loadSolidify()
   // 后台作息覆盖（SSR props 注入；未配置为 undefined → 空数组走默认表）。
@@ -332,24 +430,23 @@ onMounted(() => {
   apply()
   query.addEventListener('change', apply)
   window.addEventListener('pageshow', handlePageShow)
+  window.addEventListener('hashchange', consumeImportHash)
   document.addEventListener('visibilitychange', handleVisibilityChange)
   void checkDataOutdated()
   // 云同步（#537）：SSR layout.viewer 判定登录态；未登录不 start（零网络请求）。
   // viewer 可为 undefined（e2e fixture / 轻量宿主传空 layout），视为未登录。
-  if (pageProps.layout.viewer?.isAuthenticated) {
-    startScheduleSync(pageProps.layout.viewer.id)
-    // 本地加载后逐方案对账；不相交修改自动合并，重叠字段留待用户选择。
-    void scheduleSync.syncOnPageEnter()
-  }
+  startSyncForViewer()
+  consumeImportHash()
 })
 
-watch(() => [pageProps.layout.viewer?.id, pageProps.layout.viewer?.isAuthenticated] as const, ([id, signedIn]) => {
+watch(() => [pageProps.layout.viewer?.id, pageProps.layout.viewer?.isAuthenticated] as const, () => {
   stopScheduleSync()
-  if (signedIn && id) { startScheduleSync(id); void scheduleSync.syncOnPageEnter() }
+  startSyncForViewer()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('pageshow', handlePageShow)
+  window.removeEventListener('hashchange', consumeImportHash)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   sectionTimesRefresher.dispose()
   scheduleSync.flushPendingUpload()
@@ -358,28 +455,45 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="pb-12">
-    <ScheduleSyncPanel />
+  <div class="pb-12 lg:pb-1">
     <PageHeader :title="t('schedule.title')" :description="t('schedule.subtitle')">
+      <template #badge>
+        <ScheduleExternalToolsTip />
+      </template>
       <template #actions>
         <div class="flex flex-wrap items-center gap-2">
           <button
             type="button"
             class="gf-button gf-button-md gf-button-outline"
-            :disabled="syncing"
-            @click="syncLatest"
+            :disabled="updatingCourses"
+            @click="updateCourses"
           >
-            <Loader2 v-if="syncing" class="h-4 w-4 animate-spin" />
+            <Loader2 v-if="updatingCourses" class="h-4 w-4 animate-spin" />
             <RefreshCw v-else class="h-4 w-4" />
-            {{ syncing ? t('schedule.syncSyncing') : t('schedule.syncLatest') }}
+            {{ updatingCourses ? t('schedule.updatingCourses') : t('schedule.updateCourses') }}
+          </button>
+          <!-- 页面只有一个主操作（选课列表的「选择课程」），同步与导出都是次要操作。 -->
+          <button
+            v-if="!store.isGraduate()"
+            type="button"
+            class="gf-button gf-button-md gf-button-outline"
+            data-testid="schedule-handoff-open"
+            @click="openHandoff()"
+          >
+            <ArrowRightLeft class="h-4 w-4" />
+            {{ t('schedule.handoff.entry') }}
           </button>
           <button
+            v-if="!store.isGraduate()"
             type="button"
-            class="gf-button gf-button-md gf-button-primary"
-            @click="saveTimetableNow"
+            class="gf-button gf-button-md gf-button-outline"
+            data-testid="schedule-cloud-sync"
+            :disabled="syncingPlans"
+            @click="syncPlans"
           >
-            <CloudUpload class="h-4 w-4" />
-            {{ t('schedule.saveTimetable') }}
+            <Loader2 v-if="syncingPlans" class="h-4 w-4 animate-spin" />
+            <Cloud v-else class="h-4 w-4" />
+            {{ syncingPlans ? t('schedule.syncSyncing') : t('schedule.cloudSync') }}
           </button>
           <DropdownMenuRoot :modal="false">
             <DropdownMenuTrigger as-child>
@@ -413,9 +527,11 @@ onBeforeUnmount(() => {
       </template>
     </PageHeader>
 
-    <!-- 移动端：双 tab（课表/选课），方案条置顶；教学班选择走弹窗 -->
-    <div v-if="isMobile" class="mt-4 space-y-3 px-3 sm:px-0">
-      <ScheduleConfigSection />
+    <ScheduleSyncPanel class="mt-4 mx-3 sm:mx-0" />
+    <ScheduleConfigSection class="mt-4 mx-3 sm:mx-0" @switch-audience="switchAudience" />
+
+    <!-- 移动端：双 tab（课表/选课），教学班选择走弹窗 -->
+    <div v-if="isMobile" class="mt-3 space-y-3 px-3 sm:px-0">
       <ScheduleStatsCard />
 
       <div role="tablist" aria-label="schedule tabs" class="flex gap-1 rounded-lg border border-line/60 bg-base-200/40 p-1">
@@ -445,8 +561,8 @@ onBeforeUnmount(() => {
         tabindex="-1"
         @open-detail="handleOpenDetail"
         @cell-click="handleCellClick"
-        @customize="customizeOpen = true"
-        @open-picker="pickerOpen = true"
+        @customize="openCustomize"
+        @open-course="openClassPickerByCode"
       />
       <ScheduleRoughList
         v-if="mobileTab === 'list'"
@@ -454,32 +570,31 @@ onBeforeUnmount(() => {
         role="tabpanel"
         aria-labelledby="schedule-tab-list"
         tabindex="-1"
-        @open-picker="pickerOpen = true"
-        @open-detail="classPickOpen = true"
+        @open-picker="openPicker"
+        @open-detail="openClassPicker"
       />
     </div>
 
-    <!-- 桌面：左右两栏同高——右栏课表自然高度定容器高，左栏绝对定位拉满并内部滚动 -->
-    <div v-else class="mt-4 lg:relative">
-      <div class="flex flex-col gap-3 lg:absolute lg:inset-y-0 lg:left-0 lg:w-[352px] lg:min-h-0">
-        <ScheduleConfigSection />
-        <ScheduleStatsCard />
-        <ScheduleRoughList class="min-h-0 lg:flex-1" @open-picker="pickerOpen = true" @open-detail="classPickOpen = true" />
-      </div>
-      <!-- 右栏保底高度：空课表（未选课/全退）时仍保留整张课表的高度，
-           避免绝对定位的左栏（方案/选择器/统计/列表）被压扁。 -->
-      <div class="min-w-0 lg:min-h-[720px] lg:pl-[368px]">
+    <!-- 桌面/平板：容器够宽时左右并排，否则上下堆叠（课表始终占满可用宽度）。 -->
+    <div v-else class="@container/schedule mt-4">
+      <div class="grid min-w-0 grid-cols-1 gap-4 @min-[66rem]/schedule:grid-cols-[22rem_minmax(0,1fr)] @min-[66rem]/schedule:grid-rows-[minmax(57.5rem,auto)]">
+        <div class="flex min-h-0 min-w-0 flex-col gap-3">
+          <ScheduleStatsCard />
+          <ScheduleRoughList class="@min-[66rem]/schedule:flex-1" @open-picker="openPicker" @open-detail="openClassPicker" />
+        </div>
+        <!-- 并排时课表黏在站点头下方并限高，左栏再长也始终能看到整张课表。 -->
         <ScheduleTimeTable
+          class="@min-[66rem]/schedule:sticky @min-[66rem]/schedule:top-(--schedule-sticky-top) @min-[66rem]/schedule:max-h-[calc(100dvh-var(--schedule-sticky-top)-12px)] @min-[66rem]/schedule:self-start"
           @open-detail="handleOpenDetail"
           @cell-click="handleCellClick"
-          @customize="customizeOpen = true"
-          @open-picker="pickerOpen = true"
+          @customize="openCustomize"
+          @open-course="openClassPickerByCode"
         />
       </div>
     </div>
 
 
-    <ScheduleCoursePicker v-if="pickerOpen" :open="pickerOpen" @close="pickerOpen = false" />
+    <ScheduleCoursePicker v-if="pickerOpen" :open="pickerOpen" :initial-tab="pickerTab" @close="pickerOpen = false" />
     <ScheduleCellPicker
       v-if="cellPick !== null"
       :open="cellPick !== null"
@@ -491,7 +606,15 @@ onBeforeUnmount(() => {
       @staged="flash(t('schedule.stagedSuccess'), 'success')"
       @replaced="handleReplacedCourse"
     />
-    <ScheduleCustomEventDialog v-if="customizeOpen" :open="customizeOpen" @close="customizeOpen = false" />
+    <ScheduleCustomEventDialog v-if="customizeOpen" :open="customizeOpen" :preset="customizePreset" @close="customizeOpen = false" />
+    <ScheduleHandoffDialog
+      v-if="handoffMounted"
+      :open="handoffOpen"
+      :signed-in="Boolean(layout.viewer?.isAuthenticated)"
+      :initial-token="handoffToken"
+      @close="handoffOpen = false"
+      @switch-audience="switchAudience('undergraduate')"
+    />
     <ScheduleDetailCard v-if="detailCourse !== null" :course="detailCourse" @close="detailCourse = null" @replace="handleReplaceCourse" />
 
     <!-- 选择教学班弹窗：点击已选课程弹出（浮动，取代内联班级列） -->
@@ -502,47 +625,49 @@ onBeforeUnmount(() => {
           class="fixed left-1/2 top-1/2 z-[2100] flex h-[85vh] max-h-[85vh] w-[92vw] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl border border-line/70 bg-base-100 shadow-2xl outline-none transition-[max-width] duration-300 ease-out"
           :class="detailReviewOpen ? 'max-w-[1040px]' : 'max-w-[640px]'"
         >
-          <!-- 弹窗顶栏：标题 + 课评展开/收起切换按钮 + 关闭按钮 -->
-          <div class="flex items-center justify-between gap-3 border-b border-line/60 bg-base-100 px-5 py-3.5 shrink-0">
-            <div class="min-w-0 flex-1">
-              <DialogTitle class="truncate text-base font-bold text-base-content">
-                {{ store.state.clickedCourseInfo.courseName || t('schedule.classPickerTitle') }}
-              </DialogTitle>
-              <DialogDescription class="mt-0.5 text-xs text-base-content/55">
-                {{ t('schedule.classPickerHint') }}
-              </DialogDescription>
-            </div>
+          <ScheduleDetailList
+            v-model:review-panel-open="detailReviewOpen"
+            @conflict="handleConflict"
+            @staged="flash(t('schedule.stagedSuccess'), 'success')"
+          >
+            <template #header="{ course, rating }">
+              <header class="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-b border-line/60 px-4 py-3 sm:px-5 sm:py-3.5">
+                <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <DialogTitle class="break-words text-base font-bold text-base-content">
+                    {{ store.state.clickedCourseInfo.courseName || t('schedule.classPickerTitle') }}
+                  </DialogTitle>
+                  <span v-if="course" class="rounded bg-base-200 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-base-content/70">
+                    {{ course.courseCode }}
+                  </span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    class="gf-button gf-button-sm gap-1.5 rounded-xl border border-line/70 bg-base-100 px-3 text-xs font-semibold text-base-content/80 shadow-xs transition-all hover:bg-base-200 hover:text-base-content active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-primary"
+                    :class="{ 'border-primary/50 bg-primary/10 text-primary hover:bg-primary/15': detailReviewOpen }"
+                    :aria-expanded="detailReviewOpen"
+                    @click="detailReviewOpen = !detailReviewOpen"
+                  >
+                    <Star class="h-3.5 w-3.5" :class="detailReviewOpen ? 'fill-warning text-warning' : 'text-base-content/50'" />
+                    <span v-if="rating != null" class="font-bold tabular-nums text-amber-500">{{ rating.toFixed(1) }}</span>
+                    <span>{{ detailReviewOpen ? t('schedule.hideReviews') : t('schedule.reviews') }}</span>
+                  </button>
 
-            <div class="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                class="gf-button gf-button-sm gap-1.5 rounded-xl border border-line/70 bg-base-100 px-3 text-xs font-semibold text-base-content/80 shadow-xs transition-all hover:bg-base-200 hover:text-base-content active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-primary"
-                :class="{ 'border-primary/50 bg-primary/10 text-primary hover:bg-primary/15': detailReviewOpen }"
-                @click="detailReviewOpen = !detailReviewOpen"
-              >
-                <Star class="h-3.5 w-3.5" :class="detailReviewOpen ? 'fill-warning text-warning' : 'text-base-content/50'" />
-                <span>{{ detailReviewOpen ? t('schedule.hideReviews') : t('schedule.reviews') }}</span>
-              </button>
-
-              <button
-                type="button"
-                class="gf-icon-button rounded-xl"
-                :aria-label="t('common.close')"
-                @click="classPickOpen = false"
-              >
-                <X class="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-
-          <!-- 弹窗内容区：包含教学班卡片列表与浮动课评面板 -->
-          <div class="min-h-0 flex-1 overflow-hidden flex flex-col">
-            <ScheduleDetailList
-              v-model:review-panel-open="detailReviewOpen"
-              @conflict="handleConflict"
-              @staged="flash(t('schedule.stagedSuccess'), 'success')"
-            />
-          </div>
+                  <button
+                    type="button"
+                    class="gf-icon-button rounded-xl"
+                    :aria-label="t('common.close')"
+                    @click="classPickOpen = false"
+                  >
+                    <X class="h-4 w-4" />
+                  </button>
+                </div>
+                <DialogDescription v-if="course" class="col-span-full text-xs font-medium text-base-content/75">
+                  {{ classPickerSummary(course) }}
+                </DialogDescription>
+              </header>
+            </template>
+          </ScheduleDetailList>
         </DialogContent>
       </DialogPortal>
     </DialogRoot>

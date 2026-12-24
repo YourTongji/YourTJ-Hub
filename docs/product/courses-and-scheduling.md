@@ -99,8 +99,15 @@ Web 排课器的本地保存、复制检索链接与图片导出结果使用当�
 
 `Current`：用户可新增、切换、删除、清空、重命名和复制方案；Web 支持同一选课上下文内的方案对比。
 各方案独立保存课程和自定义占位，“同步最新”按课程代码保留已选状态。Web 提供 CSV／XLS／PNG 导出，
-Flutter 提供 CSV／PNG；有冲突时导出前提示，PNG 使用独立海报。官方个人课表与排课器方案严格分开，
+Flutter 提供 CSV／PNG；PNG 使用独立海报。Web 有冲突时不拦截导出，直接打开预览并即时提示冲突数量；
+海报固定浅色、沿用课表配色，只含学期与专业、方案、课程、地点、教师和周次，班级课号留在 CSV／XLS。
+Web 修改学期、年级或专业会清空非空方案时先确认，默认取消。官方个人课表与排课器方案严格分开，
 官方课表读取或 Widget 更新不覆盖排课方案。
+
+`Current`：Web 排课器可在本科生与研究生之间切换，切换即时生效。研究生只选学期，通过高级检索按课程名、
+课号或学院加课；研究生教学班多无上课时间，选班后列在课表上方的「时间待定」并计入学分，点击空白格直接
+预填当天该节添加占位。研究生方案只保存在本设备的独立命名空间，不参与云同步，切回本科不影响本科方案。
+研究生班号不以课号开头，课程与班级的归属按课程自带的班级列表判断。`Partial`：Flutter 排课器仍只支持本科。
 
 `Current`：Flutter 重选相同学期／年级／专业不写入、不清空。实际切换且任意方案非空时，
 确认框列出全部方案名称及课程、占位数量，默认取消；确认后保留方案身份与名称、清空全部课程及占位。
@@ -142,7 +149,8 @@ Flutter 提供 CSV／PNG；有冲突时导出前提示，PNG 使用独立海报�
 ## Import and administration
 
 `Current`：一系统本科与研究生受众分别保存凭据、抓取状态和课程快照，物化及补跑使用所选受众；
-公开排课查询默认本科。管理端提供凭据探测、学期同步、独立目录物化与定时同步，失败通知有权限的活跃管理员。
+公开排课查询默认本科；学期、校区、学院字典接受 `audience=graduate`，非法值返回 400，研究生字典名称
+缺失时回退同代码的本科名称，仍无名称的项不返回；课程检索与详情按受众作用域的学期 ID 路由。管理端提供凭据探测、学期同步、独立目录物化与定时同步，失败通知有权限的活跃管理员。
 离线导入验证 manifest、校验和与授权引用，支持 dry-run、隔离失败记录及幂等重试。
 
 当前公开课程编号使用 `newCourseCode`／`newCode`；源编号只作沿革证据和历史方案兼容。
@@ -164,3 +172,26 @@ Web、API 与 Flutter 课程／排课页面为 `Current`；移动端已通过 Ap
 `Current`: Web scheduler save/sync feedback is shown immediately on the current
 page. Guests saving to the cloud receive a sign-in explanation while their local
 plan remains available. Navigation-only queued notices retain their existing flow.
+
+## 空白时段选课
+
+网页端空格选课从全校课程中按课程性质、校区和培养方案交叉筛选。每组均支持多选，组内满足任一选项即可，不同组需同时满足，未勾选的组不限制结果。方案内按所选学期、年级和专业的 courses-by-major 基础课号判断，不能代替个人学分审核。未加载方案时保留类型和校区筛选，禁用方案内外判断。重置不改变已排课程。校区以课程汇总信息初筛，选班时检查教学班校区。
+
+## AI Course Selection Skill API
+
+`Current`: 面向外部 AI 智能体（Claude Code、Codex 等）的公开只读、低 Token 选课与课评 API（`/api/v1/skills/course-selection/*`），配套 Agent Skill `yourtj-course-selection`，让学生在自己的智能体里规划课程，而不依赖浏览器自动化抓取页面。
+
+- Skill 规范源在仓库 `.agents/skills/yourtj-course-selection/`（`SKILL.md` 入口 + 按需读取的 `reference.md`、`examples.md`，渐进式披露）；`skillsservice/skills/` 下为 `go:embed` 镜像，`TestSkillMirrorMatchesRepository` 保证两者逐字节一致。
+- 站内路由 `GET /skills/:skill/:file` 提供 Skill 文件（`text/markdown`，仅允许 `.md` 与安全路径段，未知文件 `404`），文中 `<root>` 替换为站点配置的 `server.url`，不引用 GitHub 原始地址；该路由属机器可读文本，不进入 OpenAPI，见 `route-coverage.json` 排除项。
+- 排课器页头「交给 Agent」（仅本科）打开两联票据弹窗：去程把学期、年级专业、当前方案课程与用户要求拼成提示词，并提供 `SKILL.md` 链接与安装命令；回程粘贴智能体给回的链接或 JSON。
+- 交接格式 `{"v":1,"calendarId","name","items":[{"course","class"}]}`，以 base64url 放在 `/schedule#import=…` 的 fragment（不发往服务器）。打开链接即带入回程预览，用户确认后导入为新方案并切换过去；学期不符、研究生模式或方案满 10 个时拒绝并说明原因，找不到的课号或班号列出跳过。已登录本科生的新方案随现有云端同步保存到账号，未登录仅存本机。规则见 `utils/scheduleHandoff.ts`。
+
+只读接口：
+
+- `GET /api/v1/skills/course-selection/meta`：精简返回可用学期 `calendarId` 与通识选修分类 `optionalTypes`。
+- `GET /api/v1/skills/course-selection/majors`：返回可选年级与按关键词筛选的专业代码。
+- `GET /api/v1/skills/course-selection/plan`：复用 `pkservice.FindCoursesByMajor` 与课评摘要，按 `courseNature` 首标签归类必修/选修/其他，返回缩写时间段（如 `Mon 1-2 (1-16w) B101`）及可选评分与已缓存 AI 总结。
+- `GET /api/v1/skills/course-selection/electives`：严格在数据库层按选修 `typeIds` 或选修标签白名单过滤，支持同时组合 `typeIds`、`day`+`section` 与关键词/校区/院系查询，按稳定课号分页（无 100 条截断），并为当前页回填 `teachers` 与缩写 `slots`；`includeReviews` 默认 `false`（单次最多富化 20 条，带短期内存缓存，多教师课程不做错误兜底）。
+- `GET /api/v1/skills/course-selection/reviews`：返回评分分布、只读已缓存 AI 总结（调用 `CheckAiSummary`，不触发生成也不消耗 AI 配额）及截断后的纯文本评价；显式传入未匹配的 `teacherName` 时返回 `404`。
+
+全部接口复用课程目录限流配额（`RateLimitCourseCatalog`），无新增数据表或写入接口；AI 总结仅来自已有学生评价缓存，不等同于官方课程信息。接口契约由 [OpenAPI](../../packages/api-contract/openapi.yaml) 与 `packages/api-contract/paths/skills.yaml` 维护。

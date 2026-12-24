@@ -168,6 +168,8 @@ func siteInfoRoute(ginApp *gin.Engine) {
 	// 需独立限流配额（index 宽松、full 严格、topic 中等），避免被脚本高频打满。
 	ginApp.GET("/llms.txt", middleware.RateLimit(middleware.RateLimitLLMSIndex), controllers.RenderLLMSIndex)
 	ginApp.GET("/llms-full.txt", middleware.RateLimit(middleware.RateLimitLLMSFull), controllers.RenderLLMSFull)
+	// Installable agent skills (Markdown): SKILL.md plus the reference files it links to.
+	ginApp.GET("/skills/:skill/:file", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.SkillFile)
 	ginApp.GET("/p/posts/:document", middleware.RateLimit(middleware.RateLimitLLMSTopic), controllers.RenderLLMSTopic)
 	// PWA 静态入口（根 scope）：Service Worker 必须可被根路径注册才能控制
 	// 全站页面（push 通知在页面关闭后由浏览器投递给 SW）；manifest 供 iOS
@@ -341,9 +343,9 @@ func apiRoute(ginApp *gin.Engine) {
 	// 与现有 /api/forum 的 {result,code,messageCode,params} 信封并列。
 	// 限流复用课程目录配额（只读目录类访问）。
 	pkApi := baseApi.Group("pk")
-	pkApi.GET("calendars", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkNoReq(pkcontroller.ListCalendars))
-	pkApi.GET("campuses", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkNoReq(pkcontroller.ListCampuses))
-	pkApi.GET("faculties", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkNoReq(pkcontroller.ListFaculties))
+	pkApi.GET("calendars", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkQueryReq(pkcontroller.ListCalendars))
+	pkApi.GET("campuses", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkQueryReq(pkcontroller.ListCampuses))
+	pkApi.GET("faculties", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkQueryReq(pkcontroller.ListFaculties))
 	pkApi.POST("grades", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkJsonReq(pkcontroller.Grades))
 	pkApi.POST("majors", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkJsonReq(pkcontroller.Majors))
 	pkApi.POST("courses-by-major", middleware.RateLimit(middleware.RateLimitCourseCatalog), pkJsonReq(pkcontroller.CoursesByMajor))
@@ -531,6 +533,15 @@ func apiRoute(ginApp *gin.Engine) {
 
 	// Agent public API: opaque bearer-token authentication only. Writes reuse
 	// the human topic/post rate limits keyed by IP and bot userId.
+	// AI-native course selection skill API: public read-only compact endpoints
+	// reusing pkservice and courseservice to minimize agent token consumption.
+	skillsApi := baseApi.Group("v1/skills/course-selection")
+	skillsApi.GET("meta", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.CourseSelectionSkillMeta)
+	skillsApi.GET("majors", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.CourseSelectionSkillMajors)
+	skillsApi.GET("plan", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.CourseSelectionSkillPlan)
+	skillsApi.GET("electives", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.CourseSelectionSkillElectives)
+	skillsApi.GET("reviews", middleware.RateLimit(middleware.RateLimitCourseCatalog), api.CourseSelectionSkillReviews)
+
 	agentApi := baseApi.Group("v1/agent", middleware.AgentAuth)
 	agentApi.GET("me", UpButterReq(api.AgentMe))
 	agentApi.GET("events", middleware.RateLimit(middleware.RateLimitInteract), UpQueryReq(api.AgentEvents))

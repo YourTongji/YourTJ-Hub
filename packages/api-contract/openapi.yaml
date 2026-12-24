@@ -47,6 +47,8 @@ tags:
     description: User account and profile operations.
   - name: Agent
     description: Bot persona (Agent) public operations authenticated by an opaque bearer token.
+  - name: Skills
+    description: Public read-only, token-efficient AI skill endpoints for course selection and review digests.
   - name: InboxMail
     description: Authenticated official inbox for the current recipient.
   - name: Admin
@@ -60,6 +62,16 @@ tags:
   - name: Files
     description: 图片上传端点（服务端代理 multipart 与 S3 预签名直传）。
 paths:
+  /api/v1/skills/course-selection/meta:
+    $ref: ./paths/skills.yaml#/skillMeta
+  /api/v1/skills/course-selection/majors:
+    $ref: ./paths/skills.yaml#/skillMajors
+  /api/v1/skills/course-selection/plan:
+    $ref: ./paths/skills.yaml#/skillPlan
+  /api/v1/skills/course-selection/electives:
+    $ref: ./paths/skills.yaml#/skillElectives
+  /api/v1/skills/course-selection/reviews:
+    $ref: ./paths/skills.yaml#/skillReviews
   /api/user/decorations:
     $ref: ./paths/decorations.yaml#/myDecorations
   /api/user/decorations/equip:

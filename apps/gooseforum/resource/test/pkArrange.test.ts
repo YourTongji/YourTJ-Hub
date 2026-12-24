@@ -3,12 +3,33 @@ import {
   buildWeekMask,
   consolidateSameClassArrangements,
   detectWeekParity,
+  formatWeekDateRange,
   maxRowsForCalendar,
   parseArrangeInfoText,
   weekMasksOverlap,
   weeksOverlap,
 } from '../src/site/utils/pkArrange'
 import { getRowSection } from '../src/site/utils/timetable'
+
+describe('formatWeekDateRange', () => {
+  const semester = { startDate: '2027-03-01', endDate: '2027-07-04' }
+
+  test('全部周次显示整个学期，单周按校历起始日计算', () => {
+    expect(formatWeekDateRange(semester, null)).toBe('2027-03-01 ~ 2027-07-04')
+    expect(formatWeekDateRange(semester, 1)).toBe('2027-03-01 ~ 2027-03-07')
+    expect(formatWeekDateRange(semester, 5)).toBe('2027-03-29 ~ 2027-04-04')
+    expect(formatWeekDateRange({ startDate: '2026-12-28' }, 1)).toBe('2026-12-28 ~ 2027-01-03')
+  })
+
+  test('单周不越过学期结束日，无法推算时不显示日期', () => {
+    const short = { ...semester, endDate: '2027-03-10' }
+    expect(formatWeekDateRange(short, 2)).toBe('2027-03-08 ~ 2027-03-10')
+    expect(formatWeekDateRange(short, 3)).toBe('')
+    expect(formatWeekDateRange(null, 1)).toBe('')
+    expect(formatWeekDateRange({ endDate: semester.endDate }, 1)).toBe('')
+    expect(formatWeekDateRange({ startDate: 'invalid' }, 1)).toBe('')
+  })
+})
 
 describe('buildWeekMask', () => {
   test('构建位掩码', () => {

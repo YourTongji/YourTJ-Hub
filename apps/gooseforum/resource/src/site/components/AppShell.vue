@@ -628,6 +628,7 @@ async function loadUserCard() {
     </div>
 
     <header
+      data-app-header
       class="sticky top-0 z-50 border-b border-line bg-base-100/95 backdrop-blur-sm transition-[background-color,border-color,box-shadow,backdrop-filter] duration-200"
       :class="headerElevated
         ? 'sm:shadow-[0_1px_10px_rgb(15_23_42/0.04)]'
@@ -1038,7 +1039,7 @@ async function loadUserCard() {
     >
       <aside
         id="goose-shell-sidebar"
-        class="gf-shell-sidebar gf-scrollbar-none sticky top-16 -my-3 hidden h-[calc(100vh-4rem)] overflow-y-auto self-start lg:block"
+        class="gf-shell-sidebar gf-scrollbar-none sticky top-[calc(4rem+1px)] -my-3 hidden h-[calc(100vh-4rem-1px)] overflow-y-auto self-start lg:block"
         :class="{ 'gf-shell-sidebar--collapsed': sidebarCollapsed }"
         :inert="sidebarCollapsed ? true : undefined"
         :aria-hidden="sidebarCollapsed ? 'true' : undefined"

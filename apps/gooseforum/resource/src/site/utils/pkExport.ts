@@ -5,7 +5,7 @@
 // 导出内容遍历 selectedCourses + stagedCourses 的班级时间槽，与课表数据同源，保证一致。
 
 import { i18n } from '@/runtime/i18n'
-import { getCourseBaseCode } from '@/site/utils/pkConflict'
+import { findCourseOfClass } from '@/site/utils/pkConflict'
 import type { PkCsvCourse, PkStagedCourse, PkXlsCourse } from '@/site/types/pk'
 
 function exportT(key: string, named?: Record<string, unknown>): string {
@@ -41,8 +41,7 @@ function xlsHeader(): string[] {
 export function codesToCsvRows(codes: readonly string[], staged: readonly PkStagedCourse[]): PkCsvCourse[] {
   const rows: PkCsvCourse[] = [csvHeader()]
   for (const code of codes) {
-    const base = getCourseBaseCode(code)
-    const course = staged.find((c) => c.courseCode === base)
+    const course = findCourseOfClass(staged, code)
     if (!course) continue
     const targetClass = course.courseDetail.find((d) => d.code === code)
     if (!targetClass) continue
@@ -65,8 +64,7 @@ export function codesToCsvRows(codes: readonly string[], staged: readonly PkStag
 export function codesToXlsRows(codes: readonly string[], staged: readonly PkStagedCourse[]): PkXlsCourse[] {
   const rows: PkXlsCourse[] = []
   for (const code of codes) {
-    const base = getCourseBaseCode(code)
-    const course = staged.find((c) => c.courseCode === base)
+    const course = findCourseOfClass(staged, code)
     if (!course) continue
     const targetClass = course.courseDetail.find((d) => d.code === code)
     if (!targetClass) continue

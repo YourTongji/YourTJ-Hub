@@ -5,7 +5,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { i18n } from '../src/runtime/i18n'
 import ScheduleRoughList from '../src/site/components/schedule/ScheduleRoughList.vue'
 import { useScheduleStore } from '../src/site/composables/useScheduleStore'
-import type { PkCourseDetail, PkStagedCourse } from '../src/site/types/pk'
+import type { PkCourseDetail, PkPlan, PkStagedCourse } from '../src/site/types/pk'
 
 function makeDetail(code: string): PkCourseDetail {
   return {
@@ -159,6 +159,7 @@ describe('ScheduleRoughList 清除备选课程教学班（不退课）', () => {
     mounted = mount(ScheduleRoughList, { global: { plugins: [i18n] } })
     await flushPromises()
 
+    expect(mounted.get('li').text()).toContain('张伟')
     // 点击"清除"按钮（status != 2 时显示"清除"）
     const clearButton = mounted.find('li button.gf-button-ghost')
     expect(clearButton.exists()).toBe(true)
@@ -176,6 +177,9 @@ describe('ScheduleRoughList 清除备选课程教学班（不退课）', () => {
     const after = store.state.commonLists.stagedCourses.find((c) => c.courseCode === '133001')!
     expect(after.status).toBe(0) // UNSELECTED
     expect(after.courseDetail[0].status).toBe(0) // UNSELECTED
+    expect(mounted.get('li').text()).not.toContain('张伟')
+    expect(after.teacher).toEqual([])
+    expect(after.courseDetail[0].teachers[0].teacherName).toBe('张伟')
 
     // 课表中不再有该班
     expect(store.state.timeTableData.map((t) => t.code)).not.toContain('133001.01')
@@ -186,6 +190,25 @@ describe('ScheduleRoughList 清除备选课程教学班（不退课）', () => {
     const course = persisted[0].stagedCourses.find((c) => c.courseCode === '133001')!
     expect(course.status).toBe(0)
     expect(course.courseDetail[0].status).toBe(0)
+    expect(course).toMatchObject({ teacher: [] })
+  })
+
+  test('加载旧方案时忽略待选课程残留的教师，重新选班后仍能显示教师', async () => {
+    const store = useScheduleStore()
+    const plans = JSON.parse(localStorage.getItem('pk.plans')!) as PkPlan[]
+    const course = plans[0].stagedCourses[0]
+    course.status = 0
+    course.courseDetail[0].status = 0
+    localStorage.setItem('pk.plans', JSON.stringify(plans))
+    store.loadSolidify()
+
+    mounted = mount(ScheduleRoughList, { global: { plugins: [i18n] } })
+    const restored = store.state.commonLists.stagedCourses[0]
+    expect(mounted.get('li').text()).not.toContain('张伟')
+    expect(restored.teacher).toEqual([])
+    store.stageCourse(restored.courseDetail[0])
+    await flushPromises()
+    expect(mounted.get('li').text()).toContain('张伟')
   })
 
   test('未选教学班的课程点击清除后从备选列表移除', async () => {

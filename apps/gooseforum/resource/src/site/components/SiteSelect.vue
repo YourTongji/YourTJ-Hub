@@ -25,6 +25,7 @@ const props = defineProps<{
   modelValue: string
   options: SelectOption[]
   placeholder?: string
+  disabled?: boolean
   /** 字段名（如 t('schedule.major')）：作为 combobox 的可访问名称，
    *  避免 aria-label 覆盖外层 label 的字段语义（issue #227）。 */
   label?: string
@@ -61,6 +62,7 @@ defineOptions({ inheritAttrs: false })
 // reka-ui@2.9.8 的 SelectContentImpl 对 Tab 无条件 preventDefault 且不关闭 Select
 // （SelectContentImpl.js handleKeyDown），补明确的 Tab 关闭 + 焦点回到 trigger。
 const open = ref(false)
+const skipCloseAutoFocus = ref(false)
 const triggerRef = ref<ComponentPublicInstance | null>(null)
 const searchInputRef = ref<HTMLInputElement | null>(null)
 const searchQuery = ref('')
@@ -70,7 +72,7 @@ const { class: callerClass, ...restAttrs } = attrs
 const triggerClass = computed(() =>
   twMerge(
     'gf-input group flex w-full items-center justify-between gap-2 text-left cursor-pointer transition-colors duration-150 select-none',
-    open.value ? 'border-primary ring-2 ring-primary/20' : '',
+    open.value ? 'border-primary ring-4 ring-primary/20' : '',
     clsx(callerClass as ClassValue),
   ),
 )
@@ -86,6 +88,7 @@ watch(open, (isOpen) => {
     searchQuery.value = ''
     return
   }
+  skipCloseAutoFocus.value = false
   if (props.searchable) {
     void nextTick(() => searchInputRef.value?.focus())
   }
@@ -109,21 +112,28 @@ function handleSearchKeydown(event: KeyboardEvent) {
     event.stopPropagation()
   }
 }
+
+// 确认选项或键盘关闭时立即回焦，避免退场动画期间焦点环中断，也避免动画结束后再次抢焦点。
+function focusTrigger() {
+  const el = triggerRef.value?.$el
+  if (el instanceof HTMLElement) {
+    skipCloseAutoFocus.value = true
+    el.focus({ preventScroll: true })
+  }
+}
+
 function handleContentKeydown(event: KeyboardEvent) {
   if (event.key !== 'Tab') return
   event.preventDefault()
   open.value = false
-  // reka-ui 组件 ref 通过 useForwardExpose 暴露 $el，先取 DOM 元素再聚焦。
-  void nextTick(() => {
-    const el = triggerRef.value?.$el
-    if (el instanceof HTMLElement) el.focus()
-  })
+  void nextTick(focusTrigger)
 }
 </script>
 
 <template>
   <SelectRoot
     v-model:open="open"
+    :disabled="props.disabled"
     :model-value="props.modelValue"
     @update:model-value="(value) => emit('update:modelValue', String(value))"
   >
@@ -179,6 +189,9 @@ function handleContentKeydown(event: KeyboardEvent) {
         :align="props.align ?? 'start'"
         :body-lock="false"
         :disable-outside-pointer-events="false"
+        @escape-key-down="focusTrigger"
+        @pointer-down-outside="skipCloseAutoFocus = true"
+        @close-auto-focus="skipCloseAutoFocus && $event.preventDefault()"
         @keydown="handleContentKeydown"
       >
         <div v-if="props.searchable" class="border-b border-line/60 p-1">
@@ -210,8 +223,10 @@ function handleContentKeydown(event: KeyboardEvent) {
             class="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 text-left text-sm font-medium text-base-content outline-none select-none transition-colors duration-150 hover:bg-base-200/80 data-[highlighted]:bg-primary/10 data-[highlighted]:text-primary"
             :class="option.value === props.modelValue ? 'bg-primary/10 text-primary font-semibold' : ''"
             data-site-select-option
+            @select="focusTrigger"
           >
-            <SelectItemText class="min-w-0 flex-1 truncate">{{ option.label }}</SelectItemText>
+            <!-- reka-ui 挂载时登记文本，同值改名时需重新登记。 -->
+            <SelectItemText :key="option.label" class="min-w-0 flex-1 truncate">{{ option.label }}</SelectItemText>
             <SelectItemIndicator>
               <Check class="h-4 w-4 shrink-0 text-primary" />
             </SelectItemIndicator>

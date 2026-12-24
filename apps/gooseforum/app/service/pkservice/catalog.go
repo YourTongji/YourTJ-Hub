@@ -8,9 +8,10 @@ import (
 )
 
 var (
-	calendarsCache      = &localcache.Cache[[]CalendarItem]{MaxEntries: 1}
-	campusesCache       = &localcache.Cache[[]CampusItem]{MaxEntries: 1}
-	facultiesCache      = &localcache.Cache[[]FacultyItem]{MaxEntries: 1}
+	// 每个受众一份字典缓存（本科 / 研究生）。
+	calendarsCache      = &localcache.Cache[[]CalendarItem]{MaxEntries: 2}
+	campusesCache       = &localcache.Cache[[]CampusItem]{MaxEntries: 2}
+	facultiesCache      = &localcache.Cache[[]FacultyItem]{MaxEntries: 2}
 	coursesByMajorCache = &localcache.Cache[[]CourseByMajorItem]{MaxEntries: 200}
 )
 
@@ -143,25 +144,44 @@ func formatPkDate(t *time.Time) *string {
 	return &s
 }
 
-// ListCalendars P1：最近 8 个学期（calendarId 倒序）。
+// ListCalendars P1：最近 8 个本科学期（calendarId 倒序）。
 func ListCalendars() ([]CalendarItem, error) {
-	items, err := calendarsCache.GetOrLoadE("all", func() ([]CalendarItem, error) {
-		entities, err := pk.ListCalendars(8)
+	return ListCalendarsFor(pk.AudienceUndergraduate)
+}
+
+// ListCalendarsFor 返回某受众最近 8 个学期。研究生学期 calendarId 带作用域位；
+// 上游常不带学期名与日期，按同一外部学期 ID 回退本科学期的名称与日期。
+func ListCalendarsFor(audience pk.Audience) ([]CalendarItem, error) {
+	items, err := calendarsCache.GetOrLoadE(string(audience), func() ([]CalendarItem, error) {
+		entities, err := pk.ListCalendarsForAudience(audience, 8)
 		if err != nil {
 			return nil, err
 		}
 		items := make([]CalendarItem, 0, len(entities))
 		configuredDates := loadSemesterDates()
 		for _, e := range entities {
+			name := e.CalendarIdI18n
 			dates := semesterDateRange{Start: e.StartDate, End: e.EndDate}
-			dates.fillMissing(configuredDates[e.CalendarIdI18n])
+			externalID := pk.ExternalID(audience, e.CalendarId)
+			if audience == pk.AudienceGraduate {
+				if base, baseErr := pk.GetCalendarByID(externalID); baseErr == nil {
+					if name == "" {
+						name = base.CalendarIdI18n
+					}
+					dates.fillMissing(semesterDateRange{Start: base.StartDate, End: base.EndDate})
+				}
+			}
+			dates.fillMissing(configuredDates[name])
 			if dates.Start == nil || dates.End == nil {
-				// ListCalendars only selects undergraduate rows.
-				dates.fillMissing(publishedUndergraduateSemesterDates(e.CalendarId, e.CalendarIdI18n))
+				dates.fillMissing(publishedUndergraduateSemesterDates(externalID, name))
+			}
+			if name == "" {
+				// 无任何名称来源时不展示：学期选择器无法区分空名称。
+				continue
 			}
 			items = append(items, CalendarItem{
 				CalendarId:   e.CalendarId,
-				CalendarName: e.CalendarIdI18n,
+				CalendarName: name,
 				StartDate:    formatPkDate(dates.Start),
 				EndDate:      formatPkDate(dates.End),
 			})
@@ -180,16 +200,38 @@ type CampusItem struct {
 	CampusName string `json:"campusName"`
 }
 
-// ListCampuses P2：校区列表。
+// ListCampuses P2：本科校区列表。
 func ListCampuses() ([]CampusItem, error) {
-	items, err := campusesCache.GetOrLoadE("all", func() ([]CampusItem, error) {
-		entities, err := pk.ListCampuses()
+	return ListCampusesFor(pk.AudienceUndergraduate)
+}
+
+// ListCampusesFor 返回某受众的校区；研究生字典空名按编码回退本科名称，仍无名称的不列出。
+func ListCampusesFor(audience pk.Audience) ([]CampusItem, error) {
+	items, err := campusesCache.GetOrLoadE(string(audience), func() ([]CampusItem, error) {
+		entities, err := pk.ListCampusesForAudience(audience)
 		if err != nil {
 			return nil, err
 		}
+		fallback := map[string]string{}
+		if audience != pk.AudienceUndergraduate {
+			base, err := pk.ListCampuses()
+			if err != nil {
+				return nil, err
+			}
+			for _, e := range base {
+				fallback[e.Campus] = e.CampusI18n
+			}
+		}
 		items := make([]CampusItem, 0, len(entities))
 		for _, e := range entities {
-			items = append(items, CampusItem{CampusId: e.Campus, CampusName: e.CampusI18n})
+			name := e.CampusI18n
+			if name == "" {
+				name = fallback[e.Campus]
+			}
+			if name == "" && audience != pk.AudienceUndergraduate {
+				continue
+			}
+			items = append(items, CampusItem{CampusId: e.Campus, CampusName: name})
 		}
 		return items, nil
 	}, catalogCacheTTL)
@@ -205,16 +247,39 @@ type FacultyItem struct {
 	FacultyName string `json:"facultyName"`
 }
 
-// ListFaculties P2：院系列表。
+// ListFaculties P2：本科院系列表。
 func ListFaculties() ([]FacultyItem, error) {
-	items, err := facultiesCache.GetOrLoadE("all", func() ([]FacultyItem, error) {
-		entities, err := pk.ListFaculties()
+	return ListFacultiesFor(pk.AudienceUndergraduate)
+}
+
+// ListFacultiesFor 返回某受众的院系；研究生字典空名按编码回退本科名称，仍无名称的不列出
+// （这些院系的课程仍可按课程名或课号搜索）。
+func ListFacultiesFor(audience pk.Audience) ([]FacultyItem, error) {
+	items, err := facultiesCache.GetOrLoadE(string(audience), func() ([]FacultyItem, error) {
+		entities, err := pk.ListFacultiesForAudience(audience)
 		if err != nil {
 			return nil, err
 		}
+		fallback := map[string]string{}
+		if audience != pk.AudienceUndergraduate {
+			base, err := pk.ListFaculties()
+			if err != nil {
+				return nil, err
+			}
+			for _, e := range base {
+				fallback[e.Faculty] = e.FacultyI18n
+			}
+		}
 		items := make([]FacultyItem, 0, len(entities))
 		for _, e := range entities {
-			items = append(items, FacultyItem{FacultyId: e.Faculty, FacultyName: e.FacultyI18n})
+			name := e.FacultyI18n
+			if name == "" {
+				name = fallback[e.Faculty]
+			}
+			if name == "" && audience != pk.AudienceUndergraduate {
+				continue
+			}
+			items = append(items, FacultyItem{FacultyId: e.Faculty, FacultyName: name})
 		}
 		return items, nil
 	}, catalogCacheTTL)

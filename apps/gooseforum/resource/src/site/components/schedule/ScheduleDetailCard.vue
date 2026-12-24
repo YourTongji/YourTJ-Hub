@@ -8,7 +8,7 @@ import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRo
 import { useScheduleStore } from '@/site/composables/useScheduleStore'
 import { ArrowLeftRight, ExternalLink, X } from '@lucide/vue'
 import { getPkCourseReviewBrief } from '@/runtime/pk-api'
-import { getCourseBaseCode } from '@/site/utils/pkConflict'
+import { findCourseOfClass, getCourseBaseCode } from '@/site/utils/pkConflict'
 import type { PkCourseOnTable, PkCourseReviewBrief } from '@/site/types/pk'
 
 const { t } = useI18n()
@@ -57,7 +57,8 @@ const parsed = computed(() => {
 
 /** 课评入口：能匹配到课程目录主键时直达详情页，否则回退课程搜索页。 */
 const reviewHref = computed(() => {
-  const base = getCourseBaseCode(props.course?.code || '')
+  const code = props.course?.code || ''
+  const base = findCourseOfClass(store.state.commonLists.stagedCourses, code)?.courseCode ?? getCourseBaseCode(code)
   if (brief.value?.courseId) {
     return `/courses/${brief.value.courseId}`
   }
@@ -72,11 +73,10 @@ async function loadBrief() {
   briefError.value = ''
   briefLoading.value = true
   try {
-    const baseCode = getCourseBaseCode(course.code)
+    const staged = findCourseOfClass(store.state.commonLists.stagedCourses, course.code)
+    const baseCode = staged?.courseCode ?? getCourseBaseCode(course.code)
     // 卡片只渲染课表块对应的一个教学班：有 teachingClassId 时按班精准定位课评摘要。
-    const detail = store.state.commonLists.stagedCourses
-      .find((item) => item.courseCode === baseCode)
-      ?.courseDetail.find((item) => item.code === course.code)
+    const detail = staged?.courseDetail.find((item) => item.code === course.code)
     const result = await getPkCourseReviewBrief({
       courseCode: baseCode,
       teacherName: '',

@@ -6,6 +6,7 @@ import (
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/defaultconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pageConfig"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pk"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/pkservice"
 )
 
@@ -20,10 +21,23 @@ func internalError(err error) Response {
 	return Internal("服务器内部错误")
 }
 
+// AudienceReq 字典类端点的可选受众参数；缺省为本科，兼容既有调用方。
+type AudienceReq struct {
+	Audience string `form:"audience"`
+}
+
+func (r AudienceReq) parse() (pk.Audience, bool) {
+	return pk.ParseAudience(r.Audience)
+}
+
 // ---- P1 calendars ----
 
-func ListCalendars(req Request[Null]) Response {
-	items, err := pkservice.ListCalendars()
+func ListCalendars(req Request[AudienceReq]) Response {
+	audience, ok := req.Params.parse()
+	if !ok {
+		return BadRequest("参数错误: audience")
+	}
+	items, err := pkservice.ListCalendarsFor(audience)
 	if err != nil {
 		return internalError(err)
 	}
@@ -32,16 +46,24 @@ func ListCalendars(req Request[Null]) Response {
 
 // ---- P2 campuses + faculties ----
 
-func ListCampuses(req Request[Null]) Response {
-	items, err := pkservice.ListCampuses()
+func ListCampuses(req Request[AudienceReq]) Response {
+	audience, ok := req.Params.parse()
+	if !ok {
+		return BadRequest("参数错误: audience")
+	}
+	items, err := pkservice.ListCampusesFor(audience)
 	if err != nil {
 		return internalError(err)
 	}
 	return Ok(items)
 }
 
-func ListFaculties(req Request[Null]) Response {
-	items, err := pkservice.ListFaculties()
+func ListFaculties(req Request[AudienceReq]) Response {
+	audience, ok := req.Params.parse()
+	if !ok {
+		return BadRequest("参数错误: audience")
+	}
+	items, err := pkservice.ListFacultiesFor(audience)
 	if err != nil {
 		return internalError(err)
 	}

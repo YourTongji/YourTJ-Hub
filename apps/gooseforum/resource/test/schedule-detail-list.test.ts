@@ -72,6 +72,17 @@ describe('ScheduleDetailList 课评摘要与跳转', () => {
     store.pushStagedCourse(makeStaged('110001', [makeDetail('110001.01')]))
   })
 
+  test.each(['A101', '四平路校区 A101'])('校区只在上课地点中显示一次（%s）', async (room) => {
+    getPkCourseReviewBrief.mockResolvedValue({ reviewCount: 0, classes: [] })
+    const detail = useScheduleStore().state.commonLists.stagedCourses[0].courseDetail[0]
+    detail.arrangementInfo[0].occupyRoom = room
+    const wrapper = mountList()
+    await flushPromises()
+    expect(wrapper.text()).toContain('四平路校区 A101')
+    expect(wrapper.text().match(/四平路校区/g)).toHaveLength(1)
+    wrapper.unmount()
+  })
+
   test('展示课评评分与条数（有 courseId 时直达详情页）', async () => {
     getPkCourseReviewBrief.mockResolvedValue({
       courseId: 42,

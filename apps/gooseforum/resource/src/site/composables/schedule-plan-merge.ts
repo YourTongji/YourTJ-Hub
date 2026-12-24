@@ -1,4 +1,4 @@
-import { isClassOfCourse } from '@/site/utils/pkConflict'
+import { classBelongsTo } from '@/site/utils/pkConflict'
 import type { PkPlan, PkStagedCourse, PkCustomEvent } from '@/site/types/pk'
 
 export interface PlanMergeConflict {
@@ -36,7 +36,7 @@ function project(plan: PkPlan): Record<string, unknown> {
     courses[course.courseCode] = {
       course: { ...course, courseNature: course.courseNature ?? [] },
       selected: plan.selectedCourses
-        .filter((code) => isClassOfCourse(code, course.courseCode))
+        .filter((code) => classBelongsTo(code, course))
         .sort(),
     }
   }
@@ -46,7 +46,7 @@ function project(plan: PkPlan): Record<string, unknown> {
     createdAt: plan.createdAt,
     courses,
     otherSelected: plan.selectedCourses
-      .filter((code) => !plan.stagedCourses.some((c) => isClassOfCourse(code, c.courseCode)))
+      .filter((code) => !plan.stagedCourses.some((c) => classBelongsTo(code, c)))
       .sort(),
     events: Object.fromEntries(plan.customEvents.map((event) => [event.id, event])),
   }

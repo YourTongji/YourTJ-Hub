@@ -7,6 +7,7 @@
 import { i18n } from './i18n'
 import type { SectionTime } from '@/site/utils/sectionTimes'
 import type {
+  PkAudience,
   PkCalendar,
   PkCourse,
   PkCourseDetail,
@@ -140,21 +141,26 @@ async function getPk<T>(url: string, fallback: string): Promise<T> {
 
 // ---- 端点函数（P1-P13）----
 
-/** P1 最近 8 个学期。 */
-export function getPkCalendars(): Promise<PkCalendar[]> {
-  return getPk<PkCalendar[]>('/api/pk/calendars', t('api.pkCalendarsFailed'))
+/** 字典端点的受众参数：本科为缺省值，不附加查询串（保持既有缓存键与调用方）。 */
+function withAudience(path: string, audience: PkAudience): string {
+  return audience === 'graduate' ? `${path}?audience=graduate` : path
+}
+
+/** P1 最近 8 个学期（研究生学期 calendarId 带作用域位，后续按学期的查询自动路由）。 */
+export function getPkCalendars(audience: PkAudience = 'undergraduate'): Promise<PkCalendar[]> {
+  return getPk<PkCalendar[]>(withAudience('/api/pk/calendars', audience), t('api.pkCalendarsFailed'))
 }
 
 /** P2 校区列表。契约 data = [{ campusId, campusName }]，映射为 {code,name}。 */
-export function getPkCampuses(): Promise<PkDictItem[]> {
-  return getPk<PkCampusWireItem[]>('/api/pk/campuses', t('api.pkCampusesFailed')).then((list) =>
+export function getPkCampuses(audience: PkAudience = 'undergraduate'): Promise<PkDictItem[]> {
+  return getPk<PkCampusWireItem[]>(withAudience('/api/pk/campuses', audience), t('api.pkCampusesFailed')).then((list) =>
     list.map((item) => ({ code: item.campusId, name: item.campusName })),
   )
 }
 
 /** P2 院系列表。契约 data = [{ facultyId, facultyName }]，映射为 {code,name}。 */
-export function getPkFaculties(): Promise<PkDictItem[]> {
-  return getPk<PkFacultyWireItem[]>('/api/pk/faculties', t('api.pkFacultiesFailed')).then((list) =>
+export function getPkFaculties(audience: PkAudience = 'undergraduate'): Promise<PkDictItem[]> {
+  return getPk<PkFacultyWireItem[]>(withAudience('/api/pk/faculties', audience), t('api.pkFacultiesFailed')).then((list) =>
     list.map((item) => ({ code: item.facultyId, name: item.facultyName })),
   )
 }
