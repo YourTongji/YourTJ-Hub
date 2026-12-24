@@ -94,7 +94,7 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y bubblewrap ripgrep
       - if: inputs.runtime
         run: bun run core:install
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
         id: target
         with:
           client-id: ${{ vars.ORYN_APP_CLIENT_ID }}
@@ -152,7 +152,7 @@ jobs:
           artifact-ids: ${{ needs.run.outputs.result-artifact }}
           merge-multiple: true
           path: .oryn-runtime/.artifacts/result
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e
         id: target
         with:
           client-id: ${{ vars.ORYN_APP_CLIENT_ID }}
