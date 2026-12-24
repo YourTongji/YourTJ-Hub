@@ -23,7 +23,8 @@ import (
 func GetPostVersion() uint32 {
 	// 9: Only renderer-generated sticker images carry data-gf-sticker provenance.
 	// 10: Extra blank lines between blocks render as gf-blank-line spacers.
-	return 10
+	// 11: Goldmark 1.8.8 changes table boundaries and lone HTML closing tags.
+	return 11
 }
 
 var md = goldmark.New(

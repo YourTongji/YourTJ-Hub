@@ -45,6 +45,31 @@ func TestEnsureRenderedHTMLRebuildsAndSavesStalePost(t *testing.T) {
 	}
 }
 
+func TestEnsureRenderedHTMLRefreshesVersion10Once(t *testing.T) {
+	// Goldmark 1.8.7 rendered the text following a lone closing tag inline.
+	post := &posts.Entity{
+		Id:              1,
+		Content:         "</pre>\n**inside**\n\n**outside**",
+		RenderedHTML:    "<p><!-- raw HTML omitted -->\n<strong>inside</strong></p>\n<p><strong>outside</strong></p>\n",
+		RenderedVersion: 10,
+	}
+	want := markdown2html.PostMarkdownToHTML(post.Content)
+	saves := 0
+	save := func(p *posts.Entity) error {
+		saves++
+		if p.RenderedVersion != markdown2html.GetPostVersion() || p.RenderedHTML != want {
+			t.Fatalf("saved version %d with HTML %q", p.RenderedVersion, p.RenderedHTML)
+		}
+		return nil
+	}
+	for read := 1; read <= 2; read++ {
+		got, err := ensureRenderedHTML(post, save)
+		if err != nil || got != want || saves != 1 {
+			t.Fatalf("read %d: HTML = %q, saves = %d, err = %v", read, got, saves, err)
+		}
+	}
+}
+
 func TestEnsureRenderedHTMLReusesCurrentPostWithoutSaving(t *testing.T) {
 	post := &posts.Entity{Id: 1, RenderedHTML: "<p>current</p>", RenderedVersion: markdown2html.GetPostVersion()}
 
