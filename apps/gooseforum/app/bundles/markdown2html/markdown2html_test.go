@@ -21,12 +21,33 @@ type markdownCompatCase struct {
 }
 
 func TestMarkdownVersions(t *testing.T) {
-	if got := GetPostVersion(); got != 10 {
-		// Extra blank lines between blocks render as gf-blank-line spacers.
-		t.Fatalf("GetPostVersion() = %d, want 10", got)
+	if got := GetPostVersion(); got != 11 {
+		t.Fatalf("GetPostVersion() = %d, want 11", got)
 	}
 	if GetParser() == nil {
 		t.Fatal("GetParser() returned nil")
+	}
+}
+
+func TestPostMarkdownTableAfterParagraph(t *testing.T) {
+	// The rule after the table must not turn the preceding paragraph into a heading.
+	got := PostMarkdownToHTML("Intro\nCourse\n---|\n---")
+	want := "<p>Intro</p>\n<table>\n<thead>\n<tr>\n<th>Course</th>\n</tr>\n</thead>\n</table>\n<hr/>\n"
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+func TestPostMarkdownLoneClosingTags(t *testing.T) {
+	for _, tag := range []string{"pre", "style", "script"} {
+		t.Run(tag, func(t *testing.T) {
+			// The raw HTML block ends at the blank line. Markdown resumes after it.
+			got := PostMarkdownToHTML("</" + tag + ">\n**inside**\n\n**outside**")
+			want := "<!-- raw HTML omitted -->\n<p><strong>outside</strong></p>\n"
+			if got != want {
+				t.Fatalf("got %q, want %q", got, want)
+			}
+		})
 	}
 }
 
