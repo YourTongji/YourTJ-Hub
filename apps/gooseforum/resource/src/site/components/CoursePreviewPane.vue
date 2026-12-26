@@ -16,9 +16,8 @@ import {
   X,
 } from '@lucide/vue'
 import AISummaryCard from '@/site/components/AISummaryCard.vue'
-import { bookmarkCourse, getCourseRelated, listCourseReviews, type CourseRelatedResult, type ReviewPage, type ReviewPayload } from '@/runtime/api'
+import { getCourseRelated, listCourseReviews, type CourseRelatedResult, type ReviewPage, type ReviewPayload } from '@/runtime/api'
 import { reviewAvatarSrc } from '@/site/utils/course-review-share'
-import { useFlashMessages } from '@/runtime/flash-message'
 import { formatDateTime } from '@/runtime/format'
 import { shortTerm, sortedRecentTerms } from '@/site/utils/term'
 import type { CourseSummaryPayload } from '@gooseforum/client'
@@ -27,16 +26,16 @@ const props = defineProps<{
   course: CourseSummaryPayload | null
   isAuthenticated: boolean
   bookmarkedCourseIds: number[]
+  bookmarkPending?: boolean
 }>()
 
 const emit = defineEmits<{
   close: []
-  'bookmark-toggle': []
+  'bookmark-request': [courseId: number]
   'select-course': [courseId: number]
 }>()
 
 const { t } = useI18n()
-const { push: pushFlash } = useFlashMessages()
 
 // 课程预览：点击课程后异步加载相关课程与评价（AI 总结由 AISummaryCard 自行懒加载）。
 const related = ref<CourseRelatedResult | null>(null)
@@ -278,18 +277,13 @@ const isBookmarked = computed(() =>
   props.course != null && props.bookmarkedCourseIds.includes(props.course.id),
 )
 
-async function toggleBookmark() {
-  if (!props.course) return
+function toggleBookmark() {
+  if (!props.course || props.bookmarkPending) return
   if (!props.isAuthenticated) {
     window.location.href = loginHref.value
     return
   }
-  try {
-    await bookmarkCourse(props.course.id, isBookmarked.value ? 2 : 1)
-    emit('bookmark-toggle')
-  } catch {
-    pushFlash(t('api.bookmarkFailed'), 'error')
-  }
+  emit('bookmark-request', props.course.id)
 }
 
 function courseStars(ratingAvg: number | undefined) {
@@ -629,7 +623,10 @@ function courseStars(ratingAvg: number | undefined) {
     <div class="flex items-center justify-between gap-2 border-t border-line/70 bg-base-100 px-4 py-3">
       <button
         type="button"
-        class="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-sm font-medium text-base-content/75 transition hover:border-primary hover:text-primary"
+        class="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-sm font-medium text-base-content/75 transition hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60"
+        :disabled="bookmarkPending"
+        data-test="course-bookmark"
+        :aria-pressed="isBookmarked"
         @click="toggleBookmark"
       >
         <Bookmark class="h-4 w-4" :class="{ 'fill-primary text-primary': isBookmarked }" />

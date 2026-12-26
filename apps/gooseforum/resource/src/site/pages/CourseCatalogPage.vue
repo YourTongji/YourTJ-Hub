@@ -26,6 +26,7 @@ import EmptyState from '@/site/components/EmptyState.vue'
 import InfiniteScrollFooter from '@/site/components/InfiniteScrollFooter.vue'
 import PageHeader from '@/site/components/PageHeader.vue'
 import { bookmarkCourse, listCourses } from '@/runtime/api'
+import { feedAccountRevision } from '@/runtime/feed-telemetry'
 import { useFlashMessages } from '@/runtime/flash-message'
 import { wikiHref } from '@/runtime/wiki-path'
 import { mergeCourses } from '@/site/utils/course-merge'
@@ -350,43 +351,53 @@ onActivated(() => {
   document.addEventListener('click', onCourseDetailClick, true)
 })
 
-// 收藏状态单一来源：以服务端初始收藏为镜像，本地乐观增删。
-// 取消收藏时直接从该列表移除，避免「服务端集合残留 id」导致二次点击无法取消/UI 恒显示已收藏。
+// 列表与预览共享同一个收藏状态和在途请求表。请求归属点击时的
+// courseId，而不是收到回执时仍然打开的预览课程。
 const bookmarkedIds = ref<number[]>(page.props.bookmarkedCourseIDs ?? [])
 const bookmarkedSet = computed(() => new Set(bookmarkedIds.value))
+const bookmarkPending = ref(new Map<number, symbol>())
+
+watch(() => viewer.value?.id, () => {
+  bookmarkPending.value.clear()
+  bookmarkedIds.value = page.props.bookmarkedCourseIDs ?? []
+})
+onBeforeUnmount(() => bookmarkPending.value.clear())
 
 function isBookmarked(courseId: number): boolean {
   return bookmarkedSet.value.has(courseId)
 }
 
-// 预览侧边栏内收藏成功（组件内已调用 bookmarkCourse），仅同步本地状态。
-function onPreviewBookmarkToggle() {
-  if (previewCourseId.value == null) return
+function setBookmarkState(courseId: number, bookmarked: boolean) {
   const current = new Set(bookmarkedIds.value)
-  if (current.has(previewCourseId.value)) current.delete(previewCourseId.value)
-  else current.add(previewCourseId.value)
+  if (bookmarked) current.add(courseId)
+  else current.delete(courseId)
   bookmarkedIds.value = [...current]
 }
 
-// 表格收藏（乐观更新单一状态源；失败回滚并提示）。
 async function toggleBookmark(courseId: number) {
   if (!isAuthenticated.value) {
     window.location.href = loginHref.value
     return
   }
-  const next = !isBookmarked(courseId)
-  const current = new Set(bookmarkedIds.value)
-  if (next) current.add(courseId)
-  else current.delete(courseId)
-  bookmarkedIds.value = [...current]
+  if (bookmarkPending.value.has(courseId)) return
+  const token = Symbol()
+  const viewerId = viewer.value?.id
+  const accountRevision = feedAccountRevision()
+  const previous = isBookmarked(courseId)
+  const next = !previous
+  bookmarkPending.value.set(courseId, token)
+  setBookmarkState(courseId, next)
+  const sameRequest = () => bookmarkPending.value.get(courseId) === token
+  const current = () => sameRequest() && viewer.value?.id === viewerId && feedAccountRevision() === accountRevision
   try {
     await bookmarkCourse(courseId, next ? 1 : 2)
   } catch {
-    const revert = new Set(bookmarkedIds.value)
-    if (next) revert.delete(courseId)
-    else revert.add(courseId)
-    bookmarkedIds.value = [...revert]
-    pushFlash(t('api.bookmarkFailed'), 'error')
+    if (current()) {
+      setBookmarkState(courseId, previous)
+      pushFlash(t('api.bookmarkFailed'), 'error')
+    }
+  } finally {
+    if (sameRequest()) bookmarkPending.value.delete(courseId)
   }
 }
 
@@ -804,9 +815,11 @@ async function loadMore() {
                     </div>
                     <button
                       type="button"
-                      class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg p-2 text-sm transition-colors duration-150 active:scale-[0.96]"
+                      class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg p-2 text-sm transition-colors duration-150 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-60"
                       :class="isBookmarked(course.id) ? 'text-primary' : 'text-base-content/45 hover:text-primary'"
+                      data-test="course-bookmark"
                       :aria-pressed="isBookmarked(course.id)"
+                      :disabled="bookmarkPending.has(course.id)"
                       :aria-label="isBookmarked(course.id) ? t('api.bookmarked') : t('api.bookmark')"
                       :title="isBookmarked(course.id) ? t('api.bookmarked') : t('api.bookmark')"
                       @click.stop="toggleBookmark(course.id)"
@@ -924,9 +937,11 @@ async function loadMore() {
                         </button>
                         <button
                           type="button"
-                          class="inline-flex h-7 w-7 items-center justify-center rounded-md transition active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary"
+                          class="inline-flex h-7 w-7 items-center justify-center rounded-md transition active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60"
                           :class="isBookmarked(course.id) ? 'text-primary' : 'text-base-content/40 hover:bg-base-200 hover:text-primary'"
+                          data-test="course-bookmark"
                           :aria-pressed="isBookmarked(course.id)"
+                          :disabled="bookmarkPending.has(course.id)"
                           :aria-label="isBookmarked(course.id) ? t('api.bookmarked') : t('api.bookmark')"
                           :title="isBookmarked(course.id) ? t('api.bookmarked') : t('api.bookmark')"
                           @click.stop="toggleBookmark(course.id)"
@@ -956,8 +971,9 @@ async function loadMore() {
         :course="previewCourse"
         :is-authenticated="isAuthenticated"
         :bookmarked-course-ids="bookmarkedIds"
+        :bookmark-pending="previewCourseId != null && bookmarkPending.has(previewCourseId)"
         @close="closePreview"
-        @bookmark-toggle="onPreviewBookmarkToggle"
+        @bookmark-request="toggleBookmark"
         @select-course="onPreviewSelectCourse"
       />
     </div>
