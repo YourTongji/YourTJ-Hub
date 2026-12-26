@@ -22,7 +22,7 @@ test('Vditor preview renders diagrams locally, preserves invalid source and refr
   const legacyPreviewRequests = []
   let inPreview = false
   page.on('request', request => {
-    if (inPreview && new URL(request.url()).pathname === '/dist/js/mermaid/mermaid.min.js') legacyPreviewRequests.push(request.url())
+    if (inPreview && new URL(request.url()).pathname.endsWith('/mermaid.min.js')) legacyPreviewRequests.push(request.url())
   })
   try {
     await page.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort())
@@ -37,15 +37,23 @@ test('Vditor preview renders diagrams locally, preserves invalid source and refr
       if (!await toggle.isVisible()) await page.locator('.vditor-toolbar [data-type="more"]').click()
       await toggle.click()
     }
+    let previousFirstId = null
     async function verify(expected) {
-      await preview.locator('[data-gf-vditor-mermaid="rendered"] > svg').last().waitFor()
-      await page.waitForFunction(() => document.querySelectorAll('.vditor-preview [data-gf-vditor-mermaid="rendered"] > svg').length === 3)
+      // The toolbar shows the old preview immediately; Vditor replaces its
+      // HTML only after preview.delay. Wait for a genuinely new render, not
+      // for stale SVGs that are still visible during that debounce window.
+      await page.waitForFunction(previous => {
+        const svgs = document.querySelectorAll('.vditor-preview [data-gf-vditor-mermaid="rendered"] > svg')
+        return svgs.length === 3 && svgs[0].id !== previous
+      }, previousFirstId)
+
       const svgs = preview.locator('[data-gf-vditor-mermaid="rendered"] > svg')
       const diagrams = await svgs.evaluateAll(nodes => nodes.map(svg => {
         const rect = svg.getBoundingClientRect()
         return { id: svg.id, width: rect.width, height: rect.height, text: svg.textContent }
       }))
       assert.equal(diagrams.length, 3)
+      previousFirstId = diagrams[0].id
       assert.equal(new Set(diagrams.map(d => d.id)).size, 3)
       for (const d of diagrams) assert.ok(d.width > 0 && d.height > 0)
       assert.ok(diagrams[0].text.includes(expected))
@@ -54,6 +62,13 @@ test('Vditor preview renders diagrams locally, preserves invalid source and refr
       const invalid = preview.locator('[data-gf-vditor-mermaid="error"] pre')
       await invalid.waitFor()
       assert.match(await invalid.textContent(), /This is not a Mermaid diagram/)
+      const style = await invalid.evaluate(pre => {
+        const fallback = getComputedStyle(pre)
+        const holder = getComputedStyle(pre.parentElement)
+        return { margin: parseFloat(holder.marginBlockStart), border: parseFloat(fallback.borderTopWidth), padding: parseFloat(fallback.paddingTop) }
+      })
+      assert.ok(style.margin > 0, 'Mermaid preview retains block spacing')
+      assert.ok(style.border > 0 && style.padding > 0, 'invalid source retains code block styling')
       assert.equal(await preview.locator('.language-mermaid').count(), 0)
       stopLegacy()
     }

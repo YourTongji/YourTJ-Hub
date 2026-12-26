@@ -2510,7 +2510,8 @@ html[data-gf-font-body] .vditor-official .vditor-reset {
 }
 
 /* 代码块：与发布后的 .gf-prose-post pre 同底色、描边与圆角，去掉官方条纹背景 */
-.vditor-official .vditor-reset pre > code {
+.vditor-official .vditor-reset pre > code,
+.vditor-official .vditor-reset .gf-vditor-mermaid > pre {
   padding: 0.875em 1em;
   border: 1px solid var(--gf-color-line);
   border-radius: 0.5rem;
@@ -2522,7 +2523,8 @@ html[data-gf-font-body] .vditor-official .vditor-reset {
 
 .vditor-official .vditor-reset .vditor-wysiwyg__block,
 .vditor-official .vditor-reset table,
-.vditor-official .vditor-reset .language-mermaid {
+.vditor-official .vditor-reset .language-mermaid,
+.vditor-official .vditor-reset .gf-vditor-mermaid {
   margin-block: var(--gf-rich-block);
 }
 
@@ -2640,6 +2642,11 @@ html[data-gf-font-body] .vditor-official .vditor-reset {
 .vditor-official .gf-vditor-mermaid {
   max-width: 100%;
   overflow-x: auto;
+}
+.vditor-official .gf-vditor-mermaid > pre {
+  margin: 0;
+  overflow-x: auto;
+  white-space: pre;
 }
 .vditor-official .gf-vditor-mermaid > svg {
   display: block;

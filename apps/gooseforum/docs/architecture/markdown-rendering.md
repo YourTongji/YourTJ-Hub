@@ -185,9 +185,10 @@ Current client enhancement:
   enabled — so math content stays escaped and cannot execute script.
 - Fenced ` ```mermaid ` code blocks are rendered as SVG by the
   `v-content-enhancements` directive on saved topic/post HTML, reply quotes and
-  revision history, and by the Vditor editor preview (its `mermaidRender` is
-  overridden to load the same lazy chunk and to share the module's serial
-  render queue). The Mermaid chunk (JS) is imported only after a
+  revision history, and by the Vditor toolbar preview. Its `preview.parse`
+  hook synchronously claims preview-only `language-mermaid` nodes before
+  Vditor calls its internal legacy adapter, then uses the same lazy chunk
+  and serial render queue via `enhanceVditorMermaidPreview`. The Mermaid chunk (JS) is imported only after a
   `language-mermaid` block is detected, so pages without diagrams keep the
   base bundle unchanged, and a failed chunk load resets the cached promise so
   a later render can retry. Rendering uses strict Mermaid settings
@@ -196,9 +197,11 @@ Current client enhancement:
   flips during an SPA session, so diagrams rendered afterwards pick up the
   new theme without a page reload. Every failure — including input over
   50,000 characters — keeps the original source code block with an error
-  marker, and a successful render replaces the whole `code-copy` wrapper (the
-  `v-code-copy` directive wraps `<pre>` blocks), so no dangling copy button
-  is left behind. Server-side goldmark output and the stored Markdown are
+  marker. In saved content, a successful render replaces the whole `code-copy`
+  wrapper (the `v-code-copy` directive wraps `<pre>` blocks), so no dangling
+  copy button is left behind. In the toolbar preview, a successful render
+  replaces only the preview holder contents, and disconnected stale holders
+  are ignored. Server-side goldmark output and the stored Markdown are
   never modified, and the two rendering paths stay version-aligned because
   the editor preview shares the same lazy Mermaid chunk as the directive.
 
