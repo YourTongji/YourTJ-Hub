@@ -5039,6 +5039,24 @@ UserUpdateResponse:
     - $ref: '#/UserUpdateSuccess'
     - $ref: '#/ApiFailure'
 
+SetUserEmailSuccess:
+  allOf:
+    - $ref: '#/ApiSuccess'
+    - type: object
+      required: [result, messageCode]
+      properties:
+        result:
+          type: string
+          description: User-facing receipt; it does not guarantee SMTP delivery.
+        messageCode:
+          type: string
+          enum: [user.updateSuccess, user.emailChange.emailRetry]
+
+SetUserEmailResponse:
+  oneOf:
+    - $ref: '#/SetUserEmailSuccess'
+    - $ref: '#/ApiFailure'
+
 SetUserInfoRequest:
   type: object
   properties:

@@ -76,14 +76,16 @@ class _CountingUserRepository extends UserRepository {
   final disabledCodes = <String>[];
   bool totpEnabled = false;
   Completer<bool>? emailPending;
+  String emailReceiptCode = 'user.updateSuccess';
 
   @override
-  Future<bool> setUserEmail(String email, String password) async {
+  Future<String> setUserEmail(String email, String password) async {
     emailWrites.add((email: email, password: password));
     if (credentialFailures.contains('email')) {
       throw StateError('Email unavailable');
     }
-    return emailPending?.future ?? Future.value(true);
+    await emailPending?.future;
+    return emailReceiptCode;
   }
 
   @override
@@ -915,6 +917,27 @@ void main() {
       expect(field.enableSuggestions, isFalse);
     },
   );
+
+  testWidgets('email change with no queue receipt shows resend guidance', (
+    tester,
+  ) async {
+    final h = await _mount(
+      tester,
+      signedIn: true,
+      section: 'account',
+      language: 'en',
+    );
+    h.user.emailReceiptCode = 'user.emailChange.emailRetry';
+    await tester.tap(find.text('Email').first);
+    await tester.pumpAndSettle();
+    await tester.enterText(input('New email'), 'next@example.com');
+    await tester.enterText(input('Current password'), 'private password');
+    await tester.tap(dialogAction('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.textContaining('resend it from email settings'), findsOneWidget);
+    expect(find.textContaining('An activation email was sent'), findsNothing);
+  });
 
   testWidgets('email dialog drops private inputs when the account changes', (
     tester,

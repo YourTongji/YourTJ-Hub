@@ -3290,8 +3290,10 @@ export interface paths {
          * Change the caller's email address
          * @description Two-phase email change (issue #678) when the site enables email verification:
          *     behind a password second-factor check the new address is only **staged**
-         *     (`pending_email`), a confirmation email is sent to the new address, and a
-         *     change-request notice is queued to the old address. The current `email`,
+         *     (`pending_email`), the server attempts to queue confirmation to the new address and a
+         *     change-request notice to the old address. If confirmation could not be
+         *     queued or its queue receipt is uncertain, staging stays successful with
+         *     `user.emailChange.emailRetry`; the owner can resend from email settings. The current `email`,
          *     activation state, and write permissions are untouched — the old address keeps
          *     working for sign-in, password recovery, and account lookup until the new
          *     address confirms the emailed link (24h token TTL; the staged address holds
@@ -11191,6 +11193,13 @@ export interface components {
             /** @description Current account password as second-factor confirmation. */
             password: string;
         };
+        SetUserEmailSuccess: components["schemas"]["ApiSuccess"] & {
+            /** @description User-facing receipt; it does not guarantee SMTP delivery. */
+            result: string;
+            /** @enum {string} */
+            messageCode: "user.updateSuccess" | "user.emailChange.emailRetry";
+        };
+        SetUserEmailResponse: components["schemas"]["SetUserEmailSuccess"] | components["schemas"]["ApiFailure"];
         ResendActivationResult: {
             /** @description Remaining activation-email resends allowed today (daily limit 3). */
             remainingToday: number;
@@ -25585,13 +25594,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Email updated (activation email sent to the new address), or a legacy business failure envelope. */
+            /** @description Immediate update, staged email confirmation, staged with unconfirmed queue receipt, or a legacy business failure. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserUpdateResponse"];
+                    "application/json": components["schemas"]["SetUserEmailResponse"];
                 };
             };
             /** @description Missing, invalid, expired, or revoked access token. */
