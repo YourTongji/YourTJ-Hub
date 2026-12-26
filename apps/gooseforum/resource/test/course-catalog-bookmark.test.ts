@@ -55,12 +55,15 @@ function row(wrapper: Catalog, name: string) {
   return wrapper.get(`[role="button"][aria-label="${name}"]`)
 }
 function rowBookmark(wrapper: Catalog, name: string) {
-  return row(wrapper, name).get('button[aria-pressed]')
+  return row(wrapper, name).get('button[data-test="course-bookmark"]')
 }
 function previewBookmark(wrapper: Catalog) {
-  return wrapper.get('aside[role="complementary"]').findAll('button').find(button =>
-    ['收藏课程', '已收藏'].includes(button.text().trim()),
-  )!
+  const panel = wrapper.get('aside[role="complementary"]')
+  // The panel also has a pin toggle with aria-pressed. Match only the
+  // course bookmark control, and require the browser test's selector to be unique.
+  expect(panel.findAll('button[aria-pressed]')).toHaveLength(2)
+  expect(panel.findAll('button[data-test="course-bookmark"]')).toHaveLength(1)
+  return panel.get('button[data-test="course-bookmark"]')
 }
 
 beforeEach(async () => {

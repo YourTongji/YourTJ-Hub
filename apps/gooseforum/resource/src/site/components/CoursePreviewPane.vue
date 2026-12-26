@@ -625,6 +625,7 @@ function courseStars(ratingAvg: number | undefined) {
         type="button"
         class="inline-flex items-center gap-2 rounded-lg border border-line px-4 py-2 text-sm font-medium text-base-content/75 transition hover:border-primary hover:text-primary disabled:cursor-not-allowed disabled:opacity-60"
         :disabled="bookmarkPending"
+        data-test="course-bookmark"
         :aria-pressed="isBookmarked"
         @click="toggleBookmark"
       >

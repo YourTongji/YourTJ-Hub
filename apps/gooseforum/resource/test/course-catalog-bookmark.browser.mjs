@@ -51,13 +51,15 @@ for (const width of [1280, 390]) {
         else await target.click({ position: { x: 5, y: 5 } })
       }
       const panel = page.locator('aside')
-      const bookmark = target => target.locator('button[aria-pressed]')
+      const bookmark = target => target.locator('button[data-test="course-bookmark"]')
       await open(a, 'CS101')
       await panel.waitFor()
-      const sent = page.waitForRequest(request => request.url().endsWith('/api/forum/courses/bookmark'))
-      await bookmark(panel).click()
-      await sent
-      await panel.locator('button[aria-pressed="true"][disabled]').waitFor()
+      assert.equal(await bookmark(panel).count(), 1)
+      await Promise.all([
+        page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/api/forum/courses/bookmark')),
+        bookmark(panel).click(),
+      ])
+      await panel.locator('button[data-test="course-bookmark"][aria-pressed="true"][disabled]').waitFor()
       assert.equal(await bookmark(a).isDisabled(), true)
       if (!desktop) {
         await panel.getByRole('button', { name: '退出预览', exact: true }).click()
@@ -68,13 +70,13 @@ for (const width of [1280, 390]) {
       assert.equal(await bookmark(panel).getAttribute('aria-pressed'), 'false')
       assert.equal(await bookmark(panel).isDisabled(), false)
       release()
-      await a.locator('button[aria-pressed="true"]:not([disabled])').waitFor({ state: 'attached' })
+      await a.locator('button[data-test="course-bookmark"][aria-pressed="true"]:not([disabled])').waitFor({ state: 'attached' })
       assert.equal(await bookmark(b).getAttribute('aria-pressed'), 'false')
       assert.equal(await bookmark(panel).getAttribute('aria-pressed'), 'false')
       await panel.getByRole('button', { name: '退出预览', exact: true }).click()
       await panel.waitFor({ state: 'hidden' })
       await bookmark(a).click()
-      await a.locator('button[aria-pressed="false"]:not([disabled])').waitFor()
+      await a.locator('button[data-test="course-bookmark"][aria-pressed="false"]:not([disabled])').waitFor()
       assert.deepEqual(requests, [{ courseId: 101, action: 1 }, { courseId: 101, action: 2 }])
       assert.equal(await bookmark(b).getAttribute('aria-pressed'), 'false')
       assert.deepEqual(errors, [])
