@@ -41,13 +41,10 @@ func TestTwoPhaseEmailChangeReportsConfirmationQueueFailure(t *testing.T) {
 			t.Fatal("rejected confirmation unexpectedly created a mail task")
 		}
 	}
-	response := decodeContractEnvelope(t, recorder)
-	if recorder.Code != http.StatusOK || response.Code != 0 || strings.Contains(recorder.Body.String(), injected.Error()) {
+	if recorder.Code != http.StatusOK || strings.Contains(recorder.Body.String(), injected.Error()) {
 		t.Fatalf("expected safely staged response: %d %s", recorder.Code, recorder.Body.String())
 	}
-	if response.MessageCode != "user.emailChange.emailRetry" {
-		t.Fatalf("staged change with definitely unqueued email has wrong receipt: %s", response.MessageCode)
-	}
+	assertFixtureEnvelope(t, decodeContractEnvelope(t, recorder), contractFixture(t, "set-user-email-retry.json"))
 }
 
 func TestTwoPhaseEmailChangeOldNoticeFailureKeepsConfirmationReceipt(t *testing.T) {
