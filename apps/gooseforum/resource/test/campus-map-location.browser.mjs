@@ -96,7 +96,7 @@ after(async () => {
   await writeFile(resolve(evidence, 'receipt.json'), JSON.stringify(receipt, null, 2))
 })
 
-async function open(width, query) {
+async function open(width, query, { datedCalendar = false } = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' })
   page.setDefaultTimeout(15_000)
   const errors = []
@@ -104,7 +104,7 @@ async function open(width, query) {
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname
     let data
-    if (path === '/api/pk/calendars') data = [{ calendarId: 122, calendarName: '本学期合成课程', startDate: '2026-09-07', endDate: '2027-01-31' }, { calendarId: 121, calendarName: '未收录学期合成课程' }]
+    if (path === '/api/pk/calendars') data = [{ calendarId: 122, calendarName: '本学期合成课程', ...(datedCalendar ? { startDate: '2026-09-07', endDate: '2027-01-31' } : {}) }, { calendarId: 121, calendarName: '未收录学期合成课程' }]
     else if (path === '/api/pk/latest-update') data = '2026-10-05'
     else if (path === '/api/pk/courses-by-time') data = { courses: courses.map(course => ({ courseCode: course.code, courseName: course.name, campus: [course.campus] })) }
     else if (path === '/api/pk/course-details') data = details
@@ -177,7 +177,7 @@ for (const width of [1280, 375]) {
     } finally { await page.close() }
   })
   test(`date-mode schedule retains an editable period filter at ${width}px`, async () => {
-    const { page, errors } = await open(width, `?campus=jiading#place=${encodeURIComponent(targets.jishi.id)}`)
+    const { page, errors } = await open(width, `?campus=jiading#place=${encodeURIComponent(targets.jishi.id)}`, { datedCalendar: true })
     const result = { scenario: 'date-mode period filter', width, status: 'failed' }
     receipt.tests.push(result)
     try {
@@ -187,7 +187,9 @@ for (const width of [1280, 375]) {
       await panel.getByLabel('节次').selectOption('3')
       await panel.getByLabel('查询方式').selectOption('true')
       await panel.getByLabel('日期', { exact: true }).fill('2026-09-08')
-      const period = panel.getByLabel('节次', { exact: true })
+      // Date mode has exactly one select within the filters: the retained period.
+      const period = panel.locator('.atlas-schedule__filters select')
+      assert.equal(await period.count(), 1)
       assert.equal(await period.inputValue(), '3')
       const [afternoon] = await Promise.all([
         page.waitForRequest(request => request.url().endsWith('/api/pk/courses-by-time')),
