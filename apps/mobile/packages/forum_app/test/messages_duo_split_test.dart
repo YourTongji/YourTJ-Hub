@@ -24,6 +24,7 @@ void main() {
       const hinge = duoDivision;
       final FoldableLayoutMetrics metrics = FoldableLayoutMetrics.resolve(
         size: duoLandscapeSize,
+        safeArea: const EdgeInsets.only(right: 84, bottom: 20),
         nativeWindow: GfNativeWindowSnapshot(
           size: duoLandscapeSize,
           safeArea: const EdgeInsets.only(right: 84, bottom: 20),

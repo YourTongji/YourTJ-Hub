@@ -1417,7 +1417,7 @@ void main() {
       'short viewport leaves room for writing above the panel type=$type',
       (tester) async {
         tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = const Size(678, 422);
+        tester.view.physicalSize = duoCoverLandscapeNoticeSize;
         tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
         tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
         addTearDown(tester.view.reset);
@@ -1429,7 +1429,7 @@ void main() {
         );
         await tester.tap(find.byTooltip('表情库'));
         await tester.pumpAndSettle();
-        for (final size in [const Size(678, 422), const Size(790, 358)]) {
+        for (final size in [duoCoverLandscapeNoticeSize, const Size(790, 358)]) {
           tester.view.physicalSize = size;
           await tester.pumpAndSettle();
           final viewport = tester.getRect(

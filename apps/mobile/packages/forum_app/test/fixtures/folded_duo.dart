@@ -21,7 +21,7 @@ const Size duoLandscapeHudSize = Size(867, 669);
 const Size duoLandscapeHudNoticeSize = Size(867, 625);
 const Size duoCoverHudNoticeSize = Size(382, 634);
 const Size duoCoverLandscapeHudNoticeSize = Size(594, 422);
-// One half of a 951pt Duo display (50/50 split pane) below the 44pt notice.
+// One half-open Duo pane below the 44pt preview notice.
 const Size duoHalfPaneNoticeSize = Size(455, 625);
 
 /// A partially open Duo with its status area on the right. Larger text

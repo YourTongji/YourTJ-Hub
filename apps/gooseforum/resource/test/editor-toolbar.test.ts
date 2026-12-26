@@ -67,7 +67,7 @@ describe('桌面端编辑器工具栏（issue #1630）', () => {
     expect(slim).not.toContain('headings')
   })
 
-  test('每个非分隔工具栏项都注入统一的 Lucide 描边图标', () => {
+  test('主行每个非分隔工具栏项都注入统一的 Lucide 描边图标', () => {
     mockViewport(false)
     for (const props of [{ importMarkdown: true, stickerPicker: true }, { simple: true }, { compact: true }]) {
       for (const entry of toolbarOf(props).filter((item) => nameOf(item) !== '|')) {

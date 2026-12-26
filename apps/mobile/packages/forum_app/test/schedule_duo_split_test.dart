@@ -468,6 +468,7 @@ void main() {
             size: size,
             metrics: FoldableLayoutMetrics.resolve(
               size: size,
+              safeArea: EdgeInsets.only(top: top, bottom: 34),
               nativeWindow: GfNativeWindowSnapshot(
                 size: size,
                 safeArea: EdgeInsets.only(top: top, bottom: 34),

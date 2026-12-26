@@ -34,8 +34,8 @@ cd apps/gooseforum/resource && pnpm typecheck && pnpm test && pnpm check && pnpm
 
 # Browser regressions: Go from apps/gooseforum/go.mod must be on PATH.
 # Build current production assets before each run. The initial-assets suite uses the Go home template.
-# Install Chromium once; Linux CI adds --with-deps.
-cd apps/gooseforum/resource && pnpm build && pnpm exec playwright install chromium && pnpm test:browser
+# Install Chromium and WebKit once (three suites also launch WebKit); Linux CI adds --with-deps.
+cd apps/gooseforum/resource && pnpm build && pnpm exec playwright install chromium webkit && pnpm test:browser
 
 # PostgreSQL: use a disposable database; tests may DROP SCHEMA public CASCADE.
 cd apps/gooseforum

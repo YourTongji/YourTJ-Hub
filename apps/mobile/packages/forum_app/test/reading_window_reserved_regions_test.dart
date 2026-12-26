@@ -556,6 +556,7 @@ void main() {
           home: FoldableLayoutScope(
             metrics: FoldableLayoutMetrics.resolve(
               size: size,
+              safeArea: const EdgeInsets.only(right: 84, bottom: 34),
               nativeWindow: const GfNativeWindowSnapshot(
                 size: size,
                 safeArea: EdgeInsets.only(right: 84, bottom: 34),
