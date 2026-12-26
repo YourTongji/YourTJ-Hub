@@ -3662,7 +3662,7 @@ export default {
     },
     emailChangePending: {
       title: 'E-Mail-Wechsel läuft:',
-      description: 'Eine Bestätigungs-E-Mail wurde an {email} gesendet. Der Wechsel wird erst nach der Bestätigung wirksam. Bis dahin funktionieren Anmeldung und Passwort-Wiederherstellung wie gewohnt.',
+      description: 'Die neue Adresse {email} muss noch bestätigt werden. Falls die Bestätigungs-E-Mail nicht angekommen ist, kannst du sie unten erneut anfordern. Bis zur Bestätigung bleibt deine aktuelle Adresse für Anmeldung und Passwort-Wiederherstellung gültig.',
       resend: 'Bestätigung erneut senden',
     },
     easterEgg: {

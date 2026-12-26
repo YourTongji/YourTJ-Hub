@@ -700,12 +700,12 @@ function pushMediaFlash(message: string, type: FlashMessageType = 'info') {
   pushFlash(trimmed, type)
 }
 
-function showStatus(message: string) {
+function showStatus(message: string, durationMs = 3000) {
   error.value = ''
   status.value = message
   window.setTimeout(() => {
     if (status.value === message) status.value = ''
-  }, 3000)
+  }, durationMs)
 }
 
 function showError(message: string) {
@@ -994,7 +994,7 @@ async function saveEmail() {
     // 验证关闭时立即切换。两条路径的最终状态（pending 横幅/新邮箱）都由
     // SSR props 承载，短暂展示提示后刷新页面拿到权威状态。
     const needsRetry = messageCode === 'user.emailChange.emailRetry'
-    showStatus(needsRetry ? t('server.user.emailChange.emailRetry') : t('settings.status.emailChangeStaged'))
+    showStatus(needsRetry ? t('server.user.emailChange.emailRetry') : t('settings.status.emailChangeStaged'), needsRetry ? 4000 : 3000)
     window.setTimeout(() => window.location.reload(), needsRetry ? 3500 : 1200)
   } catch (err) {
     showError(err instanceof Error ? err.message : t('api.emailSaveFailed'))

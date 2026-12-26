@@ -5,7 +5,7 @@
 // 提交走 setPassword 并跳转登录页（会话已全端吊销）。
 import { describe, expect, test, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { i18n } from '../src/runtime/i18n'
+import { currentLocale, i18n, setLocale } from '../src/runtime/i18n'
 import type { LayoutPayload, SettingsPageProps } from '@gooseforum/client'
 
 // 设置页 onMounted 会拉取绑定/会话/TOTP 状态并初始化 Web Push / 浏览器通知；
@@ -72,7 +72,7 @@ vi.mock('../src/runtime/flash-message', () => ({
   useFlashMessages: () => ({ push: vi.fn() }),
 }))
 
-import { changePassword, setPassword, saveUserEmail, resendActivationEmail, getOAuthBindings, unbindOAuth } from '../src/runtime/api'
+import { changePassword, setPassword, saveUserEmail, resendActivationEmail, getActivationStatus, getOAuthBindings, unbindOAuth } from '../src/runtime/api'
 import SettingsPage from '../src/site/pages/SettingsPage.vue'
 
 const layout: LayoutPayload = {
@@ -267,6 +267,43 @@ describe('SettingsPage public and private profile fields (issue #665)', () => {
     expect(wrapper.text()).toContain(i18n.global.t('server.user.emailChange.emailRetry'))
     expect(wrapper.text()).not.toContain(i18n.global.t('settings.status.emailChangeStaged'))
     wrapper.unmount()
+  })
+
+  test.each([
+    ['zh', '新邮箱 pending@example.com 待确认', '若未收到确认邮件，可在下方重发', '验证邮件已发往'],
+    ['en', 'The new address pending@example.com is awaiting confirmation', 'If you have not received the confirmation email, resend it below', 'A confirmation email was sent to'],
+    ['ja', '新しいメールアドレス pending@example.com は確認待ちです', '確認メールが届いていない場合は、下から再送できます', '確認メールを pending@example.com に送信しました'],
+    ['de', 'Die neue Adresse pending@example.com muss noch bestätigt werden', 'Falls die Bestätigungs-E-Mail nicht angekommen ist, kannst du sie unten erneut anfordern', 'Eine Bestätigungs-E-Mail wurde an'],
+  ] as const)('shows honest pending-email recovery after reload (%s)', async (locale, pending, retry, sent) => {
+    const previousLocale = currentLocale()
+    await setLocale(locale)
+    const props = buildProps(false)
+    props.user.email = 'current@example.com'
+    props.user.pendingEmail = 'pending@example.com'
+    vi.mocked(getActivationStatus).mockResolvedValueOnce({
+      currentEmail: 'current@example.com', pendingEmail: 'pending@example.com',
+      targetEmail: 'pending@example.com', state: 'ready', remainingToday: 3, dailyLimit: 3, retryAfterSeconds: 0,
+    })
+    // A new SettingsPage instance receives only the server's current and pending addresses,
+    // exactly like a reload after the transient receipt has disappeared.
+    const wrapper = mount(SettingsPage, {
+      props: { layout, props },
+      global: { plugins: [i18n], stubs: { UserAvatar: true, AvatarImageEditor: true, CoverImageEditor: true, SectionHeader: true, SiteSelect: true, teleport: true } },
+    })
+    try {
+      await flushPromises()
+      const section = wrapper.findAll('section').reverse().find(section => section.text().includes('pending@example.com'))!
+      expect(section.find('section-header-stub').attributes('title')).toBe(i18n.global.t('settings.privateAccount.title'))
+      expect(section.text()).toContain('current@example.com')
+      expect(section.text()).toContain(pending)
+      expect(section.text()).toContain(retry)
+      expect(section.text()).not.toContain(sent)
+      const resend = section.get('[data-testid="activation-email-action"]').findAll('button').find(button => button.text() === i18n.global.t('settings.emailVerification.action'))!
+      expect(resend.attributes('disabled')).toBeUndefined()
+    } finally {
+      wrapper.unmount()
+      await setLocale(previousLocale)
+    }
   })
 
   test('keeps current-address verification and pending-address resend in the private section', async () => {

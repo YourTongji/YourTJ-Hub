@@ -3640,7 +3640,7 @@ export default {
     },
     emailChangePending: {
       title: 'Email change in progress:',
-      description: 'A confirmation email was sent to {email}. The switch only happens after it is confirmed. Until then your current email keeps working for sign-in and password recovery.',
+      description: 'The new address {email} is awaiting confirmation. If you have not received the confirmation email, resend it below. Until it is confirmed, your current email remains valid for sign-in and password recovery.',
       resend: 'Resend confirmation',
     },
     easterEgg: {

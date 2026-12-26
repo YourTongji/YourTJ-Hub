@@ -438,7 +438,9 @@ social counts and badges, and moderator access rules beyond today's public profi
   When verification is disabled the legacy
   immediate switch applies (email replaced, activation reset). Mobile email-change UX is `Partial`:
   settings refreshes and displays the current and pending addresses; activation-email resend is
-  available in Web settings. OAuth-only self-service email change
+  available in both Web and App settings. A pending address alone does not prove that the
+  confirmation email was queued or delivered; the persistent settings status states that
+  confirmation is pending and offers the existing resend action. OAuth-only self-service email change
   is `Partial`: the API and the Web client return
   a dedicated re-authentication-required message pointing at `POST /api/set-password`
   (issue #530), and the Web settings page offers that recovery branch through the

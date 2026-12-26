@@ -3642,7 +3642,7 @@ export default {
     },
     emailChangePending: {
       title: '邮箱换绑进行中：',
-      description: '验证邮件已发往 {email}，在新邮箱完成确认后才会切换。确认前当前邮箱仍可正常登录、找回密码。',
+      description: '新邮箱 {email} 待确认。若未收到确认邮件，可在下方重发。确认前当前邮箱仍可正常登录、找回密码。',
       resend: '重发确认邮件',
     },
     easterEgg: {
