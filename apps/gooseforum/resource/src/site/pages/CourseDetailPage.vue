@@ -228,7 +228,8 @@ function invalidateReviews() {
 }
 const reviewError = ref('')
 const reviewLoaded = ref(false)
-const helpfulBusyIds = ref<number[]>([])
+// 有用与无用服务端互斥，同一评价只允许一个反应写入在途。
+const reactionBusyIds = ref<number[]>([])
 
 // 统计卡评论数：聚焦教学班时保持课程级口径（与 ratingAvg/分布一致，SSR 课程级值），
 // 避免过滤后的 offering 级 total 与课程级均分/分布混搭；未聚焦时维持现有行为
@@ -616,8 +617,8 @@ async function toggleHelpful(review: ReviewPayload) {
     window.location.href = loginHref.value
     return
   }
-  if (helpfulBusyIds.value.includes(review.id)) return
-  helpfulBusyIds.value.push(review.id)
+  if (reactionBusyIds.value.includes(review.id)) return
+  reactionBusyIds.value.push(review.id)
   try {
     const next = !review.viewer.isHelpful
     await setReviewHelpful(review.id, next)
@@ -631,19 +632,17 @@ async function toggleHelpful(review: ReviewPayload) {
   } catch (error) {
     pushFlash(error instanceof Error ? error.message : t('courseDetailPage.reviewHelpfulFailed'), 'error')
   } finally {
-    helpfulBusyIds.value = helpfulBusyIds.value.filter((id) => id !== review.id)
+    reactionBusyIds.value = reactionBusyIds.value.filter((id) => id !== review.id)
   }
 }
-
-const dislikeBusyIds = ref<number[]>([])
 
 async function toggleDislike(review: ReviewPayload) {
   if (!page.layout.viewer.isAuthenticated) {
     window.location.href = loginHref.value
     return
   }
-  if (dislikeBusyIds.value.includes(review.id)) return
-  dislikeBusyIds.value.push(review.id)
+  if (reactionBusyIds.value.includes(review.id)) return
+  reactionBusyIds.value.push(review.id)
   try {
     const next = !review.viewer.isDisliked
     await setReviewDislike(review.id, next)
@@ -657,7 +656,7 @@ async function toggleDislike(review: ReviewPayload) {
   } catch (error) {
     pushFlash(error instanceof Error ? error.message : t('courseDetailPage.reviewDislikeFailed'), 'error')
   } finally {
-    dislikeBusyIds.value = dislikeBusyIds.value.filter((id) => id !== review.id)
+    reactionBusyIds.value = reactionBusyIds.value.filter((id) => id !== review.id)
   }
 }
 
@@ -1221,7 +1220,7 @@ onBeforeUnmount(() => {
               :class="review.viewer.isHelpful
                 ? 'border-amber-200 bg-amber-50 text-amber-700'
                 : 'border-line/70 bg-base-100 text-base-content/70 hover:border-line hover:text-base-content/90'"
-              :disabled="helpfulBusyIds.includes(review.id)"
+              :disabled="reactionBusyIds.includes(review.id)"
               :aria-pressed="review.viewer.isHelpful"
               :title="review.viewer.isHelpful ? t('courseDetailPage.helpfulUndo') : t('courseDetailPage.helpful')"
               @click="toggleHelpful(review)"
@@ -1236,7 +1235,7 @@ onBeforeUnmount(() => {
               :class="review.viewer.isDisliked
                 ? 'border-red-200 bg-red-50 text-red-700'
                 : 'border-line/70 bg-base-100 text-base-content/70 hover:border-line hover:text-base-content/90'"
-              :disabled="dislikeBusyIds.includes(review.id)"
+              :disabled="reactionBusyIds.includes(review.id)"
               :aria-pressed="review.viewer.isDisliked"
               :title="review.viewer.isDisliked ? t('courseDetailPage.dislikeUndo') : t('courseDetailPage.dislike')"
               @click="toggleDislike(review)"
