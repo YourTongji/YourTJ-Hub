@@ -203,4 +203,35 @@ describe('课程目录及预览收藏回执', () => {
     } finally { wrapper.unmount(); resetFeedAccount(original) }
   })
 
+  it.each(['success', 'failure'])('目录卸载后的旧 %s 回执不影响重新挂载的目录或全局提示', async outcome => {
+    const old = deferred<boolean>()
+    const next = deferred<boolean>()
+    vi.mocked(bookmarkCourse).mockReturnValueOnce(old.promise).mockReturnValueOnce(next.promise)
+    const original = mountCatalog()
+    let remounted: Catalog | undefined
+    let originalUnmounted = false
+    try {
+      await rowBookmark(original, '课程A').trigger('click')
+      expect(bookmarkCourse).toHaveBeenNthCalledWith(1, 101, 1)
+      original.unmount()
+      originalUnmounted = true
+      remounted = mountCatalog([102])
+      await rowBookmark(remounted, '课程A').trigger('click')
+      expect(bookmarkCourse).toHaveBeenNthCalledWith(2, 101, 1)
+      if (outcome === 'success') old.resolve(true)
+      else old.reject(new Error('old page failed'))
+      await flushPromises()
+      expect(rowBookmark(remounted, '课程A').attributes('aria-pressed')).toBe('true')
+      expect(rowBookmark(remounted, '课程A').attributes('disabled')).toBeDefined()
+      expect(rowBookmark(remounted, '课程B').attributes('aria-pressed')).toBe('true')
+      expect(useFlashMessages().messages.value.some(message => message.type === 'error')).toBe(false)
+      next.resolve(true)
+      await flushPromises()
+      expect(rowBookmark(remounted, '课程A').attributes('disabled')).toBeUndefined()
+    } finally {
+      if (!originalUnmounted) original.unmount()
+      remounted?.unmount()
+    }
+  })
+
 })
