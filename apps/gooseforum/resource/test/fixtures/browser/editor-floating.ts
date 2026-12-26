@@ -13,6 +13,7 @@ applyThemeTemporary((params.get('theme') || 'gf-light') as SiteTheme)
 const art = '/assets/test/fixtures/browser/topic-feed-art.svg'
 const value = ref(params.get('value') ?? `第一段文字，用来测试选区格式条。\n\n![封面](${art})\n\n![左](${art}?a#w=50) ![右](${art}?b#w=50)\n\n最后一段。`)
 ;(window as unknown as { testValue: () => string }).testValue = () => value.value
+;(window as unknown as { testSetValue: (next: string) => void }).testSetValue = (next) => { value.value = next }
 
 const host = params.get('host')
 // dialog：带 transform 的对话框（fixed 浮层的包含块变成对话框，需要按实测修正偏差）
