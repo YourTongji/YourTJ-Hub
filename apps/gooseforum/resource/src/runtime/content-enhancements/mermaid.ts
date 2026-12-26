@@ -90,6 +90,55 @@ export function renderDiagram(mermaid: MermaidAPI, id: string, source: string): 
   return result
 }
 
+/** Vditor 3.11.2 invokes its internal Mermaid adapter (not the exported
+ * Vditor.mermaidRender) immediately after preview.parse. Claim the preview-only
+ * nodes synchronously before the first await so the legacy adapter never sees
+ * them. The editable Markdown DOM is not touched. */
+export async function enhanceVditorMermaidPreview(
+  root: HTMLElement,
+  deps: MermaidRenderDeps = { loadMermaid, renderDiagram, resolveTheme: resolveMermaidTheme },
+): Promise<void> {
+  const pending: Array<{ holder: HTMLElement; fallback: HTMLElement; source: string }> = []
+  for (const block of root.querySelectorAll<HTMLElement>('.language-mermaid')) {
+    if (!root.contains(block)) continue
+    const source = block.textContent || ''
+    const holder = root.ownerDocument.createElement('div')
+    holder.className = 'gf-vditor-mermaid'
+    const fallback = root.ownerDocument.createElement('pre')
+    fallback.textContent = source
+    holder.append(fallback)
+    const renderable = source.trim() !== '' && source.length <= MAX_MERMAID_TEXT_LENGTH
+    holder.dataset.gfVditorMermaid = renderable ? 'pending' : 'error'
+    const sourceElement = block.matches('pre > code') ? block.parentElement! : block
+    sourceElement.replaceWith(holder)
+    if (renderable) pending.push({ holder, fallback, source })
+  }
+  if (pending.length === 0) return
+
+  let mermaid: MermaidAPI
+  try {
+    mermaid = await deps.loadMermaid()
+  } catch (error) {
+    for (const { holder } of pending) holder.dataset.gfVditorMermaid = 'error'
+    console.warn('Unable to load Mermaid for the editor preview.', error)
+    return
+  }
+  for (const { holder, fallback, source } of pending) {
+    if (!holder.isConnected || !root.contains(holder)) continue
+    try {
+      const { svg, bindFunctions } = await deps.renderDiagram(mermaid, nextMermaidDiagramId('gf-vditor-mermaid'), source)
+      if (!holder.isConnected || !root.contains(holder)) continue
+      holder.innerHTML = svg
+      bindFunctions?.(holder)
+      holder.dataset.gfVditorMermaid = 'rendered'
+    } catch (error) {
+      holder.replaceChildren(fallback)
+      holder.dataset.gfVditorMermaid = 'error'
+      console.warn('Unable to render Mermaid diagram in the editor preview; preserving its source code.', error)
+    }
+  }
+}
+
 export async function enhanceMermaid(
   root: HTMLElement,
   deps: MermaidRenderDeps = { loadMermaid, renderDiagram, resolveTheme: resolveMermaidTheme },

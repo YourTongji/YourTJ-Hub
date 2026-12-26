@@ -30,7 +30,7 @@ import hljsDarkCssUrl from 'highlight.js/styles/github-dark.css?url'
 import hljs from 'highlight.js'
 import { currentLocale } from '@/runtime/i18n'
 import { loadRuntimeScript } from '@/runtime/runtime-script'
-import { loadMermaid, nextMermaidDiagramId, renderDiagram } from '@/runtime/content-enhancements/mermaid'
+import { enhanceVditorMermaidPreview } from '@/runtime/content-enhancements/mermaid'
 import { useSiteTheme } from '@/runtime/site-theme'
 import { renderTwemojiHtml } from '@/runtime/twemoji'
 import { containsSensitiveText } from '@/site/utils/sensitive-highlight'
@@ -1521,44 +1521,6 @@ function injectOfficialAssetPlaceholders() {
   }
 }
 
-/**
- * 覆盖 Vditor 官方 mermaidRender（预览/分屏模式的流程图渲染）。
- * 官方实现从 CDN 加载其捆绑的旧版 mermaid（11.6.0）且 securityLevel: loose，
- * 本组件 cdn 为空，离线环境下会静默失败。这里改为惰性加载本站 mermaid chunk
- * （与主题页 v-content-enhancements 共用同一引擎与 strict 安全配置），并跟随
- * 站点深浅色主题；仍遵守 Vditor 的 data-processed 契约——预览重渲染时跳过
- * 已处理的图表，渲染失败则保留源码代码块（预览为瞬时编辑态，下一次重渲染会
- * 重建代码块并再次尝试）。
- */
-function overrideMermaidPreviewRender() {
-  const namespace = Vditor as unknown as {
-    mermaidRender: (element: HTMLElement, _cdn: string, _theme: string) => void
-  }
-  namespace.mermaidRender = (element) => {
-    const blocks = Array.from(element.querySelectorAll<HTMLElement>('code.language-mermaid'))
-    if (blocks.length === 0) return
-    void (async () => {
-      let mermaid: Awaited<ReturnType<typeof loadMermaid>>
-      try {
-        mermaid = await loadMermaid()
-      } catch (error) {
-        console.warn('Unable to load Mermaid for the editor preview.', error)
-        return
-      }
-      for (const block of blocks) {
-        if (block.getAttribute('data-processed') === 'true' || !block.textContent?.trim()) continue
-        block.setAttribute('data-processed', 'true')
-        try {
-          const { svg } = await renderDiagram(mermaid, nextMermaidDiagramId('gf-vditor-mermaid'), block.textContent)
-          block.innerHTML = svg
-        } catch (error) {
-          console.warn('Unable to render Mermaid diagram in the editor preview; preserving its source code.', error)
-        }
-      }
-    })()
-  }
-}
-
 function syncEditorTheme() {
   if (!editor || !ready || destroyed) return
   editor.setTheme(isDark.value ? 'dark' : 'classic')
@@ -1975,9 +1937,6 @@ onMounted(async () => {
   }
   if (destroyed || !root.value) return
 
-  // 在编辑器创建前安装 mermaid 预览覆盖（官方 CDN 版本离线不可用）
-  overrideMermaidPreviewRender()
-
   let nextEditor: Vditor | null = null
   try {
     nextEditor = new Vditor(root.value, {
@@ -2014,6 +1973,9 @@ onMounted(async () => {
         // Vditor 管理此 Markdown 预览 DOM，不经过 Vue 的 v-html 指令。排到 afterRender
         // 微任务中，使代码高亮和其他 Markdown 渲染先完成，再只处理预览子树中的文本。
         parse(element) {
+          // Must claim Mermaid preview nodes synchronously: Vditor calls its
+          // legacy renderer immediately after this hook returns.
+          void enhanceVditorMermaidPreview(element)
           queueMicrotask(() => {
             if (!element.isConnected) return
             renderTwemojiHtml(element)
@@ -2548,7 +2510,8 @@ html[data-gf-font-body] .vditor-official .vditor-reset {
 }
 
 /* 代码块：与发布后的 .gf-prose-post pre 同底色、描边与圆角，去掉官方条纹背景 */
-.vditor-official .vditor-reset pre > code {
+.vditor-official .vditor-reset pre > code,
+.vditor-official .vditor-reset .gf-vditor-mermaid > pre {
   padding: 0.875em 1em;
   border: 1px solid var(--gf-color-line);
   border-radius: 0.5rem;
@@ -2560,7 +2523,8 @@ html[data-gf-font-body] .vditor-official .vditor-reset {
 
 .vditor-official .vditor-reset .vditor-wysiwyg__block,
 .vditor-official .vditor-reset table,
-.vditor-official .vditor-reset .language-mermaid {
+.vditor-official .vditor-reset .language-mermaid,
+.vditor-official .vditor-reset .gf-vditor-mermaid {
   margin-block: var(--gf-rich-block);
 }
 
@@ -2673,6 +2637,22 @@ html[data-gf-font-body] .vditor-official .vditor-reset {
   width: max(var(--gf-image-w), min(100%, 10rem));
   height: auto;
   max-height: none;
+}
+
+.vditor-official .gf-vditor-mermaid {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.vditor-official .gf-vditor-mermaid > pre {
+  margin: 0;
+  overflow-x: auto;
+  white-space: pre;
+}
+.vditor-official .gf-vditor-mermaid > svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
 }
 
 .vditor-official .vditor-reset img[src$='#w=25'] { --gf-image-w: 25%; }
