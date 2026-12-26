@@ -11193,6 +11193,13 @@ export interface components {
             /** @description Current account password as second-factor confirmation. */
             password: string;
         };
+        SetUserEmailSuccess: components["schemas"]["ApiSuccess"] & {
+            /** @description User-facing receipt; it does not guarantee SMTP delivery. */
+            result: string;
+            /** @enum {string} */
+            messageCode: "user.updateSuccess" | "user.emailChange.emailRetry";
+        };
+        SetUserEmailResponse: components["schemas"]["SetUserEmailSuccess"] | components["schemas"]["ApiFailure"];
         ResendActivationResult: {
             /** @description Remaining activation-email resends allowed today (daily limit 3). */
             remainingToday: number;
@@ -17454,13 +17461,6 @@ export interface components {
             /** @constant */
             result?: true;
         };
-        SetUserEmailSuccess: components["schemas"]["ApiSuccess"] & {
-            /** @description User-facing receipt; it does not guarantee SMTP delivery. */
-            result: string;
-            /** @enum {string} */
-            messageCode: "user.updateSuccess" | "user.emailChange.emailRetry";
-        };
-        SetUserEmailResponse: components["schemas"]["SetUserEmailSuccess"] | components["schemas"]["ApiFailure"];
         ActivationStatus: {
             currentEmail: string;
             /** @description Fresh staged address; empty when absent or expired. */

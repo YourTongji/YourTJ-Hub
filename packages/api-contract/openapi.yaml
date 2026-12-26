@@ -1219,6 +1219,10 @@ components:
       $ref: ./components/schemas.yaml#/SetUserProfileCoverRequest
     SetUserEmailRequest:
       $ref: ./components/schemas.yaml#/SetUserEmailRequest
+    SetUserEmailSuccess:
+      $ref: ./components/schemas.yaml#/SetUserEmailSuccess
+    SetUserEmailResponse:
+      $ref: ./components/schemas.yaml#/SetUserEmailResponse
     ResendActivationResult:
       $ref: ./components/schemas.yaml#/ResendActivationResult
     ResendActivationSuccess:
