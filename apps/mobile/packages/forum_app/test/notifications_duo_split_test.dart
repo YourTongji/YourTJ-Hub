@@ -327,6 +327,20 @@ void main() {
         find.byType(GfAdaptiveSplitView),
       );
       expect(split.preset, GfSplitPreset.chat);
+      final Rect masterRect = tester.getRect(
+        find.byKey(GfAdaptiveSplitView.masterPaneKey),
+      );
+      final Rect detailRect = tester.getRect(
+        find.byKey(GfAdaptiveSplitView.detailPaneKey),
+      );
+      if (folded) {
+        expect(masterRect.overlaps(hinge), isFalse);
+        expect(detailRect.overlaps(hinge), isFalse);
+        expect(masterRect.right, lessThanOrEqualTo(hinge.left));
+        expect(detailRect.left, greaterThanOrEqualTo(hinge.right));
+      } else {
+        expect(detailRect.left, closeTo(masterRect.right, 0.01));
+      }
 
       // Glass segmented filter + progressive top scroll edge blur present.
       expect(

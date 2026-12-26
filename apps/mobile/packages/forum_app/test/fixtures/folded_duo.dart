@@ -46,6 +46,7 @@ FoldableLayoutMetrics setUpFoldedDuo(
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   return FoldableLayoutMetrics.resolve(
     size: window.size,
+    safeArea: window.safeArea,
     nativeWindow: window,
     textScale: textScale,
   );

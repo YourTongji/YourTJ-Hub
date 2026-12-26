@@ -119,23 +119,26 @@ that the real-store test passed; use the exact commit's job result.
 
 模型/迁移测试必须同时满足 PG 门禁（见下方 CI mapping 的 `ci-backend-pg`）。
 
+测试模式的 SQLite 内存库固定使用一个保留的连接，连接生命周期设为无限；
+关闭或轮换唯一连接会丢失全部表，长时间运行的整包测试也必须保留该连接。
+`sqlconnect` 的虚拟时间回归覆盖超过一分钟后仍能读取测试数据的行为。
+
 ### Layout assertions
 
 以下约定适用于新增或修改的布局测试。其余存量用例在涉及相应场景时逐步迁移。
 
 `Current`: happy-dom 没有布局引擎。组件测试通过语义元素、可访问名称或稳定的测试标记定位内容，
 验证文本、行为、状态与可访问性。清理 Tailwind 工具类断言时保留同一用例中的内容和交互检查。
-布局、溢出与断点结论由 `resource/test/*.browser.mjs` 在真实 Chromium/WebKit 与生产 CSS 下验证。
+布局、溢出与断点结论需要在真实浏览器中验证：`resource/test/*.browser.mjs` 默认使用 Chromium，
+少数套件（`admin-translated-layout`、`badge-assets-admin`、`publish-article-hard-break`）同时覆盖
+WebKit；多数套件通过 Vite 开发服务器加载组件，`line-clamp` 等少数套件读取当前提交的生产构建 CSS。
+没有对应浏览器测试的断点或布局行为仍需在目标视口人工核对，不能假定已由浏览器套件覆盖。
 
 `Current`: Flutter 布局测试使用 [共享设备配置](../../apps/mobile/packages/forum_app/test/fixtures/folded_duo.dart)
 中的窗口尺寸（`duoCoverSize`、`duoInnerPortraitSize`、`duoLandscapeSize`、`largeTabletSize`）
 与折痕（横屏 `duoDivision`、竖屏 `duoPortraitDivision`）。需要模拟带右侧安全区和文字缩放的
 半折叠横屏时使用 `setUpFoldedDuo`。特定回归场景可保留独有尺寸。验证可用边界、折痕避让、
 可点击性和溢出等不变量，避免复制实现公式。
-
-测试模式的 SQLite 内存库固定使用一个保留的连接，连接生命周期设为无限；
-关闭或轮换唯一连接会丢失全部表，长时间运行的整包测试也必须保留该连接。
-`sqlconnect` 的虚拟时间回归覆盖超过一分钟后仍能读取测试数据的行为。
 
 ## Isolated native backend journeys
 
