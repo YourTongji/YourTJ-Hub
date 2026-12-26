@@ -9,6 +9,7 @@ import 'package:forum_app/src/pages/content/content_review_sheet.dart';
 import 'package:forum_app/src/providers.dart';
 import 'package:ui_kit/ui_kit.dart';
 import 'pages_smoke_test.dart' show MemoryTokenStorage;
+import 'fixtures/folded_duo.dart';
 
 GfApiClient _client() => GfApiClient(
   dio: Dio(),
@@ -115,10 +116,10 @@ void main() {
 
   for (final (size, safe, keyboard) in [
     (const Size(402, 830), const FakeViewPadding(top: 62), 336.0),
-    (const Size(466, 634), const FakeViewPadding(right: 84), 336.0),
+    (duoCoverNoticeSize, const FakeViewPadding(right: 84), 336.0),
     (const Size(874, 358), const FakeViewPadding(left: 62, right: 62), 224.0),
     (const Size(874, 402), const FakeViewPadding(left: 62, right: 62), 224.0),
-    (const Size(678, 422), const FakeViewPadding(right: 84), 230.0),
+    (duoCoverLandscapeNoticeSize, const FakeViewPadding(right: 84), 230.0),
   ]) {
     testWidgets(
       'appeal keeps its reason, warning and submit above the keyboard on $size',

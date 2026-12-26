@@ -11,6 +11,7 @@ import 'package:forum_app/src/widgets/identity_picker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:ui_kit/ui_kit.dart';
 import 'pages_smoke_test.dart' show MemoryTokenStorage;
+import 'fixtures/folded_duo.dart';
 
 class Fixture {
   final state = <String, dynamic>{
@@ -538,8 +539,8 @@ void main() {
     );
   }
   for (final (size, padding) in [
-    (const Size(466, 634), const EdgeInsets.only(right: 84, bottom: 34)),
-    (const Size(678, 422), const EdgeInsets.only(right: 84, bottom: 34)),
+    (duoCoverNoticeSize, const EdgeInsets.only(right: 84, bottom: 34)),
+    (duoCoverLandscapeNoticeSize, const EdgeInsets.only(right: 84, bottom: 34)),
     (const Size(874, 358), const EdgeInsets.fromLTRB(62, 0, 62, 20)),
     (const Size(402, 768), const EdgeInsets.only(bottom: 20)),
   ]) {

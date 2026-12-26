@@ -156,7 +156,7 @@ void main() {
       'inline pins leave a landscape feed unobstructed (home=$home)',
       (tester) async {
         tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = const Size(678, 422);
+        tester.view.physicalSize = duoCoverLandscapeNoticeSize;
         tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
         addTearDown(tester.view.reset);
         final pages = CategoryPinsRepository();

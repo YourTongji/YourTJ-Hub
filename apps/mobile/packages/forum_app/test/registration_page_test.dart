@@ -19,6 +19,7 @@ import 'package:go_router/go_router.dart';
 import 'fixtures/page_fixtures.dart';
 import 'pages_behavior_test.dart' show NoopCache;
 import 'pages_smoke_test.dart' show MemoryTokenStorage;
+import 'fixtures/folded_duo.dart';
 
 class _Options implements HttpClientAdapter {
   _Options({
@@ -413,7 +414,7 @@ void main() {
           width: 678,
         );
         // The dev strip reserves 44 points of the 466-point landscape cover.
-        await tester.binding.setSurfaceSize(const Size(678, 422));
+        await tester.binding.setSurfaceSize(duoCoverLandscapeNoticeSize);
         final insets = FakeViewPadding(
           left: leading ? 84 : 0,
           right: leading ? 0 : 84,
@@ -755,7 +756,7 @@ void main() {
           width: 466,
         );
         // Duo cover below the development status row.
-        await tester.binding.setSurfaceSize(const Size(466, 634));
+        await tester.binding.setSurfaceSize(duoCoverNoticeSize);
         tester.view
           ..viewPadding = const FakeViewPadding(right: 84, bottom: 34)
           ..padding = const FakeViewPadding(right: 84, bottom: 34);
@@ -879,7 +880,7 @@ void main() {
           locale: const Locale('zh'),
           width: 382,
         );
-        await tester.binding.setSurfaceSize(const Size(382, 634));
+        await tester.binding.setSurfaceSize(duoCoverHudNoticeSize);
         await tester.pumpAndSettle();
         final l10n = AppLocalizations.of(
           tester.element(find.byType(LoginPage)),
@@ -1099,7 +1100,7 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         await pump(tester, register: false, width: 382);
-        await tester.binding.setSurfaceSize(const Size(382, 634));
+        await tester.binding.setSurfaceSize(duoCoverHudNoticeSize);
         await tester.pumpAndSettle();
         final l10n = AppLocalizations.of(
           tester.element(find.byType(LoginPage)),
@@ -1112,11 +1113,11 @@ void main() {
         final editor = tester.state<EditableTextState>(password);
 
         // A narrow landscape keyboard first scrolls the heading offscreen.
-        await tester.binding.setSurfaceSize(const Size(594, 422));
+        await tester.binding.setSurfaceSize(duoCoverLandscapeHudNoticeSize);
         tester.view.viewInsets = const FakeViewPadding(bottom: 193);
         await tester.pumpAndSettle();
         if (!short) {
-          await tester.binding.setSurfaceSize(const Size(867, 625));
+          await tester.binding.setSurfaceSize(duoLandscapeHudNoticeSize);
           tester.view.viewInsets = const FakeViewPadding(bottom: 227);
           await tester.pumpAndSettle();
         }
@@ -1184,7 +1185,7 @@ void main() {
       await tester.pumpAndSettle();
       for (final unfolded in [false, true, false]) {
         await tester.binding.setSurfaceSize(
-          unfolded ? const Size(867, 625) : const Size(382, 634),
+          unfolded ? duoLandscapeHudNoticeSize : duoCoverHudNoticeSize,
         );
         tester.view.viewInsets = FakeViewPadding(bottom: unfolded ? 227 : 265);
         await tester.pumpAndSettle();

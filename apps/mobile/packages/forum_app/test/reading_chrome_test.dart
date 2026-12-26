@@ -12,6 +12,7 @@ import 'package:forum_app/src/pages/schedule/scheduler_web_tip.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:ui_kit/ui_kit.dart';
 import 'fixtures/page_fixtures.dart';
+import 'fixtures/folded_duo.dart';
 
 /// One [ChromeAlignedPage] whose scroll view, visibility and chrome state the
 /// test flips directly, like a retained Home feed that swaps to a loader.
@@ -145,8 +146,8 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     for (final (size, top, rects) in const [
-      (Size(669, 951), 0.0, [Rect.fromLTWH(550, 0, 110, 70)]),
-      (Size(669, 951), 80.0, [Rect.fromLTWH(550, 0, 110, 70)]),
+      (duoInnerPortraitSize, 0.0, [Rect.fromLTWH(550, 0, 110, 70)]),
+      (duoInnerPortraitSize, 80.0, [Rect.fromLTWH(550, 0, 110, 70)]),
       // On ordinary phones UIKit reports the full-width status bar.
       (Size(402, 874), 62.0, [Rect.fromLTWH(0, 0, 402, 62)]),
     ]) {

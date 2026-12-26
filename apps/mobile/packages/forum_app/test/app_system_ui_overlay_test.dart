@@ -10,6 +10,8 @@ import 'package:forum_app/src/widgets/stickers/sticker_preview.dart';
 import 'package:image/image.dart' as img;
 import 'package:ui_kit/ui_kit.dart';
 
+import 'fixtures/folded_duo.dart';
+
 void main() {
   void usePhoneViewport(WidgetTester tester) {
     tester.view.physicalSize = const Size(393, 852);
@@ -23,7 +25,7 @@ void main() {
     testWidgets(
       'Duo image preview restores status contrast (banner: $preview)',
       (tester) async {
-        tester.view.physicalSize = const Size(466, 678);
+        tester.view.physicalSize = duoCoverSize;
         tester.view.devicePixelRatio = 1;
         tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 34);
         tester.view.padding = tester.view.viewPadding;
@@ -120,14 +122,14 @@ void main() {
 
         // On the inner portrait display the status icons are above the app.
         // The development banner must match the viewer under the system glyphs.
-        tester.view.physicalSize = const Size(669, 951);
+        tester.view.physicalSize = duoInnerPortraitSize;
         tester.view.padding = tester.view.viewPadding = const FakeViewPadding(
           top: 82,
           bottom: 34,
         );
         await tester.pumpAndSettle();
         expectStatus(Brightness.dark);
-        tester.view.physicalSize = const Size(678, 466);
+        tester.view.physicalSize = duoCoverLandscapeSize;
         tester.view.padding = tester.view.viewPadding = const FakeViewPadding(
           left: 84,
           bottom: 34,

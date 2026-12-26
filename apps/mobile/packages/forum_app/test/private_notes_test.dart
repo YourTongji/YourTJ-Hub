@@ -9,6 +9,8 @@ import 'package:forum_app/src/current_user.dart';
 import 'package:forum_app/src/private_notes.dart';
 import 'package:forum_app/src/providers.dart';
 
+import 'fixtures/folded_duo.dart';
+
 const note = PrivateNotePayload(
   targetUserId: 2,
   username: 'alice',
@@ -150,7 +152,7 @@ void main() {
   ) async {
     tester.view
       ..devicePixelRatio = 1
-      ..physicalSize = const Size(678, 422)
+      ..physicalSize = duoCoverLandscapeNoticeSize
       ..viewPadding = const FakeViewPadding(right: 84, bottom: 34)
       ..padding = const FakeViewPadding(right: 84, bottom: 34);
     addTearDown(tester.view.reset);

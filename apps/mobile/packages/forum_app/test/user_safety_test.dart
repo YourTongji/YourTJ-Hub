@@ -9,6 +9,8 @@ import 'package:forum_app/src/providers.dart';
 import 'package:forum_app/src/report_content.dart';
 import 'package:forum_app/src/user_blocks.dart';
 
+import 'fixtures/folded_duo.dart';
+
 class Tokens implements TokenStorage {
   @override
   Future<String?> read() async => null;
@@ -70,7 +72,7 @@ void main() {
     (tester) async {
       tester.view
         ..devicePixelRatio = 1
-        ..physicalSize = const Size(678, 422)
+        ..physicalSize = duoCoverLandscapeNoticeSize
         ..viewPadding = const FakeViewPadding(left: 84, bottom: 34)
         ..padding = const FakeViewPadding(left: 84, bottom: 34);
       addTearDown(tester.view.reset);

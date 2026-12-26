@@ -24,6 +24,7 @@ void main() {
       const hinge = duoDivision;
       final FoldableLayoutMetrics metrics = FoldableLayoutMetrics.resolve(
         size: duoLandscapeSize,
+        safeArea: const EdgeInsets.only(right: 84, bottom: 20),
         nativeWindow: GfNativeWindowSnapshot(
           size: duoLandscapeSize,
           safeArea: const EdgeInsets.only(right: 84, bottom: 20),
@@ -53,6 +54,20 @@ void main() {
         find.byType(GfAdaptiveSplitView),
       );
       expect(split.preset, GfSplitPreset.chat);
+      final Rect masterRect = tester.getRect(
+        find.byKey(GfAdaptiveSplitView.masterPaneKey),
+      );
+      final Rect detailRect = tester.getRect(
+        find.byKey(GfAdaptiveSplitView.detailPaneKey),
+      );
+      if (folded) {
+        expect(masterRect.overlaps(hinge), isFalse);
+        expect(detailRect.overlaps(hinge), isFalse);
+        expect(masterRect.right, lessThanOrEqualTo(hinge.left));
+        expect(detailRect.left, greaterThanOrEqualTo(hinge.right));
+      } else {
+        expect(detailRect.left, closeTo(masterRect.right, 0.01));
+      }
 
       // WeChat 8.0.81 Duo master chrome: circular glass new-message orb + glass search pill.
       expect(
@@ -70,6 +85,23 @@ void main() {
     },
     variant: posture,
   );
+
+  for (final size in [duoCoverSize, duoInnerPortraitSize]) {
+    testWidgets('compact posture $size keeps the messages directory single-pane', (
+      WidgetTester tester,
+    ) async {
+      await pumpChat(
+        tester,
+        surfaceSize: size,
+        targetUserId: null,
+        messages: [makeChatMessage(1)],
+      );
+      expect(find.byKey(GfAdaptiveSplitView.detailPaneKey), findsNothing);
+      expect(find.byKey(GfAdaptiveSplitView.dividerKey), findsNothing);
+      expect(find.byType(GfConversationRow), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets(
     'landscape keyboard crunch preserves split columns, compacts composer, and keeps draft/scroll intact',
