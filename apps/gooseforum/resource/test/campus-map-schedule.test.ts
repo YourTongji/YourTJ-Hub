@@ -121,6 +121,47 @@ it('converts a selected date to the course module week and weekday', async () =>
   wrapper.unmount()
 })
 
+it('keeps period selection visible and effective when querying a date', async () => {
+  api.calendars.mockResolvedValue([{ calendarId: 122, calendarName: 'Current term', startDate: '2026-09-07', endDate: '2027-01-31' }])
+  api.latest.mockResolvedValue({ latestSyncAt: null })
+  api.byTime.mockResolvedValue({ courses: [{ courseCode: 'DATE101', courseName: '日期课程' }] })
+  api.details.mockResolvedValue({ DATE101: [{ campus: '嘉定校区', teachingClassId: 1, arrangementInfo: [
+    { arrangementText: '上午', occupyDay: 1, occupyTime: [1, 2], occupyWeek: [2], occupyRoom: '安楼A101' },
+    { arrangementText: '下午', occupyDay: 1, occupyTime: [5, 6], occupyWeek: [2], occupyRoom: '博楼B201' },
+    { arrangementText: '其他周', occupyDay: 1, occupyTime: [5, 6], occupyWeek: [1], occupyRoom: '博楼B202' },
+  ] }] })
+  const wrapper = mount(CampusMapSchedulePanel, {
+    props: { resolveLocation: vi.fn() },
+    global: { plugins: [createI18n({ legacy: false, locale: 'zh', messages: { zh } })] },
+  })
+  await flushPromises()
+  // Select a non-default period before changing modes. The retained filter must remain visible.
+  await wrapper.findAll('select')[3]!.setValue('3')
+  await wrapper.findAll('select')[1]!.setValue('true')
+  await wrapper.get('input[type="date"]').setValue('2026-09-14')
+  const period = wrapper.findAll('.atlas-schedule__filters select')
+  expect(period).toHaveLength(1)
+  expect(period[0]!.element.value).toBe('3')
+  await wrapper.get('.atlas-schedule__submit').trigger('click')
+  await flushPromises()
+  expect(api.byTime).toHaveBeenLastCalledWith(122, 1, 3, true)
+  expect(wrapper.findAll('.atlas-schedule__list button')).toHaveLength(1)
+  expect(wrapper.text()).toContain('博楼B201')
+  expect(wrapper.text()).not.toContain('安楼A101')
+  expect(wrapper.text()).not.toContain('博楼B202')
+  await period[0]!.setValue('1')
+  expect(wrapper.findAll('.atlas-schedule__list button')).toHaveLength(0)
+  await wrapper.get('.atlas-schedule__submit').trigger('click')
+  await flushPromises()
+  expect(api.byTime).toHaveBeenLastCalledWith(122, 1, 1, true)
+  expect(wrapper.findAll('.atlas-schedule__list button')).toHaveLength(1)
+  expect(wrapper.text()).toContain('安楼A101')
+  expect(wrapper.text()).not.toContain('博楼B201')
+  await wrapper.findAll('select')[1]!.setValue('false')
+  expect(wrapper.findAll('select')[3]!.element.value).toBe('1')
+  wrapper.unmount()
+})
+
 it('keeps period-12 arrangements for historical 12-section calendars', async () => {
   api.calendars.mockResolvedValue([{ calendarId: 119, calendarName: '2024-2025学年第二学期' }])
   api.latest.mockResolvedValue({ latestSyncAt: '2026-09-23' })
