@@ -32,6 +32,7 @@ const listRef = ref<HTMLDivElement | null>(null)
 
 let debounceTimer: number | undefined
 let abortController: AbortController | null = null
+let searchGeneration = 0
 
 const hasQuery = computed(() => query.value.trim().length > 0)
 
@@ -60,28 +61,40 @@ const displayedResults = computed(() => groupedResults.value.flatMap((group) => 
 const activeItem = computed(() => displayedResults.value[activeIndex.value] ?? null)
 const activeId = computed(() => (activeItem.value ? `wiki-search-option-${activeIndex.value}` : undefined))
 
-function runSearch(raw: string) {
+function cancelSearch() {
+  searchGeneration++
   window.clearTimeout(debounceTimer)
   abortController?.abort()
+  abortController = null
+}
+
+function runSearch(raw: string) {
+  cancelSearch()
+  const generation = searchGeneration
   const trimmed = raw.trim()
+  // A visible query change invalidates the old keyboard selection immediately,
+  // including the debounce interval before a new request starts.
+  results.value = []
+  total.value = 0
+  activeIndex.value = -1
   if (!trimmed) {
     status.value = 'idle'
-    results.value = []
-    total.value = 0
-    activeIndex.value = -1
     return
   }
   status.value = 'loading'
   debounceTimer = window.setTimeout(async () => {
-    abortController = new AbortController()
+    if (generation !== searchGeneration || !panelOpen.value) return
+    const controller = new AbortController()
+    abortController = controller
+    // The query text alone cannot distinguish A → B → A. Abort is best-effort:
+    // a stale body parse or non-AbortError must not change the current panel.
+    const isCurrent = () => generation === searchGeneration && !controller.signal.aborted &&
+      panelOpen.value && query.value.trim() === trimmed
     try {
-      const resp: WikiSearchResponse = await searchWikiPages(trimmed, abortController.signal)
-      if (query.value.trim() !== resp.query) return // 竞态：输入已变化
+      const resp: WikiSearchResponse = await searchWikiPages(trimmed, controller.signal)
+      if (!isCurrent() || resp.query !== trimmed) return
       if (resp.searchUnavailable) {
         status.value = 'unavailable'
-        results.value = []
-        total.value = 0
-        activeIndex.value = -1
         return
       }
       results.value = resp.items
@@ -89,10 +102,10 @@ function runSearch(raw: string) {
       status.value = resp.items.length ? 'results' : 'empty'
       activeIndex.value = resp.items.length ? 0 : -1
     } catch (err) {
-      if ((err as Error).name === 'AbortError') return
+      if (!isCurrent() || (err as Error).name === 'AbortError') return
       status.value = 'unavailable'
-      results.value = []
-      activeIndex.value = -1
+    } finally {
+      if (abortController === controller) abortController = null
     }
   }, 120)
 }
@@ -101,6 +114,7 @@ watch(query, (value) => runSearch(value))
 
 // ---- 键盘导航：↑↓ 循环选择 / Enter 跳转 / Esc 由 reka-ui Dialog 处理 ----
 function handleInputKeydown(event: KeyboardEvent) {
+  if (status.value !== 'results') return
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     if (displayedResults.value.length === 0) return
@@ -168,8 +182,7 @@ watch(panelOpen, (open) => {
     total.value = 0
     status.value = 'idle'
     activeIndex.value = -1
-    window.clearTimeout(debounceTimer)
-    abortController?.abort()
+    cancelSearch()
   } else {
     requestAnimationFrame(() => {
       if (panelOpen.value) inputRef.value?.focus()
@@ -180,8 +193,7 @@ watch(panelOpen, (open) => {
 onMounted(() => document.addEventListener('keydown', handleGlobalKeydown))
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', handleGlobalKeydown)
-  window.clearTimeout(debounceTimer)
-  abortController?.abort()
+  cancelSearch()
   // 离开 wiki 模式时关闭共享面板，避免重新进入时残留弹出。
   if (panelOpen.value) closePanel()
 })

@@ -136,6 +136,97 @@ describe('WikiSearchPanel grouped result navigation', () => {
     expect(window.location.assign).not.toHaveBeenCalled()
   })
 
+  test('editing a nonempty query immediately invalidates the previous keyboard selection', async () => {
+    const input = await search()
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expectActive(input, 1)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
+      result: { query: '课程', total: 1, items: [searchItem('B', 'new', ['s-5'])] },
+    })))
+    await input.setValue('课程')
+    expect(options()).toHaveLength(0)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(window.location.assign).not.toHaveBeenCalled()
+    expect(input.attributes('aria-activedescendant')).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(120)
+    await flushPromises()
+    expectActive(input, 0)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(window.location.assign).toHaveBeenCalledExactlyOnceWith('/wiki/B/new#s-5')
+    expect(consumeWikiJumpState()).toEqual({ query: '课程', anchors: ['s-5'] })
+  })
+
+  test('a superseded request failure cannot replace current results', async () => {
+    const input = await search()
+    let rejectOld!: (error: Error) => void
+    const slow = new Promise<Response>((_resolve, reject) => { rejectOld = reject })
+    const fetcher = vi.fn().mockReturnValueOnce(slow).mockResolvedValueOnce(Response.json({
+      result: { query: '最新', total: 1, items: [searchItem('B', 'latest', ['s-6'])] },
+    }))
+    vi.stubGlobal('fetch', fetcher)
+    await input.setValue('过期')
+    await vi.advanceTimersByTimeAsync(120)
+    await input.setValue('最新')
+    await vi.advanceTimersByTimeAsync(120)
+    await flushPromises()
+    expectActive(input, 0)
+    rejectOld(new Error('Old response failed'))
+    await flushPromises()
+    expectActive(input, 0)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(window.location.assign).toHaveBeenCalledExactlyOnceWith('/wiki/B/latest#s-6')
+  })
+
+  test('only the newest request for a repeated query can supply results', async () => {
+    const input = await search()
+    let resolveOld!: (response: Response) => void
+    const slow = new Promise<Response>(resolve => { resolveOld = resolve })
+    const fetcher = vi.fn().mockReturnValueOnce(slow).mockResolvedValueOnce(Response.json({
+      result: { query: '重复', total: 1, items: [searchItem('B', 'newer', ['s-7'])] },
+    }))
+    vi.stubGlobal('fetch', fetcher)
+    await input.setValue('重复')
+    await vi.advanceTimersByTimeAsync(120)
+    await input.setValue('其他')
+    await input.setValue('重复')
+    await vi.advanceTimersByTimeAsync(120)
+    await flushPromises()
+    expectActive(input, 0)
+    resolveOld(Response.json({
+      result: { query: '重复', total: 1, items: [searchItem('A', 'older', ['s-8'])] },
+    }))
+    await flushPromises()
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(window.location.assign).toHaveBeenCalledExactlyOnceWith('/wiki/B/newer#s-7')
+  })
+
+  test('closing and reopening invalidates a late failure from the previous panel', async () => {
+    const input = await search()
+    let rejectOld!: (error: Error) => void
+    const slow = new Promise<Response>((_resolve, reject) => { rejectOld = reject })
+    const fetcher = vi.fn().mockReturnValueOnce(slow).mockResolvedValueOnce(Response.json({
+      result: { query: '选课', total: 1, items: [searchItem('A', 'reopened', ['s-9'])] },
+    }))
+    vi.stubGlobal('fetch', fetcher)
+    await input.setValue('迟到')
+    await vi.advanceTimersByTimeAsync(120)
+    closePanel()
+    await flushPromises()
+    openPanel()
+    await flushPromises()
+    const reopened = new DOMWrapper(document.querySelector<HTMLInputElement>('[role="combobox"]')!)
+    await reopened.setValue('选课')
+    await vi.advanceTimersByTimeAsync(120)
+    await flushPromises()
+    expectActive(reopened, 0)
+    expect(fetcher.mock.calls[0]![1].signal.aborted).toBe(true)
+    rejectOld(new Error('Old panel failed'))
+    await flushPromises()
+    expectActive(reopened, 0)
+    await reopened.trigger('keydown', { key: 'Enter' })
+    expect(window.location.assign).toHaveBeenCalledExactlyOnceWith('/wiki/A/reopened#s-9')
+  })
+
   test('closing and reopening the panel removes the previous selection', async () => {
     const input = await search()
     await input.trigger('keydown', { key: 'ArrowDown' })

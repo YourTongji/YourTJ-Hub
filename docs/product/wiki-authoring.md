@@ -40,7 +40,9 @@ The public endpoint is `GET /api/wiki/search`:
   200 and returns an empty item list so Wiki reading remains available.
 - The search panel distinguishes an empty successful search from an unavailable search. HTTP
   errors, invalid JSON, and missing result envelopes show the existing unavailable message,
-  not the no-results message; a later query can retry normally.
+  not the no-results message; a later query can retry normally. Changing the query immediately clears
+  the previous keyboard selection; only the latest request may show results or an error, including
+  when the same query is entered again or the panel is reopened.
 
 Search snippets contain `<mark>` tags only for matched text. Search-rendering code escapes all other
 HTML, so Markdown text that looks like an HTML tag remains visible as text rather than executable
