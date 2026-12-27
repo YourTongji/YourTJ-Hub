@@ -295,7 +295,7 @@ describe('WikiSearchPanel grouped result navigation', () => {
   test('normalizes query whitespace in the same way as the backend', async () => {
     const input = await search()
     const fetcher = vi.fn().mockResolvedValue(Response.json({
-      result: { query: '课程', total: 1, items: [searchItem('B', 'trimmed', ['s-12'])] },
+      result: { query: '课程', total: 1, items: [searchItem('B', '课程指南', ['s-12'])] },
     }))
     vi.stubGlobal('fetch', fetcher)
     await input.setValue('\u0085课程\u0085')
@@ -303,6 +303,20 @@ describe('WikiSearchPanel grouped result navigation', () => {
     await flushPromises()
     expectActive(input, 0)
     expect(new URL(fetcher.mock.calls[0]![0], window.location.origin).searchParams.get('q')).toBe('课程')
+    expect(options()[0]!.querySelector('mark')?.textContent).toBe('课程')
+  })
+
+  test('saves the normalized query that produced the matched anchors', async () => {
+    const input = await search()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
+      result: { query: '课程', total: 1, items: [searchItem('B', '课程指南', ['s-12'])] },
+    })))
+    await input.setValue('\u0085课程\u0085')
+    await vi.advanceTimersByTimeAsync(120)
+    await flushPromises()
+    expectActive(input, 0)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(consumeWikiJumpState()).toEqual({ query: '课程', anchors: ['s-12'] })
   })
 
   test('closing and reopening the panel removes the previous selection', async () => {

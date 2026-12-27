@@ -39,7 +39,8 @@ let searchGeneration = 0
 function normalizeQuery(value: string) {
   return value.trim().replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
 }
-const hasQuery = computed(() => normalizeQuery(query.value).length > 0)
+const normalizedQuery = computed(() => normalizeQuery(query.value))
+const hasQuery = computed(() => normalizedQuery.value.length > 0)
 
 // JSON is untyped at runtime. Check fields used by the panel before storing an
 // item: render-time exceptions are outside the asynchronous request catch.
@@ -108,7 +109,7 @@ function runSearch(raw: string) {
     // The query text alone cannot distinguish A → B → A. Abort is best-effort:
     // a stale body parse or non-AbortError must not change the current panel.
     const isCurrent = () => generation === searchGeneration && !controller.signal.aborted &&
-      panelOpen.value && normalizeQuery(query.value) === trimmed
+      panelOpen.value && normalizedQuery.value === trimmed
     try {
       const resp: WikiSearchResponse = await searchWikiPages(trimmed, controller.signal)
       if (!isCurrent()) return
@@ -168,7 +169,7 @@ function scrollActiveIntoView() {
 function jumpTo(item: WikiSearchItem) {
   const anchor = item.anchors[0] ?? ''
   if (item.anchors.length) {
-    saveWikiJumpState({ query: query.value, anchors: item.anchors })
+    saveWikiJumpState({ query: normalizedQuery.value, anchors: item.anchors })
   }
   closePanel()
   window.location.assign(`/wiki/${encodeWikiPath(item.path)}${anchor ? `#${anchor}` : ''}`)
@@ -323,7 +324,7 @@ const sanitizeMarkup = sanitizeHighlightMarkup
                   @click="jumpTo(item)"
                 >
                   <span class="flex min-w-0 items-center gap-2">
-                    <span class="min-w-0 flex-1 truncate text-sm font-semibold text-base-content" v-html="highlight(item.title, query)" />
+                    <span class="min-w-0 flex-1 truncate text-sm font-semibold text-base-content" v-html="highlight(item.title, normalizedQuery)" />
                     <span
                       class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold"
                       :class="item.hitType === 'title' ? 'bg-primary/10 text-primary' : 'bg-base-200 text-base-content/55'"
