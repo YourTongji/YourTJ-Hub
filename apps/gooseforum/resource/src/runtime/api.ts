@@ -1270,7 +1270,7 @@ export async function wearBadge(badgeCode: string): Promise<boolean> {
   return true
 }
 
-export async function saveUserEmail(email: string, password: string): Promise<boolean> {
+export async function saveUserEmail(email: string, password: string): Promise<string | undefined> {
   const response = await feedFetch('/api/set-user-email', {
     method: 'POST',
     headers: {
@@ -1278,8 +1278,7 @@ export async function saveUserEmail(email: string, password: string): Promise<bo
     },
     body: JSON.stringify({ email, password }),
   })
-  await readApiResponse<unknown>(response, t('api.emailSaveFailed'))
-  return true
+  return (await readApiEnvelope<unknown>(response, t('api.emailSaveFailed'))).messageCode
 }
 
 export type ActivationStatus = components['schemas']['ActivationStatus']

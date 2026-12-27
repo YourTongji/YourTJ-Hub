@@ -3662,7 +3662,7 @@ export default {
     },
     emailChangePending: {
       title: 'E-Mail-Wechsel läuft:',
-      description: 'Eine Bestätigungs-E-Mail wurde an {email} gesendet. Der Wechsel wird erst nach der Bestätigung wirksam. Bis dahin funktionieren Anmeldung und Passwort-Wiederherstellung wie gewohnt.',
+      description: 'Die neue Adresse {email} muss noch bestätigt werden. Falls die Bestätigungs-E-Mail nicht angekommen ist, kannst du sie unten erneut anfordern. Bis zur Bestätigung bleibt deine aktuelle Adresse für Anmeldung und Passwort-Wiederherstellung gültig.',
       resend: 'Bestätigung erneut senden',
     },
     easterEgg: {
@@ -4134,6 +4134,9 @@ export default {
       notFound: 'Benutzer nicht gefunden',
       updateFailed: 'Aktualisieren der Benutzerinformationen fehlgeschlagen',
       updateSuccess: 'Erfolgreich aktualisiert',
+      emailChange: {
+        emailRetry: 'Deine neue E-Mail-Adresse wartet auf Bestätigung. Der Versandauftrag konnte nicht bestätigt werden. Wenn keine E-Mail ankommt, sende sie in den E-Mail-Einstellungen erneut.',
+      },
     },
     auth: {
       required: 'Melde dich an, bevor du fortfährst',

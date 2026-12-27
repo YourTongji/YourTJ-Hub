@@ -1599,10 +1599,10 @@ class EmailChangeUserRepository extends EmptySessionsUserRepository {
   final void Function(String)? onChanged;
 
   @override
-  Future<bool> setUserEmail(String email, String password) async {
+  Future<String> setUserEmail(String email, String password) async {
     if (fail) throw Exception('email change failed');
     onChanged?.call(email);
-    return true;
+    return 'user.updateSuccess';
   }
 }
 

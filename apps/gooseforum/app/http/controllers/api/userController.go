@@ -165,8 +165,9 @@ func EditUserEmail(req component.BetterRequest[EditUserEmailReq]) component.Resp
 	userEntity.PendingEmail = newEmail
 	userEntity.PendingEmailAt = &now
 	// 新邮箱：变更确认邮件（令牌绑定 pending_email）。
-	if err = emailactivationservice.SendPendingEmailActivation(&userEntity, newEmail); err != nil {
-		slog.Info("换绑确认邮件发送失败", "error", err)
+	confirmationErr := emailactivationservice.SendPendingEmailActivation(&userEntity, newEmail)
+	if confirmationErr != nil {
+		slog.Info("换绑确认邮件入队未获确认", "error", confirmationErr)
 	}
 
 	// 旧邮箱：变更申请通知（失败只记日志，不阻断成功响应；这是邮箱所有者
@@ -183,6 +184,9 @@ func EditUserEmail(req component.BetterRequest[EditUserEmailReq]) component.Resp
 		}
 	}
 
+	if confirmationErr != nil {
+		return component.SuccessResponseCode("新邮箱已暂存，确认邮件发送状态未确认。如未收到，请在邮箱设置重发。", component.MessageUserEmailChangeEmailRetry, nil)
+	}
 	return component.SuccessResponseCode("验证邮件已发送，请在新邮箱完成确认", component.MessageUserUpdateSuccess, nil)
 }
 

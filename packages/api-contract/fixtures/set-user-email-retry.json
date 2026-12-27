@@ -1,0 +1,5 @@
+{
+  "result": "新邮箱已暂存，确认邮件发送状态未确认。如未收到，请在邮箱设置重发。",
+  "code": 0,
+  "messageCode": "user.emailChange.emailRetry"
+}

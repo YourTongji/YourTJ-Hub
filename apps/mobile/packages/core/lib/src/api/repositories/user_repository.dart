@@ -102,12 +102,12 @@ class UserRepository {
   }
 
   /// 修改绑定邮箱(后端 set-user-email 需登录密码 re-auth,改后需重新验证)。
-  Future<bool> setUserEmail(String email, String password) async {
-    await _client.post<Object?>(
+  Future<String> setUserEmail(String email, String password) async {
+    final response = await _client.postEnvelope<Object?>(
       '/api/set-user-email',
       body: {'email': email, 'password': password},
     );
-    return true;
+    return response.messageCode ?? '';
   }
 
   Future<void> saveUserName(String username) async {

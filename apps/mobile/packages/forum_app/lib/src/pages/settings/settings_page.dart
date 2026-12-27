@@ -24,6 +24,7 @@ import '../../local/writing_store.dart';
 import '../../messages/chat_drafts.dart';
 import '../../asset_url.dart';
 import '../../server_messages.dart';
+import '../../server_message_catalog.dart';
 import '../../theme_mode.dart';
 import '../../theme/glass_preferences_provider.dart';
 import '../../navigation_style.dart';
@@ -584,9 +585,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final epoch = ref.read(offlineCacheEpochProvider);
     final repository = ref.read(userRepositoryProvider);
     bool isCurrent() => mounted && epoch == ref.read(offlineCacheEpochProvider);
-    final saved = await _showAccountDialog<bool>(
+    final messageCode = await _showAccountDialog<String>(
       epoch,
-      _SettingsCredentialDialog<bool>(
+      _SettingsCredentialDialog<String>(
         title: l10n.settingsEmail,
         submitLabel: l10n.commonSave,
         isCurrent: isCurrent,
@@ -611,8 +612,16 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
             : l10n.settingsEmailFailed(resolveErrorMessage(l10n, error)),
       ),
     );
-    if (saved != true || !mounted || !isCurrent()) return;
-    showGfToast(context, l10n.settingsEmailChangeStaged);
+    if (messageCode == null || !mounted || !isCurrent()) return;
+    const emailRetry = 'user.emailChange.emailRetry';
+    final catalog =
+        serverMessageCatalog[l10n.localeName] ?? serverMessageCatalog['en'];
+    showGfToast(
+      context,
+      messageCode == emailRetry
+          ? (catalog?[emailRetry] ?? l10n.commonLoadFailed)
+          : l10n.settingsEmailChangeStaged,
+    );
     // Recreate the owner status reader immediately: loading /settings alone does
     // not invalidate its verified/pending snapshot or cancel an old status read.
     setState(() => _activationRevision++);
