@@ -132,23 +132,46 @@ describe('StickerPicker 表情包选择面板（MADR 0030）', () => {
     wrapper.unmount()
   })
 
-  test('点击面板外 emit close；编辑器（.vditor）内点击不关闭', async () => {
+  test('只保留本编辑器表情包触发器与面板内部，正文和其他编辑器点击关闭', async () => {
     getForumStickers.mockResolvedValue(stickers)
     const StickerPicker = await importStickerPicker()
-    const wrapper = mountPicker(StickerPicker)
-    await flushPromises()
-    await nextTick()
-
-    const editorHost = document.createElement('div')
-    editorHost.className = 'vditor'
-    document.body.appendChild(editorHost)
-    editorHost.dispatchEvent(new Event('pointerdown', { bubbles: true }))
-    expect(wrapper.emitted('close')).toBeUndefined()
-
-    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
-    expect(wrapper.emitted('close')).toHaveLength(1)
-    editorHost.remove()
-    wrapper.unmount()
+    const wrapper = mount(StickerPicker, {
+      props: { open: true },
+      global: { plugins: [i18n], stubs: { teleport: true } },
+      attachTo: document.body,
+    })
+    const fixture = document.createElement('div')
+    fixture.className = 'vditor vditor-official'
+    fixture.innerHTML = '<div class="vditor-toolbar"><button data-type="sticker"><span>贴纸</span></button><button data-type="emoji">表情</button><button data-type="more">更多</button><div class="vditor-hint"><button data-type="sticker"><span>更多贴纸</span></button></div></div><div contenteditable="true">正文</div>'
+    const other = fixture.cloneNode(true) as HTMLElement
+    // The actual three picker hosts render the panel and its editor as siblings.
+    wrapper.element.parentElement!.prepend(fixture)
+    document.body.appendChild(other)
+    const down = (target: Element) => {
+      const event = new Event('pointerdown', { bubbles: true, cancelable: true })
+      target.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+    }
+    try {
+      await flushPromises()
+      await nextTick()
+      down(wrapper.get('.gf-sticker-cell').element)
+      down(fixture.querySelector('button[data-type="sticker"] span')!)
+      down(fixture.querySelector('.vditor-hint button[data-type="sticker"] span')!)
+      expect(wrapper.emitted('close')).toBeUndefined()
+      down(fixture.querySelector('[contenteditable]')!)
+      expect(wrapper.emitted('close')).toHaveLength(1)
+      down(fixture.querySelector('[data-type="emoji"]')!)
+      expect(wrapper.emitted('close')).toHaveLength(2)
+      down(other.querySelector('[data-type="sticker"]')!)
+      expect(wrapper.emitted('close')).toHaveLength(3)
+      down(document.body)
+      expect(wrapper.emitted('close')).toHaveLength(4)
+    } finally {
+      other.remove()
+      fixture.remove()
+      wrapper.unmount()
+    }
   })
 
   test('关闭后卸载外部点击监听：再次分发不再 emit', async () => {

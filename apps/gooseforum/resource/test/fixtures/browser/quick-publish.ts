@@ -10,4 +10,4 @@ await setLocale('zh')
 const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/', component: { template: '<div />' } }] })
 const layout = { viewer: { isAuthenticated: true, id: 1, username: 'viewer' }, sidebar: { categories: [{ id: 101, label: '学习', color: '#10b981', url: '/c/101' }], activeKey: '' }, posting: { maxTitleLength: 100 }, theme: { current: 'gf-light' } } as unknown as LayoutPayload
 createApp({ render: () => h(QuickPublishModal, { layout }) }).use(router).use(i18n).mount('#app')
-useQuickPublish().openQuickPublish(2)
+useQuickPublish().openQuickPublish(new URLSearchParams(location.search).get('type') === '1' ? 1 : 2)

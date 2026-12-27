@@ -102,3 +102,36 @@ describe('桌面端编辑器工具栏（issue #1630）', () => {
     plain.unmount()
   })
 })
+
+test('emoji dismisses on outside pointerdown without eating input or closing its own trigger and choices', () => {
+  mockViewport(false)
+  const wrapper = mount(VditorOfficial, {
+    props: { placeholder: '', modelValue: '', stickerPicker: true },
+    global: { plugins: [i18n] },
+    attachTo: document.body,
+  })
+  const root = wrapper.get('.vditor-official').element
+  // Vditor creates equivalent DOM when its runtime assets are ready.
+  // Keep the component document event lifecycle real while avoiding network.
+  root.innerHTML = '<div class="vditor-toolbar"><div><button data-type="emoji"><span>表情</span></button><div class="vditor-panel" style="display:block"><div class="vditor-emojis"><button>😀</button></div></div></div><button data-type="sticker">表情包</button></div><div contenteditable="true">正文</div>'
+  const panel = root.querySelector<HTMLElement>('.vditor-panel')!
+  const down = (target: Element) => {
+    const event = new Event('pointerdown', { bubbles: true, cancelable: true })
+    target.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(false)
+  }
+  try {
+    down(root.querySelector('[data-type="emoji"] span')!)
+    expect(panel.style.display).toBe('block')
+    down(panel.querySelector('button')!)
+    expect(panel.style.display).toBe('block')
+    down(document.body)
+    expect(panel.style.display).toBe('none')
+    panel.style.display = 'block'
+    down(root.querySelector('[contenteditable]')!)
+    expect(panel.style.display).toBe('none')
+    panel.style.display = 'block'
+    down(root.querySelector('[data-type="sticker"]')!)
+    expect(panel.style.display).toBe('none')
+  } finally { wrapper.unmount() }
+})

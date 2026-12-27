@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict'
+import { after, before, test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
+import { createServer } from 'vite'
+
+let server, browser, origin
+before(async () => {
+  server = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), server: { host: '127.0.0.1', port: 0, open: false } })
+  await server.listen()
+  origin = `http://127.0.0.1:${server.httpServer.address().port}`
+  browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : {})
+})
+after(async () => { await browser?.close(); await server?.close() })
+
+const sticker = { name: 'huaji', displayName: '滑稽', url: '/sticker/huaji.png', pack: 'official' }
+const surfaces = [
+  { name: 'quick moment', path: 'quick-publish.html', outsideText: '快速发布' },
+  { name: 'quick question', path: 'quick-publish.html?type=1', outsideText: '快速发布' },
+  { name: 'publish page', path: 'publish-images.html', outsideSelector: 'input[placeholder="输入内容标题"]' },
+  { name: 'reply composer', path: 'reply-draft.html', outsideSelector: '#post-composer-title' },
+]
+
+async function clickToolbar(page, type) {
+  const button = page.locator(`.vditor-toolbar button[data-type="${type}"]`).first()
+  if (!(await button.isVisible())) await page.locator('.vditor-toolbar button[data-type="more"]').click()
+  await button.click()
+  return button
+}
+
+// Click real unobscured editor text or blank space rather than dispatching a
+// synthetic click through the overlay. First scroll the editable into view.
+async function clickBody(page, editor, onText) {
+  await editor.scrollIntoViewIfNeeded()
+  const point = await editor.evaluate((el, onText) => {
+    const visible = (x, y) => {
+      const hit = document.elementFromPoint(x, y)
+      return hit && el.contains(hit)
+    }
+    const rect = el.getBoundingClientRect()
+    if (onText) {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+      let node
+      while ((node = walker.nextNode())) {
+        if (!node.textContent.trim()) continue
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        for (const line of range.getClientRects()) {
+          const x = line.left + Math.min(4, line.width / 2)
+          const y = line.top + line.height / 2
+          if (visible(x, y)) return { x, y }
+        }
+      }
+    } else {
+      // A point to the right of the short test sentence is editable blank space.
+      for (let y = rect.top + 8; y < rect.bottom - 8; y += 8) {
+        for (let x = rect.right - 12; x > rect.left + rect.width * 0.6; x -= 12) {
+          if (visible(x, y)) return { x, y }
+        }
+      }
+    }
+    return null
+  }, onText)
+  assert.ok(point, 'an actual outside-panel editor click target is visible')
+  await page.mouse.click(point.x, point.y)
+  assert.ok(await editor.evaluate(el => el.contains(document.activeElement) || document.activeElement === el))
+}
+
+for (const width of [1280, 390]) for (const surface of surfaces) {
+  test(`editor emoji/sticker outside dismissal in ${surface.name} at ${width}px`, async () => {
+    const page = await browser.newPage({ viewport: { width, height: 950 } })
+    try {
+      await page.route('**/api/forum/anonymous/state', route => route.fulfill({ status: 503, json: { code: 1, messageCode: 'anonymous.unavailable' } }))
+      await page.route('**/api/forum/stickers', route => route.fulfill({ json: { code: 0, result: [sticker] } }))
+      await page.route('**/api/forum/sticker-packs', route => route.fulfill({ json: { code: 0, result: [] } }))
+      await page.route('**/api/forum/my-sticker-packs', route => route.fulfill({ json: { code: 0, result: [] } }))
+      await page.route('**/api/forum/my-stickers', route => route.fulfill({ json: { code: 0, result: [] } }))
+      await page.route('**/api/forum/stickers/resolve', route => route.fulfill({ json: { code: 0, result: [sticker] } }))
+      await page.route('**/sticker/huaji.png', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="30" fill="orange"/></svg>' }))
+      await page.goto(`${origin}/assets/test/fixtures/browser/${surface.path}`)
+      const editor = page.locator('.vditor [contenteditable="true"]:visible').first()
+      await editor.waitFor()
+      const emojiPanel = page.locator('.vditor-panel:has(.vditor-emojis)').first()
+      const stickerPanel = page.locator('.gf-sticker-picker')
+      const outside = surface.outsideText
+        ? page.getByText(surface.outsideText, { exact: true }).first()
+        : page.locator(surface.outsideSelector).first()
+      const panels = { emoji: emojiPanel, sticker: stickerPanel }
+      for (const type of ['emoji', 'sticker']) {
+        for (const where of ['text', 'blank', 'header']) {
+          await editor.fill('正文')
+          await clickToolbar(page, type)
+          await panels[type].waitFor({ state: 'visible' })
+          if (where === 'header') await outside.click()
+          else {
+            await clickBody(page, editor, where === 'text')
+            await page.keyboard.insertText('续')
+            assert.match(await editor.innerText(), /续/)
+          }
+          await panels[type].waitFor({ state: 'hidden' })
+        }
+      }
+      // Existing trigger is never prematurely handled by the document listener.
+      // The narrow toolbar can hide the sticker row inside More after selection.
+      // In that case More is itself an outside action; reopening the row works.
+      const stickerButton = await clickToolbar(page, 'sticker')
+      await stickerPanel.waitFor({ state: 'visible' })
+      if (await stickerButton.isVisible()) await stickerButton.click()
+      else await page.locator('.vditor-toolbar button[data-type="more"]').click()
+      await stickerPanel.waitFor({ state: 'hidden' })
+      await clickToolbar(page, 'sticker')
+      await stickerPanel.waitFor({ state: 'visible' })
+      await stickerPanel.locator('.gf-sticker-tab-text').first().click()
+      await stickerPanel.waitFor({ state: 'visible' })
+      await clickToolbar(page, 'emoji')
+      await emojiPanel.waitFor({ state: 'visible' })
+      await stickerPanel.waitFor({ state: 'hidden' })
+      const emojiButton = page.locator('.vditor-toolbar button[data-type="emoji"]').first()
+      if (await emojiButton.isVisible()) {
+        await emojiButton.click()
+        await emojiPanel.waitFor({ state: 'hidden' })
+        await clickToolbar(page, 'emoji')
+        await emojiPanel.waitFor({ state: 'visible' })
+      }
+      const beforeEmoji = await editor.innerHTML()
+      await emojiPanel.locator('button[data-value]').first().click()
+      await emojiPanel.waitFor({ state: 'hidden' })
+      await page.waitForFunction(before => {
+        const el = [...document.querySelectorAll('.vditor [contenteditable="true"]')].find(node => node.getClientRects().length)
+        return el && el.innerHTML !== before
+      }, beforeEmoji)
+      await clickToolbar(page, 'emoji')
+      await emojiPanel.waitFor({ state: 'visible' })
+      await clickToolbar(page, 'sticker')
+      await stickerPanel.waitFor({ state: 'visible' })
+      await emojiPanel.waitFor({ state: 'hidden' })
+      // Internal sticker choice must still insert rather than being dismissed
+      // on pointerdown before its click handler.
+      await stickerPanel.locator('.gf-sticker-cell').first().click()
+      await stickerPanel.waitFor({ state: 'hidden' })
+      await page.waitForFunction(() => document.querySelector('.vditor [contenteditable="true"] .gf-sticker-inline') !== null)
+    } finally { await page.close() }
+  })
+}
