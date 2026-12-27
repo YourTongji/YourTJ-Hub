@@ -83,6 +83,8 @@ const validationAttempted = ref(false)
 const titleInput = ref<HTMLInputElement | null>(null)
 const categoryPickerTrigger = ref<HTMLButtonElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
+const imageDropActive = ref(false)
+let imageDragDepth = 0
 const editor = ref<InstanceType<typeof VditorOfficial> | null>(null)
 const editorHost = ref<HTMLElement | null>(null)
 const {
@@ -317,6 +319,7 @@ onBeforeUnmount(() => {
 watch(
   quickPublishOpen,
   (open) => {
+    resetImageDrop()
     if (open) {
       errorMessage.value = ''
       sensitiveWords.value = []
@@ -502,6 +505,48 @@ function handleFileInputChange(event: Event) {
     void uploadImageFiles(Array.from(input.files))
     input.value = ''
   }
+}
+
+function hasFileDrag(transfer: DataTransfer | null): transfer is DataTransfer {
+  return !!transfer && (Array.from(transfer.types).includes('Files') ||
+    Array.from(transfer.items).some(item => item.kind === 'file') || transfer.files.length > 0)
+}
+
+function resetImageDrop() {
+  imageDragDepth = 0
+  imageDropActive.value = false
+}
+
+function updateImageDrag(event: DragEvent) {
+  const transfer = event.dataTransfer
+  if (!hasFileDrag(transfer)) return
+  // Files are protected until drop. Some browsers omit MIME types during hover.
+  event.preventDefault()
+  const items = Array.from(transfer.items).filter(item => item.kind === 'file')
+  imageDropActive.value = !uploading.value && uploadedImages.value.length < MAX_IMAGE_COUNT && (items.length === 0 ||
+    items.some(item => !item.type || item.type.startsWith('image/')))
+  transfer.dropEffect = uploading.value ? 'none' : 'copy'
+}
+
+function handleImageDragEnter(event: DragEvent) {
+  if (!hasFileDrag(event.dataTransfer)) return
+  imageDragDepth += 1
+  updateImageDrag(event)
+}
+
+function handleImageDragLeave() {
+  if (imageDragDepth > 0) imageDragDepth -= 1
+  if (imageDragDepth === 0) resetImageDrop()
+}
+
+function handleImageDrop(event: DragEvent) {
+  const transfer = event.dataTransfer
+  resetImageDrop()
+  if (!hasFileDrag(transfer)) return
+  event.preventDefault()
+  event.stopPropagation()
+  // Use the same limits, validation, upload pipeline and order as the file input.
+  void uploadImageFiles(Array.from(transfer.files))
 }
 
 function removeImage(index: number) {
@@ -830,23 +875,36 @@ async function handleSubmit() {
               </template>
             </Draggable>
 
-            <!-- 快捷传图 + 方形虚线卡片 -->
-            <button
-              type="button"
-              class="flex h-[86px] w-[86px] sm:h-20 sm:w-20 shrink-0 flex-col items-center justify-center rounded-2xl sm:rounded-xl border-2 border-dashed border-line/80 bg-base-200/40 hover:bg-base-200/80 hover:border-primary/60 text-base-content/55 hover:text-primary transition-all active:scale-[0.96] cursor-pointer"
-              :aria-label="t('publish.modal.addImages')"
-              @click="triggerUpload"
+            <!-- 外部文件拖放仅覆盖加号和提示区；已有缩略图仍由 Draggable 排序。 -->
+            <div
+              class="flex items-center gap-3 shrink-0"
+              :data-drag-active="imageDropActive ? 'true' : 'false'"
+              @dragenter="handleImageDragEnter"
+              @dragover="updateImageDrag"
+              @dragleave="handleImageDragLeave"
+              @drop="handleImageDrop"
             >
-              <Plus class="h-6 w-6 sm:h-6 sm:w-6" />
-              <span v-if="uploadedImages.length === 0" class="mt-1.5 text-[11px] font-medium leading-tight">
-                {{ t('publish.modal.addImages') }}
-              </span>
-            </button>
+              <!-- 快捷传图 + 方形虚线卡片 -->
+              <button
+                type="button"
+                class="flex h-[86px] w-[86px] sm:h-20 sm:w-20 shrink-0 flex-col items-center justify-center rounded-2xl sm:rounded-xl border-2 border-dashed hover:bg-base-200/80 hover:border-primary/60 hover:text-primary transition-all active:scale-[0.96] cursor-pointer"
+                :class="imageDropActive
+                  ? 'border-primary bg-primary/10 text-primary'
+                  : 'border-line/80 bg-base-200/40 text-base-content/55'"
+                :aria-label="t('publish.modal.addImages')"
+                @click="triggerUpload"
+              >
+                <Plus class="h-6 w-6 sm:h-6 sm:w-6" />
+                <span v-if="uploadedImages.length === 0" class="mt-1.5 text-[11px] font-medium leading-tight">
+                  {{ t('publish.modal.addImages') }}
+                </span>
+              </button>
 
-            <!-- 空图片提示 -->
-            <div v-if="uploadedImages.length === 0" class="flex flex-col justify-center pl-1 text-xs select-none">
-              <span class="font-medium text-base-content/65">{{ t('publish.modal.uploadTip') }}</span>
-              <span class="text-[11px] text-base-content/40">{{ t('publish.modal.uploadTipDetail') }}</span>
+              <!-- 空图片提示 -->
+              <div v-if="uploadedImages.length === 0" class="flex flex-col justify-center pl-1 text-xs select-none">
+                <span class="font-medium text-base-content/65">{{ t('publish.modal.uploadTip') }}</span>
+                <span class="text-[11px] text-base-content/40">{{ t('publish.modal.uploadTipDetail') }}</span>
+              </div>
             </div>
 
             <!-- 隐藏的通用文件上传控件 -->
