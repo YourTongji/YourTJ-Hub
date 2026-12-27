@@ -30,7 +30,7 @@ async function clickToolbar(page, type) {
 
 // Click real unobscured editor text or blank space rather than dispatching a
 // synthetic click through the overlay. First scroll the editable into view.
-async function clickBody(page, editor, onText) {
+async function clickBody(page, editor, onText, type) {
   await editor.scrollIntoViewIfNeeded()
   const point = await editor.evaluate((el, onText) => {
     const visible = (x, y) => {
@@ -44,11 +44,18 @@ async function clickBody(page, editor, onText) {
       while ((node = walker.nextNode())) {
         if (!node.textContent.trim()) continue
         const range = document.createRange()
-        range.selectNodeContents(node)
-        for (const line of range.getClientRects()) {
-          const x = line.left + Math.min(4, line.width / 2)
-          const y = line.top + line.height / 2
-          if (visible(x, y)) return { x, y }
+        // A line may start underneath the picker while its trailing glyphs
+        // remain visible. Inspect individual glyph bounds, not just its start.
+        for (let i = 0; i < node.length; i++) {
+          if (!node.data[i].trim()) continue
+          range.setStart(node, i)
+          range.setEnd(node, i + 1)
+          for (const glyph of range.getClientRects()) {
+            if (!glyph.width || !glyph.height) continue
+            const x = glyph.left + glyph.width / 2
+            const y = glyph.top + glyph.height / 2
+            if (visible(x, y)) return { x, y }
+          }
         }
       }
     } else {
@@ -61,7 +68,7 @@ async function clickBody(page, editor, onText) {
     }
     return null
   }, onText)
-  assert.ok(point, 'an actual outside-panel editor click target is visible')
+  assert.ok(point, `an actual outside-${type} editor ${onText ? 'text' : 'blank'} click target is visible`)
   await page.mouse.click(point.x, point.y)
   assert.ok(await editor.evaluate(el => el.contains(document.activeElement) || document.activeElement === el))
 }
@@ -88,12 +95,14 @@ for (const width of [1280, 390]) for (const surface of surfaces) {
       const panels = { emoji: emojiPanel, sticker: stickerPanel }
       for (const type of ['emoji', 'sticker']) {
         for (const where of ['text', 'blank', 'header']) {
-          await editor.fill('正文')
+          // Wrap real text onto multiple lines so a panel covering the
+          // first characters does not make the text-target scenario impossible.
+          await editor.fill(where === 'text' ? '正文内容编辑'.repeat(48) : '正文')
           await clickToolbar(page, type)
           await panels[type].waitFor({ state: 'visible' })
           if (where === 'header') await outside.click()
           else {
-            await clickBody(page, editor, where === 'text')
+            await clickBody(page, editor, where === 'text', type)
             await page.keyboard.insertText('续')
             assert.match(await editor.innerText(), /续/)
           }
