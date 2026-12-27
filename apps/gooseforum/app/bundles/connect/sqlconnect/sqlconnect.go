@@ -1,11 +1,13 @@
 package sqlconnect
 
 import (
+	"database/sql"
 	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
@@ -28,13 +30,15 @@ type Config struct {
 	MaxIdleConnections int
 	MaxOpenConnections int
 	MaxLifeSeconds     int
+	testMemory         bool
 }
 
 type Connect struct {
-	Config  Config
-	Connect *gorm.DB
-	Error   error
-	Init    bool
+	Config     Config
+	Connect    *gorm.DB
+	Error      error
+	Init       bool
+	testAnchor *sql.DB
 }
 
 func TestConfig() Config {
@@ -43,9 +47,10 @@ func TestConfig() Config {
 		DbPath:             ":memory:",
 		MaxIdleConnections: 1,
 		MaxOpenConnections: 1,
-		// The only connection owns the in-memory database. Expiring it destroys
-		// every table during a suite that runs longer than the lifetime.
+		// Keep one application connection. A separate idle anchor owns the
+		// uniquely named test database even if cancellation discards the pool connection.
 		MaxLifeSeconds: 0,
+		testMemory:     true,
 	}
 }
 
@@ -81,6 +86,9 @@ func GetConnectByPreferences(preferences preferences.ExclusivePreferences) Conne
 
 // GetConnect 初始化模型
 func GetConnect(config Config) Connect {
+	if config.testMemory && config.Connection == "sqlite" && config.DbPath == ":memory:" {
+		return connectTestMemory(config)
+	}
 	var dbIns *gorm.DB
 	var err error
 	switch config.Connection {
@@ -158,7 +166,16 @@ func connectSqlLiteDB(dbPath string) (*gorm.DB, error) {
 	}
 
 	// 构建 SQLite DSN，启用 WAL 模式和其他优化配置
-	dsn := buildSQLiteDSN(dbPath, map[string]string{
+	dsn := defaultSQLiteDSN(dbPath)
+	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{
+		Logger:         logging.NewGormLoggerWithDefault(),
+		TranslateError: true,
+	})
+	return db, err
+}
+
+func defaultSQLiteDSN(dbPath string) string {
+	return buildSQLiteDSN(dbPath, map[string]string{
 		"journal_mode":       "WAL",
 		"cache_size":         "-20000",
 		"synchronous":        "NORMAL",
@@ -167,13 +184,46 @@ func connectSqlLiteDB(dbPath string) (*gorm.DB, error) {
 		"page_size":          "8192",
 		"busy_timeout":       "5000",
 	})
+}
 
-	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{
-		Logger:         logging.NewGormLoggerWithDefault(),
-		TranslateError: true,
+var testMemorySequence atomic.Uint64
+
+// A dedicated, idle connection keeps the database alive across automatic
+// rollback of a cancelled transaction. The application pool remains limited
+// to one connection, so code that relies on pool pressure or serialization
+// behaves as before. Unique names prevent different fixtures sharing tables.
+func connectTestMemory(config Config) Connect {
+	dsn := defaultSQLiteDSN(fmt.Sprintf("file:yourtj-test-%d", testMemorySequence.Add(1))) + "&mode=memory&cache=shared"
+	anchor, err := sql.Open(sqlite.DriverName, dsn)
+	if err != nil {
+		return Connect{Config: config, Error: err}
+	}
+	anchor.SetMaxOpenConns(1)
+	anchor.SetMaxIdleConns(1)
+	if err = anchor.Ping(); err != nil {
+		_ = anchor.Close()
+		return Connect{Config: config, Error: err}
+	}
+	pool, err := sql.Open(sqlite.DriverName, dsn)
+	if err != nil {
+		_ = anchor.Close()
+		return Connect{Config: config, Error: err}
+	}
+	pool.SetMaxOpenConns(config.MaxOpenConnections)
+	pool.SetMaxIdleConns(config.MaxIdleConnections)
+	pool.SetConnMaxLifetime(time.Duration(config.MaxLifeSeconds) * time.Second)
+	db, err := gorm.Open(sqlite.Dialector{Conn: pool}, &gorm.Config{
+		Logger: logging.NewGormLoggerWithDefault(), TranslateError: true,
 	})
-
-	return db, err
+	if err != nil {
+		_ = pool.Close()
+		_ = anchor.Close()
+		return Connect{Config: config, Error: err}
+	}
+	if debug {
+		db = db.Debug()
+	}
+	return Connect{Config: config, Connect: db, testAnchor: anchor}
 }
 
 func createFileIfNotExists(filePath string) error {
