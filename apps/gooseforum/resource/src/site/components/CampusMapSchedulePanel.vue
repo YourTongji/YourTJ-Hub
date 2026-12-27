@@ -219,14 +219,14 @@ onBeforeUnmount(() => {
         <option :value="true">{{ t('campusMap.schedule.dateMode') }}</option>
       </select>
     </label>
-    <div class="atlas-schedule__filters">
+    <div class="atlas-schedule__filters" :class="{ 'atlas-schedule__filters--date': dateMode }">
       <label v-if="!dateMode">
         <span>{{ t('campusMap.schedule.day') }}</span>
         <select v-model.number="day">
           <option v-for="(key, index) in ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']" :key="key" :value="index + 1">{{ t(`common.weekdays.${key}`) }}</option>
         </select>
       </label>
-      <label v-if="!dateMode">
+      <label>
         <span>{{ t('campusMap.schedule.period') }}</span>
         <select v-model.number="section">
           <option v-for="(period, index) in periods" :key="index" :value="index + 1">{{ t('campusMap.schedule.periodRange', { start: period[0], end: period[1] }) }}</option>
@@ -276,6 +276,7 @@ onBeforeUnmount(() => {
 .atlas-schedule label { display: grid; gap: 5px; color: #62746d; }
 .atlas-schedule select, .atlas-schedule input { min-width: 0; width: 100%; border: 1px solid #dce4de; border-radius: 9px; background: white; padding: 9px 10px; color: inherit; font: inherit; }
 .atlas-schedule__filters { display: grid; grid-template-columns: 1fr 1.15fr .7fr; gap: 7px; }
+.atlas-schedule__filters--date { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
 .atlas-schedule__submit { min-height: 36px; border: 0; border-radius: 9px; background: #e7f1eb; color: #24543d; font: inherit; font-weight: 650; cursor: pointer; }
 .atlas-schedule__submit:disabled { opacity: .55; cursor: wait; }
 .atlas-schedule__note, .atlas-schedule__status, .atlas-schedule__unmapped { margin: 0; color: #62746d; line-height: 1.5; }

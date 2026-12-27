@@ -96,7 +96,7 @@ after(async () => {
   await writeFile(resolve(evidence, 'receipt.json'), JSON.stringify(receipt, null, 2))
 })
 
-async function open(width, query) {
+async function open(width, query, { datedCalendar = false } = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' })
   page.setDefaultTimeout(15_000)
   const errors = []
@@ -104,7 +104,7 @@ async function open(width, query) {
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname
     let data
-    if (path === '/api/pk/calendars') data = [{ calendarId: 122, calendarName: '本学期合成课程' }, { calendarId: 121, calendarName: '未收录学期合成课程' }]
+    if (path === '/api/pk/calendars') data = [{ calendarId: 122, calendarName: '本学期合成课程', ...(datedCalendar ? { startDate: '2026-09-07', endDate: '2027-01-31' } : {}) }, { calendarId: 121, calendarName: '未收录学期合成课程' }]
     else if (path === '/api/pk/latest-update') data = '2026-10-05'
     else if (path === '/api/pk/courses-by-time') data = { courses: courses.map(course => ({ courseCode: course.code, courseName: course.name, campus: [course.campus] })) }
     else if (path === '/api/pk/course-details') data = details
@@ -172,6 +172,45 @@ for (const width of [1280, 375]) {
       assert.equal(await panel.locator('.atlas-location-choices button:enabled').count(), 2)
       assert.ok((await panel.locator('.atlas-location-choices').innerText()).includes('济事楼'))
       await capture(page, `term-stable-${width}.png`, { calendarId: 121, raw: courses[1].room })
+      assert.deepEqual(errors, [])
+      result.status = 'passed'
+    } finally { await page.close() }
+  })
+  test(`date-mode schedule retains an editable period filter at ${width}px`, async () => {
+    const { page, errors } = await open(width, `?campus=jiading#place=${encodeURIComponent(targets.jishi.id)}`, { datedCalendar: true })
+    const result = { scenario: 'date-mode period filter', width, status: 'failed' }
+    receipt.tests.push(result)
+    try {
+      await page.locator('.atlas-schedule-open').click()
+      const panel = page.locator('dialog[open] .atlas-schedule')
+      await panel.getByLabel('学期').selectOption('122')
+      await panel.getByLabel('节次').selectOption('3')
+      await panel.getByLabel('查询方式').selectOption('true')
+      await panel.getByLabel('日期', { exact: true }).fill('2026-09-08')
+      // Date mode has exactly one select within the filters: the retained period.
+      const period = panel.locator('.atlas-schedule__filters select')
+      assert.equal(await period.count(), 1)
+      assert.equal(await period.inputValue(), '3')
+      const [afternoon] = await Promise.all([
+        page.waitForRequest(request => request.url().endsWith('/api/pk/courses-by-time')),
+        panel.locator('.atlas-schedule__submit:not(:disabled)').click(),
+      ])
+      assert.deepEqual(afternoon.postDataJSON(), { calendarId: 122, day: 2, section: 3, includeAll: true })
+      await panel.locator('.atlas-schedule__status').filter({ hasText: '没有已同步' }).waitFor()
+      assert.equal(await panel.locator('.atlas-schedule__list button').count(), 0)
+      await period.selectOption('1')
+      const [morning] = await Promise.all([
+        page.waitForRequest(request => request.url().endsWith('/api/pk/courses-by-time')),
+        panel.locator('.atlas-schedule__submit:not(:disabled)').click(),
+      ])
+      assert.deepEqual(morning.postDataJSON(), { calendarId: 122, day: 2, section: 1, includeAll: true })
+      const entries = panel.locator('.atlas-schedule__list button')
+      await entries.first().waitFor()
+      assert.equal(await entries.count(), 1)
+      assert.match(await entries.first().innerText(), /周次条件示例/)
+      assert.match(await panel.locator('.atlas-schedule__provenance').innerText(), /2026-09-08/)
+      await period.scrollIntoViewIfNeeded()
+      await capture(page, `date-period-${width}.png`, { date: '2026-09-08', section: 1 })
       assert.deepEqual(errors, [])
       result.status = 'passed'
     } finally { await page.close() }
