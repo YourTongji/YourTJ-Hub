@@ -48,45 +48,103 @@ async function clickToolbar(page, type) {
 // synthetic click through the overlay. First scroll the editable into view.
 async function clickBody(page, editor, onText, type) {
   await editor.scrollIntoViewIfNeeded()
-  const point = await editor.evaluate((el, onText) => {
-    const visible = (x, y) => {
-      const hit = document.elementFromPoint(x, y)
-      return hit && el.contains(hit)
-    }
-    const rect = el.getBoundingClientRect()
-    if (onText) {
-      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-      let node
-      while ((node = walker.nextNode())) {
-        if (!node.textContent.trim()) continue
-        const range = document.createRange()
-        // A line may start underneath the picker while its trailing glyphs
-        // remain visible. Inspect individual glyph bounds, not just its start.
-        for (let i = 0; i < node.length; i++) {
-          if (!node.data[i].trim()) continue
-          range.setStart(node, i)
-          range.setEnd(node, i + 1)
-          for (const glyph of range.getClientRects()) {
-            if (!glyph.width || !glyph.height) continue
-            const x = glyph.left + glyph.width / 2
-            const y = glyph.top + glyph.height / 2
+  const point = await editor.evaluate(async (el, onText) => {
+    function findPoint() {
+      const visible = (x, y) => {
+        // Stay clear of a moving panel's edge; every sampled point must hit
+        // the editor, rather than a picker or its scroll bar.
+        return [[0, 0], [-2, 0], [2, 0], [0, -2], [0, 2]].every(([dx, dy]) => {
+          const hit = document.elementFromPoint(x + dx, y + dy)
+          return hit && el.contains(hit)
+        })
+      }
+      const rect = el.getBoundingClientRect()
+      if (onText) {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        let node
+        while ((node = walker.nextNode())) {
+          if (!node.textContent.trim()) continue
+          const range = document.createRange()
+          // A line may start underneath the picker while its trailing glyphs
+          // remain visible. Inspect individual glyph bounds, not just its start.
+          for (let i = 0; i < node.length; i++) {
+            if (!node.data[i].trim()) continue
+            range.setStart(node, i)
+            range.setEnd(node, i + 1)
+            for (const glyph of range.getClientRects()) {
+              if (!glyph.width || !glyph.height) continue
+              const x = glyph.left + glyph.width / 2
+              const y = glyph.top + glyph.height / 2
+              if (visible(x, y)) return { x, y }
+            }
+          }
+        }
+      } else {
+        // A point to the right of the short test sentence is editable blank space.
+        for (let y = rect.top + 8; y < rect.bottom - 8; y += 8) {
+          for (let x = rect.right - 12; x > rect.left + rect.width * 0.6; x -= 12) {
             if (visible(x, y)) return { x, y }
           }
         }
       }
-    } else {
-      // A point to the right of the short test sentence is editable blank space.
-      for (let y = rect.top + 8; y < rect.bottom - 8; y += 8) {
-        for (let x = rect.right - 12; x > rect.left + rect.width * 0.6; x -= 12) {
-          if (visible(x, y)) return { x, y }
-        }
+      return null
+    }
+    // StickerPicker may scroll its panel into view smoothly. Wait until a
+    // genuine editor hit point has been stable across animation frames.
+    const deadline = performance.now() + 3000
+    let previous = null, stableSince = 0
+    while (performance.now() < deadline) {
+      const candidate = findPoint()
+      if (candidate && previous && Math.abs(candidate.x - previous.x) < 0.5 && Math.abs(candidate.y - previous.y) < 0.5) {
+        if (performance.now() - stableSince >= 120) return candidate
+      } else {
+        previous = candidate
+        stableSince = performance.now()
       }
+      await new Promise(requestAnimationFrame)
     }
     return null
   }, onText)
   assert.ok(point, `an actual outside-${type} editor ${onText ? 'text' : 'blank'} click target is visible`)
   await page.mouse.click(point.x, point.y)
-  assert.ok(await editor.evaluate(el => el.contains(document.activeElement) || document.activeElement === el))
+  const focus = await editor.evaluate((el, point) => ({
+    focused: el.contains(document.activeElement) || document.activeElement === el,
+    active: document.activeElement?.outerHTML.slice(0, 200),
+    hit: document.elementFromPoint(point.x, point.y)?.outerHTML.slice(0, 200),
+  }), point)
+  assert.ok(focus.focused, `outside-${type} ${onText ? 'text' : 'blank'} click must focus editor: ${JSON.stringify(focus)}`)
+}
+
+async function clickVisibleEmoji(page, panel) {
+  // Panel visibility alone does not establish which of its buttons can be
+  // clicked: in a scrollable or constrained modal a first cell can be clipped.
+  // Pick a physically reachable choice, without scrolling the modal underneath
+  // the popup or force-clicking through the backdrop.
+  const panelHandle = await panel.elementHandle()
+  try {
+    const point = await page.waitForFunction(el => {
+      for (const button of el.querySelectorAll('button[data-value]')) {
+        const rect = button.getBoundingClientRect()
+        if (!rect.width || !rect.height) continue
+        const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2
+        if (button.contains(document.elementFromPoint(x, y))) return { x, y }
+      }
+      return false
+    }, panelHandle, { timeout: 5000 })
+    const { x, y } = await point.jsonValue()
+    await page.mouse.click(x, y)
+  } catch (error) {
+    const geometry = await panel.evaluate(el => ({
+      panel: el.getBoundingClientRect().toJSON(),
+      samples: [...el.querySelectorAll('button[data-value]')].slice(0, 3).map(button => {
+        const r = button.getBoundingClientRect()
+        return { rect: r.toJSON(), hit: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.outerHTML.slice(0, 150) }
+      }),
+    }))
+    throw new Error(`No reachable emoji choice: ${JSON.stringify(geometry)}`, { cause: error })
+  } finally {
+    await panelHandle.dispose()
+  }
 }
 
 for (const width of [1280, 390]) for (const surface of surfaces) {
@@ -123,6 +181,10 @@ for (const width of [1280, 390]) for (const surface of surfaces) {
             assert.match(await editor.innerText(), /续/)
           }
           await panels[type].waitFor({ state: 'hidden' })
+          if (type === 'emoji') {
+            const trigger = page.locator('.vditor-toolbar button[data-type="emoji"]').first()
+            assert.equal(await trigger.evaluate(el => el.classList.contains('vditor-hint--current') || el.classList.contains('vditor-menu--current')), false)
+          }
         }
       }
       // Existing trigger is never prematurely handled by the document listener.
@@ -153,7 +215,7 @@ for (const width of [1280, 390]) for (const surface of surfaces) {
         await emojiPanel.waitFor({ state: 'visible' })
       }
       const beforeEmoji = await editor.innerHTML()
-      await emojiPanel.locator('button[data-value]').first().click()
+      await clickVisibleEmoji(page, emojiPanel)
       await emojiPanel.waitFor({ state: 'hidden' })
       await page.waitForFunction(before => {
         const el = [...document.querySelectorAll('.vditor [contenteditable="true"]')].find(node => node.getClientRects().length)

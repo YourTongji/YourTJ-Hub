@@ -1911,6 +1911,9 @@ function dismissEmojiOnOutsidePointer(event: PointerEvent) {
     if (!panel || panel.style.display !== 'block') continue
     if (trigger.contains(event.target) || panel.contains(event.target)) continue
     panel.style.display = 'none'
+    // Vditor uses hint--current for nested submenu buttons. Clear only the
+    // dismissed Emoji trigger (also clear any toolbar decoration current state).
+    trigger.classList.remove('vditor-hint--current', 'vditor-menu--current')
   }
 }
 

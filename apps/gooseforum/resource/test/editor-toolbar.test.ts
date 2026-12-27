@@ -113,7 +113,7 @@ test('emoji dismisses on outside pointerdown without eating input or closing its
   const root = wrapper.get('.vditor-official').element
   // Vditor creates equivalent DOM when its runtime assets are ready.
   // Keep the component document event lifecycle real while avoiding network.
-  root.innerHTML = '<div class="vditor-toolbar"><div><button data-type="emoji"><span>表情</span></button><div class="vditor-panel" style="display:block"><div class="vditor-emojis"><button>😀</button></div></div></div><button data-type="sticker">表情包</button></div><div contenteditable="true">正文</div>'
+  root.innerHTML = '<div class="vditor-toolbar"><div><button data-type="emoji" class="vditor-hint--current vditor-menu--current"><span>表情</span></button><div class="vditor-panel" style="display:block"><div class="vditor-emojis"><button>😀</button></div></div></div><button data-type="sticker">表情包</button></div><div contenteditable="true">正文</div>'
   const panel = root.querySelector<HTMLElement>('.vditor-panel')!
   const down = (target: Element) => {
     const event = new Event('pointerdown', { bubbles: true, cancelable: true })
@@ -125,8 +125,13 @@ test('emoji dismisses on outside pointerdown without eating input or closing its
     expect(panel.style.display).toBe('block')
     down(panel.querySelector('button')!)
     expect(panel.style.display).toBe('block')
+    const trigger = root.querySelector('[data-type="emoji"]')!
+    expect(trigger.classList.contains('vditor-hint--current')).toBe(true)
+    expect(trigger.classList.contains('vditor-menu--current')).toBe(true)
     down(document.body)
     expect(panel.style.display).toBe('none')
+    expect(trigger.classList.contains('vditor-hint--current')).toBe(false)
+    expect(trigger.classList.contains('vditor-menu--current')).toBe(false)
     panel.style.display = 'block'
     down(root.querySelector('[contenteditable]')!)
     expect(panel.style.display).toBe('none')
