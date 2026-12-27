@@ -378,3 +378,59 @@ test('search failures are visible and never leave stale selectable results',asyn
  expect(mentionPanel()!.querySelectorAll('[role="option"]')).toHaveLength(0)
  wrapper.unmount()
 })
+
+test.each(['pending', 'completed'] as const)('returning from bare @ to the same query filters local candidates before debounce (%s prior search)', async (priorSearch) => {
+  const { wrapper } = mountComposer({
+    mentionUsers: [
+      { id: 3, username: 'target', nickname: '回复对象', avatarUrl: '', tag: 'reply-target' },
+      { id: 21, username: 'wavery', avatarUrl: '', tag: 'participant' },
+    ],
+  })
+  try {
+    typePrefix(wrapper, '@wa')
+    await vi.advanceTimersByTimeAsync(300)
+    const first = searchPending.get('wa')!
+    if (priorSearch === 'completed') {
+      first.resolve([searchUser(22, 'wangwu')])
+      await flushPromises()
+    }
+    typePrefix(wrapper, '@')
+    await flushPromises()
+    expect(mentionPanel()!.textContent).toContain('@target')
+    // Undo or paste can restore the entire previous query in one input event.
+    typePrefix(wrapper, '@wa')
+    if (priorSearch === 'pending') first.resolve([searchUser(22, 'wangwu')])
+    await flushPromises()
+    // Enter before the renewed debounce must never select an unrelated bare-@ candidate.
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    stubEditor(wrapper).element.dispatchEvent(enter)
+    expect(enter.defaultPrevented).toBe(true)
+    expect(currentStubApi!.getInserted()).toEqual([{ length: 3, replacement: '@wavery' }])
+  } finally { wrapper.unmount() }
+})
+
+test('returning from bare @ to a query without matching local users leaves Enter available', async () => {
+  const { wrapper } = mountComposer({
+    mentionUsers: [{ id: 3, username: 'target', avatarUrl: '', tag: 'reply-target' }],
+  })
+  try {
+    typePrefix(wrapper, '@wa')
+    await vi.advanceTimersByTimeAsync(300)
+    searchPending.get('wa')!.resolve([searchUser(21, 'wavery')])
+    await flushPromises()
+    typePrefix(wrapper, '@')
+    await flushPromises()
+    expect(mentionPanel()!.textContent).toContain('@target')
+    typePrefix(wrapper, '@wa')
+    await flushPromises()
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    stubEditor(wrapper).element.dispatchEvent(enter)
+    expect(enter.defaultPrevented).toBe(false)
+    expect(currentStubApi!.getInserted()).toEqual([])
+    await vi.advanceTimersByTimeAsync(300)
+    searchPending.get('wa')!.resolve([searchUser(21, 'wavery')])
+    await flushPromises()
+    expect(mentionPanel()!.textContent).toContain('@wavery')
+    expect(mentionPanel()!.textContent).not.toContain('@target')
+  } finally { wrapper.unmount() }
+})

@@ -77,6 +77,9 @@ export function useMentionAutocomplete(options: {
     if (!token.query.trim()) {
       // 仅输入 @：本地上下文（最多 5），无上下文时展示「继续输入」提示而非全站空查询
       cancelMentionSearch()
+      // Bare @ replaces the filtered candidates with context-only suggestions.
+      // Restoring the previous query must filter them again before debounce.
+      lastScheduledQuery = ''
       mentionLoading.value = false
       mentionFailed.value = false
       mentionCandidates.value = rankMentionCandidates({ local, server: [], query: '', currentUserId })
