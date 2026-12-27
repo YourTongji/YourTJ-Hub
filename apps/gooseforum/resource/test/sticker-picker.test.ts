@@ -174,6 +174,23 @@ describe('StickerPicker 表情包选择面板（MADR 0030）', () => {
     }
   })
 
+  test('打开后在 nextTick 前卸载，不再注册文档或视口监听', async () => {
+    getForumStickers.mockResolvedValue(stickers)
+    const StickerPicker = await importStickerPicker()
+    const documentAdd = vi.spyOn(document, 'addEventListener')
+    const windowAdd = vi.spyOn(window, 'addEventListener')
+    try {
+      const wrapper = mountPicker(StickerPicker)
+      wrapper.unmount()
+      await flushPromises()
+      expect(documentAdd.mock.calls.filter(([type]) => type === 'pointerdown')).toHaveLength(0)
+      expect(windowAdd.mock.calls.filter(([type]) => type === 'resize' || type === 'scroll')).toHaveLength(0)
+    } finally {
+      documentAdd.mockRestore()
+      windowAdd.mockRestore()
+    }
+  })
+
   test('关闭后卸载外部点击监听：再次分发不再 emit', async () => {
     getForumStickers.mockResolvedValue(stickers)
     const StickerPicker = await importStickerPicker()

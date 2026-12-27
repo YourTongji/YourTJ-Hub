@@ -109,6 +109,7 @@ const viewPack = computed(() => (view.value.kind === 'pack' || view.value.kind =
 const activeTab = computed(() => (view.value.kind === 'pack' ? `pack-${view.value.pack.id}` : view.value.kind === 'marketPack' ? 'market' : view.value.kind))
 const hasMoreMarket = computed(() => marketPacks.value.length < marketTotal.value)
 
+let disposed = false
 watch(() => props.open, (open) => {
   if (!open) {
     detachOutsideClose()
@@ -118,7 +119,7 @@ watch(() => props.open, (open) => {
   void ensureStickers()
   void market.ensureMyPacks()
   void nextTick(() => {
-    if (!props.open || outsidePointerDown) return
+    if (disposed || !props.open || outsidePointerDown) return
     fitPanel()
     void nextTick(revealPanel)
     window.addEventListener('resize', onViewportChange)
@@ -188,6 +189,7 @@ function onViewportChange() {
 watch(() => props.placement, () => { if (props.open) fitPanel() })
 
 onBeforeUnmount(() => {
+  disposed = true
   detachOutsideClose()
   hidePreview()
 })

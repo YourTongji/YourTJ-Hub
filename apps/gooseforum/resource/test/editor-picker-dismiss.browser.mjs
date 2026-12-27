@@ -21,9 +21,25 @@ const surfaces = [
   { name: 'reply composer', path: 'reply-draft.html', outsideSelector: '#post-composer-title' },
 ]
 
+async function isMoreRow(button) {
+  return button.evaluate(el => el.closest('.vditor-hint') !== null)
+}
+
 async function clickToolbar(page, type) {
   const button = page.locator(`.vditor-toolbar button[data-type="${type}"]`).first()
-  if (!(await button.isVisible())) await page.locator('.vditor-toolbar button[data-type="more"]').click()
+  const more = page.locator('.vditor-toolbar button[data-type="more"]')
+  const emoji = page.locator('.vditor-panel:has(.vditor-emojis)').first()
+  const sticker = page.locator('.gf-sticker-picker')
+  // More rows can be CSS-visible but covered by the open picker. The actual
+  // toolbar's More trigger remains the user's way out of that overlay.
+  // Exercise that pointer action, require both pickers to close, and reopen
+  // More if its native toggle closed the menu. Never force-click a covered row.
+  if (await isMoreRow(button) && (await emoji.isVisible() || await sticker.isVisible())) {
+    await more.click()
+    await emoji.waitFor({ state: 'hidden' })
+    await sticker.waitFor({ state: 'hidden' })
+  }
+  if (!(await button.isVisible())) await more.click()
   await button.click()
   return button
 }
@@ -114,7 +130,7 @@ for (const width of [1280, 390]) for (const surface of surfaces) {
       // In that case More is itself an outside action; reopening the row works.
       const stickerButton = await clickToolbar(page, 'sticker')
       await stickerPanel.waitFor({ state: 'visible' })
-      if (await stickerButton.isVisible()) await stickerButton.click()
+      if (!(await isMoreRow(stickerButton))) await stickerButton.click()
       else await page.locator('.vditor-toolbar button[data-type="more"]').click()
       await stickerPanel.waitFor({ state: 'hidden' })
       await clickToolbar(page, 'sticker')
@@ -125,8 +141,13 @@ for (const width of [1280, 390]) for (const surface of surfaces) {
       await emojiPanel.waitFor({ state: 'visible' })
       await stickerPanel.waitFor({ state: 'hidden' })
       const emojiButton = page.locator('.vditor-toolbar button[data-type="emoji"]').first()
-      if (await emojiButton.isVisible()) {
+      if (!(await isMoreRow(emojiButton))) {
         await emojiButton.click()
+        await emojiPanel.waitFor({ state: 'hidden' })
+        await clickToolbar(page, 'emoji')
+        await emojiPanel.waitFor({ state: 'visible' })
+      } else {
+        await page.locator('.vditor-toolbar button[data-type="more"]').click()
         await emojiPanel.waitFor({ state: 'hidden' })
         await clickToolbar(page, 'emoji')
         await emojiPanel.waitFor({ state: 'visible' })
