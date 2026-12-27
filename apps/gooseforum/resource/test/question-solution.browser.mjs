@@ -49,15 +49,24 @@ for (const width of [320, 390, 1280]) {
         await page.screenshot({ path: join(process.env.YOURTJ_SCREENSHOT_DIR, `1707-solved-${width}.png`) })
       }
       fail = true
-      await check.uncheck()
+      // The mock can reject before Playwright's uncheck() postcondition.
+      // Click once and assert the intentional rollback after its error receipt.
+      await check.click()
       await page.getByRole('alert').waitFor()
+      assert.deepEqual(requests.slice(1), [{ postId: 43, solved: false }])
+      assert.equal(await check.isChecked(), true)
       assert.equal(await stamp.count(), 1)
       assert.equal(await listBadge.innerText(), '已解决')
       assert.equal(await preview.innerText(), '已解决')
       fail = false
-      await check.uncheck()
+      await check.click()
       await stamp.waitFor({ state: 'detached' })
-      assert.deepEqual(requests.at(-1), { postId: 43, solved: false })
+      assert.deepEqual(requests.slice(1), [
+        { postId: 43, solved: false },
+        { postId: 43, solved: false },
+      ])
+      assert.equal(await check.isChecked(), false)
+      assert.equal(await page.getByRole('alert').count(), 0)
       assert.equal(await listBadge.innerText(), '提问')
       assert.equal(await preview.innerText(), '提问')
       await page.route('**/c/life/7/l/unsolved', route => route.fulfill({ json: {

@@ -67,6 +67,17 @@ for (const width of [1280, 390]) {
       assert.equal(await drag(button, 'dragleave', ['hover.gif']), false)
       assert.equal(await area.getAttribute('data-drag-active'), 'false')
       await page.waitForFunction(normal => getComputedStyle(document.querySelector('[data-drag-active] button')).borderTopColor === normal, normalBorder)
+      // Cover browser-delivered cancellation/focus events without assuming an
+      // OS file manager dispatches dragend to the target page on Escape.
+      for (const finish of ['dragend', 'blur', 'drop']) {
+        assert.equal(await drag(button, 'dragenter', ['hover.gif']), true)
+        assert.equal(await area.getAttribute('data-drag-active'), 'true')
+        assert.equal(await page.evaluate(type => {
+          const target = type === 'blur' ? window : document.body
+          return target.dispatchEvent(new Event(type, { bubbles: type !== 'blur', cancelable: true }))
+        }, finish), true)
+        assert.equal(await area.getAttribute('data-drag-active'), 'false')
+      }
       assert.equal(uploads, 0)
       // Prompt text and icon are both actual drop targets, with no duplicate transfer.
       assert.equal(await drag(tip, 'dragenter', ['first.gif', 'second.gif']), true)

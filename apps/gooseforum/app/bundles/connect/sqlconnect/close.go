@@ -3,6 +3,9 @@ package sqlconnect
 import "log/slog"
 
 func (itself *Connect) Close() {
+	if itself.testAnchor != nil {
+		defer func() { _ = itself.testAnchor.Close() }()
+	}
 	dbIns := itself.Connect
 	if dbIns == nil {
 		return

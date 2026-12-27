@@ -297,6 +297,11 @@ function handleBeforeUnload(event: BeforeUnloadEvent) {
 
 onMounted(() => {
   window.addEventListener('beforeunload', handleBeforeUnload)
+  // A drag may finish elsewhere or lose focus without a matching dragleave.
+  // Reset only the local hint; never consume another drop target's event.
+  window.addEventListener('dragend', resetImageDrop, true)
+  window.addEventListener('drop', resetImageDrop, true)
+  window.addEventListener('blur', resetImageDrop)
   removeRouteGuard = router.beforeEach(() => {
     if (!quickPublishOpen.value || forcedNav.value) return true
     stashCurrentDraft()
@@ -311,6 +316,9 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', handleBeforeUnload)
+  window.removeEventListener('dragend', resetImageDrop, true)
+  window.removeEventListener('drop', resetImageDrop, true)
+  window.removeEventListener('blur', resetImageDrop)
   removeRouteGuard?.()
   resolvePendingNav(true)
   if (stashTimer) window.clearTimeout(stashTimer)

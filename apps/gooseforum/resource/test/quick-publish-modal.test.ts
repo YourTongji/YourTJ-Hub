@@ -487,7 +487,7 @@ test.each([
   }
 })
 
-test('external file drag feedback resets on leave and close, ignores internal drag', async () => {
+test('external file drag feedback resets on leave, cancelled drag, blur and close, ignores internal drag', async () => {
   localStorage.clear()
   i18n.global.locale.value = 'zh'
   const { openQuickPublish, closeQuickPublish } = useQuickPublish()
@@ -516,6 +516,26 @@ test('external file drag feedback resets on leave and close, ignores internal dr
     const internal = externalImageDrag(button(), 'dragover', files, false)
     expect(internal.event.defaultPrevented).toBe(false)
     externalImageDrag(button(), 'drop', [], false)
+    expect(upload).not.toHaveBeenCalled()
+    // If a browser reports an ending drag or a loss of window focus without
+    // a corresponding leave, clear both the visual hint and nesting depth.
+    for (const finish of [
+      () => document.body.dispatchEvent(new Event('dragend', { bubbles: true })),
+      () => window.dispatchEvent(new Event('blur')),
+      () => document.body.dispatchEvent(new Event('drop', { bubbles: true, cancelable: true })),
+    ]) {
+      externalImageDrag(button(), 'dragenter', files)
+      externalImageDrag(nested, 'dragenter', files)
+      await flushPromises()
+      expect(active()).toBe('true')
+      expect(finish()).toBe(true)
+      await flushPromises()
+      expect(active()).toBe('false')
+      externalImageDrag(button(), 'dragenter', files)
+      externalImageDrag(button(), 'dragleave', files)
+      await flushPromises()
+      expect(active()).toBe('false')
+    }
     expect(upload).not.toHaveBeenCalled()
     externalImageDrag(button(), 'dragenter', files)
     await flushPromises()

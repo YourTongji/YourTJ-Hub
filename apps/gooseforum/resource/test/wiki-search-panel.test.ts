@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { DOMWrapper, flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { i18n } from '../src/runtime/i18n'
-import { closePanel, consumeWikiJumpState, openPanel, type WikiSearchItem } from '../src/runtime/use-wiki-search'
+import { closePanel, consumeWikiJumpState, openPanel, panelOpen, type WikiSearchItem } from '../src/runtime/use-wiki-search'
 import WikiSearchPanel from '../src/site/components/WikiSearchPanel.vue'
 
 let wrapper: VueWrapper | null = null
@@ -80,6 +80,14 @@ describe('WikiSearchPanel grouped result navigation', () => {
     expect(consumeWikiJumpState()).toEqual({ query: '选课', anchors: ['s-3', 's-4'] })
   })
 
+  test('a valid result with no anchors can open its page', async () => {
+    const input = await search([searchItem('A', 'title only', [])])
+    expectActive(input, 0)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(window.location.assign).toHaveBeenCalledWith('/wiki/A/title%20only')
+    expect(consumeWikiJumpState()).toBeNull()
+  })
+
   test('up and down wrap in visible order across namespace boundaries', async () => {
     const input = await search()
     expectActive(input, 0)
@@ -134,6 +142,181 @@ describe('WikiSearchPanel grouped result navigation', () => {
     expect(options()).toHaveLength(0)
     expect(input.attributes('aria-activedescendant')).toBeUndefined()
     expect(window.location.assign).not.toHaveBeenCalled()
+  })
+
+  test('editing a nonempty query immediately invalidates the previous keyboard selection', async () => {
+    const input = await search()
+    await input.trigger('keydown', { key: 'ArrowDown' })
+    expectActive(input, 1)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
+      result: { query: '课程', total: 1, items: [searchItem('B', 'new', ['s-5'])] },
+    })))
+    await input.setValue('课程')
+    expect(options()).toHaveLength(0)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(window.location.assign).not.toHaveBeenCalled()
+    expect(input.attributes('aria-activedescendant')).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(120)
+    await flushPromises()
+    expectActive(input, 0)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(window.location.assign).toHaveBeenCalledExactlyOnceWith('/wiki/B/new#s-5')
+    expect(consumeWikiJumpState()).toEqual({ query: '课程', anchors: ['s-5'] })
+  })
+
+  test('a superseded request failure cannot replace current results', async () => {
+    const input = await search()
+    let rejectOld!: (error: Error) => void
+    const slow = new Promise<Response>((_resolve, reject) => { rejectOld = reject })
+    const fetcher = vi.fn().mockReturnValueOnce(slow).mockResolvedValueOnce(Response.json({
+      result: { query: '最新', total: 1, items: [searchItem('B', 'latest', ['s-6'])] },
+    }))
+    vi.stubGlobal('fetch', fetcher)
+    await input.setValue('过期')
+    await vi.advanceTimersByTimeAsync(120)
+    await input.setValue('最新')
+    await vi.advanceTimersByTimeAsync(120)
+    await flushPromises()
+    expectActive(input, 0)
+    rejectOld(new Error('Old response failed'))
+    await flushPromises()
+    expectActive(input, 0)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(window.location.assign).toHaveBeenCalledExactlyOnceWith('/wiki/B/latest#s-6')
+  })
+
+  test('only the newest request for a repeated query can supply results', async () => {
+    const input = await search()
+    let resolveOld!: (response: Response) => void
+    const slow = new Promise<Response>(resolve => { resolveOld = resolve })
+    const fetcher = vi.fn().mockReturnValueOnce(slow).mockResolvedValueOnce(Response.json({
+      result: { query: '重复', total: 1, items: [searchItem('B', 'newer', ['s-7'])] },
+    }))
+    vi.stubGlobal('fetch', fetcher)
+    await input.setValue('重复')
+    await vi.advanceTimersByTimeAsync(120)
+    await input.setValue('其他')
+    await input.setValue('重复')
+    await vi.advanceTimersByTimeAsync(120)
+    await flushPromises()
+    expectActive(input, 0)
+    resolveOld(Response.json({
+      result: { query: '重复', total: 1, items: [searchItem('A', 'older', ['s-8'])] },
+    }))
+    await flushPromises()
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(window.location.assign).toHaveBeenCalledExactlyOnceWith('/wiki/B/newer#s-7')
+  })
+
+  test('closing and reopening invalidates a late failure from the previous panel', async () => {
+    const input = await search()
+    let rejectOld!: (error: Error) => void
+    const slow = new Promise<Response>((_resolve, reject) => { rejectOld = reject })
+    const fetcher = vi.fn().mockReturnValueOnce(slow).mockResolvedValueOnce(Response.json({
+      result: { query: '选课', total: 1, items: [searchItem('A', 'reopened', ['s-9'])] },
+    }))
+    vi.stubGlobal('fetch', fetcher)
+    await input.setValue('迟到')
+    await vi.advanceTimersByTimeAsync(120)
+    closePanel()
+    await flushPromises()
+    openPanel()
+    await flushPromises()
+    const reopened = new DOMWrapper(document.querySelector<HTMLInputElement>('[role="combobox"]')!)
+    await reopened.setValue('选课')
+    await vi.advanceTimersByTimeAsync(120)
+    await flushPromises()
+    expectActive(reopened, 0)
+    expect(fetcher.mock.calls[0]![1].signal.aborted).toBe(true)
+    rejectOld(new Error('Old panel failed'))
+    await flushPromises()
+    expectActive(reopened, 0)
+    await reopened.trigger('keydown', { key: 'Enter' })
+    expect(window.location.assign).toHaveBeenCalledExactlyOnceWith('/wiki/A/reopened#s-9')
+  })
+
+  test.each(['composition event', 'legacy IME keyCode'] as const)('%s leaves candidate keys to the input method', async (mode) => {
+    const input = await search()
+    expectActive(input, 0)
+    input.element.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+    input.element.value = '课程'
+    input.element.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    // Vue defers v-model updates until compositionend, so old results still exist.
+    for (const key of ['ArrowDown', 'ArrowUp', 'Enter']) {
+      const event = new KeyboardEvent('keydown', {
+        key, bubbles: true, cancelable: true, isComposing: mode === 'composition event',
+      })
+      if (mode === 'legacy IME keyCode') Object.defineProperty(event, 'keyCode', { value: 229 })
+      input.element.dispatchEvent(event)
+      expect(event.defaultPrevented).toBe(false)
+      expectActive(input, 0)
+    }
+    expect(window.location.assign).not.toHaveBeenCalled()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
+      result: { query: '课程', total: 1, items: [searchItem('B', 'committed', ['s-10'])] },
+    })))
+    input.element.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }))
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(120)
+    await flushPromises()
+    expectActive(input, 0)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(window.location.assign).toHaveBeenCalledExactlyOnceWith('/wiki/B/committed#s-10')
+  })
+
+  test('unmounting during a search aborts and discards an old response before remount', async () => {
+    const input = await search()
+    let resolveOld!: (response: Response) => void
+    const slow = new Promise<Response>(resolve => { resolveOld = resolve })
+    const fetcher = vi.fn().mockReturnValueOnce(slow).mockResolvedValueOnce(Response.json({
+      result: { query: '选课', total: 1, items: [searchItem('A', 'remounted', ['s-11'])] },
+    }))
+    vi.stubGlobal('fetch', fetcher)
+    await input.setValue('选课旧')
+    await vi.advanceTimersByTimeAsync(120)
+    wrapper!.unmount()
+    wrapper = null
+    expect(panelOpen.value).toBe(false)
+    expect(fetcher.mock.calls[0]![1].signal.aborted).toBe(true)
+    mountPanel()
+    await flushPromises()
+    const remounted = new DOMWrapper(document.querySelector<HTMLInputElement>('[role="combobox"]')!)
+    await remounted.setValue('选课')
+    await vi.advanceTimersByTimeAsync(120)
+    await flushPromises()
+    resolveOld(Response.json({ result: { query: '选课旧', total: 1, items: [searchItem('B', 'unmounted', [])] } }))
+    await flushPromises()
+    expectActive(remounted, 0)
+    await remounted.trigger('keydown', { key: 'Enter' })
+    expect(window.location.assign).toHaveBeenCalledExactlyOnceWith('/wiki/A/remounted#s-11')
+  })
+
+  test('normalizes query whitespace in the same way as the backend', async () => {
+    const input = await search()
+    const fetcher = vi.fn().mockResolvedValue(Response.json({
+      result: { query: '课程', total: 1, items: [searchItem('B', '课程指南', ['s-12'])] },
+    }))
+    vi.stubGlobal('fetch', fetcher)
+    await input.setValue('\u0085课程\u0085')
+    await vi.advanceTimersByTimeAsync(120)
+    await flushPromises()
+    expectActive(input, 0)
+    expect(new URL(fetcher.mock.calls[0]![0], window.location.origin).searchParams.get('q')).toBe('课程')
+    expect(options()[0]!.querySelector('mark')?.textContent).toBe('课程')
+  })
+
+  test('saves the normalized query that produced the matched anchors', async () => {
+    const input = await search()
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
+      result: { query: '课程', total: 1, items: [searchItem('B', '课程指南', ['s-12'])] },
+    })))
+    await input.setValue('\u0085课程\u0085')
+    await vi.advanceTimersByTimeAsync(120)
+    await flushPromises()
+    expectActive(input, 0)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(consumeWikiJumpState()).toEqual({ query: '课程', anchors: ['s-12'] })
   })
 
   test('closing and reopening the panel removes the previous selection', async () => {
@@ -213,6 +396,16 @@ describe('WikiSearchPanel search failures', () => {
     ['HTTP 429', () => Response.json({ message: 'rate limited' }, { status: 429 })],
     ['invalid JSON', () => new Response('not JSON')],
     ['missing result', () => Response.json({})],
+    ['missing query', () => Response.json({ result: { total: 0, items: [] } })],
+    ['mismatched query', () => Response.json({ result: { query: '课程', total: 0, items: [] } })],
+    ['missing items', () => Response.json({ result: { query: '选课', total: 0 } })],
+    ['null item', () => Response.json({ result: { query: '选课', total: 1, items: [null] } })],
+    ['empty item', () => Response.json({ result: { query: '选课', total: 1, items: [{}] } })],
+    ['missing anchors', () => Response.json({ result: { query: '选课', total: 1, items: [{ ...interleavedResults[0], anchors: undefined }] } })],
+    ['invalid anchor element', () => Response.json({ result: { query: '选课', total: 2, items: [interleavedResults[0], { ...interleavedResults[1], anchors: [1] }] } })],
+    ['invalid path', () => Response.json({ result: { query: '选课', total: 1, items: [{ ...interleavedResults[0], path: null }] } })],
+    ['invalid title', () => Response.json({ result: { query: '选课', total: 1, items: [{ ...interleavedResults[0], title: 1 }] } })],
+    ['invalid snippet', () => Response.json({ result: { query: '选课', total: 1, items: [{ ...interleavedResults[0], snippet: null }] } })],
     ['backend unavailable', () => Response.json({ result: { query: '选课', total: 0, items: [], searchUnavailable: true } })],
   ])('%s shows unavailable rather than no results', async (_name, response) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response()))
