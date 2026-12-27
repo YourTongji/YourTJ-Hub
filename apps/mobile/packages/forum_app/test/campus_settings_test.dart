@@ -20,6 +20,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import 'campus_native_test.dart' show campusTestApp;
 import 'fixtures/campus_fixtures.dart';
+import 'fixtures/folded_duo.dart';
 
 class _Courses extends CourseRepository {
   _Courses()
@@ -114,10 +115,10 @@ void main() {
       'campus identity actions clear the app bar and fold (folded=$folded)',
       (tester) async {
         const safe = FakeViewPadding(top: 82, bottom: 34);
-        const division = Rect.fromLTRB(0, 455.5, 669, 495.5);
+        const division = duoPortraitDivision;
         tester.view
           ..devicePixelRatio = 1
-          ..physicalSize = const Size(669, 951)
+          ..physicalSize = duoInnerPortraitSize
           ..padding = safe
           ..viewPadding = safe;
         addTearDown(tester.view.reset);

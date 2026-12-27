@@ -23,6 +23,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import 'fixtures/page_fixtures.dart';
 import 'pages_behavior_test.dart' show MemTokenStorage, NoopCache;
+import 'fixtures/folded_duo.dart';
 
 class _GesturePage extends StatefulWidget {
   const _GesturePage();
@@ -216,7 +217,7 @@ void main() {
   ) async {
     final container = await _mount(
       tester,
-      size: const Size(951, 669),
+      size: duoLandscapeSize,
       home: GfAdaptiveSplitView(
         master: const _GesturePage(),
         detail: ListView(
@@ -243,7 +244,7 @@ void main() {
   testWidgets('Duo drawer ignores the opposite edge pocket', (tester) async {
     await _mount(
       tester,
-      size: const Size(951, 669),
+      size: duoLandscapeSize,
       padding: const EdgeInsets.only(right: 84),
     );
     _openDrawer();

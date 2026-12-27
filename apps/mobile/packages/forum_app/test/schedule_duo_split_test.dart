@@ -285,7 +285,7 @@ void main() {
       ..viewPadding = safe
       ..padding = safe;
     addTearDown(tester.view.reset);
-    await _pumpSchedule(tester, size: const Size(678, 422));
+    await _pumpSchedule(tester, size: duoCoverLandscapeNoticeSize);
     final labels = AppLocalizations.of(
       tester.element(find.byType(SchedulePage)),
     );
@@ -381,9 +381,9 @@ void main() {
       const Size(874, 358),
       const FakeViewPadding(left: 62, right: 62, bottom: 20),
     ),
-    (const Size(678, 422), const FakeViewPadding(right: 84, bottom: 34)),
-    (const Size(466, 634), const FakeViewPadding(right: 84, bottom: 34)),
-    (const Size(678, 422), const FakeViewPadding(left: 84, bottom: 34)),
+    (duoCoverLandscapeNoticeSize, const FakeViewPadding(right: 84, bottom: 34)),
+    (duoCoverNoticeSize, const FakeViewPadding(right: 84, bottom: 34)),
+    (duoCoverLandscapeNoticeSize, const FakeViewPadding(left: 84, bottom: 34)),
   ]) {
     testWidgets(
       'compact planner clears actions and system insets on $size left=${insets.left}',
@@ -468,6 +468,7 @@ void main() {
             size: size,
             metrics: FoldableLayoutMetrics.resolve(
               size: size,
+              safeArea: EdgeInsets.only(top: top, bottom: 34),
               nativeWindow: GfNativeWindowSnapshot(
                 size: size,
                 safeArea: EdgeInsets.only(top: top, bottom: 34),

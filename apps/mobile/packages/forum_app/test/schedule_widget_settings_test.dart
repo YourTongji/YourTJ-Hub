@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import 'fixtures/campus_fixtures.dart';
+import 'fixtures/folded_duo.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -40,7 +41,7 @@ void main() {
     // Rotate with the consent alert open on the Duo cover.
     tester.view
       ..devicePixelRatio = 1
-      ..physicalSize = const Size(678, 422)
+      ..physicalSize = duoCoverLandscapeNoticeSize
       ..viewPadding = const FakeViewPadding(right: 84, bottom: 34)
       ..padding = const FakeViewPadding(right: 84, bottom: 34);
     addTearDown(tester.view.reset);

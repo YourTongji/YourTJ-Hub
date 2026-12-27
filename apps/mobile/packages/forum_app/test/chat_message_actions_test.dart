@@ -21,6 +21,7 @@ import 'chat_visible_read_test.dart' show pumpChat, VisibleChatRepository;
 import 'fixtures/page_fixtures.dart' show messagesPayloadJson, parsePayload;
 import 'pages_behavior_test.dart' show CountingPageRepository, makeChatMessage;
 import 'user_safety_test.dart' show Blocks;
+import 'fixtures/folded_duo.dart';
 
 class Tokens implements TokenStorage {
   @override
@@ -502,8 +503,8 @@ void main() {
   });
 
   for (final (size, bottom, inset) in const [
-    (Size(382, 634), 34.0, 265.0),
-    (Size(594, 422), 34.0, 194.0),
+    (duoCoverHudNoticeSize, 34.0, 265.0),
+    (duoCoverLandscapeHudNoticeSize, 34.0, 194.0),
     (Size(750, 358), 20.0, 224.0),
   ]) {
     testWidgets(
@@ -613,7 +614,7 @@ void main() {
       editor.widget.controller.selection = const TextSelection.collapsed(
         offset: 2,
       );
-      for (final window in const [Size(382, 634), Size(750, 402)]) {
+      for (final window in const [duoCoverHudNoticeSize, Size(750, 402)]) {
         await tester.binding.setSurfaceSize(window);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);

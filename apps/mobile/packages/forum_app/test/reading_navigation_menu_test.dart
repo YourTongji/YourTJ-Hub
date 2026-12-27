@@ -5,6 +5,8 @@ import 'package:forum_app/src/navigation/reading_window.dart';
 import 'package:forum_app/src/navigation/window_reserved_regions.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'fixtures/folded_duo.dart';
+
 Finder _destination(int index) =>
     find.byKey(ValueKey('rail-destination-$index'));
 Finder _row(int index) => find.byKey(ValueKey('gf-dock-menu-row-$index'));
@@ -13,7 +15,7 @@ void main() {
   testWidgets(
     'a 224pt pocket clears the HUD exactly once, including while held',
     (tester) async {
-      const size = Size(466, 678);
+      const size = duoCoverSize;
       const safe = EdgeInsets.only(right: 84, bottom: 34);
       const hud = [Rect.fromLTWH(382, 0, 84, 420)];
       tester.view.devicePixelRatio = 1;
@@ -82,8 +84,8 @@ void main() {
   testWidgets('folded portrait keeps the dock clear at larger text sizes', (
     tester,
   ) async {
-    const size = Size(669, 951);
-    const fold = Rect.fromLTRB(0, 455.5, 669, 495.5);
+    const size = duoInnerPortraitSize;
+    const fold = duoPortraitDivision;
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;
     addTearDown(tester.view.reset);

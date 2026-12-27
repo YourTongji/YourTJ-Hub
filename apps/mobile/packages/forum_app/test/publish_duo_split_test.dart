@@ -208,7 +208,7 @@ void main() {
   testWidgets('preview hint fits above a tall keyboard without scrolling', (
     tester,
   ) async {
-    await _pumpPublish(tester, size: const Size(951, 625), content: '');
+    await _pumpPublish(tester, size: duoLandscapeNoticeSize, content: '');
     tester.view.viewInsets = const FakeViewPadding(bottom: 264);
     await tester.pumpAndSettle();
     final pane = find.byKey(const Key('publish-preview-pane'));

@@ -25,6 +25,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import 'fixtures/page_fixtures.dart';
 import 'pages_smoke_test.dart' show MemoryTokenStorage, NoopOfflineCache;
+import 'fixtures/folded_duo.dart';
 
 /// 通知锚定与回复窗口(issue #878):
 /// 1. 通知深链进入的锚点窗口仍可向前/向后续载;
@@ -571,7 +572,7 @@ void main() {
     'Duo topic moves back and topic actions into the clear side pocket',
     (tester) async {
       final semantics = tester.ensureSemantics();
-      tester.view.physicalSize = const Size(951, 669);
+      tester.view.physicalSize = duoLandscapeSize;
       tester.view.devicePixelRatio = 1;
       tester.view.padding = const FakeViewPadding(right: 84, bottom: 20);
       tester.view.viewPadding = const FakeViewPadding(right: 84, bottom: 20);
@@ -584,7 +585,7 @@ void main() {
           hasAfter: false,
         ),
         reservedRegions: const WindowReservedRegions(
-          size: Size(951, 669),
+          size: duoLandscapeSize,
           safeArea: EdgeInsets.only(right: 84, bottom: 20),
           occlusions: [Rect.fromLTWH(867, 0, 84, 120)],
         ),
@@ -647,7 +648,7 @@ void main() {
       );
       // Stale geometry must restore safe controls without replacing the draft.
       final draft = composer(tester).controller;
-      tester.view.physicalSize = const Size(466, 678);
+      tester.view.physicalSize = duoCoverSize;
       await tester.pumpAndSettle();
       expect(rail, findsNothing);
       expect(composer(tester).controller, same(draft));
@@ -662,7 +663,7 @@ void main() {
   testWidgets(
     'expanded topic separates body and replies without losing the draft',
     (tester) async {
-      tester.view.physicalSize = const Size(867, 669);
+      tester.view.physicalSize = duoLandscapeHudSize;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final page = anchoredPageJson(
@@ -707,7 +708,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(body, findsNothing);
       expect(replyController.offset, closeTo(bodyOffset, 1));
-      tester.view.physicalSize = const Size(867, 669);
+      tester.view.physicalSize = duoLandscapeHudSize;
       await tester.pumpAndSettle();
       expect(
         tester.widget<SingleChildScrollView>(body).controller!.offset,
@@ -746,7 +747,7 @@ void main() {
       expect(composer(tester).controller, same(draft));
       expect(draft.text, '保留我的回复草稿');
       expect(replyController.offset, greaterThan(activeReplyOffset));
-      tester.view.physicalSize = const Size(867, 669);
+      tester.view.physicalSize = duoLandscapeHudSize;
       await tester.pumpAndSettle();
       expect(body, findsOneWidget);
       expect(composer(tester).controller, same(draft));
@@ -759,7 +760,7 @@ void main() {
   testWidgets('large text keeps topic content and comments in one column', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(867, 669);
+    tester.view.physicalSize = duoLandscapeHudSize;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await pumpTopic(
@@ -1625,7 +1626,7 @@ void main() {
   });
 
   testWidgets('外屏快速回复遇到验证码时展开验证并保留草稿', (tester) async {
-    tester.view.physicalSize = const Size(466, 678);
+    tester.view.physicalSize = duoCoverSize;
     tester.view.devicePixelRatio = 1;
     tester.view.padding = const FakeViewPadding(right: 84, bottom: 34);
     tester.view.viewPadding = tester.view.padding;
@@ -1638,7 +1639,7 @@ void main() {
         hasAfter: false,
       ),
       reservedRegions: const WindowReservedRegions(
-        size: Size(466, 678),
+        size: duoCoverSize,
         safeArea: EdgeInsets.only(right: 84, bottom: 34),
         occlusions: [Rect.fromLTWH(382, 0, 84, 208)],
       ),

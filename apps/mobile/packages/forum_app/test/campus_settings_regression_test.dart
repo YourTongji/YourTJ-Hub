@@ -15,7 +15,7 @@ void main() {
     'D-12 regression: tapping campus settings wraps CampusSettingsPage in ReadingPageWindow',
     (WidgetTester tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(951, 669);
+      tester.view.physicalSize = duoLandscapeSize;
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(campusTestApp(FakeCampusRepository()));
@@ -90,7 +90,7 @@ void main() {
     'CampusPage uses GfAdaptiveSplitView + glass quick pills on DuoInnerLandscape',
     (WidgetTester tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(951, 669);
+      tester.view.physicalSize = duoLandscapeSize;
       addTearDown(tester.view.reset);
 
       await tester.pumpWidget(campusTestApp(FakeCampusRepository()));
@@ -129,7 +129,7 @@ void main() {
     'CampusPage collapses cleanly to single column inside 50/50 Duo Split View container',
     (WidgetTester tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(951, 669);
+      tester.view.physicalSize = duoLandscapeSize;
       addTearDown(tester.view.reset);
 
       // Simulate iPhone Duo 50/50 Split View container (470pt inside 951pt display):

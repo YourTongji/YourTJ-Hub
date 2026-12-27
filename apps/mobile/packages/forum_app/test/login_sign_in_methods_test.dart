@@ -21,6 +21,7 @@ import 'fixtures/page_fixtures.dart';
 import 'test_font_helpers.dart';
 import 'pages_behavior_test.dart' show NoopCache;
 import 'pages_smoke_test.dart' show MemoryTokenStorage;
+import 'fixtures/folded_duo.dart';
 
 const Key moreMethodsKey = Key('login-more-methods');
 const Key captchaKey = Key('login-captcha');
@@ -368,7 +369,7 @@ void main() {
           for (final language in ['zh', 'en', 'ja', 'de']) {
             final h = await _pumpLogin(
               tester,
-              size: duo ? const Size(678, 422) : const Size(874, 358),
+              size: duo ? duoCoverLandscapeNoticeSize : const Size(874, 358),
               passkey: passkey,
               deviceFonts: true,
               locale: Locale(language),
@@ -512,7 +513,7 @@ void main() {
       await tester.pumpAndSettle();
       for (final (size, safe, keyboard) in const [
         (Size(402, 768), FakeViewPadding.zero, 324.0),
-        (Size(678, 422), FakeViewPadding(right: 84), 193.0),
+        (duoCoverLandscapeNoticeSize, FakeViewPadding(right: 84), 193.0),
         (Size(874, 358), sides, 180.0),
       ]) {
         await resize(size, safe, keyboard);
@@ -546,9 +547,9 @@ void main() {
           bottom: 34,
         );
         final window = GfNativeWindowSnapshot(
-          size: const Size(951, 669),
+          size: duoLandscapeSize,
           safeArea: safe,
-          divisionRects: const [Rect.fromLTRB(455.5, 0, 495.5, 669)],
+          divisionRects: const [duoDivision],
         );
         final h = await _pumpLogin(
           tester,
@@ -604,9 +605,9 @@ void main() {
   testWidgets('tabletop login clears the fold before and during typing', (
     tester,
   ) async {
-    const fold = Rect.fromLTRB(0, 455.5, 669, 495.5);
+    const fold = duoPortraitDivision;
     const window = GfNativeWindowSnapshot(
-      size: Size(669, 951),
+      size: duoInnerPortraitSize,
       safeArea: EdgeInsets.only(top: 82, bottom: 34),
       divisionRects: [fold],
     );
@@ -672,7 +673,7 @@ void main() {
       final h = await _pumpLogin(
         tester,
         // Duo cover after the side inset.
-        size: const Size(382, 634),
+        size: duoCoverHudNoticeSize,
         locale: Locale(language),
         deviceFonts: true,
         textScale: 2,
@@ -758,7 +759,7 @@ void main() {
       final h = await _pumpLogin(
         tester,
         // One half-open pane, below the 44-point dev notice.
-        size: const Size(455, 625),
+        size: duoHalfPaneNoticeSize,
         locale: const Locale('zh'),
         textScale: 32 / 17,
         bottomInset: 34,

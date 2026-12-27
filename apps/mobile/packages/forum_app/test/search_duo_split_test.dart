@@ -325,6 +325,7 @@ void main() {
       const hinge = duoDivision;
       final FoldableLayoutMetrics metrics = FoldableLayoutMetrics.resolve(
         size: duoLandscapeSize,
+        safeArea: const EdgeInsets.only(right: 84, bottom: 20),
         nativeWindow: GfNativeWindowSnapshot(
           size: duoLandscapeSize,
           safeArea: const EdgeInsets.only(right: 84, bottom: 20),
@@ -347,6 +348,20 @@ void main() {
         find.byType(GfAdaptiveSplitView),
       );
       expect(split.preset, GfSplitPreset.search);
+      final Rect masterRect = tester.getRect(
+        find.byKey(GfAdaptiveSplitView.masterPaneKey),
+      );
+      final Rect detailRect = tester.getRect(
+        find.byKey(GfAdaptiveSplitView.detailPaneKey),
+      );
+      if (folded) {
+        expect(masterRect.overlaps(hinge), isFalse);
+        expect(detailRect.overlaps(hinge), isFalse);
+        expect(masterRect.right, lessThanOrEqualTo(hinge.left));
+        expect(detailRect.left, greaterThanOrEqualTo(hinge.right));
+      } else {
+        expect(detailRect.left, closeTo(masterRect.right, 0.01));
+      }
       final detail = tester.getRect(
         find.byKey(const ValueKey<String>('search-preview-pane')),
       );

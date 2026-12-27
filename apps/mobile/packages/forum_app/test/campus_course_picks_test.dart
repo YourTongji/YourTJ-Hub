@@ -7,6 +7,8 @@ import 'package:ui_kit/ui_kit.dart';
 import 'package:forum_app/l10n/app_localizations.dart';
 import 'package:forum_app/src/pages/campus/campus_course_picks.dart';
 
+import 'fixtures/folded_duo.dart';
+
 const picks = CourseListResultPayload(
   list: [
     CourseSummaryPayload(
@@ -95,11 +97,11 @@ Future<GoRouter> mountCoursePicks(
 
 void main() {
   for (final brightness in Brightness.values) {
-    for (final width in [320.0, 466.0, 951.0]) {
+    for (final width in [320.0, duoCoverSize.width, duoLandscapeSize.width]) {
       testWidgets(
         'same-name recommendations show teachers, teams and missing identity ($brightness, $width)',
         (tester) async {
-          tester.view.physicalSize = Size(width, 678);
+          tester.view.physicalSize = Size(width, duoCoverSize.height);
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
           await mountCoursePicks(tester, brightness: brightness, scale: 2);

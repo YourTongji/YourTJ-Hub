@@ -16,6 +16,7 @@ import 'package:forum_app/src/widgets/topic_list.dart';
 import 'package:forum_app/src/widgets/user_profile_preview.dart';
 import 'fixtures/page_fixtures.dart';
 import 'pages_smoke_test.dart' show MemoryTokenStorage;
+import 'fixtures/folded_duo.dart';
 
 class _Users extends UserRepository {
   _Users()
@@ -79,8 +80,8 @@ void main() {
   testWidgets('fold keeps the preview on one side and the backdrop full size', (
     tester,
   ) async {
-    const size = Size(951, 669);
-    const fold = Rect.fromLTWH(455.5, 0, 40, 669);
+    const size = duoLandscapeSize;
+    const fold = duoDivision;
     const safe = EdgeInsets.only(right: 84, bottom: 24);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size;

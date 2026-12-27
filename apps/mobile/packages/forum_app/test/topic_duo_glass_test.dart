@@ -367,7 +367,7 @@ void main() {
       );
 
       // Fold/rotate before the native geometry for the new window arrives.
-      tester.view.physicalSize = const Size(678, 422);
+      tester.view.physicalSize = duoCoverLandscapeNoticeSize;
       tester.view.viewInsets = const FakeViewPadding(bottom: 245);
       await tester.pumpAndSettle();
       expect(editor.focusNode.hasPrimaryFocus, isTrue);
@@ -501,7 +501,7 @@ void main() {
 
   for (final (size, padding, ime) in [
     (const Size(874, 402), const EdgeInsets.symmetric(horizontal: 62), 224.0),
-    (const Size(678, 422), const EdgeInsets.only(right: 84), 230.0),
+    (duoCoverLandscapeNoticeSize, const EdgeInsets.only(right: 84), 230.0),
   ]) {
     testWidgets('reply editor reserves the full reading width at $size', (
       tester,
@@ -560,7 +560,7 @@ void main() {
       // Height below the DEV row on a 466 × 678 cover.
       await _pumpTopic(
         tester,
-        size: const Size(466, 634),
+        size: duoCoverNoticeSize,
         padding: const EdgeInsets.only(right: 84),
       );
       await tester.ensureVisible(find.text('爱丽丝'));
@@ -601,7 +601,7 @@ void main() {
 
   for (final (size, padding, keyboard) in [
     // Landscape cover below the DEV row, and a phone with a gesture inset.
-    (const Size(678, 422), const EdgeInsets.only(right: 84), 193.0),
+    (duoCoverLandscapeNoticeSize, const EdgeInsets.only(right: 84), 193.0),
     (const Size(874, 402), const EdgeInsets.symmetric(horizontal: 62), 224.0),
     (const Size(874, 358), const EdgeInsets.symmetric(horizontal: 62), 224.0),
   ]) {

@@ -9,6 +9,20 @@ const Size duoLandscapeSize = Size(951, 669);
 const Size largeTabletSize = Size(1100, 800);
 const Rect duoDivision = Rect.fromLTRB(455.5, 0, 495.5, 669);
 const Rect duoPortraitDivision = Rect.fromLTRB(0, 455.5, 669, 495.5);
+// DuoCover rotated 90° (678×466) and the same viewports below the 44pt
+// preview notice (422 high in landscape, 634 high in portrait).
+const Size duoCoverLandscapeSize = Size(678, 466);
+const Size duoCoverLandscapeNoticeSize = Size(678, 422);
+const Size duoCoverNoticeSize = Size(466, 634);
+// DuoInnerLandscape below the 44pt preview notice (669-44).
+const Size duoLandscapeNoticeSize = Size(951, 625);
+// Duo postures reduced by the 84pt HUD/status pocket and/or the 44pt preview notice.
+const Size duoLandscapeHudSize = Size(867, 669);
+const Size duoLandscapeHudNoticeSize = Size(867, 625);
+const Size duoCoverHudNoticeSize = Size(382, 634);
+const Size duoCoverLandscapeHudNoticeSize = Size(594, 422);
+// One half-open Duo pane below the 44pt preview notice.
+const Size duoHalfPaneNoticeSize = Size(455, 625);
 
 /// A partially open Duo with its status area on the right. Larger text
 /// can collapse a directory without clearing the native division.
@@ -32,6 +46,7 @@ FoldableLayoutMetrics setUpFoldedDuo(
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   return FoldableLayoutMetrics.resolve(
     size: window.size,
+    safeArea: window.safeArea,
     nativeWindow: window,
     textScale: textScale,
   );

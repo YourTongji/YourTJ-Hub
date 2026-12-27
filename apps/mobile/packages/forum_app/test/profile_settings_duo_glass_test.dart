@@ -270,13 +270,13 @@ void main() {
     'ProfilePage uses GfAdaptiveSplitView(forum) + GfGlassSegmentedControl on DuoInnerLandscape',
     (WidgetTester tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(951, 669);
+      tester.view.physicalSize = duoLandscapeSize;
       addTearDown(tester.view.reset);
       const safe = FakeViewPadding(right: 84, bottom: 20);
       tester.view.padding = safe;
       tester.view.viewPadding = safe;
       const native = GfNativeWindowSnapshot(
-        size: Size(951, 669),
+        size: duoLandscapeSize,
         safeArea: EdgeInsets.only(right: 84, bottom: 20),
         occlusionRects: [Rect.fromLTWH(867, 0, 84, 118)],
       );
@@ -373,7 +373,7 @@ void main() {
     'DecorationPage uses Duo split try-on stage on DuoInnerLandscape',
     (WidgetTester tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(951, 669);
+      tester.view.physicalSize = duoLandscapeSize;
       addTearDown(tester.view.reset);
 
       final ProviderContainer container = ProviderContainer(
@@ -442,7 +442,7 @@ void main() {
     'SettingsPage uses Duo split, switches 4 Glass Clarity modes & rail edge with persistence',
     (WidgetTester tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(951, 669);
+      tester.view.physicalSize = duoLandscapeSize;
       addTearDown(tester.view.reset);
 
       final ProviderContainer container = ProviderContainer(
@@ -672,7 +672,7 @@ void main() {
 
       // 1) DuoInnerLandscape (951x669): split brand showcase + <=460pt card.
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(951, 669);
+      tester.view.physicalSize = duoLandscapeSize;
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
@@ -707,15 +707,15 @@ void main() {
       // Simulate intermediate IME frames, a live fold with a software keyboard,
       // and the tall phone layout crossing its compact header threshold.
       for (final (size, inset) in <(Size, double)>[
-        (const Size(951, 669), 80),
-        (const Size(951, 669), 180),
-        (const Size(951, 669), 312),
-        (const Size(466, 678), 320),
-        (const Size(466, 678), 0),
+        (duoLandscapeSize, 80),
+        (duoLandscapeSize, 180),
+        (duoLandscapeSize, 312),
+        (duoCoverSize, 320),
+        (duoCoverSize, 0),
         (const Size(402, 874), 0),
         (const Size(402, 874), 346),
-        (const Size(669, 951), 384),
-        (const Size(951, 669), 0),
+        (duoInnerPortraitSize, 384),
+        (duoLandscapeSize, 0),
       ]) {
         tester.view.physicalSize = size;
         tester.view.viewInsets = FakeViewPadding(bottom: inset);
@@ -752,7 +752,7 @@ void main() {
     'PasskeySettingsPage is constrained on DuoInnerLandscape and includes Side Touch ID wording in all locales',
     (WidgetTester tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(951, 669);
+      tester.view.physicalSize = duoLandscapeSize;
       addTearDown(tester.view.reset);
 
       final ProviderContainer container = ProviderContainer(
@@ -806,7 +806,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = scale;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     tester.view
-      ..physicalSize = const Size(455, 625)
+      ..physicalSize = duoHalfPaneNoticeSize
       ..viewPadding = passkeyPadding
       ..padding = passkeyPadding;
     await tester.pumpWidget(
@@ -913,7 +913,7 @@ void main() {
       // The DEV row is above these windows. A first-time user should see
       // the whole add button without scrolling past an empty illustration.
       for (final (size, padding) in const [
-        (Size(678, 422), FakeViewPadding(right: 84, bottom: 34)),
+        (duoCoverLandscapeNoticeSize, FakeViewPadding(right: 84, bottom: 34)),
         (Size(874, 358), FakeViewPadding(left: 62, right: 62, bottom: 20)),
       ]) {
         tester.view

@@ -8,6 +8,8 @@ import 'package:forum_app/src/reading_preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import 'fixtures/folded_duo.dart';
+
 Future<ProviderContainer> _mount(
   WidgetTester tester, {
   Size size = const Size(390, 844),
@@ -228,7 +230,7 @@ void main() {
   });
 
   for (final (size, safe) in [
-    (const Size(678, 422), const FakeViewPadding(right: 84, bottom: 34)),
+    (duoCoverLandscapeNoticeSize, const FakeViewPadding(right: 84, bottom: 34)),
     (
       const Size(874, 358),
       const FakeViewPadding(left: 62, right: 62, bottom: 20),

@@ -52,8 +52,8 @@ void main() {
   test('stale, short or keyboard-covered pockets use safe navigation', () {
     expect(
       right.navigationFrame(
-        media.copyWith(size: const Size(678, 466)),
-        const Size(678, 466),
+        media.copyWith(size: duoCoverLandscapeSize),
+        duoCoverLandscapeSize,
       ),
       isNull,
     );
@@ -252,13 +252,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  for (final width in [466.0, 951.0]) {
+  for (final width in [duoCoverSize.width, duoLandscapeSize.width]) {
     for (final onLeft in [false, true]) {
       testWidgets('keyboard keeps the side-pocket workspace at $width/$onLeft', (
         tester,
       ) async {
         tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = Size(width, 678);
+        tester.view.physicalSize = Size(width, duoCoverSize.height);
         final safe = FakeViewPadding(
           left: onLeft ? 84 : 0,
           right: onLeft ? 0 : 84,
@@ -268,7 +268,7 @@ void main() {
         tester.view.viewPadding = safe;
         addTearDown(tester.view.reset);
         final reserved = WindowReservedRegions(
-          size: Size(width, 678),
+          size: Size(width, duoCoverSize.height),
           safeArea: EdgeInsets.only(
             left: onLeft ? 84 : 0,
             right: onLeft ? 0 : 84,
@@ -556,6 +556,7 @@ void main() {
           home: FoldableLayoutScope(
             metrics: FoldableLayoutMetrics.resolve(
               size: size,
+              safeArea: const EdgeInsets.only(right: 84, bottom: 34),
               nativeWindow: const GfNativeWindowSnapshot(
                 size: size,
                 safeArea: EdgeInsets.only(right: 84, bottom: 34),

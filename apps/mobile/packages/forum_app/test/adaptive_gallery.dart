@@ -16,6 +16,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import 'fixtures/adaptive_gallery.dart';
 import 'test_font_helpers.dart';
+import 'fixtures/folded_duo.dart';
 
 class _Geometry extends NativeWindowSnapshotNotifier {
   _Geometry(this.snapshot);
@@ -77,9 +78,9 @@ ThemeData _hostTheme(Brightness brightness, String family) {
 void main() {
   var fontsReady = false;
   const cases = [
-    ('duo-landscape', Size(951, 669), FakeViewPadding(right: 84, bottom: 20)),
-    ('duo-portrait', Size(669, 951), FakeViewPadding(top: 80, bottom: 20)),
-    ('duo-cover', Size(466, 678), FakeViewPadding(right: 84, bottom: 20)),
+    ('duo-landscape', duoLandscapeSize, FakeViewPadding(right: 84, bottom: 20)),
+    ('duo-portrait', duoInnerPortraitSize, FakeViewPadding(top: 80, bottom: 20)),
+    ('duo-cover', duoCoverSize, FakeViewPadding(right: 84, bottom: 20)),
     ('ios-phone', Size(402, 874), FakeViewPadding(top: 62, bottom: 34)),
     ('android-phone', Size(360, 800), FakeViewPadding(top: 24, bottom: 24)),
     ('android-tablet', Size(1280, 800), FakeViewPadding(top: 24, bottom: 24)),

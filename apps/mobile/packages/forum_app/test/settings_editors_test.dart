@@ -17,6 +17,7 @@ import 'package:forum_app/src/pages/settings/username_edit_dialog.dart';
 import 'package:ui_kit/ui_kit.dart';
 import 'pages_behavior_test.dart' show settingsPayloadJson;
 import 'test_font_helpers.dart' show loadTestFonts;
+import 'fixtures/folded_duo.dart';
 
 Future<void> openEditor(
   WidgetTester tester,
@@ -87,11 +88,11 @@ void main() {
     testWidgets(
       'short account dialog keeps the full field visible closure=$closure',
       (tester) async {
-        const vertical = Rect.fromLTRB(455.5, 0, 495.5, 669);
-        const horizontal = Rect.fromLTRB(0, 455.5, 669, 495.5);
+        const vertical = duoDivision;
+        const horizontal = duoPortraitDivision;
         tester.view
           ..devicePixelRatio = 1
-          ..physicalSize = const Size(678, 422)
+          ..physicalSize = duoCoverLandscapeNoticeSize
           ..viewPadding = const FakeViewPadding(right: 84, bottom: 34)
           ..padding = const FakeViewPadding(right: 84, bottom: 34);
         addTearDown(tester.view.reset);
@@ -105,8 +106,8 @@ void main() {
             builder: (context, child) {
               final media = MediaQuery.of(context);
               final folds = [
-                if (media.size == const Size(951, 669)) vertical,
-                if (media.size == const Size(669, 951)) horizontal,
+                if (media.size == duoLandscapeSize) vertical,
+                if (media.size == duoInnerPortraitSize) horizontal,
               ];
               return FoldableLayoutScope(
                 metrics: FoldableLayoutMetrics.resolve(
@@ -156,15 +157,15 @@ void main() {
         const cover = FakeViewPadding(right: 84);
         const pro = FakeViewPadding(left: 62, right: 62);
         for (final (size, insets, keyboard) in [
-          (const Size(678, 422), cover, closure ? 230.0 : 193.0),
+          (duoCoverLandscapeNoticeSize, cover, closure ? 230.0 : 193.0),
           if (closure) (const Size(874, 402), pro, 224.0),
-          (const Size(466, 634), cover, 265.0),
-          (const Size(466, 634), cover, 304.0),
-          (const Size(951, 669), cover, 0.0),
-          (const Size(951, 669), cover, 227.0),
-          (const Size(951, 669), const FakeViewPadding(left: 84), 227.0),
-          (const Size(669, 951), const FakeViewPadding(top: 82), 0.0),
-          (const Size(669, 951), const FakeViewPadding(top: 82), 495.5),
+          (duoCoverNoticeSize, cover, 265.0),
+          (duoCoverNoticeSize, cover, 304.0),
+          (duoLandscapeSize, cover, 0.0),
+          (duoLandscapeSize, cover, 227.0),
+          (duoLandscapeSize, const FakeViewPadding(left: 84), 227.0),
+          (duoInnerPortraitSize, const FakeViewPadding(top: 82), 0.0),
+          (duoInnerPortraitSize, const FakeViewPadding(top: 82), 495.5),
         ]) {
           tester.view
             ..physicalSize = size

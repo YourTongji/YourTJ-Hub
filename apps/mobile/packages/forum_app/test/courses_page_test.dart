@@ -30,6 +30,7 @@ import 'package:forum_app/src/widgets/share/share_image_preview.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import 'fixtures/page_fixtures.dart';
+import 'fixtures/folded_duo.dart';
 
 Finder _chipFill(Finder chip) {
   final Finder semantics = find
@@ -671,7 +672,7 @@ void main() {
       courseRepo: repository,
       pageRepo: FakePageRepository(_client()),
     );
-    await tester.binding.setSurfaceSize(const Size(1100, 800));
+    await tester.binding.setSurfaceSize(largeTabletSize);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(
       _app(container, const CourseCatalogPage(initialQuery: '高等数学')),
@@ -693,7 +694,7 @@ void main() {
       tester.widget<CustomScrollView>(find.byType(CustomScrollView)).controller,
       same(list.controller),
     );
-    await tester.binding.setSurfaceSize(const Size(1100, 800));
+    await tester.binding.setSurfaceSize(largeTabletSize);
     await tester.pumpAndSettle();
     expect(repository.listCalls.length, calls);
     expect(find.byKey(const Key('course-filter-sidebar')), findsOneWidget);
@@ -719,7 +720,7 @@ void main() {
         reviewPayloads: _reviewPayloads(),
       );
       final container = _container(courseRepo: repository);
-      await tester.binding.setSurfaceSize(const Size(1100, 800));
+      await tester.binding.setSurfaceSize(largeTabletSize);
       addTearDown(() => tester.binding.setSurfaceSize(null));
       await tester.pumpWidget(
         _app(container, const CourseDetailPage(courseId: 42)),
@@ -739,7 +740,7 @@ void main() {
             .controller,
         same(scroll),
       );
-      await tester.binding.setSurfaceSize(const Size(1100, 800));
+      await tester.binding.setSurfaceSize(largeTabletSize);
       await tester.pumpAndSettle();
       expect(repository.reviewCalls.length, calls);
       expect(find.byKey(const Key('course-detail-sidebar')), findsOneWidget);
@@ -2223,13 +2224,13 @@ void main() {
       },
     );
 
-    for (final (posture, size, inset, padding) in const [
-      ('cover', Size(678, 422), 230.0, FakeViewPadding(right: 84)),
+    for (final (posture, size, inset, padding) in [
+      ('cover', duoCoverLandscapeNoticeSize, 230.0, FakeViewPadding(right: 84)),
       ('pro', Size(874, 402), 224.0, FakeViewPadding(left: 62, right: 62)),
-      ('book', Size(951, 625), 264.0, FakeViewPadding(right: 84)),
+      ('book', duoLandscapeNoticeSize, 264.0, FakeViewPadding(right: 84)),
       // The preview notice and top safe area consume 126 points. The
       // tabletop keyboard extends to the top of the fold at y=455.5.
-      ('tabletop', Size(669, 825), 495.5, FakeViewPadding()),
+      ('tabletop', Size(duoInnerPortraitSize.width, 825), 495.5, FakeViewPadding()),
     ]) {
       testWidgets(
         '$posture report retains reason, note, focus and visible actions',
@@ -2238,7 +2239,7 @@ void main() {
           tester.view.viewPadding = padding;
           addTearDown(tester.view.resetViewPadding);
           final division = posture == 'book'
-              ? const Rect.fromLTRB(455.5, 0, 495.5, 625)
+              ? Rect.fromLTRB(duoDivision.left, 0, duoDivision.right, 625)
               : null;
           addTearDown(tester.view.resetPadding);
           addTearDown(tester.view.resetViewInsets);
@@ -3086,7 +3087,7 @@ void main() {
         detailPayload: _detailPayload(),
         reviewPayloads: _reviewPayloads(),
       );
-      await pumpDetail(tester, course, size: const Size(1100, 800));
+      await pumpDetail(tester, course, size: largeTabletSize);
       final sidebar = find.byKey(const Key('course-detail-sidebar'));
       final offering = find.descendant(of: sidebar, matching: find.text('02班'));
       await tester.ensureVisible(offering);
@@ -3111,7 +3112,7 @@ void main() {
         course,
         focusOfferingId: 902,
         focusReviewId: 4,
-        size: const Size(1100, 800),
+        size: largeTabletSize,
       );
       expect(course.reviewCalls.first.offeringId, 902);
       expect(_reviewHtml('很不错').hitTestable(), findsOneWidget);
@@ -3119,7 +3120,7 @@ void main() {
       tester.view.physicalSize = const Size(500, 800);
       await tester.pumpAndSettle();
       expect(find.textContaining('只看该教学班的评价'), findsOneWidget);
-      tester.view.physicalSize = const Size(1100, 800);
+      tester.view.physicalSize = largeTabletSize;
       await tester.pumpAndSettle();
       expect(_reviewHtml('很不错').hitTestable(), findsOneWidget);
       expect(course.reviewCalls.length, calls);

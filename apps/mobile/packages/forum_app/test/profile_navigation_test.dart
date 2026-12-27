@@ -22,6 +22,7 @@ import 'package:forum_app/src/widgets/app_refresh_indicator.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import 'fixtures/page_fixtures.dart';
+import 'fixtures/folded_duo.dart';
 
 class _Storage implements TokenStorage {
   @override
@@ -946,7 +947,7 @@ void main() {
 
   // Widths exclude side insets. The DEV notice sits above these windows.
   for (final (size, bottom) in const [
-    (Size(594, 422), 34.0),
+    (duoCoverLandscapeHudNoticeSize, 34.0),
     (Size(750, 358), 20.0),
   ]) {
     testWidgets(

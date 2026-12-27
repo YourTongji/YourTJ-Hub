@@ -22,6 +22,7 @@ import 'chat_send_failure_test.dart' show GatedChatRepository;
 import 'chat_visible_read_test.dart' show pumpChat;
 import 'fixtures/page_fixtures.dart' show messagesPayloadJson, parsePayload;
 import 'pages_behavior_test.dart' show MemTokenStorage, makeChatMessage;
+import 'fixtures/folded_duo.dart';
 
 final Uint8List _png = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGMAAQAABQABDQottAAAAABJRU5ErkJggg==',
@@ -185,8 +186,8 @@ void main() {
   }
 
   for (final (size, scale) in const [
-    (Size(951, 669), 1.0),
-    (Size(669, 951), 1.0),
+    (duoLandscapeSize, 1.0),
+    (duoInnerPortraitSize, 1.0),
     (Size(874, 356), 1.0),
     (Size(874, 336), 4.2),
   ]) {
@@ -196,10 +197,10 @@ void main() {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = size;
         addTearDown(tester.view.reset);
-        final fold = size.width == 951
-            ? const Rect.fromLTWH(455.5, 0, 40, 669)
-            : size.height == 951
-            ? const Rect.fromLTWH(0, 455.5, 669, 40)
+        final fold = size == duoLandscapeSize
+            ? duoDivision
+            : size == duoInnerPortraitSize
+            ? duoPortraitDivision
             : Rect.zero;
         var uploaded = false;
         await tester.pumpWidget(

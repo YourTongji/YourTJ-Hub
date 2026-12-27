@@ -25,6 +25,7 @@ import 'campus_widget_test.dart' show RecordingWidgetBridge;
 import 'fixtures/campus_fixtures.dart';
 import 'test_font_helpers.dart';
 import 'timetable_memo_store_test.dart' show ControlledMemoDatabase, newBlock;
+import 'fixtures/folded_duo.dart';
 
 class _BlocksRecordingBridge extends RecordingWidgetBridge {
   final calls = <List<ScheduleWidgetBlock>>[];
@@ -984,7 +985,7 @@ void main() {
     (tester) async {
       tester.view
         ..devicePixelRatio = 1
-        ..physicalSize = const Size(678, 466)
+        ..physicalSize = duoCoverLandscapeSize
         ..viewPadding = const FakeViewPadding(right: 84)
         ..padding = const FakeViewPadding(right: 84);
       addTearDown(tester.view.reset);

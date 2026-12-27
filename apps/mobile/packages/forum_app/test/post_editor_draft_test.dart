@@ -14,6 +14,7 @@ import 'package:forum_app/src/pages/topic/post_editor.dart';
 import 'package:forum_app/src/providers.dart';
 import 'package:ui_kit/ui_kit.dart';
 import 'pages_smoke_test.dart' show MemoryTokenStorage;
+import 'fixtures/folded_duo.dart';
 
 class _Posts extends PostRepository {
   _Posts(super.client, this.beforeWrite);
@@ -130,7 +131,7 @@ void main() {
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(678, 422);
+    tester.view.physicalSize = duoCoverLandscapeNoticeSize;
     tester.view.padding = const FakeViewPadding(right: 84);
     tester.view.viewPadding = tester.view.padding;
     addTearDown(tester.view.reset);
@@ -230,7 +231,7 @@ void main() {
     'save and leave keeps an edit locally and retries a failed write',
     (tester) async {
       tester.view.devicePixelRatio = 1;
-      tester.view.physicalSize = const Size(678, 422);
+      tester.view.physicalSize = duoCoverLandscapeNoticeSize;
       tester.view.padding = const FakeViewPadding(right: 84);
       addTearDown(tester.view.reset);
       final store = _Store()..fail = true;
@@ -395,8 +396,8 @@ void main() {
   testWidgets(
     'reply field and actions stay in the wider pane through a live fold',
     (tester) async {
-      const size = Size(951, 669);
-      const fold = Rect.fromLTRB(455.5, 0, 495.5, 669);
+      const size = duoLandscapeSize;
+      const fold = duoDivision;
       const right = EdgeInsets.only(right: 84);
       const left = EdgeInsets.only(left: 84);
       final window = ValueNotifier(
