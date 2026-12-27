@@ -7,9 +7,10 @@ import { createBrowserApp } from './create-app'
 
 await setLocale('zh')
 applyThemeTemporary('gf-light')
+const reactionTest = new URLSearchParams(window.location.search).get('reactionTest') === '1'
 createBrowserApp({
   render: () => h(CourseDetailPage, {
-    layout: { viewer: { isAuthenticated: false } } as any,
+    layout: { viewer: { id: reactionTest ? 42 : 0, isAuthenticated: reactionTest } } as any,
     props: {
       course: {
         id: 42, primaryCode: 'TEST', name: '课评筛选测试', department: '测试院系',
