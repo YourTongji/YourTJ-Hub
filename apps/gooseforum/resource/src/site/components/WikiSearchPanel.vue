@@ -32,8 +32,29 @@ const listRef = ref<HTMLDivElement | null>(null)
 
 let debounceTimer: number | undefined
 let abortController: AbortController | null = null
+let searchGeneration = 0
 
-const hasQuery = computed(() => query.value.trim().length > 0)
+// Match the server's strings.TrimSpace for Unicode whitespace (including NEL).
+// Preserve the existing JavaScript trim behavior for pasted input.
+function normalizeQuery(value: string) {
+  return value.trim().replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
+}
+const normalizedQuery = computed(() => normalizeQuery(query.value))
+const hasQuery = computed(() => normalizedQuery.value.length > 0)
+
+// JSON is untyped at runtime. Check fields used by the panel before storing an
+// item: render-time exceptions are outside the asynchronous request catch.
+function isRenderableItem(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false
+  const item = value as Partial<WikiSearchItem>
+  return typeof item.namespace === 'string' &&
+    typeof item.path === 'string' && item.path.length > 0 &&
+    typeof item.title === 'string' &&
+    typeof item.snippet === 'string' &&
+    (item.heading === undefined || typeof item.heading === 'string') &&
+    (item.hitType === 'title' || item.hitType === 'body') &&
+    Array.isArray(item.anchors) && item.anchors.every((anchor) => typeof anchor === 'string')
+}
 
 // 按命名空间分组展示（对齐 WikiSidebar 分组），组内保持 score 降序（后端已排序）。
 // 每项携带全局索引 globalIndex（面板内唯一 id / aria-activedescendant 用）。
@@ -60,28 +81,44 @@ const displayedResults = computed(() => groupedResults.value.flatMap((group) => 
 const activeItem = computed(() => displayedResults.value[activeIndex.value] ?? null)
 const activeId = computed(() => (activeItem.value ? `wiki-search-option-${activeIndex.value}` : undefined))
 
-function runSearch(raw: string) {
+function cancelSearch() {
+  searchGeneration++
   window.clearTimeout(debounceTimer)
   abortController?.abort()
-  const trimmed = raw.trim()
+  abortController = null
+}
+
+function runSearch(raw: string) {
+  cancelSearch()
+  const generation = searchGeneration
+  const trimmed = normalizeQuery(raw)
+  // A visible query change invalidates the old keyboard selection immediately,
+  // including the debounce interval before a new request starts.
+  results.value = []
+  total.value = 0
+  activeIndex.value = -1
   if (!trimmed) {
     status.value = 'idle'
-    results.value = []
-    total.value = 0
-    activeIndex.value = -1
     return
   }
   status.value = 'loading'
   debounceTimer = window.setTimeout(async () => {
-    abortController = new AbortController()
+    if (generation !== searchGeneration || !panelOpen.value) return
+    const controller = new AbortController()
+    abortController = controller
+    // The query text alone cannot distinguish A → B → A. Abort is best-effort:
+    // a stale body parse or non-AbortError must not change the current panel.
+    const isCurrent = () => generation === searchGeneration && !controller.signal.aborted &&
+      panelOpen.value && normalizedQuery.value === trimmed
     try {
-      const resp: WikiSearchResponse = await searchWikiPages(trimmed, abortController.signal)
-      if (query.value.trim() !== resp.query) return // 竞态：输入已变化
-      if (resp.searchUnavailable) {
+      const resp: WikiSearchResponse = await searchWikiPages(trimmed, controller.signal)
+      if (!isCurrent()) return
+      // A malformed current envelope or mismatched query echo is a failed
+      // search, not a stale response that can leave 'loading' indefinitely.
+      if (resp.query !== trimmed || !Array.isArray(resp.items) ||
+          !resp.items.every(isRenderableItem) ||
+          !Number.isFinite(resp.total) || resp.total < 0 || resp.searchUnavailable) {
         status.value = 'unavailable'
-        results.value = []
-        total.value = 0
-        activeIndex.value = -1
         return
       }
       results.value = resp.items
@@ -89,10 +126,10 @@ function runSearch(raw: string) {
       status.value = resp.items.length ? 'results' : 'empty'
       activeIndex.value = resp.items.length ? 0 : -1
     } catch (err) {
-      if ((err as Error).name === 'AbortError') return
+      if (!isCurrent() || (err as Error | null)?.name === 'AbortError') return
       status.value = 'unavailable'
-      results.value = []
-      activeIndex.value = -1
+    } finally {
+      if (abortController === controller) abortController = null
     }
   }, 120)
 }
@@ -101,6 +138,9 @@ watch(query, (value) => runSearch(value))
 
 // ---- 键盘导航：↑↓ 循环选择 / Enter 跳转 / Esc 由 reka-ui Dialog 处理 ----
 function handleInputKeydown(event: KeyboardEvent) {
+  // During IME composition Enter/arrow keys belong to the input method,
+  // while Vue has not yet committed the new query. Safari can report 229.
+  if (event.isComposing || event.keyCode === 229 || status.value !== 'results') return
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     if (displayedResults.value.length === 0) return
@@ -129,7 +169,7 @@ function scrollActiveIntoView() {
 function jumpTo(item: WikiSearchItem) {
   const anchor = item.anchors[0] ?? ''
   if (item.anchors.length) {
-    saveWikiJumpState({ query: query.value, anchors: item.anchors })
+    saveWikiJumpState({ query: normalizedQuery.value, anchors: item.anchors })
   }
   closePanel()
   window.location.assign(`/wiki/${encodeWikiPath(item.path)}${anchor ? `#${anchor}` : ''}`)
@@ -168,8 +208,7 @@ watch(panelOpen, (open) => {
     total.value = 0
     status.value = 'idle'
     activeIndex.value = -1
-    window.clearTimeout(debounceTimer)
-    abortController?.abort()
+    cancelSearch()
   } else {
     requestAnimationFrame(() => {
       if (panelOpen.value) inputRef.value?.focus()
@@ -180,8 +219,7 @@ watch(panelOpen, (open) => {
 onMounted(() => document.addEventListener('keydown', handleGlobalKeydown))
 onBeforeUnmount(() => {
   document.removeEventListener('keydown', handleGlobalKeydown)
-  window.clearTimeout(debounceTimer)
-  abortController?.abort()
+  cancelSearch()
   // 离开 wiki 模式时关闭共享面板，避免重新进入时残留弹出。
   if (panelOpen.value) closePanel()
 })
@@ -286,7 +324,7 @@ const sanitizeMarkup = sanitizeHighlightMarkup
                   @click="jumpTo(item)"
                 >
                   <span class="flex min-w-0 items-center gap-2">
-                    <span class="min-w-0 flex-1 truncate text-sm font-semibold text-base-content" v-html="highlight(item.title, query)" />
+                    <span class="min-w-0 flex-1 truncate text-sm font-semibold text-base-content" v-html="highlight(item.title, normalizedQuery)" />
                     <span
                       class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold"
                       :class="item.hitType === 'title' ? 'bg-primary/10 text-primary' : 'bg-base-200 text-base-content/55'"
