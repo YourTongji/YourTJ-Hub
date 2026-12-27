@@ -56,7 +56,7 @@ export function useMentionAutocomplete(options: {
   /** 上次进入 debounce 的 query：query 变化时立即废弃在途旧 query 的响应 */
   let lastScheduledQuery = ''
 
-  function refreshMentionSession() {
+  function refreshMentionSession({ onlyIfChanged = false } = {}) {
     const ctx = options.editor()?.getMentionContext()
     if (!ctx || ctx.inCode) {
       closeMention()
@@ -67,6 +67,8 @@ export function useMentionAutocomplete(options: {
       closeMention()
       return
     }
+    // 确认候选时保留同一查询的方向键选择、远端结果和防抖计时。
+    if (onlyIfChanged && token.query === mentionQuery.value) return
     mentionOpen.value = true
     mentionTokenLength.value = token.length
     mentionQuery.value = token.query
@@ -95,6 +97,9 @@ export function useMentionAutocomplete(options: {
       searchSeq++
       abort?.abort()
       abort = null
+    } else if (!mentionFailed.value) {
+      // 粘贴后的延迟 input 可能重复报告同一查询，保留已有搜索，失败时仍允许重试。
+      return
     }
     clearTimeout(debounceTimer)
     debounceTimer = setTimeout(() => {
@@ -164,12 +169,19 @@ export function useMentionAutocomplete(options: {
   }
 
   /** 选中候选：关闭会话并替换 token */
-  function selectMention(user: MentionUser) {
-    if (!mentionOpen.value) return
+  function selectMention(clicked?: MentionUser): boolean {
+    if (!mentionOpen.value) return false
+    // 粘贴后 Vditor 的 input 回调可能晚于回车或点击，先按光标前的实际文本核对候选。
+    refreshMentionSession({ onlyIfChanged: true })
+    const user = clicked
+      ? mentionCandidates.value.find(candidate => candidate.id === clicked.id)
+      : mentionCandidates.value[mentionActiveIndex.value]
+    if (!user) return false
     const tokenLength = mentionTokenLength.value
     closeMention()
-    options.editor()?.replaceMentionToken(tokenLength, `@${user.username}`)
+    if (!options.editor()?.replaceMentionToken(tokenLength, `@${user.username}`)) return false
     options.onSelect?.(user)
+    return true
   }
 
   function moveMentionActive(delta: number) {
@@ -181,6 +193,13 @@ export function useMentionAutocomplete(options: {
   function onEditorAreaKeydown(event: KeyboardEvent) {
     const surface = options.surface()
     if (!(event.target instanceof Node) || !surface?.contains(event.target) || event.isComposing) return
+    if (event.key === 'Enter') {
+      if (selectMention()) {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+      return
+    }
     if (!mentionOpen.value || !mentionCandidates.value.length) {
       if (mentionOpen.value && event.key === 'Escape') {
         event.preventDefault()
@@ -200,11 +219,6 @@ export function useMentionAutocomplete(options: {
         event.stopPropagation()
         moveMentionActive(-1)
         break
-      case 'Enter':
-        event.preventDefault()
-        event.stopPropagation()
-        selectMention(mentionCandidates.value[mentionActiveIndex.value])
-        break
       case 'Escape':
         event.preventDefault()
         event.stopPropagation()
@@ -219,6 +233,15 @@ export function useMentionAutocomplete(options: {
         setTimeout(() => refreshMentionSession(), 0)
         break
     }
+  }
+
+  function onEditorPaste(event: ClipboardEvent) {
+    const surface = options.surface()
+    if (!mentionOpen.value || !(event.target instanceof Node) || !surface?.contains(event.target)) return
+    // Vditor 粘贴时可能替换事件目标节点，下一帧按编辑区和当前光标重检。
+    requestAnimationFrame(() => {
+      if (mentionOpen.value && options.surface() === surface) refreshMentionSession({ onlyIfChanged: true })
+    })
   }
 
   function onDocumentClickCapture(event: MouseEvent) {
@@ -289,6 +312,7 @@ export function useMentionAutocomplete(options: {
     window.addEventListener('resize', updateMentionLayout)
     document.addEventListener('scroll', updateMentionPosition, true)
     document.addEventListener('keydown', onEditorAreaKeydown, true)
+    document.addEventListener('paste', onEditorPaste, true)
     document.addEventListener('click', onDocumentClickCapture, true)
     document.addEventListener('focusout', onDocumentFocusOutCapture, true)
   })
@@ -299,6 +323,7 @@ export function useMentionAutocomplete(options: {
     window.removeEventListener('resize', updateMentionLayout)
     document.removeEventListener('scroll', updateMentionPosition, true)
     document.removeEventListener('keydown', onEditorAreaKeydown, true)
+    document.removeEventListener('paste', onEditorPaste, true)
     document.removeEventListener('click', onDocumentClickCapture, true)
     document.removeEventListener('focusout', onDocumentFocusOutCapture, true)
   })

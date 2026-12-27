@@ -379,6 +379,68 @@ test('search failures are visible and never leave stale selectable results',asyn
  wrapper.unmount()
 })
 
+function mountReplyWithMentions() {
+  return mountComposer({
+    mentionUsers: [
+      { id: 3, username: 'target', avatarUrl: '', tag: 'reply-target' },
+      { id: 21, username: 'wavery', avatarUrl: '', tag: 'participant' },
+    ],
+  })
+}
+
+test.each(['@wa', '@zz', 'done '])('Enter rechecks %j before the paste callback or next paint', async (prefix) => {
+  const { wrapper } = mountReplyWithMentions()
+  try {
+    typePrefix(wrapper, '@')
+    await flushPromises()
+    currentStubApi!.setMentionContext({ prefix, element: stubEditor(wrapper).element as HTMLElement })
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+    stubEditor(wrapper).element.dispatchEvent(enter)
+    expect(enter.defaultPrevented).toBe(prefix === '@wa')
+    expect(currentStubApi!.getInserted()).toEqual(prefix === '@wa' ? [{ length: 3, replacement: '@wavery' }] : [])
+  } finally { wrapper.unmount() }
+})
+
+test('delayed input for an already searched query does not repeat the request', async () => {
+  const { wrapper } = mountComposer({})
+  try {
+    await openMentionWithSearch(wrapper, '@wa', [searchUser(22, 'wangwu')])
+    typePrefix(wrapper, '@wa')
+    await vi.advanceTimersByTimeAsync(300)
+    expect(getMentionTargets).toHaveBeenCalledTimes(1)
+    expect(mentionPanel()!.textContent).toContain('@wangwu')
+  } finally { wrapper.unmount() }
+})
+
+test('a stale click cannot insert a bare-@ candidate while the paste input callback is pending', async () => {
+  const { wrapper } = mountReplyWithMentions()
+  try {
+    typePrefix(wrapper, '@')
+    await flushPromises()
+    const stale = mentionPanel()!.querySelector<HTMLElement>('[role="option"]')!
+    expect(stale.textContent).toContain('@target')
+    currentStubApi!.setMentionContext({ prefix: '@wa', element: stubEditor(wrapper).element as HTMLElement })
+    stale.click()
+    await flushPromises()
+    expect(currentStubApi!.getInserted()).toEqual([])
+    expect(mentionPanel()!.textContent).not.toContain('@target')
+    mentionPanel()!.querySelector<HTMLElement>('[role="option"]')!.click()
+    expect(currentStubApi!.getInserted()).toEqual([{ length: 3, replacement: '@wavery' }])
+  } finally { wrapper.unmount() }
+})
+
+test('confirming an unchanged bare @ preserves the keyboard selection', async () => {
+  const { wrapper } = mountReplyWithMentions()
+  try {
+    typePrefix(wrapper, '@')
+    await flushPromises()
+    for (const key of ['ArrowDown', 'Enter']) {
+      stubEditor(wrapper).element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+    }
+    expect(currentStubApi!.getInserted()).toEqual([{ length: 1, replacement: '@wavery' }])
+  } finally { wrapper.unmount() }
+})
+
 test.each(['pending', 'completed'] as const)('returning from bare @ to the same query filters local candidates before debounce (%s prior search)', async (priorSearch) => {
   const { wrapper } = mountComposer({
     mentionUsers: [

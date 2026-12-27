@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+<body>
+  <div id="app"></div>
+  <script type="module">
+    import { h, ref } from 'vue'
+    import { createBrowserApp } from './create-app'
+    import PostComposer from '../../../src/site/components/PostComposer.vue'
+    import { i18n, setLocale } from '../../../src/runtime/i18n'
+    import '../../../src/styles/resource.css'
+
+    await setLocale('zh')
+    const body = ref('')
+    const mentionUsers = [
+      { id: 3, username: 'target', avatarUrl: '', tag: 'reply-target' },
+      { id: 21, username: 'wavery', avatarUrl: '', tag: 'participant' },
+    ]
+    createBrowserApp({
+      render: () => h(PostComposer, {
+        viewer: { id: 7, username: 'writer', avatarUrl: '', isAuthenticated: true },
+        currentUserId: 7, authenticated: true, open: true, submitting: false,
+        errorMessage: '', successMessage: '', mentionUsers,
+        modelValue: body.value, 'onUpdate:modelValue': value => { body.value = value },
+      }),
+    }).use(i18n).mount('#app')
+  </script>
+</body>
+</html>
