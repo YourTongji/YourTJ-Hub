@@ -34,7 +34,12 @@ let debounceTimer: number | undefined
 let abortController: AbortController | null = null
 let searchGeneration = 0
 
-const hasQuery = computed(() => query.value.trim().length > 0)
+// Match the server's strings.TrimSpace for Unicode whitespace (including NEL).
+// Preserve the existing JavaScript trim behavior for pasted input.
+function normalizeQuery(value: string) {
+  return value.trim().replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '')
+}
+const hasQuery = computed(() => normalizeQuery(query.value).length > 0)
 
 // 按命名空间分组展示（对齐 WikiSidebar 分组），组内保持 score 降序（后端已排序）。
 // 每项携带全局索引 globalIndex（面板内唯一 id / aria-activedescendant 用）。
@@ -71,7 +76,7 @@ function cancelSearch() {
 function runSearch(raw: string) {
   cancelSearch()
   const generation = searchGeneration
-  const trimmed = raw.trim()
+  const trimmed = normalizeQuery(raw)
   // A visible query change invalidates the old keyboard selection immediately,
   // including the debounce interval before a new request starts.
   results.value = []
@@ -89,11 +94,14 @@ function runSearch(raw: string) {
     // The query text alone cannot distinguish A → B → A. Abort is best-effort:
     // a stale body parse or non-AbortError must not change the current panel.
     const isCurrent = () => generation === searchGeneration && !controller.signal.aborted &&
-      panelOpen.value && query.value.trim() === trimmed
+      panelOpen.value && normalizeQuery(query.value) === trimmed
     try {
       const resp: WikiSearchResponse = await searchWikiPages(trimmed, controller.signal)
-      if (!isCurrent() || resp.query !== trimmed) return
-      if (resp.searchUnavailable) {
+      if (!isCurrent()) return
+      // A malformed current envelope or mismatched query echo is a failed
+      // search, not a stale response that can leave 'loading' indefinitely.
+      if (resp.query !== trimmed || !Array.isArray(resp.items) ||
+          !Number.isFinite(resp.total) || resp.total < 0 || resp.searchUnavailable) {
         status.value = 'unavailable'
         return
       }
@@ -102,7 +110,7 @@ function runSearch(raw: string) {
       status.value = resp.items.length ? 'results' : 'empty'
       activeIndex.value = resp.items.length ? 0 : -1
     } catch (err) {
-      if (!isCurrent() || (err as Error).name === 'AbortError') return
+      if (!isCurrent() || (err as Error | null)?.name === 'AbortError') return
       status.value = 'unavailable'
     } finally {
       if (abortController === controller) abortController = null
@@ -114,7 +122,9 @@ watch(query, (value) => runSearch(value))
 
 // ---- 键盘导航：↑↓ 循环选择 / Enter 跳转 / Esc 由 reka-ui Dialog 处理 ----
 function handleInputKeydown(event: KeyboardEvent) {
-  if (status.value !== 'results') return
+  // During IME composition Enter/arrow keys belong to the input method,
+  // while Vue has not yet committed the new query. Safari can report 229.
+  if (event.isComposing || event.keyCode === 229 || status.value !== 'results') return
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     if (displayedResults.value.length === 0) return
