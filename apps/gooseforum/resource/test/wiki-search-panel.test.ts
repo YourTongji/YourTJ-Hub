@@ -80,6 +80,14 @@ describe('WikiSearchPanel grouped result navigation', () => {
     expect(consumeWikiJumpState()).toEqual({ query: '选课', anchors: ['s-3', 's-4'] })
   })
 
+  test('a valid result with no anchors can open its page', async () => {
+    const input = await search([searchItem('A', 'title only', [])])
+    expectActive(input, 0)
+    await input.trigger('keydown', { key: 'Enter' })
+    expect(window.location.assign).toHaveBeenCalledWith('/wiki/A/title%20only')
+    expect(consumeWikiJumpState()).toBeNull()
+  })
+
   test('up and down wrap in visible order across namespace boundaries', async () => {
     const input = await search()
     expectActive(input, 0)
@@ -376,7 +384,14 @@ describe('WikiSearchPanel search failures', () => {
     ['missing result', () => Response.json({})],
     ['missing query', () => Response.json({ result: { total: 0, items: [] } })],
     ['mismatched query', () => Response.json({ result: { query: '课程', total: 0, items: [] } })],
-    ['malformed items', () => Response.json({ result: { query: '选课', total: 0 } })],
+    ['missing items', () => Response.json({ result: { query: '选课', total: 0 } })],
+    ['null item', () => Response.json({ result: { query: '选课', total: 1, items: [null] } })],
+    ['empty item', () => Response.json({ result: { query: '选课', total: 1, items: [{}] } })],
+    ['missing anchors', () => Response.json({ result: { query: '选课', total: 1, items: [{ ...interleavedResults[0], anchors: undefined }] } })],
+    ['invalid anchor element', () => Response.json({ result: { query: '选课', total: 2, items: [interleavedResults[0], { ...interleavedResults[1], anchors: [1] }] } })],
+    ['invalid path', () => Response.json({ result: { query: '选课', total: 1, items: [{ ...interleavedResults[0], path: null }] } })],
+    ['invalid title', () => Response.json({ result: { query: '选课', total: 1, items: [{ ...interleavedResults[0], title: 1 }] } })],
+    ['invalid snippet', () => Response.json({ result: { query: '选课', total: 1, items: [{ ...interleavedResults[0], snippet: null }] } })],
     ['backend unavailable', () => Response.json({ result: { query: '选课', total: 0, items: [], searchUnavailable: true } })],
   ])('%s shows unavailable rather than no results', async (_name, response) => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response()))

@@ -43,7 +43,8 @@ The public endpoint is `GET /api/wiki/search`:
   not the no-results message; a later query can retry normally. Changing the query immediately clears
   the previous keyboard selection; only the latest request may show results or an error, including
   when the same query is entered again or the panel is reopened. IME candidate-confirmation keys
-  remain with the input method; malformed or mismatched response envelopes show unavailable.
+  remain with the input method; malformed or mismatched response envelopes and invalid result
+  items show unavailable before the list or keyboard selection is rendered.
 
 Search snippets contain `<mark>` tags only for matched text. Search-rendering code escapes all other
 HTML, so Markdown text that looks like an HTML tag remains visible as text rather than executable

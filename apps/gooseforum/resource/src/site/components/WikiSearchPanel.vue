@@ -41,6 +41,20 @@ function normalizeQuery(value: string) {
 }
 const hasQuery = computed(() => normalizeQuery(query.value).length > 0)
 
+// JSON is untyped at runtime. Check fields used by the panel before storing an
+// item: render-time exceptions are outside the asynchronous request catch.
+function isRenderableItem(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false
+  const item = value as Partial<WikiSearchItem>
+  return typeof item.namespace === 'string' &&
+    typeof item.path === 'string' && item.path.length > 0 &&
+    typeof item.title === 'string' &&
+    typeof item.snippet === 'string' &&
+    (item.heading === undefined || typeof item.heading === 'string') &&
+    (item.hitType === 'title' || item.hitType === 'body') &&
+    Array.isArray(item.anchors) && item.anchors.every((anchor) => typeof anchor === 'string')
+}
+
 // 按命名空间分组展示（对齐 WikiSidebar 分组），组内保持 score 降序（后端已排序）。
 // 每项携带全局索引 globalIndex（面板内唯一 id / aria-activedescendant 用）。
 const groupedResults = computed(() => {
@@ -101,6 +115,7 @@ function runSearch(raw: string) {
       // A malformed current envelope or mismatched query echo is a failed
       // search, not a stale response that can leave 'loading' indefinitely.
       if (resp.query !== trimmed || !Array.isArray(resp.items) ||
+          !resp.items.every(isRenderableItem) ||
           !Number.isFinite(resp.total) || resp.total < 0 || resp.searchUnavailable) {
         status.value = 'unavailable'
         return
