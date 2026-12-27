@@ -406,6 +406,7 @@ canonical、prev/next 与 `og:`／`twitter:`／`article:` meta 视页面是否�
 Web 与 Flutter 的页面数据模型不承载这段 HTML，管理端站点设置的读写契约保持不变。
 
 `Current`：阅读渲染支持 Mermaid、KaTeX、`\(...\)`、`\[...\]` 与常见数学环境；App 按同一套分隔符渲染公式（见移动端体验文档）。
+`Current`：Web Vditor 工具栏预览中的 Mermaid 图表使用和阅读页相同的本地渲染器及严格安全配置；渲染失败或超过单图长度上限时保留源码，切换预览不改写作者 Markdown。
 `Planned`：Vditor 对替代数学分隔符的所见即所得预览；保存及阅读不受此编辑器限制影响。
 
 `Current`：官方表情目录、管理员 CRUD／zip 导入及个人 token 渲染可用；Flutter 提供最近／我的／官方
