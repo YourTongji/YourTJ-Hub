@@ -16,8 +16,8 @@ import { placeStickerPreview } from '@/site/utils/sticker-preview-placement'
  * 表情包选择面板（MADR 0030；市场见 issue #1429）：官方贴纸、已添加的市场
  * 表情包与市场浏览共用一个浮层，点选后向宿主 emit select(name)。数据走
  * useStickerLibrary / useStickerMarket 全站共享缓存，打开时按需拉取。
- * 打开时监听文档级 pointerdown 点击面板外即 emit close；vditor 工具栏内的
- * 点击交给宿主 toggle 处理（否则关了又立刻被 click 重开）。
+ * 打开时监听文档级 pointerdown 点击面板外即 emit close；仅同一宿主的表情包
+ * 按钮交给 toggle 处理（否则关了又立刻被 click 重开）。
  *
  * 预览：鼠标悬停片刻、键盘聚焦或触屏长按时显示放大气泡。长按后滑动手指
  * 切换预览目标，松手或取消只关闭气泡，不插入贴纸；单击照常插入。市场里浏览的
@@ -109,6 +109,7 @@ const viewPack = computed(() => (view.value.kind === 'pack' || view.value.kind =
 const activeTab = computed(() => (view.value.kind === 'pack' ? `pack-${view.value.pack.id}` : view.value.kind === 'marketPack' ? 'market' : view.value.kind))
 const hasMoreMarket = computed(() => marketPacks.value.length < marketTotal.value)
 
+let disposed = false
 watch(() => props.open, (open) => {
   if (!open) {
     detachOutsideClose()
@@ -118,7 +119,7 @@ watch(() => props.open, (open) => {
   void ensureStickers()
   void market.ensureMyPacks()
   void nextTick(() => {
-    if (!props.open || outsidePointerDown) return
+    if (disposed || !props.open || outsidePointerDown) return
     fitPanel()
     void nextTick(revealPanel)
     window.addEventListener('resize', onViewportChange)
@@ -127,7 +128,11 @@ watch(() => props.open, (open) => {
       const target = event.target
       if (!(target instanceof Node)) return
       if (panelRef.value?.contains(target)) return
-      if (target instanceof Element && target.closest('.vditor')) return
+      // The picker and its Vditor root share an immediate host. Exempt only
+      // that editor's actual sticker trigger (including SVG and More rows).
+      const trigger = target instanceof Element ? target.closest('.vditor-toolbar button[data-type="sticker"]') : null
+      const editorRoot = trigger?.closest('.vditor-official')
+      if (editorRoot && editorRoot.parentElement === panelRef.value?.parentElement) return
       emit('close')
     }
     document.addEventListener('pointerdown', outsidePointerDown, true)
@@ -184,6 +189,7 @@ function onViewportChange() {
 watch(() => props.placement, () => { if (props.open) fitPanel() })
 
 onBeforeUnmount(() => {
+  disposed = true
   detachOutsideClose()
   hidePreview()
 })

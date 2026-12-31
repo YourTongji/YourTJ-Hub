@@ -1900,8 +1900,26 @@ function initToolbarPanelPositionCorrection(v: Vditor) {
   window.addEventListener('resize', toolbarPanelResizeHandler, { passive: true })
 }
 
+// The native Vditor emoji panel closes on editor input, but doesn't
+// consistently react to an outside pointerdown (e.g. a dialog heading).
+// Keep its own trigger/panel exempt so Vditor's native toggle and insertion
+// retain their event ordering; do not intercept focus or change other menus.
+function dismissEmojiOnOutsidePointer(event: PointerEvent) {
+  if (!(event.target instanceof Node)) return
+  for (const trigger of root.value?.querySelectorAll<HTMLElement>('.vditor-toolbar button[data-type="emoji"]') ?? []) {
+    const panel = trigger.parentElement?.querySelector<HTMLElement>(':scope > .vditor-panel')
+    if (!panel || panel.style.display !== 'block') continue
+    if (trigger.contains(event.target) || panel.contains(event.target)) continue
+    panel.style.display = 'none'
+    // Vditor uses hint--current for nested submenu buttons. Clear only the
+    // dismissed Emoji trigger (also clear any toolbar decoration current state).
+    trigger.classList.remove('vditor-hint--current', 'vditor-menu--current')
+  }
+}
+
 onMounted(async () => {
   if (!root.value) return
+  document.addEventListener('pointerdown', dismissEmojiOnOutsidePointer, true)
   linkPreviewHintElement = document.createElement('p')
   linkPreviewHintElement.className = 'gf-link-preview-editor-hint'
   linkPreviewHintElement.setAttribute('aria-live', 'polite')
@@ -2115,6 +2133,7 @@ onBeforeUnmount(() => {
   root.value?.removeEventListener('beforeinput', handleStickerBeforeInput, true)
   root.value?.removeEventListener('focusout', handleEditorFocusOut)
   document.removeEventListener('selectionchange', handleSelectionChange)
+  document.removeEventListener('pointerdown', dismissEmojiOnOutsidePointer, true)
   floating.detach()
   stickerObserver?.disconnect()
   stickerObserver = null
