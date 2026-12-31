@@ -131,8 +131,9 @@ two calls and one helper:
 - `StaticFS("assets", ...)` and `StaticFS("static", ...)` register
   `GET` **and** `HEAD` for `/assets/*filepath` and `/static/*filepath`
   (`route4api.go` `assertRouter`);
-- `Any("/mcp")` registers `HEAD` alongside every other method
-  (`mcpRoute.go`).
+- `mcpRoute.go` explicitly registers `HEAD` for `/mcp` alongside `GET`, `POST`,
+  `PUT`, `PATCH`, `OPTIONS`, `DELETE`, `CONNECT` and `TRACE`. Other methods
+  such as `QUERY` return 404 before MCP authentication.
 
 In dev mode (`app.env != production`) `assertRouter` additionally
 registers a Vite reverse proxy via `Any("assets/*path")` (`route4api.go`),
@@ -207,7 +208,7 @@ Consequences for operators and integrators:
   Write controllers are reachable only via their registered method
   (`POST`/`PATCH`/`DELETE`/`PUT`). No write route has a HEAD registration, so
   a HEAD request never triggers a write; unregistered methods on write paths
-  answer the stable 404 envelope. `Any("/mcp")` does register HEAD, so
+  answer the stable 404 envelope. `/mcp` explicitly registers HEAD, so
   `HEAD /mcp` runs the `mcp.auth` per-IP rate limiter and consumes the same
   quota as any other `/mcp` request — repeated HEAD probes can exhaust the
   quota and make legitimate MCP calls answer 429. Health probes must use

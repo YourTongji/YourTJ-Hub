@@ -30,7 +30,12 @@ func mcpRoute(ginApp *gin.Engine) {
 	// trusted-proxies rules as the REST stack and hands it to the MCP auth
 	// verifier, so a raw X-Forwarded-For header on a direct connection cannot
 	// spoof the IP dimension of the write rate limits.
-	ginApp.Any("/mcp", middleware.RateLimit(middleware.RateLimitMCPAuth), func(c *gin.Context) {
+	// Keep the MCP route contract stable when Gin adds methods to Any.
+	methods := []string{
+		http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch,
+		http.MethodHead, http.MethodOptions, http.MethodDelete, http.MethodConnect, http.MethodTrace,
+	}
+	ginApp.Match(methods, "/mcp", middleware.RateLimit(middleware.RateLimitMCPAuth), func(c *gin.Context) {
 		if !hotdataserve.GetMCPSettingsConfigCache().Enabled {
 			c.Status(http.StatusNotFound)
 			return
