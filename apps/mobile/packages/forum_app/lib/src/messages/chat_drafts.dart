@@ -72,8 +72,9 @@ class ChatDraft {
 final chatDraftStoreProvider = Provider((ref) => ChatDraftStore());
 final chatDraftsProvider = ChangeNotifierProvider<ChatDrafts>((ref) {
   final epoch = ref.watch(offlineCacheEpochProvider);
-  // A same-site login changes identity even when the API origin is unchanged.
-  final scope = ref.watch(writingScopeProvider.future);
+  // A refresh can replace the Future while the same account is still
+  // composing. Recreate drafts for a different site/user or session only.
+  final scope = ref.watch(writingScopeProvider.selectAsync((owner) => owner));
   final session = ref.read(offlineCacheEpochProvider.notifier);
   return ChatDrafts(
     store: ref.watch(chatDraftStoreProvider),

@@ -255,6 +255,47 @@ void main() {
     },
   );
 
+  test(
+    'drafts survive a scope refresh but never follow an account or site change',
+    () async {
+      var scope = 'site:1';
+      final container = ProviderContainer(
+        overrides: [writingScopeProvider.overrideWith((_) async => scope)],
+      );
+      addTearDown(container.dispose);
+      Future<ChatDrafts> refreshed(String owner) async {
+        scope = owner;
+        container.invalidate(writingScopeProvider);
+        await container.read(writingScopeProvider.future);
+        return container.read(chatDraftsProvider);
+      }
+
+      final first = container.read(chatDraftsProvider);
+      first.update(peer, input);
+      expect(await first.flush(), isTrue);
+      expect(await refreshed('site:1'), same(first));
+      expect(first.forPeer(2)!.value, input);
+      final other = await refreshed('site:2');
+      expect(first.current, isFalse);
+      expect(await other.flush(), isTrue);
+      expect(other.forPeer(2), isNull);
+      other.update(peer, input);
+      expect(await other.flush(), isTrue);
+      final site = await refreshed('another:2');
+      expect(other.current, isFalse);
+      expect(await site.flush(), isTrue);
+      expect(site.forPeer(2), isNull);
+      container.read(offlineCacheEpochProvider.notifier).invalidate();
+      expect(site.current, isFalse);
+      final session = container.read(chatDraftsProvider);
+      expect(session, isNot(same(site)));
+      expect(await session.flush(), isTrue);
+      final back = await refreshed('site:1');
+      expect(await back.flush(), isTrue);
+      expect(back.forPeer(2)!.value, input);
+    },
+  );
+
   test('same-origin login recreates a guest draft registry', () async {
     int? account;
     final container = ProviderContainer(
