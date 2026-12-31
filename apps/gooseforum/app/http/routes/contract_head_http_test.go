@@ -6,7 +6,7 @@ package routes
 // HEAD request only matches a route that was explicitly registered for HEAD.
 // In this codebase the only explicit HEAD registrations come from
 // StaticFS("assets", ...) / StaticFS("static", ...) (gin registers GET+HEAD
-// for StaticFS) and from Any("/mcp"). Every other route — SSR pages, /health,
+// for StaticFS) and from mcpRoute. Every other route — SSR pages, /health,
 // robots.txt, JSON APIs, file downloads — is GET-only, so a HEAD request to
 // those paths falls through to NoRoute and answers 404 with the same JSON
 // body the corresponding anonymous GET would produce for an unregistered
@@ -32,8 +32,8 @@ package routes
 //     load balancer and monitor probes must use GET. HEAD never executes a
 //     write-side controller because no write route registers HEAD; that
 //     "no business side effects" guarantee does not cover middleware
-//     accounting — Any("/mcp") registers HEAD, and HEAD /mcp consumes the
-//     mcp.auth per-IP rate-limit quota like any other /mcp request.
+//     accounting — HEAD /mcp consumes the same quota under
+//     the mcp.auth per-IP rate limit as any other /mcp request.
 //
 // See docs/architecture/contracts-and-data.md (HTTP method contract) for the
 // authoritative statement of this matrix.
@@ -112,7 +112,7 @@ func headContractRequest(t *testing.T, client *http.Client, method, url string, 
 
 // TestHeadRouteRegistrationContract pins the route-tree shape behind the
 // HEAD behavior: gin registers HEAD only where the code explicitly does
-// (StaticFS static assets and Any("/mcp")). No GET-only route — health, SSR
+// (StaticFS static assets and /mcp). No GET-only route — health, SSR
 // pages, JSON APIs, file downloads — may grow an implicit HEAD. If a future
 // change explicitly registers HEAD on a dynamic route, this test fails and
 // the routes-snapshot gate (TestRoutesSnapshot) must be re-run deliberately.
@@ -130,7 +130,7 @@ func TestHeadRouteRegistrationContract(t *testing.T) {
 		}
 	}
 
-	// The complete HEAD surface: two StaticFS mounts + Any("/mcp").
+	// The complete HEAD surface: two StaticFS mounts + /mcp.
 	wantHead := map[string]bool{
 		"/assets/*filepath": true,
 		"/static/*filepath": true,

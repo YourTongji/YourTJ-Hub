@@ -5,13 +5,13 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/gin-gonic/gin"
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/jsonopt"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/ratelimit"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/middleware"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pageConfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/hotdataserve"
+	"github.com/gin-gonic/gin"
 )
 
 // setupMcpRouteTestDB migrates the page_config table the MCP settings live in
@@ -84,8 +84,8 @@ func TestMcpRouteDisabledReturns404(t *testing.T) {
 }
 
 // TestMcpRouteEnabledServes asserts that with enabled=true the /mcp endpoint
-// is reachable: an unauthenticated request must be answered by the MCP
-// bearer-auth layer (401) rather than the 404 disabled guard.
+// accepts GET and POST through bearer auth. Unregistered methods such as
+// QUERY must still return 404 before reaching authentication.
 func TestMcpRouteEnabledServes(t *testing.T) {
 	setupMcpRouteTestDB(t)
 	writeMCPSettings(t, pageConfig.MCPSettingsConfig{Enabled: true, Writes: false})
@@ -93,11 +93,20 @@ func TestMcpRouteEnabledServes(t *testing.T) {
 	router := gin.New()
 	RegisterByGin(router)
 
-	req := httptest.NewRequest(http.MethodPost, "/mcp", nil)
-	rec := httptest.NewRecorder()
-	router.ServeHTTP(rec, req)
-	if rec.Code != http.StatusUnauthorized {
-		t.Errorf("POST /mcp with enabled=true (no token): status = %d, want 401 from bearer auth", rec.Code)
+	for _, tc := range []struct {
+		method string
+		want   int
+	}{
+		{http.MethodGet, http.StatusUnauthorized},
+		{http.MethodPost, http.StatusUnauthorized},
+		{"QUERY", http.StatusNotFound},
+	} {
+		req := httptest.NewRequest(tc.method, "/mcp", nil)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != tc.want {
+			t.Errorf("%s /mcp with enabled=true (no token): status = %d, want %d", tc.method, rec.Code, tc.want)
+		}
 	}
 }
 
