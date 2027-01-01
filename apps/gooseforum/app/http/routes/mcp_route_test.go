@@ -20,7 +20,7 @@ import (
 func setupMcpRouteTestDB(t *testing.T) {
 	t.Helper()
 	conn := db.Connect()
-	if err := conn.AutoMigrate(&pageConfig.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &pageConfig.Entity{}); err != nil {
 		t.Fatalf("migrate page_config: %v", err)
 	}
 	conn.Where("page_type = ?", pageConfig.MCPSettings).Delete(&pageConfig.Entity{})

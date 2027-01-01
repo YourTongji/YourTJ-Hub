@@ -111,7 +111,7 @@ func TestListExcludesExpiredSessions(t *testing.T) {
 	}
 }
 
-// The two trigger-based tests below create and drop SQLite triggers on the
+// The two trigger-based tests below create and drop PostgreSQL triggers on the
 // shared :memory: test database. They must not run in parallel with any other
 // test in this package, because a trigger applies to every statement on the
 // shared connection.
@@ -142,9 +142,6 @@ func TestRevokeAllAndInvalidateInvalidatesCacheAfterCommit(t *testing.T) {
 
 func TestRevokeAllAndInvalidateRollsBackWhenTokenVersionUpdateFails(t *testing.T) {
 	setupTestDB(t)
-	if !db.IsSqlite() {
-		t.Skip("requires SQLite trigger support")
-	}
 
 	user := users.MakeUser("session-revoke-all-rollback", "password", "session-revoke-all-rollback@example.com")
 	if err := users.Create(user); err != nil {
@@ -154,11 +151,11 @@ func TestRevokeAllAndInvalidateRollsBackWhenTokenVersionUpdateFails(t *testing.T
 		t.Fatalf("create session: %v", err)
 	}
 	conn := db.Connect()
-	if err := conn.Exec("CREATE TRIGGER session_revoke_all_rollback BEFORE UPDATE OF token_version ON users BEGIN SELECT RAISE(ABORT, 'forced token version failure'); END;").Error; err != nil {
+	if err := conn.Exec("CREATE FUNCTION session_revoke_all_rollback_fn() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced token version failure'; END $$; CREATE TRIGGER session_revoke_all_rollback BEFORE UPDATE OF token_version ON users FOR EACH ROW EXECUTE FUNCTION session_revoke_all_rollback_fn()").Error; err != nil {
 		t.Fatalf("create failure trigger: %v", err)
 	}
 	t.Cleanup(func() {
-		if err := conn.Exec("DROP TRIGGER IF EXISTS session_revoke_all_rollback").Error; err != nil {
+		if err := conn.Exec("DROP FUNCTION IF EXISTS session_revoke_all_rollback_fn() CASCADE").Error; err != nil {
 			t.Errorf("drop failure trigger: %v", err)
 		}
 	})

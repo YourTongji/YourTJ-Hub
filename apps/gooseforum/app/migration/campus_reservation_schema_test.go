@@ -5,14 +5,16 @@ import (
 	"os"
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/campus"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
-func TestSchemaCampusReservationsUpgradeOnSQLite(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+func TestSchemaCampusReservationsUpgradeOnPostgresFixture(t *testing.T) {
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

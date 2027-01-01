@@ -585,7 +585,7 @@ func Cleanup(ctx context.Context, now time.Time) error {
 		tuple := "(" + strings.Join(keys, ",") + ")"
 		cutoff := now
 		if table == "feed_seen_state" {
-			// Seen proofs store UTC instants; SQLite compares bound timestamp strings.
+			// Seen proofs store UTC instants.
 			cutoff = now.UTC()
 		}
 		sub := conn.Table(table).Select(strings.Join(keys, ",")).Where("expires_at <= ?", cutoff).Limit(500)

@@ -52,7 +52,7 @@ func setupPkContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	gin.SetMode(gin.TestMode)
 	pkservice.ResetPkAuxiliaryStateForTest()
 	conn := dbconnect.Connect()
-	if err := conn.AutoMigrate(append(pkModelList,
+	if err := ensureContractTables(conn, append(pkModelList,
 		&course.Entity{},
 		&course.CourseStatsEntity{},
 		&course.TermEntity{},
@@ -784,3 +784,23 @@ func TestPkCourseReviewBriefChineseTermLabelHTTPContract(t *testing.T) {
 
 // float64Ptr 返回 v 的地址（dev 侧 CourseDetailEntity 可空指针字段的 fixture 用）。
 func float64Ptr(v float64) *float64 { return &v }
+
+func TestPKBriefDoesNotGuessFirstTeacher(t *testing.T) {
+	conn, router := setupPkContractTest(t)
+	seedPkContractData(t, conn)
+	if err := conn.Create(&course.Entity{Id: 27, PrimaryCode: "CS101", TeacherId: 2, Name: "计算机程序设计"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, teacher := range []string{"", "未知教师"} {
+		rec := servePkGET(router, "/api/pk/course-review-brief?courseCode=CS101&teacherName="+teacher)
+		var result struct {
+			Data struct {
+				CourseID uint64 `json:"courseId"`
+				Reviews  int    `json:"reviewCount"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil || rec.Code != 200 || result.Data.CourseID != 0 || result.Data.Reviews != 0 {
+			t.Fatalf("ambiguous brief: %s", rec.Body.String())
+		}
+	}
+}

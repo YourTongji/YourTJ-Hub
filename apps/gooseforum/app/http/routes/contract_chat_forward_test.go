@@ -157,7 +157,7 @@ func TestChatForwardIndividualAtomicRetryAndNestedBounds(t *testing.T) {
 	req := chatservice.ForwardRequest{ConvID: conv, PeerID: target.Id, MessageIDs: []uint64{source[1].Id, source[0].Id}, Mode: "individual", ClientForwardID: "atomic"}
 	// An insert failure in the second message must roll back the first message,
 	// the new conversation, memberships, and counters together.
-	conn.Exec(`CREATE TRIGGER fail_forward BEFORE INSERT ON messages WHEN NEW.content = 'second' BEGIN SELECT RAISE(ABORT, 'injected failure'); END`)
+	conn.Exec(`CREATE OR REPLACE FUNCTION fail_forward_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected failure'; END $$; CREATE TRIGGER fail_forward BEFORE INSERT ON messages FOR EACH ROW WHEN (NEW.content = 'second') EXECUTE FUNCTION fail_forward_fn()`)
 	if _, err := chatservice.ForwardMessages(actor.Id, req); err == nil {
 		t.Fatal("expected insert failure")
 	}
@@ -166,7 +166,7 @@ func TestChatForwardIndividualAtomicRetryAndNestedBounds(t *testing.T) {
 	if leaked != 0 {
 		t.Fatal("partial delivery escaped rollback")
 	}
-	conn.Exec(`DROP TRIGGER fail_forward`)
+	conn.Exec(`DROP TRIGGER fail_forward ON messages`)
 	first, err := chatservice.ForwardMessages(actor.Id, req)
 	if err != nil {
 		t.Fatal(err)

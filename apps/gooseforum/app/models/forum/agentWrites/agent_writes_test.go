@@ -2,16 +2,16 @@ package agentWrites
 
 import (
 	"errors"
-	"fmt"
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"gorm.io/gorm"
 )
 
 func TestReservationRollbackReplayConflictAndIsolation(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(fmt.Sprintf("file:%s?mode=memory&cache=shared", t.Name())), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

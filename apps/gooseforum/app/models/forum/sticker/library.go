@@ -37,7 +37,7 @@ func LockLibraryTx(tx *gorm.DB, userID uint64) error {
 	if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&owner).Error; err != nil {
 		return err
 	}
-	// A write also serializes SQLite; SELECT FOR UPDATE alone is ignored there.
+	// Serialize claims by locking the existing row.
 	if err := tx.Model(&LibraryOwner{}).Where("user_id = ?", userID).Update("revision", gorm.Expr("revision + 1")).Error; err != nil {
 		return err
 	}

@@ -7,7 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/glebarez/sqlite"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"gorm.io/gorm"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
@@ -24,7 +25,7 @@ func closeFixtureDB(t testing.TB, db *sql.DB) {
 
 func openDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{TranslateError: true})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,8 +79,7 @@ func TestInvalidContentCannotPublish(t *testing.T) {
 func TestFailedPublicationRollsBackAndCanRetry(t *testing.T) {
 	db := openDB(t)
 	// Fail after both inserts, at the point the draft would be frozen.
-	if err := db.Exec(`CREATE TRIGGER fail_publish BEFORE UPDATE OF status ON inbox_message_version
-		WHEN NEW.status = 'published' BEGIN SELECT RAISE(ABORT, 'publish interrupted'); END`).Error; err != nil {
+	if err := db.Exec(`CREATE OR REPLACE FUNCTION fail_publish_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'publish interrupted'; END $$; CREATE TRIGGER fail_publish BEFORE UPDATE OF status ON inbox_message_version FOR EACH ROW WHEN (NEW.status = 'published') EXECUTE FUNCTION fail_publish_fn()`).Error; err != nil {
 		t.Fatal(err)
 	}
 	content := inboxmail.VersionContent{Title: "Welcome", BodyMarkdown: "Hello"}
@@ -90,7 +90,7 @@ func TestFailedPublicationRollsBackAndCanRetry(t *testing.T) {
 	if err := db.Model(&inboxmail.MessageVersionEntity{}).Count(&count).Error; err != nil || count != 0 {
 		t.Fatalf("drafts after failure = %d, err = %v", count, err)
 	}
-	if err := db.Exec("DROP TRIGGER fail_publish").Error; err != nil {
+	if err := db.Exec("DROP TRIGGER fail_publish ON inbox_message_version").Error; err != nil {
 		t.Fatal(err)
 	}
 	v, err := PublishMessage(db, "welcome", "Welcome", content, 7)

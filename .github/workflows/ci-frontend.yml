@@ -13,6 +13,24 @@ permissions:
 jobs:
   ci-frontend:
     runs-on: ubuntu-latest
+    # Browser fixtures render production HTML via PostgreSQL-backed Go tests.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      YOURTJ_TEST_PG_URL: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=postgres sslmode=disable"
+      TEST_PG_DSN: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=postgres sslmode=disable"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -51,6 +69,7 @@ jobs:
         id: browser
         working-directory: apps/gooseforum/resource
         env:
+          YOURTJ_ACADEMY_EVIDENCE_DIR: ${{ runner.temp }}/academy-browser-evidence
           CAMPUS_MAP_BROWSER_EVIDENCE_DIR: ${{ runner.temp }}/campus-map-browser-evidence
           YOURTJ_BOOKMARK_EXCERPT_EVIDENCE_DIR: ${{ runner.temp }}/bookmark-excerpt-evidence
           BOOKMARK_EXCERPT_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
@@ -59,6 +78,14 @@ jobs:
           YOURTJ_LINE_CLAMP_EVIDENCE_DIR: ${{ runner.temp }}/line-clamp-browser-evidence
           LINE_CLAMP_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: pnpm test:browser
+      - name: Preserve Academy browser evidence
+        if: always() && steps.browser.outcome != 'skipped'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: academy-browser-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/academy-browser-evidence/
+          if-no-files-found: warn
+          retention-days: 30
       - name: Preserve campus map browser evidence
         if: always() && steps.browser.outcome != 'skipped'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

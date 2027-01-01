@@ -261,7 +261,7 @@ func TestGetMentionTargetIds(t *testing.T) {
 		}
 	}
 
-	// Even a very large name list must not exceed SQLite/PostgreSQL bind limits.
+	// Even a very large name list must not exceed PostgreSQL bind limits.
 	names := make([]string, 35000)
 	for i := range names {
 		names[i] = "mention-normal"

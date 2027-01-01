@@ -8,7 +8,7 @@ Reference · [数据边界、监控和保留](../architecture/contracts-and-data
 
 | 用例 | 依赖与断言 |
 | --- | --- |
-| `TestInboxCrossSession` | 默认 Go 路由回归。两个独立登录态连到同一个回环 HTTP 服务，使用实际鉴权、路由和 SQLite。四个账户覆盖双向已读、稍后提醒和不再展示。额外检查其他账户详情、已读、归档、领奖和后台活动操作被拒绝 |
+| `TestInboxCrossSession` | 默认 Go 路由回归。两个独立登录态连到同一个回环 HTTP 服务，使用实际鉴权、路由和 PostgreSQL。四个账户覆盖双向已读、稍后提醒和不再展示。额外检查其他账户详情、已读、归档、领奖和后台活动操作被拒绝 |
 | `TestInboxBrowserAndDart` | 设置 `YOURTJ_INBOX_CLIENTS=1`。先安装 Web 依赖并构建共享 client，安装 Playwright Chromium，解析 Flutter workspace 依赖，确保 Node 和 Dart 在 PATH。可用 `YOURTJ_BROWSER_PATH` 指定浏览器、`YOURTJ_SCREENSHOT_DIR` 指定已有截图目录。使用相同服务和数据库断言 |
 | `TestInboxDispatchRotation` | 任务队列首批 10 个任务让出后，第 11 个到期活动先于它们得到执行机会，未来任务继续等待 |
 | `TestPostgreSQLInboxRewardUnlink` | 分别执行过期匿名化、账号匿名化及删除。核对已授予和已撤销徽章的来源键清理及其他账号隔离 |
@@ -48,6 +48,6 @@ Windows amd64，i9-13980HX，32 个逻辑处理器，16 GiB 内存。Go 1.26.12�
 
 ## 适用限制
 
-`Partial`  浏览器使用正式正文组件和共享解码器，Dart VM 使用移动端正式数据模型，两侧均由测试代码发 HTTP 请求。完整信箱和弹窗交互、原生设备布局与系统通知仍需随 #780、#782 对应页面验收。并发 HTTP 用例通过请求屏障验证同一入口，SQLite 写入串行化，数据库并发另由 PostgreSQL 服务用例覆盖。
+`Partial`  浏览器使用正式正文组件和共享解码器，Dart VM 使用移动端正式数据模型，两侧均由测试代码发 HTTP 请求。完整信箱和弹窗交互、原生设备布局与系统通知仍需随 #780、#782 对应页面验收。并发 HTTP 用例通过请求屏障验证同一入口，数据库并发另由 PostgreSQL 服务用例覆盖。
 
 前台负载是使用正式查询的本地 HTTP 适配器，只测共享连接池中的查询竞争。未经过生产网关、完整页面渲染、跨机网络或实际奖励渠道。单机数据不能推算线上吞吐上限或服务承诺。

@@ -33,12 +33,12 @@ flowchart TB
   mobile -->|OIDC / PKCE| oidc
   agent --> api
   credit -.->|OIDC browser flow / Planned| oidc
-  service --> db["PostgreSQL · business data + task_queue<br/>SQLite for local development / tests"]
+  service --> db["PostgreSQL · business data + task_queue<br/>isolated PostgreSQL for tests"]
   oidc --> db
   workers <-->|Task claim / lease / retry| db
   workers -->|Index sync| search["Meilisearch (optional)<br/>rebuildable projection"]
   service -->|Search queries| search
-  service --> files["File storage<br/>SQLite BLOB / S3"]
+  service --> files["File storage<br/>PostgreSQL bytea / S3"]
   service <--> sources["Tongji APIs / GitHub Wiki / AI providers"]
   subgraph status["apps/status — independent Cloudflare application"]
     collector["Cron Worker → GitHub Actions collector"]
@@ -68,19 +68,13 @@ flowchart TB
   remains visible. See [browser regression testing](../development/testing.md).
 - Dependency services (Meilisearch/PostgreSQL) are orchestrated with docker-compose;
   `services/` holds deployment configs only, not third-party source. Deployments default to
-  PostgreSQL for the main database; local development and tests default to SQLite.
+  PostgreSQL for business data and attachment metadata in every server environment. Use a disposable database for tests.
 
 ### Serving-process boundary
 
-`Current`: each forum environment has one serving process. The `main` and `dev` containers are
-separate environments with separate databases, not replicas of one forum. A single binary describes
-packaging; it does not make several processes sharing one database a supported deployment.
+`Current` The default Compose deployment has one serving process per environment. Each runs the embedded site, API and background jobs. The `main` and `dev` environments have separate databases.
 
-Process-local SSE delivery, cache invalidation and event handlers do not propagate across replicas.
-Database task leases protect task ownership, but do not coordinate every scheduled job or broadcast
-every in-memory event. PostgreSQL and S3 therefore do not by themselves make the forum horizontally
-scalable. The supported topology and operator checks are in
-[Deployment & Release](../operations/deployment.md#single-serving-process-check).
+`Partial` The same binary also supports a Web-only role and a dedicated worker. A dedicated PostgreSQL session locks the worker role. A separate session serializes schema changes before serving requests. Replicas share rate windows, challenges and login key material. PostgreSQL broadcasts cache names, course revision numbers and per-recipient realtime hints. Local caches remain disposable. Session loss disconnects streams for client reconciliation. The catalog reads its own primary watermark on every request. See the [operating boundary](../operations/deployment.md#single-serving-process-check) and [isolated rehearsal](../operations/academy.md).
 
 ## Domain boundaries (apps/gooseforum upstream layers)
 
@@ -143,8 +137,7 @@ scalable. The supported topology and operator checks are in
   the stream is healthy. On disconnect or an unsupported endpoint they resume polling in the
   foreground; reconnect performs another REST reconciliation. Expected HTTP cancellation during
   decoder shutdown completes silently; other transport errors still trigger reconciliation and retry.
-- This process-local delivery assumes the forum's single-instance deployment shape. A multi-instance
-  deployment would need shared fan-out before treating SSE as a reliable cross-instance hint channel.
+- In shared mode, Web and worker processes relay invalidations through PostgreSQL. A hint carries no private message body. The client reconciles over REST after reconnect.
 
 ### Search (Partial)
 
@@ -155,8 +148,8 @@ scalable. The supported topology and operator checks are in
   lifecycle events enqueue asynchronously. Workers read the latest committed database state, use a
   lease and retry/recovery path, and keep Meilisearch as a rebuildable projection
   (`rebuild-search-index` CLI).
-  When Meilisearch is unavailable the search page shows a full unavailable state; per-index failures
-  degrade partially via `failedScopes`.
+  Course candidates use the Go projection when available. A mixed search can still return courses
+  when other indexes are offline. The response reports unavailable scopes in `failedScopes`.
 
 ### Link previews and outbound navigation
 
@@ -197,7 +190,7 @@ scalable. The supported topology and operator checks are in
   provider call is cancellable and capped at 30 seconds. Database caching and rate limits remain the
   cost and duplicate-generation guard; moving this API to an asynchronous response is a separate
   contract change.
-- Topic-list cache invalidation is keyed to the changed category set; the cache is process-local.
+- Topic-list caches are local. Shared mode also invalidates them after cross-process publication or visibility changes.
   Redis or another shared cache is deliberately deferred until deployment has a measured
   multi-instance requirement and an explicit rollback plan.
 

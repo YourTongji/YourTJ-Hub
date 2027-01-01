@@ -4,10 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/decorationservice"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/academy"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/decorationservice"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/markdown2html"
@@ -79,10 +82,11 @@ type ReviewPayload struct {
 
 // CreateReviewInput 写评请求。
 type CreateReviewInput struct {
-	OfferingId  uint64 `json:"offeringId"`
-	Rating      int    `json:"rating"`
-	Content     string `json:"content"`
-	IsAnonymous bool   `json:"isAnonymous"`
+	Target      *academy.Selection `json:"target,omitempty"`
+	OfferingId  uint64             `json:"offeringId"`
+	Rating      int                `json:"rating"`
+	Content     string             `json:"content"`
+	IsAnonymous bool               `json:"isAnonymous"`
 }
 
 // UpdateReviewInput 编辑评价请求。
@@ -155,6 +159,11 @@ func CreateReview(userId uint64, input CreateReviewInput) (ReviewPayload, error)
 			if err != nil {
 				return err
 			}
+			if input.Target != nil {
+				if err := academy.SelectTargetTx(tx, existing.Id, input.OfferingId, *input.Target); err != nil {
+					return err
+				}
+			}
 			payload = buildReviewPayload(refreshed, userId, int64(0))
 			return nil
 		}
@@ -192,6 +201,11 @@ func CreateReview(userId uint64, input CreateReviewInput) (ReviewPayload, error)
 		if err := course.DeleteCourseAiSummaryTx(tx, offering.CourseId); err != nil {
 			return err
 		}
+		if input.Target != nil {
+			if err := academy.SelectTargetTx(tx, entity.Id, input.OfferingId, *input.Target); err != nil {
+				return err
+			}
+		}
 		payload = buildReviewPayload(entity, userId, int64(0))
 		return nil
 	})
@@ -200,7 +214,7 @@ func CreateReview(userId uint64, input CreateReviewInput) (ReviewPayload, error)
 	}
 	InvalidateCourseDetailCache(offeringCourseId)
 	// 事务已提交后再回填 member 作者名：users.Get 需要独立连接，
-	// 在事务内调用会在单连接 SQLite 测试环境下死锁。
+	// 在事务内调用会在单连接池下死锁。
 	fillReviewAuthorLabel(&payload, userId)
 	return payload, nil
 }
@@ -385,14 +399,7 @@ func SetReviewHelpful(userId, reviewId uint64, helpful bool) error {
 			if err := course.DeleteDislikeTx(tx, reviewId, userId); err != nil {
 				return err
 			}
-			if err := course.CreateHelpfulTx(tx, &course.HelpfulEntity{ReviewId: reviewId, UserId: userId}); err != nil {
-				// 仅唯一约束冲突视为已标记（幂等）；其余错误如实上报，避免吞掉 DB 故障。
-				if errors.Is(err, gorm.ErrDuplicatedKey) {
-					return nil
-				}
-				return err
-			}
-			return nil
+			return course.CreateHelpfulTx(tx, &course.HelpfulEntity{ReviewId: reviewId, UserId: userId})
 		}
 		return course.DeleteHelpfulTx(tx, reviewId, userId)
 	})
@@ -413,14 +420,7 @@ func SetReviewDislike(userId, reviewId uint64, dislike bool) error {
 			if err := course.DeleteHelpfulTx(tx, reviewId, userId); err != nil {
 				return err
 			}
-			if err := course.CreateDislikeTx(tx, &course.DislikeEntity{ReviewId: reviewId, UserId: userId}); err != nil {
-				// 仅唯一约束冲突视为已标记（幂等）；其余错误如实上报，避免吞掉 DB 故障。
-				if errors.Is(err, gorm.ErrDuplicatedKey) {
-					return nil
-				}
-				return err
-			}
-			return nil
+			return course.CreateDislikeTx(tx, &course.DislikeEntity{ReviewId: reviewId, UserId: userId})
 		}
 		return course.DeleteDislikeTx(tx, reviewId, userId)
 	})

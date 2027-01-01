@@ -9,6 +9,108 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get academyCompare => 'Lehrende vergleichen';
+
+  @override
+  String get academyCards => 'Nach Kursnummer filtern';
+
+  @override
+  String get academyPast => 'Frühere Lehrende';
+
+  @override
+  String get academyHistory => 'Frühere Semester einbeziehen';
+
+  @override
+  String get academyTitle => 'Lehrende dieses Kurses vergleichen';
+
+  @override
+  String academyCredits(num n) {
+    return '$n Credits';
+  }
+
+  @override
+  String academyTeachers(int n) {
+    return '$n einzeln Lehrende';
+  }
+
+  @override
+  String academyClasses(int n) {
+    return '$n Gruppen';
+  }
+
+  @override
+  String academyScore(int n) {
+    return '$n Bewertungen';
+  }
+
+  @override
+  String get academyTeam => 'Lehrteam';
+
+  @override
+  String get academyUnknown => 'Noch offen';
+
+  @override
+  String get academyCurrent => 'Aktuelles Semester';
+
+  @override
+  String academyReviews(int n) {
+    return '$n Rezensionen';
+  }
+
+  @override
+  String get academyAll => 'Alle Rezensionen';
+
+  @override
+  String get academyReference => 'Historische Hinweise';
+
+  @override
+  String get academyReferenceNote =>
+      'Zuordnung ungeklärt. Zählt nicht für die Bewertung.';
+
+  @override
+  String get academyCourse => 'Gesamter Kurs';
+
+  @override
+  String get academyRelated => 'Verwandte Kurse';
+
+  @override
+  String get academyMore => 'Mehr laden';
+
+  @override
+  String get academyReload => 'Neu laden';
+
+  @override
+  String get academyChanged =>
+      'Die Daten wurden aktualisiert. Bitte neu laden.';
+
+  @override
+  String get academyNone => 'Keine passenden Kurse.';
+
+  @override
+  String get academyOpen => 'Gruppe öffnen';
+
+  @override
+  String get academyTarget => 'Bewertungsziel';
+
+  @override
+  String get academyChoose => 'Gruppe oder Lehrperson wählen';
+
+  @override
+  String get academyLatest => 'Letztes Semester';
+
+  @override
+  String get academyGrad => 'Master';
+
+  @override
+  String get academyUndergrad => 'Bachelor';
+
+  @override
+  String get academySmall => 'Wenige Bewertungen';
+
+  @override
+  String get academySection => 'Rezensionen dieser Gruppe';
+
+  @override
   String get inboxMailBadge => 'Abzeichen';
 
   @override

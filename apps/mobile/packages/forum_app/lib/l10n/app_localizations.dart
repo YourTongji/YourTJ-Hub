@@ -102,6 +102,186 @@ abstract class AppLocalizations {
     Locale('zh'),
   ];
 
+  /// No description provided for @academyCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare instructors'**
+  String get academyCompare;
+
+  /// No description provided for @academyCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse and filter by code'**
+  String get academyCards;
+
+  /// No description provided for @academyPast.
+  ///
+  /// In en, this message translates to:
+  /// **'Past instructors'**
+  String get academyPast;
+
+  /// No description provided for @academyHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Include previous terms'**
+  String get academyHistory;
+
+  /// No description provided for @academyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Compare instructors for this course'**
+  String get academyTitle;
+
+  /// No description provided for @academyCredits.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} credits'**
+  String academyCredits(num n);
+
+  /// No description provided for @academyTeachers.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} solo instructors'**
+  String academyTeachers(int n);
+
+  /// No description provided for @academyClasses.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} sections'**
+  String academyClasses(int n);
+
+  /// No description provided for @academyScore.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} ratings'**
+  String academyScore(int n);
+
+  /// No description provided for @academyTeam.
+  ///
+  /// In en, this message translates to:
+  /// **'Teaching team'**
+  String get academyTeam;
+
+  /// No description provided for @academyUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Instructor pending'**
+  String get academyUnknown;
+
+  /// No description provided for @academyCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'Current term'**
+  String get academyCurrent;
+
+  /// No description provided for @academyReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} reviews'**
+  String academyReviews(int n);
+
+  /// No description provided for @academyAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All reviews'**
+  String get academyAll;
+
+  /// No description provided for @academyReference.
+  ///
+  /// In en, this message translates to:
+  /// **'Historical references'**
+  String get academyReference;
+
+  /// No description provided for @academyReferenceNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Unconfirmed attribution. Excluded from ratings.'**
+  String get academyReferenceNote;
+
+  /// No description provided for @academyCourse.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole course'**
+  String get academyCourse;
+
+  /// No description provided for @academyRelated.
+  ///
+  /// In en, this message translates to:
+  /// **'Related courses'**
+  String get academyRelated;
+
+  /// No description provided for @academyMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get academyMore;
+
+  /// No description provided for @academyReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload'**
+  String get academyReload;
+
+  /// No description provided for @academyChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The catalog changed. Reload the list.'**
+  String get academyChanged;
+
+  /// No description provided for @academyNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching courses.'**
+  String get academyNone;
+
+  /// No description provided for @academyOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'View section'**
+  String get academyOpen;
+
+  /// No description provided for @academyTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'Review target'**
+  String get academyTarget;
+
+  /// No description provided for @academyChoose.
+  ///
+  /// In en, this message translates to:
+  /// **'Select an instructor or section'**
+  String get academyChoose;
+
+  /// No description provided for @academyLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Most recent term'**
+  String get academyLatest;
+
+  /// No description provided for @academyGrad.
+  ///
+  /// In en, this message translates to:
+  /// **'Graduate'**
+  String get academyGrad;
+
+  /// No description provided for @academyUndergrad.
+  ///
+  /// In en, this message translates to:
+  /// **'Undergraduate'**
+  String get academyUndergrad;
+
+  /// No description provided for @academySmall.
+  ///
+  /// In en, this message translates to:
+  /// **'Small sample'**
+  String get academySmall;
+
+  /// No description provided for @academySection.
+  ///
+  /// In en, this message translates to:
+  /// **'Section reviews'**
+  String get academySection;
+
   /// No description provided for @inboxMailBadge.
   ///
   /// In en, this message translates to:

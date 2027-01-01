@@ -199,8 +199,8 @@ OR EXISTS (
 
 // escapeLike 转义 LIKE 模式中的通配符（%/_）与转义字符（!）本身，
 // 配合 ESCAPE '!' 使输入按字面匹配，避免 %/_ 改变搜索语义。
-// 用 '!' 而非 '\' 作转义字符，规避 MySQL/SQLite/PostgreSQL 三方言
-// 对反斜杠字符串字面量的解析差异（MySQL 需 '\\'，SQLite/PG 需 '\'）。
+// 用 '!' 而非 '\' 作转义字符，规避 MySQL/PostgreSQL 三方言
+// 对反斜杠字符串字面量的解析差异（MySQL 需 '\\'，PostgreSQL 需 '\'）。
 func escapeLike(s string) string {
 	return strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(s)
 }
@@ -361,8 +361,7 @@ func ListTermsByIDsContext(ctx context.Context, ids []uint64) (entities []TermEn
 
 // termDistinctColumns ListDistinctTerms 的投影与分组列。去重必须显式投影：SELECT *
 // 会把 JOIN 表的列一并带入，而 PostgreSQL 要求 ORDER BY 表达式出现在投影中，且
-// ORDER BY 为计算表达式时不允许 SELECT DISTINCT *（SQLite 宽松允许，因此该缺陷
-// 只在 PostgreSQL 下暴露——生产用 PostgreSQL，本地与 CI 用 SQLite 时测不出来）。
+// ORDER BY 为计算表达式时不允许 SELECT DISTINCT *。
 const termDistinctColumns = "course_term.id, course_term.code, course_term.name, course_term.starts_on, course_term.ends_on, course_term.status, course_term.created_at, course_term.updated_at, course_term.deleted_at"
 
 // termOrdering 学期排序表达式：标准学期码（数字开头）优先，组内按 starts_on 倒序
@@ -370,7 +369,7 @@ const termDistinctColumns = "course_term.id, course_term.code, course_term.name,
 // 上游同步无法解析的学期码排末尾。
 // 目录页学期列表与开课实例查询必须共用同一表达式，否则同一门课在目录筛选与详情页
 // 看到的学期先后不一致（ListDistinctTerms 的注释即承诺两者排序一致）。
-// substr / BETWEEN 在 SQLite 与 PostgreSQL 下语义一致。
+// substr / BETWEEN 在 PostgreSQL 下语义一致。
 const termOrdering = "CASE WHEN substr(course_term.code, 1, 1) BETWEEN '0' AND '9' THEN 0 ELSE 1 END, COALESCE(CAST(course_term.starts_on AS TEXT), course_term.code) DESC"
 
 // ListDistinctTerms 返回所有可见课程关联开课实例的去重学期列表，供目录页学期筛选下拉。
@@ -386,7 +385,7 @@ func ListDistinctTermsContext(ctx context.Context) ([]TermEntity, error) {
 
 // ListDistinctTermsTx 与 ListDistinctTerms 同一条查询链，但接受指定连接/事务，
 // 供 PostgreSQL 回归测试复用真实代码路径：本查询曾因 SELECT DISTINCT + 表达式排序
-// 只在 PostgreSQL 下报错（SQLite 宽松通过，本地与 CI 的 SQLite 用例全绿），必须能
+// 报错，必须能
 // 在真实 PostgreSQL 上回归，因此把它写成可注入连接的形态。
 func ListDistinctTermsTx(tx *gorm.DB) ([]TermEntity, error) {
 	var terms []TermEntity

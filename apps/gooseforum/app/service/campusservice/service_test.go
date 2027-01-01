@@ -9,8 +9,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/campus"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
@@ -48,7 +50,7 @@ func (p *fakeProvider) Revoke(context.Context, Credentials)                  { p
 func (p *fakeProvider) Message(context.Context, string, string) (any, error) { return nil, ErrUpstream }
 func setup(t *testing.T) (*Service, *fakeProvider) {
 	t.Helper()
-	db, e := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{TranslateError: true, Logger: logger.Default.LogMode(logger.Silent)})
+	db, e := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true, Logger: logger.Default.LogMode(logger.Silent)})
 	if e != nil {
 		t.Fatal(e)
 	}

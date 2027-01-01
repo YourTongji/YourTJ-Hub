@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/academy"
+
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/course"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pk"
@@ -19,7 +21,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// migratePkTables 迁移并清空 PK 域表（测试用内存 sqlite）。
+// migratePkTables 迁移并清空 PK 域表（测试用独立的 PostgreSQL 测试 schema）。
 func migratePkTables(t *testing.T) {
 	t.Helper()
 	InvalidateCatalogCache()
@@ -40,6 +42,15 @@ func migratePkTables(t *testing.T) {
 		&pk.FetchLogEntity{},
 	}
 	conn := db.Connect()
+	if err := conn.AutoMigrate(&course.Entity{}, &course.ReviewEntity{}, &course.OfferingEntity{}, &course.RelationEntity{}, &course.InstructorEntity{}, &course.OfferingInstructorEntity{}, &course.TermEntity{}, &course.AliasEntity{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := academy.Install(conn); err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.Exec("TRUNCATE academy_batch,academy_course,academy_section,academy_teacher,academy_stats CASCADE").Error; err != nil {
+		t.Fatal(err)
+	}
 	if err := conn.AutoMigrate(models...); err != nil {
 		t.Fatalf("migrate pk tables: %v", err)
 	}
@@ -106,6 +117,7 @@ func (f *fakeOneSystem) handler() http.Handler {
 		out := make([]CourseRaw, 0, end-start)
 		for _, c := range f.courses[start:end] {
 			copyC := c
+			copyC.TeacherList = append([]TeacherRaw(nil), c.TeacherList...)
 			if copyC.Id != nil {
 				id := *copyC.Id + offset
 				copyC.Id = &id
@@ -300,13 +312,16 @@ func TestSyncAC2CookieFailureKeepsCommittedBatches(t *testing.T) {
 	if !strings.Contains(err.Error(), "401") {
 		t.Errorf("error should mention HTTP 401, got: %v", err)
 	}
-	// 前 3 页（600 行）已提交，不因失败回滚。
-	if got := countCourseDetails(t, calendarID); got != 600 {
-		t.Errorf("committed rows after failure = %d, want 600", got)
+	// The fenced stage is resumable, but no partial schedule is visible.
+	if got := countCourseDetails(t, calendarID); got != 0 {
+		t.Errorf("partial rows visible after failure = %d", got)
 	}
 	log, _ := pk.LatestFetchLogByCalendar(calendarID)
 	if log.Status != pk.FetchStatusFailed {
 		t.Errorf("fetchlog status = %q, want failed", log.Status)
+	}
+	if log.RowsWritten != 600 || log.Stage == "" {
+		t.Fatal("missing private staging rows")
 	}
 	if log.LastCommittedPage != 3 {
 		t.Errorf("lastCommittedPage = %d, want 3", log.LastCommittedPage)
@@ -324,7 +339,7 @@ func TestSyncAC3ResumeFromFailedBatch(t *testing.T) {
 	}
 	callsBefore := len(fake.calls)
 
-	// 恢复服务后重跑：应从第 4 页续跑，不回滚、不重抓已提交页。
+	// 恢复服务后重跑：重新核对第 3 页边界后从第 4 页续跑。
 	fake.mu.Lock()
 	delete(fake.failPages, 4)
 	fake.mu.Unlock()
@@ -339,10 +354,10 @@ func TestSyncAC3ResumeFromFailedBatch(t *testing.T) {
 	if report.ResumedFromPage != 4 {
 		t.Errorf("resumedFromPage = %d, want 4", report.ResumedFromPage)
 	}
-	// 重跑首次请求的页是 4（未重抓 1-3）。
+	// 核对第 3 页，避免拼接不同版本的学期。
 	resumeCalls := fake.pageCallsSince(callsBefore)
-	if len(resumeCalls) == 0 || resumeCalls[0] != 4 {
-		t.Errorf("resume should start fetching from page 4, got calls %v", resumeCalls)
+	if len(resumeCalls) < 2 || resumeCalls[0] != 3 || resumeCalls[1] != 4 {
+		t.Errorf("resume should validate page 3 before fetching page 4, got calls %v", resumeCalls)
 	}
 	// 同一 fetchlog 被续用并标记 completed。
 	log, _ := pk.LatestFetchLogByCalendar(calendarID)
@@ -706,5 +721,107 @@ func TestSyncMaterializeFailureIsVisibleAndResumesLocally(t *testing.T) {
 	log, ok = pk.LatestFetchLogByCalendar(121)
 	if !ok || log.Status != pk.FetchStatusCompleted || log.ErrorMsg != "" || report.MaterializedCourses != 1 {
 		t.Fatalf("log=%+v report=%+v", log, report)
+	}
+}
+
+func TestFailedPageNeverPublishesPartialTerm(t *testing.T) {
+	migratePkTables(t)
+	fake := &fakeOneSystem{courses: genCourses(5), cookieOK: true}
+	client := newSyncClient(t, fake)
+	if _, err := syncWith(t.Context(), client, "fixture", 121, 1, false); err != nil {
+		t.Fatal(err)
+	}
+	fake.mu.Lock()
+	fake.courses = genCourses(800)
+	fake.failPages = map[int]int{4: http.StatusUnauthorized}
+	fake.mu.Unlock()
+	if _, err := syncWith(t.Context(), client, "fixture", 121, 1, false); err == nil {
+		t.Fatal("missing page accepted")
+	}
+	if got := countCourseDetails(t, 121); got != 5 {
+		t.Fatalf("partial snapshot became visible: got %d, want 5", got)
+	}
+}
+
+func TestPreserveScheduleLinesOutsideTeacherAssignments(t *testing.T) {
+	migratePkTables(t)
+	rows := genCourses(1)
+	rows[0].ArrangeInfo += "集体答疑 星期二3-4节[2周]"
+	if _, err := syncWith(t.Context(), newSyncClient(t, &fakeOneSystem{courses: rows, cookieOK: true}), "fixture", 121, 1, false); err != nil {
+		t.Fatal(err)
+	}
+	var raw string
+	if err := db.Connect().Raw("SELECT details->>'arrange' FROM academy_section_version").Scan(&raw).Error; err != nil || raw != rows[0].ArrangeInfo {
+		t.Fatalf("lost class schedule %v", err)
+	}
+}
+
+func TestPublicationRollbackIsScopedAndFenced(t *testing.T) {
+	migratePkTables(t)
+	conn := db.Connect()
+	if err := conn.AutoMigrate(&taskQueue.Entity{}, &course.CourseStatsEntity{}, &course.OfferingStatsEntity{}); err != nil {
+		t.Fatal(err)
+	}
+	fake := &fakeOneSystem{courses: genCourses(3), cookieOK: true}
+	client := newSyncClient(t, fake)
+	sync := func() academy.Batch {
+		t.Helper()
+		if _, err := syncWith(t.Context(), client, "fixture", 121, 1, true); err != nil {
+			t.Fatal(err)
+		}
+		b, err := academy.Active(conn, "undergraduate", 121)
+		if err != nil || b.ID == 0 {
+			t.Fatal(b, err)
+		}
+		return b
+	}
+	a := sync()
+	fake.courses = genCourses(4)
+	fake.courses[0].TeacherList[0].TeacherName = "换师"
+	b := sync()
+	if a.ID == b.ID {
+		t.Fatal("teacher change did not publish")
+	}
+	before, err := academy.Revision(conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := RollbackCatalog(t.Context(), b.ID+1, a.ID); !errors.Is(err, academy.ErrChanged) {
+		t.Fatal("stale rollback", err)
+	}
+	if err := RollbackCatalog(t.Context(), b.ID, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	after, err := academy.Revision(conn)
+	if err != nil || after <= before || countCourseDetails(t, 121) != 3 {
+		t.Fatal("rollback failed", before, after, err)
+	}
+	active, err := academy.Active(conn, "undergraduate", 121)
+	if err != nil || active.ID != a.ID {
+		t.Fatal(active, err)
+	}
+	var n int64
+	if err := conn.Model(&pk.TeacherEntity{}).Where("teacher_name=?", "换师").Count(&n).Error; err != nil || n != 0 {
+		t.Fatal(n, err)
+	}
+}
+
+func TestSyncRejectsChangedResumeBoundary(t *testing.T) {
+	migratePkTables(t)
+	fake := &fakeOneSystem{courses: genCourses(800), cookieOK: true, failPages: map[int]int{4: http.StatusUnauthorized}}
+	client := newSyncClient(t, fake)
+	syncTerm := func() error { _, err := syncWith(t.Context(), client, "cookie", 121, 1, false); return err }
+	if syncTerm() == nil {
+		t.Fatal("expected failure")
+	}
+	fake.mu.Lock()
+	delete(fake.failPages, 4)
+	fake.courses[599].TeacherList[0].TeacherName = "新老师"
+	fake.mu.Unlock()
+	if syncTerm() == nil || countCourseDetails(t, 121) != 0 {
+		t.Fatal("mixed snapshot published")
+	}
+	if err := syncTerm(); err != nil || countCourseDetails(t, 121) != 800 {
+		t.Fatalf("clean restart failed: %v", err)
 	}
 }

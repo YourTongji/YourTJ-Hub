@@ -4,22 +4,23 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/glebarez/sqlite"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pointsRecord"
 	"gorm.io/gorm"
 )
 
-func TestPointsRecordSourceKeyUpgradeOnSQLite(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{TranslateError: true})
+func TestPointsRecordSourceKeyUpgradeOnPostgresFixture(t *testing.T) {
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := conn.Exec(`CREATE TABLE points_record (
-		id integer primary key autoincrement,
+		id bigserial primary key,
 		user_id integer not null default 0,
 		action text not null default '',
 		points_change integer not null default 0,
-		created_at datetime
+		created_at timestamptz
 	)`).Error; err != nil {
 		t.Fatalf("create legacy points_record: %v", err)
 	}
@@ -32,9 +33,9 @@ func TestPointsRecordSourceKeyUpgradeOnSQLite(t *testing.T) {
 		t.Fatalf("upgrade points_record: %v", err)
 	}
 	if !conn.Migrator().HasColumn(&pointsRecord.Entity{}, "source_key") {
-		t.Fatal("source_key column missing after SQLite upgrade")
+		t.Fatal("source_key column missing after PostgreSQL upgrade")
 	}
-	key := "sqlite-upgrade:unique"
+	key := "postgres-upgrade:unique"
 	if err := conn.Create(&pointsRecord.Entity{UserId: 3, Action: "test", SourceKey: &key}).Error; err != nil {
 		t.Fatalf("insert source_key after upgrade: %v", err)
 	}

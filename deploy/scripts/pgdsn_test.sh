@@ -188,8 +188,8 @@ cat > "$W1_CFG" <<'EOF'
 [db.default]
 url = "postgres://yourtj:secret@postgres:5432/yourtj_main"  # production main db
 
-[db.file]
-url = "sqlite:///tmp/file.db"
+[another.section]
+url = "postgres://localhost/other"
 EOF
 assert_eq "W1 URL+行尾注释 提取" "postgres://yourtj:secret@postgres:5432/yourtj_main" "$(pg_toml_url "$W1_CFG")"
 assert_eq "W1 URL+行尾注释 dbname" "yourtj_main" "$(pg_dsn_dbname "$(pg_toml_url "$W1_CFG")")"

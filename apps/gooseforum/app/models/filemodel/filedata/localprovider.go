@@ -6,7 +6,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/storageservice"
 )
 
-// localProvider stores file bytes in the SQLite BLOB column, which is the
+// localProvider stores file bytes in the PostgreSQL bytea column, which is the
 // default behavior of the forum. It is registered as the local storage
 // provider implementation so storageservice never needs to import this package.
 type localProvider struct{}

@@ -43,6 +43,14 @@ func TestFileImageETagAndNotModified(t *testing.T) {
 			priv.Code, priv.Header().Get("Cache-Control"), priv.Header().Get("ETag"))
 	}
 
+	denied := getImageWithHeaders(router, image, "", map[string]string{"Range": "bytes=1-3"})
+	if denied.Code != http.StatusNotFound {
+		t.Fatalf("private range leaked: %d", denied.Code)
+	}
+	part := getImageWithHeaders(router, image, ownerToken, map[string]string{"Range": "bytes=1-3"})
+	if part.Code != http.StatusPartialContent || part.Body.String() != priv.Body.String()[1:4] || part.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatalf("private range status=%d size=%d", part.Code, part.Body.Len())
+	}
 	// Publish the image into a topic => public, max-age=300 + ETag.
 	ref := fileUsage.Entity{
 		FileName:   name,
@@ -60,6 +68,15 @@ func TestFileImageETagAndNotModified(t *testing.T) {
 		t.Fatalf("first public read = %d, want 200", first.Code)
 	}
 	etag := first.Header().Get("ETag")
+	for _, tc := range []struct {
+		value, ifRange string
+		status         int
+	}{{"bytes=0-1", etag, 206}, {"bytes=0-1", "\"stale\"", 200}, {"bytes=999999999-", etag, 416}, {"bytes=0-1,2-3", etag, 200}} {
+		r := getImageWithHeaders(router, image, "", map[string]string{"Range": tc.value, "If-Range": tc.ifRange})
+		if r.Code != tc.status || (tc.status == 206 && (r.Body.String() != first.Body.String()[:2] || r.Header().Get("ETag") != etag)) {
+			t.Fatalf("range %s got %d", tc.value, r.Code)
+		}
+	}
 	if etag == "" || first.Header().Get("Cache-Control") != "public, max-age=300" {
 		t.Fatalf("first public headers: Cache-Control=%q ETag=%q", first.Header().Get("Cache-Control"), etag)
 	}

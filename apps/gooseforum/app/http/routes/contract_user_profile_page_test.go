@@ -21,7 +21,7 @@ func setupProfilePageContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
 	// Profile privacy fails closed without its table (issue #1124).
-	if err := conn.AutoMigrate(&userFollow.Entity{}, &users.PrivacySettingsEntity{}, &users.BlockEntity{}); err != nil {
+	if err := ensureContractTables(conn, &userFollow.Entity{}, &users.PrivacySettingsEntity{}, &users.BlockEntity{}); err != nil {
 		t.Fatalf("migrate userFollow contract table: %v", err)
 	}
 	view := router.Group("")

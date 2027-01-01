@@ -31,7 +31,7 @@ func setupAgentEventsHTTP(t *testing.T) *gorm.DB {
 	t.Setenv("YOURTJ_AGENT_API_ENABLED", "true")
 	t.Setenv("YOURTJ_AGENT_PRODUCER_ENABLED", "true")
 	t.Setenv("YOURTJ_AGENT_WEBHOOK_ENABLED", "false")
-	if err := conn.AutoMigrate(&agentEvents.Entity{}, &agentEvents.Intent{}, &agentEvents.Publication{}, &agentEvents.ReplayState{}, &agentWrites.Entry{}, &users.BlockEntity{}, &taskQueue.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &agentEvents.Entity{}, &agentEvents.Intent{}, &agentEvents.Publication{}, &agentEvents.ReplayState{}, &agentWrites.Entry{}, &users.BlockEntity{}, &taskQueue.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, value := range []any{&agentEvents.Entity{}, &agentEvents.Intent{}, &agentEvents.Publication{}, &agentEvents.ReplayState{}, &agentWrites.Entry{}, &taskQueue.Entity{}, &users.BlockEntity{}} {

@@ -4995,6 +4995,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/forum/academy/courses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare teachers and teaching sections by course and credit
+         * @description Latest published calendar by default. Set history to include previous terms. Supplying one courseId, cardId or teachingClassId includes section details. A different version on the next page returns 409.
+         */
+        get: operations["academyCourses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forum/academy/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read published reviews for one academic target
+         * @description Newest first. Teacher requires teacherId, section requires sectionId, team requires sectionId and batchId. Reference entries are excluded from all scores. Optional authentication personalizes only the viewer fields.
+         */
+        get: operations["academyReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/forum/courses": {
         parameters: {
             query?: never;
@@ -12033,6 +12073,7 @@ export interface components {
             result: components["schemas"]["ReviewListResult"];
         }) | components["schemas"]["ApiFailure"];
         ReviewWriteRequest: {
+            target?: components["schemas"]["AcademySelection"];
             /** Format: uint64 */
             offeringId: number;
             rating: number;
@@ -17831,6 +17872,76 @@ export interface components {
             /** Format: date-time */
             reviewedAt: string | null;
         };
+        AcademyStats: {
+            reviews: number;
+            ratings: number;
+            sum: number;
+        };
+        AcademyPerson: {
+            /** Format: uint64 */
+            id: number;
+            name: string;
+        };
+        AcademyClass: {
+            /** Format: uint64 */
+            sectionId: number;
+            /** Format: uint64 */
+            batchId: number;
+            /** Format: uint64 */
+            calendarId: number;
+            /** Format: uint64 */
+            teachingClassId: number;
+            offeringId: number;
+            cardId: number;
+            code: string;
+            newCode: string;
+            classCode: string;
+            displayCode: string;
+            campus: string;
+            faculty: string;
+            term: string;
+            assessment: string;
+            language: string;
+            schedule: string;
+            teachers: components["schemas"]["AcademyPerson"][];
+        };
+        AcademyOption: {
+            /** @enum {string} */
+            scope: "teacher" | "team" | "unknown";
+            members: components["schemas"]["AcademyPerson"][];
+            stats: components["schemas"]["AcademyStats"];
+            classCount: number;
+            classes: components["schemas"]["AcademyClass"][];
+            historical: boolean;
+        };
+        AcademyIdentity: {
+            /** Format: uint64 */
+            id: number;
+            title: string;
+            creditX10: number | null;
+            /** @enum {string} */
+            audience: "undergraduate" | "graduate";
+        };
+        AcademyResult: {
+            /** Format: uint64 */
+            id: number;
+            title: string;
+            creditX10: number | null;
+            /** @enum {string} */
+            audience: "undergraduate" | "graduate";
+            stats: components["schemas"]["AcademyStats"];
+            options: components["schemas"]["AcademyOption"][];
+            related: components["schemas"]["AcademyIdentity"][];
+        };
+        AcademyPage: {
+            version: number;
+            calendarId: number;
+            total: number;
+            items: components["schemas"]["AcademyResult"][];
+        };
+        AcademyPageResponse: (components["schemas"]["ApiSuccess"] & {
+            result: components["schemas"]["AcademyPage"];
+        }) | components["schemas"]["ApiFailure"];
         CourseBookmarkRequest: {
             /**
              * Format: uint64
@@ -17860,6 +17971,16 @@ export interface components {
                 list: components["schemas"]["OwnCourseReviewItem"][];
                 nextCursor?: string;
             };
+        };
+        AcademySelection: {
+            /** Format: uint64 */
+            sectionId: number;
+            /** Format: uint64 */
+            batchId: number;
+            /** @enum {string} */
+            scope: "teacher" | "team" | "course";
+            /** Format: uint64 */
+            teacherId?: number;
         };
         ModerationPostRevealRequest: {
             /** Format: uint64 */
@@ -28689,6 +28810,132 @@ export interface operations {
             };
         };
     };
+    academyCourses: {
+        parameters: {
+            query?: {
+                keyword?: string;
+                audience?: "undergraduate" | "graduate";
+                calendarId?: number;
+                courseId?: number;
+                teachingClassId?: number;
+                cardId?: number;
+                campus?: string;
+                faculty?: string;
+                history?: boolean;
+                withReviews?: boolean;
+                sort?: "reviews" | "rating" | "name";
+                page?: number;
+                size?: number;
+                version?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visible results. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcademyPageResponse"];
+                };
+            };
+            /** @description Invalid filter or cursor. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Catalog revision has changed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Rate limit reached. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Catalog unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
+    academyReviews: {
+        parameters: {
+            query: {
+                courseId: number;
+                scope?: "all" | "teacher" | "team" | "section" | "course" | "reference";
+                teacherId?: number;
+                sectionId?: number;
+                batchId?: number;
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Visible results. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewListResponse"];
+                };
+            };
+            /** @description Invalid filter or cursor. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Rate limit reached. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            /** @description Catalog unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
     listCourses: {
         parameters: {
             query?: {
@@ -29115,6 +29362,8 @@ export interface operations {
              */
             200: {
                 headers: {
+                    /** @description Committed catalog watermark for a successful scoped review when available. */
+                    "X-Academy-Version"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -36311,9 +36560,8 @@ export interface operations {
                 /** @description 限定教学班课号只在该学期内匹配（跨学期班号复用时不串学期）。 */
                 calendarId?: number;
                 /**
-                 * @description 教学班直查键（course_offering.teaching_class_id）：有则精准定位该班所属课程卡与
-                 *     offering（course-scope 特判课程卡），不再走 courseCode+teacherName 猜测；未命中
-                 *     （缺失/隐藏）时回退旧路径。与 calendarId 同时传入时以直查结果为准。
+                 * @description 按教学班定位。已发布的班返回同课同师或完整合教团队历年统计，classes 只计本班。
+                 *     隐藏或撤回的班不再按课号猜测。未进入课程投影的旧班沿用卡片查找。优先于 calendarId。
                  */
                 teachingClassId?: number;
             };

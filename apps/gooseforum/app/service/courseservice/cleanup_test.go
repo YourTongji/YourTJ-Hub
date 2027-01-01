@@ -229,7 +229,7 @@ func TestDeleteReviewIdempotentAfterCleanup(t *testing.T) {
 
 // TestCleanupSameOfferingMultipleCleanedRows 吸收 #202 核心语义：同一 offering
 // 多条 deleted 行清理后 author 均置 NULL——NULL 在唯一索引中彼此不冲突
-// （SQLite/PG 一致），多条已清理行可共存（旧实现置 0 会撞唯一索引）。
+// （PostgreSQL 一致），多条已清理行可共存（旧实现置 0 会撞唯一索引）。
 func TestCleanupSameOfferingMultipleCleanedRows(t *testing.T) {
 	_, offeringId := setupReviewTest(t)
 	create := func(authorID uint64) uint64 {

@@ -37,7 +37,7 @@ import (
 func csrfChainTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	conn := dbconnect.Connect()
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&users.EntityComplete{},
 		&userStatistics.Entity{},
 		&userSessions.Entity{},

@@ -544,6 +544,7 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
         pageContext: context,
         repository: _repository,
         offerings: offerings,
+        cardId: widget.courseId,
         initialOfferingId: defaultOffering,
       ),
     );
@@ -824,6 +825,14 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
                     onPressed: _goBack,
                   ),
                 ),
+                actions: [
+                  GfIconButton(
+                    symbol: 'users-round',
+                    iconSize: 20,
+                    tooltip: l10n.academyTitle,
+                    onPressed: () => context.push('/academy?cardId=${widget.courseId}&history=true'),
+                  ),
+                ],
                 title: GfText(
                   title,
                   maxLines: 1,

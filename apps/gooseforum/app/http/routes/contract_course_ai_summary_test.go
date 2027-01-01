@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
@@ -28,7 +29,7 @@ func setupCourseSummaryContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 		&course.CourseAiSummaryEntity{},
 		&pageConfig.Entity{},
 	}
-	if err := conn.AutoMigrate(models...); err != nil {
+	if err := ensureContractTables(conn, models...); err != nil {
 		t.Fatalf("migrate course summary contract tables: %v", err)
 	}
 	for _, m := range models {
@@ -123,7 +124,7 @@ func TestCourseSummaryCachedHTTPContract(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("course summary cached status = %d, want 200: %s", rec.Code, rec.Body.String())
 	}
-	assertFixtureEnvelope(t, decodeContractEnvelope(t, rec), contractFixture(t, "course-summary-cached.json"))
+	assertFixtureEnvelope(t, decodeContractEnvelope(t, rec), cachedSummaryFixture(t))
 }
 
 // TestCourseSummaryInsufficientDataHTTPContract 无评价 → 200 + insufficient_data 占位。
@@ -195,7 +196,7 @@ func TestCourseSummaryCheckCachedHTTPContract(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("course summary check-cached status = %d, want 200: %s", rec.Code, rec.Body.String())
 	}
-	assertFixtureEnvelope(t, decodeContractEnvelope(t, rec), contractFixture(t, "course-summary-cached.json"))
+	assertFixtureEnvelope(t, decodeContractEnvelope(t, rec), cachedSummaryFixture(t))
 }
 
 // TestCourseSummaryCheckInsufficientHTTPContract check 预检：insufficient 标记行 → 200 + insufficient_data。
@@ -247,4 +248,25 @@ func TestCourseSummaryCheckDoesNotConsumeQuota(t *testing.T) {
 			t.Fatalf("generate #%d after checks must not be 429: %s", i, rec.Body.String())
 		}
 	}
+}
+
+// PostgreSQL keeps the instant, not the source UTC offset. Compare the
+// fixture in the same time zone as the request while retaining the instant.
+func cachedSummaryFixture(t *testing.T) contractEnvelope {
+	t.Helper()
+	fixture := contractFixture(t, "course-summary-cached.json")
+	var result map[string]any
+	if err := json.Unmarshal(fixture.Result, &result); err != nil {
+		t.Fatal(err)
+	}
+	instant, err := time.Parse(time.RFC3339, result["generatedAt"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	result["generatedAt"] = instant.UTC().Format(time.RFC3339)
+	fixture.Result, err = json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fixture
 }

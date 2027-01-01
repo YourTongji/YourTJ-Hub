@@ -4,16 +4,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/glebarez/sqlite"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/markdown2html"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
 	"gorm.io/gorm"
 )
 
 func TestRebuildPostMarkdownMigratesHistoricalPosts(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := conn.AutoMigrate(&posts.Entity{}); err != nil {
 		t.Fatalf("migrate posts: %v", err)

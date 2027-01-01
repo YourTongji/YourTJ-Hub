@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
+	"os"
 	"testing"
 	"time"
 )
@@ -67,4 +68,32 @@ func encryptForTest(t *testing.T, payload PasswordPayload) string {
 	}
 
 	return base64.StdEncoding.EncodeToString(ciphertext)
+}
+
+func TestReplicaKeyFromFile(t *testing.T) {
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := t.TempDir() + "/login.pem"
+	encoded, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: encoded}), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err = LoadKey(path); err != nil {
+		t.Fatal(err)
+	}
+	ciphertext := encryptForTest(t, PasswordPayload{Password: "fixture", Ts: time.Now().UnixMilli()})
+	if err = rotateKey(); err != nil {
+		t.Fatal(err)
+	}
+	if err = LoadKey(path); err != nil {
+		t.Fatal(err)
+	}
+	if value, err := DecryptPassword(ciphertext); err != nil || value != "fixture" {
+		t.Fatalf("shared login key not retained: %v", err)
+	}
 }

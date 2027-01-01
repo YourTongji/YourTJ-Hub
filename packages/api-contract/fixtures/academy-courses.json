@@ -1,0 +1,66 @@
+{
+  "code": 0,
+  "result": {
+    "version": 2,
+    "total": 1,
+    "calendarId": 12,
+    "items": [
+      {
+        "id": 1,
+        "title": "编程",
+        "creditX10": 30,
+        "audience": "undergraduate",
+        "stats": {
+          "reviews": 1,
+          "ratings": 1,
+          "sum": 4
+        },
+        "options": [
+          {
+            "scope": "teacher",
+            "members": [
+              {
+                "id": 1,
+                "name": "李明"
+              }
+            ],
+            "stats": {
+              "reviews": 1,
+              "ratings": 1,
+              "sum": 4
+            },
+            "classCount": 1,
+            "classes": [
+              {
+                "code": "001",
+                "newCode": "",
+                "classCode": "",
+                "displayCode": "",
+                "campus": "",
+                "faculty": "",
+                "term": "",
+                "assessment": "",
+                "language": "",
+                "schedule": "",
+                "sectionId": 1,
+                "teachingClassId": 11,
+                "cardId": 1,
+                "offeringId": 1,
+                "batchId": 1,
+                "calendarId": 12,
+                "teachers": [
+                  {
+                    "id": 1,
+                    "name": "李明"
+                  }
+                ]
+              }
+            ],
+            "historical": false
+          }
+        ],
+        "related": []
+      }
+    ]
+  }
+}

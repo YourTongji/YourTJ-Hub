@@ -9,7 +9,7 @@ COPY --chmod=0755 yourtj-hub /app/yourtj-hub
 
 # 挂载卷:
 #   config.toml -> /app/config.toml (只读)
-#   storage/    -> /app/storage    (SQLite 数据, uid 1000)
+#   storage/    -> /app/storage    (实例配置和持久文件, uid 1000)
 VOLUME ["/app/storage"]
 
 USER app

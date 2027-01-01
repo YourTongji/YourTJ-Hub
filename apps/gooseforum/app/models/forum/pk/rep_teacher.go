@@ -17,7 +17,7 @@ type TeacherArrangeRow struct {
 }
 
 // CourseAggRow 课程聚合查询的明细行（未聚合）。Go 侧按 course_code 合并，
-// 避免 GROUP_CONCAT / STRING_AGG 的方言差异，保证 SQLite/MySQL/PG 三方言兼容。
+// 避免 GROUP_CONCAT / STRING_AGG 的方言差异，保证 查询结果稳定。
 type CourseAggRow struct {
 	CourseCode      string
 	CourseName      string

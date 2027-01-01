@@ -5,7 +5,12 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"time"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/academy"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/i18n"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/markdown2html"
@@ -27,10 +32,11 @@ import (
 
 // CreateCourseReviewReq 创建评价请求体。
 type CreateCourseReviewReq struct {
-	OfferingId  uint64 `json:"offeringId" validate:"required"`
-	Rating      int    `json:"rating" validate:"required,min=1,max=5"`
-	Content     string `json:"content" validate:"required"`
-	IsAnonymous bool   `json:"isAnonymous"`
+	Target      *academy.Selection `json:"target,omitempty"`
+	OfferingId  uint64             `json:"offeringId" validate:"required"`
+	Rating      int                `json:"rating" validate:"required,min=1,max=5"`
+	Content     string             `json:"content" validate:"required"`
+	IsAnonymous bool               `json:"isAnonymous"`
 }
 
 // checkCourseReviewSensitive 课评内容敏感词检查（block 语义，不引入 pending/hidden）：
@@ -67,6 +73,9 @@ func reviewExcerpt(content string) string {
 
 // CreateCourseReview 登录用户为 offering 写评价。
 func CreateCourseReview(req component.BetterRequest[CreateCourseReviewReq]) component.Response {
+	if req.Params.Target != nil && !allowScopedReview() {
+		return academyFailure(academy.ErrChanged)
+	}
 	// 敏感词拦截（controller 预检，与 topic/chat 模式一致；课评命中即 block，
 	// 不进入 pending——课评表状态机/统计/唯一键保持不变）。
 	if word, words, hit := checkCourseReviewSensitive(req.UserId, 0, req.Params.Content); hit {
@@ -77,12 +86,19 @@ func CreateCourseReview(req component.BetterRequest[CreateCourseReviewReq]) comp
 	}
 	payload, err := courseservice.CreateReview(req.UserId, courseservice.CreateReviewInput{
 		OfferingId:  req.Params.OfferingId,
+		Target:      req.Params.Target,
 		Rating:      req.Params.Rating,
 		Content:     req.Params.Content,
 		IsAnonymous: req.Params.IsAnonymous,
 	})
 	if err != nil {
 		return reviewErrorResponse(err)
+	}
+	if req.Params.Target != nil && req.GinContext != nil {
+		// A failed read of the watermark cannot undo a committed review.
+		if version, err := academy.Revision(dbconnect.ConnectContext(req.GinContext.Request.Context())); err == nil {
+			req.GinContext.Header("X-Academy-Version", strconv.FormatUint(version, 10))
+		}
 	}
 	return component.SuccessResponse(payload)
 }
@@ -447,6 +463,8 @@ func reviewErrorResponse(err error) component.Response {
 	case errors.Is(err, courseservice.ErrReviewNotOwned):
 		return component.BuildResponse(http.StatusForbidden,
 			component.FailDataCode(component.MessageReviewNotOwned, nil))
+	case errors.Is(err, academy.ErrChanged):
+		return academyFailure(err)
 	case errors.Is(err, courseservice.ErrReviewDuplicate):
 		return component.BuildResponse(http.StatusConflict,
 			component.FailDataCode(component.MessageReviewDuplicate, nil))

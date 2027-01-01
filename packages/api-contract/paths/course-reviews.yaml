@@ -105,6 +105,12 @@ createCourseReview:
             $ref: ../components/schemas.yaml#/ReviewWriteRequest
     responses:
       '200':
+        headers:
+          X-Academy-Version:
+            description: Committed catalog watermark for a successful scoped review when available.
+            schema:
+              type: string
+              pattern: '^[0-9]+$'
         description: |
           The created review payload. Request-level validation failures (rating outside 1..5,
           empty content, missing fields) are returned as a legacy HTTP 200 envelope

@@ -3,7 +3,7 @@ package course
 import "time"
 
 // CourseAiSummaryEntity AI 课程总结缓存（B7，issue #181）。
-// 每门课程至多一条；summary_json 存 LLM 输出的结构化总结（text 列，PG/SQLite 兼容）。
+// 每门课程至多一条；summary_json 存 LLM 输出的结构化总结（text 列，PG/PostgreSQL 兼容）。
 // status=generated 时 summary_json 为有效总结；status=insufficient 表示已评估过
 // 但评价不足（无 summary_json），评价不变时不再重复生成（前端 check 模式直读）。
 // 缓存语义（已接受）：不过期、不因 provider/模型切换自动失效，仅由评价写路径

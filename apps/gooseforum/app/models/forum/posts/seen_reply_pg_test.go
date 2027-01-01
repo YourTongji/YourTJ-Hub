@@ -9,9 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/feed"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -142,9 +144,9 @@ func TestNewPublicReplyCutoffsOnPostgreSQL(t *testing.T) {
 	}
 }
 
-func TestNewPublicReplyCutoffsAndQueryPlanOnSQLite(t *testing.T) {
+func TestNewPublicReplyCutoffsAndQueryPlanOnPostgresFixture(t *testing.T) {
 	log := &seenSQLRecorder{Interface: logger.Default.LogMode(logger.Silent)}
-	conn, err := gorm.Open(sqlite.Open("file:"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{Logger: log})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,14 +177,14 @@ func TestNewPublicReplyCutoffsAndQueryPlanOnSQLite(t *testing.T) {
 	if result[31] || !result[32] || !result[33] {
 		t.Fatalf("timezone-normalized cutoffs: %v", result)
 	}
-	var plan []struct{ Detail string }
-	if err := conn.Raw("EXPLAIN QUERY PLAN " + log.sql).Scan(&plan).Error; err != nil {
+	var plan []string
+	if err := conn.Raw("EXPLAIN " + log.sql).Scan(&plan).Error; err != nil {
 		t.Fatal(err)
 	}
 	usedIndex := false
 	for _, row := range plan {
-		t.Log(row.Detail)
-		if strings.Contains(row.Detail, "SEARCH posts USING INDEX idx_posts_topic_") {
+		t.Log(row)
+		if strings.Contains(row, "idx_posts_topic_") {
 			usedIndex = true
 		}
 	}

@@ -2,11 +2,10 @@ package postservice
 
 import (
 	"errors"
-	"fmt"
 	"testing"
-	"time"
 
-	"github.com/glebarez/sqlite"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pointsRecord"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
@@ -82,10 +81,10 @@ func TestDeleteTopicPostReversesPrestigeWithoutBalanceRow(t *testing.T) {
 
 func newDeletePostTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	dsn := fmt.Sprintf("file:postservice-delete-%d?mode=memory&cache=shared", time.Now().UnixNano())
-	conn, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{TranslateError: true})
+
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := conn.AutoMigrate(
 		&users.EntityComplete{},

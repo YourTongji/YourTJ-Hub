@@ -8,7 +8,7 @@ import (
 
 // LockAgentCommentPolicyTx also materializes the default row so a concurrent
 // first admin save cannot bypass a missing-row lock. All reads use the caller's
-// connection, including on single-connection SQLite deployments.
+// connection, including on single-connection PostgreSQL deployments.
 func LockAgentCommentPolicyTx(tx *gorm.DB) (AgentCommentPolicyConfig, error) {
 	defaultRow := Entity{PageType: AgentCommentPolicy, Config: `{"allowAgentComments":true}`}
 	if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&defaultRow).Error; err != nil {

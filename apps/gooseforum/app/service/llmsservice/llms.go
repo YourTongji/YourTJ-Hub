@@ -294,7 +294,7 @@ func appendTopicDocument(builder *strings.Builder, baseURL string, topic *topics
 // forEachPublishedTopic 按 id 倒序（最新优先）遍历已发布主题。limit>0 时最多访问 limit 个，
 // 超限返回 errTopicLimit（调用方截断并保留最新内容，避免新主题从导出中消失）。
 func forEachPublishedTopic(limit int, visit func(*topics.Entity) error) error {
-	// 初始游标用 int64 最大值（sqlite 不支持高 bit 的 uint64）。
+	// 初始游标用 int64 最大值（postgres 不支持高 bit 的 uint64）。
 	beforeID := uint64(math.MaxInt64)
 	visited := 0
 	for {

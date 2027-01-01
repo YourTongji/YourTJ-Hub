@@ -18,7 +18,7 @@ import (
 func TestInboxCampaignAdminContract(t *testing.T) {
 	const prefix = "/api/admin/inbox-mail/campaigns/"
 	db, router := setupInboxMailContract(t)
-	if err := db.AutoMigrate(inboxmail.AllModels()...); err != nil {
+	if err := ensureContractTables(db, inboxmail.AllModels()...); err != nil {
 		t.Fatal(err)
 	}
 	admin := createContractAdmin(t, db)
@@ -77,7 +77,7 @@ func TestInboxCampaignAdminContract(t *testing.T) {
 		return fmt.Sprintf(`{"id":%d,"revision":%d,"confirmHash":"%s"}`, current.ID, current.Revision, current.ConfigHash)
 	}
 	publish := command()
-	if err := db.AutoMigrate(&badges.Entity{}); err != nil {
+	if err := ensureContractTables(db, &badges.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	badgeservice.InvalidateDefinitions()
@@ -137,7 +137,7 @@ func TestInboxCampaignAdminContract(t *testing.T) {
 
 func TestInboxTriggerRequestContract(t *testing.T) {
 	db, router := setupInboxMailContract(t)
-	if err := db.AutoMigrate(inboxmail.AllModels()...); err != nil {
+	if err := ensureContractTables(db, inboxmail.AllModels()...); err != nil {
 		t.Fatal(err)
 	}
 	token := contractSessionToken(t, createContractAdmin(t, db))
@@ -159,7 +159,7 @@ func TestInboxTriggerRequestContract(t *testing.T) {
 func TestInboxCampaignRoleBoundaries(t *testing.T) {
 	const prefix = "/api/admin/inbox-mail/"
 	db, router := setupInboxMailContract(t)
-	if err := db.AutoMigrate(append(inboxmail.AllModels(), &badges.Entity{})...); err != nil {
+	if err := ensureContractTables(db, append(inboxmail.AllModels(), &badges.Entity{})...); err != nil {
 		t.Fatal(err)
 	}
 	session := func(p permission.Enum) string {
@@ -255,7 +255,7 @@ func TestInboxCampaignRoleBoundaries(t *testing.T) {
 
 func TestInboxPrepareRateLimit(t *testing.T) {
 	db, router := setupInboxMailContract(t)
-	if err := db.AutoMigrate(inboxmail.AllModels()...); err != nil {
+	if err := ensureContractTables(db, inboxmail.AllModels()...); err != nil {
 		t.Fatal(err)
 	}
 	u := createHTTPContractUser(t, db, contractTestID())

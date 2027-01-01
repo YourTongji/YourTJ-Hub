@@ -194,7 +194,7 @@ func TestGraduateResumeAfterCommittedPages(t *testing.T) {
 	}{
 		{"failed zero at 2/3", 2, 0, false, false, []int{1, 2, 3}},
 		{"stale zero at 3/3", 3, 0, true, false, []int{1, 2, 3}},
-		{"failed partial at 2/3", 2, 400, false, false, []int{3}},
+		{"legacy partial without staged proof restarts", 2, 400, false, false, []int{1, 2, 3}},
 		{"empty retry preserves old data", 3, 0, false, true, []int{1}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

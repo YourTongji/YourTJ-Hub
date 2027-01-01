@@ -5,8 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/course"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -78,7 +80,7 @@ func exerciseCourseTeacherIdentityUpgrade(t *testing.T, db *gorm.DB) {
 		t.Fatalf("insert same code with teacher alongside no-teacher row: %v", err)
 	}
 	// 存量行：teacher_id 为 0（默认值）、primary_code/name/status 完整保留
-	// （升级必须不丢数据——GORM SQLite 迁移的整表重建路径有数据丢失风险）。
+	// 升级时保留已有数据。
 	var got course.Entity
 	if err := db.First(&got, "id = ?", legacy.Id).Error; err != nil {
 		t.Fatalf("load legacy course: %v", err)
@@ -91,9 +93,9 @@ func exerciseCourseTeacherIdentityUpgrade(t *testing.T, db *gorm.DB) {
 	}
 }
 func TestCourseTeacherIdentityUpgradeFromLegacySchema(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	exerciseCourseTeacherIdentityUpgrade(t, db)
 }

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -30,6 +31,7 @@ var retryableHTTPStatus = map[int]bool{429: true, 500: true, 502: true, 503: tru
 
 // CourseRaw 一系统 manualArrange/page 单条教学班原始字段（与上游 sync.ts 字段集对齐）。
 type CourseRaw struct {
+	CalendarID           *uint64      `json:"calendarId"`
 	CalendarIdI18n       string       `json:"calendarIdI18n"`
 	TeachingLanguage     string       `json:"teachingLanguage"`
 	TeachingLanguageI18n string       `json:"teachingLanguageI18n"`
@@ -232,6 +234,12 @@ func (c *onesystemClient) fetchGraduatePage(ctx context.Context, token string, c
 		page, err := c.fetchWithRetry(ctx, token, body)
 		if err != nil {
 			return nil, err
+		}
+		if last, ok := c.graduateTotals[level]; ok && last != page.Data.Total_ {
+			return nil, errors.New("graduate page count changed")
+		}
+		if len(page.Data.List) != max(0, min(pageSize, page.Data.Total_-(pageNum-1)*pageSize)) {
+			return nil, errors.New("incomplete graduate page")
 		}
 		c.graduateTotals[level] = page.Data.Total_
 		pages := 1

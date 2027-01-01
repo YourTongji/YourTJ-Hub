@@ -15,8 +15,8 @@ const UsageStatusReclaiming = "RECLAIMING"
 var ErrUploadReclaimed = errors.New("upload expired; upload the attachment again")
 
 func lockUploadOwnerTx(tx *gorm.DB, name string) error {
-	// A no-op UPDATE takes a row lock on PostgreSQL and a write lock on SQLite.
-	// Unlike SELECT FOR UPDATE, this also serializes SQLite read/write upgrades.
+	// A no-op UPDATE takes a row lock on PostgreSQL.
+	// Acquire the row lock before reading decisions.
 	return tx.Session(&gorm.Session{NewDB: true}).Model(&Entity{}).
 		Where("file_name = ? AND usage_type = ?", name, UsageUploadOwner).
 		UpdateColumn("status", gorm.Expr("status")).Error

@@ -7,8 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/agents"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -52,8 +54,8 @@ func schemaCheck(t *testing.T, conn *gorm.DB) {
 		t.Fatalf("recipient isolation %d %v", total, err)
 	}
 }
-func TestSchemaNamespaceAndUniqueSQLite(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+func TestSchemaNamespaceAndUniquePostgresFixture(t *testing.T) {
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,7 +166,7 @@ func TestPostgreSQLEventSequenceHoldsCommitOrder(t *testing.T) {
 }
 
 func TestExpiredIntentCleanupDoesNotCollide(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +192,7 @@ func TestExpiredIntentCleanupDoesNotCollide(t *testing.T) {
 // Terminal intents (cancelled/expired) are permanent: a late worker diagnostic
 // must not write through the fence, while live pending/retry_wait intents do.
 func TestTerminalIntentFenceRejectsLateDiagnostics(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +238,7 @@ func TestTerminalIntentFenceRejectsLateDiagnostics(t *testing.T) {
 }
 
 func TestPurgedDiagnosticsKeepNamespacedReplayFloor(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -280,7 +282,7 @@ func TestPurgedDiagnosticsKeepNamespacedReplayFloor(t *testing.T) {
 // acked_at records the first acknowledgement for audit; a repeated ACK is
 // idempotent and must not refresh that time.
 func TestAckKeepsFirstAcknowledgedTime(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

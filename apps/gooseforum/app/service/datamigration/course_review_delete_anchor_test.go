@@ -4,9 +4,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/course"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
@@ -106,7 +108,7 @@ func TestBackfillCourseReviewDeleteAnchorsFillsLegacyRows(t *testing.T) {
 
 // 表不存在时静默跳过（全新库：AutoMigrate 建表前无 course_review）。
 func TestBackfillCourseReviewDeleteAnchorsSkipsMissingTable(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open("file:anchor-backfill-missing-table?mode=memory&cache=shared"), &gorm.Config{
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Silent),
 	})
 	if err != nil {

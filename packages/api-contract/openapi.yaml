@@ -468,6 +468,12 @@ paths:
       $ref: ./paths/agent.yaml#/agentCreatePost/post
   /api/v1/agent/search:
     $ref: ./paths/agent.yaml#/agentSearch
+  /api/forum/academy/courses:
+    get:
+      $ref: ./paths/academy.yaml#/academyCourses/get
+  /api/forum/academy/reviews:
+    get:
+      $ref: ./paths/academy.yaml#/academyReviews/get
   /api/forum/courses:
     get:
       $ref: ./paths/courses.yaml#/listCourses/get

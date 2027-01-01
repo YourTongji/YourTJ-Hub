@@ -17,8 +17,7 @@ import (
 const (
 	DailySettlementDateLayout       = "2006-01-02"
 	DefaultDailySettlementBatchSize = 250
-	MaxDailySettlementBatchSize     = 900 // Keep the source-key IN query below SQLite's traditional 999-parameter limit.
-	maxSQLiteSettlementAttempts     = 10
+	MaxDailySettlementBatchSize     = 900
 )
 
 var (
@@ -223,7 +222,7 @@ func (s *Service) settleDailyBase(ctx context.Context, date string, dryRun bool,
 				continue
 			}
 
-			result, err := s.applyDailyBaseWithRetry(ctx, AwardRequest{
+			result, err := s.ApplyReward(ctx, AwardRequest{
 				UserID: user.Id, RuleKey: DailyBaseRuleKey,
 				SourceKey: sourceKey, OccurredAt: occurredAt.UTC(),
 			})
@@ -396,21 +395,4 @@ func loadDailyBaseEntries(ctx context.Context, conn *gorm.DB, sourceKeys []strin
 		entries[row.SourceKey] = row
 	}
 	return entries, nil
-}
-
-func (s *Service) applyDailyBaseWithRetry(ctx context.Context, request AwardRequest) (AwardResult, error) {
-	for attempt := 0; ; attempt++ {
-		result, err := s.ApplyReward(ctx, request)
-		if err == nil || s.db.Name() != "sqlite" || !isSQLiteBusyOrLocked(err) || attempt+1 >= maxSQLiteSettlementAttempts {
-			return result, err
-		}
-		delay := time.Duration(1<<attempt) * time.Millisecond
-		timer := time.NewTimer(delay)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return AwardResult{}, ctx.Err()
-		case <-timer.C:
-		}
-	}
 }

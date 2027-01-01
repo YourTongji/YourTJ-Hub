@@ -593,9 +593,8 @@ getCourseReviewBrief:
         in: query
         required: false
         description: |
-          教学班直查键（course_offering.teaching_class_id）：有则精准定位该班所属课程卡与
-          offering（course-scope 特判课程卡），不再走 courseCode+teacherName 猜测；未命中
-          （缺失/隐藏）时回退旧路径。与 calendarId 同时传入时以直查结果为准。
+          按教学班定位。已发布的班返回同课同师或完整合教团队历年统计，classes 只计本班。
+          隐藏或撤回的班不再按课号猜测。未进入课程投影的旧班沿用卡片查找。优先于 calendarId。
         schema:
           type: integer
           format: uint64

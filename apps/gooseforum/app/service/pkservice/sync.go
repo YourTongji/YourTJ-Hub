@@ -145,9 +145,7 @@ type calendarSyncResult struct {
 	materialized int
 }
 
-// syncOneCalendar 同步单个学期：断点判定 → 分页抓取 →（凭证验证后）清空 → 500 行/批事务写入。
-// 破坏性删除（DeleteCalendarDataTx）只在该学期"全新同步"或"续跑且上一轮仅删未写"时执行，且必须
-// 在首页抓取成功（凭证有效）之后，避免无效凭证摧毁存量数据（AC2）。
+// syncOneCalendar acquires a fenced claim before reading any pages.
 func syncOneCalendar(ctx context.Context, client *onesystemClient, cookie string, audience Audience, calendarId uint64, claimedLog *pk.FetchLogEntity, claimedResume bool, materialize bool) (calendarSyncResult, error) {
 	var result calendarSyncResult
 
@@ -161,128 +159,9 @@ func syncOneCalendar(ctx context.Context, client *onesystemClient, cookie string
 		}
 	}
 
-	// Older graduate imports advanced the cursor even when every class lacked
-	// the undergraduate ID. Replay from page one under the same lease; the
-	// first valid page must arrive before any stored classes are replaced.
-	if audience == AudienceGraduate && log.RowsWritten == 0 {
-		resume = false
-	}
-
-	startPage := 1
-	if resume {
-		startPage = log.LastCommittedPage + 1
-		result.resumePage = startPage
-		// 崩溃窗口：所有页已提交但上一轮未标记完成 → 直接补标记，不再抓取。
-		if log.TotalPages > 0 && startPage > log.TotalPages {
-			err := finishCalendarSync(ctx, log, materialize, &result)
-			return result, err
-		}
-	}
-	if audience == AudienceGraduate {
-		// graduateSeen 的生命周期必须覆盖一个学期的所有分页，防止同一教学班在
-		// 硕士/博士两次查询或不同页面中重复计入；下一个学期重新开始去重。
-		client.graduateSeen = make(map[uint64]struct{})
-		client.graduateTotals = nil
-		if resume {
-			written, err := pk.ListCourseDetailsByAudienceCalendar(audience, calendarId)
-			if err != nil {
-				return result, markFailed(log, fmt.Errorf("读取研究生已提交教学班失败：%w", err))
-			}
-			for _, row := range written {
-				client.graduateSeen[row.ExternalId] = struct{}{}
-			}
-		}
-	}
-
-	// 先抓首页：既验证 cookie，又取得 total_。
-	first, err := client.fetchPage(ctx, cookie, int(calendarId), startPage, onesystemPageSize)
-	if err != nil {
-		return result, markFailed(log, err)
-	}
-
-	if audience == AudienceGraduate && startPage == 1 && len(first.Data.List) == 0 {
-		return result, markFailed(log, errors.New("研究生课程查询首批未返回教学班，已保留原有学期数据"))
-	}
-
-	// cookie 有效后才清空：全新同步，或续跑且上一轮仅删未写（lastCommittedPage==0 且无写入）时补删。
-	if !resume || (log.LastCommittedPage == 0 && log.RowsWritten == 0) {
-		if err := deleteCalendarDataForAudience(log, audience, calendarId); err != nil {
-			return result, markFailed(log, err)
-		}
-		log.LastCommittedPage = 0
-	}
-
-	result.pages++
-	buffer := append([]CourseRaw(nil), first.Data.List...)
-
-	totalPages := first.PageCount
-	if totalPages < 1 && first.Data.Total_ > 0 {
-		totalPages = (first.Data.Total_ + onesystemPageSize - 1) / onesystemPageSize
-	}
-	if totalPages < 1 {
-		totalPages = 1
-	}
-	if totalPages < startPage {
-		totalPages = startPage
-	}
-	log.TotalPages = totalPages
-	if err := pk.SaveFetchLog(log); err != nil {
-		return result, err
-	}
-
-	for page := startPage + 1; page <= totalPages; page++ {
-		p, err := client.fetchPage(ctx, cookie, int(calendarId), page, onesystemPageSize)
-		if err != nil {
-			return result, markFailed(log, err)
-		}
-		result.pages++
-		buffer = append(buffer, p.Data.List...)
-		if len(buffer) >= batchRows || page == totalPages {
-			n, err := commitBatchForAudience(log, audience, calendarId, buffer, page)
-			if err != nil {
-				return result, markFailed(log, err)
-			}
-			result.inserted += n
-			result.batches++
-			buffer = nil
-		}
-	}
-	// 单页场景（startPage == totalPages）的收尾。
-	if len(buffer) > 0 {
-		n, err := commitBatchForAudience(log, audience, calendarId, buffer, startPage)
-		if err != nil {
-			return result, markFailed(log, err)
-		}
-		result.inserted += n
-		result.batches++
-	}
-
-	err = finishCalendarSync(ctx, log, materialize, &result)
-	return result, err
+	return stageTerm(ctx, client, cookie, log, resume, materialize)
 }
 
-// finishCalendarSync retains the fetch lease until every requested projection is
-// complete. Failed post-processing resumes locally without fetching committed pages.
-func finishCalendarSync(ctx context.Context, log *pk.FetchLogEntity, materialize bool, result *calendarSyncResult) error {
-	var err error
-	result.timeslots, err = rebuildTimeslotsForAudience(ctx, pk.DefaultAudience(log.Audience), []uint64{log.CalendarId})
-	if err != nil {
-		return markFailed(log, fmt.Errorf("重建排课时间片失败：%w", err))
-	}
-	if materialize {
-		result.materialized, err = materializeToCatalog(ctx, []uint64{log.CalendarId}, log)
-		if err != nil {
-			return markFailed(log, fmt.Errorf("物化课评目录失败：%w", err))
-		}
-	}
-	now := time.Now()
-	log.Status = pk.FetchStatusCompleted
-	log.ErrorMsg = ""
-	log.FinishedAt = &now
-	return pk.SaveFetchLog(log)
-}
-
-// fetchLogStaleWindow 视为"陈旧/中断"的 running 日志时间窗：窗内拒绝并发，窗外按中断续跑。
 const fetchLogStaleWindow = time.Hour
 
 // beginOrResumeFetchLog 决定本次运行是全新同步还是断点续跑：
@@ -368,24 +247,6 @@ func markFailed(log *pk.FetchLogEntity, err error) error {
 
 // commitBatch 在独立事务中写入一批教学班（约 500 行），成功后推进 fetchlog 游标。
 // 事务失败不影响已提交批次（AC2）。
-func commitBatch(log *pk.FetchLogEntity, calendarId uint64, rows []CourseRaw, committedPage int) (int, error) {
-	return commitBatchForAudience(log, AudienceUndergraduate, calendarId, rows, committedPage)
-}
-
-func commitBatchForAudience(log *pk.FetchLogEntity, audience Audience, calendarId uint64, rows []CourseRaw, committedPage int) (int, error) {
-	n, err := writeBatchWithLeaseTxForAudience(log, audience, calendarId, rows)
-	if err != nil {
-		return 0, err
-	}
-	log.LastCommittedPage = committedPage
-	log.RowsWritten += n
-	if err := pk.SaveFetchLog(log); err != nil {
-		return 0, err
-	}
-	return n, nil
-}
-
-// deleteCalendarData 在单事务内清空某学期排课数据（幂等全量重写前置步骤）。
 func deleteCalendarData(log *pk.FetchLogEntity, calendarId uint64) error {
 	return deleteCalendarDataForAudience(log, AudienceUndergraduate, calendarId)
 }

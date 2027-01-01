@@ -23,6 +23,9 @@
 
 ```bash
 # Backend
+# Backend and browser HTML fixtures require a disposable PostgreSQL 16 instance.
+export YOURTJ_TEST_PG_URL="host=127.0.0.1 port=5432 user=postgres password=postgres dbname=postgres sslmode=disable"
+export TEST_PG_DSN="$YOURTJ_TEST_PG_URL"
 cd apps/gooseforum && go vet ./... && go test ./...
 
 # Frontend (`pnpm check` = i18n gate: four-locale key consistency, static t() refs,
@@ -119,10 +122,7 @@ that the real-store test passed; use the exact commit's job result.
 
 模型/迁移测试必须同时满足 PG 门禁（见下方 CI mapping 的 `ci-backend-pg`）。
 
-测试模式的 SQLite 使用独立命名的共享内存库。应用连接池仍固定为单连接，生命周期设为无限；
-额外空闲保活连接不参与业务查询，确保取消事务导致池连接被回收时，已提交表和数据仍然存在。
-每个连接配置使用独立库名；`Connect.Close()` 同时关闭应用连接池和保活连接，进程退出时内存释放。
-`sqlconnect` 回归覆盖长时间运行、取消活跃事务后的回滚及数据保留、独立库隔离和关闭保活连接。
+运行 Go 测试前，将 `YOURTJ_TEST_PG_URL` 和 `TEST_PG_DSN` 设为同一个可销毁的 PostgreSQL 16+ 测试库。禁止指向应用库或数据副本。普通测试通过 `pgtest` 使用独立随机 schema，重连后保持相同的搜索路径。迁移测试会重置 public。进程级夹具可存续至进程退出，测试结束后整体销毁测试库。
 
 ### Layout assertions
 
@@ -211,7 +211,7 @@ while required-check settings migrate. Docs/governance and current govulncheck r
   `TEST_PG_DSN`, and runs every app package's tests matching `PostgreSQL|Postgres`. New PG tests
   must include one of those names; they need no package allowlist or `TestSchema` prefix.
   Packages and tests run serially (`-p 1 -parallel 1`) because migration suites reset the public schema.
-  **Any model/migration change must pass this PG gate**: SQLite cannot validate PostgreSQL types,
+  **Any model/migration change must pass this PG gate**: it validates PostgreSQL types,
   JSON comparisons, index upgrades, uniqueness or concurrency behavior. Without a test DSN these
   integration cases skip locally, so ordinary `go test ./...` is not equivalent evidence.
 - ci-frontend.yml: changed frontend paths or the Go `page_component.go` registry run pnpm typecheck +

@@ -1,11 +1,12 @@
 package migration
 
 import (
-	"fmt"
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/gorm"
 )
 
@@ -22,10 +23,10 @@ func (legacyTopicSchema) TableName() string { return "topics" }
 // 旧 topics 表没有 agent_comment_disabled，升级后列存在、存量行默认允许
 // Agent 评论且数据不丢；重复执行保持幂等。
 func TestTopicAgentCommentPolicyUpgradePreservesLegacyRows(t *testing.T) {
-	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared", t.Name())
-	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
+
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := db.AutoMigrate(&legacyTopicSchema{}); err != nil {
 		t.Fatalf("create legacy topics table: %v", err)

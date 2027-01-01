@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/moderationDecision"
@@ -35,7 +36,7 @@ func TestDeletedAnonymousTopicAuditsNeverRestoreOwner(t *testing.T) {
 	}
 	optlogger.UserOpt(owner, optlogger.EditTopic, topicID, "delete")
 	var opt optRecord.Entity
-	if err := conn.Where("target_id = ?", topicID).First(&opt).Error; err != nil {
+	if err := conn.Where("target_id = ?", fmt.Sprint(topicID)).First(&opt).Error; err != nil {
 		t.Fatal(err)
 	}
 	if opt.OptUserId != 0 {

@@ -23,10 +23,10 @@ import (
 func setupPasskeyContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(&userPasskeys.CredentialEntity{}, &userPasskeys.ChallengeEntity{}); err != nil {
+	if err := ensureContractTables(conn, &userPasskeys.CredentialEntity{}, &userPasskeys.ChallengeEntity{}); err != nil {
 		t.Fatalf("migrate passkey tables: %v", err)
 	}
-	if err := conn.AutoMigrate(&userTotpRecoveryCodes.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &userTotpRecoveryCodes.Entity{}); err != nil {
 		t.Fatalf("migrate TOTP recovery-code table: %v", err)
 	}
 	router.GET("/api/auth/passkey/status", api.PasskeyStatus)

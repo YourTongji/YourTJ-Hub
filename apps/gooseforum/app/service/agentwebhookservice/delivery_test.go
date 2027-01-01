@@ -385,7 +385,7 @@ func TestConfigureRejectsPrivateDNSBeforePersistingDestination(t *testing.T) {
 func configuredDelivery(t *testing.T) (*gorm.DB, agentWebhook.Delivery, taskQueue.Entity) {
 	t.Helper()
 	conn := setup(t)
-	a := agents.Entity{UserId: 40, TokenPrefix: "delivery_failures", Enabled: 1}
+	a := agents.Entity{UserId: 40, TokenPrefix: "delivery_fail", Enabled: 1}
 	if err := conn.Create(&a).Error; err != nil {
 		t.Fatal(err)
 	}

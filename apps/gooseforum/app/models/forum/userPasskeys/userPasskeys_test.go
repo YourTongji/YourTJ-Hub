@@ -4,14 +4,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"gorm.io/gorm"
 )
 
 func TestCleanupExpiredUsesExpiryIndexAndKeepsLiveChallenges(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := conn.AutoMigrate(&ChallengeEntity{}); err != nil {
 		t.Fatalf("migrate passkey challenges: %v", err)

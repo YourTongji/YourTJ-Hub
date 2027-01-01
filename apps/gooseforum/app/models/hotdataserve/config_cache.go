@@ -431,3 +431,27 @@ func GetFriendLinksConfigCache() []pageConfig.FriendLinksGroup {
 func ClearFriendLinksConfigCache() {
 	friendLinksConfigCache.Clear()
 }
+
+// ClearSettings invalidates every process-local setting on a committed change or reconnect.
+func ClearSettings() {
+	ClearStorageSettingsConfigCache()
+	ClearTermsOfServiceConfigCache()
+	ClearPrivacyPolicyConfigCache()
+	ClearRateLimitConfigCache()
+	ClearMCPSettingsConfigCache()
+	ClearAgentCommentPolicyConfigCache()
+	ClearAiSummarySettingsConfigCache()
+	ClearOnesystemSettingsConfigCache()
+	ClearPkSyncScheduleConfigCache()
+	ClearWikiSyncSettingsConfigCache()
+	ClearSecuritySettingsConfigCache()
+	ClearPostingSettingsConfigCache()
+	ClearHttpNotifyConfigCache()
+	ClearSiteSettingsConfigCache()
+	ClearSiteThemeConfigCache()
+	ClearSiteChromeConfigCache()
+	ClearMailSettingsConfigCache()
+	ClearAnnouncementConfigCache()
+	ClearSponsorsConfigCache()
+	ClearFriendLinksConfigCache()
+}

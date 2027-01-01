@@ -153,16 +153,7 @@ func saveImageVariant(parentName, name, contentType string, width, height int, d
 		Width: width, Height: height, ParentName: parentName,
 		StorageStatus: StorageStatusReady,
 	}
-	if create(entity) == 0 {
-		return errors.New("failed to save image variant")
-	}
-	if !storageservice.IsLocalProvider() {
-		if err := storageservice.Current().Save(context.Background(), name, data, contentType); err != nil {
-			_ = deleteStoredFile(name)
-			return fmt.Errorf("save image variant to storage provider: %w", err)
-		}
-	}
-	return nil
+	return storeNewFile(entity)
 }
 
 func updateImageMetadata(name string, width, height int, variants []storedImageVariant) error {

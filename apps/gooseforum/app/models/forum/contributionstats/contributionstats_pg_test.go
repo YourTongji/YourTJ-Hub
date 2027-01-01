@@ -17,7 +17,7 @@ import (
 )
 
 // TestContributionStatsAggregatesOnPostgreSQL 在真实 PostgreSQL 上验证聚合 SQL 的方言兼容性：
-// 本地日切片（SQLite strftime ↔ PostgreSQL to_char/make_interval）、UNION ALL 去重、
+// 本地日切片（PostgreSQL to_char/make_interval）、UNION ALL 去重、
 // MAX(CASE WHEN) 估算标记与分页排序。依赖 YOURTJ_TEST_PG_URL
 // （与 migration 包真实 PG 迁移测试同一门控），未设置时跳过。
 func TestContributionStatsAggregatesOnPostgreSQL(t *testing.T) {

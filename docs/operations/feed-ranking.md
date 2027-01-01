@@ -47,7 +47,7 @@ TOML参数在 `ranking`、`ranking.hot`、`ranking.daily`、`feed.for_you`、`fe
 失败返回可重试错误并保留旧列表及有效续页，不转成最新流。新首屏不再复用30秒缓存或共享较早的构建结果。
 已见读取最多300个账号/话题键，续页最多120个剩余键；新回复资格由posts owner一条批量EXISTS查询检查。
 PostgreSQL保留相关子查询边界，按 `(topic_id,first_public_at,user_id,id)` 查回复，再按账号主键及屏蔽键核对，
-避免把有限截点查询展开成全局回复/账号扫描。SQLite沿用话题索引，并显式处理时区日期比较。
+避免把有限截点查询展开成全局回复/账号扫描。
 长回复链中大量本人或失效回复仍可能增加扫描；总截止超时就失败，不能补回已见帖子或无界扩池。
 `POST /api/forum/feed/reconcile` 共用传输速率上限，最多120个已加载ID，不召回、不评分、不写served，也不建立新游标。
 
@@ -84,8 +84,8 @@ PostgreSQL保留相关子查询边界，按 `(topic_id,first_public_at,user_id,i
 `feed.metrics.enabled=false` 停止行为捕获并终止观察周期；`ranking.enabled=false` 恢复原公开排序。
 同时关闭推荐和捕获是完整推荐回滚，保留schema便于恢复，不删除原生点赞/收藏/内容数据。排名暂停后重新启用会先进入warming并重建暂停期间漏记的变化；不因旧分数具有相同hash而提前放行。异常退出或恢复同样请求受控重建，干净重启可以续用已记录的运行状态。
 
-`Current`：Go内置SQLite备份及部署backup/snapshot/main→dev脚本共用受测试约束的原始表排除清单
-`deploy/scripts/feed-raw-tables.json`。SQLite仅清理私有副本后VACUUM并原子发布，源库不被清理；
+`Current`：部署备份和 main→dev 同步脚本共用受测试约束的原始表排除清单
+`deploy/scripts/feed-raw-tables.json`。
 PostgreSQL dump排除这些表的数据及排名state/schedule。恢复后的旧原始事件、分组、游标均不可用；
 匿名汇总和参数记录保留，旧物化分数经过受控重建后才可用于新推荐。自行使用的外部备份也必须采用
 同一排除清单，否则不能满足30天原始行为生命周期。清单包含 `feed_seen_state`，恢复后从空已见状态开始。已有自定义隐私政策需同步

@@ -2,15 +2,26 @@ package captchaOpt
 
 import (
 	"context"
+	"database/sql"
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/closer"
 	paniclog "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/recovery"
 	"github.com/mojocn/base64Captcha"
 )
+
+const Schema = `CREATE TABLE IF NOT EXISTS shared_captcha (
+ id text PRIMARY KEY, code text NOT NULL, issued_at timestamptz NOT NULL DEFAULT clock_timestamp(), expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS shared_captcha_expiry ON shared_captcha(expires_at)`
+
+var backend atomic.Pointer[sql.DB]
+
+func UsePostgres(pool *sql.DB) { backend.Store(pool) }
 
 // 验证码存储结构
 type captchaStore struct {
@@ -30,6 +41,13 @@ type customStore struct {
 }
 
 func (s *customStore) Set(id string, value string) error {
+	if pool := backend.Load(); pool != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		_, err := pool.ExecContext(ctx, `INSERT INTO shared_captcha(id,code,expires_at)
+ VALUES($1,$2,clock_timestamp()+$3::integer*interval '1 second')`, id, value, int(captchaExpiration.Seconds()))
+		return err
+	}
 	s.Lock()
 	s.data[id] = captchaInfo{
 		code:      value,
@@ -41,35 +59,34 @@ func (s *customStore) Set(id string, value string) error {
 }
 
 func (s *customStore) Get(id string, clear bool) string {
-	s.RLock()
-	info, exists := s.data[id]
-	s.RUnlock()
-
-	if !exists {
-		return ""
-	}
-
-	if time.Now().After(info.expiredAt) {
+	if pool := backend.Load(); pool != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		stmt := "SELECT code FROM shared_captcha WHERE id=$1 AND expires_at>clock_timestamp()"
 		if clear {
-			s.Lock()
-			delete(s.data, id)
-			s.Unlock()
+			stmt = "DELETE FROM shared_captcha WHERE id=$1 AND expires_at>clock_timestamp() RETURNING code"
 		}
+		var value string
+		if err := pool.QueryRowContext(ctx, stmt, id).Scan(&value); err != nil {
+			return ""
+		}
+		return value
+	}
+	s.Lock()
+	defer s.Unlock()
+	info, exists := s.data[id]
+	if clear {
+		delete(s.data, id)
+	}
+	if !exists || time.Now().After(info.expiredAt) {
 		return ""
 	}
-
-	if clear {
-		s.Lock()
-		delete(s.data, id)
-		s.Unlock()
-	}
-
 	return info.code
 }
 
 func (s *customStore) Verify(id, answer string, clear bool) bool {
 	v := s.Get(id, clear)
-	return strings.EqualFold(v, answer)
+	return v != "" && strings.EqualFold(v, answer)
 }
 
 // 全局验证码存储
@@ -98,6 +115,11 @@ func StartCleanup() {
 				select {
 				case <-ticker.C:
 					store.cleanup()
+					if pool := backend.Load(); pool != nil {
+						ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+						_, _ = pool.ExecContext(ctx, "DELETE FROM shared_captcha WHERE expires_at<=now()")
+						cancel()
+					}
 				case <-cleanupStopCh:
 					return
 				}
@@ -165,6 +187,13 @@ func VerifyCaptcha(captchaId, captchaCode string) bool {
 func SubmittedTooFast(captchaId string, minSeconds int) bool {
 	if minSeconds <= 0 || captchaId == "" {
 		return false
+	}
+	if pool := backend.Load(); pool != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		defer cancel()
+		var fast bool
+		err := pool.QueryRowContext(ctx, "SELECT issued_at+$2::integer*interval '1 second'>clock_timestamp() FROM shared_captcha WHERE id=$1", captchaId, minSeconds).Scan(&fast)
+		return err != nil && err != sql.ErrNoRows || fast
 	}
 	store.RLock()
 	info, exists := store.data[captchaId]

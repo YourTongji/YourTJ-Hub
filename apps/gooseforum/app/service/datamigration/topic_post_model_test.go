@@ -5,7 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/category"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/eventNotification"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/fileUsage"
@@ -21,9 +22,9 @@ import (
 )
 
 func TestBackfillTopicPostModelCopiesOldTablesWithoutOldModels(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	createLegacyTopicPostTables(t, conn)
 	if err := conn.AutoMigrate(
@@ -335,9 +336,9 @@ func createLegacyTopicPostTables(t *testing.T, conn *gorm.DB) {
 			reply_count integer,
 			reply_seq integer,
 			pin_weight integer,
-			created_at datetime,
-			updated_at datetime,
-			deleted_at datetime
+			created_at timestamptz,
+			updated_at timestamptz,
+			deleted_at timestamptz
 		)`,
 		`CREATE TABLE reply (
 			id integer primary key,
@@ -350,47 +351,47 @@ func createLegacyTopicPostTables(t *testing.T, conn *gorm.DB) {
 			rendered_version integer,
 			process_status integer,
 			reply_id integer,
-			created_at datetime,
-			updated_at datetime,
-			deleted_at datetime
+			created_at timestamptz,
+			updated_at timestamptz,
+			deleted_at timestamptz
 		)`,
 		`CREATE TABLE article_category (
 			id integer primary key,
 			category text,
-			desc text,
+			"desc" text,
 			icon text,
 			color text,
 			slug text,
 			sort integer,
-			created_at datetime,
-			updated_at datetime
+			created_at timestamptz,
+			updated_at timestamptz
 		)`,
 		`CREATE TABLE article_category_rs (
 			id integer primary key,
 			article_id integer,
 			article_category_id integer,
 			effective integer,
-			created_at datetime,
-			updated_at datetime
+			created_at timestamptz,
+			updated_at timestamptz
 		)`,
 		`CREATE TABLE article_user_action (
 			id integer primary key,
 			user_id integer,
 			article_id integer,
-			liked_at datetime,
-			bookmarked_at datetime,
-			watched_at datetime,
-			created_at datetime,
-			updated_at datetime
+			liked_at timestamptz,
+			bookmarked_at timestamptz,
+			watched_at timestamptz,
+			created_at timestamptz,
+			updated_at timestamptz
 		)`,
 		`CREATE TABLE articles_user_stat (
 			id integer primary key,
 			article_id integer,
 			user_id integer,
 			reply_count integer,
-			last_reply_at datetime,
-			created_at datetime,
-			updated_at datetime
+			last_reply_at timestamptz,
+			created_at timestamptz,
+			updated_at timestamptz
 		)`,
 	}
 	for _, statement := range statements {

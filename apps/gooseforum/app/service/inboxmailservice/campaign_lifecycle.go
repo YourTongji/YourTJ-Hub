@@ -121,7 +121,7 @@ func publishCampaign(tx *gorm.DB, c *inboxmail.CampaignEntity, actor uint64, now
 		c.Status = inboxmail.CampaignStatusRunning
 		return tx.Create(&inboxmail.CampaignRunEntity{CampaignId: c.Id, RunNo: 1, Status: inboxmail.RunStatusRunning, StartedAt: &now, EstimatedCount: count}).Error
 	}
-	// taskQueue compares against time.Now(). SQLite orders date text, so
+	// taskQueue compares against time.Now().
 	// encode the deadline in the same zone used by queue claim and polling.
 	due := spec.due(now).Local()
 	c.Status = campaignActiveStatus(due, now)

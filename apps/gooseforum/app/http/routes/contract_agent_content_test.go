@@ -21,7 +21,7 @@ func TestAgentContentMaintenanceHTTPContract(t *testing.T) {
 	conn, router := setupHTTPContractTest(t)
 	t.Setenv("YOURTJ_AGENT_INSTANCE_ID", "")
 	t.Setenv("YOURTJ_AGENT_STREAM_EPOCH", "")
-	if err := conn.AutoMigrate(&agents.Entity{}, &optRecord.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &agents.Entity{}, &optRecord.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	group := router.Group("/api/admin/agents", middleware.CSRFProtection, middleware.JWTAuthCheck, middleware.CheckWritableAccount)

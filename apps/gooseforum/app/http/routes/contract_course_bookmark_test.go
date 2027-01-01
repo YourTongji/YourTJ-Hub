@@ -16,7 +16,7 @@ import (
 func setupCourseBookmarkContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&course.Entity{},
 		&course.CourseUserActionEntity{},
 	); err != nil {

@@ -5,28 +5,25 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"sync"
 	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"gorm.io/gorm"
 )
 
 const (
-	versionedMigrationLockID            = 1
-	versionedMigrationLockLease         = 30 * time.Second
-	versionedMigrationLockWait          = 30 * time.Second
-	versionedMigrationLockRetry         = 100 * time.Millisecond
 	versionedMigrationAdvisoryKey int64 = 0x596f7572544a4d
 )
 
 var versionedMigrationProcessMu sync.Mutex
 
-// acquireVersionedMigrationLock serializes the versioned data migration
+// acquireVersionedMigrationLock serializes the schema and data migration
 // runner across both goroutines in one process and independent app instances.
-// PostgreSQL uses a session-scoped advisory lock; SQLite uses a durable row
-// lease because it has no advisory-lock primitive.
+// PostgreSQL holds a session-scoped advisory lock on a dedicated connection.
 func acquireVersionedMigrationLock() (func(), error) {
 	versionedMigrationProcessMu.Lock()
 
@@ -36,16 +33,7 @@ func acquireVersionedMigrationLock() (func(), error) {
 		return nil, errors.New("migration: database connection is nil")
 	}
 
-	var unlock func()
-	var err error
-	switch db.Dialector.Name() {
-	case "postgres":
-		unlock, err = acquirePostgresMigrationLock(db)
-	case "sqlite":
-		unlock, err = acquireSQLiteMigrationLock(db)
-	default:
-		err = fmt.Errorf("migration: unsupported database dialect %q", db.Dialector.Name())
-	}
+	unlock, err := acquirePostgresMigrationLock(db)
 	if err != nil {
 		versionedMigrationProcessMu.Unlock()
 		return nil, err
@@ -62,100 +50,41 @@ func acquirePostgresMigrationLock(db *gorm.DB) (func(), error) {
 	if err != nil {
 		return nil, fmt.Errorf("migration: get postgres pool: %w", err)
 	}
-	conn, err := sqlDB.Conn(context.Background())
+	// Copy the effective driver configuration, including the isolated
+	// search path. Give the advisory lock its own session so even a
+	// single-connection application pool can perform the migration.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	conn, err := sqlDB.Conn(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("migration: pin postgres connection: %w", err)
+		return nil, fmt.Errorf("migration: read connection configuration: %w", err)
 	}
-	if _, err := conn.ExecContext(context.Background(), "SELECT pg_advisory_lock($1)", versionedMigrationAdvisoryKey); err != nil {
-		_ = conn.Close()
-		return nil, fmt.Errorf("migration: acquire postgres advisory lock: %w", err)
+	var cfg *pgx.ConnConfig
+	err = conn.Raw(func(driver any) error {
+		raw, ok := driver.(*stdlib.Conn)
+		if !ok {
+			return errors.New("migration: pgx connection required")
+		}
+		cfg = raw.Conn().Config()
+		return nil
+	})
+	if err = errors.Join(err, conn.Close()); err != nil {
+		return nil, err
 	}
-
-	return sync.OnceFunc(func() {
-		if _, err := conn.ExecContext(context.Background(), "SELECT pg_advisory_unlock($1)", versionedMigrationAdvisoryKey); err != nil {
-			slog.Warn("migration: release postgres advisory lock failed", "err", err)
-		}
-		if err := conn.Close(); err != nil {
-			slog.Warn("migration: close pinned postgres connection failed", "err", err)
-		}
-	}), nil
-}
-
-func acquireSQLiteMigrationLock(db *gorm.DB) (func(), error) {
-	return acquireSQLiteMigrationLockWithWait(db, versionedMigrationLockWait)
-}
-
-func acquireSQLiteMigrationLockWithWait(db *gorm.DB, wait time.Duration) (func(), error) {
-	if err := db.Exec(`
-CREATE TABLE IF NOT EXISTS app_migration_lock (
-		id INTEGER PRIMARY KEY,
-		owner TEXT NOT NULL DEFAULT '',
-		expires_at INTEGER NOT NULL DEFAULT 0
-)`).Error; err != nil {
-		return nil, fmt.Errorf("migration: create sqlite lock table: %w", err)
+	lease, err := pgx.ConnectConfig(ctx, cfg)
+	if err != nil {
+		return nil, errors.New("migration: unable to open advisory lock session")
 	}
-	if err := db.Exec(`INSERT OR IGNORE INTO app_migration_lock (id) VALUES (?)`, versionedMigrationLockID).Error; err != nil {
-		return nil, fmt.Errorf("migration: seed sqlite lock row: %w", err)
-	}
-
-	owner := fmt.Sprintf("%d-%d", os.Getpid(), time.Now().UnixNano())
-	deadline := time.Now().Add(wait)
-	for {
-		now := time.Now().UTC()
-		expiresAt := now.Add(versionedMigrationLockLease)
-		result := db.Exec(`
-UPDATE app_migration_lock
-SET owner = ?, expires_at = ?
-WHERE id = ? AND (owner = '' OR expires_at <= ?)`,
-			owner,
-			expiresAt.UnixNano(),
-			versionedMigrationLockID,
-			now.UnixNano(),
-		)
-		if result.Error != nil {
-			return nil, fmt.Errorf("migration: acquire sqlite lock: %w", result.Error)
-		}
-		if result.RowsAffected == 1 {
-			return startSQLiteLockLease(db, owner), nil
-		}
-		if time.Now().After(deadline) {
-			return nil, fmt.Errorf("migration: sqlite lock still held after %s", wait)
-		}
-		time.Sleep(versionedMigrationLockRetry)
-	}
-}
-
-func startSQLiteLockLease(db *gorm.DB, owner string) func() {
-	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		ticker := time.NewTicker(versionedMigrationLockLease / 3)
-		defer ticker.Stop()
-		for {
-			select {
-			case <-ticker.C:
-				now := time.Now().UTC()
-				result := db.Exec(`UPDATE app_migration_lock SET expires_at = ? WHERE id = ? AND owner = ?`,
-					now.Add(versionedMigrationLockLease).UnixNano(),
-					versionedMigrationLockID,
-					owner,
-				)
-				if result.Error != nil {
-					slog.Warn("migration: renew sqlite lock failed", "err", result.Error)
-				}
-			case <-ctx.Done():
-				return
-			}
-		}
-	}()
-
-	return sync.OnceFunc(func() {
-		cancel()
-		<-done
-		if err := db.Exec(`UPDATE app_migration_lock SET owner = '', expires_at = ? WHERE id = ? AND owner = ?`,
-			time.Now().UTC().UnixNano(), versionedMigrationLockID, owner).Error; err != nil {
-			slog.Warn("migration: release sqlite lock failed", "err", err)
+	closeSession := sync.OnceFunc(func() {
+		timeout, stop := context.WithTimeout(context.Background(), 3*time.Second)
+		defer stop()
+		if err := lease.Close(timeout); err != nil {
+			slog.Warn("migration: closing session failed", "err", err)
 		}
 	})
+	if _, err = lease.Exec(ctx, "SELECT pg_advisory_lock($1)", versionedMigrationAdvisoryKey); err != nil {
+		closeSession()
+		return nil, fmt.Errorf("migration: acquire postgres advisory lock: %w", err)
+	}
+	return closeSession, nil
 }

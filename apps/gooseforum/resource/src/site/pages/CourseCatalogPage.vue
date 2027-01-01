@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AcademyCompare from '@/site/components/AcademyCompare.vue'
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -193,6 +194,12 @@ const quickFilters = computed(() => {
 // —— 搜索框：打字机 placeholder + 清空搜索 ——
 // 占位符按常见课程名循环打字；尊重 prefers-reduced-motion（静止显示首个示例）。
 const searchExamples = ['高等数学', '线性代数', '大学物理', '概率论与数理统计', '计算机组成原理']
+// Keep saved links with advanced filters on the compatible card view.
+const compare = ref(false)
+watch(query, (q) => {
+  compare.value = Boolean(q.keyword?.trim()) && !(q.department.length || q.campus.length || q.term.length || q.instructor.length || q.onlyWithReviews || q.sortBy)
+}, { immediate: true })
+
 const keywordInput = ref(page.props.query.keyword ?? '')
 const keywordInputEl = ref<HTMLInputElement | null>(null)
 const placeholderText = ref(searchExamples[0])
@@ -612,6 +619,14 @@ async function loadMore() {
         </section>
 
         <!-- 课程列表（表格） -->
+        <div class="mb-4 flex flex-wrap gap-1 px-4 lg:px-0" role="group" :aria-label="t('academy.title')">
+          <button type="button" :aria-pressed="compare" class="gf-button gf-button-md min-h-10" :class="compare ? 'gf-button-primary' : 'gf-button-ghost'" @click="compare = true; closePreview()">
+            {{ t('academy.compare') }}
+          </button>
+          <button type="button" :aria-pressed="!compare" class="gf-button gf-button-md min-h-10" :class="!compare ? 'gf-button-primary' : 'gf-button-ghost'" @click="compare = false">
+            {{ t('academy.cards') }}
+          </button>
+        </div>
         <section class="gf-card overflow-hidden">
           <header class="flex items-center justify-between gap-3 border-b border-line/70 px-4 py-3">
             <h2 class="text-base font-bold text-base-content">{{ t('coursesPage.courseList') }}</h2>
@@ -737,6 +752,9 @@ async function loadMore() {
               </button>
             </div>
           </form>
+          <AcademyCompare v-if="compare" :keyword="query.keyword" />
+          <template v-else>
+
 
           <EmptyState
             v-if="!courses.length"
@@ -963,6 +981,7 @@ async function loadMore() {
             :has-items="courses.length > 0"
             @load-more="loadMore"
           />
+          </template>
         </section>
       </div>
 

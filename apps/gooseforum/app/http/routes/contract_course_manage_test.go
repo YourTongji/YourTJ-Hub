@@ -21,7 +21,7 @@ import (
 func setupCourseManageContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, _ := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&course.Entity{},
 		&course.TermEntity{},
 		&course.OfferingEntity{},

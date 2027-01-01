@@ -8,9 +8,11 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/decoration"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -20,7 +22,7 @@ func testDB(t *testing.T, postgresDSN string) *gorm.DB {
 	var conn *gorm.DB
 	var err error
 	if postgresDSN == "" {
-		conn, err = gorm.Open(sqlite.Open(":memory:"), &gorm.Config{TranslateError: true})
+		conn, err = gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	} else {
 		conn, err = gorm.Open(postgres.Open(postgresDSN), &gorm.Config{TranslateError: true})
 		if err == nil {
@@ -225,7 +227,7 @@ func assertLifecycle(t *testing.T, conn *gorm.DB) {
 	}
 }
 
-func TestDecorationLifecycleSQLite(t *testing.T) { assertLifecycle(t, testDB(t, "")) }
+func TestDecorationLifecyclePostgresFixture(t *testing.T) { assertLifecycle(t, testDB(t, "")) }
 func TestDecorationLifecyclePostgreSQL(t *testing.T) {
 	dsn := os.Getenv("YOURTJ_TEST_PG_URL")
 	if dsn == "" {

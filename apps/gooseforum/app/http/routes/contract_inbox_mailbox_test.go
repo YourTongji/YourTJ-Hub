@@ -17,7 +17,7 @@ func TestInboxMailboxHTTPContract(t *testing.T) {
 	const prefix = "/api/inbox-mail/"
 	db, router := setupNotificationChatContractTest(t)
 	registerInboxMailRoutes(router.Group("/api", middleware.CSRFProtection, middleware.JWTAuthCheck))
-	if err := db.AutoMigrate(inboxmail.AllModels()...); err != nil {
+	if err := ensureContractTables(db, inboxmail.AllModels()...); err != nil {
 		t.Fatal(err)
 	}
 	owner := createHTTPContractUser(t, db, contractTestID())
@@ -93,7 +93,7 @@ func TestInboxMailboxHTTPContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	call(token, "detail", body, 200, "inbox-mail-rewards")
-	if err := db.AutoMigrate(&badges.Entity{}, &userBadges.Entity{}); err != nil {
+	if err := ensureContractTables(db, &badges.Entity{}, &userBadges.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Create(&badges.Entity{Code: "internal", Name: "renamed", Type: badges.TypeCustom, GrantMode: badges.GrantModeManual, IsEnabled: true}).Error; err != nil {
@@ -133,7 +133,7 @@ func TestInboxPopupHTTPContract(t *testing.T) {
 	const prefix = "/api/inbox-mail/"
 	db, router := setupNotificationChatContractTest(t)
 	registerInboxMailRoutes(router.Group("/api", middleware.CSRFProtection, middleware.JWTAuthCheck))
-	if err := db.AutoMigrate(inboxmail.AllModels()...); err != nil {
+	if err := ensureContractTables(db, inboxmail.AllModels()...); err != nil {
 		t.Fatal(err)
 	}
 	owner := createHTTPContractUser(t, db, contractTestID())

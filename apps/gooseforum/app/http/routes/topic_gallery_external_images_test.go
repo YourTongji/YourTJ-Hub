@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/fileusageservice"
@@ -19,7 +19,7 @@ import (
 func setupGalleryImageContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := db4fileconnect.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := ensureContractTables(dbconnect.Connect(), &filedata.Entity{}); err != nil {
 		t.Fatalf("migrate file_data: %v", err)
 	}
 	return conn, router

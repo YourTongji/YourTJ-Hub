@@ -336,7 +336,7 @@ func UpdateCourse(courseId uint64, input CourseUpdateInput) (AdminCourseItem, er
 		InvalidateCourseTeamCache(oldTeamKey)
 	}
 	// 事务提交后再回填别名/教师/统计：adminCourseItemForSingle 走独立连接，
-	// 在 SQLite 单连接测试环境下事务内调用会死锁（与 CreateReview 回填作者名同理）。
+	// 在 PostgreSQL 单连接测试环境下事务内调用会死锁（与 CreateReview 回填作者名同理）。
 	return adminCourseItemForSingle(course.GetCourse(courseId)), nil
 }
 

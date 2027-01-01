@@ -1,7 +1,7 @@
 # 主库支持 PostgreSQL，文件库保留 SQLite
 
 ## Status
-Accepted
+Superseded by [0141](0141-postgresql-only.md)
 Class: architecture
 
 ## Context and Problem Statement

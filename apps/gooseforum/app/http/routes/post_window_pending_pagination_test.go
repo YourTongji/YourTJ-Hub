@@ -16,7 +16,7 @@ import (
 func TestPostWindowSkipsHiddenPendingRunsBeforeLimiting(t *testing.T) {
 	conn, router := setupForumInteractionContractTest(t)
 	author := createHTTPContractUser(t, conn, contractTestID())
-	if err := conn.AutoMigrate(&rolePermissionRs.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &rolePermissionRs.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	admin := createContractAdmin(t, conn)

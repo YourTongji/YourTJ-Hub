@@ -43,7 +43,7 @@ func UpsertScheduleSnapshot(entity *ScheduleSnapshotEntity) error {
 	// 截断到微秒：PG timestamp 列只保留微秒精度，若以 time.Now() 的纳秒值
 	// 写响应、落库后被截断，PUT 返回的 updatedAt 与后续 GET 回读必然不同，
 	// 客户端 pk.syncedAt 等值比对每次误报冲突（issue #557 review blocker）。
-	// 截断后写入值与回读值逐位一致，SQLite/PG 两侧行为相同。
+	// 截断后写入值与回读值逐位一致，PostgreSQL 两侧行为相同。
 	now := time.Now().Truncate(time.Microsecond)
 	return db.Connect().Transaction(func(tx *gorm.DB) error {
 		owner, err := lockPlanOwner(tx, entity.UserId)

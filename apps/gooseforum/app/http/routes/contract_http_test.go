@@ -76,7 +76,7 @@ func setupHTTPContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	})
 
 	conn := dbconnect.Connect()
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&users.EntityComplete{},
 		&users.PrivacySettingsEntity{},
 		&userStatistics.Entity{},

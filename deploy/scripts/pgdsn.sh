@@ -127,7 +127,7 @@ pg_uri_split() {
 # 会经 pg_dsn_normalize 脱敏后报错, 不会泄漏明文密码)。
 pg_toml_url() {
   local cfg="$1"
-  # 只匹配 [db.default] 区块内的 url 行, 避免误取 [db.file]/[meilisearch] 的 url
+  # 只匹配 [db.default] 区块内的 url 行, 避免误取 [meilisearch] 的 url
   # 注: 用 POSIX 字符类而非 \s, 兼容 BSD sed(macOS); \2/\3 捕获双/单引号内内容
   sed -n '/^\[db\.default\]/,/^\[/p' "$cfg" \
     | grep -E '^[[:space:]]*url[[:space:]]*=' \
@@ -264,4 +264,23 @@ pg_dsn_normalize() {
   # 值形态: 双引号值("my secret pass")/单引号值('my secret pass')/无空格值
   # (secret, 可能含 = 子串如 xdbname=y); 键允许两侧空格(password = x)。
   echo "$dsn" | sed -E "s/(^|[[:space:]])[[:space:]]*password[[:space:]]*=[[:space:]]*(\"([^\"]*)\"|'([^']*)'|[^[:space:]]+)/\1password=***/g"
+}
+
+# Reject missing, legacy or ambiguous connection settings before stopping an instance.
+pg_require_config() {
+  local cfg="$1"
+  if [ ! -r "$cfg" ] || ! sed -n '/^\[db\.default\]/,/^\[/p' "$cfg" |
+      grep -Eq "^[[:space:]]*connection[[:space:]]*=[[:space:]]*['\"]postgres['\"][[:space:]]*(#.*)?$"; then
+    echo "Expected [db.default] PostgreSQL configuration in $cfg" >&2
+    return 1
+  fi
+}
+
+# An old single-instance configuration may have a PostgreSQL main database
+# and a separate attachment database. A main-only snapshot would lose files.
+pg_require_converted_source() {
+  if grep -Eq '^[[:space:]]*\[[[:space:]]*db[.]file[[:space:]]*\]' "$1"; then
+    echo "Separate attachment store detected. Complete the offline PostgreSQL conversion before using this source." >&2
+    return 1
+  fi
 }

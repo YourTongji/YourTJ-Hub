@@ -173,7 +173,7 @@ type CoverRef struct {
 }
 
 // ResolveCover 解析封面 URL 并判定归属（issue #1365）。它读取存储配置缓存与文件库，必须
-// 在任何事务之外调用：这些读会借第二条连接，在事务内执行会与持连接的外层事务互锁（SQLite
+// 在任何事务之外调用：这些读会借第二条连接，在事务内执行会与持连接的外层事务互锁（PostgreSQL
 // 单连接测试直接死锁，生产是连接池/锁序风险）。查询失败返回错误，不能把「读不到归属」
 // 当成「没有归属」——那会静默吊销封面引用。
 func ResolveCover(userId uint64, coverURL string, ownerIDs ...uint64) (CoverRef, error) {

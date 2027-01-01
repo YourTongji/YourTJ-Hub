@@ -289,7 +289,7 @@ func categoryTopicIDsQuery(conn *gorm.DB, categoryID uint64) *gorm.DB {
 }
 
 func scanDailyCounts(query *gorm.DB, kind ContentKind) ([]DailyCount, error) {
-	dayExpr := localDayExpr(query, effectiveExpr(kind))
+	dayExpr := localDayExpr(effectiveExpr(kind))
 	var rows []DailyCount
 	err := query.
 		Select(dayExpr + " AS day, COUNT(*) AS count, " + estimatedFlagSelect(estimatedExpr(kind))).
@@ -302,19 +302,15 @@ func scanDailyCounts(query *gorm.DB, kind ContentKind) ([]DailyCount, error) {
 // localDayExpr 把时间表达式截断为「服务器本地日」字符串（'YYYY-MM-DD'），
 // 与 dailyStats 写入侧（time.Now().Format("2006-01-02")）同口径。
 //
-// 两种方言都按「绝对时刻 + 本地时区偏移后取 UTC 日历日」换算，语义与
+// 按「绝对时刻 + 本地时区偏移后取 UTC 日历日」换算，语义与
 // time.Time.In(time.Local) 一致；偏移量取查询时刻的 time.Local 偏移，
 // 只在无夏令时的服务器时区（部署约束，见 docs/operations/deployment.md 的
 // 「服务器时区：必须无夏令时」）与逐日换算完全一致，测试兜底见
-// TestDeploymentTimezoneHasNoDST。SQLite 用 strftime 的秒偏移修饰符、
-// PostgreSQL 用 make_interval，避免依赖数据库会话时区，也避免 BOOL_OR 这类方言专有聚合。
-func localDayExpr(conn *gorm.DB, effective string) string {
+// TestDeploymentTimezoneHasNoDST。
+// PostgreSQL 用 make_interval，避免依赖数据库会话时区。
+func localDayExpr(effective string) string {
 	_, offset := time.Now().In(time.Local).Zone()
-	// gorm 内嵌 Dialector 接口，conn.Name() 即方言名（postgres / sqlite）。
-	if conn.Name() == "postgres" {
-		return fmt.Sprintf("to_char((%s + make_interval(secs => %d)) AT TIME ZONE 'UTC', 'YYYY-MM-DD')", effective, offset)
-	}
-	return fmt.Sprintf("strftime('%%Y-%%m-%%d', %s, '%+d seconds')", effective, offset)
+	return fmt.Sprintf("to_char((%s + make_interval(secs => %d)) AT TIME ZONE 'UTC', 'YYYY-MM-DD')", effective, offset)
 }
 
 // estimatedFlagSelect 返回「该范围是否含估算时间归属」的聚合片段（口径 R8）。

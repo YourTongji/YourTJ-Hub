@@ -18,9 +18,8 @@ import (
 )
 
 const (
-	DailyBaseRuleKey             = "daily_base"
-	ShanghaiTimeZone             = "Asia/Shanghai"
-	maxSQLiteRulePublishAttempts = 8
+	DailyBaseRuleKey = "daily_base"
+	ShanghaiTimeZone = "Asia/Shanghai"
 )
 
 var (
@@ -410,26 +409,11 @@ func (s *Service) PublishRuleSet(ctx context.Context, spec RuleSetSpec) (uint64,
 		}
 		seen[rule.RuleKey] = struct{}{}
 	}
-	for attempt := 0; ; attempt++ {
-		version, err := s.publishRuleSetOnce(ctx, spec, rules, publisherUserID)
-		if err == nil {
-			return version, nil
-		}
-		if isEffectiveAtUniqueConflict(err) {
-			return 0, ErrInvalidRule
-		}
-		if s.db.Name() != "sqlite" || !isSQLiteBusyOrLocked(err) || attempt+1 >= maxSQLiteRulePublishAttempts {
-			return 0, err
-		}
-		delay := time.Duration(1<<attempt) * time.Millisecond
-		timer := time.NewTimer(delay)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return 0, ctx.Err()
-		case <-timer.C:
-		}
+	version, err := s.publishRuleSetOnce(ctx, spec, rules, publisherUserID)
+	if isEffectiveAtUniqueConflict(err) {
+		return 0, ErrInvalidRule
 	}
+	return version, err
 }
 
 func isEffectiveAtUniqueConflict(err error) bool {
@@ -484,9 +468,7 @@ func lockRulePublication(tx *gorm.DB) error {
 	if err := tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, DoNothing: true}).Create(&lock).Error; err != nil {
 		return fmt.Errorf("ensure XP rule publication lock: %w", err)
 	}
-	// A row update is intentional: PostgreSQL serializes on this row, while
-	// SQLite has no FOR UPDATE row lock and instead obtains its single-writer
-	// reservation here before the version read.
+	// Serialize concurrent publications before reading the rule version.
 	result := tx.Model(&xpmodel.RulePublicationLock{}).Where("id = ?", lock.ID).UpdateColumn("lock_version", gorm.Expr("lock_version + 1"))
 	if result.Error != nil {
 		return fmt.Errorf("lock XP rule publication: %w", result.Error)
@@ -495,15 +477,6 @@ func lockRulePublication(tx *gorm.DB) error {
 		return errors.New("XP rule publication lock row was not updated")
 	}
 	return nil
-}
-
-func isSQLiteBusyOrLocked(err error) bool {
-	var sqliteErr interface{ Code() int }
-	if errors.As(err, &sqliteErr) {
-		code := sqliteErr.Code() & 0xff
-		return code == 5 || code == 6 // SQLITE_BUSY / SQLITE_LOCKED, including extended codes.
-	}
-	return false
 }
 
 // EnsureInitialRules seeds only the confirmed daily +5 XP policy. Other reward

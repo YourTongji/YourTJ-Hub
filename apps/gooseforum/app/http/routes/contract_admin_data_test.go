@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/api"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/middleware"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
@@ -32,19 +32,19 @@ import (
 // （issue #277 P3 切片六）。img-upload / data/import 为 multipart 裸 gin handler，
 // data/export/download 为文件流裸 handler，均不经 UpButterReq，但守卫中间件链与
 // route4api.go 的生产注册保持一致。任务行用固定字段种子保证 fixture 确定性；
-// 文件内容落独立的 db4fileconnect 连接，单独迁移。
+// 文件内容落独立的 dbconnect 连接，单独迁移。
 
 // setupAdminDataContractTest 在共享 harness（setupHTTPContractTest）之上注册
 // img-upload/data 导出导入 7 条路由。
 func setupAdminDataContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(&rolePermissionRs.Entity{}, &taskQueue.Entity{}, &optRecord.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &rolePermissionRs.Entity{}, &taskQueue.Entity{}, &optRecord.Entity{}); err != nil {
 		t.Fatalf("migrate admin data contract tables: %v", err)
 	}
-	// filedata 走独立的 db4fileconnect 连接（测试模式同样各自 :memory:），
+	// filedata 走独立的 dbconnect 连接（测试模式同样各自 :memory:），
 	// 需在文件库上单独迁移。
-	if err := db4fileconnect.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := ensureContractTables(dbconnect.Connect(), &filedata.Entity{}); err != nil {
 		t.Fatalf("migrate filedata contract table: %v", err)
 	}
 
@@ -186,7 +186,7 @@ func TestAdminImgUploadHTTPContract(t *testing.T) {
 		// 清理文件库行与 admin 上传引用（独立连接 + 主库 fileUsage）。
 		storedName := strings.TrimPrefix(url, "/file/img/")
 		t.Cleanup(func() {
-			db4fileconnect.Connect().Where("name = ?", storedName).Delete(&filedata.Entity{})
+			dbconnect.Connect().Where("name = ?", storedName).Delete(&filedata.Entity{})
 			conn.Where("file_name = ?", storedName).Delete(&fileUsage.Entity{})
 		})
 	})

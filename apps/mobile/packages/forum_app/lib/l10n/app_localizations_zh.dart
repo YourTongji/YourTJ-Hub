@@ -9,6 +9,106 @@ class AppLocalizationsZh extends AppLocalizations {
   AppLocalizationsZh([String locale = 'zh']) : super(locale);
 
   @override
+  String get academyCompare => '按老师比较';
+
+  @override
+  String get academyCards => '按课号浏览与筛选';
+
+  @override
+  String get academyPast => '往期任课';
+
+  @override
+  String get academyHistory => '包含历史开课';
+
+  @override
+  String get academyTitle => '同课教师比较';
+
+  @override
+  String academyCredits(num n) {
+    return '$n 学分';
+  }
+
+  @override
+  String academyTeachers(int n) {
+    return '$n 位独立授课教师';
+  }
+
+  @override
+  String academyClasses(int n) {
+    return '$n 个教学班';
+  }
+
+  @override
+  String academyScore(int n) {
+    return '$n 人评分';
+  }
+
+  @override
+  String get academyTeam => '合教团队';
+
+  @override
+  String get academyUnknown => '教师待定';
+
+  @override
+  String get academyCurrent => '本期开课';
+
+  @override
+  String academyReviews(int n) {
+    return '$n 条评价';
+  }
+
+  @override
+  String get academyAll => '全部评价';
+
+  @override
+  String get academyReference => '历史参考';
+
+  @override
+  String get academyReferenceNote => '归属待核，仅供阅读，不计入评分。';
+
+  @override
+  String get academyCourse => '课程整体';
+
+  @override
+  String get academyRelated => '相关课程';
+
+  @override
+  String get academyMore => '加载更多';
+
+  @override
+  String get academyReload => '重新加载';
+
+  @override
+  String get academyChanged => '数据已更新，请刷新列表。';
+
+  @override
+  String get academyNone => '没有找到符合条件的课程。';
+
+  @override
+  String get academyOpen => '查看教学班';
+
+  @override
+  String get academyTarget => '评价对象';
+
+  @override
+  String get academyChoose => '请选择教学班或老师';
+
+  @override
+  String get academyLatest => '最近开课';
+
+  @override
+  String get academyGrad => '研究生';
+
+  @override
+  String get academyUndergrad => '本科生';
+
+  @override
+  String get academySmall => '样本较少';
+
+  @override
+  String get academySection => '本班评价';
+
+  @override
   String get inboxMailBadge => '徽章';
 
   @override

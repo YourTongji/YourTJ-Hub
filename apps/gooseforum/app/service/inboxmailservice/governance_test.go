@@ -206,10 +206,7 @@ func testInboxApprovalRollback(t *testing.T, db *gorm.DB) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	reject := "CREATE TRIGGER reject_audit BEFORE INSERT ON opt_record BEGIN SELECT RAISE(ABORT,'audit unavailable'); END"
-	if db.Name() == "postgres" {
-		reject = "ALTER TABLE opt_record ADD CONSTRAINT reject_audit CHECK (false) NOT VALID"
-	}
+	reject := "ALTER TABLE opt_record ADD CONSTRAINT reject_audit CHECK (false) NOT VALID"
 	if err := db.Exec(reject).Error; err != nil {
 		t.Fatal(err)
 	}

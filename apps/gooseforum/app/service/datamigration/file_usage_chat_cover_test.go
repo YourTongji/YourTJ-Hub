@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	fileDB "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/chat/messages"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
@@ -29,7 +28,7 @@ func prepareChatCoverBackfillDB(t *testing.T) *gorm.DB {
 	if err := conn.AutoMigrate(&users.EntityComplete{}, &messages.Entity{}, &fileUsage.Entity{}, &pageConfig.Entity{}, &rolePermissionRs.Entity{}); err != nil {
 		t.Fatalf("migrate module tables: %v", err)
 	}
-	if err := fileDB.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := db.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
 		t.Fatalf("migrate file_data: %v", err)
 	}
 	hotdataserve.ClearStorageSettingsConfigCache()
@@ -47,7 +46,7 @@ func seedLegacyUpload(t *testing.T, ownerID uint64, name string) {
 	if err := fileusageservice.AddUploadOwner(ownerID, name); err != nil {
 		t.Fatalf("add upload owner %s: %v", name, err)
 	}
-	if err := fileDB.Connect().Exec("UPDATE file_data SET created_at = ? WHERE name = ?", time.Now().Add(-8*24*time.Hour), name).Error; err != nil {
+	if err := db.Connect().Exec("UPDATE file_data SET created_at = ? WHERE name = ?", time.Now().Add(-8*24*time.Hour), name).Error; err != nil {
 		t.Fatalf("backdate %s: %v", name, err)
 	}
 	t.Cleanup(func() {

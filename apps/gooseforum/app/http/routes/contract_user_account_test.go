@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/api"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/middleware"
@@ -43,7 +43,7 @@ import (
 func setupAccountContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&users.PrivateNoteEntity{}, &users.BlockEntity{},
 		&userPasskeys.CredentialEntity{}, &userPasskeys.ChallengeEntity{},
 		&userOAuth.Entity{},
@@ -54,9 +54,9 @@ func setupAccountContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	); err != nil {
 		t.Fatalf("migrate account contract tables: %v", err)
 	}
-	// filedata 走独立的 db4fileconnect 连接（测试模式同样各自 :memory:），
+	// filedata 走独立的 dbconnect 连接（测试模式同样各自 :memory:），
 	// 需在文件库上单独迁移。
-	if err := db4fileconnect.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := ensureContractTables(dbconnect.Connect(), &filedata.Entity{}); err != nil {
 		t.Fatalf("migrate filedata contract table: %v", err)
 	}
 
@@ -101,7 +101,7 @@ func enableContractEmailVerification(t *testing.T, conn *gorm.DB) {
 	// 开启邮箱验证的实例必须同时配好邮件服务：注册入口对「需要验证但发不出邮件」
 	// 的组合直接拒绝（issue #1284 B18），否则这里的 register 用例看不到邮箱占用。
 	// 邮件配置行同样要在用例结束后还原，否则同进程后续用例会读到一个已配置的
-	// 邮件服务（共享 sqlite 内存库 + 进程级 hotdataserve 缓存）。
+	// 邮件服务（共享 PostgreSQL 测试库 + 进程级 hotdataserve 缓存）。
 	restorePageConfigAfterTest(t, conn, pageConfig.EmailSettings)
 	t.Cleanup(hotdataserve.ClearMailSettingsConfigCache)
 	persistHTTPContractConfig(t, conn, pageConfig.EmailSettings, pageConfig.MailSettingsConfig{

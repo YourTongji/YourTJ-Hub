@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/api"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/middleware"
@@ -122,7 +122,7 @@ func decorationAssetRequest(t *testing.T, router http.Handler, token, filename s
 
 func TestDecorationAssetUploadStaticAndLifecycle(t *testing.T) {
 	conn, router := setupDecorationHTTP(t)
-	if err := db4fileconnect.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := ensureContractTables(dbconnect.Connect(), &filedata.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	previousEnv := preferences.Get("app.env", "production")
@@ -293,10 +293,10 @@ func TestDecorationAssetUploadStaticAndLifecycle(t *testing.T) {
 
 func TestBadgeAssetFormatsReferencesAndLegacyLinks(t *testing.T) {
 	conn, router := setupDecorationHTTP(t)
-	if err := conn.AutoMigrate(&badges.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &badges.Entity{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db4fileconnect.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := ensureContractTables(dbconnect.Connect(), &filedata.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { conn.Where("code LIKE ?", "asset-badge-%").Delete(&badges.Entity{}) })

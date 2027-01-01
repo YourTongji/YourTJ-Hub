@@ -316,4 +316,4 @@ overflow, reconnect and background transitions. Read tests cover partially visib
 offscreen messages, another account's IDs, duplicate acknowledgements and send/read interleavings.
 Cache tests cover process restart, binding changes, clear-during-fetch, stale/empty distinctions and
 zero school requests from repeated navigation or local clock ticks. Model changes retain the required
-SQLite and PostgreSQL verification; contract changes ship fixtures and generated clients together.
+PostgreSQL verification; contract changes ship fixtures and generated clients together.

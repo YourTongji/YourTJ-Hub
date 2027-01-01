@@ -65,6 +65,7 @@ class DistributionProfileTest(unittest.TestCase):
 
     def test_release_entry_decodes_profile_before_preparing_build(self):
         self.profile["ExpirationDate"] = datetime.datetime.now() + datetime.timedelta(days=1)
+        self.widget_profile["ExpirationDate"] = self.profile["ExpirationDate"]
         with tempfile.TemporaryDirectory() as output, patch.dict(os.environ, {
             "IOS_TEAM_ID": "4HJTS3G3T2", "MOBILE_VERSION": "1.2.3",
             "MOBILE_BUILD_NUMBER": "12", "IOS_PROFILE_PATH": output + "/profile",

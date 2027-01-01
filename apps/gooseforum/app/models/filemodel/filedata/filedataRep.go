@@ -1,9 +1,11 @@
 package filedata
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/imagepolicy"
@@ -72,19 +74,74 @@ func SaveFile(userId uint64, name string, fileType string, data []byte) (*Entity
 		StorageStatus: StorageStatusReady,
 		UserId:        userId,
 	}
-	affected := create(entity)
-	if affected == 0 {
-		return nil, errors.New("failed to save file, possibly duplicate name")
-	}
-	// In object storage mode the bytes are mirrored to the provider. The BLOB
-	// column is kept as fallback so reads stay correct during migration.
-	if !storageservice.IsLocalProvider() {
-		if err := storageservice.Current().Save(context.Background(), name, data, fileType); err != nil {
-			_ = DeleteByName(name)
-			return nil, fmt.Errorf("save to storage provider: %w", err)
-		}
+	if err := storeNewFile(entity); err != nil {
+		return nil, err
 	}
 	return entity, nil
+}
+
+// Reserve the unique object key before the remote write. Readers cannot
+// observe an incomplete upload. Crashed uploads use the pending-file reaper.
+func storeNewFile(entity *Entity) error {
+	if storageservice.IsLocalProvider() {
+		return builder().Create(entity).Error
+	}
+	provider := storageservice.Current()
+	entity.StorageStatus = StorageStatusCopying
+	if err := builder().Omit("Data").Create(entity).Error; err != nil {
+		return err
+	}
+	if err := provider.Save(context.Background(), entity.Name, entity.Data, entity.Type); err != nil {
+		// Keep an ambiguous remote write private and eligible for cleanup.
+		return fmt.Errorf("save to storage provider: %w", err)
+	}
+	result := builder().Where("id = ? AND storage_status = ?", entity.Id, StorageStatusCopying).UpdateColumn("storage_status", StorageStatusReady)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected != 1 {
+		return errors.New("upload reservation lost")
+	}
+	entity.StorageStatus = StorageStatusReady
+	return nil
+}
+
+type bufferedContent struct{ *bytes.Reader }
+
+func (bufferedContent) Close() error { return nil }
+
+// OpenContent requires a previously authorized, ready metadata row. Never
+// load the legacy bytea on an OSS hit or on an upstream transport error.
+func OpenContent(ctx context.Context, meta *Entity) (io.ReadSeekCloser, error) {
+	if meta == nil || meta.Id == 0 || meta.StorageStatus != StorageStatusReady {
+		return nil, storageservice.ErrNotFound
+	}
+	provider := storageservice.Current()
+	if stream, ok := provider.(interface {
+		Open(context.Context, string) (io.ReadSeekCloser, error)
+	}); ok {
+		data, err := stream.Open(ctx, meta.Name)
+		if !errors.Is(err, storageservice.ErrNotFound) {
+			return data, err
+		}
+	} else if _, local := provider.(localProvider); !local {
+		data, _, err := provider.Get(ctx, meta.Name)
+		if err == nil {
+			return bufferedContent{bytes.NewReader(data)}, nil
+		}
+		if !errors.Is(err, storageservice.ErrNotFound) {
+			return nil, err
+		}
+	}
+	var row Entity
+	err := builder().WithContext(ctx).Select("content").Where("id=? AND name=? AND storage_status=?", meta.Id, meta.Name, StorageStatusReady).Take(&row).Error
+	if err != nil {
+		return nil, err
+	}
+	if len(row.Data) == 0 {
+		return nil, storageservice.ErrNotFound
+	}
+	return bufferedContent{bytes.NewReader(row.Data)}, nil
 }
 
 func GetFileByName(name string) (*Entity, error) {
@@ -105,7 +162,7 @@ func GetFileByName(name string) (*Entity, error) {
 		return nil, err
 	}
 	// Fall back to the BLOB column for legacy rows not yet migrated.
-	if entity.Data != nil {
+	if len(entity.Data) != 0 {
 		return &entity, nil
 	}
 	return nil, errors.New("file not found")

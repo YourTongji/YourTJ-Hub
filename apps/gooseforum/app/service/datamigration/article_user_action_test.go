@@ -54,11 +54,11 @@ func createLegacyArticleActionTables(t *testing.T) {
 			t.Fatalf("drop %s: %v", table, err)
 		}
 		if err := conn.Exec(`CREATE TABLE ` + table + ` (
-			id integer primary key autoincrement,
+			id bigserial primary key,
 			user_id integer not null default 0,
 			article_id integer not null default 0,
 			status integer not null default 1,
-			updated_at datetime
+			updated_at timestamptz
 		)`).Error; err != nil {
 			t.Fatalf("create %s: %v", table, err)
 		}

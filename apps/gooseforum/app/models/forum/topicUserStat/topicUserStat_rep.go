@@ -87,7 +87,7 @@ func DeleteByTopicIDTx(tx *gorm.DB, topicID uint64) error {
 }
 
 // BulkUpsertRepliersTx 集合化写入全部回复者统计：每批最多 500 行的多值 INSERT，
-// 控制 PostgreSQL/SQLite 参数数量并避免逐回复 upsert。last_reply_at 用
+// 控制 PostgreSQL 参数数量并避免逐回复 upsert。last_reply_at 用
 // 调用方聚合的历史值显式写入，冲突时同样覆盖——重建路径绝不把历史时间
 // 戳替换为部署时间。
 func BulkUpsertRepliersTx(tx *gorm.DB, topicID uint64, repliers []ReplierStat) error {

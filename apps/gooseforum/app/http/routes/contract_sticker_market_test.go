@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/safefetch"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/api"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/middleware"
@@ -52,7 +52,7 @@ func (f contractMarketFetcher) FetchImage(_ context.Context, _ string) (safefetc
 func setupStickerMarketContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupAdminStickersContractTest(t)
-	if err := conn.AutoMigrate(&sticker.MarketTopic{}, &sticker.MarketPack{}, &sticker.MarketItem{}, &taskQueue.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &sticker.MarketTopic{}, &sticker.MarketPack{}, &sticker.MarketItem{}, &taskQueue.Entity{}); err != nil {
 		t.Fatalf("migrate sticker market tables: %v", err)
 	}
 	clean := func() {
@@ -61,7 +61,7 @@ func setupStickerMarketContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 		}
 		conn.Where("pack = ?", sticker.PackMarket).Delete(&sticker.Entity{})
 		conn.Where("type = ?", stickerservice.TaskTypeMarketImport).Delete(&taskQueue.Entity{})
-		db4fileconnect.Connect().Where("name LIKE ?", stickerservice.MarketAssetPrefix+"%").Delete(&filedata.Entity{})
+		dbconnect.Connect().Where("name LIKE ?", stickerservice.MarketAssetPrefix+"%").Delete(&filedata.Entity{})
 		stickerservice.InvalidateCache()
 	}
 	clean()

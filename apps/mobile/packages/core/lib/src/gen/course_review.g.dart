@@ -102,6 +102,9 @@ _$CreateCourseReviewInputImpl _$$CreateCourseReviewInputImplFromJson(
   rating: (json['rating'] as num).toInt(),
   content: json['content'] as String,
   isAnonymous: json['isAnonymous'] as bool,
+  target: json['target'] == null
+      ? null
+      : AcademySelection.fromJson(json['target'] as Map<String, dynamic>),
 );
 
 Map<String, dynamic> _$$CreateCourseReviewInputImplToJson(
@@ -111,6 +114,7 @@ Map<String, dynamic> _$$CreateCourseReviewInputImplToJson(
   'rating': instance.rating,
   'content': instance.content,
   'isAnonymous': instance.isAnonymous,
+  'target': instance.target,
 };
 
 _$UpdateCourseReviewInputImpl _$$UpdateCourseReviewInputImplFromJson(

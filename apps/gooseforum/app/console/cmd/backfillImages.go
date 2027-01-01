@@ -29,7 +29,7 @@ func runBackfillImages(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("list topics for image backfill: %w", err)
 	}
 	updated, failed := 0, 0
-	// Keep IN queries below SQLite's legacy 999-bind limit, and bound the
+	// Bound IN query size and the
 	// amount of post content retained at a time.
 	const batchSize = 500
 	for batch := range slices.Chunk(all, batchSize) {

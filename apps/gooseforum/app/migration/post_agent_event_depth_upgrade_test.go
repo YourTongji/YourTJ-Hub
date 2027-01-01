@@ -1,14 +1,15 @@
 package migration
 
 import (
-	"fmt"
-	"github.com/glebarez/sqlite"
-	"gorm.io/gorm"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"testing"
+
+	"gorm.io/gorm"
 )
 
 func TestPostAgentEventDepthUpgradePreservesLegacyRows(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open(fmt.Sprintf("file:%s?mode=memory&cache=shared", t.Name())), &gorm.Config{})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

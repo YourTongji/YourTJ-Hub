@@ -53,7 +53,7 @@ Or from the monorepo root: `make build` produces the single binary at `bin/yourt
 
 ### Configuration
 
-GooseForum creates `config.toml` on first startup. The default database is SQLite.
+GooseForum creates `config.toml` on first startup. Configure a PostgreSQL 16+ database before starting the server.
 
 ```toml
 [app]
@@ -64,11 +64,11 @@ port = 5234
 url = "http://localhost"
 
 [db.default]
-connection = "sqlite"
-path = "./storage/database/sqlite.db"
+connection = "postgres"
+url = "host=127.0.0.1 user=postgres dbname=yourtj_dev sslmode=disable"
 ```
 
-See [configuration documentation](docs/user/configuration.md) for PostgreSQL, SQLite, mail, backup, security, and site settings.
+See [configuration documentation](docs/user/configuration.md) for PostgreSQL, mail, backup, security, and site settings.
 
 ### Admin Commands
 
@@ -81,7 +81,7 @@ See [configuration documentation](docs/user/configuration.md) for PostgreSQL, SQ
 
 ## What Is GooseForum?
 
-GooseForum is a technical community platform built with Go, Gin, GORM, Vue 3, TypeScript, Vite, and TailwindCSS. It ships as a single executable, supports SQLite (local dev) and PostgreSQL (deployment default), and provides a payload-driven SPA experience with server-rendered fallback pages for SEO and no-js access.
+GooseForum is a technical community platform built with Go, Gin, GORM, Vue 3, TypeScript, Vite, and TailwindCSS. It ships as a single executable, uses PostgreSQL, and provides a payload-driven SPA experience with server-rendered fallback pages for SEO and no-js access.
 
 ## Features
 
@@ -89,7 +89,7 @@ GooseForum is a technical community platform built with Go, Gin, GORM, Vue 3, Ty
 - Role and permission management with a full admin console.
 - Responsive public UI for desktop and mobile.
 - Theme workbench for light/dark theme preview and publishing.
-- SQLite by default (local dev), PostgreSQL for deployments, scheduled backups.
+- PostgreSQL for development, testing, deployments and attachment metadata.
 - Payload-driven navigation with no-js GoHTML templates.
 - Brand customization for logo, text, footer, and site assets.
 

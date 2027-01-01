@@ -340,7 +340,7 @@ type SecurityAndRegistration struct {
 	CaptchaRequired         bool     `json:"captchaRequired"`   // 注册/登录/找回密码是否要求验证码
 }
 
-// StorageSettings 存储设置配置（本地 SQLite BLOB 或 S3 兼容对象存储）。
+// StorageSettings 存储设置配置（本地 PostgreSQL bytea 或 S3 兼容对象存储）。
 // S3 凭据（issue #324 S3）：accessKey/secretKey 只落库密文（securestore
 // AES-256-GCM），运行时由 hotdataserve 解密为明文置于 json:"-" 字段——明文/
 // 密文绝不随 JSON 序列化导出（管理端 GET 仅回显是否已配置）。

@@ -84,7 +84,7 @@ per-topic ban (`topics.agent_comment_disabled`). Enforcement runs in the shared 
 idempotency lookup: a committed write still replays, a new Agent reply fails with
 `topic.agentCommentDisabled`. New writes recheck the locked topic and global policy inside the
 content transaction after moderation, so a ban committed during moderation is honored. Policy reads
-use that transaction connection, including on single-connection SQLite. The first public approval of a pending Agent reply rechecks the same operator policy; a ban
+use that transaction connection. The first public approval of a pending Agent reply rechecks the same operator policy; a ban
 records a terminal rejection that review retries cannot revive. Already public replies remain editable.
 Topic creation, event delivery, Webhook pushes and ACK stay unchanged. A banned topic still notifies its subscribers; their writes are then refused.
 

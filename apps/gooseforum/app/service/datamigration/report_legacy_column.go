@@ -51,7 +51,7 @@ func DropReportLegacyColumnsWithDB(conn *gorm.DB) ReportLegacyColumnResult {
 }
 
 func dropReportLegacyIndex(conn *gorm.DB, indexName string) error {
-	// SQLite 与 PostgreSQL 均支持 DROP INDEX IF EXISTS（MySQL 语法不同，已不再支持 MySQL）。
+	// PostgreSQL 支持 DROP INDEX IF EXISTS（MySQL 语法不同，已不再支持 MySQL）。
 	return conn.Exec("DROP INDEX IF EXISTS " + indexName).Error
 }
 

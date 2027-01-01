@@ -159,9 +159,12 @@ func (s Service) Generate(owner uint64, day, key string) (identity.Batch, error)
 		if err != nil {
 			return err
 		}
-		result = identity.Batch{ID: id, OwnerID: owner, Day: day, RequestKey: key, Words: words, ExpiresAt: next, CreatedAt: now}
+		result = identity.Batch{ID: id, OwnerID: owner, Day: day, RequestKey: key, Words: words, ExpiresAt: next, CreatedAt: now.Truncate(time.Microsecond)}
 		return tx.Create(&result).Error
 	})
+	// An initial draw and a replay must serialize identical instants.
+	result.CreatedAt = result.CreatedAt.UTC()
+	result.ExpiresAt = result.ExpiresAt.UTC()
 	return result, err
 }
 func (s Service) Confirm(owner uint64, batchID string, index int) (PublicPersona, error) {

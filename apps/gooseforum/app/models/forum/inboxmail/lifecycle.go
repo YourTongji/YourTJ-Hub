@@ -57,7 +57,7 @@ func DeleteUserDataTx(tx *gorm.DB, userID uint64) error {
 // 并轮换唯一 key（dedupe_key / source_key 含用户维度，必须同时改写才不会与新
 // 用户的 key 冲突）。重复调用不会命中任何行，幂等。
 //
-// CAST(id AS TEXT) 与 || 在 PostgreSQL 与 SQLite 上语义一致；右侧显式转 text
+// CAST(id AS TEXT) 与 || 在 PostgreSQL 中使用；右侧显式转 text
 // 保证绑定参数的文本类型推断无歧义。
 func AnonymizeUserDataTx(tx *gorm.DB, userID uint64) error {
 	if userID == 0 {

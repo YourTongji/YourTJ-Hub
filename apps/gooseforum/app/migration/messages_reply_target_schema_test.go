@@ -2,12 +2,13 @@ package migration
 
 import (
 	"database/sql"
-	"fmt"
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/chat/messages"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/gorm"
 )
 
@@ -25,10 +26,10 @@ type legacyMessageSchema struct {
 func (legacyMessageSchema) TableName() string { return "messages" }
 
 func TestMessageReplyTargetUpgradePreservesLegacyRows(t *testing.T) {
-	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared", t.Name())
-	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
+
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := db.AutoMigrate(&legacyMessageSchema{}); err != nil {
 		t.Fatalf("create legacy messages table: %v", err)

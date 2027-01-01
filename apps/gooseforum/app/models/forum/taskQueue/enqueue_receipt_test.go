@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
@@ -77,17 +76,6 @@ func exerciseEnqueueReceipt(t *testing.T, conn *gorm.DB, dialect func(gorm.ConnP
 	if err := conn.Model(&Entity{}).Count(&count).Error; err != nil || count != 2 {
 		t.Fatalf("commit really accepted both tasks: %d %v", count, err)
 	}
-}
-
-func TestEnqueueAcceptanceReceiptOnSQLite(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	pool, _ := conn.DB()
-	pool.SetMaxOpenConns(1)
-	t.Cleanup(func() { _ = pool.Close() })
-	exerciseEnqueueReceipt(t, conn, func(pool gorm.ConnPool) gorm.Dialector { return sqlite.Dialector{Conn: pool} })
 }
 
 func TestEnqueueAcceptanceReceiptOnPostgreSQL(t *testing.T) {

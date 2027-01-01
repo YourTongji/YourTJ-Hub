@@ -4,10 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/feedservice"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/inboxmailservice"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/publicationservice"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/stickerservice"
 	"log/slog"
 	"net"
 	"net/http"
@@ -19,7 +15,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/feedservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/inboxmailservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/publicationservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/stickerservice"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/captchaOpt"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/closer"
 	jwtopt "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/jwtopt"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/ratelimit"
@@ -295,16 +297,40 @@ func (r *serveRuntime) runStartup() (fatalErr error) {
 // writes the database (or depends on a migrated schema). It runs only after
 // migration succeeds or defers via a non-fatal sentinel.
 func startBusinessServices() {
+	if err := startCoordination(false); err != nil {
+		panic(err)
+	}
 	agentwebhookservice.Register()
-	backgroundservice.RunManagedWorker("inbox_dispatch_worker", taskQueue.InboxDispatchPrefix, inboxmailservice.HandleDispatch)
-	backgroundservice.RunManagedWorker("agent_interaction_worker", "agent-interaction.", agenteventservice.HandleTask)
-	backgroundservice.RunManagedWorker("agent_webhook_worker", "agent-webhook.", agentwebhookservice.HandleTask)
-	feedservice.Start()
-	// 初始化OAuth配置
 	oauthservice.InitOAuth()
 	oidcservice.InitOIDC()
 	captchaOpt.StartCleanup()
 	ratelimit.StartCleanup()
+	if preferences.GetString("runtime.role", "all") == "web" {
+		return
+	}
+	lease, err := workerLease(context.Background())
+	if err != nil {
+		panic(err)
+	}
+	stop := make(chan os.Signal)
+	closer.RegisterPriority(closer.PriorityProducer, func() error { close(stop); return nil })
+	go func() {
+		if err := supervise(lease, stop); err != nil {
+			slog.Error("stopping after worker lease loss")
+			if p, err := os.FindProcess(os.Getpid()); err == nil {
+				_ = p.Signal(os.Interrupt)
+			}
+		}
+	}()
+	startWorkers()
+}
+
+func startWorkers() {
+	backgroundservice.RunManagedWorker("inbox_dispatch_worker", taskQueue.InboxDispatchPrefix, inboxmailservice.HandleDispatch)
+	backgroundservice.RunManagedWorker("agent_interaction_worker", "agent-interaction.", agenteventservice.HandleTask)
+	backgroundservice.RunManagedWorker("agent_webhook_worker", "agent-webhook.", agentwebhookservice.HandleTask)
+	feedservice.Start()
+
 	mailservice.StartEmailProcessor()
 	// 启动时立即回收租约过期的 Running 任务（issue #138）：任务领取采用
 	// 原子 CAS + processed_at 租约，worker 执行期间心跳续租，worker 循环内
@@ -322,7 +348,9 @@ func startBusinessServices() {
 	// 启动时确保话题索引的 filterable 属性配置（topicType 过滤依赖；见
 	// EnsureTopicIndexConfigured 注释，review N2：仅手动 rebuild 不覆盖存量部署）。
 	searchservice.EnsureTopicIndexConfigured()
-	searchservice.EnsureCourseIndexConfigured()
+	if !preferences.GetBool("academy.enabled", true) {
+		searchservice.EnsureCourseIndexConfigured()
+	}
 	courseservice.RecoverStaleTasks()
 	courseservice.RecoverCourseStatsRebuildTasks()
 	// 文件迁移 worker：处理管理面板创建的 file-migrate 任务

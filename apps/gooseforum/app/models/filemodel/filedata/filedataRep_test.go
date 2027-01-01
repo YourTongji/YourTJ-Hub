@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 )
 
 func setupFileDataTestDB(t *testing.T) {

@@ -357,7 +357,7 @@ func TestTotpStatusFailsWhenStateCannotBeRead(t *testing.T) {
 	user := createHTTPContractUser(t, conn, contractTestID())
 	token := contractSessionToken(t, user)
 	t.Cleanup(func() {
-		if err := conn.AutoMigrate(&userTotp.Entity{}); err != nil {
+		if err := ensureContractTables(conn, &userTotp.Entity{}); err != nil {
 			t.Errorf("restore TOTP table after status read-failure test: %v", err)
 		}
 	})

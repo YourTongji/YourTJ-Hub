@@ -25,6 +25,7 @@ type Event struct {
 }
 
 type Hub struct {
+	relay     func(uint64, Event)
 	mu        sync.Mutex
 	byUser    map[uint64]map[*Subscription]struct{}
 	count     int
@@ -48,8 +49,7 @@ func NewHub(perUser, total, queueSize int) *Hub {
 	return &Hub{byUser: make(map[uint64]map[*Subscription]struct{}), perUser: perUser, total: total, queueSize: queueSize}
 }
 
-// DefaultHub is process-local. A multi-instance deployment needs a shared
-// invalidation bus; sticky sessions alone do not make this reliable.
+// DefaultHub owns local sockets and relays invalidations to other Web nodes.
 var DefaultHub = NewHub(5, 10000, 64)
 
 func (h *Hub) Subscribe(userID uint64) (*Subscription, error) {
@@ -73,7 +73,32 @@ func (h *Hub) Subscribe(userID uint64) (*Subscription, error) {
 	return sub, nil
 }
 
+// SetRelay is called before the service accepts requests.
+func (h *Hub) SetRelay(send func(uint64, Event)) { h.mu.Lock(); h.relay = send; h.mu.Unlock() }
+
 func (h *Hub) Publish(userID uint64, event Event) {
+	h.Deliver(userID, event)
+	h.mu.Lock()
+	send := h.relay
+	h.mu.Unlock()
+	if send != nil && userID != 0 {
+		send(userID, event)
+	}
+}
+
+// Disconnect forces a REST reconciliation after an interruption of the broadcast stream.
+func (h *Hub) Disconnect() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, connections := range h.byUser {
+		for sub := range connections {
+			h.removeLocked(sub)
+		}
+	}
+}
+
+// Deliver forwards a received hint without rebroadcasting it.
+func (h *Hub) Deliver(userID uint64, event Event) {
 	if userID == 0 {
 		return
 	}

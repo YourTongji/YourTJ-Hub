@@ -24,6 +24,10 @@ func TestManualReviewReasonRequiredBeforeDecision(t *testing.T) {
 	conn, router, _ := setupAIModerationContractTest(t, nil)
 	author := createHTTPContractUser(t, conn, contractTestID())
 	manager := createContractSiteManager(t, conn)
+	// Explicit fixture IDs do not advance the PostgreSQL sequence.
+	if err := conn.Exec("SELECT setval(pg_get_serial_sequence('topics','id'), GREATEST(COALESCE((SELECT max(id) FROM topics),0),COALESCE((SELECT max(topic_id) FROM posts),0),1))").Error; err != nil {
+		t.Fatal(err)
+	}
 	for _, reason := range []string{"", " \n\u2003 "} {
 		t.Run(fmt.Sprintf("blank_%d", len(reason)), func(t *testing.T) {
 			topic := topics.Entity{UserId: author.Id, Title: "Pending reason", Status: 1, ProcessStatus: topics.ProcessStatusPending}
@@ -88,7 +92,7 @@ func TestLegacyReviewReasonIsRetainedForAuthorOnly(t *testing.T) {
 	if got := publicationservice.OwnerSnapshot(&otherTopic, &otherPost, author.Id+1, true); got.Id != 0 {
 		t.Fatal("reason exposed to nonowner")
 	}
-	if err := conn.AutoMigrate(&moderationAppeals.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &moderationAppeals.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	appeal, err := publicationservice.SubmitAppeal(t.Context(), author.Id, "topic", topic.Id, revision.Id, "Please reconsider after checking the context.")
@@ -168,11 +172,11 @@ func TestLegacyReviewReasonRollbackIncludesSnapshot(t *testing.T) {
 	topic := seedContractReviewTopic(t, conn, topics.Entity{Id: contractTestID(), UserId: author.Id, Title: "Legacy parent", Status: 1, ProcessStatus: topics.ProcessStatusNormal, TopicType: topics.TopicTypeForum})
 	post := seedContractReviewPost(t, conn, posts.Entity{Id: contractTestID(), TopicId: topic.Id, UserId: author.Id, PostNo: 2, Content: "Private legacy reply", ProcessStatus: posts.ProcessStatusPending, VisibilityStatus: posts.VisibilityActive})
 	trigger := fmt.Sprintf("reason_rollback_%d", post.Id)
-	sql := fmt.Sprintf("CREATE TRIGGER %s BEFORE UPDATE OF process_status ON posts WHEN OLD.id = %d BEGIN SELECT RAISE(ABORT, 'synthetic status failure'); END", trigger, post.Id)
+	sql := fmt.Sprintf("CREATE OR REPLACE FUNCTION fail_reason_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'synthetic status failure'; END $$; CREATE TRIGGER %s BEFORE UPDATE OF process_status ON posts FOR EACH ROW WHEN (OLD.id = %d) EXECUTE FUNCTION fail_reason_fn()", trigger, post.Id)
 	if err := conn.Exec(sql).Error; err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { conn.Exec("DROP TRIGGER IF EXISTS " + trigger) })
+	t.Cleanup(func() { conn.Exec("DROP TRIGGER IF EXISTS " + trigger + " ON posts") })
 	body, err := json.Marshal(map[string]any{"kind": "post", "id": post.Id, "approve": false, "reason": "Please remove the private address."})
 	if err != nil {
 		t.Fatal(err)

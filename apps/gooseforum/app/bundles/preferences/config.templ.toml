@@ -36,27 +36,23 @@ ios_bundle_id = "tj.yourtj.forumApp"
 android_package_name = "tj.yourtj.forum_app"
 android_sha256_cert_fingerprints = []
 
+# For separate Web replicas, use role="web", sharedState=true and mount
+# the same PKCS#8 loginKeyFile. Start one worker with the worker command.
+[runtime]
+role = "all"
+# sharedState = true
+# loginKeyFile = "/run/secrets/login.pem"
+
+[academy]
+enabled = true
+
 [db]
 migration = "on" # on,off
-backupSqlite = true
-backupDir = "./storage/databasebackup/"
-keep = 7
-spec = "0 3 * * *"
 
 [db.default]
-# 主库连接类型: sqlite（本地开发/测试默认）/ postgres（部署默认；文件库 [db.file] 固定 sqlite）
-connection = "sqlite"
+connection = "postgres"
 # postgres: "host=db_host user=db_user password=db_pass dbname=db_name port=5432 sslmode=disable"
-url = "host=db_host user=db_user password=db_pass dbname=db_name port=5432 sslmode=disable"
-path = "./storage/database/sqlite.db"# :memory:|./storage/database/sqlite.db
-
-maxIdleConnections = 3
-maxOpenConnections = 5
-maxLifeSeconds = 300
-
-[db.file]
-connection = "sqlite"
-path = "./storage/database/file.db"# :memory:|./storage/database/sqlite.db
+url = "host=127.0.0.1 port=5432 user=postgres dbname=yourtj_dev sslmode=disable"
 
 maxIdleConnections = 3
 maxOpenConnections = 5

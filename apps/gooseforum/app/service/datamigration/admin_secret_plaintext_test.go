@@ -5,8 +5,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/securestore"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/gorm"
 )
 
@@ -35,16 +37,16 @@ func readPageConfig(t *testing.T, conn *gorm.DB, pageType string) map[string]any
 }
 
 func TestMigrateAdminSecretPlaintextEncryptsAtRest(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open("file:migration-admin-secret?mode=memory&cache=shared"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := conn.Exec(`CREATE TABLE page_config (
-		id integer primary key autoincrement,
+		id bigserial primary key,
 		page_type varchar(128) not null default '',
 		config text,
-		created_at datetime,
-		updated_at datetime
+		created_at timestamptz,
+		updated_at timestamptz
 	)`).Error; err != nil {
 		t.Fatalf("create page_config: %v", err)
 	}
@@ -117,16 +119,16 @@ func TestMigrateAdminSecretPlaintextEncryptsAtRest(t *testing.T) {
 }
 
 func TestMigrateAdminSecretPlaintextSkipsAlreadyEncrypted(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open("file:migration-admin-secret-enc?mode=memory&cache=shared"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := conn.Exec(`CREATE TABLE page_config (
-		id integer primary key autoincrement,
+		id bigserial primary key,
 		page_type varchar(128) not null default '',
 		config text,
-		created_at datetime,
-		updated_at datetime
+		created_at timestamptz,
+		updated_at timestamptz
 	)`).Error; err != nil {
 		t.Fatalf("create page_config: %v", err)
 	}

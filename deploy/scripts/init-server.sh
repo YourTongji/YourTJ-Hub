@@ -10,11 +10,6 @@ DEV_DOMAIN="${2:-https://dev.yourtj.de}"
 ROOT=/opt/yourtj
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-# 1. 依赖: 部署脚本需要 sqlite3 CLI 做 .backup 一致性快照
-if ! command -v sqlite3 >/dev/null 2>&1; then
-  apt-get update -qq && apt-get install -y -qq sqlite3
-fi
-
 # 2. 目录结构
 mkdir -p "$ROOT"/{scripts,snapshots,backup/pgbackrest,main/storage,dev/storage}
 chmod 0700 "$ROOT/backup" "$ROOT/snapshots"

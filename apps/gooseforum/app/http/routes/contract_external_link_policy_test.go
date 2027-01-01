@@ -20,7 +20,7 @@ import (
 func setupExternalLinkPolicyContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(&pageConfig.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &pageConfig.Entity{}); err != nil {
 		t.Fatalf("migrate external-link-policy contract tables: %v", err)
 	}
 	hotdataserve.ClearSiteSettingsConfigCache()

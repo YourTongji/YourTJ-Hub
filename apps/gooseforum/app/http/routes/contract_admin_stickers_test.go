@@ -14,7 +14,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/api"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/middleware"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
@@ -32,7 +32,7 @@ import (
 
 // 本文件覆盖 SiteManager 权限组 stickers/sticker-save/sticker-delete/sticker-import
 // 4 条管理路由 + 公开 forum/stickers 列表的契约测试（MADR 0030，issue #277 后续切片）。
-// stickers（主库）与 filedata（独立 db4fileconnect 库）、file_usages 行在各子测试间
+// stickers（主库）与 filedata（独立 dbconnect 库）、file_usages 行在各子测试间
 // 清删；import 的文件仅写 BLOB（本地 provider），不落盘。存储公开前缀缓存在测试
 // 首尾清理，保证 url 断言走默认 /file/img 路径。
 
@@ -60,16 +60,16 @@ func TestStickerDirectoryDoesNotEnumeratePersonalAssets(t *testing.T) {
 func setupAdminStickersContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&rolePermissionRs.Entity{},
 		&sticker.Entity{}, &sticker.Alias{}, &sticker.LibraryOwner{}, &sticker.LibraryEntry{}, &sticker.PackSubscription{},
 		&sticker.OfficialPack{}, &fileUsage.Entity{},
 	); err != nil {
 		t.Fatalf("migrate admin stickers contract tables: %v", err)
 	}
-	// filedata 走独立的 db4fileconnect 连接（测试模式同样各自 :memory:），
+	// filedata 走独立的 dbconnect 连接（测试模式同样各自 :memory:），
 	// 需在文件库上单独迁移。
-	if err := db4fileconnect.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := ensureContractTables(dbconnect.Connect(), &filedata.Entity{}); err != nil {
 		t.Fatalf("migrate filedata contract table: %v", err)
 	}
 	conn.Where("1 = 1").Delete(&sticker.Entity{})
@@ -403,7 +403,7 @@ func TestAdminStickerImportHTTPContract(t *testing.T) {
 		t.Cleanup(func() {
 			conn.Where("id = ?", created.Id).Delete(&sticker.Entity{})
 			conn.Where("target_type = ?", fileUsage.TargetSticker).Delete(&fileUsage.Entity{})
-			db4fileconnect.Connect().Where("name = ?", created.FileName).Delete(&filedata.Entity{})
+			dbconnect.Connect().Where("name = ?", created.FileName).Delete(&filedata.Entity{})
 		})
 	})
 
@@ -467,7 +467,7 @@ func TestStickerReviewUsageFailureRollsBackImport(t *testing.T) {
 	manager := createContractSiteManager(t, conn)
 	result := serveStickerImport(router, "/api/admin/sticker-import", contractStickerZip(t, map[string][]byte{"review.png": contractTinyPNG}), contractSessionToken(t, manager))
 	var files int64
-	db4fileconnect.Connect().Model(&filedata.Entity{}).Where("user_id = ?", manager.Id).Count(&files)
+	dbconnect.Connect().Model(&filedata.Entity{}).Where("user_id = ?", manager.Id).Count(&files)
 	if files != 0 {
 		t.Fatalf("rollback leaked %d uploaded files", files)
 	}
@@ -611,7 +611,7 @@ func TestAdminStickerListDBFailureHTTPContract(t *testing.T) {
 // 引用目标复用批量就地结果。
 func TestTopicWindowStickerBatchHTTPContract(t *testing.T) {
 	conn, router := setupForumInteractionContractTest(t)
-	if err := conn.AutoMigrate(&sticker.Entity{}, &sticker.Alias{}); err != nil {
+	if err := ensureContractTables(conn, &sticker.Entity{}, &sticker.Alias{}); err != nil {
 		t.Fatal(err)
 	}
 	conn.Where("1 = 1").Delete(&sticker.Entity{})

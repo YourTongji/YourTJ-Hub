@@ -29,7 +29,7 @@ import (
 func csrfOrderContractRouter(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, _ := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&eventNotification.Entity{},
 		&imConversations.Entity{},
 		&imUserChatConfigs.Entity{},

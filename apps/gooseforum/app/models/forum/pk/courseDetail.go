@@ -19,6 +19,8 @@ const (
 // CourseDetailEntity 一系统排课（教学班）主表：id 即一系统 teachingClassId。
 // 字段名与一系统 manualArrange/page 返回逐项对齐（见 pk-login-and-export-sql.py 的列映射）。
 type CourseDetailEntity struct {
+	// Preserve unassigned schedule lines separately from per-teacher slots.
+	RawArrangement   string         `gorm:"column:raw_arrangement;type:text;not null;default:''" json:"-"`
 	Id               uint64         `gorm:"primaryKey;column:id;not null;" json:"id"`
 	Audience         string         `gorm:"column:audience;type:varchar(32);not null;default:'undergraduate';index:idx_pk_course_detail_audience;" json:"audience"`
 	ExternalId       uint64         `gorm:"column:external_id;not null;default:0;index:idx_pk_course_detail_external_id;" json:"-"`

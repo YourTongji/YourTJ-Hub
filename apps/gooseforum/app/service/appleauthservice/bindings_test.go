@@ -14,18 +14,20 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/securestore"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userOAuth"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userPasskeys"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/gorm"
 )
 
 func TestAppleBindingsRequireExplicitAccountAndProtectRefreshToken(t *testing.T) {
 	preferences.Set("app.signingKey", "apple-auth-test-signing-key-with-32-random-characters")
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +94,7 @@ func TestAppleBindingsRequireExplicitAccountAndProtectRefreshToken(t *testing.T)
 
 func TestAppleRevocationAndAccountClosureAreRetryable(t *testing.T) {
 	preferences.Set("app.signingKey", "apple-auth-test-signing-key-with-32-random-characters")
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

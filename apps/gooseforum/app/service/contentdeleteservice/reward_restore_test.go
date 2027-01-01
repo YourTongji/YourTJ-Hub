@@ -52,9 +52,8 @@ func TestRestorePreviouslyRewardedReply(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertRestorePoints(t, conn, author, 0)
-	installSQLiteTrigger(t, conn, "fail_restore_reply_prestige", fmt.Sprintf(
-		"CREATE TRIGGER fail_restore_reply_prestige BEFORE UPDATE OF prestige ON users "+
-			"WHEN OLD.id = %d BEGIN SELECT RAISE(ABORT, 'forced prestige failure'); END", author))
+	installRollbackTrigger(t, conn, "fail_restore_reply_prestige ON users", fmt.Sprintf(
+		"CREATE OR REPLACE FUNCTION fail_restore_reply_prestige_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced prestige failure'; END $$; CREATE TRIGGER fail_restore_reply_prestige BEFORE UPDATE OF prestige ON users FOR EACH ROW WHEN (OLD.id = %d) EXECUTE FUNCTION fail_restore_reply_prestige_fn()", author))
 	if err := RestoreContent(author, ContentTypePost, replyID); err == nil {
 		t.Fatal("restore succeeded despite a failed prestige write")
 	}

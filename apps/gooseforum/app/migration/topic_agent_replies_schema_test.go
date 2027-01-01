@@ -4,9 +4,10 @@ import (
 	"os"
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
-	"github.com/glebarez/sqlite"
-	"gorm.io/driver/postgres"
+
 	"gorm.io/gorm"
 )
 
@@ -45,7 +46,7 @@ func assertTopicAgentRepliesUpgrade(t *testing.T, conn *gorm.DB) {
 }
 
 func TestTopicAgentRepliesSchemaUpgrade(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open("file:topic-agent-replies-upgrade?mode=memory&cache=shared"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,11 +58,8 @@ func TestTopicAgentRepliesSchemaUpgradePostgreSQL(t *testing.T) {
 	if dsn == "" {
 		t.Skip("YOURTJ_TEST_PG_URL not set")
 	}
-	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := conn.Exec("DROP SCHEMA public CASCADE; CREATE SCHEMA public").Error; err != nil {
 		t.Fatal(err)
 	}
 	assertTopicAgentRepliesUpgrade(t, conn)

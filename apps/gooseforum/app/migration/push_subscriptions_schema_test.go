@@ -3,10 +3,12 @@ package migration
 import (
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pushSubscription"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/gorm"
 )
 
@@ -21,12 +23,12 @@ func TestSchemaModelsRegistersPushSubscriptions(t *testing.T) {
 	t.Fatal("SchemaModels() does not include *pushSubscription.Entity")
 }
 
-// TestPushSubscriptionsSchemaCreatedOnSQLite 验证全新库上 push_subscriptions
+// TestPushSubscriptionsSchemaCreatedOnPostgresFixture 验证全新库上 push_subscriptions
 // 表可创建，结构完整（endpoint 唯一、凭据列非空）且可正常写入/查询。
-func TestPushSubscriptionsSchemaCreatedOnSQLite(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open("file:migration-push-sub-create?mode=memory&cache=shared"), &gorm.Config{TranslateError: true})
+func TestPushSubscriptionsSchemaCreatedOnPostgresFixture(t *testing.T) {
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := conn.AutoMigrate(&pushSubscription.Entity{}); err != nil {
 		t.Fatalf("AutoMigrate push_subscriptions: %v", err)
@@ -63,9 +65,9 @@ func TestPushSubscriptionsSchemaCreatedOnSQLite(t *testing.T) {
 // TestPushSubscriptionsSchemaUpgradeFromLegacySubset 模拟存量实例升级：旧库没有
 // push_subscriptions 表，AutoMigrate 必须自动补齐新表且不破坏旧表与存量数据。
 func TestPushSubscriptionsSchemaUpgradeFromLegacySubset(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open("file:migration-push-sub-upgrade?mode=memory&cache=shared"), &gorm.Config{TranslateError: true})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	// 旧库：只有 users + topics（功能上线前的形态），并插入存量数据
 	if err := conn.AutoMigrate(&users.EntityComplete{}, &topics.Entity{}); err != nil {

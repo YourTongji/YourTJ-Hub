@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/imagepolicy"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/api"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/middleware"
@@ -106,7 +106,7 @@ func (p *routeFakeS3Provider) VerifyUpload(_ context.Context, request storageser
 func setupDirectUploadRouteTest(t *testing.T) (*gorm.DB, *gin.Engine, *routeFakeS3Provider) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := db4fileconnect.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := ensureContractTables(dbconnect.Connect(), &filedata.Entity{}); err != nil {
 		t.Fatalf("migrate filedata contract table: %v", err)
 	}
 	fileAPI := router.Group("/file")
@@ -120,7 +120,7 @@ func setupDirectUploadRouteTest(t *testing.T) (*gorm.DB, *gin.Engine, *routeFake
 	storageservice.SetCurrentForTest(provider)
 	t.Cleanup(func() {
 		storageservice.SetCurrentForTest(nil)
-		db4fileconnect.Connect().Where("1 = 1").Delete(&filedata.Entity{})
+		dbconnect.Connect().Where("1 = 1").Delete(&filedata.Entity{})
 	})
 	return conn, router, provider
 }
@@ -195,7 +195,7 @@ func directUploadInitWithType(t *testing.T, router http.Handler, token, filename
 
 func TestDirectImageUploadLocalModeReturnsProxy(t *testing.T) {
 	conn, router := setupHTTPContractTest(t)
-	if err := db4fileconnect.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := ensureContractTables(dbconnect.Connect(), &filedata.Entity{}); err != nil {
 		t.Fatalf("migrate filedata contract table: %v", err)
 	}
 	fileAPI := router.Group("/file")

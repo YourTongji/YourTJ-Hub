@@ -30,7 +30,7 @@ import (
 func setupAccountRecoveryContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&taskQueue.Entity{},
 		&rolePermissionRsEntity{},
 		&moderationLogEntity{},
@@ -238,7 +238,7 @@ func TestRegisterHTTPContractDailySignupQuota(t *testing.T) {
 // TestRegisterHTTPContractRateLimit 验证注册限流：默认 20 次/小时/IP，
 // 第 21 次返回 429 + Retry-After + common.rateLimited。
 // 注意：前 20 次中首次请求会真实创建 rateuser 用户行，必须在 cleanup 中删除，
-// 否则残留行（SQLite AUTOINCREMENT 会让其 id 顺延到 9002）会与后续
+// 否则残留行（显式种子数据 会让其 id 顺延到 9002）会与后续
 // createRecoveryUser(9002) 的显式主键冲突。
 func TestRegisterHTTPContractRateLimit(t *testing.T) {
 	conn, router := setupAccountRecoveryContractTest(t)

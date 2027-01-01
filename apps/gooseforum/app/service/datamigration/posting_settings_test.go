@@ -4,7 +4,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/glebarez/sqlite"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"gorm.io/gorm"
 )
 
@@ -43,16 +44,16 @@ func openPostingSettingsTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	// cache=shared 的进程内 DB 在包内测试间持久存在，连接名必须唯一，
 	// 否则后续测试建表会撞已有表（admin_secret_plaintext_test.go 同约定）。
-	conn, err := gorm.Open(sqlite.Open("file:migration-posting-settings-"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := conn.Exec(`CREATE TABLE page_config (
-		id integer primary key autoincrement,
+		id bigserial primary key,
 		page_type varchar(128) not null default '',
 		config text,
-		created_at datetime,
-		updated_at datetime
+		created_at timestamptz,
+		updated_at timestamptz
 	)`).Error; err != nil {
 		t.Fatalf("create page_config: %v", err)
 	}

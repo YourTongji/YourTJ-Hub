@@ -18,7 +18,7 @@ import (
 
 // This concurrent smoke exercises the fixed participant lock order with a
 // persona publication and a member publication entering rewards together.
-// The deterministic old-implementation regression is covered by the SQLite
+// The deterministic old-implementation regression is covered by the PostgreSQL
 // lock-order test in pointservice.
 func TestPostgreSQLPublicationPointsUseOneParticipantLockOrder(t *testing.T) {
 	conn := setupAgentPolicyPostgreSQL(t)

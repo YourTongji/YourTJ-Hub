@@ -13,8 +13,7 @@ import (
 // 回归背景：该查询曾用 Distinct() 配合 Order("COALESCE(CAST(starts_on AS TEXT), code) DESC")。
 // PostgreSQL 不允许 SELECT DISTINCT 的 ORDER BY 使用未出现在投影中的表达式，查询直接报错；
 // 而调用方把错误吞掉并降级为空数组（course.go 内 slog.Error 后 terms = []），表现为课程目录页
-// 「本学期」快捷筛选整体消失、学期下拉也为空。SQLite 对该写法宽松，所以本地开发与 CI 的
-// SQLite 用例全部通过，缺陷只在生产 PostgreSQL 上暴露。
+// 「本学期」快捷筛选整体消失、学期下拉也为空。在真实数据库上覆盖此回归。
 //
 // 依赖 YOURTJ_TEST_PG_URL（与 migration / pk / stats 包同一门控），未设置时跳过。
 func TestListDistinctTermsOnPostgreSQL(t *testing.T) {

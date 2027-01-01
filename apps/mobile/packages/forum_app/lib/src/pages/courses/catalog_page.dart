@@ -433,6 +433,15 @@ class _CourseCatalogPageState extends ConsumerState<_CourseCatalogContent> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 actions: <Widget>[
+                  GfIconButton(
+                    key: const ValueKey<String>('academy-compare'),
+                    symbol: 'users-round',
+                    iconSize: 20,
+                    tooltip: l10n.academyCompare,
+                    onPressed: () => context.push(Uri(path: '/academy', queryParameters: {
+                      'q': _searchController.text.trim(),
+                    }).toString()),
+                  ),
                   if (_signedIn)
                     GfIconButton(
                       key: const ValueKey<String>('catalog-my-reviews'),

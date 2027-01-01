@@ -4,15 +4,16 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/glebarez/sqlite"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"gorm.io/gorm"
 )
 
-// SQLite serializes writers, so the email-claim recheck path is exercised on
+// With independent connections, the email-claim recheck path is exercised on
 // PostgreSQL (verified_account_pg_test.go); here only the plain username
 // collision is attributed.
 func TestCreateVerifiedAccountTxReportsUsernameCollision(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{TranslateError: true})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
 		t.Fatal(err)
 	}

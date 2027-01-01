@@ -1,6 +1,8 @@
 package optRecord
 
 import (
+	"strconv"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/queryopt"
 )
 
@@ -59,7 +61,7 @@ func Page(q PageQuery) struct {
 	}
 
 	if q.TargetId != 0 {
-		b.Where(queryopt.Eq(fieldTargetId, q.TargetId))
+		b.Where(queryopt.Eq(fieldTargetId, strconv.Itoa(q.TargetId)))
 	}
 	var total int64
 	b.Count(&total)

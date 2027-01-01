@@ -184,7 +184,7 @@ func ListOptionalTypesByCalendar(calendarId int, labels []string) ([]CourseNatur
 }
 
 // ListCourseNatureRowsByLabelIds 按课程性质 id 查课程明细（P7，Go 侧按 labelName 合并）。
-// 按 MAX_SQL_VARS 分块，避免 SQLite/MySQL 单查询变量上限。
+// 按 MAX_SQL_VARS 分块，避免 PostgreSQL 单查询变量上限。
 func ListCourseNatureRowsByLabelIds(calendarId int, ids []int) ([]CourseNatureRow, error) {
 	if len(ids) == 0 {
 		return nil, nil

@@ -52,31 +52,29 @@ android_package_name = {{PASSKEY_ANDROID_PACKAGE_NAME}}
 android_sha256_cert_fingerprints = {{PASSKEY_ANDROID_SHA256_CERT_FINGERPRINTS}}
 harmony_app_identifier = {{PASSKEY_HARMONY_APP_IDENTIFIER}}
 
+# For separate Web replicas, use role="web", sharedState=true and mount
+# the same PKCS#8 loginKeyFile. Start one worker with the worker command.
+[runtime]
+role = "all"
+# sharedState = true
+# loginKeyFile = "/run/secrets/login.pem"
+
+[academy]
+enabled = true
+scopedWrites = true
+related = true
+
 [db]
 migration = "on"
-backupSqlite = {{DB_BACKUP_SQLITE}}
-backupDir = "./storage/databasebackup/"
-keep = {{DB_BACKUP_KEEP}}
-spec = "0 3 * * *"
 
 [db.default]
-# 主库连接类型: postgres（部署默认）/ sqlite（本地开发；文件库 [db.file] 固定 sqlite）
 connection = "postgres"
 # 实例数据库 DSN 由 CI 从 PG_DSN secret 注入（main/dev 分别指向 yourtj_main / yourtj_dev）。
 # postgres: "host=postgres user=... password=... dbname=... port=5432 sslmode=disable"
 url = {{PG_DSN}}
-path = "./storage/database/sqlite.db"
 maxIdleConnections = 8
 maxOpenConnections = 20
 maxLifeSeconds = 300
-
-[db.file]
-connection = "sqlite"
-path = "./storage/database/file.db"
-maxIdleConnections = 3
-maxOpenConnections = 5
-maxLifeSeconds = 300
-
 
 [meilisearch]
 # Only the authoritative instance may maintain shared indexes.

@@ -30,7 +30,7 @@ import (
 func setupRepostQuoteTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupForumInteractionContractTest(t)
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&eventNotification.Entity{},
 		&identity.Persona{},
 		&users.PrivacySettingsEntity{},
@@ -152,12 +152,10 @@ func TestRepostCounterWriteFailureRollsBackState(t *testing.T) {
 	viewer := createHTTPContractUser(t, conn, contractTestID())
 	topicID := contractTestID()
 	createContractPublishedTopic(t, conn, topicID, topicID+1, author.Id)
-	if err := conn.Exec(fmt.Sprintf(`CREATE TRIGGER fail_repost_count
-		BEFORE UPDATE OF repost_count ON topics WHEN OLD.id = %d
-		BEGIN SELECT RAISE(ABORT, 'fixture: counter update failed'); END`, topicID)).Error; err != nil {
+	if err := conn.Exec(fmt.Sprintf(`CREATE OR REPLACE FUNCTION fail_repost_count_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'fixture: counter update failed'; END $$; CREATE TRIGGER fail_repost_count BEFORE UPDATE OF repost_count ON topics FOR EACH ROW WHEN (OLD.id = %d) EXECUTE FUNCTION fail_repost_count_fn()`, topicID)).Error; err != nil {
 		t.Fatalf("install counter error fixture: %v", err)
 	}
-	t.Cleanup(func() { conn.Exec("DROP TRIGGER IF EXISTS fail_repost_count") })
+	t.Cleanup(func() { conn.Exec("DROP TRIGGER IF EXISTS fail_repost_count ON topics") })
 
 	token := contractSessionToken(t, viewer)
 	body := fmt.Sprintf(`{"topicId":%d,"action":1}`, topicID)
@@ -167,7 +165,7 @@ func TestRepostCounterWriteFailureRollsBackState(t *testing.T) {
 	if state := topicUserAction.GetByTopicId(viewer.Id, topicID); state.RepostedAt != nil {
 		t.Fatal("failed counter write left a committed repost")
 	}
-	if err := conn.Exec("DROP TRIGGER fail_repost_count").Error; err != nil {
+	if err := conn.Exec("DROP TRIGGER fail_repost_count ON topics").Error; err != nil {
 		t.Fatalf("remove counter error fixture: %v", err)
 	}
 	res := decodeRepostResult(t, serveJSON(router, "/api/forum/topics/repost", body, token))

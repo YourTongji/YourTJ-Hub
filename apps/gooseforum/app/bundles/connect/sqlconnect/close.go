@@ -3,8 +3,11 @@ package sqlconnect
 import "log/slog"
 
 func (itself *Connect) Close() {
-	if itself.testAnchor != nil {
-		defer func() { _ = itself.testAnchor.Close() }()
+	if itself.release != nil {
+		if err := itself.release(); err != nil {
+			slog.Error("drop test schema", "err", err)
+		}
+		return
 	}
 	dbIns := itself.Connect
 	if dbIns == nil {

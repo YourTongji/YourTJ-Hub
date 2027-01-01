@@ -33,7 +33,7 @@ func TestLLMSRoutesRespectFeatureGatesAndContentTypes(t *testing.T) {
 		hotdataserve.ClearRateLimitConfigCache()
 	})
 	conn := dbconnect.Connect()
-	if err := conn.AutoMigrate(&pageConfig.Entity{}, &topics.Entity{}, &posts.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &pageConfig.Entity{}, &topics.Entity{}, &posts.Entity{}); err != nil {
 		t.Fatalf("migrate llms route tables: %v", err)
 	}
 	restoreLLMSRouteSettings(t, conn)
@@ -115,7 +115,7 @@ func TestLLMSMarkdownRouteExportsWikiTopic(t *testing.T) {
 		hotdataserve.ClearRateLimitConfigCache()
 	})
 	conn := dbconnect.Connect()
-	if err := conn.AutoMigrate(&pageConfig.Entity{}, &topics.Entity{}, &posts.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &pageConfig.Entity{}, &topics.Entity{}, &posts.Entity{}); err != nil {
 		t.Fatalf("migrate llms route tables: %v", err)
 	}
 	restoreLLMSRouteSettings(t, conn)

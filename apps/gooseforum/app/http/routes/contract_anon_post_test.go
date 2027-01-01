@@ -26,7 +26,7 @@ import (
 func setupAnonPostContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupForumInteractionContractTest(t)
-	if err := conn.AutoMigrate(&optRecord.Entity{}, &rolePermissionRs.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &optRecord.Entity{}, &rolePermissionRs.Entity{}); err != nil {
 		t.Fatalf("migrate anon post contract tables: %v", err)
 	}
 	loginAPI := router.Group("/api/forum").Use(middleware.JWTAuthCheck)

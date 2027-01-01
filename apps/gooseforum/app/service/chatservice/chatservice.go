@@ -3,14 +3,17 @@ package chatservice
 import (
 	"context"
 	"errors"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/chatservice/view"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/decorationservice"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/chatservice/view"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/decorationservice"
+
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+
+	"log/slog"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/chat/imConversations"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/chat/imUserChatConfigs"
@@ -26,7 +29,6 @@ import (
 	"github.com/samber/lo"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
-	"log/slog"
 )
 
 const (
@@ -591,7 +593,5 @@ func retryableChatWrite(err error) bool {
 	message := strings.ToLower(err.Error())
 	return strings.Contains(message, "unique constraint") ||
 		strings.Contains(message, "duplicate key") ||
-		strings.Contains(message, "database is locked") ||
-		strings.Contains(message, "sqlite_busy") ||
 		strings.Contains(message, "deadlock detected")
 }

@@ -6,8 +6,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/course"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -213,11 +215,11 @@ func exerciseCourseAggregationUpgrade(t *testing.T, db *gorm.DB) {
 	}
 }
 
-// TestCourseAggregationUpgradeFromLegacySchema SQLite 版升级测试。
+// TestCourseAggregationUpgradeFromLegacySchema 测试 schema 版升级测试。
 func TestCourseAggregationUpgradeFromLegacySchema(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	exerciseCourseAggregationUpgrade(t, db)
 }
@@ -247,9 +249,9 @@ func TestCourseAggregationUpgradeFromLegacySchemaOnPostgreSQL(t *testing.T) {
 // (dev 部署事故根因: offering 21941 / instructor 4318 行, 均 > 500)。
 // 修复后升级必须完整成功且回填正确(offering.teaching_class_id / instructor.teacher_code)。
 func TestCourseAggregationUpgradeLargeBatch(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	const n = 1100 // > 500, 强制走 keyset 分页分支
 	if err := db.AutoMigrate(

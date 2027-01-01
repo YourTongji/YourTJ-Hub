@@ -701,7 +701,7 @@ func TestParseDateRangeDefaultsToSevenCalendarDays(t *testing.T) {
 
 // TestStatsReadFailuresAreNotSilent 回归 issue #1166 审查：板块列表与排行身份回填的存储
 // 失败必须上抛，而不是被伪装成「没有板块」「身份为空」的 200 结果。
-// 故障注入用 SQLite 的动态类型：把数值列写成文本，让该表的实体扫描失败，而不影响
+// 通过测试模式下修改列类型注入故障，把数值列写成文本，让该表的实体扫描失败，而不影响
 // 只读 id/actor_type/deleted_at 的聚合子查询（因此失败点被隔离在这两处读取）。
 func TestStatsReadFailuresAreNotSilent(t *testing.T) {
 	t.Run("category summary lists categories", func(t *testing.T) {
@@ -728,6 +728,14 @@ func TestStatsReadFailuresAreNotSilent(t *testing.T) {
 // 只影响真正读取该列的实体查询，聚合子查询（只取 id）仍然成功。
 func corruptNumericColumn(t *testing.T, conn *gorm.DB, table, column, where string, arg any) {
 	t.Helper()
+	if err := conn.Exec(fmt.Sprintf("ALTER TABLE %s ALTER COLUMN %s TYPE text USING %s::text", table, column, column)).Error; err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := conn.Exec(fmt.Sprintf("ALTER TABLE %s ALTER COLUMN %s TYPE bigint USING %s::bigint", table, column, column)).Error; err != nil {
+			t.Error(err)
+		}
+	})
 	if err := conn.Exec(fmt.Sprintf("UPDATE %s SET %s = 'corrupt' WHERE %s", table, column, where), arg).Error; err != nil {
 		t.Fatalf("corrupt %s.%s: %v", table, column, err)
 	}

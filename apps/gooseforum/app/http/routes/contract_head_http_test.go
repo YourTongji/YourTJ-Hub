@@ -48,7 +48,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
@@ -438,10 +437,10 @@ func TestHeadContractDynamicRoutesAreGetOnly(t *testing.T) {
 	// GET first checks read references in the main database, then looks up
 	// the file in the separate file database. Ensure both schemas exist so
 	// this test also exercises the missing-file response when run alone.
-	if err := dbconnect.Connect().AutoMigrate(&fileUsage.Entity{}); err != nil {
+	if err := ensureContractTables(dbconnect.Connect(), &fileUsage.Entity{}); err != nil {
 		t.Fatalf("migrate file usages for HEAD contract: %v", err)
 	}
-	if err := db4fileconnect.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := ensureContractTables(dbconnect.Connect(), &filedata.Entity{}); err != nil {
 		t.Fatalf("migrate file data for HEAD contract: %v", err)
 	}
 	missingFile := "/file/img/definitely-not-a-real-file-411.png"

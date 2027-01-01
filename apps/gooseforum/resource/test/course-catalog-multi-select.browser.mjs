@@ -125,6 +125,9 @@ test('课程目录翻页断网后提示重试，并以同一筛选继续第二�
       if (url.origin !== origin) return route.abort()
       if (url.pathname === '/courses') return route.fulfill({ contentType: 'text/html', body:
         `<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body><script type="application/json" id="goose-payload">${JSON.stringify(payload)}</script><div id="goose-app"></div><script type="module" src="/assets/src/site/main.ts"></script></body></html>` })
+      if (url.pathname === '/api/forum/academy/courses') {
+        return route.fulfill({ json: { code: 0, result: { version: 1, total: 0, items: [], calendarId: 12 } } })
+      }
       if (url.pathname === '/api/forum/courses') {
         requests.push(url.search)
         if (requests.length === 1) return route.abort('connectionreset')
@@ -134,6 +137,7 @@ test('课程目录翻页断网后提示重试，并以同一筛选继续第二�
       return route.continue()
     })
     await page.goto(origin + payload.url)
+    await page.getByRole('button', { name: '按课号浏览与筛选', exact: true }).click()
     await page.getByRole('button', { name: '加载更多', exact: true }).click()
     const retry = page.getByRole('button', { name: '重试', exact: true })
     await retry.waitFor()

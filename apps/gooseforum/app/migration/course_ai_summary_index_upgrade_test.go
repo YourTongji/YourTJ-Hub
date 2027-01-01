@@ -5,8 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/course"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -61,11 +63,11 @@ func exerciseCourseAiSummaryStatusIndexUpgrade(t *testing.T, db *gorm.DB) {
 // TestCourseAiSummaryStatusIndexUpgradeFromLegacySchema #343 review：
 // 存量库（#342 已建 idx_course_ai_summary_status）升级必须显式删索引——
 // GORM AutoMigrate 按索引名判重，模型移除 index tag 不会自动删除既有索引。
-// SQLite 版。
+// 测试 schema 版。
 func TestCourseAiSummaryStatusIndexUpgradeFromLegacySchema(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	exerciseCourseAiSummaryStatusIndexUpgrade(t, db)
 }

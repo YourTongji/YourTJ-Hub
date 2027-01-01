@@ -479,3 +479,17 @@ func TestMigrateFilesMidBatchCancelDoesNotCountAsFailure(t *testing.T) {
 		t.Fatalf("onProgress reported cursor=%d processed=%d failed=%d, want (1, 1, 0)", lastCursor, lastProcessed, lastFailed)
 	}
 }
+
+type corruptRead struct{ *fakeProvider }
+
+func (*corruptRead) Get(context.Context, string) ([]byte, string, error) {
+	return []byte("different"), "image/png", nil
+}
+
+func TestVerifyBytesBeforeClearingOriginal(t *testing.T) {
+	table := &fakeTable{rows: []*filedata.Entity{entity(1, "test.png", []byte("preserve"))}}
+	_, _, err := migrateFiles(t.Context(), &corruptRead{newFakeProvider()}, table.queryByID, table.clearContent, 0, true, nil, nil)
+	if err == nil || string(table.rows[0].Data) != "preserve" {
+		t.Fatal("must retain original on remote mismatch")
+	}
+}

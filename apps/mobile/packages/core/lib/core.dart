@@ -29,6 +29,7 @@ export 'src/gen/agent_event.dart';
 export 'src/gen/mention_target.dart';
 export 'src/gen/auth.dart';
 export 'src/gen/course_catalog.dart';
+export 'src/gen/academy.dart';
 export 'src/gen/course_review.dart';
 export 'src/gen/course_summary.dart';
 export 'src/gen/chat.dart';

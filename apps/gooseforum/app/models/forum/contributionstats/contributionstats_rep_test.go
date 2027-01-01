@@ -215,9 +215,9 @@ func TestDeploymentTimezoneHasNoDST(t *testing.T) {
 }
 
 // TestRankingOrderCarriesStableTieBreak 固定排行的 ORDER BY 片段：同值必须以
-// user_id 升序兜底。SQLite 的 GROUP BY 恰好会按分组键排序，行为断言单独存在时无法
+// user_id 升序兜底。GROUP BY 不保证按分组键排序，行为断言单独存在时无法
 // 证明稳定序；这里直接锁住 SQL 片段（跨引擎的确定性保证），行为断言见 service 用例
-// （SQLite）与 TestUserRankingTieBreakOnPostgreSQL（哈希聚合下顺序不保证）。
+// （PostgreSQL）与 TestUserRankingTieBreakOnPostgreSQL（哈希聚合下顺序不保证）。
 func TestRankingOrderCarriesStableTieBreak(t *testing.T) {
 	cases := map[SortKey]string{
 		SortByTopics:  "topic_count DESC, author_totals.user_id ASC",

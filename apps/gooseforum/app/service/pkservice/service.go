@@ -18,7 +18,7 @@ var ErrInvalidParams = errors.New("invalid pk request parameters")
 // 解析/落库逻辑变更时递增该值，触发存量表重建（上游同款语义）。
 const PK_AUX_SCHEMA_VERSION = "20260812-hub-pk-timeslots-v1"
 
-// MAX_SQL_VARS SQLite/MySQL 单查询变量上限；IN 条件按此分块（跨方言安全）。
+// MAX_SQL_VARS PostgreSQL 单查询变量上限；IN 条件按此分块（跨方言安全）。
 const MAX_SQL_VARS = 80
 
 // OPTIONAL_LABEL_NAMES 通识/选修课程标签：courses-by-time 查询只返回这些性质

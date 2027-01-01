@@ -2,22 +2,23 @@ package migration
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pk"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/gorm"
 )
 
 func TestUsersEmailSchema(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open("file:migration-email-schema?mode=memory&cache=shared"), &gorm.Config{TranslateError: true})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := db.AutoMigrate(&users.EntityComplete{}); err != nil {
 		t.Fatalf("migrate users schema: %v", err)
@@ -26,25 +27,25 @@ func TestUsersEmailSchema(t *testing.T) {
 }
 
 func TestUpgradePkAudienceSchemaPreservesLegacyDictionary(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open("file:migration-pk-audience?mode=memory&cache=shared"), &gorm.Config{})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	assertPkAudienceLegacyDictionaryUpgrade(t, db)
 }
 
 func assertPkAudienceLegacyDictionaryUpgrade(t *testing.T, db *gorm.DB) {
 	t.Helper()
-	if err := db.Exec(legacyPkDDL(db, `CREATE TABLE pk_campus (
+	if err := db.Exec(`CREATE TABLE pk_campus (
 		campus TEXT PRIMARY KEY NOT NULL,
 		campus_i18n TEXT NOT NULL DEFAULT '',
 		calendar_id INTEGER NOT NULL DEFAULT 0,
 		schema_version TEXT NOT NULL DEFAULT '',
-		synced_at DATETIME,
-		created_at DATETIME,
-		updated_at DATETIME,
-		deleted_at DATETIME
-	)`)).Error; err != nil {
+		synced_at timestamptz,
+		created_at timestamptz,
+		updated_at timestamptz,
+		deleted_at timestamptz
+	)`).Error; err != nil {
 		t.Fatalf("create legacy pk_campus: %v", err)
 	}
 	if err := db.Exec(`INSERT INTO pk_campus (campus, campus_i18n, calendar_id) VALUES (?, ?, ?)`, "四平路校区", "Siping", 121).Error; err != nil {
@@ -88,16 +89,16 @@ func assertPkAudienceLegacyDictionaryUpgrade(t *testing.T, db *gorm.DB) {
 }
 
 func TestUpgradePkAudienceSchemaAddsAudienceConflictKeys(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open("file:migration-pk-audience-conflict-keys?mode=memory&cache=shared"), &gorm.Config{})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	assertPkAudienceLegacyConflictKeysUpgrade(t, db)
 }
 
 func assertPkAudienceLegacyConflictKeysUpgrade(t *testing.T, db *gorm.DB) {
 	t.Helper()
-	if err := db.Exec(legacyPkDDL(db, `CREATE TABLE pk_teacher_timeslot (
+	if err := db.Exec(`CREATE TABLE pk_teacher_timeslot (
 		calendar_id INTEGER NOT NULL,
 		teaching_class_id INTEGER NOT NULL,
 		occupy_day INTEGER NOT NULL,
@@ -105,20 +106,20 @@ func assertPkAudienceLegacyConflictKeysUpgrade(t *testing.T, db *gorm.DB) {
 		teacher_code TEXT NOT NULL DEFAULT '',
 		teacher_name TEXT NOT NULL DEFAULT '',
 		schema_version TEXT NOT NULL DEFAULT '',
-		synced_at DATETIME,
+		synced_at timestamptz,
 		PRIMARY KEY (calendar_id, teaching_class_id, occupy_day, occupy_section, teacher_code, teacher_name)
-	)`)).Error; err != nil {
+	)`).Error; err != nil {
 		t.Fatalf("create legacy pk_teacher_timeslot: %v", err)
 	}
-	if err := db.Exec(legacyPkDDL(db, `CREATE TABLE pk_major_course (
+	if err := db.Exec(`CREATE TABLE pk_major_course (
 		major_id INTEGER NOT NULL,
 		course_id INTEGER NOT NULL,
 		schema_version TEXT NOT NULL DEFAULT '',
-		synced_at DATETIME,
-		created_at DATETIME,
-		updated_at DATETIME,
+		synced_at timestamptz,
+		created_at timestamptz,
+		updated_at timestamptz,
 		PRIMARY KEY (major_id, course_id)
-	)`)).Error; err != nil {
+	)`).Error; err != nil {
 		t.Fatalf("create legacy pk_major_course: %v", err)
 	}
 	if err := db.Exec(`CREATE INDEX idx_pk_timeslot_class ON pk_teacher_timeslot (teaching_class_id);
@@ -178,14 +179,14 @@ func TestValidateUniqueUserEmails(t *testing.T) {
 		{name: "unique non-empty and multiple empty", emails: []string{"alice@example.com", "", ""}},
 		{name: "duplicate non-empty", emails: []string{"alice@example.com", "alice@example.com"}, want: "alice@example.com"},
 	}
-	for index, tt := range tests {
+	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			db, err := gorm.Open(sqlite.Open(fmt.Sprintf("file:migration-email-%d?mode=memory&cache=shared", index)), &gorm.Config{})
+			db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 			if err != nil {
-				t.Fatalf("open sqlite: %v", err)
+				t.Fatalf("open PostgreSQL: %v", err)
 			}
 			if tt.emails != nil {
-				if err := db.Exec(`CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL DEFAULT '')`).Error; err != nil {
+				if err := db.Exec(`CREATE TABLE users (id bigserial primary key, email TEXT NOT NULL DEFAULT '')`).Error; err != nil {
 					t.Fatalf("create legacy users table: %v", err)
 				}
 				for _, email := range tt.emails {
@@ -263,14 +264,14 @@ func TestValidateUniqueUsernames(t *testing.T) {
 		{name: "blank", usernames: []string{"alice", ""}, wantError: "1 blank username row"},
 		{name: "duplicate", usernames: []string{"alice", "alice"}, wantError: "alice"},
 	}
-	for index, tt := range tests {
+	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			db, err := gorm.Open(sqlite.Open(fmt.Sprintf("file:migration-username-%d?mode=memory&cache=shared", index)), &gorm.Config{})
+			db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 			if err != nil {
-				t.Fatalf("open sqlite: %v", err)
+				t.Fatalf("open PostgreSQL: %v", err)
 			}
 			if tt.usernames != nil {
-				if err := db.Exec(`CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL DEFAULT '')`).Error; err != nil {
+				if err := db.Exec(`CREATE TABLE users (id bigserial primary key, username TEXT NOT NULL DEFAULT '')`).Error; err != nil {
 					t.Fatalf("create legacy users table: %v", err)
 				}
 				for _, username := range tt.usernames {
@@ -367,11 +368,11 @@ func TestActiveRuntimeDoesNotImportOldArticleReplyModels(t *testing.T) {
 }
 
 func TestUpgradePkAudienceSchemaRollsBackBeforeRetry(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "retry.db")), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Windows cannot remove this migration fixture while SQLite has it open.
+	// Windows cannot remove this migration fixture while PostgreSQL has it open.
 	raw, err := conn.DB()
 	if err != nil {
 		t.Fatal(err)
@@ -411,12 +412,4 @@ func TestUpgradePkAudienceSchemaRollsBackBeforeRetry(t *testing.T) {
 	if conn.Migrator().HasIndex(&pk.MajorEntity{}, "uniq_pk_major_name") {
 		t.Fatal("retry left the legacy unique index in place")
 	}
-}
-
-// PostgreSQL uses a timezone-aware timestamp for the historical datetime columns.
-func legacyPkDDL(db *gorm.DB, ddl string) string {
-	if db.Name() == "postgres" {
-		return strings.ReplaceAll(ddl, "DATETIME", "TIMESTAMPTZ")
-	}
-	return ddl
 }

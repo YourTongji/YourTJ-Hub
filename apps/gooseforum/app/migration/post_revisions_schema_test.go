@@ -3,10 +3,12 @@ package migration
 import (
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/postRevisions"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/gorm"
 )
 
@@ -21,12 +23,12 @@ func TestSchemaModelsRegistersPostRevisions(t *testing.T) {
 	t.Fatal("SchemaModels() does not include *postRevisions.Entity")
 }
 
-// TestPostRevisionsSchemaCreatedOnSQLite 验证全新库上 post_revisions 表可创建，
+// TestPostRevisionsSchemaCreatedOnPostgresFixture 验证全新库上 post_revisions 表可创建，
 // 结构完整（append-only 快照所需列）且可正常写入/查询。
-func TestPostRevisionsSchemaCreatedOnSQLite(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open("file:migration-post-revisions-create?mode=memory&cache=shared"), &gorm.Config{TranslateError: true})
+func TestPostRevisionsSchemaCreatedOnPostgresFixture(t *testing.T) {
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := conn.AutoMigrate(&postRevisions.Entity{}); err != nil {
 		t.Fatalf("AutoMigrate post_revisions: %v", err)
@@ -61,9 +63,9 @@ func TestPostRevisionsSchemaCreatedOnSQLite(t *testing.T) {
 // post_revisions 表（功能上线前），AutoMigrate 必须自动补齐新表且不破坏旧表
 // 与存量数据。
 func TestPostRevisionsSchemaUpgradeFromLegacySubset(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open("file:migration-post-revisions-upgrade?mode=memory&cache=shared"), &gorm.Config{TranslateError: true})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	// 旧库：只有 topics + posts（功能上线前的形态），并插入存量数据
 	if err := conn.AutoMigrate(&topics.Entity{}, &posts.Entity{}); err != nil {
@@ -102,7 +104,7 @@ func TestPostRevisionsSchemaUpgradeFromLegacySubset(t *testing.T) {
 }
 
 func TestPublicationPointersUpgradePreservesLegacyBody(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open("file:publication-pointers-upgrade?mode=memory&cache=shared"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

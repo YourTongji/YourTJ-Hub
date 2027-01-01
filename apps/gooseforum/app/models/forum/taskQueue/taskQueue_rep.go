@@ -56,9 +56,6 @@ func typeFamilyQuery(typePrefix string) (string, string) {
 // a lone worker sleep. Keep equal timestamps stable across polling batches.
 func OrderInboxByWait(query *gorm.DB) *gorm.DB {
 	order := "COALESCE(task_queue.next_run_at, CASE WHEN task_queue.processed_at > task_queue.created_at THEN task_queue.processed_at ELSE task_queue.created_at END)"
-	if query.Name() == "sqlite" {
-		order = "COALESCE(julianday(task_queue.next_run_at),max(coalesce(julianday(task_queue.processed_at),0),julianday(task_queue.created_at)))"
-	}
 	return query.Order(order + " ASC,task_queue.id ASC")
 }
 
@@ -273,7 +270,7 @@ func RecoverStaleEmailTasks(staleAfter time.Duration) error {
 // 早于 before 的任务行（有界保留清理，review P2：通知类终态任务只置 Success
 // 不清理会让 task_queue 随流量无界增长，放大轮询/备份/迁移成本）。采用
 // pluck-then-delete 分批循环（与 networkAccessLog.ExpireBefore 同款），
-// 兼容 SQLite/PG；只清理终态行，绝不动 Pending/Retrying/Running。
+// 兼容 PostgreSQL；只清理终态行，绝不动 Pending/Retrying/Running。
 // 返回累计删除行数。
 func DeleteTerminalByTypePrefix(typePrefix string, statuses []int, before time.Time, batch int) (int64, error) {
 	if batch <= 0 {
@@ -384,10 +381,8 @@ func CreateDeduplicatedTx(tx *gorm.DB, entity *Entity) (bool, error) {
 func ThrottlePush(id uint64, typePrefix, group string, before time.Time) (bool, error) {
 	blocked := false
 	err := db.Connect().Transaction(func(tx *gorm.DB) error {
-		if tx.Name() == "postgres" {
-			if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext(?))", group).Error; err != nil {
-				return err
-			}
+		if err := tx.Exec("SELECT pg_advisory_xact_lock(hashtext(?))", group).Error; err != nil {
+			return err
 		}
 		query := tx.Model(&Entity{}).
 			Where("schedule_group = ? AND id <> ? AND status IN (?, ?) AND processed_at > ?", group, id, StatusRunning, StatusSuccess, before)

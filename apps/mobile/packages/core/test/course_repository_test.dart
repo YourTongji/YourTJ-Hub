@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:core/core.dart';
 import 'package:dio/dio.dart';
@@ -31,6 +32,27 @@ void main() {
   FileRepository files() => FileRepository(
     GfApiClient(dio: dio, tokenStorage: Storage()),
   );
+
+  test('Academy resolves the shared fixture and preserves scoped review writes', () async {
+    final repo = repository();
+    final page = await repo.academyCourses(keyword: '编程 李明', courseId: 1);
+    expect(page.version, 2);
+    final option = page.items.single.options.single;
+    final cl = option.classes.single;
+    expect(option.stats.sum, 4);
+    expect(cl.code, '001');
+    await repo.academyReviews(courseId: 1, scope: 'teacher', teacherId: option.members.single.id);
+    expect(calls.last.queryParameters['teacherId'], 1);
+    expect(calls.last.path, '/api/forum/academy/reviews');
+    await repo.createReview(CreateCourseReviewInput(
+      offeringId: cl.offeringId, rating: 4, isAnonymous: true, content: 'fixture',
+      target: AcademySelection(sectionId: cl.sectionId, batchId: cl.batchId, scope: 'teacher', teacherId: 1),
+    ));
+    final submitted = calls.last.data;
+    final body = jsonDecode(submitted is String ? submitted : jsonEncode(submitted)) as Map;
+    expect(body['target']['sectionId'], cl.sectionId);
+    expect(body['target']['teacherId'], 1);
+  });
 
   test('course review chain uses the routes registered in route4api.go', () async {
     final repo = repository();
@@ -116,6 +138,10 @@ void main() {
 
 Object? _resultFor(RequestOptions request) {
   final path = request.path;
+  if (path == '/api/forum/academy/courses') {
+    final fixture = File('../../../../packages/api-contract/fixtures/academy-courses.json');
+    return jsonDecode(fixture.readAsStringSync())['result'];
+  }
   if (path.endsWith('/reviews')) {
     return {'list': <Object?>[], 'total': 0};
   }

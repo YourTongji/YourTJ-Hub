@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import AcademyCompare from '@/site/components/AcademyCompare.vue'
+import type { AcademyClass, AcademySelection } from '@gooseforum/client'
+import { listAcademyCourses } from '@/runtime/api'
 import UserAvatar from '@/site/components/UserAvatar.vue'
 import UserNickname from '@/site/components/UserNickname.vue'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -313,6 +316,36 @@ const highlightedReviewId = ref<number | null>(null)
 const formError = ref('')
 const sensitiveWords = ref<string[]>([])
 const editingReviewId = ref<number | null>(null)
+const showCompare = ref(false)
+const roster = ref<AcademyClass>()
+const target = ref<AcademySelection>()
+const resolvingTarget = ref(false)
+const rosterError = ref(false)
+const retryTarget = ref(0)
+watch([formVisible, formOfferingId, editingReviewId, retryTarget], async (_, __, onCleanup) => {
+  let active = true
+  onCleanup(() => { active = false })
+  roster.value = undefined
+  target.value = undefined
+  resolvingTarget.value = rosterError.value = false
+  if (!formVisible.value || editingReviewId.value || !formOfferingId.value) return
+  resolvingTarget.value = true
+  try {
+    const data = await listAcademyCourses({ cardId: page.props.course.id, history: true })
+    if (!active) return
+    const cl = data.items.flatMap(item => item.options.flatMap(o => o.classes)).find(c => c.offeringId === formOfferingId.value)
+    roster.value = cl
+    if (cl && cl.teachers.length > 1) {
+      target.value = { batchId: cl.batchId, sectionId: cl.sectionId, scope: 'team' }
+    } else if (cl && cl.teachers.length === 1) {
+      target.value = { batchId: cl.batchId, sectionId: cl.sectionId, scope: 'teacher', teacherId: cl.teachers[0]!.id }
+    }
+  } catch {
+    if (active) rosterError.value = true
+  } finally {
+    if (active) resolvingTarget.value = false
+  }
+})
 const templateSelectorOpen = ref(false)
 const formTemplateId = ref('')
 
@@ -487,7 +520,12 @@ async function submitForm() {
       })
       replaceReview(updated)
     } else {
+      if (resolvingTarget.value || rosterError.value || (roster.value && !target.value)) {
+        formError.value = t('academy.choose')
+        return
+      }
       const created = await createCourseReview({
+        target: target.value,
         offeringId: formOfferingId.value,
         rating: formRating.value,
         content: formContent.value,
@@ -952,12 +990,18 @@ onBeforeUnmount(() => {
       :distribution="page.props.course.ratingDistribution ?? [0, 0, 0, 0, 0]"
     />
 
+    <div class="mt-4">
+      <button class="gf-button gf-button-md gf-button-outline" type="button" :aria-expanded="showCompare" @click="showCompare = !showCompare">
+        {{ t('academy.title') }}
+      </button>
+      <AcademyCompare v-if="showCompare" class="mt-3" :card-id="page.props.course.id" />
+    </div>
     <!-- 内容区：桌面端（xl+）评价列表为主列，开课记录/相关课程/AI 总结收纳右栏；移动端概括优先，按 DOM 顺序纵向堆叠（页头 → 评分 → AI 总结 → 评价 → 开课/相关）。 -->
     <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,340px)] xl:items-start">
       <!-- 同一张总结卡在窄屏评价区上方、宽屏右栏显示，切换布局时保留展开与加载状态。 -->
       <div class="xl:hidden">
         <Teleport :to="summarySidebar" :disabled="!wideLayout || !summarySidebar">
-          <AISummaryCard :course-id="page.props.course.id" />
+          <AISummaryCard :key="page.props.course.id" :course-id="page.props.course.id" />
         </Teleport>
       </div>
     <section id="course-reviews" class="min-w-0 scroll-mt-4 xl:order-1" aria-labelledby="course-reviews-title">
@@ -1040,6 +1084,17 @@ onBeforeUnmount(() => {
               </label>
             </div>
           </fieldset>
+          <button v-if="rosterError" type="button" class="text-primary" @click="retryTarget++">{{ t('academy.reload') }}</button>
+          <span v-else-if="resolvingTarget" role="status" class="inline-block size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          <label v-else-if="roster && !editingReviewId" class="block text-sm">
+            {{ t('academy.target') }}
+            <select v-model="target" class="gf-input mt-2 w-full">
+              <option disabled :value="undefined">{{ t('academy.choose') }}</option>
+              <option v-for="teacher in roster.teachers" :key="teacher.id" :value="{ batchId: roster.batchId, sectionId: roster.sectionId, scope: 'teacher', teacherId: teacher.id }">{{ teacher.name }}</option>
+              <option v-if="roster.teachers.length > 1" :value="{ batchId: roster.batchId, sectionId: roster.sectionId, scope: 'team' }">{{ t('academy.team') }}</option>
+              <option :value="{ batchId: roster.batchId, sectionId: roster.sectionId, scope: 'course' }">{{ t('academy.course') }}</option>
+            </select>
+          </label>
 
           <div>
             <span class="mb-1.5 block text-[13px] text-base-content/70">{{ t('courseDetailPage.rating') }}</span>

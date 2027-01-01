@@ -137,6 +137,9 @@ var (
 
 // Default returns the process-wide Store used by middleware.
 func Default() Store {
+	if pg := shared.Load(); pg != nil {
+		return pg
+	}
 	return defaultStore
 }
 
@@ -154,6 +157,9 @@ func StartCleanup() {
 				select {
 				case <-ticker.C:
 					defaultStore.cleanup()
+					if pg := shared.Load(); pg != nil {
+						pg.remove("WHERE expires_at <= now()")
+					}
 				case <-cleanupStopCh:
 					return
 				}

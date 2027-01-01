@@ -1,5 +1,6 @@
 import 'dart:collection';
 
+import '../../gen/academy.dart';
 import '../../gen/own_course_reviews.dart';
 import '../../gen/content_pages.dart';
 import '../../gen/course_catalog.dart';
@@ -183,6 +184,66 @@ class CourseRepository {
     return true;
   }
 
+  Future<AcademyPage> academyCourses({
+    String? keyword,
+    String audience = 'undergraduate',
+    int? courseId,
+    int? cardId,
+    int? teachingClassId,
+    int? calendarId,
+    String? campus,
+    String? faculty,
+    String? sort,
+    bool history = false,
+    bool withReviews = false,
+    int? version,
+    int page = 1,
+    int size = 15,
+  }) => _client.get<AcademyPage>(
+    '$_base/academy/courses',
+    queryParameters: {
+      'keyword': ?keyword,
+      'audience': audience,
+      'courseId': ?courseId,
+      'cardId': ?cardId,
+      'teachingClassId': ?teachingClassId,
+      'calendarId': ?calendarId,
+      'campus': ?campus,
+      'faculty': ?faculty,
+      'sort': ?sort,
+      'history': history,
+      'withReviews': withReviews,
+      'version': ?version,
+      'page': page,
+      'size': size,
+    },
+    parser: (json) =>
+        AcademyPage.fromJson(Map<String, dynamic>.from(json as Map)),
+  );
+
+  Future<ReviewListResult> academyReviews({
+    required int courseId,
+    String scope = 'all',
+    int? teacherId,
+    int? sectionId,
+    int? batchId,
+    String? cursor,
+    int size = 15,
+  }) => _client.get<ReviewListResult>(
+    '$_base/academy/reviews',
+    queryParameters: {
+      'courseId': courseId,
+      'scope': scope,
+      'teacherId': ?teacherId,
+      'sectionId': ?sectionId,
+      'batchId': ?batchId,
+      'cursor': ?cursor,
+      'size': size,
+    },
+    parser: (json) =>
+        ReviewListResult.fromJson(Map<String, dynamic>.from(json as Map)),
+  );
+
   /// 课评列表（cursor 分页，nextCursor 透传；offeringId 聚焦单教学班）。
   Future<ReviewListResult> reviews(
     int courseId, {
@@ -218,7 +279,7 @@ class CourseRepository {
   Future<ReviewPayload> createReview(CreateCourseReviewInput input) async {
     final result = await _client.post<ReviewPayload>(
       '$_base/course-reviews',
-      body: input.toJson(),
+      body: input.toJson()..removeWhere((key, value) => value == null),
       parser: (json) =>
           ReviewPayload.fromJson(Map<String, dynamic>.from(json as Map)),
     );

@@ -33,6 +33,10 @@ for (const [mode, width] of [['create', 390], ['edit', 1280], ['rating-only', 12
       await page.route('**/*', route => {
         const url = new URL(route.request().url())
         if (url.origin !== origin) return route.abort()
+        if (url.pathname === '/api/forum/academy/courses') {
+          const section = { offeringId: 902, batchId: 2, sectionId: 3, teachers: [{ id: 4, name: '教师' }] }
+          return route.fulfill({ json: { code: 0, result: { items: [{ options: [{ classes: [section] }] }] } } })
+        }
         if (url.pathname === '/api/forum/courses/42/reviews') {
           const list = mode === 'create' ? [] : [existing]
           return route.fulfill({ json: { code: 0, result: { list, total: list.length } } })
@@ -52,7 +56,8 @@ for (const [mode, width] of [['create', 390], ['edit', 1280], ['rating-only', 12
       await page.getByRole('radio', { name: '5 星', exact: true }).click()
       const editor = page.locator('form .vditor-reset[contenteditable="true"]:visible')
       await editor.focus()
-      await page.keyboard.press('End')
+      const mac = await page.evaluate(() => /Mac/i.test(navigator.platform))
+      await page.keyboard.press(mac ? 'Meta+ArrowRight' : 'Control+End')
       if (mode !== 'rating-only') {
         await page.keyboard.insertText(mode === 'create' ? '全新课评，最后几个字' : '，最后几个字')
       }
@@ -72,6 +77,9 @@ for (const [mode, width] of [['create', 390], ['edit', 1280], ['rating-only', 12
       const outgoing = await result
       assert.equal(outgoing.error, undefined, '已经看到正文时不应被空内容校验拒绝')
       assert.equal(outgoing.rating, 5)
+      if (mode === 'create') {
+        assert.deepEqual(outgoing.target, { scope: 'teacher', teacherId: 4, sectionId: 3, batchId: 2 })
+      }
       if (mode === 'rating-only') {
         assert.equal(outgoing.content, saved)
       } else {

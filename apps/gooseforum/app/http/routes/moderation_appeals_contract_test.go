@@ -23,7 +23,7 @@ import (
 
 func TestModerationAppealsHTTPContract(t *testing.T) {
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(migration.SchemaModels()...); err != nil {
+	if err := ensureContractTables(conn, migration.SchemaModels()...); err != nil {
 		t.Fatal(err)
 	}
 	group := router.Group("/api/forum", middleware.CSRFProtection, middleware.JWTAuthCheck)

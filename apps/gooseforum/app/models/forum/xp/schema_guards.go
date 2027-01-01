@@ -16,19 +16,6 @@ func EnsureAppendOnlyGuards(db *gorm.DB) error {
 		}
 	}
 	switch db.Name() {
-	case "sqlite":
-		for _, table := range []string{"xp_entries", "xp_rule_sets", "xp_reward_rules"} {
-			for _, operation := range []string{"UPDATE", "DELETE"} {
-				name := table + "_no_" + operation
-				query := fmt.Sprintf(
-					"CREATE TRIGGER IF NOT EXISTS %s BEFORE %s ON %s BEGIN SELECT RAISE(ABORT, 'xp record is append-only'); END",
-					name, operation, table,
-				)
-				if err := db.Exec(query).Error; err != nil {
-					return fmt.Errorf("install SQLite XP %s guard: %w", name, err)
-				}
-			}
-		}
 	case "postgres":
 		if err := db.Exec(`CREATE OR REPLACE FUNCTION xp_reject_mutation() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'xp record is append-only' USING ERRCODE = '55000'; END; $$`).Error; err != nil {
 			return fmt.Errorf("install PostgreSQL XP append-only function: %w", err)

@@ -17,7 +17,7 @@ import (
 
 func TestAnonymousProfileContentPrivacyHTTP(t *testing.T) {
 	conn, _ := setupAccountContractTest(t)
-	if err := conn.AutoMigrate(&identity.Persona{}, &identity.Binding{}, &identity.Quota{}, &identity.Batch{}, &topics.Entity{}, &posts.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &identity.Persona{}, &identity.Binding{}, &identity.Quota{}, &identity.Batch{}, &topics.Entity{}, &posts.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	router := gin.New()

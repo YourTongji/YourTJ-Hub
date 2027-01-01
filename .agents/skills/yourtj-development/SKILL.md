@@ -72,7 +72,7 @@ Before editing, state whether the change affects:
 - forum frontend (`resource/`, generated types, GoHTML templates);
 - Flutter mobile (`apps/mobile`, shared packages, platform behavior and mirrored contracts);
 - HTTP/OpenAPI compatibility (packages/api-contract);
-- database migration/backfill/concurrency (app/migration, SQLite dev / PostgreSQL deployment default);
+- database migration/backfill/concurrency (app/migration, PostgreSQL in all server environments);
 - auth (GitHub OAuth and built-in OIDC Provider), JWT sessions, PII, privacy, retention, or audit;
 - credit compliance / signatures / replay (only when credit work is in scope);
 - search (Meilisearch), cache, counters, notifications, or background jobs;

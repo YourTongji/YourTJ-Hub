@@ -36,7 +36,7 @@ type contractLoginPublicKeyResult struct {
 func setupAuthSecurityContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&userTotp.Entity{},
 		&userTotpRecoveryCodes.Entity{},
 		&userTotpChallenges.Entity{},
@@ -186,7 +186,7 @@ func TestLoginFailsClosedWhenTotpStateCannotBeRead(t *testing.T) {
 	user := createHTTPContractUser(t, conn, contractTestID())
 	enableContractTotp(t, user.Id)
 	t.Cleanup(func() {
-		if err := conn.AutoMigrate(&userTotp.Entity{}); err != nil {
+		if err := ensureContractTables(conn, &userTotp.Entity{}); err != nil {
 			t.Errorf("restore TOTP table after read-failure test: %v", err)
 		}
 	})
@@ -270,7 +270,7 @@ func TestTotpVerifyFailsClosedWhenTotpStateCannotBeRead(t *testing.T) {
 	code, _ := enableContractTotp(t, user.Id)
 	challenge := contractTotpChallenge(t, user)
 	t.Cleanup(func() {
-		if err := conn.AutoMigrate(&userTotp.Entity{}); err != nil {
+		if err := ensureContractTables(conn, &userTotp.Entity{}); err != nil {
 			t.Errorf("restore TOTP table after verify read-failure test: %v", err)
 		}
 	})

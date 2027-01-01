@@ -23,7 +23,7 @@ import (
 
 func TestManagedBotAvatarUploadTargetsBotAndChargesHuman(t *testing.T) {
 	conn, router := setupAccountContractTest(t)
-	if err := conn.AutoMigrate(&agents.Entity{}, &fileUsage.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &agents.Entity{}, &fileUsage.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	owner := createHTTPContractUser(t, conn, contractTestID())
@@ -115,7 +115,7 @@ func TestManagedBotProfileRejectsUnsafeAndSensitiveFields(t *testing.T) {
 	setupAgentAdminTestDB(t)
 	router := agentAdminRouter(t)
 	conn := db.Connect()
-	if err := conn.AutoMigrate(&pageConfig.Entity{}, &moderationLog.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &pageConfig.Entity{}, &moderationLog.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	cfg := emptySecurityConfig()

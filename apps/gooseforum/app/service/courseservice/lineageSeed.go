@@ -34,7 +34,7 @@ type SeedLineageReport struct {
 	FamilySkipped     int `json:"familySkipped"`     // 已存在跳过的 SPLIT/RELATED 数
 }
 
-// courseBatch 卡级种子装配的分页/批量步长（分块查询避免 IN 参数超限：SQLite 999 /
+// courseBatch 卡级种子装配的分页/批量步长（分块查询避免 IN 参数超限：
 // PostgreSQL 65535；offering/学期/教师查询均按该步长分块，见 review C4）。
 const courseBatch = 500
 
@@ -162,7 +162,7 @@ func loadCardSummaries() ([]lineage.CardSummary, error) {
 		}
 	}
 
-	// 教师映射（分块：教师可达数千，超 SQLite 999 参数上限）。
+	// 教师映射（分块：教师可达数千，限制批次参数数量）。
 	instructorByID := map[uint64]course.InstructorEntity{}
 	for i := 0; i < len(teacherIDs); i += courseBatch {
 		end := i + courseBatch

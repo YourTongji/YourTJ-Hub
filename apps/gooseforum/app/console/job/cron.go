@@ -8,8 +8,7 @@ import (
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/closer"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/logging"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/dailyStats"
@@ -85,13 +84,7 @@ func registerJobs() {
 	if errAnonymous != nil {
 		slog.Error("register anonymous cleanup failed", "err", errAnonymous)
 	}
-	backupSpec := preferences.Get("db.spec", "0 3 * * *")
-	entryID, err := scheduler.AddFunc(backupSpec, upCmd(func() {
-		dbconnect.BackupSQLiteHandle()
-		db4fileconnect.BackupSQLiteHandle()
-	}))
-	slog.Info("reg cron", "entryID", entryID, "spec", backupSpec, "err", err)
-	entryID, err = scheduler.AddFunc("3 3 * * *", upCmd(func() {
+	entryID, err := scheduler.AddFunc("3 3 * * *", upCmd(func() {
 		// 实现未来7天的创建。检查除了今天以外6天的是否创建，如果没有创建则进行创建
 		now := time.Now()
 		keys := []dailyStats.StatType{
@@ -107,7 +100,7 @@ func registerJobs() {
 			}
 		}
 	}))
-	slog.Info("reg cron", "entryID", entryID, "spec", backupSpec, "err", err)
+	slog.Info("reg cron", "entryID", entryID, "spec", "3 3 * * *", "err", err)
 	entryID, err = scheduler.AddFunc("4 3 * * *", upCmd(func() {
 		// 清理超过保留期的数据导出文件
 		dataservice.CleanupExpiredExports()

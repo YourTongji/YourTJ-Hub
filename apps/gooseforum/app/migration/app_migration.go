@@ -22,13 +22,6 @@ var (
 )
 
 func runVersionedDataMigrations() error {
-	unlock, err := acquireVersionedMigrationLock()
-	if err != nil {
-		slog.Warn("app migration lock unavailable; data migrations deferred to a later start", "err", err)
-		return fmt.Errorf("%w: %w", ErrLockUnavailable, err)
-	}
-	defer unlock()
-
 	currentVersion := pageConfig.GetMigrationVersion()
 	// 搜索索引步骤用独立水位（issue #1284 A2）：Meilisearch 是可选依赖，
 	// 它不可用时索引步骤必须重试，但不能把不依赖外部服务的版本块卡住。

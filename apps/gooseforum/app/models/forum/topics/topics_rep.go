@@ -601,10 +601,7 @@ func PagePendingReviewInCategories(page, pageSize int, categoryIDs []uint64) str
 }
 
 func filterReviewCandidateCategories(b *gorm.DB, categoryIDs []uint64) *gorm.DB {
-	values := "json_each(COALESCE(r.category_ids, '[]')) AS candidate_category"
-	if b.Name() == "postgres" {
-		values = "jsonb_array_elements_text(COALESCE(NULLIF(NULLIF(r.category_ids, ''), 'null'), '[]')::jsonb) AS candidate_category(value)"
-	}
+	values := "jsonb_array_elements_text(COALESCE(NULLIF(NULLIF(r.category_ids, ''), 'null'), '[]')::jsonb) AS candidate_category(value)"
 	return b.Where(`NOT EXISTS (SELECT 1 FROM posts p WHERE p.id = topics.first_post_id AND p.latest_revision_id <> 0)
 		OR EXISTS (SELECT 1 FROM posts p JOIN post_revisions r ON r.id = p.latest_revision_id
 		WHERE p.id = topics.first_post_id AND EXISTS (SELECT 1 FROM `+values+`

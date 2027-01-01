@@ -479,7 +479,7 @@ func writeTopicWithMaintenance(req component.BetterRequest[WriteTopicReq], agent
 	// 必须使用此快照（isEdit），不能复用已被回填的 topic.Id。
 	isEdit := topic.Id > 0
 	// Markdown mention/sticker resolution can query the database. Render before
-	// opening the content transaction so SQLite's single connection cannot wait
+	// opening the content transaction so a single test connection cannot wait
 	// on itself, and PostgreSQL does not hold content locks during rendering.
 	renderedContent := firstPost.RenderedHTML
 	if !isEdit {

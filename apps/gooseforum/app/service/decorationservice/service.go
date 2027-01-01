@@ -145,7 +145,7 @@ func current(conn *gorm.DB, userID uint64) (State, error) {
 }
 
 // lockAccount serializes equipment and entitlement mutations on the same
-// account, including revoke/equip races. SQLite serializes transaction writes.
+// account, including revoke/equip races. Row locks serialize competing writers.
 func lockAccount(tx *gorm.DB, userID uint64) error {
 	if userID == 0 {
 		return ErrInvalid

@@ -13,10 +13,31 @@ on:
 permissions:
   contents: read
 
+env:
+  YOURTJ_TEST_PG_URL: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=postgres sslmode=disable"
+  TEST_PG_DSN: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=postgres sslmode=disable"
+  PGHOST: "127.0.0.1"
+  PGUSER: postgres
+  PGPASSWORD: postgres
+
 jobs:
   ci-backend-minio:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services: &test-postgres
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -31,6 +52,7 @@ jobs:
 
   ci-backend:
     runs-on: ubuntu-latest
+    services: *test-postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -45,7 +67,7 @@ jobs:
         run: go vet ./...
       - name: Test
         working-directory: apps/gooseforum
-        run: go test -tags nodynamic ./...
+        run: go test -p 5 -tags nodynamic ./...
       - name: Build
         working-directory: apps/gooseforum
         run: CGO_ENABLED=0 go build -tags nodynamic -o ../../bin/yourtj-hub .
@@ -65,7 +87,7 @@ jobs:
           python3 deploy/scripts/sync_snapshot_retention_test.py
           python3 -m unittest deploy/scripts/backup_r2_test.py
           python3 deploy/render_config_test.py
-          python3 -m unittest deploy/agent_snapshot_test.py
+          python3 -m unittest deploy/agent_snapshot_test.py deploy/campus_snapshot_test.py deploy/feed_privacy_test.py
           python3 -m unittest discover -s examples/agent-runtime -p 'test_*.py' -v
 
   # wiki 同步锁并发测试（#285 回归）必须通过竞态检测。PR #297 描述引用过
@@ -75,6 +97,7 @@ jobs:
     needs: ci-backend
     if: success()
     runs-on: ubuntu-latest
+    services: *test-postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -94,20 +117,7 @@ jobs:
     needs: ci-backend
     if: inputs.postgres
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+    services: *test-postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

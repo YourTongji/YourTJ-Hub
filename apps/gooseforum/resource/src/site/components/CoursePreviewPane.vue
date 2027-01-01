@@ -510,7 +510,7 @@ function courseStars(ratingAvg: number | undefined) {
       </a>
 
       <!-- AI 评课总结（复用完整卡片，默认折叠、展开才懒加载） -->
-      <AISummaryCard :course-id="course.id" class="mb-6" />
+      <AISummaryCard :key="course.id" :course-id="course.id" class="mb-6" />
 
       <!-- 相关课程/评价加载中：骨架占位，平滑衔接顶部内容（纯装饰，aria-hidden） -->
       <div v-if="loadingRelated || loadingReviews" aria-hidden="true" class="mb-6 space-y-3">

@@ -31,6 +31,7 @@ import 'pages/campus/campus_settings_page.dart';
 import 'pages/content/content_page.dart';
 import 'pages/category/category_page.dart';
 import 'pages/courses/catalog_page.dart';
+import 'pages/courses/academy_page.dart';
 import 'pages/courses/detail_page.dart';
 import 'pages/courses/my_reviews_page.dart';
 import 'pages/drafts/drafts_page.dart';
@@ -976,6 +977,17 @@ final GoRouter appRouter = GoRouter(
         classCode: state.uri.queryParameters['class'],
         termCode: state.uri.queryParameters['term'],
         courseName: state.uri.queryParameters['name'],
+      ),
+    ),
+    _readingPageRoute(
+      path: '/academy',
+      maxContentWidth: 820,
+      builder: (_, state) => AcademyPageView(
+        keyword: state.uri.queryParameters['q'] ?? '',
+        cardId: int.tryParse(state.uri.queryParameters['cardId'] ?? ''),
+        courseId: int.tryParse(state.uri.queryParameters['courseId'] ?? ''),
+        audience: state.uri.queryParameters['audience'] == 'graduate' ? 'graduate' : 'undergraduate',
+        history: state.uri.queryParameters['history'] == 'true',
       ),
     ),
     _readingPageRoute(

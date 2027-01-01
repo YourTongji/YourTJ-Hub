@@ -76,7 +76,7 @@ func TestAgentCreatePostBannedTopicRejected(t *testing.T) {
 
 func TestAgentCreatePostGlobalPolicyBlocksNewWritesButReplays(t *testing.T) {
 	conn := setupAgentEventsHTTP(t)
-	if err := conn.AutoMigrate(&pageConfig.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &pageConfig.Entity{}); err != nil {
 		t.Fatalf("migrate page config: %v", err)
 	}
 	conn.Where("page_type = ?", pageConfig.AgentCommentPolicy).Delete(&pageConfig.Entity{})
@@ -131,7 +131,7 @@ func TestAgentCreatePostGlobalPolicyBlocksNewWritesButReplays(t *testing.T) {
 func TestAdminAgentCommentPolicyEndpoints(t *testing.T) {
 	setupAgentAdminTestDB(t)
 	conn := db.Connect()
-	if err := conn.AutoMigrate(&pageConfig.Entity{}, &topics.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &pageConfig.Entity{}, &topics.Entity{}); err != nil {
 		t.Fatalf("migrate policy tables: %v", err)
 	}
 	conn.Where("page_type = ?", pageConfig.AgentCommentPolicy).Delete(&pageConfig.Entity{})

@@ -100,9 +100,26 @@ func MaterializeFromPkWithLease(ctx context.Context, calendarIds []uint64, claim
 }
 
 func materializeFromPk(ctx context.Context, audience pk.Audience, calendarIds []uint64, claim *pk.FetchLogEntity) (*MaterializeReport, error) {
+	var report *MaterializeReport
+	err := db.Connect().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var err error
+		report, err = MaterializeFromPkTx(tx, audience, calendarIds, claim)
+		return err
+	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead})
+	if err != nil {
+		return nil, err
+	}
+	InvalidateCatalogFacetsCache()
+	InvalidateAllCourseDetailCache()
+	return report, nil
+}
+
+// MaterializeFromPkTx writes legacy cards and offerings under the same
+// fenced transaction as the schedule. Invalidate caches only after commit.
+func MaterializeFromPkTx(tx *gorm.DB, audience pk.Audience, calendarIds []uint64, claim *pk.FetchLogEntity) (*MaterializeReport, error) {
 	report := &MaterializeReport{}
 	termCache := map[uint64]uint64{}
-	err := db.Connect().WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+	err := func() error {
 		if err := pk.ValidateMaterializeSnapshotTx(tx, audience, calendarIds, claim); err != nil {
 			return err
 		}
@@ -139,13 +156,8 @@ func materializeFromPk(ctx context.Context, audience pk.Audience, calendarIds []
 			return EnqueueCourseStatsRebuildTaskTx(tx)
 		}
 		return nil
-	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead})
-	if err != nil {
-		return nil, err
-	}
-	InvalidateCatalogFacetsCache()
-	InvalidateAllCourseDetailCache()
-	return report, nil
+	}()
+	return report, err
 }
 
 // aggregatePkCourses 读取指定学期的一系统教学班并按 (courseCode, 身份教师) 聚合
