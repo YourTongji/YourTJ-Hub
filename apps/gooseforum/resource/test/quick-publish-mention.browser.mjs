@@ -13,8 +13,11 @@ before(async () => {
 after(async () => { await browser?.close(); await server?.close() })
 // A doubled root text size stresses 200% text magnification at the narrowest
 // supported CSS viewport, alongside reduced-height soft-keyboard layouts.
-for (const [width, height, fontSize] of [[320, 640, 16], [320, 640, 32], [320, 560, 32], [375, 667, 16], [390, 560, 16], [640, 720, 16]]) {
-  test(`quick publisher mention candidates remain tappable at ${width}x${height}, ${fontSize}px text`, async () => {
+for (const [width, height, fontSize, continued] of [
+  [320, 640, 16], [320, 640, 32], [320, 560, 32], [375, 667, 16], [390, 560, 16], [640, 720, 16],
+  [640, 720, 16, true],
+]) {
+  test(`quick publisher mention candidates remain tappable at ${width}x${height}, ${fontSize}px text${continued ? ' after continued typing' : ''}`, async () => {
     const page = await browser.newPage({ viewport: { width, height } })
     try {
       // A late identity-state error must not move an already open candidate
@@ -35,8 +38,14 @@ for (const [width, height, fontSize] of [[320, 640, 16], [320, 640, 32], [320, 5
       const editor = page.locator('.vditor [contenteditable="true"]:visible').first()
       await editor.waitFor()
       await editor.click()
-      await page.keyboard.type('@test')
       const last = page.locator('.gf-mention-option').last()
+      if (continued) {
+        await page.keyboard.type('@te')
+        await last.waitFor()
+        await page.keyboard.type('st')
+      } else {
+        await page.keyboard.type('@test')
+      }
       await last.waitFor()
       releaseState()
       await page.locator('[role="status"]').filter({ hasText: '匿名身份暂时不可用' }).waitFor()

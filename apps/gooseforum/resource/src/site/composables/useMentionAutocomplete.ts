@@ -235,6 +235,13 @@ export function useMentionAutocomplete(options: {
     }
   }
 
+  function onEditorInput(event: Event) {
+    // Vditor 延迟报告正文变化。面板打开后先按真实光标撤下过期候选，避免用户点中旧结果。
+    if (!mentionOpen.value || event.target !== mentionEditorElement.value) return
+    if (event instanceof InputEvent && event.isComposing) return
+    refreshMentionSession({ onlyIfChanged: true })
+  }
+
   function onEditorPaste(event: ClipboardEvent) {
     const surface = options.surface()
     if (!mentionOpen.value || !(event.target instanceof Node) || !surface?.contains(event.target)) return
@@ -312,6 +319,7 @@ export function useMentionAutocomplete(options: {
     window.addEventListener('resize', updateMentionLayout)
     document.addEventListener('scroll', updateMentionPosition, true)
     document.addEventListener('keydown', onEditorAreaKeydown, true)
+    document.addEventListener('input', onEditorInput, true)
     document.addEventListener('paste', onEditorPaste, true)
     document.addEventListener('click', onDocumentClickCapture, true)
     document.addEventListener('focusout', onDocumentFocusOutCapture, true)
@@ -323,6 +331,7 @@ export function useMentionAutocomplete(options: {
     window.removeEventListener('resize', updateMentionLayout)
     document.removeEventListener('scroll', updateMentionPosition, true)
     document.removeEventListener('keydown', onEditorAreaKeydown, true)
+    document.removeEventListener('input', onEditorInput, true)
     document.removeEventListener('paste', onEditorPaste, true)
     document.removeEventListener('click', onDocumentClickCapture, true)
     document.removeEventListener('focusout', onDocumentFocusOutCapture, true)

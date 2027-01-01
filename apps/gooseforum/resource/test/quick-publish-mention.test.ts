@@ -195,6 +195,29 @@ describe('QuickPublishModal @mention 会话（issue #590）', () => {
     wrapper.unmount()
   })
 
+  test('继续输入时立即撤下旧候选，无需等待 Vditor 的延迟回调', async () => {
+    const wrapper = mountModal()
+    try {
+      await openMentionWithSearch(wrapper, '@te', [searchUser(21, 'tester')])
+      const element = stubEditor(wrapper).element as HTMLElement
+      expect(mentionPanel()?.textContent).toContain('@tester')
+      currentStubApi!.setMentionContext({ prefix: '@test', element })
+      document.body.dispatchEvent(new InputEvent('input', { bubbles: true }))
+      element.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }))
+      await flushPromises()
+      expect(mentionPanel()?.textContent).toContain('@tester')
+      element.dispatchEvent(new InputEvent('input', { bubbles: true }))
+      await flushPromises()
+      expect(mentionPanel()?.querySelector('[role="option"]')).toBeNull()
+      expect(getMentionTargets).toHaveBeenCalledTimes(1)
+      await vi.waitFor(() => expect(searchPending.has('test')).toBe(true))
+      searchPending.get('test')!.resolve([searchUser(22, 'tester7')])
+      await flushPromises()
+      mentionPanel()!.querySelector<HTMLElement>('[role="option"]')!.click()
+      expect(currentStubApi!.getInserted()).toEqual([{ length: 5, replacement: '@tester7' }])
+    } finally { wrapper.unmount() }
+  })
+
   test('Enter 选中候选：替换 token 并补空格，会话关闭', async () => {
     const wrapper = mountModal()
     await openMentionWithSearch(wrapper, '@wa', [searchUser(21, 'wavery')])
