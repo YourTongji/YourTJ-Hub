@@ -74,9 +74,10 @@ jobs:
       - name: Start the deploy binary in Alpine
         run: bash deploy/scripts/check-runtime-binary.sh bin/yourtj-hub
 
-      # deploy 运维脚本测试(issue #134): DSN 解析支持 URL/key=value 两种格式,
-      # 非法 DSN 在调用侧于任何 DB 操作前报错; 渲染器 fail-closed(配置治理);
-      # 仅 deploy 脚本/模板/渲染器变更时运行。
+      - name: Match snapshot client to PostgreSQL service
+        env:
+          PG_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: bash scripts/ci/pg-snapshot-client.sh
       - name: Deploy scripts (bash syntax + DSN parser + render config tests)
         run: |
           # bash -n 只语法检查第一个文件参数, 多文件写法会静默跳过其余文件, 必须逐个检查
