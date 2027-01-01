@@ -293,3 +293,55 @@ func TestReversePostRewardIsIdempotent(t *testing.T) {
 		t.Errorf("post-deleted:81 record count = %d, want 1 (reverse applied exactly once)", tombstoneCount)
 	}
 }
+
+func TestPostgreSQLRewardDoesNotDiscardUnrelatedUniqueViolations(t *testing.T) {
+	conn := newPointsTestDB(t)
+	createPointsUser(t, conn, 1, 100)
+	createPointsTopic(t, conn, 10, 1, 1, topics.ProcessStatusNormal)
+	// An explicit imported ID leaves the sequence at one. The next insertion
+	// conflicts with a primary key, even though its source has never been paid.
+	if err := conn.Create(&pointsRecord.Entity{Id: 1, UserId: 1, Action: "init"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	err := conn.Transaction(func(tx *gorm.DB) error {
+		return applyPointsTx(tx, 1, TopicPublishedReward, PointsActionTopicPublished, "topic:10", "")
+	})
+	if !errors.Is(err, gorm.ErrDuplicatedKey) {
+		t.Fatalf("unrelated ledger collision treated as replay: %v", err)
+	}
+	assertNoSourceRecord(t, conn, "topic:10")
+	assertPointsState(t, conn, 1, 100, 0)
+}
+
+func TestPostgreSQLRewardSurvivesConcurrentWalletCreation(t *testing.T) {
+	conn := newPointsTestDB(t)
+	if err := conn.Create(&users.EntityComplete{Id: 1, Username: "legacy"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	createPointsTopic(t, conn, 10, 1, 1, topics.ProcessStatusNormal)
+	// Model the backfill committing a wallet after a missing-row update,
+	// immediately before the reward's lazy initialization.
+	var inserted bool
+	if err := conn.Callback().Create().Before("gorm:create").Register("test:backfill", func(tx *gorm.DB) {
+		if tx.Statement.Table == "user_points" && !inserted {
+			inserted = true
+			if err := conn.Exec("INSERT INTO user_points(user_id, current_points) VALUES (1, 100)").Error; err != nil {
+				t.Fatal(err)
+			}
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := conn.Transaction(func(tx *gorm.DB) error {
+			return applyPointsTx(tx, 1, TopicPublishedReward, PointsActionTopicPublished, "topic:10", "")
+		}); err != nil {
+			t.Fatalf("backfill prevented reward: %v", err)
+		}
+	}
+	if !inserted {
+		t.Fatal("backfill did not run")
+	}
+	assertPointsState(t, conn, 1, 110, 10)
+	assertSourceRecord(t, conn, "topic:10", 1, TopicPublishedReward)
+}

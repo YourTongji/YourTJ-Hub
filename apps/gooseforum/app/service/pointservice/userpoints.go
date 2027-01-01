@@ -211,11 +211,12 @@ func applyPointsTx(tx *gorm.DB, userId uint64, points int64, action PointsAction
 	if !applyBalance {
 		recordPoints = 0
 	}
-	const insertSavepoint = "before_points_record_insert"
-	if err := db.Savepoint(tx, insertSavepoint); err != nil {
-		return err
-	}
-	result := tx.Create(&pointsRecord.Entity{
+	// Only the publication source identifies a replay. A broken sequence
+	// or any other constraint violation must abort the publication.
+	result := tx.Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "source_key"}},
+		DoNothing: true,
+	}).Create(&pointsRecord.Entity{
 		UserId:       userId,
 		Action:       action.Code(),
 		PointsChange: recordPoints,
@@ -223,15 +224,9 @@ func applyPointsTx(tx *gorm.DB, userId uint64, points int64, action PointsAction
 		CreatedAt:    time.Now(),
 	})
 	if result.Error != nil {
-		if errors.Is(result.Error, gorm.ErrDuplicatedKey) {
-			if err := db.RollbackToSavepoint(tx, insertSavepoint); err != nil {
-				return err
-			}
-			return nil
-		}
 		return result.Error
 	}
-	if !applyBalance {
+	if result.RowsAffected == 0 || !applyBalance {
 		return nil
 	}
 	// Keep this write after the users row lock: all callers now hold the
@@ -247,18 +242,16 @@ func applyPointsTx(tx *gorm.DB, userId uint64, points int64, action PointsAction
 		// (migration v14) is the primary repair; this lazy create keeps the in-flight
 		// reward from being lost before the backfill runs. Reversals (points < 0)
 		// skip this path: the balance was already lost, the ledger tombstone records
-		// the reversal, and backfill reconstructs from the ledger SUM. A concurrent
-		// creator wins the insert and the loser retries the increment.
-		createResult := tx.Create(&userPoints.Entity{UserId: userId, CurrentPoints: points})
+		// the reversal, and backfill reconstructs from the ledger SUM.
+		// A concurrent wallet creator may win after the zero-row update.
+		createResult := tx.Clauses(clause.OnConflict{
+			Columns: []clause.Column{{Name: "user_id"}},
+			DoUpdates: clause.Assignments(map[string]any{
+				"current_points": gorm.Expr("user_points.current_points + EXCLUDED.current_points"),
+			}),
+		}).Create(&userPoints.Entity{UserId: userId, CurrentPoints: points})
 		if createResult.Error != nil {
-			if !errors.Is(createResult.Error, gorm.ErrDuplicatedKey) {
-				return createResult.Error
-			}
-			retry := tx.Table("user_points").Where("user_id = ?", userId).
-				Update("current_points", gorm.Expr("current_points + ?", points))
-			if retry.Error != nil {
-				return retry.Error
-			}
+			return createResult.Error
 		}
 	}
 	if err := tx.Table("users").Where("id = ?", userId).
