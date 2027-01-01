@@ -113,7 +113,11 @@ void main() {
       expect(widgets[0].title, '你的内容正在等待人工审核');
       expect(widgets[1].title, '你的内容已通过审核，现在所有人都能看到它');
       expect(widgets[2].subtitle, contains('校******论'));
-      expect(widgets[2].subtitle, contains('前往内容管理自查修改后重新提交'));
+      final l10n = AppLocalizations.of(tester.element(rows.at(2)));
+      expect(
+        widgets[2].subtitle,
+        contains(l10n.notificationReviewRejectedDetail),
+      );
       expect(widgets[2].subtitleMaxLines, isNull);
       final guidance = find.text(widgets[2].subtitle);
       final paragraph = tester.renderObject<RenderParagraph>(
