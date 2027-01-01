@@ -333,7 +333,7 @@ type AdminReviewQuery struct {
 }
 
 // ListReviewsForAdmin 返回管理端评价列表（含隐藏与隔离窗口内已删除评价），按 id 倒序。
-// 通过 offering 关联课程以支持按课程名/课号检索；评价正文走 content LIKE。
+// 通过 offering 关联课程以支持按课程名/课号检索；原始课号、课名、正文用 ILIKE 匹配已转小写的检索词。
 func ListReviewsForAdmin(q AdminReviewQuery) (entities []ReviewEntity, err error) {
 	b := reviewBuilder().
 		Select("course_review.*").
@@ -345,7 +345,7 @@ func ListReviewsForAdmin(q AdminReviewQuery) (entities []ReviewEntity, err error
 	if q.Keyword != "" {
 		kw := "%" + q.Keyword + "%"
 		b = b.Where(
-			`(course.primary_code LIKE ? OR course.name LIKE ? OR course.normalized_name LIKE ? OR course_review.content LIKE ?)`,
+			`(course.primary_code ILIKE ? OR course.name ILIKE ? OR course.normalized_name LIKE ? OR course_review.content ILIKE ?)`,
 			kw, kw, kw, kw,
 		)
 	}
