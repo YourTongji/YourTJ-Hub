@@ -159,7 +159,9 @@ func TestPublishRenamedFileMetadata(t *testing.T) {
 	if _, err := PublishRenamedFileMetadata(ctx, source.Name, wrong.Name); err == nil {
 		t.Fatal("foreign copy accepted")
 	}
-	if _, err := GetPendingFileMetadataByNameContext(ctx, source.Name); err != nil {
+	// Compare the two persisted quota dates at PostgreSQL timestamp precision.
+	pending, err := GetPendingFileMetadataByNameContext(ctx, source.Name)
+	if err != nil {
 		t.Fatalf("source not rolled back: %v", err)
 	}
 	copy, err := CreateFileCopyMetadata(ctx, 3, "rename/copy.jpg", "image/jpeg", 4)
@@ -170,7 +172,7 @@ func TestPublishRenamedFileMetadata(t *testing.T) {
 	if err != nil || ready.StorageStatus != StorageStatusReady {
 		t.Fatalf("publication = %+v, %v", ready, err)
 	}
-	if !ready.CreatedAt.Equal(source.CreatedAt) {
+	if !ready.CreatedAt.Equal(pending.CreatedAt) {
 		t.Fatal("copy changed the original quota date")
 	}
 	if GetByName(source.Name).StorageStatus != StorageStatusCleanup {

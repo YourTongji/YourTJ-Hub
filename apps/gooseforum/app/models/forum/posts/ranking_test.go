@@ -37,7 +37,7 @@ func TestDailyReplyWindowCapsEachActorAcrossTheWholeWindow(t *testing.T) {
 	if err := conn.AutoMigrate(&Entity{}, &users.EntityComplete{}); err != nil {
 		t.Fatal(err)
 	}
-	now := time.Now()
+	now := time.Now().Truncate(time.Microsecond)
 	user := users.EntityComplete{Id: 987612, Username: "rank-replier"}
 	if err := conn.Create(&user).Error; err != nil {
 		t.Fatal(err)

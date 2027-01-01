@@ -491,7 +491,7 @@ func TestExportImportRoundTripPreservesTopicInvariants(t *testing.T) {
 	if err := users.Create(&replier); err != nil {
 		t.Fatalf("create replier: %v", err)
 	}
-	now := time.Now().UTC().Add(-time.Hour)
+	now := time.Now().UTC().Truncate(time.Microsecond).Add(-time.Hour)
 	topic := topics.Entity{
 		Title:         "往返主题",
 		CategoryIds:   []uint64{cat.Id},

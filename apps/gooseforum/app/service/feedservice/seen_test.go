@@ -284,7 +284,7 @@ func ptrTime(at time.Time) *time.Time { return &at }
 
 func TestSeenProofDurabilityReplayOrderingAndClosure(t *testing.T) {
 	conn, viewer, _, items := seenFixture(t)
-	now := time.Now().UTC()
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	cut := now.Add(-time.Minute)
 	claim := seenClaim{ID: "test-proof", User: viewer, Topics: []uint64{items[0].ID}, ContentAt: cut, IssuedAt: now.Add(-5 * time.Second).UnixMilli(), ExpiresAt: now.Add(-5 * time.Second).Add(30 * time.Minute).UnixMilli()}
 	patch := SeenPatch{Proof: sign(claim, seenKey), Seen: map[int]int64{0: 1500}}
