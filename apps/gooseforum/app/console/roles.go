@@ -19,6 +19,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/ratelimit"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/signalwatch"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/cacheconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/hotdataserve"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/academyservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/agentwebhookservice"
@@ -115,6 +116,7 @@ func startCoordination(worker bool) error {
 	if role == "web" && !shared {
 		return errors.New("web replicas require runtime.sharedState")
 	}
+	cacheconfig.SetSharedState(shared)
 	if shared {
 		pool, err := db.DB()
 		if err != nil {

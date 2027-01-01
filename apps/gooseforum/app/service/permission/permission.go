@@ -85,16 +85,20 @@ func All() []Enum {
 	})
 }
 
-// GetPermissionByRoleId 获取单个角色的权限（带缓存）
+// GetPermissionByRoleId always reads current grants on shared Web and worker
+// processes. A node must not keep a revoked grant for the standalone cache TTL.
 func GetPermissionByRoleId(roleId uint64) []Enum {
+	load := func() []Enum {
+		ids := rolePermissionRs.GetPermissionIdsByRoleIds([]uint64{roleId})
+		return lo.Map(ids, func(id uint64, _ int) Enum { return Enum(id) })
+	}
+	if cacheconfig.SharedState() {
+		return load()
+	}
 	key := fmt.Sprintf("role_permission:%d", roleId)
 	return rolePermissionCache.GetOrLoad(key, func() ([]Enum, error) {
-		// 从数据库加载
-		pIds := rolePermissionRs.GetPermissionIdsByRoleIds([]uint64{roleId})
-		return lo.Map(pIds, func(t uint64, _ int) Enum {
-			return Enum(t)
-		}), nil
-	}, 10*time.Minute) // 缓存 10 分钟
+		return load(), nil
+	}, 10*time.Minute)
 }
 
 func InvalidateRole(roleId uint64) {
