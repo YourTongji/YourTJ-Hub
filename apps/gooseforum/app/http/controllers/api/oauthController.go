@@ -58,6 +58,10 @@ func ProviderCallback(c *gin.Context) {
 	// 完成 OAuth 流程
 	gothUser, continuation, err := oauthservice.CompleteOAuthUserAuth(c.Writer, c.Request)
 	if err != nil {
+		if errors.Is(err, oauthservice.ErrOAuthProviderUnavailable) {
+			forum.RenderOAuthErrorPage(c, http.StatusServiceUnavailable, component.MessageOAuthProviderUnavailable)
+			return
+		}
 		slog.Error("OAuth callback failed", "error", err)
 		forum.RenderInternalOAuthErrorPage(c, component.MessageOAuthCallbackFailed)
 		return
