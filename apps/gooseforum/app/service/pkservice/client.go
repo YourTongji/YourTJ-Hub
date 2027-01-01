@@ -120,7 +120,7 @@ type onesystemClient struct {
 	baseURL              string
 	audience             Audience
 	graduateEndpointPath string
-	graduateSeen         map[uint64]struct{}
+	graduateSeen         [2]map[uint64]*CourseRaw
 	graduateTotals       map[string]int
 	httpClient           *http.Client
 	maxAttempts          int
@@ -139,13 +139,12 @@ func newOnesystemClientForAudience(audience Audience) *onesystemClient {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.Proxy = nil // trust_env=False：不读取 HTTP_PROXY/HTTPS_PROXY
 	client := &onesystemClient{
-		baseURL:      onesystemManualArrangeURL,
-		audience:     audience,
-		graduateSeen: make(map[uint64]struct{}),
-		httpClient:   &http.Client{Transport: transport, Timeout: onesystemRequestTimeout},
-		maxAttempts:  onesystemMaxAttempts,
-		backoff:      func(attempt int) time.Duration { return backoffDuration(attempt) },
-		sleep:        time.Sleep,
+		baseURL:     onesystemManualArrangeURL,
+		audience:    audience,
+		httpClient:  &http.Client{Transport: transport, Timeout: onesystemRequestTimeout},
+		maxAttempts: onesystemMaxAttempts,
+		backoff:     backoffDuration,
+		sleep:       time.Sleep,
 	}
 	if audience == AudienceGraduate {
 		client.baseURL = onesystemHost
@@ -198,14 +197,12 @@ func (c *onesystemClient) fetchUndergraduatePage(ctx context.Context, cookie str
 // 不是可省略的全量开关，因此硕士/博士各请求一次；同一教学班可能同时出现在两层结果中，
 // 按上游教学班 ID 去重，避免 rowsWritten 和后续关联重复计数。
 func (c *onesystemClient) fetchGraduatePage(ctx context.Context, token string, calendarId, pageNum, pageSize int) (*coursePage, error) {
-	if c.graduateSeen == nil {
-		c.graduateSeen = make(map[uint64]struct{})
-	}
-	if c.graduateTotals == nil {
+	if pageNum == 1 || c.graduateTotals == nil {
+		c.graduateSeen = [2]map[uint64]*CourseRaw{{}, {}}
 		c.graduateTotals = make(map[string]int)
 	}
 	merged := &coursePage{}
-	for _, level := range []string{"4", "6"} {
+	for stream, level := range []string{"4", "6"} {
 		if total, known := c.graduateTotals[level]; known && pageNum > 1 && (pageNum-1)*pageSize >= total {
 			merged.Data.Total_ += total
 			continue
@@ -250,8 +247,8 @@ func (c *onesystemClient) fetchGraduatePage(ctx context.Context, token string, c
 			merged.PageCount = pages
 		}
 		merged.Data.Total_ += page.Data.Total_
-		if pageNum <= pages {
-			merged.Data.List = appendGraduateCourses(merged.Data.List, page.Data.List, c.graduateSeen)
+		if err := c.mergeGraduatePage(merged, page, stream); err != nil {
+			return nil, err
 		}
 	}
 	return merged, nil
@@ -273,18 +270,6 @@ func (c *onesystemClient) fetchWithRetry(ctx context.Context, credential string,
 		c.sleep(c.backoff(attempt))
 	}
 	return nil, fmt.Errorf("一系统请求失败（尝试 %d 次后失败）: %w", attempts, lastErr)
-}
-
-func appendGraduateCourses(dst []CourseRaw, src []CourseRaw, seen map[uint64]struct{}) []CourseRaw {
-	for _, course := range src {
-		id := *course.Id // validated by decodeCoursePage before merging levels
-		if _, ok := seen[id]; ok {
-			continue
-		}
-		seen[id] = struct{}{}
-		dst = append(dst, course)
-	}
-	return dst
 }
 
 // tryFetch 执行单次 POST；返回 (page, 是否可重试, 错误)。

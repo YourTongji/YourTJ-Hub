@@ -17,11 +17,12 @@ import (
 )
 
 // Never serialize upstream credentials or response envelopes into a stage.
+// GraduateCounts records distinct classes per level (4, 6) before merging.
 type termStage struct {
-	Base   uint64
-	Total  int
-	Levels map[string]int
-	Rows   []CourseRaw
+	Base           uint64
+	Total          int
+	GraduateCounts [2]int
+	Rows           []CourseRaw
 }
 
 func stageTerm(ctx context.Context, client *onesystemClient, credential string, log *pk.FetchLogEntity, resume bool, materialize bool) (calendarSyncResult, error) {
@@ -63,15 +64,6 @@ func stageTerm(ctx context.Context, client *onesystemClient, credential string, 
 			return restart(errors.New("source changed at resume boundary, restart sync"))
 		}
 	}
-	if audience == AudienceGraduate {
-		client.graduateSeen = map[uint64]struct{}{}
-		client.graduateTotals = stage.Levels
-		for _, row := range stage.Rows {
-			if row.Id != nil {
-				client.graduateSeen[*row.Id] = struct{}{}
-			}
-		}
-	}
 	for page := log.LastCommittedPage + 1; page == 1 || page <= log.TotalPages; page++ {
 		p, err := client.fetchPage(ctx, credential, int(calendar), page, onesystemPageSize)
 		if err != nil {
@@ -97,7 +89,11 @@ func stageTerm(ctx context.Context, client *onesystemClient, credential string, 
 		}
 		stage.Rows = append(stage.Rows, p.Data.List...)
 		if len(stage.Rows)-log.RowsWritten >= batchRows || page == log.TotalPages {
-			stage.Levels = client.graduateTotals
+			if audience == AudienceGraduate {
+				for i, seen := range client.graduateSeen {
+					stage.GraduateCounts[i] = len(seen)
+				}
+			}
 			payload, err := json.Marshal(stage)
 			if err != nil {
 				return restart(err)
@@ -147,6 +143,12 @@ func samePage(saved, current []CourseRaw) bool {
 func validateTerm(stage termStage, calendar uint64, audience Audience) error {
 	if len(stage.Rows) == 0 || (audience == AudienceUndergraduate && len(stage.Rows) != stage.Total) {
 		return errors.New("incomplete teaching roster")
+	}
+	if audience == AudienceGraduate {
+		masters, doctoral := stage.GraduateCounts[0], stage.GraduateCounts[1]
+		if masters+doctoral != stage.Total || len(stage.Rows) < max(masters, doctoral) || len(stage.Rows) > stage.Total {
+			return errors.New("incomplete graduate teaching roster")
+		}
 	}
 	classes := make(map[uint64]bool, len(stage.Rows))
 	teachers := make(map[uint64]bool)

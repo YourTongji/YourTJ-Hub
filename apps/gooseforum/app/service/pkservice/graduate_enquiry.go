@@ -3,6 +3,7 @@ package pkservice
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pk"
 )
@@ -30,12 +31,17 @@ func decodeCoursePage(body []byte, audience Audience) (*coursePage, error) {
 		return &page, err
 	}
 	var enquiry onesystemPage[graduateEnquiryClass]
+	// An explicitly empty level is valid. A missing or null count is not.
+	enquiry.Data.Total_ = -1
 	if err := json.Unmarshal(body, &enquiry); err != nil {
 		return nil, err
 	}
 	page.Code, page.Msg, page.Data.Total_ = enquiry.Code, enquiry.Msg, enquiry.Data.Total_
 	if page.Code != 0 && page.Code != 200 {
 		return &page, nil
+	}
+	if page.Data.Total_ < 0 || page.Data.Total_ > 100000 {
+		return nil, errors.New("invalid graduate class count")
 	}
 	page.Data.List = make([]CourseRaw, 0, len(enquiry.Data.List))
 	for _, row := range enquiry.Data.List {
@@ -49,4 +55,26 @@ func decodeCoursePage(body []byte, audience Audience) (*coursePage, error) {
 		})
 	}
 	return &page, nil
+}
+
+// A class can be open to both training levels. Each individual stream must
+// still account for every advertised row, including across page boundaries.
+func (c *onesystemClient) mergeGraduatePage(dst, page *coursePage, stream int) error {
+	current, other := c.graduateSeen[stream], c.graduateSeen[1-stream]
+	for i := range page.Data.List {
+		row := &page.Data.List[i]
+		id := *row.Id // validated by decodeCoursePage
+		if current[id] != nil {
+			return errors.New("duplicate class within graduate training level")
+		}
+		current[id] = row
+		if prior := other[id]; prior != nil {
+			if !reflect.DeepEqual(prior, row) {
+				return errors.New("conflicting class across graduate training levels")
+			}
+			continue
+		}
+		dst.Data.List = append(dst.Data.List, *row)
+	}
+	return nil
 }
