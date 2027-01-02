@@ -6,8 +6,7 @@ import "gorm.io/gorm"
 //
 // Use this instead of gorm's DB.SavePoint: that helper cannot report failure.
 // gorm.io/gorm v1.31.2 routes it through db.AddError(savePointer.SavePoint(db, name)),
-// and both drivers in use (gorm.io/driver/postgres v1.6.3 and
-// github.com/glebarez/sqlite v1.11.0) implement the dialector hook as
+// and the PostgreSQL driver implements the dialector hook as
 // `tx.Exec("SAVEPOINT " + name); return nil`, so the Exec error is discarded and
 // `.Error` is always nil. Any "savepoint unavailable" branch written against the
 // gorm API is therefore dead code (issue #1183, item 7). Every call site passes

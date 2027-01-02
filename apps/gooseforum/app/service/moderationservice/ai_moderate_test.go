@@ -15,7 +15,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/ratelimit"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
@@ -39,7 +38,7 @@ func setupAIModeration(t *testing.T, mutate func(*pageConfig.AiModerationOptions
 	if err := conn.AutoMigrate(&pageConfig.Entity{}, &moderationDecision.Entity{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db4fileconnect.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := dbconnect.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	h := &aiHarness{}

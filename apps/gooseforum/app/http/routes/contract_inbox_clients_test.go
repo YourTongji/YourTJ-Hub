@@ -44,7 +44,7 @@ func newInboxScenario(t *testing.T) *inboxScenario {
 	t.Helper()
 	db, router := setupInboxMailContract(t)
 	registerInboxMailRoutes(router.Group("/api", middleware.CSRFProtection, middleware.JWTAuthCheck))
-	if err := db.AutoMigrate(append(inboxmail.AllModels(), &badges.Entity{}, &userBadges.Entity{})...); err != nil {
+	if err := ensureContractTables(db, append(inboxmail.AllModels(), &badges.Entity{}, &userBadges.Entity{})...); err != nil {
 		t.Fatal(err)
 	}
 	suffix := fmt.Sprint(contractTestID())
@@ -241,7 +241,7 @@ func TestInboxCrossSession(t *testing.T) {
 }
 
 // Opt-in external client test uses only temporary local test sessions. The
-// default HTTP test coordinates requests on single-connection SQLite.
+// default HTTP test coordinates requests on single-connection PostgreSQL.
 // TestPostgreSQLInboxCrossSession separately observes concurrent SQL locks.
 func TestInboxBrowserAndDart(t *testing.T) {
 	if os.Getenv("YOURTJ_INBOX_CLIENTS") != "1" {

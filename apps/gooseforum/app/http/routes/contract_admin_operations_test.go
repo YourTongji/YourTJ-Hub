@@ -30,7 +30,7 @@ import (
 func setupAdminOpsContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&rolePermissionRs.Entity{},
 		&agents.Entity{}, &badges.Entity{}, &userBadges.Entity{}, &agentWebhook.Delivery{}, &agentWebhook.Attempt{},
 		&optRecord.Entity{},

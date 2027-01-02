@@ -1,7 +1,7 @@
 // Package storageservice provides a pluggable file storage abstraction.
 //
 // The active provider is selected by the storage settings page config
-// (local SQLite BLOB by default, S3-compatible object storage when configured).
+// (local PostgreSQL bytea by default, S3-compatible object storage when configured).
 // The local provider implementation lives in the file model package and is
 // registered through RegisterLocalFactory to avoid an import cycle.
 package storageservice
@@ -16,7 +16,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/hotdataserve"
 )
 
-// Provider abstracts object storage backends (SQLite BLOB, S3-compatible).
+// Provider abstracts object storage backends (PostgreSQL bytea, S3-compatible).
 type Provider interface {
 	// Save stores data under name with the given content type.
 	Save(ctx context.Context, name string, data []byte, contentType string) error

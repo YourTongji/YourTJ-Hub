@@ -156,6 +156,11 @@ func CompleteOAuthUserAuth(w http.ResponseWriter, r *http.Request) (goth.User, s
 	}
 	user, err := gothic.CompleteUserAuth(w, r)
 	if err != nil {
+		// A provider may be disabled between authorization and the callback.
+		// Inspect the registry under the same lock as Goth's lookup.
+		if !oauthProviderRegisteredLocked(r.URL.Query().Get("provider")) {
+			return goth.User{}, "", ErrOAuthProviderUnavailable
+		}
 		return goth.User{}, "", err
 	}
 	return user, target, nil

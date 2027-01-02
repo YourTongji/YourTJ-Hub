@@ -170,8 +170,7 @@ func RebuildTopicPostStats(topicEntity topics.Entity) error {
 // aggregated stat writes and the absolute topic replace commit or roll back
 // together, so a failed rebuild can no longer leave a half-erased
 // topic_user_stat behind a rolled-back migration version (PR #575 review
-// P1-atomicity). The topics row is locked (FOR UPDATE; SQLite serializes
-// writers so the clause is accepted and inert) BEFORE the posts snapshot is
+// P1-atomicity). The topics row is locked FOR UPDATE before the posts snapshot is
 // taken and the lock is held through the replace: a concurrent
 // CreateTopicPost holds the same lock from ReservePostSequenceTx through commit,
 // so its post insert and follow-up stats sync cannot interleave with the

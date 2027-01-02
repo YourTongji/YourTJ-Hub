@@ -225,7 +225,7 @@ func TestAdminReviewListSearch(t *testing.T) {
 		t.Fatalf("create offering: %v", err)
 	}
 	rating := 5
-	if err := conn.Create(&course.ReviewEntity{OfferingId: offering.Id, AuthorUserId: uint64Ptr(1001), Rating: &rating, Content: "讲得很好", Status: course.ReviewStatusVisible}).Error; err != nil {
+	if err := conn.Create(&course.ReviewEntity{OfferingId: offering.Id, AuthorUserId: uint64Ptr(1001), Rating: &rating, Content: "讲得很好，推荐 Labs", Status: course.ReviewStatusVisible}).Error; err != nil {
 		t.Fatalf("create review: %v", err)
 	}
 
@@ -235,6 +235,21 @@ func TestAdminReviewListSearch(t *testing.T) {
 	}
 	if len(page.Items) != 1 || page.Items[0].CourseName != "数据结构" {
 		t.Fatalf("unexpected items: %+v", page.Items)
+	}
+	// 课号和正文保留原始大小写，检索词已经归一化。
+	for _, query := range []string{"CS101", "cs101", "ＣＳ１０１"} {
+		cards, err := AdminCourseList(AdminCourseQuery{Keyword: query})
+		if err != nil || len(cards.List) != 1 || cards.List[0].Id != c.Id {
+			t.Errorf("course by code %q: %v %+v", query, err, cards.List)
+		}
+		reviews, err := AdminReviewList(AdminReviewQuery{Keyword: query, Status: -1})
+		if err != nil || len(reviews.Items) != 1 || reviews.Items[0].CourseId != c.Id {
+			t.Errorf("reviews by code %q: %v %+v", query, err, reviews.Items)
+		}
+	}
+	page, err = AdminReviewList(AdminReviewQuery{Keyword: "labs", Status: -1})
+	if err != nil || len(page.Items) != 1 {
+		t.Errorf("mixed-case review body: %v %+v", err, page.Items)
 	}
 	// 按正文搜索
 	page, err = AdminReviewList(AdminReviewQuery{Keyword: "讲得很好", Status: -1, PageSize: 20})

@@ -32,7 +32,7 @@ import (
 func setupPkAdminContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(&pk.CalendarEntity{}, &pk.FetchLogEntity{}, &optRecord.Entity{}, &rolePermissionRs.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &pk.CalendarEntity{}, &pk.FetchLogEntity{}, &optRecord.Entity{}, &rolePermissionRs.Entity{}); err != nil {
 		t.Fatalf("migrate pk admin contract tables: %v", err)
 	}
 	cleanupPkAdminTables(t, conn)
@@ -176,7 +176,7 @@ func TestAdminMaterializePkCalendarHTTPContract(t *testing.T) {
 			t.Setenv("ONESYSTEM_COOKIE", "")
 			conn, router := setupPkAdminContractTest(t)
 			models := []any{&pk.CourseDetailEntity{}, &pk.TeacherEntity{}, &pk.FacultyEntity{}, &pk.CampusEntity{}, &course.Entity{}, &course.InstructorEntity{}, &course.AliasEntity{}, &course.OfferingEntity{}, &course.OfferingInstructorEntity{}, &course.TermEntity{}, &course.RelationEntity{}, &taskQueue.Entity{}}
-			if err := conn.AutoMigrate(models...); err != nil {
+			if err := ensureContractTables(conn, models...); err != nil {
 				t.Fatal(err)
 			}
 			for _, m := range models {

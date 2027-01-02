@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/vo"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/hotdataserve"
@@ -21,7 +21,7 @@ import (
 )
 
 func TestBuildTopicPayloadsIncludesImageMetadataWhenAvailable(t *testing.T) {
-	if err := db4fileconnect.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := dbconnect.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
 		t.Fatalf("migrate file data: %v", err)
 	}
 	var data bytes.Buffer

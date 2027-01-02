@@ -4,9 +4,11 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/defaultconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pageConfig"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/gorm"
 )
 
@@ -14,16 +16,16 @@ func openSecuritySettingsTestDB(t *testing.T, name string) *gorm.DB {
 	t.Helper()
 	// cache=shared 的进程内 DB 在包内测试间持久存在，连接名必须唯一，
 	// 否则后续测试建表会撞已有表（admin_secret_plaintext_test.go 同约定）。
-	conn, err := gorm.Open(sqlite.Open("file:migration-security-"+name+"?mode=memory&cache=shared"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := conn.Exec(`CREATE TABLE page_config (
-		id integer primary key autoincrement,
+		id bigserial primary key,
 		page_type varchar(128) not null default '',
 		config text,
-		created_at datetime,
-		updated_at datetime
+		created_at timestamptz,
+		updated_at timestamptz
 	)`).Error; err != nil {
 		t.Fatalf("create page_config: %v", err)
 	}
@@ -49,9 +51,9 @@ func securityStrings(t *testing.T, config map[string]any, key string) []string {
 
 func TestEnsureSecuritySettingsDefaultsNoOpWhenNoTable(t *testing.T) {
 	// 连上一个没有 page_config 表的库：迁移必须零副作用 no-op。
-	conn, err := gorm.Open(sqlite.Open("file:migration-security-no-table-"+t.Name()+"?mode=memory&cache=shared"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	result := EnsureSecuritySettingsDefaultsWithDB(conn)
 	if result.Failed > 0 || result.Updated || result.Skipped {

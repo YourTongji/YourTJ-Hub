@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/api"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/middleware"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
@@ -105,7 +105,7 @@ func TestPersonalStickerHTTPContract(t *testing.T) {
 
 func TestPersonalStickerUploadLifecycleHTTPContract(t *testing.T) {
 	conn, router := setupStickerLibraryContractTest(t)
-	if err := conn.AutoMigrate(&moderationDecision.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &moderationDecision.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	owner := createHTTPContractUser(t, conn, contractTestID())
@@ -242,10 +242,10 @@ func TestPersonalStickerGuardsAndValidationHTTPContract(t *testing.T) {
 		t.Fatalf("oversized body status = %d", response.Code)
 	}
 	file := &filedata.Entity{Name: "pending-sticker-test.png", Type: "image/png", Size: 1, UserId: user.Id, StorageStatus: filedata.StorageStatusPending}
-	if err := db4fileconnect.Connect().Create(file).Error; err != nil {
+	if err := dbconnect.Connect().Create(file).Error; err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db4fileconnect.Connect().Delete(file) })
+	t.Cleanup(func() { dbconnect.Connect().Delete(file) })
 	response = serveAuthSecurityJSON(router, http.MethodPost, "/api/forum/my-sticker-save", `{"fileName":"pending-sticker-test.png"}`, token)
 	if !strings.Contains(response.Body.String(), "sticker.imageRequired") {
 		t.Fatal("pending file accepted")

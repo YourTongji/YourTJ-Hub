@@ -97,3 +97,17 @@ func TestConfiguredOAuthProviderRouteStillStartsAuthorization(t *testing.T) {
 		t.Fatalf("OAuth redirect = %q, want GitHub authorization URL with state", location)
 	}
 }
+
+func TestUnavailableOAuthCallbackUsesProviderError(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	preserveOAuthProviders(t)
+	router := gin.New()
+	apiRoute(router)
+	for _, provider := range []string{"github", "never-enabled"} {
+		recorder := httptest.NewRecorder()
+		router.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, "/api/auth/"+provider+"/callback?lang=zh", nil))
+		if recorder.Code != http.StatusServiceUnavailable || !strings.Contains(recorder.Body.String(), "此登录方式暂不可用") || strings.Contains(recorder.Body.String(), "no provider for") {
+			t.Fatalf("unavailable callback returned unexpected provider page with status %d", recorder.Code)
+		}
+	}
+}

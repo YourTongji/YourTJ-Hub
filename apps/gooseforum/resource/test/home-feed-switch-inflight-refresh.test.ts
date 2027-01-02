@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { h, KeepAlive, nextTick, ref } from 'vue'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { i18n, setLocale } from '../src/runtime/i18n'
@@ -6,7 +7,12 @@ import { homeFeedNavigation } from '../src/runtime/home-feed-navigation'
 import HomePage from '../src/site/pages/HomePage.vue'
 import type { HomeProps, LayoutPayload, PagePayload } from '@gooseforum/client'
 
-const mocks = vi.hoisted(() => ({ fetchPage: vi.fn() }))
+const mocks = vi.hoisted(() => ({ fetchPage: vi.fn(), reconcile: vi.fn() }))
+
+vi.mock('../src/runtime/feed-session-api', async (load) => ({
+  ...await load<typeof import('../src/runtime/feed-session-api')>(),
+  reconcileForYou: mocks.reconcile,
+}))
 
 vi.mock('../src/runtime/router', () => ({ fetchPage: mocks.fetchPage }))
 
@@ -153,4 +159,36 @@ test('daily ranking labels track server readiness and retain the legacy rollback
   await wrapper.setProps({ layout: { ...layoutFixture(), dailyRanking: false } })
   expect(wrapper.get('a[href="/?sort=popular"]').text()).toBe('流行')
   wrapper.unmount()
+})
+
+test('a quick detail visit does not suppress the next visibility check', async () => {
+  vi.useFakeTimers()
+  const visible = ref(true)
+  const props: HomeProps = { ...homeProps(), sort: 'for_you', actualSort: 'for_you', snapshotId: 'batch' }
+  const layout = layoutFixture()
+  mocks.reconcile.mockResolvedValue({ topics: [], removedIds: [1], seenProofs: [], available: true })
+  const wrapper = mount({
+    setup: () => () => h(KeepAlive, {}, () => visible.value
+      ? h(HomePage, { props, layout, pageUrl: '/?sort=for_you' }) : null),
+  }, {
+    global: { plugins: [i18n], stubs: { TopicList: true, TopicListFooter: true, EmptyState: true } },
+    attachTo: document.body,
+  })
+  try {
+    await nextTick()
+    // Leave before the 100 ms initial reconciliation timer can fire.
+    visible.value = false
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(mocks.reconcile).not.toHaveBeenCalled()
+    visible.value = true
+    await nextTick()
+    await vi.advanceTimersByTimeAsync(200)
+    expect(mocks.reconcile).toHaveBeenCalledOnce()
+    expect(mocks.reconcile.mock.calls[0][0]).toEqual([1])
+  } finally {
+    wrapper.unmount()
+    vi.useRealTimers()
+    mocks.reconcile.mockReset()
+  }
 })

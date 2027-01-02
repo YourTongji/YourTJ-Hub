@@ -50,6 +50,7 @@ class CourseReviewFormSheet extends ConsumerStatefulWidget {
     required this.offerings,
     this.editing,
     this.initialOfferingId,
+    this.cardId,
   });
 
   final BuildContext pageContext;
@@ -62,6 +63,7 @@ class CourseReviewFormSheet extends ConsumerStatefulWidget {
   final ReviewPayload? editing;
 
   final int? initialOfferingId;
+  final int? cardId;
 
   @override
   ConsumerState<CourseReviewFormSheet> createState() =>
@@ -89,6 +91,7 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
   late int _rating;
   late bool _anonymous;
   bool _submitting = false;
+  bool _mustReselect = false;
   bool _uploadingImage = false;
   bool _allowPop = false, _closing = false;
   late final (int?, int, String, bool) _initial;
@@ -164,6 +167,45 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
     showGfToast(widget.pageContext, message, error: error);
   }
 
+  Future<AcademySelection?> _chooseTarget(AcademyClass cl) {
+    final l = AppLocalizations.of(context);
+    AcademySelection target(String scope, [int? teacher]) => AcademySelection(
+      sectionId: cl.sectionId, batchId: cl.batchId, scope: scope, teacherId: teacher,
+    );
+    return showGfBottomSheet<AcademySelection>(
+      context,
+      height: 360,
+      builder: (ctx) => Column(
+        children: [
+          GfSheetHeader(title: l.academyTarget),
+          Expanded(
+            child: ListView(
+              children: [
+                for (final person in cl.teachers)
+                  GfButton(
+                    label: person.name,
+                    variant: GfButtonVariant.ghost,
+                    onPressed: () => Navigator.pop(ctx, target('teacher', person.id)),
+                  ),
+                if (cl.teachers.length > 1)
+                  GfButton(
+                    label: l.academyTeam,
+                    variant: GfButtonVariant.ghost,
+                    onPressed: () => Navigator.pop(ctx, target('team')),
+                  ),
+                GfButton(
+                  label: l.academyCourse,
+                  variant: GfButtonVariant.ghost,
+                  onPressed: () => Navigator.pop(ctx, target('course')),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _submit() async {
     // 选图/上传期间正文还没有图片：此时提交会丢掉图片（sheet 关闭后上传结果无处插入）。
     if (_submitting || _uploadingImage) return;
@@ -185,7 +227,7 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
     }
     final int? offeringId = _offeringId;
     if (offeringId == null) {
-      _toast(copy.operationFailed, error: true);
+      _toast(copy.selectOffering, error: true);
       return;
     }
     setState(() {
@@ -205,8 +247,33 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
           ),
         );
       } else {
+        AcademySelection? target;
+        if (widget.cardId != null) {
+          final courses = await _repo.academyCourses(cardId: widget.cardId, history: true);
+          if (!mounted) return;
+          final cl = courses.items.expand((c) => c.options).expand((o) => o.classes)
+              .where((cl) => cl.offeringId == offeringId).firstOrNull;
+          if (cl == null && _mustReselect) {
+            throw const ApiException(
+              messageCode: 'review.rosterChanged',
+              fallbackMessage: 'Roster changed',
+            );
+          }
+          if (cl != null) {
+            target = await _chooseTarget(cl);
+            if (!mounted) return;
+            if (target == null) {
+              setState(() {
+                _submitting = false;
+                _editorController.readOnly = false;
+              });
+              return;
+            }
+          }
+        }
         result = await _repo.createReview(
           CreateCourseReviewInput(
+            target: target,
             offeringId: offeringId,
             rating: _rating,
             content: content,
@@ -222,7 +289,10 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
         _submitting = false;
         _editorController.readOnly = false;
       });
-      if (e is! UnauthorizedException) {
+      if (e is ApiException && e.messageCode == 'review.rosterChanged') {
+        _mustReselect = true;
+        _toast(courseReviewError(l10n, e), error: true);
+      } else if (e is! UnauthorizedException) {
         _toast(courseReviewError(AppLocalizations.of(context), e), error: true);
       }
     }
@@ -1100,6 +1170,7 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
     ].where((part) => part.isNotEmpty).toSet().join(' · ');
     final bool selected = _offeringId == offering.id;
     return InkWell(
+      key: ValueKey('review-offering-${offering.id}'),
       borderRadius: BorderRadius.circular(GfRadius.md),
       onTap: onTap,
       child: Container(

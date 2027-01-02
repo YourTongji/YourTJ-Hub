@@ -154,7 +154,7 @@ func ClearPreviewsByTopicWithRecipients(topicId uint64, postId uint64) ([]uint64
 			item.Payload.ClearTopicSnapshot()
 			// 显式序列化为 JSON 字节再写入：GORM 的 Updates(map[...]) 不会对值应用
 			// serializer:json，直接传结构体在两库驱动下都会报错。先 marshal 保证
-			// SQLite/PostgreSQL 的 JSON 列都能正常写入。
+			// PostgreSQL 的 JSON 列能正常写入。
 			payloadBytes, err := json.Marshal(item.Payload)
 			if err != nil {
 				return recipients, err

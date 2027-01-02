@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/fileUsage"
-	"github.com/glebarez/sqlite"
-	"gorm.io/driver/postgres"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
@@ -17,16 +18,16 @@ import (
 func openFileUsageIndexTestDB(t *testing.T, name string) *gorm.DB {
 	t.Helper()
 	conn, err := gorm.Open(
-		sqlite.Open("file:fileusage-index-"+name+"?mode=memory&cache=shared"),
+		pgtest.Dialector(t),
 		&gorm.Config{Logger: logger.Default.LogMode(logger.Silent)},
 	)
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	return conn
 }
 
-// seedFileUsagePlannerData 写入代表性数据并执行 ANALYZE。无统计信息时 SQLite
+// seedFileUsagePlannerData 写入代表性数据并执行 ANALYZE。无统计信息时 PostgreSQL
 // 的静态成本模型在两个单列索引之间近似打平，规划器选择与数据无关（空表上
 // 可能选中 idx_file_usage_status——status='ACTIVE' 几乎匹配全表，恰恰是最差
 // 选择）。ANALYZE 写入真实选择率后，规划器稳定选择高选择率的 file_name 索引；
@@ -34,8 +35,8 @@ func openFileUsageIndexTestDB(t *testing.T, name string) *gorm.DB {
 // 全表，file_name= 只匹配个位数行。
 func seedFileUsagePlannerData(t *testing.T, conn *gorm.DB) {
 	t.Helper()
-	rows := make([]fileUsage.Entity, 0, 200)
-	for filename := range 40 {
+	rows := make([]fileUsage.Entity, 0, 10000)
+	for filename := range 2000 {
 		for variant := range 5 {
 			status := fileUsage.UsageStatusActive
 			usageType := fileUsage.UsageInlineImage
@@ -59,7 +60,7 @@ func seedFileUsagePlannerData(t *testing.T, conn *gorm.DB) {
 	if err := conn.CreateInBatches(rows, 100).Error; err != nil {
 		t.Fatalf("seed planner rows: %v", err)
 	}
-	if err := conn.Exec("ANALYZE").Error; err != nil {
+	if err := conn.Exec("ANALYZE file_usages").Error; err != nil {
 		t.Fatalf("analyze: %v", err)
 	}
 }
@@ -95,20 +96,15 @@ func TestFileNameLookupsUseIndex(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			var rows []struct {
-				ID      int
-				Parent  int
-				Notused int
-				Detail  string
-			}
-			if err := conn.Raw("EXPLAIN QUERY PLAN "+tc.sql, tc.args...).Scan(&rows).Error; err != nil {
+			var rows []string
+			if err := conn.Raw("EXPLAIN "+tc.sql, tc.args...).Scan(&rows).Error; err != nil {
 				t.Fatalf("explain query plan: %v", err)
 			}
 			joined := make([]string, 0, len(rows))
 			used := false
 			for _, row := range rows {
-				joined = append(joined, row.Detail)
-				if strings.Contains(row.Detail, "USING INDEX idx_file_usage_file_name") {
+				joined = append(joined, row)
+				if strings.Contains(row, "idx_file_usage_file_name") {
 					used = true
 				}
 			}
@@ -174,7 +170,7 @@ func exerciseFileNameIndexUpgrade(t *testing.T, conn *gorm.DB) {
 	}
 }
 
-// TestFileNameIndexAddedOnLegacySchema 模拟存量库升级（SQLite）：旧 schema 上
+// TestFileNameIndexAddedOnLegacySchema 模拟存量库升级（PostgreSQL）：旧 schema 上
 // AutoMigrate 新模型必须自动补齐 idx_file_usage_file_name，且存量数据不受影响。
 func TestFileNameIndexAddedOnLegacySchema(t *testing.T) {
 	conn := openFileUsageIndexTestDB(t, t.Name()+"-upgrade")
@@ -191,7 +187,7 @@ func TestSchemaFileNameIndexAddedOnLegacySchemaOnPostgreSQL(t *testing.T) {
 	if dsn == "" {
 		t.Skip("YOURTJ_TEST_PG_URL not set; skipping PostgreSQL file_usage index test")
 	}
-	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
 		t.Fatalf("connect postgres: %v", err)
 	}

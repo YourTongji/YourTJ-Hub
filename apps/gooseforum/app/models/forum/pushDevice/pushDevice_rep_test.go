@@ -9,7 +9,7 @@ import (
 )
 
 // setupPushDeviceTestDB 迁移 push_device 表并清空行（token 全局唯一，
-// 共享 sqlite 内存连接上的跨测试残留会污染 Upsert 断言）。
+// 共享 PostgreSQL 测试连接上的跨测试残留会污染 Upsert 断言）。
 func setupPushDeviceTestDB(t *testing.T) {
 	t.Helper()
 	conn := db.Connect()
@@ -21,7 +21,7 @@ func setupPushDeviceTestDB(t *testing.T) {
 
 func TestUpsertCreateAndConvergeOwnership(t *testing.T) {
 	setupPushDeviceTestDB(t)
-	now := time.Now()
+	now := time.Now().Truncate(time.Microsecond)
 	const token = "ios-device-token-abc"
 
 	// 新 token：Upsert 创建一行。

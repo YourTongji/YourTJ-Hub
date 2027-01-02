@@ -18,7 +18,7 @@ import (
 func setupSiteThemePublicContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(&pageConfig.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &pageConfig.Entity{}); err != nil {
 		t.Fatalf("migrate site-theme public contract tables: %v", err)
 	}
 	themeservice.ClearCaches()

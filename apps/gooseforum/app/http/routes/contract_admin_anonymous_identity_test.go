@@ -16,7 +16,7 @@ import (
 
 func TestAdminAnonymousIdentityHTTPContract(t *testing.T) {
 	conn, _ := setupAccountContractTest(t)
-	if err := conn.AutoMigrate(&identity.Persona{}, &identity.Binding{}, &identity.RevealAudit{}, &rolePermissionRs.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &identity.Persona{}, &identity.Binding{}, &identity.RevealAudit{}, &rolePermissionRs.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	router := gin.New()

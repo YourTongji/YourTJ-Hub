@@ -56,7 +56,7 @@ func TestProfilePrivacyHoldsThroughContentDeletion(t *testing.T) {
 // audiences together with the other private relationship state.
 func TestProfilePrivacyClosedAccountServesNothing(t *testing.T) {
 	conn, router := setupProfilePrivacyTest(t)
-	if err := conn.AutoMigrate(&users.PrivateNoteEntity{}); err != nil {
+	if err := ensureContractTables(conn, &users.PrivateNoteEntity{}); err != nil {
 		t.Fatal(err)
 	}
 	f := newProfileAudienceFixture(t, conn)
@@ -93,7 +93,7 @@ func TestProfilePrivacyClosedAccountServesNothing(t *testing.T) {
 // hidden state there would link the persona back to its owner.
 func TestProfilePrivacyNeverReachesAnonymousProfiles(t *testing.T) {
 	conn, _ := setupAccountContractTest(t)
-	if err := conn.AutoMigrate(&identity.Persona{}, &identity.Binding{}, &identity.Quota{}, &identity.Batch{}, &topics.Entity{}, &posts.Entity{}, &users.PrivacySettingsEntity{}); err != nil {
+	if err := ensureContractTables(conn, &identity.Persona{}, &identity.Binding{}, &identity.Quota{}, &identity.Batch{}, &topics.Entity{}, &posts.Entity{}, &users.PrivacySettingsEntity{}); err != nil {
 		t.Fatal(err)
 	}
 	router := gin.New()

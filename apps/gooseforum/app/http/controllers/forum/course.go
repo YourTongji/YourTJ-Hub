@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/i18n"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/component"
@@ -88,6 +89,9 @@ type CourseListReq struct {
 // OpenAPI 契约（listCourses page/size description）已声明该 clamp 行为。
 // Department/TermCode/Campus/Instructor 支持重复参数多值（并集）。
 func CourseListJSON(req component.BetterRequest[CourseListReq]) component.Response {
+	if utf8.RuneCountInString(req.Params.Keyword) > 100 {
+		return component.BuildResponse(http.StatusBadRequest, component.FailDataCode(component.MessageRequestInvalidParams, nil))
+	}
 	pageData, err := courseservice.ListCatalogContext(req.GinContext.Request.Context(), courseservice.CatalogQuery{
 		Keyword:    strings.TrimSpace(req.Params.Keyword),
 		Department: req.Params.Department,

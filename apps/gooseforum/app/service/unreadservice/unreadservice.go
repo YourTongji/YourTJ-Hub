@@ -16,7 +16,7 @@ import (
 
 const statusTTL = 2 * time.Minute
 
-var statusCache = localcache.Cache[Status]{MaxEntries: cacheconfig.Current().UnreadStatus}
+var statusCache = localcache.Cache[Status]{ReplicaSensitive: true, MaxEntries: cacheconfig.Current().UnreadStatus}
 
 type Status struct {
 	*inboxmail.MailboxSignals

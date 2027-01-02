@@ -3,11 +3,15 @@ package campusservice
 import (
 	"context"
 	"errors"
-	"gorm.io/gorm"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/kvstore"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/cacheconfig"
+	"gorm.io/gorm"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/component"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/campus"
@@ -421,14 +425,14 @@ func TestSchoolRegistrationExpiredAndDuplicateUsernameRetry(t *testing.T) {
 		t.Fatalf("duplicate username: %v", err)
 	}
 	fields.Username = "available_user"
-	s.registrations[result.Registration].expires = time.Now().Add(-time.Second)
+	s.registrations[result.Registration].Expires = time.Now().Add(-time.Second)
 	if _, err := s.CompleteRegistration(context.Background(), result.Registration, status.CSRFToken, fields, policy); !errors.Is(err, ErrFlow) {
 		t.Fatal("expired registration accepted")
 	}
 	if _, err := s.RegistrationStatus(result.Registration); !errors.Is(err, ErrFlow) {
 		t.Fatal("expired registration readable")
 	}
-	s.registrations[result.Registration].expires = time.Now().Add(time.Minute)
+	s.registrations[result.Registration].Expires = time.Now().Add(time.Minute)
 	if _, err := s.CompleteRegistration(context.Background(), result.Registration, status.CSRFToken, fields, policy); err != nil {
 		t.Fatal(err)
 	}
@@ -502,5 +506,48 @@ func TestSchoolRegistrationUsernamePolicyFailure(t *testing.T) {
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+func TestCrossReplicaFlows(t *testing.T) {
+	a, p, policy := loginSetup(t)
+	if err := a.store.DB.Exec(kvstore.Schema).Error; err != nil {
+		t.Fatal(err)
+	}
+	b := New(a.config, a.store, p)
+	cacheconfig.SetSharedState(true)
+	t.Cleanup(func() { cacheconfig.SetSharedState(false) })
+	state, browser, err := a.StartLogin("/campus", "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := b.Login(t.Context(), browser, state, "code", policy)
+	if err != nil || result.Registration == "" {
+		t.Fatal(err)
+	}
+	if _, err = a.Login(t.Context(), browser, state, "code", policy); !errors.Is(err, ErrFlow) {
+		t.Fatal("replay", err)
+	}
+	info, err := a.RegistrationStatus(result.Registration)
+	if err != nil || info.CSRFToken == "" {
+		t.Fatal(err)
+	}
+	if _, err = completeTestRegistration(b, result.Registration, policy); err != nil {
+		t.Fatal(err)
+	}
+	p.id = "2345678"
+	state, err = a.Start(888, "session", "bind")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = b.Callback(t.Context(), 888, "session", state, "code"); err != nil {
+		t.Fatal(err)
+	}
+	var plaintext bool
+	if err = a.store.DB.Raw("SELECT coalesce(bool_or(strpos(convert_from(value,'UTF8'),?)>0),true) FROM shared_flow", p.id).Scan(&plaintext).Error; err != nil || plaintext {
+		t.Fatal("campus data not sealed", err)
+	}
+	if err = a.Confirm(888, "session"); err != nil {
+		t.Fatal(err)
 	}
 }

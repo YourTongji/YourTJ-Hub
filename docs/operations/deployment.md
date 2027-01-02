@@ -20,9 +20,7 @@
   prevent its optional shared-library loader from introducing a glibc interpreter. Backend CI
   and the deploy build execute the artifact's `--help` in Alpine as UID 1000, read-only and
   without networking before accepting it. This checks runtime loading, not database readiness.
-- Runtime deps: **PostgreSQL 16+ is the default deployment database** (`deploy/config.toml.example`
-  `[db.default] connection = "postgres"`); SQLite is the local development/test default; the file
-  database `[db.file]` stays SQLite; MySQL is **not supported**; optional Meilisearch; optional
+- Runtime deps: PostgreSQL 16+ for all instances, optional Meilisearch, optional
   built-in OIDC Provider ([oidc] in config.toml).
 - **Image pipeline**: CI builds the single binary and packages it into an OCI image pushed to GHCR
   (`ghcr.io/yourtongji/yourtj-hub:<instance>-<sha>`; repo is public, so servers pull anonymously —
@@ -51,14 +49,9 @@ After a deployment, inspect `docker compose ps main dev` in the deployment direc
 corresponding reverse-proxy upstreams. Each environment must have exactly one serving container and
 one upstream. Also account for manually started `serve` processes or other Compose projects before
 moving an instance to another host: this Compose inventory cannot detect them. Stop the previous
-serving process before routing traffic to its replacement. The application has no distributed
-singleton lock that would reject a second serving process automatically.
+serving process before routing traffic to its replacement. In the combined role, a second worker cannot acquire the same session lock.
 
-Sharing PostgreSQL or S3 does not change this boundary. SSE fan-out, process-local caches, in-memory
-events and scheduled jobs require separate coordination before replicas can be supported; the
-`task_queue` lease only protects tasks using that queue. The current deployment uses the existing
-single-process recovery procedure. Any multi-process design needs measured workload evidence and
-verification of cross-process invalidation, job ownership, file access and rollback behavior.
+`Partial` The [Web and worker rehearsal](academy.md) describes an opt-in split. Shared mode requires consistent signing and login keys, common staging storage, one PostgreSQL primary and one active worker. PostgreSQL notifies replicas after changes to settings, course revisions, topic visibility, categories and wiki trees. Verify process loss, invalidation, jobs, files and rollback before adding upstreams. Default Compose and reverse-proxy counts are unchanged.
 
 ### 服务器时区：必须无夏令时
 
@@ -269,7 +262,7 @@ webhook_secret = ""         # 兼容旧配置的明文密钥；推荐改用管�
   main/
     config.toml           # production config — CI 渲染产物原子下发，禁止人工 SSH 改（漂移守卫告警）
     .config.sha256        # 最近一次成功下发的 config SHA-256（apply-config/deploy 写入，verify 比对）
-    storage/              # file.db + logs (uid 1000); PG 部署时 sqlite.db 不产生
+    storage/              # logs, runtime files and keys (uid 1000)
   dev/
     config.toml           # dev config（同上，CI 下发）
     .config.sha256
@@ -280,7 +273,7 @@ webhook_secret = ""         # 兼容旧配置的明文密钥；推荐改用管�
     r2.env                # Cloudflare R2 异地备份与加密口令（0600，仅宿主机维护，不入库）
     pgbackrest/           # pgBackRest 配置（0600，挂载给 yourtj-postgres 做连续 WAL 归档与 PITR）
 
-应用按 `[db]` 的 `backupSqlite`、`backupDir` 和 `keep` 做 SQLite 日备份。`main` 渲染为 `backupSqlite = true`、`keep = 3`（保留本地 `file.db` 兜底）；`dev` 渲染为 `backupSqlite = false`、`keep = 1`（dev 每次部署均从 main 覆盖同步，无需重复本地备份）。这和 `backup-db.sh` 部署前 `pg_dump` 的 7 份保留各自独立。
+部署脚本备份 PostgreSQL，附件元数据与库内字节一并备份。对象存储需另行验证。
 
 `sync-db-from-main.sh` 把 main 的数据库同步到 dev。同步前不复制旧 dev 库，也不写入 `snapshots/dev-prev`。同步范围、校验，以及停止 dev 服务的时机保持不变。
 
@@ -316,10 +309,7 @@ dev 部署工作流从 `main` 检出渲染这份配置，并安装 `sync-db-from
   and Environments secret updates — never ad-hoc SSH edits on the server. The server records
   each successful apply's SHA-256 in `<instance>/.config.sha256`; `verify-instance.sh` (drift
   guard) flags manual edits or out-of-band writes.
-- `sync-db-from-main.sh` hard-fails when `main`/`dev` primary DB modes differ (e.g. main already
-  migrated to PG while dev is still SQLite): the sync cannot proceed, and the script refuses to
-  stop the dev container in that state (parse-before-stop guarantee, issue #134). During the PG
-  migration window both instances must be on the same mode before deploying dev.
+- `sync-db-from-main.sh` validates both PostgreSQL configurations and distinct database names before stopping dev.
 - Deploy workflows checkout the repo and upload the deploy scripts (`deploy.sh` plus the ones they
   depend on: `backup-db.sh` / `sync-db-from-main.sh` and their shared DSN parser `pgdsn.sh`) to
   `/opt/yourtj/scripts/` before running them, so script fixes reach the server without a
@@ -328,9 +318,7 @@ dev 部署工作流从 `main` 检出渲染这份配置，并安装 `sync-db-from
   script updates.
   Both deploys install `feed-privacy.py` and `feed-raw-tables.json` — `backup-db.sh` hard-depends
   on that pair to scrub feed observations. Both upload `rotate-agent-epoch.py`, so copied Agent
-  credentials are disabled without preinstalled helpers. Dev also uploads `snapshot-db.sh` for a
-  manual SQLite snapshot. `sync-db-from-main.sh` copies the live databases and leaves that helper
-  unused. The trusted
+  credentials are disabled without preinstalled helpers. The trusted
   `main` checkout must contain this complete script bundle before the dev workflow uses it.
   Changes to `deploy-dev.yml` select backend/frontend checks and a dev deployment, so workflow
   repairs are exercised after merge even when application source is unchanged.
@@ -562,7 +550,7 @@ error and startup continues). Before deploying a build containing this index, ru
 on the live database and clean up any duplicates:
 
 ```sql
--- SQLite / PostgreSQL
+-- PostgreSQL
 SELECT provider, provider_uid, COUNT(*) FROM user_o_auth GROUP BY provider, provider_uid HAVING COUNT(*) > 1;
 ```
 
@@ -589,17 +577,13 @@ GROUP BY username
 HAVING COUNT(*) > 1;
 ```
 
-## Database: PostgreSQL default
+## PostgreSQL requirements
 
-PostgreSQL 16+ is the default deployment database (`[db.default] connection = "postgres"`,
-`deploy/config.toml.example`). SQLite remains the local development/test default
-(`apps/gooseforum/config.toml`, in-memory tests) and the file database (`[db.file]`, attachment
-BLOBs) is fixed SQLite. MySQL is **not supported** and its connection driver was removed.
+PostgreSQL 16+ is required in all environments. Use `[db.default] connection = "postgres"`.
 
 ### Deploy on PostgreSQL
 
-Fresh installs default to PostgreSQL end to end — `init-server.sh` does the
-provisioning automatically:
+On fresh installs, `init-server.sh` provisions PostgreSQL automatically.
 
 1. Generates `POSTGRES_USER` / a random `POSTGRES_PASSWORD` / `POSTGRES_DB` into
    `/opt/yourtj/.env` (missing keys are appended on existing servers; empty
@@ -624,38 +608,13 @@ provisioning automatically:
    AutoMigrate (all main-db models) and the versioned data migrations from scratch, then
    serves.
 
-### SQLite → PostgreSQL data migration (manual, no automated tool)
+### Offline migration and database backups
 
-The Blueprint explicitly does not ship an automated SQLite→PG migration tool. To move an existing
-instance:
-
-1. `pg_dump` the target schema (or let the binary AutoMigrate an empty PG database first).
-2. Export data from SQLite (`sqlite3 main.db .dump`) and load it into PG with type adjustments
-   (`bigint unsigned` → `bigint`, `tinyint` → `smallint`, `datetime` → `timestamp`).
-3. Set `[db.default] connection="postgres"`, start the binary, verify `/health` 200 and spot-check
-   topics/posts/users reads.
-4. Keep the SQLite file as the rollback snapshot until the PG instance has been stable.
-
-### Backup and sync scripts under PostgreSQL
-
-- `backup-db.sh` / `sync-db-from-main.sh` auto-detect the main-db mode from each instance's
-  `config.toml`:
-  - SQLite: use the SQLite `.backup` API (unchanged legacy path, mode `0600`).
-  - PostgreSQL: `backup-db.sh` runs `pg_dump | gzip` into `snapshots/<instance>/pg-<db>-<ts>.sql.gz`
-    (mode `0600`, verified with `gzip -t`);
-    `sync-db-from-main.sh` drops/recreates `yourtj_dev` and pipes
-    `pg_dump -d yourtj_main | psql -v ON_ERROR_STOP=1 -d yourtj_dev` (`set -euo pipefail`, dev is a
-    clean one-way snapshot of main).
-  - For continuous WAL archiving, PITR, and offsite encrypted backups of both PostgreSQL and
-    `file.db`/keys to Cloudflare R2, use `backup-r2.sh` and see
-    [backup-and-recovery.md](backup-and-recovery.md).
-  - PostgreSQL mode copies main's `file.db` to dev, because `[db.file]` remains SQLite even when the main database is PostgreSQL.
-- Manual equivalent inside the postgres container:
-  ```bash
-  docker compose exec postgres sh -c \
-    'pg_dump -U yourtj -d yourtj_main | psql -U yourtj -d yourtj_dev'
-  ```
-- `snapshot-db.sh` remains a generic SQLite snapshot helper; it is not used by PG deployments.
+Apply the [Academy and file migration checklist](academy.md) to an isolated clone before enabling new reads.
+`backup-db.sh` writes compressed PostgreSQL dumps to `snapshots/<instance>`. `sync-db-from-main.sh`
+recreates the separate dev database and streams a filtered dump into it. It excludes private campus
+bindings, transient challenges and rate windows as well as the feed observations. Do not substitute
+an unfiltered pipe. See [backup and recovery](backup-and-recovery.md) for PITR and secrets.
 
 ### Logging configuration (issue #11)
 
@@ -665,7 +624,7 @@ instance:
 
 ## Storage (object storage) configuration
 
-- Files default to SQLite BLOB (no external dependency). To move uploads to an S3-compatible
+- Local files use PostgreSQL bytea. To move uploads to an S3-compatible
   object store (MinIO / Tencent COS / Alibaba OSS / Cloudflare R2), configure it in the admin panel
   (设置 → 存储设置): provider `s3`, endpoint, bucket, region, bucket lookup, access/secret keys,
   optional public URL prefix (CDN direct reads).
@@ -1021,26 +980,7 @@ docker compose exec -T postgres sh -c 'psql -U yourtj -d yourtj_main' < /tmp/you
 docker compose exec -T postgres sh -c 'psql -U yourtj -d yourtj_dev' < /tmp/yourtj_dev.sql
 ```
 
-文件库 `file.db`（SQLite，附件 BLOB）直接拷贝。**注意实际路径是
-`storage/database/file.db`**（见 config.toml `[db.file].path`）：
-
-```bash
-# 旧机: 用 sqlite3 .backup 做一致性快照(实例仍在运行, 直接 scp 活库会拿到 torn copy;
-#       与 backup-db.sh 相同做法; 旧机已装 sqlite3, init-server.sh 也会装)
-sqlite3 /opt/yourtj/main/storage/database/file.db ".backup '/tmp/main-file.db'"
-sqlite3 /opt/yourtj/dev/storage/database/file.db ".backup '/tmp/dev-file.db'"
-# 或直接复用旧机已有的 backup-db.sh(它已做一致性快照):
-#   /opt/yourtj/scripts/backup-db.sh main && scp ... root@<old-host>:/opt/yourtj/snapshots/main/file-*.db /tmp/main-file.db
-
-# 旧机 → 新机
-scp -i <ssh-key.pem> /tmp/main-file.db /tmp/dev-file.db \
-  root@<new-host>:/tmp/
-
-# 新机: 安装 + 属主必须是容器内 app uid(1000), 否则附件写入报权限错误
-install -m 0664 /tmp/main-file.db /opt/yourtj/main/storage/database/file.db
-install -m 0664 /tmp/dev-file.db /opt/yourtj/dev/storage/database/file.db
-chown 1000:1000 /opt/yourtj/main/storage/database/file.db /opt/yourtj/dev/storage/database/file.db
-```
+附件表随 PostgreSQL 一起迁移。单独核验私有桶读取权限、服务端代理与附件摘要。
 
 ### 3. 配置迁移（完整拷贝 + reconcile，关键！）
 
@@ -1098,7 +1038,7 @@ curl -fsS -H "Host: f.yourtj.de" http://127.0.0.1/ | head -5   # 经 1Panel 反�
   1. 停写：临时把 Cloudflare 页面规则或新机 1Panel 反代置为维护模式（或直接切 DNS 前先接受
      "最近写入可能丢失" 的窗口）；
   2. 从新机 `pg_dump yourtj_main/yourtj_dev` 回灌旧机对应库（与 §2 相同方式反向）；
-  3. 把新机 `storage/database/file.db` 拷回旧机对应路径并 `chown 1000:1000`；
+  3. 校验恢复后的附件表与私有桶读取结果。
   4. 再切 DNS 回旧机。
   - 若回滚发生在切换后很短时间内且写入量可忽略，可接受不回灌，但文档不承诺"数据无损"。
 - Meilisearch 索引不迁移，首次启动后由 `rebuild-search-index` 重建（决策
@@ -1229,16 +1169,12 @@ safe integer range, and upstream IDs outside the supported range are rejected be
 
 ## Course catalog search operations
 
-**Current**: configured deployments use the shared Meilisearch `courses` index for
-catalog keywords. PostgreSQL validates visibility, exact filters, review ordering
-and totals. A configured unavailable/incomplete search index returns HTTP 503 with
-`Retry-After`; it does not fall back to expensive SQL text scans. Catalog execution
-is limited to two concurrent requests per process and four seconds, with database
-cancellation propagated through list hydration. Public filter dictionaries are
-cached for five minutes.
+`Current` Web nodes warm the Go course index at startup when `academy.enabled` is true. Validate the [database import, roles and version checks](academy.md) before adding a replica. The legacy card catalog can use Meilisearch when the local projection is disabled. Other forum domains retain managed search. The Go path retires pending course sync tasks and stops queuing new ones. Refresh the optional Meilisearch course index from PostgreSQL before switching legacy card reads back to it.
 
-On the authoritative instance (`maintenance_enabled = true`), startup applies managed
-settings to an existing course index, including the exhaustive pagination limit. The
+The worker (or `serve` with `runtime.role = "all"`) calls `EnsureCourseIndexConfigured`
+at startup only when `academy.enabled = false`. Only the authoritative instance
+(`maintenance_enabled = true`) applies managed settings to an existing Meilisearch
+course index, including the exhaustive pagination limit. The
 whole operation has a 20-second deadline including retries and task-completion checks.
 Read-only shared instances do not change the index. A missing index is never created
 by this settings-only repair: rebuild the projection explicitly. Failed configuration

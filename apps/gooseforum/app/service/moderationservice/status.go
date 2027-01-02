@@ -13,7 +13,7 @@ import (
 
 const statusTTL = 5 * time.Minute
 
-var statusCache = localcache.Cache[bool]{MaxEntries: cacheconfig.Current().ModerationStatus}
+var statusCache = localcache.Cache[bool]{ReplicaSensitive: true, MaxEntries: cacheconfig.Current().ModerationStatus}
 
 func HasOpenReports(userID uint64) bool {
 	if userID == 0 {

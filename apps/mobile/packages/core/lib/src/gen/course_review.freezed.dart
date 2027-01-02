@@ -1147,6 +1147,7 @@ mixin _$CreateCourseReviewInput {
   int get rating => throw _privateConstructorUsedError;
   String get content => throw _privateConstructorUsedError;
   bool get isAnonymous => throw _privateConstructorUsedError;
+  AcademySelection? get target => throw _privateConstructorUsedError;
 
   /// Serializes this CreateCourseReviewInput to a JSON map.
   Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
@@ -1165,7 +1166,15 @@ abstract class $CreateCourseReviewInputCopyWith<$Res> {
     $Res Function(CreateCourseReviewInput) then,
   ) = _$CreateCourseReviewInputCopyWithImpl<$Res, CreateCourseReviewInput>;
   @useResult
-  $Res call({int offeringId, int rating, String content, bool isAnonymous});
+  $Res call({
+    int offeringId,
+    int rating,
+    String content,
+    bool isAnonymous,
+    AcademySelection? target,
+  });
+
+  $AcademySelectionCopyWith<$Res>? get target;
 }
 
 /// @nodoc
@@ -1190,6 +1199,7 @@ class _$CreateCourseReviewInputCopyWithImpl<
     Object? rating = null,
     Object? content = null,
     Object? isAnonymous = null,
+    Object? target = freezed,
   }) {
     return _then(
       _value.copyWith(
@@ -1209,9 +1219,27 @@ class _$CreateCourseReviewInputCopyWithImpl<
                 ? _value.isAnonymous
                 : isAnonymous // ignore: cast_nullable_to_non_nullable
                       as bool,
+            target: freezed == target
+                ? _value.target
+                : target // ignore: cast_nullable_to_non_nullable
+                      as AcademySelection?,
           )
           as $Val,
     );
+  }
+
+  /// Create a copy of CreateCourseReviewInput
+  /// with the given fields replaced by the non-null parameter values.
+  @override
+  @pragma('vm:prefer-inline')
+  $AcademySelectionCopyWith<$Res>? get target {
+    if (_value.target == null) {
+      return null;
+    }
+
+    return $AcademySelectionCopyWith<$Res>(_value.target!, (value) {
+      return _then(_value.copyWith(target: value) as $Val);
+    });
   }
 }
 
@@ -1224,7 +1252,16 @@ abstract class _$$CreateCourseReviewInputImplCopyWith<$Res>
   ) = __$$CreateCourseReviewInputImplCopyWithImpl<$Res>;
   @override
   @useResult
-  $Res call({int offeringId, int rating, String content, bool isAnonymous});
+  $Res call({
+    int offeringId,
+    int rating,
+    String content,
+    bool isAnonymous,
+    AcademySelection? target,
+  });
+
+  @override
+  $AcademySelectionCopyWith<$Res>? get target;
 }
 
 /// @nodoc
@@ -1249,6 +1286,7 @@ class __$$CreateCourseReviewInputImplCopyWithImpl<$Res>
     Object? rating = null,
     Object? content = null,
     Object? isAnonymous = null,
+    Object? target = freezed,
   }) {
     return _then(
       _$CreateCourseReviewInputImpl(
@@ -1268,6 +1306,10 @@ class __$$CreateCourseReviewInputImplCopyWithImpl<$Res>
             ? _value.isAnonymous
             : isAnonymous // ignore: cast_nullable_to_non_nullable
                   as bool,
+        target: freezed == target
+            ? _value.target
+            : target // ignore: cast_nullable_to_non_nullable
+                  as AcademySelection?,
       ),
     );
   }
@@ -1281,6 +1323,7 @@ class _$CreateCourseReviewInputImpl implements _CreateCourseReviewInput {
     required this.rating,
     required this.content,
     required this.isAnonymous,
+    this.target,
   });
 
   factory _$CreateCourseReviewInputImpl.fromJson(Map<String, dynamic> json) =>
@@ -1294,10 +1337,12 @@ class _$CreateCourseReviewInputImpl implements _CreateCourseReviewInput {
   final String content;
   @override
   final bool isAnonymous;
+  @override
+  final AcademySelection? target;
 
   @override
   String toString() {
-    return 'CreateCourseReviewInput(offeringId: $offeringId, rating: $rating, content: $content, isAnonymous: $isAnonymous)';
+    return 'CreateCourseReviewInput(offeringId: $offeringId, rating: $rating, content: $content, isAnonymous: $isAnonymous, target: $target)';
   }
 
   @override
@@ -1310,13 +1355,20 @@ class _$CreateCourseReviewInputImpl implements _CreateCourseReviewInput {
             (identical(other.rating, rating) || other.rating == rating) &&
             (identical(other.content, content) || other.content == content) &&
             (identical(other.isAnonymous, isAnonymous) ||
-                other.isAnonymous == isAnonymous));
+                other.isAnonymous == isAnonymous) &&
+            (identical(other.target, target) || other.target == target));
   }
 
   @JsonKey(includeFromJson: false, includeToJson: false)
   @override
-  int get hashCode =>
-      Object.hash(runtimeType, offeringId, rating, content, isAnonymous);
+  int get hashCode => Object.hash(
+    runtimeType,
+    offeringId,
+    rating,
+    content,
+    isAnonymous,
+    target,
+  );
 
   /// Create a copy of CreateCourseReviewInput
   /// with the given fields replaced by the non-null parameter values.
@@ -1341,6 +1393,7 @@ abstract class _CreateCourseReviewInput implements CreateCourseReviewInput {
     required final int rating,
     required final String content,
     required final bool isAnonymous,
+    final AcademySelection? target,
   }) = _$CreateCourseReviewInputImpl;
 
   factory _CreateCourseReviewInput.fromJson(Map<String, dynamic> json) =
@@ -1354,6 +1407,8 @@ abstract class _CreateCourseReviewInput implements CreateCourseReviewInput {
   String get content;
   @override
   bool get isAnonymous;
+  @override
+  AcademySelection? get target;
 
   /// Create a copy of CreateCourseReviewInput
   /// with the given fields replaced by the non-null parameter values.

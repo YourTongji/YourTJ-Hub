@@ -2,6 +2,7 @@ package pkservice
 
 import (
 	"errors"
+	"strings"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/course"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pk"
@@ -43,10 +44,29 @@ func FindCourseReviewBrief(courseCode, teacherName string, calendarId, teachingC
 		Classes:     []ReviewBriefClass{},
 	}
 
-	// by-offering 精准定位：teachingClassId 直查 course_offering.teaching_class_id。
-	// 命中则按该 offering 所属课程卡自身统计（无 course-scope 特判分支），
-	// 不再走 courseCode+teacherName 猜测。
+	// Use the roster's stable identities for the teacher history. A
+	// previously published but now hidden class cannot fall back by code.
 	if teachingClassId > 0 {
+		info, known, err := courseservice.ClassBrief(teachingClassId)
+		if err != nil {
+			return brief, err
+		}
+		if known {
+			if info.CardID == 0 {
+				return brief, nil
+			}
+			brief.CourseId = info.CardID
+			brief.CourseCode = info.Code
+			brief.CourseName = info.Title
+			brief.TeacherName = strings.Join(info.Teachers, " · ")
+			brief.ReviewCount = info.Count
+			brief.RatingAvg = info.Average
+			if info.Distribution != (course.RatingDistribution{}) {
+				brief.RatingDistribution = &info.Distribution
+			}
+			brief.Classes = []ReviewBriefClass{{ClassCode: info.ClassCode, OfferingId: info.OfferingID, Teachers: info.Teachers, RatingAvg: info.SectionAverage, ReviewCount: info.SectionCount}}
+			return brief, nil
+		}
 		if resolved, err := resolveByTeachingClass(&brief, teachingClassId); err != nil {
 			return brief, err
 		} else if resolved {
@@ -69,10 +89,7 @@ func FindCourseReviewBrief(courseCode, teacherName string, calendarId, teachingC
 	}
 	candidateCodes = append(candidateCodes, brief.CourseCode)
 
-	// 复合身份模型（issue #326）：同 code 不同教师是独立课程卡。
-	// teacherName 非空时按 (code, teacher) 精确归因；未命中（旧数据未回填
-	// teacher_id / 无教师课程 / 教师名不匹配）退回该 code 首卡（id 升序），
-	// 保证排课器弹窗至少拿到一份课程评价摘要。
+	// 无法唯一定位课程时留空，不能把其他老师的成绩显示到当前班。
 	for _, code := range candidateCodes {
 		briefs, err := courseservice.GetCourseStatsByPrimaryCodeTeacher(code, brief.TeacherName)
 		if err != nil {
@@ -81,17 +98,15 @@ func FindCourseReviewBrief(courseCode, teacherName string, calendarId, teachingC
 		if len(briefs) == 0 {
 			continue
 		}
-		if brief.CourseName == "" {
-			brief.CourseName = briefs[0].Name
+		if len(briefs) != 1 {
+			return brief, nil
 		}
 		chosen := briefs[0]
-		if brief.TeacherName != "" {
-			for _, b := range briefs {
-				if courseservice.Normalize(b.TeacherName) == courseservice.Normalize(brief.TeacherName) {
-					chosen = b
-					break
-				}
-			}
+		if brief.TeacherName != "" && chosen.TeacherName != "" && courseservice.Normalize(chosen.TeacherName) != courseservice.Normalize(brief.TeacherName) {
+			continue
+		}
+		if brief.CourseName == "" {
+			brief.CourseName = chosen.Name
 		}
 		brief.CourseId = chosen.CourseId
 		brief.RatingAvg = chosen.RatingAvg

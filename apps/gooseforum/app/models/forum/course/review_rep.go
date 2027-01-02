@@ -263,7 +263,7 @@ func ListDislikeReviewIDsByUser(userId uint64, reviewIds []uint64) (map[uint64]b
 
 // CreateDislikeTx 事务内标记 dislike（唯一约束 (review_id, user_id) 防重）。
 func CreateDislikeTx(tx *gorm.DB, entity *DislikeEntity) error {
-	return tx.Table(dislikeTableName).Create(entity).Error
+	return tx.Table(dislikeTableName).Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "review_id"}, {Name: "user_id"}}, DoNothing: true}).Create(entity).Error
 }
 
 // DeleteDislikeTx 事务内取消 dislike（物理删除，恢复 false→true 生命周期）。
@@ -289,7 +289,7 @@ func ListCourseIDsByInstructorTx(tx *gorm.DB, instructorId uint64) ([]uint64, er
 
 // CreateHelpfulTx 事务内标记 helpful（唯一约束 (review_id, user_id) 防重）。
 func CreateHelpfulTx(tx *gorm.DB, entity *HelpfulEntity) error {
-	return tx.Table(helpfulTableName).Create(entity).Error
+	return tx.Table(helpfulTableName).Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "review_id"}, {Name: "user_id"}}, DoNothing: true}).Create(entity).Error
 }
 
 // FindReviewByOfferingAndUser 同一用户对同一 offering 的评价（唯一约束 (offering_id, author_user_id)）。
@@ -333,7 +333,7 @@ type AdminReviewQuery struct {
 }
 
 // ListReviewsForAdmin 返回管理端评价列表（含隐藏与隔离窗口内已删除评价），按 id 倒序。
-// 通过 offering 关联课程以支持按课程名/课号检索；评价正文走 content LIKE。
+// 通过 offering 关联课程以支持按课程名/课号检索；原始课号、课名、正文用 ILIKE 匹配已转小写的检索词。
 func ListReviewsForAdmin(q AdminReviewQuery) (entities []ReviewEntity, err error) {
 	b := reviewBuilder().
 		Select("course_review.*").
@@ -343,9 +343,9 @@ func ListReviewsForAdmin(q AdminReviewQuery) (entities []ReviewEntity, err error
 		b = b.Where(queryopt.Eq("course_review.status", q.Status))
 	}
 	if q.Keyword != "" {
-		kw := "%" + q.Keyword + "%"
+		kw := "%" + escapeLike(q.Keyword) + "%"
 		b = b.Where(
-			`(course.primary_code LIKE ? OR course.name LIKE ? OR course.normalized_name LIKE ? OR course_review.content LIKE ?)`,
+			`(course.primary_code ILIKE ? OR course.name ILIKE ? OR course.normalized_name LIKE ? OR course_review.content ILIKE ?)`,
 			kw, kw, kw, kw,
 		)
 	}
@@ -425,7 +425,7 @@ func ListReviewsPage(q ReviewPageQuery) (entities []ReviewEntity, err error) {
 		}
 	}
 	// Preserve the existing order within each ownership group. CASE treats
-	// legacy NULL author IDs as other authors on both PostgreSQL and SQLite.
+	// legacy NULL author IDs as other authors on PostgreSQL.
 	if q.CursorReviewId > 0 || (q.OfferingId == 0 && q.CursorOfferingId > 0) {
 		position := "id < ?"
 		args := []any{q.CursorReviewId}
@@ -582,7 +582,7 @@ func GetOfferingStats(offeringId uint64) (entity OfferingStatsEntity, err error)
 // UpsertCourseStatsTx 事务内课程级统计原子累加（INSERT ... ON CONFLICT DO UPDATE + delta）。
 // 用 SQL 表达式做原子增量，而非事务内 read-modify-write：两笔并发事务同时读到同一行再
 // 各自 Save 会互相覆盖、丢一次更新，使 review 计数/评分合计低于实际。重建命令可对账，
-// 但写路径必须本身不丢更新。跨方言（SQLite/PostgreSQL 均支持 ON CONFLICT）。
+// 但写路径必须本身不丢更新。跨方言（PostgreSQL 均支持 ON CONFLICT）。
 func UpsertCourseStatsTx(tx *gorm.DB, courseId uint64, deltaRatingCount, deltaRatingSum, deltaReviewCount int) error {
 	return tx.Table(courseStatsTableName).Clauses(clause.OnConflict{
 		Columns: []clause.Column{{Name: "course_id"}},

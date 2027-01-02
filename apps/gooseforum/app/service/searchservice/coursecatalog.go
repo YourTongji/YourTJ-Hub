@@ -5,6 +5,9 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/academyservice"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/meiliconnect"
 	"github.com/meilisearch/meilisearch-go"
 )
@@ -20,6 +23,20 @@ var ErrCourseSearchUnavailable = errors.New("course search unavailable")
 // and totals. An unconfigured local install retains SQL search; a configured but
 // unavailable engine fails closed instead of starting expensive fallback scans.
 func SearchCourseCandidates(ctx context.Context, keyword string) ([]uint64, bool, error) {
+	if keyword != "" && academyservice.Default.Ready() {
+		hits, err := academyservice.Default.Cards(ctx, dbconnect.Connect(), keyword)
+		if err != nil {
+			return nil, true, fmt.Errorf("%w: %w", ErrCourseSearchUnavailable, err)
+		}
+		if int64(len(hits)) > maxCourseCandidates {
+			return nil, true, ErrCourseSearchUnavailable
+		}
+		ids := make([]uint64, len(hits))
+		for i, hit := range hits {
+			ids[i] = hit.ID
+		}
+		return ids, true, nil
+	}
 	client := meiliconnect.GetClient()
 	if client == nil || keyword == "" {
 		return nil, false, nil

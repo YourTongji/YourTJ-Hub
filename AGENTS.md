@@ -23,10 +23,9 @@ be changed, but the "Go + Vue in one binary, frontend go:embed into the binary" 
   `app/service` (business) → `app/http/controllers/{api,forum}` (JSON API + GoHTML three-mode rendering).
 - Frontend: `apps/gooseforum/resource` (Vue 3 + Vite, site/admin dual entry), built output
   `resource/static/dist` go:embed; GoHTML templates in `resource/templates` keep server-side rendering (three-mode).
-- Database: **PostgreSQL is the default deployment database** (`deploy/config.toml.example`
-  `[db.default] connection = "postgres"`); SQLite stays the local development/test default
-  (`apps/gooseforum/config.toml`, in-memory tests); the file db (`[db.file]`) is fixed SQLite.
-  MySQL is **not supported**.
+- Database: **PostgreSQL 16+ only** for the forum, attachments, development and tests.
+  Set `YOURTJ_TEST_PG_URL` and `TEST_PG_DSN` to a disposable PostgreSQL database before tests.
+  The migration suite can reset the public schema. Never use a live or development database.
 - Search: **Meilisearch** (`config.toml [meilisearch]`, optional); aggregate search (topics/users/
   categories, pinyin/initials) landed (issue #22); event-driven index sync, rebuildable projection.
 - Mobile: **Flutter** (`apps/mobile`, melos workspace, Riverpod). App Store distribution for

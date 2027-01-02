@@ -4,7 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/glebarez/sqlite"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"gorm.io/gorm"
 )
 
@@ -77,7 +78,7 @@ func second(_ string, value any) any {
 }
 
 func TestInWithIntSlice(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +104,7 @@ func TestInWithIntSlice(t *testing.T) {
 }
 
 func TestNotInWithIntSlice(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -194,7 +194,7 @@ func TestGraduateResumeAfterCommittedPages(t *testing.T) {
 	}{
 		{"failed zero at 2/3", 2, 0, false, false, []int{1, 2, 3}},
 		{"stale zero at 3/3", 3, 0, true, false, []int{1, 2, 3}},
-		{"failed partial at 2/3", 2, 400, false, false, []int{3}},
+		{"legacy partial without staged proof restarts", 2, 400, false, false, []int{1, 2, 3}},
 		{"empty retry preserves old data", 3, 0, false, true, []int{1}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -279,6 +279,89 @@ func TestGraduateResumeAfterCommittedPages(t *testing.T) {
 				if id != i+1 {
 					t.Fatalf("ID at %d = %d, want %d", i, id, i+1)
 				}
+			}
+		})
+	}
+}
+
+func TestGraduateStageChecksBothCounts(t *testing.T) {
+	stage := termStage{Total: 3, Rows: []CourseRaw{rawCourse(1, "CLS1"), rawCourse(2, "CLS2")}}
+	for _, counts := range [][2]int{{}, {1, 1}, {3, 0}} {
+		stage.GraduateCounts = counts
+		if err := validateTerm(stage, 122, AudienceGraduate); err == nil {
+			t.Fatalf("accepted incomplete staged counts %v", counts)
+		}
+	}
+	stage.GraduateCounts = [2]int{2, 1}
+	if err := validateTerm(stage, 122, AudienceGraduate); err != nil {
+		t.Fatalf("rejected a class shared by both levels: %v", err)
+	}
+}
+
+func TestGraduateIncompleteStreamsKeepPublishedTerm(t *testing.T) {
+	const term = 122
+	for _, scenario := range []string{"same ID on two pages", "conflicting levels", "missing count", "negative count"} {
+		t.Run(scenario, func(t *testing.T) {
+			migratePkTables(t)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var q struct {
+					Condition struct {
+						Level string `json:"trainingLevel"`
+					}
+					Page int `json:"pageNum_"`
+				}
+				if err := json.NewDecoder(r.Body).Decode(&q); err != nil {
+					t.Error(err)
+					return
+				}
+				if r.Header.Get("X-Token") == "seed" {
+					writeGraduatePage(t, w, 1, []int{999})
+					return
+				}
+				if q.Condition.Level == "6" {
+					switch scenario {
+					case "missing count":
+						_, _ = fmt.Fprint(w, `{"code":200,"data":{"list":[]}}`)
+					case "negative count":
+						writeGraduatePage(t, w, -1, nil)
+					case "conflicting levels":
+						_, _ = fmt.Fprint(w, `{"code":200,"data":{"total_":1,"list":[{"teachClassId":1,"teachClassCode":"G1","teachClassName":"Fixture class","courseName":"Different course","calendarName":"Fixture term"}]}}`)
+					default:
+						writeGraduatePage(t, w, 1, []int{1})
+					}
+					return
+				}
+				if scenario == "same ID on two pages" {
+					ids := []int{1}
+					if q.Page == 1 {
+						for i := 2; i <= onesystemPageSize; i++ {
+							ids = append(ids, i)
+						}
+					}
+					writeGraduatePage(t, w, onesystemPageSize+1, ids)
+					return
+				}
+				writeGraduatePage(t, w, 2, []int{1, 2})
+			}))
+			defer server.Close()
+			run := func(token string) error {
+				client := newOnesystemClientForAudience(AudienceGraduate)
+				client.baseURL = server.URL
+				_, err := syncWithClaimForAudience(t.Context(), client, token, AudienceGraduate, term, 1, false, nil, false)
+				return err
+			}
+			if err := run("seed"); err != nil {
+				t.Fatal(err)
+			}
+			if err := run("fixture"); err == nil {
+				t.Error("published an incomplete graduate roster")
+			}
+			var rows []pk.CourseDetailEntity
+			if err := db.Connect().Where("audience = ? AND calendar_id = ?", AudienceGraduate, pk.ScopeID(AudienceGraduate, term)).Find(&rows).Error; err != nil {
+				t.Fatal(err)
+			}
+			if len(rows) != 1 || rows[0].ExternalId != 999 {
+				t.Fatalf("previous roster replaced with %d classes", len(rows))
 			}
 		})
 	}

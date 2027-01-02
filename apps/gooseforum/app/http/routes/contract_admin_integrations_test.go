@@ -33,7 +33,7 @@ var contractTaskCreatedAt = time.Date(2026, 2, 3, 4, 5, 6, 0, time.UTC)
 func setupAdminIntegrationsContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(&rolePermissionRs.Entity{}, &taskQueue.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &rolePermissionRs.Entity{}, &taskQueue.Entity{}); err != nil {
 		t.Fatalf("migrate admin integrations contract tables: %v", err)
 	}
 	clearAdminIntegrationCaches()

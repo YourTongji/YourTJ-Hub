@@ -4,9 +4,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pushDevice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/gorm"
 )
 
@@ -21,12 +23,12 @@ func TestSchemaModelsRegistersPushDevice(t *testing.T) {
 	t.Fatal("SchemaModels() does not include *pushDevice.Entity")
 }
 
-// TestPushDeviceSchemaCreatedOnSQLite 验证全新库上 push_device 表可创建，
+// TestPushDeviceSchemaCreatedOnPostgresFixture 验证全新库上 push_device 表可创建，
 // 结构完整（token 唯一、user_id/platform 列非空）且可正常写入/查询。
-func TestPushDeviceSchemaCreatedOnSQLite(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open("file:migration-push-device-create?mode=memory&cache=shared"), &gorm.Config{TranslateError: true})
+func TestPushDeviceSchemaCreatedOnPostgresFixture(t *testing.T) {
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := conn.AutoMigrate(&pushDevice.Entity{}); err != nil {
 		t.Fatalf("AutoMigrate push_device: %v", err)
@@ -64,9 +66,9 @@ func TestPushDeviceSchemaCreatedOnSQLite(t *testing.T) {
 // TestPushDeviceSchemaUpgradeFromLegacySubset 模拟存量实例升级：旧库没有
 // push_device 表，AutoMigrate 必须自动补齐新表且不破坏旧表与存量数据。
 func TestPushDeviceSchemaUpgradeFromLegacySubset(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open("file:migration-push-device-upgrade?mode=memory&cache=shared"), &gorm.Config{TranslateError: true})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	// 旧库：只有 users（原生推送上线前的形态），并插入存量数据
 	if err := conn.AutoMigrate(&users.EntityComplete{}); err != nil {
@@ -99,13 +101,13 @@ func TestPushDeviceSchemaUpgradeFromLegacySubset(t *testing.T) {
 
 // Existing APNs/FCM rows must survive adding a non-null provider discriminator.
 func TestPushDeviceProviderUpgrade(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open("file:push-provider-upgrade?mode=memory&cache=shared"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := conn.Exec(`CREATE TABLE push_device (id integer PRIMARY KEY, user_id integer NOT NULL,
-        platform varchar(16) NOT NULL, token varchar(512) NOT NULL UNIQUE,
-        created_at datetime, last_registered_at datetime)`).Error; err != nil {
+        platform varchar(16) NOT NULL, token varchar(512) NOT NULL CONSTRAINT uni_push_device_token UNIQUE,
+        created_at timestamptz, last_registered_at timestamptz)`).Error; err != nil {
 		t.Fatal(err)
 	}
 	if err := conn.Exec(`INSERT INTO push_device (id,user_id,platform,token) VALUES

@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/eventbus"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/securestore"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/api"
@@ -66,10 +66,10 @@ func (s *aiContractStub) release(hold chan struct{}) {
 func setupAIModerationContractTest(t *testing.T, mutate func(*pageConfig.AiModerationOptions)) (*gorm.DB, *gin.Engine, *aiContractStub) {
 	t.Helper()
 	conn, router := setupForumInteractionContractTest(t)
-	if err := conn.AutoMigrate(&moderationDecision.Entity{}, &rolePermissionRs.Entity{}, &eventNotification.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &moderationDecision.Entity{}, &rolePermissionRs.Entity{}, &eventNotification.Entity{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := db4fileconnect.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := ensureContractTables(dbconnect.Connect(), &filedata.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	router.GET("/file/img/*filename", api.GetFileByFileName)

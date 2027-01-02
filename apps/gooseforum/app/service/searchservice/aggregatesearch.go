@@ -7,6 +7,9 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/academyservice"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/meiliconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/category"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/course"
@@ -139,7 +142,7 @@ func scopeQueries(req AggregateSearchRequest) []*meilisearch.SearchRequest {
 			AttributesToRetrieve: []string{"id", "name", "slug"},
 		})
 	}
-	if req.Scope == ScopeAll || req.Scope == ScopeCourses {
+	if (req.Scope == ScopeAll || req.Scope == ScopeCourses) && !academyservice.Default.Ready() {
 		queries = append(queries, &meilisearch.SearchRequest{
 			IndexUID:             CourseIndex,
 			Query:                req.Query,
@@ -176,10 +179,11 @@ func AggregateSearch(req AggregateSearchRequest) (*AggregateSearchResponse, erro
 	if len([]rune(req.Query)) > 100 {
 		return nil, errors.New("query too long (max 100 characters)")
 	}
-	if !meiliconnect.IsAvailable() {
+	req.Scope = NormalizeScope(req.Scope)
+	localCourses := (req.Scope == ScopeAll || req.Scope == ScopeCourses || req.Scope == "") && academyservice.Default.Ready()
+	if !meiliconnect.IsAvailable() && !localCourses {
 		return nil, ErrSearchUnavailable
 	}
-	req.Scope = NormalizeScope(req.Scope)
 
 	// meilisearch-go 0.37 起搜索接口要求 ctx；AggregateSearch 是同步入口，
 	// 用固定上限的局部 ctx 兜住整轮 multi-search 与回退搜索。
@@ -195,6 +199,32 @@ func AggregateSearch(req AggregateSearchRequest) (*AggregateSearchResponse, erro
 		Courses:    []CourseSearchResult{},
 	}
 
+	local := academyservice.Default.Ready() && (req.Scope == ScopeAll || req.Scope == ScopeCourses)
+	if local {
+		hits, err := academyservice.Default.Cards(ctx, dbconnect.Connect(), req.Query)
+		if err != nil {
+			if req.Scope == ScopeCourses || !meiliconnect.IsAvailable() {
+				return nil, ErrSearchUnavailable
+			}
+			resp.FailedScopes = append(resp.FailedScopes, CourseIndex)
+		} else {
+			limit := req.Limit
+			if limit <= 0 || limit > MaxAggregateLimit {
+				limit = MaxAggregateLimit
+			}
+			resp.CoursesTotal = int64(len(hits))
+			populateCourses(resp, hits[:min(len(hits), limit)])
+		}
+		if len(queries) == 0 {
+			return resp, nil
+		}
+		if !meiliconnect.IsAvailable() {
+			for _, q := range queries {
+				resp.FailedScopes = append(resp.FailedScopes, q.IndexUID)
+			}
+			return resp, nil
+		}
+	}
 	multiResp, err := meiliconnect.GetClient().MultiSearch(ctx, &meilisearch.MultiSearchRequest{
 		Federation: nil,
 		Queries:    queries,
@@ -224,7 +254,7 @@ func AggregateSearch(req AggregateSearchRequest) (*AggregateSearchResponse, erro
 		}
 	}
 
-	if len(resp.FailedScopes) == len(queries) && len(resp.FailedScopes) > 0 {
+	if !local && len(resp.FailedScopes) == len(queries) && len(resp.FailedScopes) > 0 || local && len(resp.FailedScopes) == len(queries)+1 {
 		return nil, ErrSearchUnavailable
 	}
 	return resp, nil
@@ -327,71 +357,68 @@ func collectScopeResults(resp *AggregateSearchResponse, indexUID string, searchR
 	case CourseIndex:
 		// Meili hit 的 DisplayedAttributes 已包含 aliases/instructors/terms/campus，
 		// 直接从 hit 解码展示字段，避免前端这些展示位恒为空。
-		type courseHit struct {
-			ID          uint64   `json:"id"`
-			Aliases     []string `json:"aliases"`
-			Instructors []string `json:"instructors"`
-			Terms       []string `json:"terms"`
-			Campus      []string `json:"campus"`
-		}
-		hits := lo.FilterMap(searchResp.Hits, func(hit meilisearch.Hit, _ int) (courseHit, bool) {
-			item := courseHit{}
+		hits := lo.FilterMap(searchResp.Hits, func(hit meilisearch.Hit, _ int) (academyservice.CardHit, bool) {
+			item := academyservice.CardHit{}
 			if err := hit.Decode(&item); err != nil {
 				slog.Error("failed to decode course search hit", "err", err)
-				return courseHit{}, false
+				return academyservice.CardHit{}, false
 			}
 			return item, item.ID > 0
 		})
-		courseMap := course.GetMapByIds(lo.Map(hits, func(h courseHit, _ int) uint64 { return h.ID }))
-		// B1：课程评分聚合（搜索命中展示评分）。
-		ids := make([]uint64, 0, len(hits))
-		for _, h := range hits {
-			ids = append(ids, h.ID)
-		}
-		courseStats := course.ListCourseStatsByIDs(ids)
-		// 卡片身份教师：按 teacher_id 批量解析姓名（无教师卡保持空）。
-		teacherIds := make([]uint64, 0, len(hits))
-		for _, h := range hits {
-			if c, ok := courseMap[h.ID]; ok && c != nil && c.TeacherId != 0 {
-				teacherIds = append(teacherIds, c.TeacherId)
-			}
-		}
-		teacherNameByID := make(map[uint64]string)
-		if len(teacherIds) > 0 {
-			if teachers, err := course.ListInstructorsByIDs(teacherIds); err == nil {
-				for _, t := range teachers {
-					teacherNameByID[t.Id] = t.Name
-				}
-			}
-		}
-		resp.Courses = lo.FilterMap(hits, func(h courseHit, _ int) (CourseSearchResult, bool) {
-			c, ok := courseMap[h.ID]
-			if !ok || c == nil || c.Status != course.StatusVisible {
-				return CourseSearchResult{}, false
-			}
-			r := CourseSearchResult{
-				ID:          c.Id,
-				PrimaryCode: c.PrimaryCode,
-				Name:        c.Name,
-				Department:  c.Department,
-				CreditX10:   c.CreditX10,
-				Aliases:     h.Aliases,
-				TeacherId:   c.TeacherId,
-				TeacherName: teacherNameByID[c.TeacherId],
-				Instructors: h.Instructors,
-				Terms:       h.Terms,
-				Campus:      h.Campus,
-			}
-			if s, ok := courseStats[h.ID]; ok {
-				if s.RatingCount > 0 {
-					avg := float64(s.RatingSum) / float64(s.RatingCount)
-					r.RatingAvg = &avg
-				}
-				r.ReviewCount = s.ReviewCount
-			}
-			return r, true
-		})
+		populateCourses(resp, hits)
 		resp.CoursesTotal = searchResp.EstimatedTotalHits
 	}
 	return nil
+}
+
+func populateCourses(resp *AggregateSearchResponse, hits []academyservice.CardHit) {
+	courseMap := course.GetMapByIds(lo.Map(hits, func(h academyservice.CardHit, _ int) uint64 { return h.ID }))
+	// B1：课程评分聚合（搜索命中展示评分）。
+	ids := make([]uint64, 0, len(hits))
+	for _, h := range hits {
+		ids = append(ids, h.ID)
+	}
+	courseStats := course.ListCourseStatsByIDs(ids)
+	// 卡片身份教师：按 teacher_id 批量解析姓名（无教师卡保持空）。
+	teacherIds := make([]uint64, 0, len(hits))
+	for _, h := range hits {
+		if c, ok := courseMap[h.ID]; ok && c != nil && c.TeacherId != 0 {
+			teacherIds = append(teacherIds, c.TeacherId)
+		}
+	}
+	teacherNameByID := make(map[uint64]string)
+	if len(teacherIds) > 0 {
+		if teachers, err := course.ListInstructorsByIDs(teacherIds); err == nil {
+			for _, t := range teachers {
+				teacherNameByID[t.Id] = t.Name
+			}
+		}
+	}
+	resp.Courses = lo.FilterMap(hits, func(h academyservice.CardHit, _ int) (CourseSearchResult, bool) {
+		c, ok := courseMap[h.ID]
+		if !ok || c == nil || c.Status != course.StatusVisible {
+			return CourseSearchResult{}, false
+		}
+		r := CourseSearchResult{
+			ID:          c.Id,
+			PrimaryCode: c.PrimaryCode,
+			Name:        c.Name,
+			Department:  c.Department,
+			CreditX10:   c.CreditX10,
+			Aliases:     h.Aliases,
+			TeacherId:   c.TeacherId,
+			TeacherName: teacherNameByID[c.TeacherId],
+			Instructors: h.Instructors,
+			Terms:       h.Terms,
+			Campus:      h.Campus,
+		}
+		if s, ok := courseStats[h.ID]; ok {
+			if s.RatingCount > 0 {
+				avg := float64(s.RatingSum) / float64(s.RatingCount)
+				r.RatingAvg = &avg
+			}
+			r.ReviewCount = s.ReviewCount
+		}
+		return r, true
+	})
 }

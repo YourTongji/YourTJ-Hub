@@ -21,7 +21,7 @@ import (
 func TestHomeMarkdownSharesLLMSIndexRateLimit(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	conn := dbconnect.Connect()
-	if err := conn.AutoMigrate(&pageConfig.Entity{}, &topics.Entity{}, &posts.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &pageConfig.Entity{}, &topics.Entity{}, &posts.Entity{}); err != nil {
 		t.Fatalf("migrate home markdown tables: %v", err)
 	}
 	restoreLLMSRouteSettings(t, conn)
@@ -58,7 +58,7 @@ func TestHomeMarkdownSharesLLMSIndexRateLimit(t *testing.T) {
 func TestHomeMarkdownErrorIsNotCacheable(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	conn := dbconnect.Connect()
-	if err := conn.AutoMigrate(&pageConfig.Entity{}, &topics.Entity{}, &posts.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &pageConfig.Entity{}, &topics.Entity{}, &posts.Entity{}); err != nil {
 		t.Fatalf("migrate home markdown tables: %v", err)
 	}
 	restoreLLMSRouteSettings(t, conn)
@@ -68,7 +68,7 @@ func TestHomeMarkdownErrorIsNotCacheable(t *testing.T) {
 		t.Fatalf("drop topics table: %v", err)
 	}
 	t.Cleanup(func() {
-		if err := conn.AutoMigrate(&topics.Entity{}); err != nil {
+		if err := ensureContractTables(conn, &topics.Entity{}); err != nil {
 			t.Errorf("restore topics table: %v", err)
 		}
 		llmsservice.ClearCache()

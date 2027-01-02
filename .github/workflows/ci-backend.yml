@@ -13,88 +13,18 @@ on:
 permissions:
   contents: read
 
+env:
+  YOURTJ_TEST_PG_URL: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=postgres sslmode=disable"
+  TEST_PG_DSN: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=postgres sslmode=disable"
+  PGHOST: "127.0.0.1"
+  PGUSER: postgres
+  PGPASSWORD: postgres
+
 jobs:
   ci-backend-minio:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ inputs.source || github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-        with:
-          go-version-file: apps/gooseforum/go.mod
-          cache-dependency-path: apps/gooseforum/go.sum
-      - name: Real MinIO upload, replay and final-key policy rejection
-        run: bash apps/gooseforum/scripts/run-minio-upload-e2e.sh
-
-  ci-backend:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ inputs.source || github.sha }}
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-        with:
-          go-version-file: apps/gooseforum/go.mod
-      - name: Vet
-        working-directory: apps/gooseforum
-        run: go vet ./...
-      - name: Test
-        working-directory: apps/gooseforum
-        run: go test -tags nodynamic ./...
-      - name: Build
-        working-directory: apps/gooseforum
-        run: CGO_ENABLED=0 go build -tags nodynamic -o ../../bin/yourtj-hub .
-      - name: Start the deploy binary in Alpine
-        run: bash deploy/scripts/check-runtime-binary.sh bin/yourtj-hub
-
-      # deploy 运维脚本测试(issue #134): DSN 解析支持 URL/key=value 两种格式,
-      # 非法 DSN 在调用侧于任何 DB 操作前报错; 渲染器 fail-closed(配置治理);
-      # 仅 deploy 脚本/模板/渲染器变更时运行。
-      - name: Deploy scripts (bash syntax + DSN parser + render config tests)
-        run: |
-          # bash -n 只语法检查第一个文件参数, 多文件写法会静默跳过其余文件, 必须逐个检查
-          for f in deploy/scripts/pgdsn.sh deploy/scripts/pgdsn_test.sh deploy/scripts/backup-db.sh deploy/scripts/backup-r2.sh deploy/scripts/check-backup-health.sh deploy/scripts/verify-pitr-restore.sh deploy/scripts/install-r2-backup.sh deploy/scripts/sync-db-from-main.sh deploy/scripts/init-server.sh deploy/scripts/deploy.sh deploy/scripts/apply-config.sh deploy/scripts/verify-instance.sh services/postgres-backup/pgbackrest-archive-push.sh; do
-            bash -n "$f"
-          done
-          bash deploy/scripts/pgdsn_test.sh
-          python3 deploy/scripts/sync_snapshot_retention_test.py
-          python3 -m unittest deploy/scripts/backup_r2_test.py
-          python3 deploy/render_config_test.py
-          python3 -m unittest deploy/agent_snapshot_test.py
-          python3 -m unittest discover -s examples/agent-runtime -p 'test_*.py' -v
-
-  # wiki 同步锁并发测试（#285 回归）必须通过竞态检测。PR #297 描述引用过
-  # "ci-backend-race"，但此前该 job 不存在；此处落地为真实 job，与
-  # ci-backend-pg 相同的 paths-filter 门控模式（backend 变更时运行）。
-  ci-backend-race:
-    needs: ci-backend
-    if: success()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ inputs.source || github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
-        with:
-          go-version-file: apps/gooseforum/go.mod
-      - name: Test (race detector, wiki sync concurrency)
-        working-directory: apps/gooseforum
-        run: go test -race ./app/service/wikiservice/
-
-  # 全部主库模型必须在 PostgreSQL 上可迁移。回归背景: issue #8 曾因模型里
-  # 硬编码 MySQL 类型(bigint unsigned/datetime/tinyint)导致 PG 建表失败、
-  # 服务带残缺 schema 启动, 登录/注册运行期才报错。此 job 用真实 PG 验证。
-  ci-backend-pg:
-    needs: ci-backend
-    if: inputs.postgres
-    runs-on: ubuntu-latest
-    services:
+    services: &test-postgres
       postgres:
         image: postgres:16-alpine
         env:
@@ -116,12 +46,98 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: apps/gooseforum/go.mod
+          cache-dependency-path: apps/gooseforum/go.sum
+      - name: Real MinIO upload, replay and final-key policy rejection
+        run: bash apps/gooseforum/scripts/run-minio-upload-e2e.sh
+
+  ci-backend:
+    runs-on: ubuntu-latest
+    services: *test-postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: apps/gooseforum/go.mod
+      - name: Vet
+        working-directory: apps/gooseforum
+        run: go vet ./...
+      - name: Test
+        working-directory: apps/gooseforum
+        run: go test -p 5 -tags nodynamic ./...
+      - name: Build
+        working-directory: apps/gooseforum
+        run: CGO_ENABLED=0 go build -tags nodynamic -o ../../bin/yourtj-hub .
+      - name: Start the deploy binary in Alpine
+        run: bash deploy/scripts/check-runtime-binary.sh bin/yourtj-hub
+
+      - name: Match snapshot client to PostgreSQL service
+        env:
+          PG_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: bash scripts/ci/pg-snapshot-client.sh
+      - name: Deploy scripts (bash syntax + DSN parser + render config tests)
+        run: |
+          # bash -n 只语法检查第一个文件参数, 多文件写法会静默跳过其余文件, 必须逐个检查
+          for f in deploy/scripts/pgdsn.sh deploy/scripts/pgdsn_test.sh deploy/scripts/backup-db.sh deploy/scripts/backup-r2.sh deploy/scripts/check-backup-health.sh deploy/scripts/verify-pitr-restore.sh deploy/scripts/install-r2-backup.sh deploy/scripts/sync-db-from-main.sh deploy/scripts/init-server.sh deploy/scripts/deploy.sh deploy/scripts/apply-config.sh deploy/scripts/verify-instance.sh services/postgres-backup/pgbackrest-archive-push.sh; do
+            bash -n "$f"
+          done
+          bash deploy/scripts/pgdsn_test.sh
+          python3 deploy/scripts/sync_snapshot_retention_test.py
+          python3 -m unittest deploy/scripts/backup_r2_test.py
+          python3 deploy/render_config_test.py
+          python3 -m unittest deploy/agent_snapshot_test.py deploy/campus_snapshot_test.py deploy/feed_privacy_test.py
+          python3 -m unittest discover -s examples/agent-runtime -p 'test_*.py' -v
+
+  # wiki 同步锁并发测试（#285 回归）必须通过竞态检测。PR #297 描述引用过
+  # "ci-backend-race"，但此前该 job 不存在；此处落地为真实 job，与
+  # ci-backend-pg 相同的 paths-filter 门控模式（backend 变更时运行）。
+  ci-backend-race:
+    needs: ci-backend
+    if: success()
+    runs-on: ubuntu-latest
+    services: *test-postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: apps/gooseforum/go.mod
+      - name: Test (race detector, wiki sync concurrency)
+        working-directory: apps/gooseforum
+        run: go test -race ./app/service/wikiservice/
+
+  # 全部主库模型必须在 PostgreSQL 上可迁移。回归背景: issue #8 曾因模型里
+  # 硬编码 MySQL 类型(bigint unsigned/datetime/tinyint)导致 PG 建表失败、
+  # 服务带残缺 schema 启动, 登录/注册运行期才报错。此 job 用真实 PG 验证。
+  ci-backend-pg:
+    needs: ci-backend
+    if: inputs.postgres
+    runs-on: ubuntu-latest
+    services: *test-postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.source || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: apps/gooseforum/go.mod
+      - name: Test offline importers against isolated PostgreSQL schemas
+        working-directory: deploy/offline
+        run: |
+          python3 -m venv "$RUNNER_TEMP/offline-import"
+          "$RUNNER_TEMP/offline-import/bin/pip" install --only-binary=:all: psycopg2-binary==2.9.11
+          "$RUNNER_TEMP/offline-import/bin/python" -m unittest test_import
       - name: Test (PostgreSQL migration + PG-gated models)
         working-directory: apps/gooseforum
         env:
           YOURTJ_TEST_PG_URL: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=postgres sslmode=disable"
           TEST_PG_DSN: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=postgres sslmode=disable"
         # Include both PG naming conventions across the app; new packages need no CI allowlist.
-        # Tests share a disposable database and some DROP SCHEMA public CASCADE.
-        # Serialize packages and tests so one suite cannot destroy another suite's schema.
+        # Fixtures own isolated schemas. Limit concurrent DDL in this extra migration pass.
         run: go test -p 1 -parallel 1 ./app/... -run 'PostgreSQL|Postgres' -count=1 -v

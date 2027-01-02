@@ -4,7 +4,7 @@
 # 组成:
 #   1. pgBackRest 物理基础备份(周全量 + 日差异, AES-256 加密 + LZ4 压缩, 配合连续 WAL 实现 PITR)
 #   2. 可选逻辑兜底 pg_dump (-Fc) + pg_dumpall --globals-only(写入 0700 临时区并经 pg_restore -l 校验)
-#   3. sqlite3 .backup 一致性快照 file.db + 不可再生密钥/配置(OIDC/APNs/agent-state/config/OpenResty)
+#   3. 不可再生密钥/配置(OIDC/APNs/agent-state/config/OpenResty)
 #      经 restic AES-256 去重加密推送到 Cloudflare R2
 #
 # usage: backup-r2.sh [--pg-type auto|full|diff|incr] [--skip-pgbackrest] [--skip-restic]
@@ -129,13 +129,11 @@ fi
 PG_USER="${PG_USER:-yourtj}"
 
 MAIN_CFG="$ROOT/main/config.toml"
-PG_DB=""
-if [ -f "$MAIN_CFG" ] && grep -Eq '^\s*connection\s*=\s*"postgres"' "$MAIN_CFG"; then
-  PG_URL="$(pg_toml_url "$MAIN_CFG")"
-  [ -n "$PG_URL" ] || { echo "backup-r2: $MAIN_CFG missing [db.default].url" >&2; exit 1; }
-  PG_DB="$(pg_dsn_dbname "$PG_URL")"
-fi
-PG_DB="${PG_DB:-yourtj_main}"
+pg_require_config "$MAIN_CFG"
+pg_require_converted_source "$MAIN_CFG"
+PG_URL="$(pg_toml_url "$MAIN_CFG")"
+PG_DB="$(pg_dsn_dbname "$PG_URL")"
+[ -n "$PG_DB" ] || { echo "backup-r2: missing database name" >&2; exit 1; }
 
 # 1. PostgreSQL physical backup via pgBackRest (pairs with continuous WAL archiving for PITR)
 if [ "$SKIP_PGBACKREST" -eq 0 ] && [ "${PGBACKREST_ENABLED:-true}" = "true" ]; then
@@ -177,7 +175,7 @@ if [ "$SKIP_RESTIC" -eq 0 ] && [ "${LOGICAL_PG_BACKUP:-true}" = "true" ]; then
   DUMP_OUT="$STAGE_DIR/postgres/${PG_DB}.dump"
   GLOBALS_OUT="$STAGE_DIR/postgres/globals.sql"
   log "taking logical pg_dump ($PG_DB, custom compressed format)"
-  docker exec "$PG_CONTAINER" pg_dump --format=custom --compress=6 "${FEED_PG_FLAGS[@]}" -U "$PG_USER" -d "$PG_DB" > "$DUMP_OUT"
+  docker exec "$PG_CONTAINER" pg_dump --format=custom --compress=6 --exclude-table-data=public.shared_flow --exclude-table-data=public.shared_kv --exclude-table-data=public.shared_feed_session --exclude-table-data=public.shared_captcha --exclude-table-data=public.shared_request_window "${FEED_PG_FLAGS[@]}" -U "$PG_USER" -d "$PG_DB" > "$DUMP_OUT"
   chmod 0600 "$DUMP_OUT"
   [ -s "$DUMP_OUT" ] || { echo "backup-r2: logical pg_dump produced empty file" >&2; exit 1; }
   docker exec -i "$PG_CONTAINER" pg_restore --list < "$DUMP_OUT" >/dev/null
@@ -186,17 +184,9 @@ if [ "$SKIP_RESTIC" -eq 0 ] && [ "${LOGICAL_PG_BACKUP:-true}" = "true" ]; then
   log "logical pg_dump verified ($(wc -c < "$DUMP_OUT") bytes)"
 fi
 
-# 3. Consistent SQLite file.db snapshot + non-reproducible secrets/configs -> restic on R2
+# 3. Non-reproducible secrets/configs -> restic on R2
 if [ "$SKIP_RESTIC" -eq 0 ]; then
   command -v restic >/dev/null 2>&1 || { echo "backup-r2: restic not installed" >&2; exit 1; }
-
-  MAIN_FILE_DB="$ROOT/main/storage/database/file.db"
-  if [ -f "$MAIN_FILE_DB" ]; then
-    mkdir -p "$STAGE_DIR/main-storage/database"
-    log "taking consistent sqlite3 .backup of main file.db"
-    sqlite3 "$MAIN_FILE_DB" ".backup '$STAGE_DIR/main-storage/database/file.db'"
-    chmod 0600 "$STAGE_DIR/main-storage/database/file.db"
-  fi
 
   copy_if_exists() {
     local src="$1" rel="$2"

@@ -20,7 +20,7 @@ func TestAgentCreateRejectsReservedUsername(t *testing.T) {
 	conn := db.Connect()
 	// setupAgentAdminTestDB 未迁移 page_config；策略检查（hotdataserve 缓存读
 	// page_config 行）依赖该表存在。补迁移保证名单可持久化并命中。
-	if err := conn.AutoMigrate(&pageConfig.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &pageConfig.Entity{}); err != nil {
 		t.Fatalf("migrate page_config for agent policy test: %v", err)
 	}
 	persistSecurityPolicyConfig(t, conn, func() pageConfig.SecurityAndRegistration {
@@ -71,7 +71,7 @@ func TestAgentCreateAllowsUnreservedUsername(t *testing.T) {
 	router := agentAdminRouter(t)
 	conn := db.Connect()
 	// 同上：补迁移 page_config 表。
-	if err := conn.AutoMigrate(&pageConfig.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &pageConfig.Entity{}); err != nil {
 		t.Fatalf("migrate page_config for agent policy test: %v", err)
 	}
 	persistSecurityPolicyConfig(t, conn, func() pageConfig.SecurityAndRegistration {

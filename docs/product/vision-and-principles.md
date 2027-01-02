@@ -29,8 +29,7 @@ Cross-platform points settlement remains `Planned`.
 ### Current positioning
 
 - `Current`: monorepo skeleton; the forum runs (three-mode rendering + JSON API, single binary).
-- `Current`: PostgreSQL is the deployment default; SQLite remains the local development/test default;
-  search shape via Meilisearch (optional, event-synced index).
+- `Current`: The server uses PostgreSQL. Course discovery uses a rebuildable Go index. Other forum search can use Meilisearch.
 - `Current`: unified auth integration (built-in OIDC Provider; forum users are the identity source).
 - `Planned`: cross-platform credit settlement; forum-local ledger and delivery limits are described
   in the [points specification](credit-and-escrow.md).

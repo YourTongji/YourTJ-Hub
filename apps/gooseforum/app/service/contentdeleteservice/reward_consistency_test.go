@@ -19,10 +19,8 @@ func TestDeletePostByUserRollsBackRewardWhenContentDeleteFails(t *testing.T) {
 	const postID = topicID + 200
 	seedReplyReward(t, conn, replyAuthorID, postID)
 
-	installSQLiteTrigger(t, conn, "fail_user_post_delete", fmt.Sprintf(
-		"CREATE TRIGGER fail_user_post_delete BEFORE UPDATE OF visibility_status ON posts "+
-			"WHEN OLD.id = %d AND NEW.visibility_status = '%s' BEGIN "+
-			"SELECT RAISE(ABORT, 'forced user content delete failure'); END",
+	installRollbackTrigger(t, conn, "fail_user_post_delete ON posts", fmt.Sprintf(
+		"CREATE OR REPLACE FUNCTION fail_user_post_delete_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced user content delete failure'; END $$; CREATE TRIGGER fail_user_post_delete BEFORE UPDATE OF visibility_status ON posts FOR EACH ROW WHEN (OLD.id = %d AND NEW.visibility_status = '%s') EXECUTE FUNCTION fail_user_post_delete_fn()",
 		postID, posts.VisibilityUserDeleted,
 	))
 
@@ -40,10 +38,8 @@ func TestDeletePostAsModeratorRollsBackContentWhenRewardReversalFails(t *testing
 	const postID = topicID + 200
 	seedReplyReward(t, conn, replyAuthorID, postID)
 
-	installSQLiteTrigger(t, conn, "fail_moderator_reward_reversal", fmt.Sprintf(
-		"CREATE TRIGGER fail_moderator_reward_reversal BEFORE INSERT ON points_record "+
-			"WHEN NEW.source_key = 'post-deleted:%d' BEGIN "+
-			"SELECT RAISE(ABORT, 'forced reward reversal failure'); END",
+	installRollbackTrigger(t, conn, "fail_moderator_reward_reversal ON points_record", fmt.Sprintf(
+		"CREATE OR REPLACE FUNCTION fail_moderator_reward_reversal_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced reward reversal failure'; END $$; CREATE TRIGGER fail_moderator_reward_reversal BEFORE INSERT ON points_record FOR EACH ROW WHEN (NEW.source_key = 'post-deleted:%d') EXECUTE FUNCTION fail_moderator_reward_reversal_fn()",
 		postID,
 	))
 
@@ -54,7 +50,7 @@ func TestDeletePostAsModeratorRollsBackContentWhenRewardReversalFails(t *testing
 	assertReplyRewardUnchanged(t, conn, replyAuthorID, postID)
 }
 
-func installSQLiteTrigger(t *testing.T, conn *gorm.DB, name, statement string) {
+func installRollbackTrigger(t *testing.T, conn *gorm.DB, name, statement string) {
 	t.Helper()
 	if err := conn.Exec(statement).Error; err != nil {
 		t.Fatalf("install forced-failure trigger: %v", err)

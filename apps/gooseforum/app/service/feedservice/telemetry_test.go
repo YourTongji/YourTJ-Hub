@@ -198,7 +198,7 @@ func TestRetentionDeletesCompositeRowsAndStopsCapture(t *testing.T) {
 func TestCreditToggleKeepsAgeAndExpiredActivationRenews(t *testing.T) {
 	conn := telemetryDB(t)
 	preferences.Set("ranking.enabled", true)
-	now := time.Now()
+	now := time.Now().Truncate(time.Microsecond)
 	for _, active := range []bool{true, false, true} {
 		if err := conn.Transaction(func(tx *gorm.DB) error { return feed.CreditTx(tx, 12, 1, "like", active, now) }); err != nil {
 			t.Fatal(err)

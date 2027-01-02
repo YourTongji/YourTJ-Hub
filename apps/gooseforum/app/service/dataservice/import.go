@@ -104,11 +104,9 @@ func ImportData(ctx context.Context, data []byte, format string) (*ImportReport,
 // 覆盖 users/topics/posts/post_revisions 及两张派生表 topic_category_index/
 // topic_user_stat（均 autoIncrement 主键，PR #160 review, warning 1）：PG 上
 // 显式主键写入不推进序列，若漏推，下一次 INSERT 可能复用已导入 ID 触发
-// 主键冲突。SQLite 无 sequence 概念，无需处理。
+// 主键冲突。
 func resetPostgresSequences(db *gorm.DB) error {
-	if dbconnect.IsSqlite() {
-		return nil
-	}
+
 	for _, table := range []string{"users", "topics", "posts", "post_revisions", "topic_category_index", "topic_user_stat"} {
 		if err := db.Exec(fmt.Sprintf(
 			`SELECT setval(pg_get_serial_sequence('%s', 'id'), GREATEST((SELECT COALESCE(MAX(id), 1) FROM %s), 1), true)`,

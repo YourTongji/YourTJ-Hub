@@ -20,7 +20,7 @@ func GetByUserID(userID uint64) *Entity {
 
 // GetByUserIDWithDB reads through tx when called from a transaction, so the
 // lookup observes the transaction snapshot and does not contend for another
-// SQLite connection.
+// PostgreSQL connection.
 func GetByUserIDWithDB(tx *gorm.DB, userID uint64) *Entity {
 	if tx == nil {
 		tx = db.Connect()

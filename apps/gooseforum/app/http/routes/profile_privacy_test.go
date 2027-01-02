@@ -29,7 +29,7 @@ import (
 func setupProfilePrivacyTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupProfilePageContractTest(t)
-	if err := conn.AutoMigrate(&users.PrivacySettingsEntity{}, &users.BlockEntity{}); err != nil {
+	if err := ensureContractTables(conn, &users.PrivacySettingsEntity{}, &users.BlockEntity{}); err != nil {
 		t.Fatalf("migrate privacy tables: %v", err)
 	}
 	router.GET("/p/post/:id", middleware.JWTAuth, forum.TopicDetail)
@@ -478,7 +478,7 @@ func TestProfilePrivacyChangesApplyImmediately(t *testing.T) {
 // routes; moderation keeps its own tools.
 func TestProfilePrivacyGivesStaffNoPublicBypass(t *testing.T) {
 	conn, router := setupProfilePrivacyTest(t)
-	if err := conn.AutoMigrate(&rolePermissionRs.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &rolePermissionRs.Entity{}); err != nil {
 		t.Fatalf("migrate role permissions: %v", err)
 	}
 	f := newProfileAudienceFixture(t, conn)

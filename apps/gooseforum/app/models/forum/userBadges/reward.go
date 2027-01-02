@@ -55,9 +55,6 @@ func UnlinkRewardSourcesTx(tx, sources *gorm.DB) error {
 		return gorm.ErrInvalidData
 	}
 	expression := "(metadata::jsonb - 'sourceKey')::json"
-	if tx.Name() == "sqlite" {
-		expression = "json_remove(metadata, '$.sourceKey')"
-	}
 	return tx.Model(&Entity{}).
 		Where("(user_id, metadata ->> 'sourceKey') IN (?)", sources).
 		UpdateColumn("metadata", gorm.Expr(expression)).Error

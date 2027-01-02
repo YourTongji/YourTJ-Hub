@@ -30,7 +30,7 @@ import (
 func setupNotificationChatContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&users.BlockEntity{},
 		&eventNotification.Entity{},
 		&pushSubscription.Entity{},
@@ -119,7 +119,7 @@ func TestUnreadStatusHTTPContract(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
 		conn, router := setupNotificationChatContractTest(t)
 		user := createHTTPContractUser(t, conn, contractTestID())
-		if err := conn.AutoMigrate(inboxmail.AllModels()...); err != nil {
+		if err := ensureContractTables(conn, inboxmail.AllModels()...); err != nil {
 			t.Fatal(err)
 		}
 		// 固定 id：响应含 latestUnreadId（最新未读通知 id），fixture 依赖确定值
@@ -145,7 +145,7 @@ func TestUnreadStatusHTTPContract(t *testing.T) {
 
 func createNotificationContractTopic(t *testing.T, conn *gorm.DB, userID uint64) topics.Entity {
 	t.Helper()
-	if err := conn.AutoMigrate(&topics.Entity{}, &posts.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &topics.Entity{}, &posts.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	topic := topics.Entity{Id: 512, UserId: userID, Status: 1, FirstPostId: 978605, Title: "期中复习资料汇总"}
@@ -271,7 +271,7 @@ func TestNotificationListHTTPContract(t *testing.T) {
 			t.Fatalf("notifications status = %d, want 200: %s", recorder.Code, recorder.Body.String())
 		}
 		assertFixtureEnvelope(t, decodeContractEnvelope(t, recorder), contractFixture(t, "notifications-mention-success.json"))
-		if err := conn.AutoMigrate(&users.BlockEntity{}); err != nil {
+		if err := ensureContractTables(conn, &users.BlockEntity{}); err != nil {
 			t.Fatal(err)
 		}
 		delivery := serveAuthSecurityJSON(router, http.MethodGet, "/api/forum/notifications?category=all&filter=delivery&cursor=2050&limit=1", "", contractSessionToken(t, user))

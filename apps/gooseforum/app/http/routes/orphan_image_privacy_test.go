@@ -2,7 +2,7 @@ package routes
 
 import (
 	"encoding/json"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
 	"net/http"
 	"testing"
@@ -28,7 +28,7 @@ func TestOrphanUploadIsPrivateUntilPublished(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := db4fileconnect.Connect().Model(variant).UpdateColumn("parent_name", name).Error; err != nil {
+	if err := dbconnect.Connect().Model(variant).UpdateColumn("parent_name", name).Error; err != nil {
 		t.Fatal(err)
 	}
 	images := []string{image, variant.GetAccessPath()}
@@ -159,7 +159,7 @@ func TestMultipartUploadRollsBackOnOwnershipFailure(t *testing.T) {
 		t.Fatalf("ownership failure status=%d code=%q", response.Code, envelope.MessageCode)
 	}
 	var count int64
-	if err := db4fileconnect.Connect().Model(&filedata.Entity{}).Where("user_id = ?", owner.Id).Count(&count).Error; err != nil {
+	if err := dbconnect.Connect().Model(&filedata.Entity{}).Where("user_id = ?", owner.Id).Count(&count).Error; err != nil {
 		t.Fatal(err)
 	}
 	if count != 0 {

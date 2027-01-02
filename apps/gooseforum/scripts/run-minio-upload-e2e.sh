@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
-work=$(mktemp -d)
+work=$(mktemp -d "${TMPDIR:-/tmp}/yourtj-minio.XXXXXXXX")
 server_pid=
 cleanup() {
   if [[ -n "$server_pid" ]]; then

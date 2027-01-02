@@ -16,7 +16,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/safefetch"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
@@ -107,7 +106,7 @@ func setupMarketTest(t *testing.T) *fakeMarket {
 	if err := conn.AutoMigrate(models...); err != nil {
 		t.Fatal(err)
 	}
-	if err := db4fileconnect.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := db.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	clean := func() {
@@ -117,7 +116,7 @@ func setupMarketTest(t *testing.T) *fakeMarket {
 		conn.Where("pack = ?", sticker.PackMarket).Delete(&sticker.Entity{})
 		conn.Where("type = ?", TaskTypeMarketImport).Delete(&taskQueue.Entity{})
 		conn.Where("target_type = ?", fileUsage.TargetSticker).Delete(&fileUsage.Entity{})
-		db4fileconnect.Connect().Where("name LIKE ?", MarketAssetPrefix+"%").Delete(&filedata.Entity{})
+		db.Connect().Where("name LIKE ?", MarketAssetPrefix+"%").Delete(&filedata.Entity{})
 		InvalidateCache()
 	}
 	clean()
@@ -176,7 +175,7 @@ func packByUpstream(t *testing.T, upstreamID string) sticker.MarketPack {
 func marketFileCount(t *testing.T) int64 {
 	t.Helper()
 	var count int64
-	db4fileconnect.Connect().Model(&filedata.Entity{}).Where("name LIKE ?", MarketAssetPrefix+"%").Count(&count)
+	db.Connect().Model(&filedata.Entity{}).Where("name LIKE ?", MarketAssetPrefix+"%").Count(&count)
 	return count
 }
 
@@ -711,12 +710,12 @@ func TestMarketCoverPreviewCachesDatabaseUpdateFailure(t *testing.T) {
 	fake.images["https://cdn3.ldstatic.com/db-failure.png"] = marketPNG(t, color.RGBA{B: 255, A: 255})
 	pack := packByUpstream(t, "group-db-failure")
 	marketCoverMisses.Delete(pack.Id)
-	if err := db.Connect().Exec(`CREATE TRIGGER fail_market_cover_update BEFORE UPDATE OF icon_file ON sticker_market_packs BEGIN SELECT RAISE(FAIL, 'blocked'); END`).Error; err != nil {
+	if err := db.Connect().Exec(`CREATE OR REPLACE FUNCTION fail_market_cover_update_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'blocked'; END $$; CREATE TRIGGER fail_market_cover_update BEFORE UPDATE OF icon_file ON sticker_market_packs FOR EACH ROW EXECUTE FUNCTION fail_market_cover_update_fn()`).Error; err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
 		marketCoverMisses.Delete(pack.Id)
-		db.Connect().Exec(`DROP TRIGGER IF EXISTS fail_market_cover_update`)
+		db.Connect().Exec(`DROP TRIGGER IF EXISTS fail_market_cover_update ON sticker_market_packs`)
 	})
 	if _, err := MarketCoverPreview(ctx, pack.Id); err == nil {
 		t.Fatal("database update failure was ignored")

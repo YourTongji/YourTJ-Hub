@@ -47,7 +47,7 @@ phrase6-v1 name components are embedded in the same binary; no runtime download 
 A source update does not rewrite confirmed names or persisted candidate batches.
 
 `Current`: the schema upgrade adds `anonymous_personas.show_content BOOLEAN NOT NULL DEFAULT TRUE`
-before AutoMigrate when the column is absent. SQLite and PostgreSQL preserve existing identities,
+before AutoMigrate when the column is absent. PostgreSQL preserves existing identities,
 avatar seeds and name-lock dates. Repeating the upgrade preserves a saved false value. The default
 keeps existing public profiles visible until the owner changes the preference. Backups include this
 column; restoring or serving an older binary without privacy support can expose hidden profile
@@ -90,4 +90,4 @@ be refreshed after a rename; clients must not publish private settings state to 
 Notification hydration and push retries use the public persona projection, not its private owner.
 
 See [product behavior](../product/anonymous-identity.md) and
-[deployment backup procedures](deployment.md#backup-and-sync-scripts-under-postgresql).
+[deployment backup procedures](deployment.md#offline-migration-and-database-backups).

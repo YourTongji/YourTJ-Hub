@@ -60,7 +60,7 @@ func (*RuleSet) BeforeDelete(*gorm.DB) error { return ErrImmutableRecord }
 
 // RulePublicationLock is mutable coordination state, not policy history. A
 // single row is written before rule publication reads the current version so
-// PostgreSQL and SQLite serialize publishers consistently.
+// PostgreSQL serialize publishers consistently.
 type RulePublicationLock struct {
 	ID          uint64 `gorm:"primaryKey;autoIncrement:false;not null;column:id"`
 	LockVersion uint64 `gorm:"not null;default:0;column:lock_version"`

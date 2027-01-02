@@ -79,7 +79,7 @@ func TestPublicReplyRebuildsProjectionBeforeQueuedRankAdvancesWatermark(t *testi
 			// A view/like job is already due. Run it after the reply commits but
 			// before reconcile gets a chance to detect the changed source.
 			mark()
-			replyAt := time.Now().Add(-time.Minute)
+			replyAt := time.Now().Truncate(time.Microsecond).Add(-time.Minute)
 			reply := posts.Entity{TopicId: topicID, UserId: newcomer, Content: "new public reply", FirstPublicAt: &replyAt, IsAnonymous: anonymous, VisibilityStatus: posts.VisibilityActive}
 			if err := postservice.CreateTopicPost(&reply, topic); err != nil {
 				t.Fatal(err)

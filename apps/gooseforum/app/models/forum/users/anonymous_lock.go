@@ -3,7 +3,7 @@ package users
 import "gorm.io/gorm"
 
 // LockAnonymousOwnerTx serializes persona writes across processes and rechecks
-// the live account. SQLite's write lock and PostgreSQL's row lock cover the same
+// the live account. PostgreSQL row locks cover the same
 // quota/creation critical section; cached credentials cannot revive a closed user.
 func LockAnonymousOwnerTx(tx *gorm.DB, id uint64) (EntityComplete, error) {
 	var user EntityComplete

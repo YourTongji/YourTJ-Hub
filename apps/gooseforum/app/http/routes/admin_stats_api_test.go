@@ -35,7 +35,7 @@ var statsRouteDay = time.Date(2026, 4, 7, 0, 0, 0, 0, time.Local)
 func setupAdminStatsTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(&postUserAction.Entity{}, &rolePermissionRs.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &postUserAction.Entity{}, &rolePermissionRs.Entity{}); err != nil {
 		t.Fatalf("migrate admin stats tables: %v", err)
 	}
 	// 统计是区间聚合读：必须清空同进程其他用例留下的内容行，否则合计无法断言。
@@ -54,7 +54,7 @@ func setupAdminStatsTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 func setupAdminStatsFailureTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(&rolePermissionRs.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &rolePermissionRs.Entity{}); err != nil {
 		t.Fatalf("migrate admin stats tables: %v", err)
 	}
 	adminAPI := router.Group("/api/admin",

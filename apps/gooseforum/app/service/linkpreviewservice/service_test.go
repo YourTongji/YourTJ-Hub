@@ -446,7 +446,7 @@ func TestResolvePrefersConfiguredOriginOverCampus(t *testing.T) {
 
 // --- 站内链接（resolveInternal）：resolve API 的隐私声明是「私密、隐藏、无权限
 // 资源不会通过 preview API 泄露标题、摘要或作者」，这里把声明钉到测试上。
-// go test 下 dbconnect.Connect() 自动落到内存 sqlite（与 contentdeleteservice
+// go test 下 dbconnect.Connect() 自动落到独立的 PostgreSQL 测试 schema（与 contentdeleteservice
 // 等服务层测试同一基建），种子数据使用专属 ID 段避免用例间串扰。 ---
 
 func setupInternalPreviewDB(t *testing.T) {

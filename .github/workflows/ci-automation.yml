@@ -3,9 +3,30 @@ on:
   workflow_call:
 permissions:
   contents: read
+env:
+  YOURTJ_TEST_PG_URL: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=postgres sslmode=disable"
+  TEST_PG_DSN: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=postgres sslmode=disable"
+  PGHOST: "127.0.0.1"
+  PGUSER: postgres
+  PGPASSWORD: postgres
+
 jobs:
   tools:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -13,6 +34,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
+      - name: Match snapshot client to PostgreSQL service
+        env:
+          PG_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: bash scripts/ci/pg-snapshot-client.sh
       - run: python3 -m unittest discover -s scripts/release -p 'test_*.py'
       - run: python3 -m unittest discover -s scripts/ci -p 'test_*.py'
       - run: python3 -m unittest discover -s scripts/mobile-release -p 'test_*.py'

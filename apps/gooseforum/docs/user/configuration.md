@@ -60,39 +60,12 @@ maxSessionLifetime = 15552000           # 单会话绝对最长生存期（秒�
 ```toml
 [db]
 migration = "on"                           # 数据库迁移: on, off
-backupSqlite = true                        # 是否定时备份 SQLite
-backupDir = "./storage/databasebackup/"    # 备份目录
-keep = 7                                   # 保留备份数量
-spec = "0 3 * * *"                         # 备份时间（Cron 表达式）
 ```
 
-**配置说明：**
-- `migration`: 数据库迁移开关，首次启动或版本升级时建议开启
-- `backupSqlite`: 是否启用 SQLite 自动备份
-- `backupDir`: 备份文件存储目录
-- `keep`: 保留的备份文件数量
-- `spec`: Cron 表达式，默认每天凌晨 3 点备份
+首次启动或版本升级时开启迁移。数据库与文件元数据使用同一 PostgreSQL 库，由部署脚本执行备份。
 
 #### [db.default] 主数据库配置
 
-```toml
-[db.default]
-connection = "sqlite"                          # 数据库类型: sqlite（本地开发）/ postgres（部署默认）
-path = "./storage/database/sqlite.db"           # SQLite 路径
-url = "host=db_host user=db_user password=db_pass dbname=db_name port=5432 sslmode=disable"  # PostgreSQL 连接字符串
-maxIdleConnections = 3                        # 最大空闲连接数
-maxOpenConnections = 5                       # 最大打开连接数
-maxLifeSeconds = 300                          # 连接最大生存时间（秒）
-```
-
-**SQLite 配置示例（本地开发/测试默认）：**
-```toml
-[db.default]
-connection = "sqlite"
-path = "./storage/database/sqlite.db"
-```
-
-**PostgreSQL 配置示例（部署默认）：**
 ```toml
 [db.default]
 connection = "postgres"

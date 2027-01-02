@@ -27,6 +27,8 @@ function mountCatalog(query: Partial<CourseCatalogPageProps['query']>) {
 test('更多筛选与快捷筛选都保留搜索框当前的课程名', async () => {
   const wrapper = mountCatalog({ keyword: '普通物理' })
   try {
+    expect(wrapper.find('[aria-controls="course-more-filters"]').exists()).toBe(false)
+    await wrapper.findAll('button').find(b => b.text() === '按课号浏览与筛选')!.trigger('click')
     await wrapper.get('[aria-controls="course-more-filters"]').trigger('click')
     const form = wrapper.get<HTMLFormElement>('#course-more-filters').element
     expect(new FormData(form).getAll('keyword')).toEqual(['普通物理'])

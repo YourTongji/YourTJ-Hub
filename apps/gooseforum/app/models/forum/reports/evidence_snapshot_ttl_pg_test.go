@@ -10,7 +10,7 @@ import (
 )
 
 // TestClearExpiredEvidenceSnapshotsPostgres 在 PostgreSQL 上验证证据快照 TTL 清理
-// 查询（review MEDIUM）：`evidence_snapshot != ''` 会对 json 列做 `json <> unknown`
+// 查询（review MEDIUM）：`evidence_snapshot != ”` 会对 json 列做 `json <> unknown`
 // 比较，PG 抛 42883。修复后 SQL 层不再与空字符串比较（只保留 IS NOT NULL），
 // 空快照交给 Go 层 evidenceSnapshotIsEmpty 过滤。由 TEST_PG_DSN 门控。
 func TestClearExpiredEvidenceSnapshotsPostgres(t *testing.T) {
@@ -84,7 +84,7 @@ func TestClearExpiredEvidenceSnapshotsPostgres(t *testing.T) {
 		t.Fatalf("cleared=%d, want >=1 (closed non-empty snapshot)", cleared)
 	}
 
-	// 用 PG 连接直接查证（Get 走全局 builder，指向测试库 sqlite，不能用于断言 PG 数据）。
+	// 用 PG 连接直接查证（Get 走全局 builder，指向测试库 postgres，不能用于断言 PG 数据）。
 	var gotClosed Entity
 	if err := db.Where("id = ?", 880001).First(&gotClosed).Error; err != nil {
 		t.Fatalf("read closed report on PG: %v", err)

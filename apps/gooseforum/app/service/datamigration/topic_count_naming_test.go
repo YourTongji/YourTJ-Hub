@@ -3,7 +3,8 @@ package datamigration
 import (
 	"testing"
 
-	"github.com/glebarez/sqlite"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"gorm.io/gorm"
 )
 
@@ -101,9 +102,9 @@ func TestMigrateTopicCountNamingSkipsCurrentSchema(t *testing.T) {
 
 func openTopicCountMigrationDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	return conn
 }

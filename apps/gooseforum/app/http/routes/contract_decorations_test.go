@@ -22,7 +22,7 @@ import (
 func setupDecorationHTTP(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(&decoration.Definition{}, &decoration.Entitlement{}, &decoration.Equipment{}, &decoration.Audit{}, &rolePermissionRs.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &decoration.Definition{}, &decoration.Entitlement{}, &decoration.Equipment{}, &decoration.Audit{}, &rolePermissionRs.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	for _, model := range []any{&decoration.Definition{}, &decoration.Entitlement{}, &decoration.Equipment{}, &decoration.Audit{}} {

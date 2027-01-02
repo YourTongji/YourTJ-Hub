@@ -186,7 +186,7 @@ func TestModerationApprovalActionReportHTTPContract(t *testing.T) {
 
 	t.Run("course review hide resolves the report and invalidates course detail cache", func(t *testing.T) {
 		conn, router := setupModerationApprovalActionContractTest(t)
-		if err := conn.AutoMigrate(
+		if err := ensureContractTables(conn,
 			&course.Entity{},
 			&course.TermEntity{},
 			&course.OfferingEntity{},
@@ -477,7 +477,7 @@ func contractAppealTopic(t *testing.T, conn *gorm.DB, topicID uint64, author *us
 
 func TestModerationApprovalActionAppealHTTPContract(t *testing.T) {
 	conn, router := setupModerationApprovalActionContractTest(t)
-	if err := conn.AutoMigrate(&moderationAppeals.Entity{}, &taskQueue.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &moderationAppeals.Entity{}, &taskQueue.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	author := createHTTPContractUser(t, conn, contractTestID())

@@ -42,7 +42,7 @@ func GetCourseStatsByPrimaryCodes(codes []string) (map[string]CourseStatsBrief, 
 // GetCourseStatsByPrimaryCodeTeacher 按 (主课号, 教师名) 查询课程评价摘要
 // （PK P13 course-review-brief 用）。复合身份模型下同 code 不同教师是独立卡：
 //   - teacherName 非空时优先精确匹配卡片身份教师（归一化比较）；命中返回该教师卡；
-//   - 未命中或 teacherName 为空时返回该 code 全部可见卡（id 升序，调用方取首条兜底），
+//   - 未命中或 teacherName 为空时返回该 code 全部可见卡（id 升序，调用方必须排除多解），
 //     兼容旧数据（卡片尚未回填 teacher_id）与无教师课程。
 func GetCourseStatsByPrimaryCodeTeacher(code, teacherName string) ([]CourseStatsBrief, error) {
 	if strings.TrimSpace(code) == "" {

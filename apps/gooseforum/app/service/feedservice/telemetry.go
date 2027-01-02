@@ -84,7 +84,7 @@ func verify(token string, key []byte, out any, maxBytes int) error {
 }
 func ParseTrace(token string, uid uint64, now time.Time) (Trace, error) {
 	var t Trace
-	if err := verify(token, traceKey, &t, 2048); err != nil {
+	if err := verify(token, traceSigner(), &t, 2048); err != nil {
 		return t, err
 	}
 	if t.User != uid || uid == 0 || len(t.Topics) == 0 || len(t.Topics) > 20 || t.Expires <= now.Unix() || t.Created > now.Unix() || t.Expires-t.Created > 6*3600 {
@@ -175,7 +175,7 @@ func CaptureServeVersion(uid uint64, actualFeed string, items []Candidate, varia
 	if !enqueue("serve", uid, row) {
 		return ""
 	}
-	return sign(t, traceKey)
+	return sign(t, traceSigner())
 }
 
 type Patch struct {
@@ -312,6 +312,9 @@ func CaptureActivity(uid uint64) {
 func localDay(t time.Time) string { return t.In(time.FixedZone("UTC+8", 8*3600)).Format("2006-01-02") }
 
 func flushTelemetry(ctx context.Context, c feedconfig.Config) error {
+	return drainTelemetry(ctx, c, true)
+}
+func drainTelemetry(ctx context.Context, c feedconfig.Config, worker bool) error {
 	queueMu.Lock()
 	if !c.Metrics {
 		dropped.Add(uint64(len(queue)))
@@ -322,6 +325,9 @@ func flushTelemetry(ctx context.Context, c feedconfig.Config) error {
 		sampleBytes = 0
 		queueMu.Unlock()
 		clearViewerMemory(0)
+		if !worker {
+			return nil
+		}
 		return rollupEvents(ctx)
 	}
 	n := min(50, len(queue))
@@ -408,6 +414,9 @@ func flushTelemetry(ctx context.Context, c feedconfig.Config) error {
 	}
 	if err := flushSample(ctx, c); err != nil {
 		return err
+	}
+	if !worker {
+		return nil
 	}
 	return rollupEvents(ctx)
 }
@@ -570,7 +579,7 @@ func TelemetryHealth() map[string]any {
 	if len(queue) > 0 {
 		lag = time.Since(queue[0].accepted).Milliseconds()
 	}
-	return map[string]any{"accepted": accepted.Load(), "dropped": dropped.Load(), "queueBytes": queueBytes, "queueLength": len(queue), "oldestQueuedMs": lag, "sampleQueueBytes": sampleBytes, "sampleQueueLength": len(sampleQueue), "backgroundFailures": backgroundFailures.Load(), "lastRankAt": lastRankAt.Load(), "previousEpochIncomplete": previousEpochIncomplete.Load(), "epoch": processEpoch}
+	return map[string]any{"accepted": accepted.Load(), "dropped": dropped.Load(), "queueBytes": queueBytes, "queueLength": len(queue), "oldestQueuedMs": lag, "sampleQueueBytes": sampleBytes, "sampleQueueLength": len(sampleQueue), "backgroundFailures": backgroundFailures.Load(), "lastRankAt": lastRankAt.Load(), "previousEpochIncomplete": previousEpochIncomplete.Load(), "epoch": currentEpoch()}
 }
 
 // Cleanup performs one bounded SQL delete per raw table. Composite keys use a
@@ -585,7 +594,7 @@ func Cleanup(ctx context.Context, now time.Time) error {
 		tuple := "(" + strings.Join(keys, ",") + ")"
 		cutoff := now
 		if table == "feed_seen_state" {
-			// Seen proofs store UTC instants; SQLite compares bound timestamp strings.
+			// Seen proofs store UTC instants.
 			cutoff = now.UTC()
 		}
 		sub := conn.Table(table).Select(strings.Join(keys, ",")).Where("expires_at <= ?", cutoff).Limit(500)

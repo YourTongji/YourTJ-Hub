@@ -217,7 +217,7 @@ class BackupScriptsTest(unittest.TestCase):
             root = pathlib.Path(tmp)
             (root / "main/storage/database").mkdir(parents=True)
             (root / "main/storage/oidc").mkdir(parents=True)
-            (root / "main/storage/database/file.db").write_bytes(b"sqlite-bytes")
+            (root / "main/storage/database/file.db").write_bytes(b"legacy")
             (root / "main/storage/oidc/signing_key.pem").write_text("PRIVATE", encoding="utf-8")
             (root / "main/config.toml").write_text(
                 '[db.default]\nconnection = "postgres"\nurl = "postgres://yourtj:secret@postgres/yourtj_main"\n',
@@ -277,14 +277,6 @@ exit 0
 """,
             )
             write_exec(
-                mock_bin / "sqlite3",
-                """#!/usr/bin/env python3
-import shutil, sys
-dst = sys.argv[2].split("'")[1]
-shutil.copyfile(sys.argv[1], dst)
-""",
-            )
-            write_exec(
                 mock_bin / "restic",
                 f"""#!/usr/bin/env bash
 echo "REPO=$RESTIC_REPOSITORY ARGS=$*" >> '{restic_log}'
@@ -309,10 +301,25 @@ exit 0
             )
             self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
 
+            cfg = root / "main/config.toml"
+            original = cfg.read_text()
+            for bad in [None, original + "\n[db.file]\n", "[db.default]\nconnection='sqlite'\n"]:
+                if bad is None:
+                    cfg.unlink()
+                else:
+                    cfg.write_text(bad)
+                before = docker_log.read_bytes()
+                failed = subprocess.run(["bash", str(SCRIPTS_DIR / "backup-r2.sh")], env=env, capture_output=True)
+                self.assertNotEqual(failed.returncode, 0)
+                self.assertEqual(before, docker_log.read_bytes())
+            cfg.write_text(original)
+
             dlog = docker_log.read_text(encoding="utf-8")
             self.assertIn("pgbackrest --stanza=main check", dlog)
             self.assertIn("pgbackrest --stanza=main backup --type=full", dlog)
             self.assertIn("pg_dump --format=custom --compress=6", dlog)
+            for transient in ("shared_flow", "shared_kv", "shared_feed_session"):
+                self.assertIn("--exclude-table-data=public." + transient, dlog)
             self.assertIn("pg_restore --list", dlog)
 
             rlog = restic_log.read_text(encoding="utf-8")
@@ -324,7 +331,7 @@ exit 0
             staged = staged_files.read_text(encoding="utf-8")
             self.assertIn("postgres/yourtj_main.dump", staged)
             self.assertIn("postgres/globals.sql", staged)
-            self.assertIn("main-storage/database/file.db", staged)
+            self.assertNotIn("main-storage/database/file.db", staged)
             self.assertIn("main-storage/oidc/signing_key.pem", staged)
             self.assertIn("config/main-config.toml", staged)
             self.assertIn("config/dot-env", staged)
@@ -368,7 +375,12 @@ exit 0
             mock_bin = root / "bin"
             mock_bin.mkdir()
 
-            def run_health(arch_row: str, pgb_stop: int, wal_kb: int = 102400):
+            def run_health(arch_row: str, pgb_stop: int, wal_kb: int = 102400, usage: int = 40):
+                write_exec(
+                    mock_bin / "df",
+                    f"#!/bin/sh\necho 'Filesystem 1024-blocks Used Available Capacity Mounted'\n"
+                    f"echo 'fixture 100 {usage} {100-usage} {usage}% /'\n",
+                )
                 pgb_json = json.dumps([
                     {
                         "name": "main",
@@ -424,6 +436,10 @@ PY
             self.assertIn("[ok] WAL archiving healthy", ok_res.stdout)
             self.assertIn("[ok] latest pgbackrest backup", ok_res.stdout)
             self.assertIn("[ok] latest restic snapshot", ok_res.stdout)
+
+            full_disk = run_health(f"on|100|0|{now - 300}|0|{now}|{ok_cmd}", now - 3600, usage=100)
+            self.assertNotEqual(full_disk.returncode, 0)
+            self.assertIn("disk usage", full_disk.stderr)
 
             # Failing archive_mode=off
             off_res = run_health(f"off|0|0|0|0|{now}|{ok_cmd}", now - 3600)

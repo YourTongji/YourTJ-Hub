@@ -7,20 +7,20 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gin-gonic/gin"
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/api"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/component"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userTotp"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userTotpRecoveryCodes"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
+	"github.com/gin-gonic/gin"
 )
 
 // setupTotpSetupTestDB migrates the tables the totp setup handler touches.
 func setupTotpSetupTestDB(t *testing.T) {
 	t.Helper()
 	conn := db.Connect()
-	if err := conn.AutoMigrate(&users.EntityComplete{}, &userTotp.Entity{}, &userTotpRecoveryCodes.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &users.EntityComplete{}, &userTotp.Entity{}, &userTotpRecoveryCodes.Entity{}); err != nil {
 		t.Fatalf("migrate totp setup tables: %v", err)
 	}
 	conn.Where("1 = 1").Delete(&userTotpRecoveryCodes.Entity{})

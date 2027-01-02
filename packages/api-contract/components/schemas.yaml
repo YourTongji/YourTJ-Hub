@@ -2106,10 +2106,110 @@ ReviewListResponse:
               $ref: '#/ReviewListResult'
     - $ref: '#/ApiFailure'
 
+AcademyPerson:
+  type: object
+  required: [id, name]
+  properties:
+    id: { type: integer, format: uint64, minimum: 1 }
+    name: { type: string }
+
+AcademyStats:
+  type: object
+  required: [reviews, ratings, sum]
+  properties:
+    reviews: { type: integer, minimum: 0 }
+    ratings: { type: integer, minimum: 0 }
+    sum: { type: integer, minimum: 0 }
+
+AcademyIdentity:
+  type: object
+  required: [id, title, creditX10, audience]
+  properties:
+    id: { type: integer, format: uint64, minimum: 1 }
+    title: { type: string }
+    creditX10: { type: [integer, 'null'], minimum: 0 }
+    audience: { type: string, enum: [undergraduate, graduate] }
+
+AcademyClass:
+  type: object
+  required: [sectionId, batchId, calendarId, teachingClassId, offeringId, cardId, code, newCode, classCode, displayCode, campus, faculty, term, assessment, language, schedule, teachers]
+  properties:
+    sectionId: { type: integer, format: uint64, minimum: 1 }
+    batchId: { type: integer, format: uint64, minimum: 1 }
+    calendarId: { type: integer, format: uint64, minimum: 1 }
+    teachingClassId: { type: integer, format: uint64, minimum: 1 }
+    offeringId: { type: integer, format: uint64, minimum: 0 }
+    cardId: { type: integer, format: uint64, minimum: 0 }
+    code: { type: string }
+    newCode: { type: string }
+    classCode: { type: string }
+    displayCode: { type: string }
+    campus: { type: string }
+    faculty: { type: string }
+    term: { type: string }
+    assessment: { type: string }
+    language: { type: string }
+    schedule: { type: string }
+    teachers: { type: array, items: { $ref: '#/AcademyPerson' } }
+
+AcademyOption:
+  type: object
+  required: [scope, members, stats, classCount, classes, historical]
+  properties:
+    scope: { type: string, enum: [teacher, team, unknown] }
+    members: { type: array, items: { $ref: '#/AcademyPerson' } }
+    stats: { $ref: '#/AcademyStats' }
+    classCount: { type: integer, minimum: 0 }
+    classes: { type: array, items: { $ref: '#/AcademyClass' } }
+    historical: { type: boolean }
+
+AcademyResult:
+  type: object
+  required: [id, title, creditX10, audience, stats, options, related]
+  properties:
+    id: { type: integer, format: uint64, minimum: 1 }
+    title: { type: string }
+    creditX10: { type: [integer, 'null'], minimum: 0 }
+    audience: { type: string, enum: [undergraduate, graduate] }
+    stats: { $ref: '#/AcademyStats' }
+    options: { type: array, items: { $ref: '#/AcademyOption' } }
+    related: { type: array, items: { $ref: '#/AcademyIdentity' } }
+
+AcademyPage:
+  type: object
+  required: [version, calendarId, total, items]
+  properties:
+    version: { type: integer, format: uint64, minimum: 0 }
+    calendarId: { type: integer, format: uint64, minimum: 0 }
+    total: { type: integer, minimum: 0 }
+    items: { type: array, items: { $ref: '#/AcademyResult' } }
+
+AcademySelection:
+  type: object
+  required: [sectionId, batchId, scope]
+  properties:
+    sectionId: { type: integer, format: uint64, minimum: 1 }
+    batchId: { type: integer, format: uint64, minimum: 1 }
+    scope: { type: string, enum: [teacher, team, course] }
+    teacherId: { type: integer, format: uint64, minimum: 1 }
+
+AcademyPageResponse:
+  oneOf:
+    - allOf:
+        - $ref: '#/ApiSuccess'
+        - type: object
+          required: [result]
+          properties:
+            result:
+              $ref: '#/AcademyPage'
+    - $ref: '#/ApiFailure'
+
 ReviewWriteRequest:
   type: object
   required: [offeringId, rating, content]
   properties:
+    target:
+      $ref: '#/AcademySelection'
     offeringId:
       type: integer
       format: uint64

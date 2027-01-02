@@ -1,9 +1,10 @@
-// Package filemigrateservice migrates existing SQLite BLOB files to the
+// Package filemigrateservice migrates existing database files to the
 // configured object storage provider. It runs either as a taskQueue worker
 // (admin panel entry) or as a blocking CLI command.
 package filemigrateservice
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -213,7 +214,18 @@ func migrateFiles(
 				}
 				continue
 			}
-			if err := provider.Save(ctx, row.Name, row.Data, row.Type); err != nil {
+			err := provider.Save(ctx, row.Name, row.Data, row.Type)
+			if err == nil && clearAfterMigrate {
+				var remote []byte
+				remote, _, err = provider.Get(ctx, row.Name)
+				if err == nil && !bytes.Equal(remote, row.Data) {
+					err = fmt.Errorf("remote content differs after migration")
+				}
+				if err == nil {
+					err = clearContent(row.Name)
+				}
+			}
+			if err != nil {
 				if ctx.Err() != nil {
 					// 上下文取消/超时不是存储失败：不计数、不触发 fail-fast，
 					// 先报告本批进度（持久化到取消点）再传播取消错误。
@@ -244,11 +256,7 @@ func migrateFiles(
 			if !batchFailed {
 				lastID = row.Id
 			}
-			if clearAfterMigrate {
-				if err := clearContent(row.Name); err != nil {
-					slog.Error("clear migrated blob failed", "name", row.Name, "err", err)
-				}
-			}
+
 		}
 
 		report()

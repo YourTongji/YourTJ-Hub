@@ -62,9 +62,6 @@ func sweepInbox(ctx context.Context, db *gorm.DB, now time.Time, limit int) (swe
 		tasks := func() *gorm.DB {
 			ongoing := tx.Model(&inboxmail.CampaignRunEntity{}).Select("1").Where("task_id=task_queue.id AND status NOT IN ?", terminal)
 			at := "processed_at < ?"
-			if tx.Name() == "sqlite" {
-				at = "julianday(processed_at) < julianday(?)"
-			}
 			return tx.Model(&taskQueue.Entity{}).Where("type=? AND NOT EXISTS (?)", DispatchTaskType, ongoing).
 				Where("((status=? AND "+at+") OR (status=? AND "+at+"))", taskQueue.StatusSuccess, now.Add(-successRetention), taskQueue.StatusFailed, now.Add(-failureRetention))
 		}

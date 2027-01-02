@@ -75,7 +75,7 @@ func TestDirectUploadMinIOReplay(t *testing.T) {
 			// Image reads consult the stored provider mode independently of Current.
 			// Keep that mode aligned without persisting the temporary credentials.
 			persistContractStorageSettings(t, conn, pageConfig.StorageSettings{Provider: storageservice.ProviderS3})
-			// Keep the real route, middleware, metadata adapter and SQLite stores;
+			// Keep the real route, middleware, metadata adapter and PostgreSQL stores;
 			// replace the helper's fake before making any upload request.
 			storageservice.SetCurrentForTest(provider)
 			user := createHTTPContractUser(t, conn, contractTestID())
@@ -211,6 +211,10 @@ func TestDirectUploadMinIOReplay(t *testing.T) {
 			data, contentType, err = provider.Get(ctx, first.Filename)
 			if err != nil || !bytes.Equal(data, contractTinyPNG) || contentType != "image/png" {
 				t.Fatalf("cleanup changed published snapshot: type=%s error=%v", contentType, err)
+			}
+			part := getImageWithHeaders(router, first.URL, token, map[string]string{"Range": "bytes=1-4"})
+			if part.Code != http.StatusPartialContent || !bytes.Equal(part.Body.Bytes(), contractTinyPNG[1:5]) {
+				t.Fatalf("OSS range status %d length %d", part.Code, part.Body.Len())
 			}
 			read := serveDirectUploadJSON(router, http.MethodGet, first.URL, "", token)
 			if read.Code != http.StatusOK || !bytes.Equal(read.Body.Bytes(), contractTinyPNG) || read.Header().Get("Content-Type") != "image/png" {

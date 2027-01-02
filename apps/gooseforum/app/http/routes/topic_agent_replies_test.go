@@ -105,7 +105,7 @@ func TestTopicAgentRepliesSettingHTTP(t *testing.T) {
 func TestAgentReplyPolicyAtTransactionAndReview(t *testing.T) {
 	setupHTTPContractTest(t)
 	conn := setupAgentForumTestDB(t)
-	if err := conn.AutoMigrate(&moderationDecision.Entity{}, &eventNotification.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &moderationDecision.Entity{}, &eventNotification.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	agentID, _ := createAgentForumAgent(t, conn, "transaction-policy-agent")

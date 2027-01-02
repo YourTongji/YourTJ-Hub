@@ -25,7 +25,7 @@ import (
 func setupAdminTopicsContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&rolePermissionRs.Entity{},
 		&optRecord.Entity{},
 		&moderationLog.Entity{},

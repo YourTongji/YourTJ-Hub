@@ -88,23 +88,28 @@ var (
 	userPublicProfileCache = localcache.Cache[UserPublicProfile]{MaxEntries: cacheconfig.Current().UserPublicProfile}
 )
 
-// GetUserInfo returns the cached account snapshot for one user, loading it on
-// demand. Invalidation (see InvalidateUserInfoCache) also drops any in-flight
-// load, so a stale row is never written back into the cache.
+// GetUserInfo returns the account snapshot for one user. A standalone process
+// can cache it because account writes invalidate its own in-flight loads.
 func GetUserInfo(userID uint64) (UserInfo, bool) {
 	user, found, err := LookupSessionUser(context.Background(), userID)
 	return user, found && err == nil
 }
 
-// LookupSessionUser uses the shared account cache without classifying a
-// temporary read failure as a missing account.
+// LookupSessionUser distinguishes an unavailable database from a missing user.
+// Replicas must observe committed role, freeze and token changes even after a
+// missed notification. A cached public profile is never authorization evidence.
 func LookupSessionUser(ctx context.Context, userID uint64) (UserInfo, bool, error) {
 	if userID == 0 {
 		return UserInfo{}, false, nil
 	}
-	user, err := userInfoCache.GetOrLoadE(userInfoKey(userID), func() (UserInfo, error) {
-		// Cache misses share one query. A cancelled caller must not fail its peers.
-		loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	shared := cacheconfig.SharedState()
+	load := func() (UserInfo, error) {
+		parent := ctx
+		if !shared {
+			// A canceled caller must not abort a coalesced cache miss.
+			parent = context.WithoutCancel(ctx)
+		}
+		loadCtx, cancel := context.WithTimeout(parent, 3*time.Second)
 		defer cancel()
 		entity, err := users.GetWithContext(loadCtx, userID)
 		if errors.Is(err, gorm.ErrRecordNotFound) || (err == nil && entity.Id == 0) {
@@ -114,7 +119,14 @@ func LookupSessionUser(ctx context.Context, userID uint64) (UserInfo, bool, erro
 			return UserInfo{}, err
 		}
 		return userInfoFromEntity(entity), nil
-	}, userInfoTTL)
+	}
+	var user UserInfo
+	var err error
+	if shared {
+		user, err = load()
+	} else {
+		user, err = userInfoCache.GetOrLoadE(userInfoKey(userID), load, userInfoTTL)
+	}
 	if errors.Is(err, errUserNotFound) {
 		return UserInfo{}, false, nil
 	}

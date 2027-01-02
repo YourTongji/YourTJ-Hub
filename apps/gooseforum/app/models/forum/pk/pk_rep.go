@@ -43,7 +43,7 @@ func GetCalendarByAudienceID(audience Audience, id uint64) (CalendarEntity, erro
 }
 
 // GetCalendarByIDTx 事务内按 calendarId 返回学期实体（P13 学期 → course_term 映射用）。
-// 物化链在事务中解析 term 时必须使用本函数：全局句柄在 SQLite 单连接池下会与事务
+// 物化链在事务中解析 term 时必须使用本函数：全局句柄在 PostgreSQL 单连接池下会与事务
 // 互相等待（死锁）。
 func GetCalendarByIDTx(tx *gorm.DB, id uint64) (CalendarEntity, error) {
 	return GetCalendarByAudienceIDTx(tx, AudienceUndergraduate, id)
@@ -104,6 +104,10 @@ func CreateFetchLogForAudience(audience Audience, calendarId uint64) (*FetchLogE
 // running_key 由 status 派生：running 时置 calendar_id，其余（completed/failed）置 NULL——
 // 调用方不可能写出行与 running_key 不一致的脏状态。
 func SaveFetchLog(entity *FetchLogEntity) error {
+	return SaveFetchLogTx(db.Connect(), entity)
+}
+
+func SaveFetchLogTx(tx *gorm.DB, entity *FetchLogEntity) error {
 	if entity.Status == FetchStatusRunning {
 		entity.RunningKey = &entity.CalendarId
 		now := time.Now()
@@ -111,8 +115,8 @@ func SaveFetchLog(entity *FetchLogEntity) error {
 	} else {
 		entity.RunningKey = nil
 	}
-	res := fetchLogBuilder().Where("id = ? AND lease_version = ? AND status = ?", entity.Id, entity.LeaseVersion, FetchStatusRunning).Select(
-		"status", "total_pages", "last_committed_page", "rows_written", "error_msg", "started_at", "finished_at", "running_key", "updated_at",
+	res := tx.Model(&FetchLogEntity{}).Where("id = ? AND lease_version = ? AND status = ?", entity.Id, entity.LeaseVersion, FetchStatusRunning).Select(
+		"stage", "status", "total_pages", "last_committed_page", "rows_written", "error_msg", "started_at", "finished_at", "running_key", "updated_at",
 	).Updates(entity)
 	if res.Error != nil {
 		return fmt.Errorf("pk: save fetch log: %w", res.Error)
@@ -454,8 +458,12 @@ func ListTeacherTimeslotSource(calendarIds []uint64) ([]TeacherTimeslotSourceRow
 }
 
 func ListTeacherTimeslotSourceForAudience(audience Audience, calendarIds []uint64) ([]TeacherTimeslotSourceRow, error) {
+	return ListTeacherTimeslotSourceTx(db.Connect(), audience, calendarIds)
+}
+
+func ListTeacherTimeslotSourceTx(tx *gorm.DB, audience Audience, calendarIds []uint64) ([]TeacherTimeslotSourceRow, error) {
 	var rows []TeacherTimeslotSourceRow
-	b := db.Connect().Table(teacherTableName+" AS t").
+	b := tx.Table(teacherTableName+" AS t").
 		Select("cd.audience AS audience, cd.calendar_id AS calendar_id, t.teaching_class_id AS teaching_class_id, t.teacher_code AS teacher_code, t.teacher_name AS teacher_name, t.arrange_info_text AS arrange_info_text").
 		Joins("JOIN "+courseDetailTableName+" AS cd ON cd.audience = t.audience AND cd.id = t.teaching_class_id").
 		Where("cd.audience = ?", audience)

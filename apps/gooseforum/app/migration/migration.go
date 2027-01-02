@@ -4,11 +4,18 @@ import (
 	_ "embed"
 	"fmt"
 	"log/slog"
-	"regexp"
 	"strconv"
 	"strings"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/feedservice"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/kvstore"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/captchaOpt"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/ratelimit"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/academy"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/setting"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/chat/imConversations"
@@ -89,11 +96,22 @@ func M() error {
 	if !setting.UseMigration() {
 		return nil
 	}
+	// PostgreSQL CREATE OR REPLACE FUNCTION and trigger DDL race across
+	// concurrent Web and worker startups. Never serve an unverified schema
+	// after a lock acquisition failure, even if optional data work can defer.
+	unlock, err := acquireVersionedMigrationLock()
+	if err != nil {
+		return fmt.Errorf("acquire startup schema lock: %w", err)
+	}
+	defer unlock()
 	if err := migrateSchema(); err != nil {
 		return err
 	}
 	return runVersionedDataMigrations()
 }
+
+//go:embed coordination.sql
+var coordinationDDL string
 
 func migrateSchema() error {
 	var err error
@@ -104,9 +122,6 @@ func migrateSchema() error {
 	}
 	if err = validateUniqueUsernames(db); err != nil {
 		return fmt.Errorf("dbconnect migration preflight failed: %w", err)
-	}
-	if err = upgradeCourseReviewLegacySchema(db); err != nil {
-		return fmt.Errorf("dbconnect course_review legacy upgrade failed: %w", err)
 	}
 	if err = dedupeWikiRevisionNumbers(db); err != nil {
 		return fmt.Errorf("dbconnect wiki revision dedupe failed: %w", err)
@@ -150,6 +165,15 @@ func migrateSchema() error {
 		// 进程管理器会因此把实例标记为启动失败，触发回滚或告警。
 		return fmt.Errorf("dbconnect migration err: %w", err)
 	}
+	if err = db.Exec(ratelimit.Schema + ";" + captchaOpt.Schema + ";" + kvstore.Schema + ";" + feedservice.SessionSchema).Error; err != nil {
+		return err
+	}
+	if err = db.Exec(coordinationDDL).Error; err != nil {
+		return err
+	}
+	if err = academy.Install(db); err != nil {
+		return fmt.Errorf("academy migration: %w", err)
+	}
 	if err = xpmodel.EnsureAppendOnlyGuards(db); err != nil {
 		return fmt.Errorf("dbconnect XP append-only guard migration failed: %w", err)
 	}
@@ -158,13 +182,6 @@ func migrateSchema() error {
 		return fmt.Errorf("dbconnect campus identity reservation backfill failed: %w", err)
 	}
 
-	db4file := db4fileconnect.Connect()
-	if err = db4file.AutoMigrate(
-		&filedata.Entity{},
-	); err != nil {
-		return fmt.Errorf("db4fileconnect migration err: %w", err)
-	}
-	slog.Info("db4fileconnect migration end")
 	return nil
 }
 
@@ -172,7 +189,7 @@ func migrateSchema() error {
 // without changing the shared table layout. Calendar/course/teacher IDs are
 // scoped by pk.ScopeID at write time, while external_id keeps the upstream
 // value for cross-audience reconciliation. Natural-key dictionaries need a
-// table rebuild because SQLite cannot alter a primary key and PostgreSQL's
+// table rebuild because PostgreSQL
 // AutoMigrate does not replace an existing primary-key constraint. This applies
 // to natural-key dictionaries and the audience-scoped relation/projection tables.
 func upgradePkAudienceSchema(db *gorm.DB) error {
@@ -276,7 +293,7 @@ func rebuildPkAudienceDictionary(db *gorm.DB, tableName string, model any, colum
 				return fmt.Errorf("drop stale %s: %w", tempTable, err)
 			}
 		}
-		// SQLite and PostgreSQL keep index names at schema scope, so the
+		// PostgreSQL keep index names at schema scope, so the
 		// indexes on the legacy table would collide with the model-driven
 		// indexes created on the temporary table. Drop only the legacy
 		// indexes; the recreated table will get the same definitions back.
@@ -368,7 +385,7 @@ func validateUniqueUserEmails(db *gorm.DB) error {
 // (kind, manifest_hash) 复合唯一、索引名不变。两个必须显式处理的坑：
 //  1. GORM AutoMigrate 按索引名判重，同名旧索引不会被重建——不删旧索引，存量库上
 //     同一 manifest 包的 catalog/reviews 两次导入（相同 manifest_hash）会撞旧唯一约束。
-//  2. 依赖 AutoMigrate 补 kind 列会触发 SQLite 整表重建，实测存量行数据丢失；
+//  2. 升级时保留已有 kind 值。
 //     必须显式 ALTER TABLE ADD COLUMN（带默认值，保留存量数据）。
 func upgradeImportRunCompositeIndex(db *gorm.DB) error {
 	if !db.Migrator().HasTable("course_import_run") {
@@ -391,7 +408,7 @@ func upgradeImportRunCompositeIndex(db *gorm.DB) error {
 
 // upgradeTopicAgentCommentPolicy 为存量库补 topics.agent_comment_disabled 列
 // （管理端「Agent 评论策略」按主题禁止 Agent 评论）。全新库由 AutoMigrate 建列；
-// SQLite 存量库依赖 AutoMigrate 补列会整表重建，必须显式 ALTER TABLE。
+// 存量库显式 ALTER TABLE，保留已有设置。
 // 默认 false（允许 Agent 评论），存量行语义不变。
 func upgradeTopicAgentCommentPolicy(db *gorm.DB) error {
 	if !db.Migrator().HasTable(&topics.Entity{}) {
@@ -407,7 +424,7 @@ func upgradeTopicAgentCommentPolicy(db *gorm.DB) error {
 	return nil
 }
 
-// Add the preference without rebuilding SQLite's retained persona table.
+// Add the preference without rebuilding the retained persona table.
 // Existing personas keep their public history until the owner explicitly hides it.
 func upgradeAnonymousProfilePrivacy(db *gorm.DB) error {
 	if !db.Migrator().HasTable(&identity.Persona{}) || db.Migrator().HasColumn(&identity.Persona{}, "show_content") {
@@ -421,8 +438,7 @@ func upgradeAnonymousProfilePrivacy(db *gorm.DB) error {
 
 // upgradeTopicRepostQuoteSchema adds repost_count and quote_topic_id to topics
 // and reposted_at to topic_user_action via explicit ALTER TABLE before
-// AutoMigrate so existing SQLite databases never trigger a destructive table
-// rebuild. Indexes (idx_topics_quote_topic, idx_tua_user_repost) are created
+// AutoMigrate to preserve existing rows. Indexes (idx_topics_quote_topic, idx_tua_user_repost) are created
 // immediately afterward by AutoMigrate on both fresh and upgraded schemas.
 func upgradeTopicRepostQuoteSchema(db *gorm.DB) error {
 	if db.Migrator().HasTable(&topics.Entity{}) {
@@ -441,10 +457,7 @@ func upgradeTopicRepostQuoteSchema(db *gorm.DB) error {
 	}
 	if db.Migrator().HasTable(&topicUserAction.Entity{}) {
 		if !db.Migrator().HasColumn(&topicUserAction.Entity{}, "reposted_at") {
-			columnType := "TIMESTAMP"
-			if db.Dialector.Name() == "postgres" {
-				columnType = "TIMESTAMPTZ"
-			}
+			columnType := "TIMESTAMPTZ"
 			if err := db.Exec("ALTER TABLE topic_user_action ADD COLUMN reposted_at " + columnType + " NULL").Error; err != nil {
 				return fmt.Errorf("add topic_user_action.reposted_at column: %w", err)
 			}
@@ -457,8 +470,7 @@ func upgradeTopicRepostQuoteSchema(db *gorm.DB) error {
 // upgradeCourseTeacherIdentity 把 course 身份从「一门课一个 primary_code」
 // 升级为「(primary_code, teacher_id) 复合身份」（issue #326）：
 //  1. teacher_id 列：存量库显式 ALTER TABLE ADD COLUMN（NOT NULL DEFAULT 0，
-//     0 = 无教师哨兵值），不依赖 AutoMigrate——SQLite 依赖 AutoMigrate 补列会
-//     整表重建丢数据。
+//     0 = 无教师哨兵值），保留存量数据。
 //  2. 唯一索引 uniq_course_primary_code（单列）→ uniq_course_code_teacher
 //     (primary_code, teacher_id) 复合：GORM AutoMigrate 按索引名判重，
 //     同名旧索引不会被重建，必须先显式 DropIndex 旧索引。
@@ -513,8 +525,7 @@ func upgradeCourseAiSummaryStatusIndex(db *gorm.DB) error {
 //   - course_offering.teaching_class_id：教学班持久关联（offering 权威写入源 = PK 物化链）；
 //   - course_instructor.teacher_code：教师身份主锚（替代仅有 (name, department) 自然键）。
 //
-// 存量库显式 ALTER TABLE ADD COLUMN（带默认值），不依赖 AutoMigrate——SQLite 依赖
-// AutoMigrate 补列会整表重建丢数据。
+// 存量库显式 ALTER TABLE ADD COLUMN（带默认值），保留已有值。
 // 回填（一次性，双方言）：
 //   - offering.teaching_class_id ← course_source_ref.external_id 首段（"{class_id}-{course_ext}"，
 //     EntityTypeOffering；other-* 虚拟班非数字首段保持 0）；
@@ -780,6 +791,7 @@ func SchemaModels() []any {
 		&pk.PlanSyncOwner{},
 		&pk.PlanItem{},
 		&eventNotification.Entity{},
+		&filedata.Entity{},
 		&fileUsage.Entity{},
 		&moderationLog.Entity{},
 		&moderationDecision.Entity{},
@@ -856,142 +868,6 @@ func SchemaModels() []any {
 	}...)
 }
 
-// upgradeCourseReviewLegacySchema 把存量 course_review 表升级到 B3 清理所需
-// 的新形态（issue #175，security 复审 F1）：
-//   - author_user_id NOT NULL → nullable（清理置 NULL 释放唯一索引占位）
-//   - deleted_at 从 gorm.DeletedAt 语义列 → 普通时间列（隔离窗口锚点）
-//
-// PostgreSQL：AutoMigrate 对 DROP NOT NULL 走 ALTER COLUMN，不重建表、
-// 不丢数据，无需干预（由 PG 迁移测试覆盖）。
-// SQLite：GORM 的整表重建（temp 表 + INSERT SELECT）只复制"列变化检测"
-// 涉及的列——author_user_id NOT NULL→nullable 触发重建时**不复制该列**，
-// 全部落 DEFAULT 0，与存量真实作者值冲突（唯一索引 2067），AutoMigrate 直接
-// 失败。因此 SQLite 下先手工全列重建（临时表 + 全列复制 + 改名 + 重建索引），
-// 保留 author_user_id 数据，再让 AutoMigrate 走新形态。
-// 仅检测旧形态（author_user_id 为 NOT NULL）时执行；新库/已升级库跳过。
-// 方言判断用 db.Dialector.Name()（测试连接与全局连接解耦）。
-func upgradeCourseReviewLegacySchema(db *gorm.DB) error {
-	if db.Dialector.Name() != "sqlite" {
-		return nil // PG 由 AutoMigrate ALTER COLUMN 处理
-	}
-	if !db.Migrator().HasTable(courseReviewTableName) {
-		// 原表缺失：先检测半迁移状态（oierxjn 复审 P1）——旧的非事务重建
-		// 若在 DROP course_review 成功、RENAME 之前中断，course_review 不
-		// 存在但 course_review__upgrade 仍含已复制的历史课评。此时必须
-		// rename 恢复临时表（含数据），而不是当全新库建空表（否则历史数据
-		// 滞留 upgrade 表、业务不可见）。
-		if db.Migrator().HasTable("course_review__upgrade") {
-			slog.Warn("migration: course_review missing but course_review__upgrade present — restoring half-migrated data")
-			err := db.Transaction(func(tx *gorm.DB) error {
-				if err := tx.Exec(`ALTER TABLE course_review__upgrade RENAME TO course_review`).Error; err != nil {
-					return fmt.Errorf("restore course_review from half-migrated upgrade table: %w", err)
-				}
-				return nil
-			})
-			if err != nil {
-				return err
-			}
-			// 恢复后继续走下方旧形态检测（upgrade 表为 gorm 模型驱动的新
-			// 形态——author_user_id nullable，检测会跳过重建，直接返回）。
-			// 若恢复的是更早的非事务版本遗留（author_user_id NOT NULL），
-			// 则进入正常重建流程。
-		} else {
-			return nil // 全新库，AutoMigrate 直接建新形态
-		}
-	}
-	// 检查 author_user_id 是否仍为 NOT NULL（旧形态）：
-	// 读 sqlite_master 的表定义 SQL 做匹配——PRAGMA table_info 的 notnull
-	// 列在 glebarez/sqlite 下无法可靠映射到 bool 字段，弃用。
-	var ddl struct {
-		SQL string
-	}
-	if err := db.Raw("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", courseReviewTableName).Scan(&ddl).Error; err != nil {
-		return fmt.Errorf("inspect course_review DDL: %w", err)
-	}
-	lower := strings.ToLower(ddl.SQL)
-	if !strings.Contains(lower, "author_user_id") {
-		return nil // 非预期表，交给 AutoMigrate
-	}
-	// 旧形态判定：author_user_id 列定义段含 NOT NULL（新模型为 nullable）。
-	re := regexp.MustCompile(`author_user_id[^,]*`)
-	colDef := re.FindString(lower)
-	if !strings.Contains(colDef, "not null") {
-		return nil // 已是新形态（nullable），交给 AutoMigrate
-	}
-
-	// 旧形态：手工全列重建（保留 author_user_id 数据与唯一索引）。
-	// 整个序列（删旧索引 → CREATE temp → INSERT SELECT → DROP → RENAME）
-	// 包进 db.Transaction：SQLite 事务性 DDL 下，任意点崩溃（如 DROP 后、
-	// RENAME 前进程退出）全量回滚，旧表完整、重启重试（security F1 与
-	// spec F1 同根因——此前 autocommit 的崩溃窗口会把存量数据滞留在孤儿
-	// 临时表，preflight 走"全新库"分支静默丢数据，或临时表残留导致重启
-	// 卡死）。
-	//
-	// 孤儿临时表兜底（spec F1）：事务回滚覆盖普通错误与可恢复崩溃；进程
-	// SIGKILL 等无法回滚的极端场景下，SQLite 崩溃恢复语义（journal/WAL）
-	// 通常也会撤销未提交 DDL，但为绝对自愈，此处主动清理历史残留的
-	// course_review__upgrade（若有）——CREATE 无 IF NOT EXISTS，残留会令
-	// 重启永久卡死（already exists → os.Exit(1)）。清理先于事务，带 Warn
-	// 日志便于诊断。
-	//
-	// 多实例并发（security 复审 F2）：两实例同时 preflight 时后到者 CREATE
-	// temp 报 already exists → 返回错误 → 迁移失败退出 → 进程管理器重启 →
-	// 先到者已完成则跳过。数据安全（fail-safe）但有一次启动失败噪音；
-	// SQLite 无 advisory lock，事务包裹 + 孤儿清理兜底后错误重试成本低，
-	// 容忍现状。
-	if db.Migrator().HasTable("course_review__upgrade") {
-		slog.Warn("migration: dropping orphan course_review__upgrade from a previous interrupted upgrade")
-		if err := db.Exec(`DROP TABLE course_review__upgrade`).Error; err != nil {
-			return fmt.Errorf("drop orphan course_review__upgrade: %w", err)
-		}
-	}
-	err := db.Transaction(func(tx *gorm.DB) error {
-		// 1) 先删旧表索引（SQLite 索引名 schema 级唯一；旧表的
-		// idx_course_review_* / uniq_course_review_offering_author 与
-		// CreateTable 将建的索引同名冲突）。事务回滚时 DROP INDEX 一并
-		// 撤销，旧表索引完整。
-		for _, idx := range []string{
-			"uniq_course_review_offering_author",
-			"idx_course_review_offering",
-			"idx_course_review_author",
-			"idx_course_review_status",
-		} {
-			if err := tx.Migrator().DropIndex(&course.ReviewEntity{}, idx); err != nil {
-				return fmt.Errorf("drop legacy course_review index %s: %w", idx, err)
-			}
-		}
-		// 2) 临时表（新形态：author_user_id 可空、deleted_at 普通列）。
-		// 用 gorm Migrator.CreateTable 模型驱动生成——与 ReviewEntity 精确
-		// 一致。手写 DDL 与 gorm 期望的细微差异会触发 AutoMigrate 的渐进
-		// 整表重建（每轮只复制部分列，多轮累积丢列，实测 6 轮后丢数据）；
-		// 模型驱动后 AutoMigrate 无差异可检，不再重建。⚠️ 未来加列自动跟随
-		// （security 复审 F3 消除硬编码漂移）。
-		if err := tx.Table("course_review__upgrade").Migrator().CreateTable(&course.ReviewEntity{}); err != nil {
-			return fmt.Errorf("create course_review upgrade table: %w", err)
-		}
-		// 3) 全列复制（含 author_user_id——gorm 自动重建会漏掉的列）
-		if err := tx.Exec(`INSERT INTO course_review__upgrade
-			(id, offering_id, author_user_id, rating, content, is_anonymous, status,
-			 legacy_helpful_count, source, created_at, updated_at, deleted_at)
-			SELECT id, offering_id, author_user_id, rating, content, is_anonymous, status,
-			       legacy_helpful_count, source, created_at, updated_at, deleted_at
-			FROM course_review`).Error; err != nil {
-			return fmt.Errorf("copy course_review data: %w", err)
-		}
-		// 4) 原子替换（temp 已含唯一索引与普通索引，RENAME 后随表保留）
-		if err := tx.Exec(`DROP TABLE course_review`).Error; err != nil {
-			return fmt.Errorf("drop legacy course_review: %w", err)
-		}
-		if err := tx.Exec(`ALTER TABLE course_review__upgrade RENAME TO course_review`).Error; err != nil {
-			return fmt.Errorf("rename course_review: %w", err)
-		}
-		return nil
-	})
-	return err
-}
-
-const courseReviewTableName = "course_review"
-
 const courseTableName = "course"
 
 // dedupeWikiRevisionNumbers 在 AutoMigrate 创建 uniq_wiki_rev_page_no 唯一索引前，
@@ -1041,7 +917,7 @@ func dedupeWikiRevisionNumbers(db *gorm.DB) error {
 	return nil
 }
 
-// Preserve legacy SQLite rows when adding immutable Agent causal metadata.
+// Preserve legacy PostgreSQL rows when adding immutable Agent causal metadata.
 func upgradePostAgentEventDepth(db *gorm.DB) error {
 	if !db.Migrator().HasTable(&posts.Entity{}) || db.Migrator().HasColumn(&posts.Entity{}, "agent_event_depth") {
 		return nil

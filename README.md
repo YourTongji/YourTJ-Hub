@@ -59,7 +59,7 @@ YourTJ Hub 希望让校园经验、问题与观点不再消失在短暂的信息
 | 论坛 | `Current` | 主题与回复、板块、通知、私信、草稿、Markdown、RBAC 管理与多语言界面 |
 | 身份与安全 | `Partial` | 密码、GitHub／可选 Google OAuth、同济统一认证、内建 OIDC Provider、TOTP 2FA 与可撤销会话；外部登录的 MFA 策略仍待确定 |
 | 搜索 | `Partial` | Meilisearch 聚合搜索、拼音匹配、事件驱动索引与 Wiki 段落级局内搜索；搜索服务为可选依赖，Wiki 搜索不可用时保留阅读能力 |
-| 数据与文件 | `Current` | 部署默认 PostgreSQL，本地开发 SQLite；文件可存于 SQLite BLOB 或 S3 兼容对象存储 |
+| 数据与文件 | `Current` | 服务端统一 PostgreSQL，附件可存于 PostgreSQL 或私有 S3 兼容对象存储 |
 | 内容治理 | `Current` | 敏感词审核、限流与验证码、审计、服务条款、数据导入导出 |
 | 课程与排课 | `Current` | Web／Flutter 课程目录、课评、收藏与多方案排课；能力边界见[课程规范](./docs/product/courses-and-scheduling.md) |
 | Wiki | `Current` | GitHub 内容同步、只读页面与站内评论，编辑和历史外链至源仓库 |
@@ -76,7 +76,7 @@ flowchart LR
     Browser["浏览器"] --> Hub["YourTJ Hub 单一二进制<br/>Go · Gin · Vue 3 · GoHTML"]
     Mobile["Flutter 客户端<br/>iOS / Android"] -->|JSON API| Hub
     Hub -->|标准 OIDC Provider| Clients["移动端与校园服务"]
-    Hub --> DB["PostgreSQL / SQLite"]
+    Hub --> DB["PostgreSQL"]
     Hub --> Search["Meilisearch<br/>可选、可重建"]
 ```
 
@@ -97,7 +97,7 @@ flowchart LR
 | 后端 | Go 1.26、Gin、GORM、Cobra |
 | Web | Vue 3、TypeScript、Vite、Tailwind CSS、GoHTML |
 | Mobile | Flutter、Dart、Melos、Riverpod |
-| 数据 | PostgreSQL、SQLite、Meilisearch |
+| 数据 | PostgreSQL、课程内存索引、Meilisearch |
 | 身份 | 内建 OIDC Provider、GitHub OAuth、JWT、TOTP |
 | 交付 | `go:embed` 单一二进制、Docker Compose、GitHub Actions |
 
@@ -119,7 +119,7 @@ cd ../../..
 ```
 
 将 `apps/gooseforum/config.toml` 中 `[app]` 的 `env` 改为 `"local"`（生成模板默认是
-`"production"`），再分别启动后端与前端开发服务器：
+`"production"`），先启动 PostgreSQL 并核对 `[db.default].url`，再分别启动后端与前端开发服务器：
 
 ```bash
 # Terminal 1 — Go backend，默认 http://localhost:5234
@@ -129,8 +129,7 @@ make server
 make web
 ```
 
-论坛默认使用 SQLite；上述本地模式启用 Vite 资源代理和本地 HTTP 会话。如需搜索、
-PostgreSQL 与其他本地依赖，可先运行：
+本地模式启用 Vite 资源代理和本地 HTTP 会话。需要一并启动 PostgreSQL 与 Meilisearch 时，先运行下面的命令。
 
 ```bash
 make dev

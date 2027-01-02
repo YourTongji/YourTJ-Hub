@@ -25,7 +25,7 @@ func setupAdminSearchTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	preferences.Set("meilisearch.maintenance_enabled", true)
 	t.Cleanup(func() { preferences.Set("meilisearch.maintenance_enabled", old) })
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(&taskQueue.Entity{}, &rolePermissionRs.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &taskQueue.Entity{}, &rolePermissionRs.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	if err := conn.Where("type = ?", taskQueue.SearchMaintenanceType).Delete(&taskQueue.Entity{}).Error; err != nil {

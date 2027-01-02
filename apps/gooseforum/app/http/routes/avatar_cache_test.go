@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/fileUsage"
 )
@@ -19,7 +19,7 @@ func TestAvatarFileCacheHeader(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = filedata.DeleteByName(variant.Name) })
-	if err := db4fileconnect.Connect().Model(variant).UpdateColumn("parent_name", name).Error; err != nil {
+	if err := dbconnect.Connect().Model(variant).UpdateColumn("parent_name", name).Error; err != nil {
 		t.Fatal(err)
 	}
 	ref := fileUsage.Entity{FileName: name, TargetType: fileUsage.TargetUser, TargetId: contractTestID(), UsageType: fileUsage.UsageAvatar, Status: fileUsage.UsageStatusActive}

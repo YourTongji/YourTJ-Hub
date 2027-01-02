@@ -268,17 +268,17 @@ func TestGoogleOAuthRequiresCredentials(t *testing.T) {
 
 // legacyOAuthSchema 是 Issue #131 之前的旧 user_o_auth 表结构，含 5 个明文凭据列。
 const legacyOAuthSchema = `CREATE TABLE user_o_auth (
-	id integer primary key autoincrement,
+	id bigserial primary key,
 	user_id integer not null default 0,
 	provider varchar(32) default '0',
 	provider_uid varchar(255) not null default '',
 	access_token varchar(1024) not null default '',
 	refresh_token varchar(1024) not null default '',
-	token_expiry datetime,
+	token_expiry timestamptz,
 	scopes text,
 	raw_user_data text,
-	created_at datetime,
-	updated_at datetime
+	created_at timestamptz,
+	updated_at timestamptz
 )`
 
 // setupOAuthTestDB 构造 Issue #131 升级后的测试环境：先建含凭据列的旧表，
@@ -307,28 +307,12 @@ func setupOAuthTestDB(t *testing.T) *gorm.DB {
 	return conn
 }
 
-// oauthTableColumns 读取 user_o_auth 的实际列名（PRAGMA），与列名硬编码解耦。
+// oauthTableColumns 读取 user_o_auth 的实际列名，与列名硬编码解耦。
 func oauthTableColumns(t *testing.T, conn *gorm.DB) []string {
 	t.Helper()
-	rows, err := conn.Raw("PRAGMA table_info(user_o_auth)").Rows()
-	if err != nil {
-		t.Fatalf("PRAGMA table_info(user_o_auth): %v", err)
-	}
-	defer rows.Close()
 	var cols []string
-	for rows.Next() {
-		var (
-			cid       int
-			name      string
-			typ       string
-			notnull   int
-			dfltValue any
-			pk        int
-		)
-		if err := rows.Scan(&cid, &name, &typ, &notnull, &dfltValue, &pk); err != nil {
-			t.Fatalf("scan column: %v", err)
-		}
-		cols = append(cols, name)
+	if err := conn.Raw("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'user_o_auth' ORDER BY ordinal_position").Scan(&cols).Error; err != nil {
+		t.Fatal(err)
 	}
 	return cols
 }

@@ -1,6 +1,6 @@
 package pk
 
-// MAX_SQL_VARS SQLite/MySQL 单查询变量上限；IN 条件按此分块（跨方言安全）。
+// MAX_SQL_VARS PostgreSQL 单查询变量上限；IN 条件按此分块（跨方言安全）。
 const MAX_SQL_VARS = 80
 
 // PKDataSchemaVersion PK 数据域 schema 版本（issue #185）：随模型结构/派生规则变更递增，

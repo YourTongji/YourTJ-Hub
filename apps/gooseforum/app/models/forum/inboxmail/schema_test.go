@@ -8,7 +8,7 @@ import (
 )
 
 // 新建库必须一次迁移出全部 站内信表；表名是后续 19 个子 issue 的共享契约。
-func TestAllModelsMigrateOnSQLite(t *testing.T) {
+func TestAllModelsMigrateOnPostgresFixture(t *testing.T) {
 	tx := openTestDB(t)
 	for _, table := range []string{
 		"inbox_message",
@@ -163,7 +163,7 @@ func TestSameDeliveryTwoAttachmentsAreBothClaimable(t *testing.T) {
 // 第一次漏传会静默写入，第二次才报 gorm.ErrDuplicatedKey——而本仓库把重复键当作
 // 「已创建」的幂等成功，收件人 B..N 会被静默跳过、运行却报告成功。CHECK 约束必须让
 // 空串立刻以非重复错误失败。
-func TestEmptyBusinessKeysRejectedOnSQLite(t *testing.T) {
+func TestEmptyBusinessKeysRejectedOnPostgresFixture(t *testing.T) {
 	tx := openTestDB(t)
 	cases := []struct {
 		name  string

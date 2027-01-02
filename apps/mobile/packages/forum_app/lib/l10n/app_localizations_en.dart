@@ -9,6 +9,107 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get academyCompare => 'Compare instructors';
+
+  @override
+  String get academyCards => 'Browse and filter by code';
+
+  @override
+  String get academyPast => 'Past instructors';
+
+  @override
+  String get academyHistory => 'Include previous terms';
+
+  @override
+  String get academyTitle => 'Compare instructors for this course';
+
+  @override
+  String academyCredits(num n) {
+    return '$n credits';
+  }
+
+  @override
+  String academyTeachers(int n) {
+    return '$n solo instructors';
+  }
+
+  @override
+  String academyClasses(int n) {
+    return '$n sections';
+  }
+
+  @override
+  String academyScore(int n) {
+    return '$n ratings';
+  }
+
+  @override
+  String get academyTeam => 'Teaching team';
+
+  @override
+  String get academyUnknown => 'Instructor pending';
+
+  @override
+  String get academyCurrent => 'Current term';
+
+  @override
+  String academyReviews(int n) {
+    return '$n reviews';
+  }
+
+  @override
+  String get academyAll => 'All reviews';
+
+  @override
+  String get academyReference => 'Historical references';
+
+  @override
+  String get academyReferenceNote =>
+      'Unconfirmed attribution. Excluded from ratings.';
+
+  @override
+  String get academyCourse => 'Whole course';
+
+  @override
+  String get academyRelated => 'Related courses';
+
+  @override
+  String get academyMore => 'Load more';
+
+  @override
+  String get academyReload => 'Reload';
+
+  @override
+  String get academyChanged => 'The catalog changed. Reload the list.';
+
+  @override
+  String get academyNone => 'No matching courses.';
+
+  @override
+  String get academyOpen => 'View section';
+
+  @override
+  String get academyTarget => 'Review target';
+
+  @override
+  String get academyChoose => 'Select an instructor or section';
+
+  @override
+  String get academyLatest => 'Most recent term';
+
+  @override
+  String get academyGrad => 'Graduate';
+
+  @override
+  String get academyUndergrad => 'Undergraduate';
+
+  @override
+  String get academySmall => 'Small sample';
+
+  @override
+  String get academySection => 'Section reviews';
+
+  @override
   String get inboxMailBadge => 'Badge';
 
   @override

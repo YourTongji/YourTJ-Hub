@@ -1,9 +1,11 @@
 package filedata
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/imagepolicy"
@@ -72,19 +74,108 @@ func SaveFile(userId uint64, name string, fileType string, data []byte) (*Entity
 		StorageStatus: StorageStatusReady,
 		UserId:        userId,
 	}
-	affected := create(entity)
-	if affected == 0 {
-		return nil, errors.New("failed to save file, possibly duplicate name")
-	}
-	// In object storage mode the bytes are mirrored to the provider. The BLOB
-	// column is kept as fallback so reads stay correct during migration.
-	if !storageservice.IsLocalProvider() {
-		if err := storageservice.Current().Save(context.Background(), name, data, fileType); err != nil {
-			_ = DeleteByName(name)
-			return nil, fmt.Errorf("save to storage provider: %w", err)
-		}
+	if err := storeNewFile(entity); err != nil {
+		return nil, err
 	}
 	return entity, nil
+}
+
+// Reserve the unique object key before the remote write. Readers cannot
+// observe an incomplete upload. Crashed uploads use the pending-file reaper.
+func storeNewFile(entity *Entity) error {
+	if storageservice.IsLocalProvider() {
+		return builder().Create(entity).Error
+	}
+	entity.StorageStatus = StorageStatusCopying
+	if err := builder().Omit("Data").Create(entity).Error; err != nil {
+		return err
+	}
+	return uploadReserved(entity)
+}
+
+// SaveDerivedFile is only for content-addressed assets or deterministic
+// variants. An in-flight reservation cannot be reused by a second writer.
+func SaveDerivedFile(entity *Entity) error {
+	var old Entity
+	err := builder().Omit("Data").Where("name=?", entity.Name).Take(&old).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return storeNewFile(entity)
+	}
+	if err != nil {
+		return err
+	}
+	if old.ParentName != entity.ParentName || old.UserId != entity.UserId || old.Type != entity.Type || old.Size != entity.Size {
+		return errors.New("derived asset collision")
+	}
+	if old.StorageStatus == StorageStatusReady {
+		return nil
+	}
+	if old.StorageStatus != StorageStatusRetry || storageservice.IsLocalProvider() {
+		return errors.New("derived asset not ready")
+	}
+	claim := builder().Where("id=? AND storage_status=?", old.Id, StorageStatusRetry).Updates(map[string]any{"storage_status": StorageStatusCopying, "created_at": time.Now()})
+	if claim.Error != nil {
+		return claim.Error
+	}
+	if claim.RowsAffected != 1 {
+		return errors.New("derived asset retry already claimed")
+	}
+	entity.Id = old.Id
+	return uploadReserved(entity)
+}
+
+func uploadReserved(entity *Entity) error {
+	if err := storageservice.Current().Save(context.Background(), entity.Name, entity.Data, entity.Type); err != nil {
+		reset := builder().Where("id=? AND storage_status=?", entity.Id, StorageStatusCopying).UpdateColumn("storage_status", StorageStatusRetry)
+		return errors.Join(fmt.Errorf("save to storage provider: %w", err), reset.Error)
+	}
+	result := builder().Where("id = ? AND storage_status = ?", entity.Id, StorageStatusCopying).UpdateColumn("storage_status", StorageStatusReady)
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected != 1 {
+		return errors.New("upload reservation lost")
+	}
+	entity.StorageStatus = StorageStatusReady
+	return nil
+}
+
+type bufferedContent struct{ *bytes.Reader }
+
+func (bufferedContent) Close() error { return nil }
+
+// OpenContent requires a previously authorized, ready metadata row. Never
+// load the legacy bytea on an OSS hit or on an upstream transport error.
+func OpenContent(ctx context.Context, meta *Entity) (io.ReadSeekCloser, error) {
+	if meta == nil || meta.Id == 0 || meta.StorageStatus != StorageStatusReady {
+		return nil, storageservice.ErrNotFound
+	}
+	provider := storageservice.Current()
+	if stream, ok := provider.(interface {
+		Open(context.Context, string) (io.ReadSeekCloser, error)
+	}); ok {
+		data, err := stream.Open(ctx, meta.Name)
+		if !errors.Is(err, storageservice.ErrNotFound) {
+			return data, err
+		}
+	} else if _, local := provider.(localProvider); !local {
+		data, _, err := provider.Get(ctx, meta.Name)
+		if err == nil {
+			return bufferedContent{bytes.NewReader(data)}, nil
+		}
+		if !errors.Is(err, storageservice.ErrNotFound) {
+			return nil, err
+		}
+	}
+	var row Entity
+	err := builder().WithContext(ctx).Select("content").Where("id=? AND name=? AND storage_status=?", meta.Id, meta.Name, StorageStatusReady).Take(&row).Error
+	if err != nil {
+		return nil, err
+	}
+	if len(row.Data) == 0 {
+		return nil, storageservice.ErrNotFound
+	}
+	return bufferedContent{bytes.NewReader(row.Data)}, nil
 }
 
 func GetFileByName(name string) (*Entity, error) {
@@ -105,7 +196,7 @@ func GetFileByName(name string) (*Entity, error) {
 		return nil, err
 	}
 	// Fall back to the BLOB column for legacy rows not yet migrated.
-	if entity.Data != nil {
+	if len(entity.Data) != 0 {
 		return &entity, nil
 	}
 	return nil, errors.New("file not found")
@@ -260,7 +351,7 @@ func ListPendingFilesBefore(ctx context.Context, before time.Time, limit int) ([
 	var entities []Entity
 	err := builder().WithContext(ctx).
 		Select("id, name, assert_type, file_size, storage_status, user_id, created_at, updated_at").
-		Where("storage_status IN ? AND created_at < ?", []string{StorageStatusPending, StorageStatusCopying, StorageStatusCleanup}, before).
+		Where("storage_status IN ? AND created_at < ?", []string{StorageStatusPending, StorageStatusCopying, StorageStatusRetry, StorageStatusCleanup}, before).
 		Order("id ASC").Limit(limit).Find(&entities).Error
 	return entities, err
 }
@@ -444,7 +535,7 @@ func SaveAvatarSet(userId uint64, uploads []AvatarUpload) ([]*Entity, error) {
 func CountUserUploadsInTimeRange(userId uint64, startTime, endTime time.Time) int64 {
 	var count int64
 	builder().Where("user_id = ? AND created_at >= ? AND created_at <= ?", userId, startTime, endTime).
-		Where("storage_status NOT IN ?", []string{StorageStatusCopying, StorageStatusCleanup}).Count(&count)
+		Where("storage_status NOT IN ?", []string{StorageStatusCopying, StorageStatusRetry, StorageStatusCleanup}).Count(&count)
 	return count
 }
 

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 )
 
 func setupFileDataTestDB(t *testing.T) {
@@ -159,7 +159,9 @@ func TestPublishRenamedFileMetadata(t *testing.T) {
 	if _, err := PublishRenamedFileMetadata(ctx, source.Name, wrong.Name); err == nil {
 		t.Fatal("foreign copy accepted")
 	}
-	if _, err := GetPendingFileMetadataByNameContext(ctx, source.Name); err != nil {
+	// Compare the two persisted quota dates at PostgreSQL timestamp precision.
+	pending, err := GetPendingFileMetadataByNameContext(ctx, source.Name)
+	if err != nil {
 		t.Fatalf("source not rolled back: %v", err)
 	}
 	copy, err := CreateFileCopyMetadata(ctx, 3, "rename/copy.jpg", "image/jpeg", 4)
@@ -170,7 +172,7 @@ func TestPublishRenamedFileMetadata(t *testing.T) {
 	if err != nil || ready.StorageStatus != StorageStatusReady {
 		t.Fatalf("publication = %+v, %v", ready, err)
 	}
-	if !ready.CreatedAt.Equal(source.CreatedAt) {
+	if !ready.CreatedAt.Equal(pending.CreatedAt) {
 		t.Fatal("copy changed the original quota date")
 	}
 	if GetByName(source.Name).StorageStatus != StorageStatusCleanup {
@@ -257,5 +259,16 @@ func TestListPendingFilesBefore(t *testing.T) {
 	}
 	if len(items) != 1 || items[0].Name != old.Name {
 		t.Fatalf("ListPendingFilesBefore() = %+v, want only the old pending row", items)
+	}
+}
+
+func TestVariantDoesNotPublishInFlightCopy(t *testing.T) {
+	setupFileDataTestDB(t)
+	row := &Entity{Name: "child.png", ParentName: "source.png", StorageStatus: StorageStatusCopying}
+	if err := builder().Create(row).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := saveImageVariant(row.ParentName, row.Name, "image/png", 1, 1, []byte("test")); err == nil {
+		t.Fatal("unpublished variant accepted")
 	}
 }

@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -10,6 +11,8 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/storageservice"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/imagepolicy"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/jwtopt"
@@ -27,6 +30,9 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/userservice"
 	"github.com/gin-gonic/gin"
 )
+
+// Bound active upstream bodies independently from page and API traffic.
+var imageReads = make(chan struct{}, 32)
 
 func GetFileByFileName(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
@@ -69,19 +75,16 @@ func GetFileByFileName(c *gin.Context) {
 	contentType, ok := imagepolicy.ContentTypeForFilename(filename)
 	publicRead := !access.Tracked || access.Public
 	var etag string
+	meta, metaErr := filedata.GetFileMetadataByName(filename)
+	if metaErr != nil {
+		c.Status(http.StatusServiceUnavailable)
+		return
+	}
+	if meta == nil || meta.StorageStatus != filedata.StorageStatusReady {
+		c.JSON(http.StatusNotFound, gin.H{"error": "File not found", "messageCode": component.MessagePageNotFound})
+		return
+	}
 	if publicRead && ok {
-		meta, metaErr := filedata.GetFileMetadataByName(filename)
-		if metaErr != nil {
-			c.Status(http.StatusServiceUnavailable)
-			return
-		}
-		if meta == nil || meta.StorageStatus != filedata.StorageStatusReady {
-			c.JSON(http.StatusNotFound, gin.H{
-				"error":       "File not found",
-				"messageCode": component.MessagePageNotFound,
-			})
-			return
-		}
 		etag = fmt.Sprintf(`"f-%d-%d-%d"`, meta.Id, meta.Size, meta.UpdatedAt.UnixNano())
 		if etagMatches(c.GetHeader("If-None-Match"), etag) {
 			if setPublicImageHeaders(c, access, referenceName, etag) {
@@ -92,14 +95,27 @@ func GetFileByFileName(c *gin.Context) {
 		}
 	}
 
-	entity, err := filedata.GetFileByName(filename)
+	select {
+	case imageReads <- struct{}{}:
+		defer func() { <-imageReads }()
+	default:
+		c.Header("Retry-After", "1")
+		c.Status(http.StatusServiceUnavailable)
+		return
+	}
+	stream, err := filedata.OpenContent(c.Request.Context(), meta)
 	if err != nil {
+		if !errors.Is(err, storageservice.ErrNotFound) {
+			c.Status(http.StatusServiceUnavailable)
+			return
+		}
 		c.JSON(http.StatusNotFound, gin.H{
 			"error":       "File not found",
 			"messageCode": component.MessagePageNotFound,
 		})
 		return
 	}
+	defer func() { _ = stream.Close() }()
 	if etag != "" && !setPublicImageHeaders(c, access, referenceName, etag) {
 		return
 	}
@@ -119,7 +135,19 @@ func GetFileByFileName(c *gin.Context) {
 		}
 		c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": base}))
 	}
-	c.Data(http.StatusOK, contentType, entity.Data)
+	request := c.Request
+	// A preview has no public validator. Ignore multipart requests rather
+	// than amplify a single client request into many upstream seeks.
+	if etag == "" || strings.Contains(request.Header.Get("Range"), ",") {
+		request = request.Clone(request.Context())
+		if etag == "" {
+			request.Header.Del("If-None-Match")
+		}
+		if strings.Contains(request.Header.Get("Range"), ",") {
+			request.Header.Del("Range")
+		}
+	}
+	http.ServeContent(c.Writer, request, filename, time.Time{}, stream)
 }
 
 // Set freshness at response time, including after a potentially slow object read.

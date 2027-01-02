@@ -8,12 +8,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pageConfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pointsRecord"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userPoints"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	xpmodel "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/xp"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
@@ -226,10 +228,10 @@ func TestNegativeReversalIsAppendOnlyAndDoesNotRefundQuota(t *testing.T) {
 		t.Fatalf("ledger delete error = %v, want immutable record error", err)
 	}
 	if err := db.Exec("UPDATE xp_entries SET reason = ? WHERE id = ?", "bypass ORM hooks", awarded.Entry.ID).Error; err == nil {
-		t.Fatal("SQLite append-only trigger accepted a direct ledger update")
+		t.Fatal("PostgreSQL append-only trigger accepted a direct ledger update")
 	}
 	if err := db.Exec("DELETE FROM xp_entries WHERE id = ?", awarded.Entry.ID).Error; err == nil {
-		t.Fatal("SQLite append-only trigger accepted a direct ledger delete")
+		t.Fatal("PostgreSQL append-only trigger accepted a direct ledger delete")
 	}
 }
 
@@ -318,9 +320,7 @@ func TestPublishRuleSetTrimsKeysBeforeDuplicateValidation(t *testing.T) {
 func TestPublishRuleSetFailureRollsBackAndReturnsZeroVersion(t *testing.T) {
 	db := newXPTestDB(t)
 	svc := newWithPolicy(db, pageConfig.SecurityAndRegistration{})
-	if err := db.Exec(`CREATE TRIGGER reject_xp_rule BEFORE INSERT ON xp_reward_rules
-		WHEN NEW.rule_key = 'reject'
-		BEGIN SELECT RAISE(ABORT, 'injected rule insert failure'); END`).Error; err != nil {
+	if err := db.Exec(`CREATE OR REPLACE FUNCTION reject_xp_rule_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected rule insert failure'; END $$; CREATE TRIGGER reject_xp_rule BEFORE INSERT ON xp_reward_rules FOR EACH ROW WHEN (NEW.rule_key = 'reject') EXECUTE FUNCTION reject_xp_rule_fn()`).Error; err != nil {
 		t.Fatal(err)
 	}
 	effectiveAt := time.Date(2026, 4, 2, 0, 0, 0, 0, time.UTC)
@@ -344,7 +344,7 @@ func TestPublishRuleSetFailureRollsBackAndReturnsZeroVersion(t *testing.T) {
 	if partialSets != 0 || partialRules != 0 {
 		t.Fatalf("failed publication left %d rulesets and %d rules", partialSets, partialRules)
 	}
-	if err := db.Exec("DROP TRIGGER reject_xp_rule").Error; err != nil {
+	if err := db.Exec("DROP TRIGGER reject_xp_rule ON xp_reward_rules").Error; err != nil {
 		t.Fatal(err)
 	}
 	version, err = svc.PublishRuleSet(testActorContext(7), RuleSetSpec{
@@ -356,7 +356,7 @@ func TestPublishRuleSetFailureRollsBackAndReturnsZeroVersion(t *testing.T) {
 	}
 }
 
-func TestConcurrentSQLiteRuleSetPublishingIsSerialized(t *testing.T) {
+func TestConcurrentPostgresFixtureRuleSetPublishingIsSerialized(t *testing.T) {
 	db := newXPTestDB(t)
 	svc := newWithPolicy(db, pageConfig.SecurityAndRegistration{})
 	const workers = 8
@@ -393,29 +393,29 @@ func TestConcurrentSQLiteRuleSetPublishingIsSerialized(t *testing.T) {
 			t.Errorf("failed publisher returned version %d with %v", result.version, result.err)
 		}
 		if !errors.Is(result.err, ErrInvalidRule) {
-			t.Errorf("SQLite concurrent publication error = %v; want ordered conflict or success", result.err)
+			t.Errorf("PostgreSQL concurrent publication error = %v; want ordered conflict or success", result.err)
 		}
 	}
 	if successes == 0 {
-		t.Fatal("no SQLite concurrent publication succeeded")
+		t.Fatal("no PostgreSQL concurrent publication succeeded")
 	}
 	var sets []xpmodel.RuleSet
 	if err := db.Order("version").Find(&sets).Error; err != nil {
 		t.Fatal(err)
 	}
 	if len(sets) != successes+1 {
-		t.Fatalf("SQLite committed rulesets = %d; initial plus %d successful publications expected", len(sets), successes)
+		t.Fatalf("PostgreSQL committed rulesets = %d; initial plus %d successful publications expected", len(sets), successes)
 	}
 	for index, set := range sets {
 		if set.Version != uint64(index+1) {
-			t.Fatalf("SQLite ruleset version at position %d = %d; want continuous version %d", index, set.Version, index+1)
+			t.Fatalf("PostgreSQL ruleset version at position %d = %d; want continuous version %d", index, set.Version, index+1)
 		}
 		if index == 0 {
 			continue
 		}
 		var rules int64
 		if err := db.Model(&xpmodel.RewardRule{}).Where("rule_set_version = ?", set.Version).Count(&rules).Error; err != nil || rules != 1 {
-			t.Fatalf("SQLite rules in version %d = %d, %v; want complete one-rule set", set.Version, rules, err)
+			t.Fatalf("PostgreSQL rules in version %d = %d, %v; want complete one-rule set", set.Version, rules, err)
 		}
 	}
 	version, err := svc.PublishRuleSet(testActorContext(7), RuleSetSpec{
@@ -423,7 +423,7 @@ func TestConcurrentSQLiteRuleSetPublishingIsSerialized(t *testing.T) {
 		Rules: []xpmodel.RewardRule{{RuleKey: "after-concurrency", Enabled: true, RewardXP: 1}},
 	})
 	if err != nil || version != uint64(len(sets)+1) {
-		t.Fatalf("SQLite next version after concurrency = %d, %v; want %d", version, err, len(sets)+1)
+		t.Fatalf("PostgreSQL next version after concurrency = %d, %v; want %d", version, err, len(sets)+1)
 	}
 }
 
@@ -436,11 +436,6 @@ func TestEffectiveAtUniqueConstraintConflictIsClassified(t *testing.T) {
 		{
 			name: "PostgreSQL named unique index",
 			err:  errors.New(`duplicated key not allowed: ERROR: duplicate key value violates unique constraint "idx_xp_rule_sets_effective_at" (SQLSTATE 23505)`),
-			want: true,
-		},
-		{
-			name: "SQLite effective-at column",
-			err:  errors.New("UNIQUE constraint failed: xp_rule_sets.effective_at"),
 			want: true,
 		},
 		{
@@ -474,7 +469,7 @@ func TestXPDatabaseSchemaContainsAuditSubjects(t *testing.T) {
 	}
 }
 
-func TestSQLiteUpgradeAddsAuditColumnsWithoutLosingXPHistory(t *testing.T) {
+func TestPostgresFixtureUpgradeAddsAuditColumnsWithoutLosingXPHistory(t *testing.T) {
 	db := newXPTestDB(t)
 	createXPUser(t, db, 88)
 	svc := newWithPolicy(db, pageConfig.SecurityAndRegistration{})
@@ -494,7 +489,7 @@ func TestSQLiteUpgradeAddsAuditColumnsWithoutLosingXPHistory(t *testing.T) {
 		t.Fatalf("add XP audit columns: %v", err)
 	}
 	if err := xpmodel.EnsureAppendOnlyGuards(db); err != nil {
-		t.Fatalf("reinstall SQLite XP guards after additive migration: %v", err)
+		t.Fatalf("reinstall PostgreSQL XP guards after additive migration: %v", err)
 	}
 	var entry xpmodel.Entry
 	if err := db.Where("id = ?", award.Entry.ID).Take(&entry).Error; err != nil || entry.ActorUserID != 0 {
@@ -660,16 +655,16 @@ func TestRuleVersionsEnablementLimitsAndShanghaiDay(t *testing.T) {
 		t.Fatalf("disabled reward rule error = %v, want ErrRuleUnavailable", err)
 	}
 	if err := db.Exec("UPDATE xp_reward_rules SET enabled = TRUE WHERE rule_set_version = ? AND rule_key = ?", version, "bonus").Error; err == nil {
-		t.Fatal("SQLite append-only trigger accepted a direct reward-rule update")
+		t.Fatal("PostgreSQL append-only trigger accepted a direct reward-rule update")
 	}
 	if err := db.Exec("DELETE FROM xp_reward_rules WHERE rule_set_version = ? AND rule_key = ?", version, "bonus").Error; err == nil {
-		t.Fatal("SQLite append-only trigger accepted a direct reward-rule delete")
+		t.Fatal("PostgreSQL append-only trigger accepted a direct reward-rule delete")
 	}
 	if err := db.Exec("UPDATE xp_rule_sets SET enabled = FALSE WHERE version = ?", version).Error; err == nil {
-		t.Fatal("SQLite append-only trigger accepted a direct ruleset update")
+		t.Fatal("PostgreSQL append-only trigger accepted a direct ruleset update")
 	}
 	if err := db.Exec("DELETE FROM xp_rule_sets WHERE version = ?", version).Error; err == nil {
-		t.Fatal("SQLite append-only trigger accepted a direct ruleset delete")
+		t.Fatal("PostgreSQL append-only trigger accepted a direct ruleset delete")
 	}
 }
 
@@ -729,10 +724,10 @@ func TestPublishedRulesAndBalancesStartAtZeroAndAreAppendOnly(t *testing.T) {
 
 func newXPTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	dsn := fmt.Sprintf("file:xpservice-%d?mode=memory&cache=shared", time.Now().UnixNano())
-	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{TranslateError: true, Logger: logger.Default.LogMode(logger.Silent)})
+
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true, Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
-		t.Fatalf("open SQLite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if sqlDB, err := db.DB(); err == nil {
 		sqlDB.SetMaxOpenConns(12)
@@ -743,7 +738,7 @@ func newXPTestDB(t *testing.T) *gorm.DB {
 		t.Fatalf("migrate XP test models: %v", err)
 	}
 	if err := xpmodel.EnsureAppendOnlyGuards(db); err != nil {
-		t.Fatalf("install SQLite XP guards: %v", err)
+		t.Fatalf("install PostgreSQL XP guards: %v", err)
 	}
 	if err := EnsureInitialRules(context.Background(), db); err != nil {
 		t.Fatalf("seed initial XP rules: %v", err)
@@ -762,4 +757,19 @@ func ptrInt64(value int64) *int64 { return &value }
 
 func testActorContext(userID uint64) context.Context {
 	return WithAuthenticatedActor(context.Background(), userID)
+}
+
+func TestEffectiveAtConflictWithTranslatedErrors(t *testing.T) {
+	db := newXPTestDB(t)
+	at := time.Now().UTC().Truncate(time.Second)
+	for i, ts := range []time.Time{at, at.Add(-time.Hour)} {
+		if err := db.Create(&xpmodel.RuleSet{Version: uint64(i + 10), TimeZone: ShanghaiTimeZone, EffectiveAt: ts}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := New(db)
+	_, err := svc.PublishRuleSet(testActorContext(7), RuleSetSpec{Enabled: true, TimeZone: ShanghaiTimeZone, EffectiveAt: at, Rules: []xpmodel.RewardRule{{RuleKey: "fixture", Enabled: true, RewardXP: 1}}})
+	if !errors.Is(err, ErrInvalidRule) {
+		t.Fatalf("expected invalid rule, got %v", err)
+	}
 }

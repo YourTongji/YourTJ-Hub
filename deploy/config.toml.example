@@ -52,36 +52,34 @@ android_sha256_cert_fingerprints = []
 # HarmonyAppProvision app-identifier; enable only after verifying the signed app.
 harmony_app_identifier = ""
 
+# For separate Web replicas, use role="web", sharedState=true and mount
+# the same PKCS#8 loginKeyFile. Start one worker with the worker command.
+[runtime]
+role = "all"
+# sharedState = true
+# loginKeyFile = "/run/secrets/login.pem"
+
+[academy]
+enabled = true
+scopedWrites = true
+related = true
+
 [db]
 migration = "on"
-backupSqlite = true
-backupDir = "./storage/databasebackup/"
-keep = 3
-spec = "0 3 * * *"
 
 [cron]
 # 应用内定时任务开关；关闭后持久化 worker 与手动 CLI 仍可用。
 enabled = true
 
 [db.default]
-# 主库连接类型: postgres（部署默认）/ sqlite（本地开发；文件库 [db.file] 固定 sqlite）
 connection = "postgres"
 # 部署时由 init-server.sh 用 .env 的 POSTGRES_* 生成真实 DSN 替换
 # （main/dev 分别使用 yourtj_main / yourtj_dev 数据库）。
 # postgres: "host=postgres user=... password=... dbname=... port=5432 sslmode=disable"
 url = "REPLACE_POSTGRES_DSN"
-path = "./storage/database/sqlite.db"
 maxIdleConnections = 8
 maxOpenConnections = 20
 maxLifeSeconds = 300
-
-[db.file]
-connection = "sqlite"
-path = "./storage/database/file.db"
-maxIdleConnections = 3
-maxOpenConnections = 5
-maxLifeSeconds = 300
-
 
 [meilisearch]
 maintenance_enabled = true

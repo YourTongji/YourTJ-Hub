@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/api"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/middleware"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
@@ -26,7 +26,7 @@ import (
 
 // 本文件覆盖 SiteManager 权限组 badges/review-queue/file-resources 6 条内容运营路由的
 // 契约测试（issue #277 P3 切片六）。badges 表行与徽章定义缓存在子测试间清理；
-// 审核队列的种子主题/回复、file-resources 的种子文件（独立 db4fileconnect 连接）
+// 审核队列的种子主题/回复、file-resources 的种子文件（独立 dbconnect 连接）
 // 均在各子测试首尾清删，避免同进程共享库串扰。
 
 // setupAdminContentOpsContractTest 在共享 harness（setupHTTPContractTest）之上注册
@@ -35,16 +35,16 @@ import (
 func setupAdminContentOpsContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&rolePermissionRs.Entity{},
 		&badges.Entity{},
 		&optRecord.Entity{},
 	); err != nil {
 		t.Fatalf("migrate admin content-ops contract tables: %v", err)
 	}
-	// filedata 走独立的 db4fileconnect 连接（测试模式同样各自 :memory:），
+	// filedata 走独立的 dbconnect 连接（测试模式同样各自 :memory:），
 	// 需在文件库上单独迁移。
-	if err := db4fileconnect.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := ensureContractTables(dbconnect.Connect(), &filedata.Entity{}); err != nil {
 		t.Fatalf("migrate filedata contract table: %v", err)
 	}
 	badgeservice.InvalidateDefinitions()
@@ -319,7 +319,7 @@ func TestAdminListReviewQueueHTTPContract(t *testing.T) {
 
 	t.Run("sticker queue leaves excerpt localization to the client", func(t *testing.T) {
 		conn, router := setupAdminContentOpsContractTest(t)
-		if err := conn.AutoMigrate(&sticker.Entity{}, &sticker.Alias{}); err != nil {
+		if err := ensureContractTables(conn, &sticker.Entity{}, &sticker.Alias{}); err != nil {
 			t.Fatalf("migrate sticker table: %v", err)
 		}
 		author := createHTTPContractUser(t, conn, contractTestID())
@@ -461,7 +461,7 @@ func TestAdminReviewActionHTTPContract(t *testing.T) {
 
 	t.Run("approve enables the pending personal sticker and publishes its file usage", func(t *testing.T) {
 		conn, router := setupAdminContentOpsContractTest(t)
-		if err := conn.AutoMigrate(&sticker.Entity{}, &sticker.Alias{}, &fileUsage.Entity{}, &moderationDecision.Entity{}); err != nil {
+		if err := ensureContractTables(conn, &sticker.Entity{}, &sticker.Alias{}, &fileUsage.Entity{}, &moderationDecision.Entity{}); err != nil {
 			t.Fatalf("migrate sticker tables: %v", err)
 		}
 		author := createHTTPContractUser(t, conn, contractTestID())
@@ -542,7 +542,7 @@ func TestAdminListFileResourcesHTTPContract(t *testing.T) {
 			t.Fatalf("seed file resource: %v", err)
 		}
 		t.Cleanup(func() {
-			db4fileconnect.Connect().Where("name = ?", fileName).Delete(&filedata.Entity{})
+			dbconnect.Connect().Where("name = ?", fileName).Delete(&filedata.Entity{})
 		})
 		recorder := serveAuthSecurityJSON(router, http.MethodPost, path, `{"page":1,"pageSize":10}`, contractSessionToken(t, manager))
 		if recorder.Code != http.StatusOK {

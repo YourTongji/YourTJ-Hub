@@ -37,33 +37,26 @@ type LoginResult struct {
 func IsLoginState(state string) bool { return strings.HasPrefix(state, "login.") }
 
 func (s *Service) StartLogin(redirect, locale string) (address, browser string, err error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
 	now := time.Now()
-	for state, attempt := range s.logins {
-		if !attempt.Expires.After(now) {
-			delete(s.logins, state)
-		}
-	}
-	if len(s.logins) >= 1000 {
-		return "", "", ErrUpstream
-	}
 	state := "login." + random()
 	attempt := &loginAttempt{Browser: random(), Nonce: random(), Verifier: random(), Redirect: redirect, Locale: locale, Expires: now.Add(10 * time.Minute)}
-	s.logins[state] = attempt
-	time.AfterFunc(time.Until(attempt.Expires), func() { s.mu.Lock(); delete(s.logins, state); s.mu.Unlock() })
+	if err := flow(s, "login", s.logins, state, func(*loginAttempt) (*loginAttempt, error) { return attempt, nil }); err != nil {
+		return "", "", err
+	}
 	return s.provider.Authorize(state, attempt.Nonce, attempt.Verifier, "login"), attempt.Browser, nil
 }
 
 func (s *Service) Login(ctx context.Context, browser, state, code string, policy pageConfig.SecurityAndRegistration) (LoginResult, error) {
-	s.mu.Lock()
-	attempt := s.logins[state]
-	if attempt == nil || browser == "" || subtle.ConstantTimeCompare([]byte(attempt.Browser), []byte(browser)) != 1 || !attempt.Expires.After(time.Now()) {
-		s.mu.Unlock()
-		return LoginResult{}, ErrFlow
+	var attempt *loginAttempt
+	if err := flow(s, "login", s.logins, state, func(a *loginAttempt) (*loginAttempt, error) {
+		if a == nil || browser == "" || subtle.ConstantTimeCompare([]byte(a.Browser), []byte(browser)) != 1 || !a.Expires.After(time.Now()) {
+			return nil, ErrFlow
+		}
+		attempt = a
+		return nil, nil
+	}); err != nil {
+		return LoginResult{}, err
 	}
-	delete(s.logins, state) // consume before any network call, including provider failures
-	s.mu.Unlock()
 	result := LoginResult{Redirect: attempt.Redirect}
 	if code == "" {
 		return result, ErrFlow

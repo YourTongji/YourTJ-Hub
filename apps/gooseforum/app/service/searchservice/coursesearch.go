@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/meiliconnect"
@@ -468,11 +469,20 @@ type CourseSearchTask struct {
 	CourseId uint64 `json:"courseId"`
 }
 
+// SetLocalCourseSearch is fixed before the event bus, migrations and
+// workers start. Explicit rebuild commands still maintain the optional index.
+var localCourseSearch atomic.Bool
+
+func SetLocalCourseSearch(enabled bool) { localCourseSearch.Store(enabled) }
+
 // EnqueueCourseSearchTask 在业务事务内入队课程搜索同步任务（transaction-bound outbox）。
 // 入队前去重：同一事务内（或此前已提交）存在相同 courseId 的 pending/retrying
 // 任务时跳过，避免 reviews 导入等路径对同一课程重复入队 N 条相同任务
 // （worker 会重复构建同一文档）。
 func EnqueueCourseSearchTask(tx *gorm.DB, courseId uint64) error {
+	if localCourseSearch.Load() {
+		return nil
+	}
 	payload, err := json.Marshal(CourseSearchTask{CourseId: courseId})
 	if err != nil {
 		return err
@@ -498,6 +508,11 @@ func EnqueueCourseSearchTask(tx *gorm.DB, courseId uint64) error {
 // 注意：GetCourse 未命中时返回零值 entity，此时按 payload.CourseId 删除
 // 对应文档（零值 Id 是 0，删除 id="0" 会让真实文档残留索引）。
 func RunCourseSearchTask(ctx context.Context, task *taskQueue.Entity) error {
+	// Retire pre-upgrade work. Returning to Meili requires an explicit
+	// refresh from the current database, not replaying obsolete requests.
+	if localCourseSearch.Load() {
+		return nil
+	}
 	var payload CourseSearchTask
 	if err := json.Unmarshal([]byte(task.TaskJson), &payload); err != nil {
 		return err

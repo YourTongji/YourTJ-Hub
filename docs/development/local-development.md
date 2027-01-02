@@ -41,7 +41,7 @@ rest of the configuration; do not replace the file with this snippet:
 env = "local"
 ```
 
-SQLite works without Docker. If you need PostgreSQL or Meilisearch, start the optional dependencies
+Use PostgreSQL 16+ or start the development database and optional Meilisearch
 with `make dev` and configure them as described below. Then use separate terminals:
 
 ```bash
@@ -105,7 +105,7 @@ GooseForum is configured by `apps/gooseforum/config.toml` (not environment varia
 |---|---|
 | `[app]` | env (local binds 127.0.0.1 and keeps the session-cookie `Secure` flag off), debug, maintenance, signingKey, cdn_url |
 | `[server]` | url, port (default 5234), cookieSecure (`auto`/`on`/`off`, default `auto` derives `Secure` from `server.url`; see [deployment](../operations/deployment.md#session-cookie-secure-policy-servercookiesecure)), accessLog, gzip |
-| `[db]` / `[db.default]` / `[db.file]` | SQLite default for local dev/tests; deployments default to PostgreSQL (`[db.default] connection = "postgres"`, issue #11); MySQL is not supported; file db stays SQLite; migration, backup, pool |
+| `[db]` / `[db.default]` | PostgreSQL connection URL, migrations and pool settings. Attachment metadata shares this connection. |
 | `[meilisearch]` | url, masterkey (optional search) |
 | `[log]` | log type/rolling/slow SQL; `level` (debug/info/warn/error), `format` (json/console), `errorPath` (WARN/ERROR separate file), `logIp` (access-log IP, default off) — all require restart |
 | `[github]` | GitHub OAuth client |
@@ -123,7 +123,7 @@ an explicit port is combined with `server.port`, so the default local issuer is
 local issuer. Existing local `config.toml` files keep working without regeneration; set
 `oidc.issuer` explicitly only when the advertised issuer must differ from the derived site URL.
 
-To run the forum against the local PostgreSQL instead of SQLite, set in `config.toml`:
+To use the local Compose PostgreSQL instance, set in `config.toml`:
 
 ```toml
 [db.default]
@@ -132,14 +132,7 @@ url = "host=127.0.0.1 user=yourtj password=yourtj dbname=yourtj port=5432 sslmod
 ```
 
 The binary AutoMigrates all main-db models and runs the versioned data migrations on first boot.
-`TEST_PG_DSN` can be set to run the gated PostgreSQL integration tests
-(`go test ./app/bundles/connect/sqlconnect/...`); `YOURTJ_TEST_PG_URL` gates the migration schema
-tests (`go test ./app/migration/ -run 'PostgreSQL|Postgres' -v`, see [testing.md](testing.md)).
-
-The `rebuild-sqlite-indexes --yes` maintenance command requires `db.migration = "on"`. It rebuilds
-only indexes declared by migration models in one transaction; manually maintained SQLite indexes
-are retained. After the rebuild commits it runs `VACUUM` to reclaim the disk space freed by the
-dropped indexes.
+Use a **separate disposable database** for tests. Set both `YOURTJ_TEST_PG_URL` and `TEST_PG_DSN` to its DSN. The migration tests can reset the public schema. See [testing](testing.md).
 
 > config.toml contains signingKey — sensitive; it is gitignored, never commit it.
 

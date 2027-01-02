@@ -94,14 +94,14 @@ onDeactivated(() => {
   feedWasDeactivated = true
   sessionActive = false; feedRevision++; sessionAbort.abort(); sessionAbort = new AbortController()
   loadingMore.value = false; refreshing.value = false
-  if (reconcileTimer) clearTimeout(reconcileTimer)
+  cancelPendingReconcile()
   stopFeedObserver?.(); stopFeedObserver = undefined
 })
 function foregroundReconcile() { if (!document.hidden) scheduleReconcile() }
 onMounted(() => { window.addEventListener('pageshow', foregroundReconcile); document.addEventListener('visibilitychange', foregroundReconcile) })
 onBeforeUnmount(() => {
   sessionActive = false; sessionAbort.abort(); stopFeedObserver?.()
-  if (reconcileTimer) clearTimeout(reconcileTimer)
+  cancelPendingReconcile()
   window.removeEventListener('pageshow', foregroundReconcile); document.removeEventListener('visibilitychange', foregroundReconcile)
 })
 
@@ -378,6 +378,12 @@ function persistSession() {
 }
 watch([topics, pagination, seenProofs, snapshotId, cursorExpired], persistSession, { flush: 'post' })
 
+function cancelPendingReconcile() {
+  // A kept-alive page can be reactivated before its first check fires.
+  // A stale timer handle would suppress all later visibility checks.
+  if (reconcileTimer !== undefined) clearTimeout(reconcileTimer)
+  reconcileTimer = undefined
+}
 function scheduleReconcile() {
   if (!isForYouFeed.value || !sessionActive || document.hidden || reconcileTimer) return
   if (reconcileRunning) { reconcileQueued = true; return }

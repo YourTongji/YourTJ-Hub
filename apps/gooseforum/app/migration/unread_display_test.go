@@ -4,9 +4,10 @@ import (
 	"os"
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
-	"github.com/glebarez/sqlite"
-	"gorm.io/driver/postgres"
+
 	"gorm.io/gorm"
 )
 
@@ -53,8 +54,8 @@ func assertUnreadStyleUpgrade(t *testing.T, conn *gorm.DB) {
 	}
 }
 
-func TestUnreadBadgeStyleUpgradeOnSQLite(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open("file:unread-style-upgrade?mode=memory&cache=shared"), &gorm.Config{TranslateError: true})
+func TestUnreadBadgeStyleUpgradeOnPostgresFixture(t *testing.T) {
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,11 +67,8 @@ func TestUnreadBadgeStyleUpgradeOnPostgreSQL(t *testing.T) {
 	if dsn == "" {
 		t.Skip("YOURTJ_TEST_PG_URL not set")
 	}
-	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{TranslateError: true})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
-		t.Fatal(err)
-	}
-	if err := conn.Exec(`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`).Error; err != nil {
 		t.Fatal(err)
 	}
 	assertUnreadStyleUpgrade(t, conn)

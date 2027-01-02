@@ -90,6 +90,10 @@ func TestDirectImageUploadForceProxyKeepsS3Storage(t *testing.T) {
 	if stored == "" {
 		t.Fatalf("proxy upload did not write the original to the S3 provider; objects = %d", len(provider.objects))
 	}
+	var count int64
+	if err := conn.Table("file_data").Where("name = ? AND storage_status = 'ready' AND file_size > 0 AND content IS NULL", stored).Count(&count).Error; err != nil || count != 1 {
+		t.Fatalf("expected metadata-only object row, count=%d err=%v", count, err)
+	}
 	if !strings.Contains(envelope.Result.URL, stored) {
 		t.Fatalf("proxy upload url = %q, want it to reference stored object %q", envelope.Result.URL, stored)
 	}

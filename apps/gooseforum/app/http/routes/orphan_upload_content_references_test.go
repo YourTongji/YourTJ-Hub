@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	fileDB "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	fileDB "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/api"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/chat/messages"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
@@ -60,7 +60,7 @@ func assertCleanupKeepsFile(t *testing.T, name string) {
 // messages.content，必须同时登记 ACTIVE 内容引用，否则收件人读不到、文件也会被回收。
 func TestChatImageMessageRegistersMediaReference(t *testing.T) {
 	conn, router := setupNotificationChatContractTest(t)
-	if err := fileDB.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := ensureContractTables(fileDB.Connect(), &filedata.Entity{}); err != nil {
 		t.Fatalf("migrate file_data: %v", err)
 	}
 	registerImageRoute(router)
@@ -145,7 +145,7 @@ func hideFileDataTable(t *testing.T) {
 // 「不是本人上传」，否则消息会提交但没有引用——收件人 404，文件 7 天后被回收。
 func TestChatSendFailsClosedWhenFileLookupFails(t *testing.T) {
 	conn, router := setupNotificationChatContractTest(t)
-	if err := fileDB.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := ensureContractTables(fileDB.Connect(), &filedata.Entity{}); err != nil {
 		t.Fatalf("migrate file_data: %v", err)
 	}
 	registerImageRoute(router)
@@ -230,7 +230,7 @@ func TestProfileCoverResolvesCdnURLOutsideTransaction(t *testing.T) {
 // CDN 绝对图片地址必须在事务外解析。
 func TestChatImageMessageResolvesCdnURLOutsideTransaction(t *testing.T) {
 	conn, router := setupNotificationChatContractTest(t)
-	if err := fileDB.Connect().AutoMigrate(&filedata.Entity{}); err != nil {
+	if err := ensureContractTables(fileDB.Connect(), &filedata.Entity{}); err != nil {
 		t.Fatalf("migrate file_data: %v", err)
 	}
 	registerImageRoute(router)

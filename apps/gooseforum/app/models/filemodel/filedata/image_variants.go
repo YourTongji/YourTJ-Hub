@@ -18,7 +18,6 @@ import (
 	_ "golang.org/x/image/bmp"
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
-	"gorm.io/gorm"
 )
 
 // ponytail: skip thumbnail decode above 25MP to cap upload memory; use a
@@ -137,32 +136,12 @@ func encodeImageVariant(source image.Image, width, height int, format string) ([
 }
 
 func saveImageVariant(parentName, name, contentType string, width, height int, data []byte) error {
-	var existing Entity
-	result := builder().Select("id", "parent_name").Where("name = ?", name).First(&existing)
-	if result.Error == nil {
-		if existing.ParentName == parentName {
-			return nil
-		}
-		return fmt.Errorf("image variant name collision: %s", name)
-	}
-	if !errors.Is(result.Error, gorm.ErrRecordNotFound) {
-		return result.Error
-	}
 	entity := &Entity{
 		Name: name, Type: contentType, Data: data, Size: int64(len(data)),
 		Width: width, Height: height, ParentName: parentName,
 		StorageStatus: StorageStatusReady,
 	}
-	if create(entity) == 0 {
-		return errors.New("failed to save image variant")
-	}
-	if !storageservice.IsLocalProvider() {
-		if err := storageservice.Current().Save(context.Background(), name, data, contentType); err != nil {
-			_ = deleteStoredFile(name)
-			return fmt.Errorf("save image variant to storage provider: %w", err)
-		}
-	}
-	return nil
+	return SaveDerivedFile(entity)
 }
 
 func updateImageMetadata(name string, width, height int, variants []storedImageVariant) error {

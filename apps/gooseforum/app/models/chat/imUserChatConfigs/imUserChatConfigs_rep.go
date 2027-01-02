@@ -11,7 +11,7 @@ import (
 
 const conversationAccessTTL = 2 * time.Minute
 
-var conversationAccessCache = localcache.Cache[bool]{MaxEntries: cacheconfig.Current().ConversationAccess}
+var conversationAccessCache = localcache.Cache[bool]{ReplicaSensitive: true, MaxEntries: cacheconfig.Current().ConversationAccess}
 
 func create(entity *Entity) int64 {
 	result := builder().Create(entity)

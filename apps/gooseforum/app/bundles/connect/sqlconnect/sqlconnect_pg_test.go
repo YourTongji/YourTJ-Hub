@@ -83,9 +83,6 @@ func TestPostgresConnectAutoMigrate(t *testing.T) {
 	if conn.Connect == nil {
 		t.Fatal("GetConnect(postgres) returned nil gorm.DB")
 	}
-	if conn.IsSqlite() {
-		t.Fatal("postgres connection reported IsSqlite()=true")
-	}
 	sqlDB, err := conn.Connect.DB()
 	if err != nil {
 		t.Fatalf("sqlDB: %v", err)

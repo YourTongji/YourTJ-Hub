@@ -62,7 +62,7 @@ private binding and restricted audits indefinitely and prevents subsequent perso
   providers immediately.
 - The Web login page derives GitHub and Google availability from the providers registered in the
   running server. A missing provider is shown as a disabled, localized control without a login link;
-  a direct request to its OAuth start route returns the shared localized error page with HTTP 503.
+  a direct request to its OAuth start route or a callback for an unavailable provider returns the shared localized error page with HTTP 503.
   Configured providers continue through the existing Goth state, callback and session flow.
 
 ### Tongji unified sign-in

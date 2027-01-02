@@ -37,15 +37,12 @@ func ExistEmailOrFreshPending(email string, excludeUserID uint64) bool {
 
 // CheckEmailClaimTx serializes registration and staging claims for one address
 // until the caller's transaction commits. PostgreSQL's cross-column uniqueness
-// needs a shared lock; SQLite already serializes writers (a stale snapshot fails
-// its write rather than committing a second claim). Call inside a transaction.
+// needs a shared lock; call inside a transaction.
 func CheckEmailClaimTx(tx *gorm.DB, email string, excludeUserID uint64) error {
-	if tx.Name() == "postgres" {
-		key := fnv.New64a()
-		_, _ = key.Write([]byte("yourtj:email-claim:" + email))
-		if err := tx.Exec("SELECT pg_advisory_xact_lock(?)", int64(key.Sum64())).Error; err != nil {
-			return err
-		}
+	key := fnv.New64a()
+	_, _ = key.Write([]byte("yourtj:email-claim:" + email))
+	if err := tx.Exec("SELECT pg_advisory_xact_lock(?)", int64(key.Sum64())).Error; err != nil {
+		return err
 	}
 	query := tx
 	if query.Statement.Table == "" {

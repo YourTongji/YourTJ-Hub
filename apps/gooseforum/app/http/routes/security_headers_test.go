@@ -156,7 +156,7 @@ func securityHeadersTestRouter(t *testing.T, appEnv string) *gin.Engine {
 	t.Cleanup(func() { ratelimit.Default().ResetAll() })
 
 	conn := dbconnect.Connect()
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&pageConfig.Entity{},
 		&category.Entity{},
 		&course.Entity{},

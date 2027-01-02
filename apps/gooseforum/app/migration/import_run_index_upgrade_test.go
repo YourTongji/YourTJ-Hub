@@ -5,9 +5,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/course"
-	"github.com/glebarez/sqlite"
-	"gorm.io/driver/postgres"
+
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 )
@@ -65,7 +66,7 @@ func exerciseImportRunIndexUpgrade(t *testing.T, db *gorm.DB) {
 		t.Fatal("expected duplicate (manifest_hash, kind) insert to fail")
 	}
 	// 存量行：kind 回填 catalog，且 source/manifest_hash/status 完整保留
-	// （升级必须不丢数据——GORM SQLite 迁移的整表重建路径有数据丢失风险，见 upgradeImportRunCompositeIndex 注释）。
+	// 升级时保留已有数据。
 	var got course.ImportRunEntity
 	if err := db.First(&got, "id = ?", legacy.Id).Error; err != nil {
 		t.Fatalf("load legacy run: %v", err)
@@ -78,13 +79,13 @@ func exerciseImportRunIndexUpgrade(t *testing.T, db *gorm.DB) {
 	}
 }
 
-// TestImportRunIndexUpgradeFromLegacySchema issue #183 升级路径（SQLite）：
+// TestImportRunIndexUpgradeFromLegacySchema issue #183 升级路径（PostgreSQL）：
 // 存量库旧单列唯一索引必须被删除并重建为 (kind, manifest_hash) 复合唯一，
 // 否则单包双命令导入（相同 manifest_hash）在存量库上必撞旧唯一约束。
 func TestImportRunIndexUpgradeFromLegacySchema(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	exerciseImportRunIndexUpgrade(t, db)
 }
@@ -97,7 +98,7 @@ func TestImportRunIndexUpgradeFromLegacySchemaOnPostgreSQL(t *testing.T) {
 	if dsn == "" {
 		t.Skip("YOURTJ_TEST_PG_URL not set; skipping PostgreSQL import run index upgrade test")
 	}
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	if err != nil {
 		t.Fatalf("connect postgres: %v", err)
 	}

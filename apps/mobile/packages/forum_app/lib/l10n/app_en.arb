@@ -1,4 +1,69 @@
 {
+  "academyCompare": "Compare instructors",
+  "academyCards": "Browse and filter by code",
+  "academyPast": "Past instructors",
+  "academyHistory": "Include previous terms",
+  "academyTitle": "Compare instructors for this course",
+  "academyCredits": "{n} credits",
+  "@academyCredits": {
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "academyTeachers": "{n} solo instructors",
+  "@academyTeachers": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "academyClasses": "{n} sections",
+  "@academyClasses": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "academyScore": "{n} ratings",
+  "@academyScore": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "academyTeam": "Teaching team",
+  "academyUnknown": "Instructor pending",
+  "academyCurrent": "Current term",
+  "academyReviews": "{n} reviews",
+  "@academyReviews": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "academyAll": "All reviews",
+  "academyReference": "Historical references",
+  "academyReferenceNote": "Unconfirmed attribution. Excluded from ratings.",
+  "academyCourse": "Whole course",
+  "academyRelated": "Related courses",
+  "academyMore": "Load more",
+  "academyReload": "Reload",
+  "academyChanged": "The catalog changed. Reload the list.",
+  "academyNone": "No matching courses.",
+  "academyOpen": "View section",
+  "academyTarget": "Review target",
+  "academyChoose": "Select an instructor or section",
+  "academyLatest": "Most recent term",
+  "academyGrad": "Graduate",
+  "academyUndergrad": "Undergraduate",
+  "academySmall": "Small sample",
+  "academySection": "Section reviews",
   "inboxMailBadge": "Badge",
   "inboxMailRewards": "Enclosed rewards",
   "inboxMailUnsupported": "This version cannot display this part of the message.",

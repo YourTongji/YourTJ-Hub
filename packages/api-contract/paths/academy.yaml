@@ -1,0 +1,151 @@
+academyCourses:
+  get:
+    tags: [Forum]
+    summary: Compare teachers and teaching sections by course and credit
+    description: Latest published calendar by default. Set history to include previous terms. Supplying one courseId, cardId or teachingClassId includes section details. A different version on the next page returns 409.
+    operationId: academyCourses
+    security: []
+    parameters:
+      - name: keyword
+        in: query
+        schema: { type: string, maxLength: 100 }
+      - name: audience
+        description: Defaults to undergraduate for browsing. Omit for an ID lookup to derive the level from the catalog.
+        in: query
+        schema: { type: string, enum: [undergraduate, graduate] }
+      - name: calendarId
+        in: query
+        schema: { type: integer, format: uint64, minimum: 1 }
+      - name: courseId
+        in: query
+        schema: { type: integer, format: uint64, minimum: 1 }
+      - name: teachingClassId
+        in: query
+        schema: { type: integer, format: uint64, minimum: 1 }
+      - name: cardId
+        in: query
+        schema: { type: integer, format: uint64, minimum: 1 }
+      - name: campus
+        in: query
+        schema: { type: string, maxLength: 200 }
+      - name: faculty
+        in: query
+        schema: { type: string, maxLength: 200 }
+      - name: history
+        in: query
+        schema: { type: boolean, default: false }
+      - name: withReviews
+        in: query
+        schema: { type: boolean, default: false }
+      - name: sort
+        in: query
+        schema: { type: string, enum: [reviews, rating, name], default: reviews }
+      - name: page
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+      - name: size
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 50, default: 15 }
+      - name: version
+        in: query
+        schema: { type: integer, format: uint64, minimum: 0 }
+    responses:
+      '200':
+        description: Visible results.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/AcademyPageResponse
+            examples:
+              success:
+                externalValue: ../fixtures/academy-courses.json
+      '400':
+        description: Invalid filter or cursor.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+      '409':
+        description: Catalog revision has changed.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+      '429':
+        description: Rate limit reached.
+        headers:
+          Retry-After:
+            required: true
+            schema: { type: integer, minimum: 1 }
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/RateLimitedFailure
+      '503':
+        description: Catalog unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+academyReviews:
+  get:
+    tags: [Forum]
+    summary: Read published reviews for one academic target
+    description: Newest first. Teacher requires teacherId, section requires sectionId, team requires sectionId and batchId. Reference entries are excluded from all scores. Optional authentication personalizes only the viewer fields.
+    operationId: academyReviews
+    security: []
+    parameters:
+      - name: courseId
+        in: query
+        required: true
+        schema: { type: integer, format: uint64, minimum: 1 }
+      - name: scope
+        in: query
+        schema: { type: string, enum: [all, teacher, team, section, course, reference], default: all }
+      - name: teacherId
+        in: query
+        schema: { type: integer, format: uint64, minimum: 1 }
+      - name: sectionId
+        in: query
+        schema: { type: integer, format: uint64, minimum: 1 }
+      - name: batchId
+        in: query
+        schema: { type: integer, format: uint64, minimum: 1 }
+      - name: cursor
+        in: query
+        schema: { type: string, maxLength: 100 }
+      - name: size
+        in: query
+        schema: { type: integer, minimum: 1, maximum: 50, default: 15 }
+    responses:
+      '200':
+        description: Visible results.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ReviewListResponse
+            examples:
+              success:
+                externalValue: ../fixtures/course-reviews-list-success.json
+      '400':
+        description: Invalid filter or cursor.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure
+      '429':
+        description: Rate limit reached.
+        headers:
+          Retry-After:
+            required: true
+            schema: { type: integer, minimum: 1 }
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/RateLimitedFailure
+      '503':
+        description: Catalog unavailable.
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas.yaml#/ApiFailure

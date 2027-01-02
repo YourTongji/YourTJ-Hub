@@ -31,7 +31,7 @@ const (
 func setupAdminRolesContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&role.Entity{},
 		&rolePermissionRs.Entity{},
 	); err != nil {

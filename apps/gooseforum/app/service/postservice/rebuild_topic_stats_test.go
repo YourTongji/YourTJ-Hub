@@ -4,10 +4,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topicUserStat"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/gorm"
 )
 
@@ -153,10 +155,10 @@ func TestRebuildTopicPostStatsTxPreservesHistoryAndExcludesAuthor(t *testing.T) 
 
 func newRebuildStatsTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	dsn := "file:postservice-rebuild-stats?mode=memory&cache=shared"
-	conn, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{TranslateError: true})
+
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := conn.AutoMigrate(&topics.Entity{}, &posts.Entity{}, &topicUserStat.Entity{}); err != nil {
 		t.Fatalf("migrate rebuild stats fixtures: %v", err)

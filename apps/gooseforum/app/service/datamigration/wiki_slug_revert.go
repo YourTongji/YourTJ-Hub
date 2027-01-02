@@ -214,7 +214,7 @@ func dropLegacySlugSchema(conn *gorm.DB, result *WikiSlugRevertResult) {
 		return
 	}
 	if conn.Migrator().HasIndex("wiki_namespaces", "uniq_wiki_namespace_slug") {
-		// SQLite 与 PostgreSQL 均支持 DROP INDEX IF EXISTS（MySQL 语法不同，已不再支持 MySQL）。
+		// PostgreSQL 支持 DROP INDEX IF EXISTS（MySQL 语法不同，已不再支持 MySQL）。
 		if err := conn.Exec("DROP INDEX IF EXISTS uniq_wiki_namespace_slug").Error; err != nil {
 			result.Failed++
 			result.LastFailed = "drop_slug_index:" + err.Error()

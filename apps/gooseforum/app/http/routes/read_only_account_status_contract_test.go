@@ -14,7 +14,7 @@ import (
 
 func TestReadOnlyAccountGETStatusContract(t *testing.T) {
 	conn, _ := setupAccountContractTest(t)
-	if err := conn.AutoMigrate(migration.SchemaModels()...); err != nil {
+	if err := ensureContractTables(conn, migration.SchemaModels()...); err != nil {
 		t.Fatal(err)
 	}
 	enableContractEmailVerification(t, conn)

@@ -9,7 +9,7 @@
 
 ## 项目概览
 
-GooseForum 是一个现代化论坛平台，后端使用 Go，前端和管理后台统一由 `resource/` 下的 Vue 3 应用提供。后端框架采用 Gin，数据库 ORM 使用 GORM，支持 SQLite（本地开发/测试）与 PostgreSQL（部署默认）。
+GooseForum 是一个现代化论坛平台，后端使用 Go，前端和管理后台统一由 `resource/` 下的 Vue 3 应用提供。后端框架采用 Gin，数据库 ORM 使用 GORM，开发、测试与部署统一使用 PostgreSQL 16+。
 
 ## 开发命令
 
@@ -83,13 +83,13 @@ cd resource && npx vitest run
 
 ## 数据库
 
-- 默认使用 SQLite，路径：`./storage/database/sqlite.db`
-- 部署默认使用 PostgreSQL（在 `config.toml` 中配置 `connection = "postgres"`）
+- 测试使用独立可销毁的 PostgreSQL 库，设置 `YOURTJ_TEST_PG_URL` 与 `TEST_PG_DSN`
+- 服务使用 PostgreSQL（在 `config.toml` 中配置 `connection = "postgres"`）
 - 首个注册用户自动成为管理员
 
 ## 配置
 
 全部配置在 `config.toml` 中，关键项：
 - `server.port`：HTTP 端口（默认：5234）
-- `db.default.connection`：sqlite（本地）或 postgres（部署默认）
+- `db.default.connection`：postgres
 - `app.debug`：是否启用调试模式；不配置时 `local` 默认开启，其他环境默认关闭

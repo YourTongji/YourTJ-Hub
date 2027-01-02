@@ -22,7 +22,7 @@ import (
 func setupActivationWriteGateContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(&taskQueue.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &taskQueue.Entity{}); err != nil {
 		t.Fatalf("migrate activation gate task queue: %v", err)
 	}
 

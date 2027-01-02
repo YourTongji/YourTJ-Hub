@@ -18,8 +18,8 @@ type UserOAuthCredentialsResult struct {
 // 凭据列（access_token/refresh_token/token_expiry/scopes/raw_user_data），
 // 对应 Issue #131：第三方凭据不再落库。
 //
-// 生产主库为 SQLite；逐列使用 HasColumn 守卫后执行单列 DROP COLUMN，
-// 既满足 SQLite 不支持单语句多列 DROP，也天然幂等（全新库上为 no-op）。
+// 生产主库为 PostgreSQL；逐列使用 HasColumn 守卫后执行单列 DROP COLUMN，
+// 既满足 逐列检测旧列，也天然幂等（全新库上为 no-op）。
 // 任一列 DROP 失败即返回并保留失败信息，由上层决定不推进迁移版本，
 // 服务可正常启动并在下次重启时重试。
 func DropUserOAuthTokenColumns() UserOAuthCredentialsResult {

@@ -17,7 +17,7 @@ import (
 func init() {
 	cmd := &cobra.Command{
 		Use:   "migrate-files",
-		Short: "Migrate SQLite BLOB files to the configured object storage",
+		Short: "Migrate database-backed files to the configured object storage",
 		RunE:  runMigrateFiles,
 	}
 	cmd.Flags().String("provider", "", "Storage provider override: local|s3 (default: use storage settings)")

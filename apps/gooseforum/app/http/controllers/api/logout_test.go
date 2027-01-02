@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gin-gonic/gin"
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	jwt "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/jwtopt"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/http/controllers/component"
@@ -18,6 +17,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/sessionservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/userservice"
+	"github.com/gin-gonic/gin"
 )
 
 func setupLogoutTestDB(t *testing.T) {
@@ -90,9 +90,6 @@ func TestLogoutRevokesSession(t *testing.T) {
 
 func TestLogoutClearsCookieWhenSessionRevocationFails(t *testing.T) {
 	setupLogoutTestDB(t)
-	if !db.IsSqlite() {
-		t.Skip("requires SQLite trigger support")
-	}
 
 	user, err := userservice.CreateUser("logoutfailure", "password", "logoutfailure@example.com", false)
 	if err != nil {
@@ -106,11 +103,11 @@ func TestLogoutClearsCookieWhenSessionRevocationFails(t *testing.T) {
 		t.Fatalf("sessionservice.Create() error = %v", err)
 	}
 	conn := db.Connect()
-	if err := conn.Exec("CREATE TRIGGER logout_revoke_failure BEFORE DELETE ON user_sessions BEGIN SELECT RAISE(ABORT, 'forced session revoke failure'); END;").Error; err != nil {
+	if err := conn.Exec("CREATE FUNCTION logout_revoke_failure_fn() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'forced session revoke failure'; END $$; CREATE TRIGGER logout_revoke_failure BEFORE DELETE ON user_sessions FOR EACH ROW EXECUTE FUNCTION logout_revoke_failure_fn()").Error; err != nil {
 		t.Fatalf("create failure trigger: %v", err)
 	}
 	t.Cleanup(func() {
-		if err := conn.Exec("DROP TRIGGER IF EXISTS logout_revoke_failure").Error; err != nil {
+		if err := conn.Exec("DROP FUNCTION IF EXISTS logout_revoke_failure_fn() CASCADE").Error; err != nil {
 			t.Errorf("drop failure trigger: %v", err)
 		}
 	})

@@ -26,7 +26,7 @@ import (
 func setupAdminPagesContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(&rolePermissionRs.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &rolePermissionRs.Entity{}); err != nil {
 		t.Fatalf("migrate admin pages contract tables: %v", err)
 	}
 

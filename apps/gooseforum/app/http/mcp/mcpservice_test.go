@@ -33,7 +33,7 @@ import (
 )
 
 // setupMCPServiceTestDB mirrors the route-level agent test setup: a shared
-// sqlite in-memory DB with the tables the MCP tool handlers touch.
+// PostgreSQL test schema with the tables the MCP tool handlers touch.
 func setupMCPServiceTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	ratelimit.Default().ResetAll()

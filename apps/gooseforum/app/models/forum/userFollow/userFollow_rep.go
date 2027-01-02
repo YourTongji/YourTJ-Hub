@@ -46,7 +46,7 @@ func IsFollowing(userId, followUserId uint64) bool {
 
 // MutualFollowingMap 返回 targetIDs 中与 viewerID 双向关注（两侧 status=1）的 id 集合。
 // 两次批量查询取交集：viewer 关注了谁、谁关注了 viewer，交集即互关。
-// 避免相关子查询与表名拼接，SQLite 与 PostgreSQL 行为一致。
+// 避免相关子查询与表名拼接，PostgreSQL 行为一致。
 // viewerID 为 0 或 targetIDs 为空时返回空 map，不发查询。
 func MutualFollowingMap(viewerID uint64, targetIDs []uint64) map[uint64]bool {
 	_, mutual := FollowingAndMutualMaps(viewerID, targetIDs)

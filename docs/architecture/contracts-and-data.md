@@ -317,9 +317,7 @@ complete operation coverage and the precondition for such a gate is met.
 
 ## Data model
 
-- Migrations: upstream `app/migration` (Go migrations, run at startup/CLI); PostgreSQL is the
-  default deployment database and SQLite the local development/test default; MySQL is not
-  supported; the file db stays SQLite.
+- Migrations: upstream `app/migration` (Go migrations, run at startup/CLI); PostgreSQL 16+ owns business data and `file_data`. The [offline procedure](../operations/academy.md) covers existing files and review evidence.
 - Post revisions: `post_revisions` retains immutable body/rendered HTML, content type and first-post
   title/categories/gallery snapshots. Review status, reason, actor and time are mutable results.
   `posts.latest_revision_id` selects the latest submission; `published_revision_id` records the approved
@@ -567,7 +565,7 @@ ID. Overflow locals remain in device recovery drafts outside the ten cloud slots
 local drafts persist until restored or the browser/App storage is cleared; they are never uploaded
 as archives. UI preferences
 (`activePlanId`, `majorSelected`, `weekView`) never enter a content revision. Shared merge fixtures,
-HTTP contracts and SQLite/PostgreSQL concurrency tests pin these rules.
+HTTP contracts and PostgreSQL concurrency tests pin these rules.
 
 Edits schedule a three-second debounce. Entry, focus after thirty seconds and network restoration
 trigger reconciliation; only dirty data retries with bounded backoff. Flutter uses
@@ -586,13 +584,20 @@ to undergraduate for existing clients.
 
 ## Course catalog keyword retrieval
 
-**Current**: course catalog keywords share the Meilisearch `courses` index with
-aggregate search. Database reads validate candidate visibility, exact filters,
-review ordering and totals before returning a page. Configured search failures,
-capacity exhaustion and request deadlines return a retriable 503; unconfigured
-local installations retain SQL matching. Search projection freshness does not grant
-access to hidden or deleted courses. See the [decision](../decisions/0023-course-catalog-search-candidates.md)
-and [operations reference](../operations/deployment.md#course-catalog-search-operations).
+`Current` PostgreSQL owns both the stable identities and their projections. The [Academy decision](../decisions/0142-academy-projections.md) explains the boundary.
+
+| Record | Invariant |
+| --- | --- |
+| `academy_course` | Audience, normalized title (NFKC, whitespace removed, lowercase), exact tenths of a credit and discriminator. Missing credit requires disambiguation. |
+| `academy_teacher` | Identity is issued by a known source. Source names are retained on the roster. |
+| `academy_section`, `academy_section_version`, `academy_section_teacher` | A stable external class within an audience and calendar. The active batch defines codes, schedule and membership. |
+| `academy_batch`, `academy_publication`, `pk_catalog_archive` | One published batch per scope. Publishing compares the expected base under a transaction lock. Rollback publishes a new revision. |
+| `academy_evidence`, `academy_history_teacher`, `academy_course_binding` | Evidence and compatibility IDs remain distinct. Manual one-hop related links have no statistical effect. |
+| `academy_review_target`, `academy_visible_review`, `academy_stats` | One attribution per review. Visibility combines course, class and moderation state. Counts, rating sums and sample sizes are rebuilt without author data. |
+
+Web workers read the primary watermark before serving a course search. A repeatable-read snapshot and atomic swap publish the same revision for both roster and statistics. A bounded change log supports score-only updates. A missing revision, full catalog event or gap over 256 versions requires a full snapshot. Notifications accelerate refresh. A periodic check repairs missed signals. A stale client version or roster selection returns 409. A failed refresh returns an error. Public catalog entries exclude review text, raw staff codes and viewer state. Review bodies are read with current permissions.
+
+The legacy card catalog validates exact filters and visibility in PostgreSQL. Its fallback search path is described in the [operations reference](../operations/deployment.md#course-catalog-search-operations). See the [offline migration procedure](../operations/academy.md) before serving an upgraded database.
 
 ## Managed search reconciliation
 
@@ -790,10 +795,10 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
 绑定到同一配置。摘要按规范化 JSON 取 SHA-256。普通投递按 Campaign、版本号和收件人去重。
 发布只估算人数，写入一个挂起的 Run 和一个 `inboxmail.dispatch.once` 出站任务，不在请求中展开投递。
 旧活动缺少配置摘要时，根据已存版本、附件和活动配置计算，下一次有审计的变更会同时保存该摘要。仍须核对非空摘要、修订号和确认凭证。草稿的定时或投递有效期在确认后已过，发布返回 409。
-重复发布返回已有状态。草稿重复提交、并发发布、队列插入失败回滚在 SQLite 或 PostgreSQL 上有回归测试。
+重复发布返回已有状态。草稿重复提交、并发发布、队列插入失败回滚在 PostgreSQL 上有回归测试。
 
 - `immediate` 不传定时值，`scheduled` 必须传将来的 `scheduledAt`。`startsAt` 是额外的最早时间。
-  时间按 RFC 3339 输入。队列截止时间与领取查询使用同一时区，SQLite 的受众时间比较统一换算为绝对时刻。
+  时间按 RFC 3339 输入。队列截止时间与领取查询使用同一时区。
 - `scheduled` 在到期前不领取，`running` 表示活动中，终态为 `completed`、`cancelled` 或 `failed`。
   `endsAt` 限制新增投递，`expiresAt` 限制收件人可见性，`maxRecipients=0` 表示不限人数。
 - `pause` 在批次边界使租约失效并挂起 Run，`resume` 复用原任务、原进度并保留未来的定时。
@@ -850,7 +855,7 @@ Web 和 App 共用 [预览样例](../../packages/api-contract/fixtures/inbox-mes
 主模型固定为 `Message → Message Version → Campaign → Campaign Run → Delivery → Claim`，包含七张业务表和一张短期频控表。
 `inbox_message`、`inbox_message_version`、`inbox_campaign`、`inbox_campaign_attachment`、
 `inbox_campaign_run`、`inbox_delivery`、`inbox_claim`、`inbox_popup_impression`（`app/models/forum/inboxmail`，注册于
-`app/migration` 的 `SchemaModels`，PostgreSQL 与 SQLite 双方言建表）。
+`app/migration` 的 `SchemaModels`，PostgreSQL 建表）。
 
 硬性不变量：
 
@@ -1039,7 +1044,7 @@ omits streams, counts and pagination when false; its public query never joins pr
 `anonymous_bindings` maps a numeric owner primary key to a unique persona UID.
 `anonymous_name_quotas` uses owner/day as its composite key; batches have a unique owner/day/request
 key and persist the exact ten-word sample. Owner-row write locks serialize quota and confirmation
-on PostgreSQL and SQLite. The account, persona and content writer checks share that lock for
+on PostgreSQL. The account, persona and content writer checks share that lock for
 anonymous writes. `anonymous_reveal_audits` stores restricted reveal and governance facts. Bindings
 and audits survive closure; cleanup removes expired candidate batches and old daily quotas while
 retaining the current quota and the seven-day cutoff window.

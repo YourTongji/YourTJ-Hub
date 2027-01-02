@@ -30,7 +30,7 @@ import (
 func setupAgentAdminTestDB(t *testing.T) {
 	t.Helper()
 	conn := db.Connect()
-	if err := conn.AutoMigrate(&users.EntityComplete{}, &agents.Entity{}, &badges.Entity{}, &userBadges.Entity{}, &agentWebhook.Delivery{}, &agentWebhook.Attempt{}, &userStatistics.Entity{}, &userSessions.Entity{}, &rolePermissionRs.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &users.EntityComplete{}, &agents.Entity{}, &badges.Entity{}, &userBadges.Entity{}, &agentWebhook.Delivery{}, &agentWebhook.Attempt{}, &userStatistics.Entity{}, &userSessions.Entity{}, &rolePermissionRs.Entity{}); err != nil {
 		t.Fatalf("migrate agent tables: %v", err)
 	}
 	conn.Where("1 = 1").Delete(&userSessions.Entity{})
@@ -42,8 +42,8 @@ func setupAgentAdminTestDB(t *testing.T) {
 	conn.Where("1 = 1").Delete(&agentWebhook.Attempt{})
 	conn.Where("1 = 1").Delete(&userStatistics.Entity{})
 	conn.Unscoped().Where("1 = 1").Delete(&users.EntityComplete{})
-	if err := conn.Exec("DELETE FROM sqlite_sequence WHERE name = ?", "users").Error; err != nil {
-		t.Fatalf("reset users sequence: %v", err)
+	if err := conn.Exec("SELECT setval('users_id_seq', GREATEST((SELECT last_value FROM users_id_seq), 10000000))").Error; err != nil {
+		t.Fatalf("reserve fixture user IDs: %v", err)
 	}
 }
 

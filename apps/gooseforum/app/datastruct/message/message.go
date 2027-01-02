@@ -162,8 +162,9 @@ const (
 	MessageReportCreateFailed               MessageCode = "report.createFailed"               // 举报提交失败。
 
 	// 课评（course review）
-	MessageReviewNotFound         MessageCode = "review.notFound"              // 评价不存在或不可见。
-	MessageReviewNotOwned         MessageCode = "review.notOwned"              // 不能修改/删除他人的评价。
+	MessageReviewNotFound         MessageCode = "review.notFound" // 评价不存在或不可见。
+	MessageReviewNotOwned         MessageCode = "review.notOwned" // 不能修改/删除他人的评价。
+	MessageReviewRosterChanged    MessageCode = "review.rosterChanged"
 	MessageReviewDuplicate        MessageCode = "review.duplicate"             // 已评价过该开课实例。
 	MessageReviewOfferingNotFound MessageCode = "review.offeringNotFound"      // 开课实例不存在或不可见。
 	MessageReviewRatingInvalid    MessageCode = "review.rating.invalid"        // 评分必须为 1..5 的整数。

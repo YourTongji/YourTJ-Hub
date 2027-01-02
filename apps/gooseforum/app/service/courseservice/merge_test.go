@@ -454,7 +454,7 @@ func TestMergeCoursesMigratesBookmarksAndInvalidatesAiSummary(t *testing.T) {
 	fromId, toId, _ := seedMergePair(t)
 	conn := dbconnect.Connect()
 
-	now := time.Now()
+	now := time.Now().Truncate(time.Microsecond)
 	userA := uint64(1001) // 仅收藏 from
 	userB := uint64(1002) // from + to 均收藏
 	fromBookmarkA := course.CourseUserActionEntity{UserId: userA, CourseId: fromId, BookmarkedAt: &now}

@@ -31,7 +31,7 @@ import (
 func setupForumModerationContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&reports.Entity{},
 		&moderationLog.Entity{},
 		&contentDeleteEvent.Entity{},
@@ -51,7 +51,7 @@ func setupForumModerationContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 
 // 确定性 fixture（moderation-* / admin-topic-* / admin-post-*）使用的固定 ID 与时间戳。
 // 固定 ID 在多个子测试间复用，prepare 的 cleanup 负责行级还原，避免污染同进程共享的
-// sqlite 测试库（例如 user 1024 会被 TestUserCardHTTPContract 以同名同 ID 重建）。
+// postgres 测试库（例如 user 1024 会被 TestUserCardHTTPContract 以同名同 ID 重建）。
 const (
 	contractModerationCategoryID  uint64 = 3
 	contractModerationTopicID     uint64 = 1201
@@ -522,11 +522,10 @@ func TestModerationReportStatusHTTPContract(t *testing.T) {
 		prepareContractModerationTopic(t, conn)
 		createContractModerationReport(t, conn)
 		moderator := createContractCategoryModerator(t, conn)
-		if err := conn.Exec(`CREATE TRIGGER fail_topic_moderation BEFORE UPDATE ON topics
-			BEGIN SELECT RAISE(ABORT, 'injected target update failure'); END`).Error; err != nil {
+		if err := conn.Exec(`CREATE OR REPLACE FUNCTION fail_topic_moderation_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected target update failure'; END $$; CREATE TRIGGER fail_topic_moderation BEFORE UPDATE ON topics FOR EACH ROW EXECUTE FUNCTION fail_topic_moderation_fn()`).Error; err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { conn.Exec("DROP TRIGGER IF EXISTS fail_topic_moderation") })
+		t.Cleanup(func() { conn.Exec("DROP TRIGGER IF EXISTS fail_topic_moderation ON topics") })
 		recorder := serveJSON(router, path, `{"id":9012,"action":"ban"}`, contractSessionToken(t, moderator))
 		if got := decodeContractEnvelope(t, recorder).MessageCode; got != "common.operation.failed" {
 			t.Fatalf("failed ban messageCode = %q, want common.operation.failed", got)

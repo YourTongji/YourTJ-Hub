@@ -16,7 +16,7 @@ import (
 func setupInboxMailContract(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	db, router := setupHTTPContractTest(t)
-	if err := db.AutoMigrate(&rolePermissionRs.Entity{}, &optRecord.Entity{}); err != nil {
+	if err := ensureContractTables(db, &rolePermissionRs.Entity{}, &optRecord.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	registerInboxMailAdminRoutes(router.Group("/api/admin", middleware.CSRFProtection, middleware.JWTAuthCheck, middleware.CheckWritableAccount))

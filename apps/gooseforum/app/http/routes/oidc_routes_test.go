@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gin-gonic/gin"
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/ratelimit"
@@ -15,13 +14,14 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/oidcAuthRequests"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pageConfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/hotdataserve"
+	"github.com/gin-gonic/gin"
 )
 
 func setupOIDCRoutes(t *testing.T, limit int) *gin.Engine {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	conn := db.Connect()
-	if err := conn.AutoMigrate(&oidcAuthRequests.Entity{}, &pageConfig.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &oidcAuthRequests.Entity{}, &pageConfig.Entity{}); err != nil {
 		t.Fatalf("migrate OIDC route test tables: %v", err)
 	}
 

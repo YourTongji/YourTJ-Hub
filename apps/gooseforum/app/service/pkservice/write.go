@@ -145,6 +145,7 @@ func writeBatchTxInnerForAudience(tx *gorm.DB, audience pk.Audience, calendarId 
 		}
 		scopedClassId := pk.ScopeID(audience, teachingClassId)
 		courseDetails = append(courseDetails, pk.CourseDetailEntity{
+			RawArrangement:   course.ArrangeInfo,
 			Id:               scopedClassId,
 			Audience:         string(audience),
 			ExternalId:       teachingClassId,

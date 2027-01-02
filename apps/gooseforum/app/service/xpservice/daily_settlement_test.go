@@ -602,8 +602,7 @@ func TestDailyBaseSettlementRecoversAfterDatabaseFailureMidRun(t *testing.T) {
 	createdAt := time.Date(2026, 10, 24, 16, 0, 0, 0, time.UTC)
 	createSettlementUser(t, db, 162, createdAt, nil, users.ActorTypeHuman, users.StatusNormal, 1)
 	createSettlementUser(t, db, 163, createdAt, nil, users.ActorTypeHuman, users.StatusNormal, 1)
-	if err := db.Exec(`CREATE TRIGGER fail_daily_base_user_163 BEFORE INSERT ON xp_entries
-		WHEN NEW.user_id = 163 BEGIN SELECT RAISE(ABORT, 'injected settlement failure'); END`).Error; err != nil {
+	if err := db.Exec(`CREATE OR REPLACE FUNCTION fail_daily_base_user_163_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected settlement failure'; END $$; CREATE TRIGGER fail_daily_base_user_163 BEFORE INSERT ON xp_entries FOR EACH ROW WHEN (NEW.user_id = 163) EXECUTE FUNCTION fail_daily_base_user_163_fn()`).Error; err != nil {
 		t.Fatal(err)
 	}
 	svc := newWithPolicy(db, pageConfig.SecurityAndRegistration{})
@@ -618,7 +617,7 @@ func TestDailyBaseSettlementRecoversAfterDatabaseFailureMidRun(t *testing.T) {
 	if got, err := svc.CurrentBalance(context.Background(), 163); err != nil || got != 0 {
 		t.Fatalf("failing account after rollback = %d, %v; want 0", got, err)
 	}
-	if err := db.Exec("DROP TRIGGER fail_daily_base_user_163").Error; err != nil {
+	if err := db.Exec("DROP TRIGGER fail_daily_base_user_163 ON xp_entries").Error; err != nil {
 		t.Fatal(err)
 	}
 	recovered, err := svc.settleDailyBase(context.Background(), "2026-10-26", false, 1, now)

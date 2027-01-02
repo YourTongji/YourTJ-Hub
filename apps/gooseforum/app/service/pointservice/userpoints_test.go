@@ -4,9 +4,9 @@ import (
 	"errors"
 	"fmt"
 	"testing"
-	"time"
 
-	"github.com/glebarez/sqlite"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pointsRecord"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
@@ -107,10 +107,10 @@ func TestApplyPostPointsRejectsDeletedAndWrongOwner(t *testing.T) {
 
 func newPointsTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	dsn := fmt.Sprintf("file:pointservice-%d?mode=memory&cache=shared", time.Now().UnixNano())
-	conn, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{TranslateError: true})
+
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := conn.AutoMigrate(
 		&users.EntityComplete{},
@@ -292,4 +292,56 @@ func TestReversePostRewardIsIdempotent(t *testing.T) {
 	if tombstoneCount != 1 {
 		t.Errorf("post-deleted:81 record count = %d, want 1 (reverse applied exactly once)", tombstoneCount)
 	}
+}
+
+func TestPostgreSQLRewardDoesNotDiscardUnrelatedUniqueViolations(t *testing.T) {
+	conn := newPointsTestDB(t)
+	createPointsUser(t, conn, 1, 100)
+	createPointsTopic(t, conn, 10, 1, 1, topics.ProcessStatusNormal)
+	// An explicit imported ID leaves the sequence at one. The next insertion
+	// conflicts with a primary key, even though its source has never been paid.
+	if err := conn.Create(&pointsRecord.Entity{Id: 1, UserId: 1, Action: "init"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	err := conn.Transaction(func(tx *gorm.DB) error {
+		return applyPointsTx(tx, 1, TopicPublishedReward, PointsActionTopicPublished, "topic:10", "")
+	})
+	if !errors.Is(err, gorm.ErrDuplicatedKey) {
+		t.Fatalf("unrelated ledger collision treated as replay: %v", err)
+	}
+	assertNoSourceRecord(t, conn, "topic:10")
+	assertPointsState(t, conn, 1, 100, 0)
+}
+
+func TestPostgreSQLRewardSurvivesConcurrentWalletCreation(t *testing.T) {
+	conn := newPointsTestDB(t)
+	if err := conn.Create(&users.EntityComplete{Id: 1, Username: "legacy"}).Error; err != nil {
+		t.Fatal(err)
+	}
+	createPointsTopic(t, conn, 10, 1, 1, topics.ProcessStatusNormal)
+	// Model the backfill committing a wallet after a missing-row update,
+	// immediately before the reward's lazy initialization.
+	var inserted bool
+	if err := conn.Callback().Create().Before("gorm:create").Register("test:backfill", func(tx *gorm.DB) {
+		if tx.Statement.Table == "user_points" && !inserted {
+			inserted = true
+			if err := conn.Exec("INSERT INTO user_points(user_id, current_points) VALUES (1, 100)").Error; err != nil {
+				t.Fatal(err)
+			}
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := conn.Transaction(func(tx *gorm.DB) error {
+			return applyPointsTx(tx, 1, TopicPublishedReward, PointsActionTopicPublished, "topic:10", "")
+		}); err != nil {
+			t.Fatalf("backfill prevented reward: %v", err)
+		}
+	}
+	if !inserted {
+		t.Fatal("backfill did not run")
+	}
+	assertPointsState(t, conn, 1, 110, 10)
+	assertSourceRecord(t, conn, "topic:10", 1, TopicPublishedReward)
 }

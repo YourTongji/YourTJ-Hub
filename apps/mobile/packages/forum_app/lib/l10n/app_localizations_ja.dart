@@ -9,6 +9,106 @@ class AppLocalizationsJa extends AppLocalizations {
   AppLocalizationsJa([String locale = 'ja']) : super(locale);
 
   @override
+  String get academyCompare => '担当教員を比較';
+
+  @override
+  String get academyCards => '科目番号で絞り込む';
+
+  @override
+  String get academyPast => '過去の担当教員';
+
+  @override
+  String get academyHistory => '過去の開講を含む';
+
+  @override
+  String get academyTitle => '同じ科目の担当教員を比較';
+
+  @override
+  String academyCredits(num n) {
+    return '$n 単位';
+  }
+
+  @override
+  String academyTeachers(int n) {
+    return '単独担当 $n 名';
+  }
+
+  @override
+  String academyClasses(int n) {
+    return '$n クラス';
+  }
+
+  @override
+  String academyScore(int n) {
+    return '評価 $n 件';
+  }
+
+  @override
+  String get academyTeam => '共同担当';
+
+  @override
+  String get academyUnknown => '担当未定';
+
+  @override
+  String get academyCurrent => '今学期';
+
+  @override
+  String academyReviews(int n) {
+    return 'レビュー $n 件';
+  }
+
+  @override
+  String get academyAll => 'すべてのレビュー';
+
+  @override
+  String get academyReference => '過去の参考情報';
+
+  @override
+  String get academyReferenceNote => '対象が未確認のため、評価には含みません。';
+
+  @override
+  String get academyCourse => '科目全体';
+
+  @override
+  String get academyRelated => '関連科目';
+
+  @override
+  String get academyMore => 'さらに読み込む';
+
+  @override
+  String get academyReload => '再読み込み';
+
+  @override
+  String get academyChanged => 'データが更新されました。再読み込みしてください。';
+
+  @override
+  String get academyNone => '該当する科目がありません。';
+
+  @override
+  String get academyOpen => 'クラスを見る';
+
+  @override
+  String get academyTarget => '評価対象';
+
+  @override
+  String get academyChoose => 'クラスまたは教員を選択';
+
+  @override
+  String get academyLatest => '直近の開講';
+
+  @override
+  String get academyGrad => '大学院';
+
+  @override
+  String get academyUndergrad => '学部';
+
+  @override
+  String get academySmall => '評価数が少なめ';
+
+  @override
+  String get academySection => 'このクラスのレビュー';
+
+  @override
   String get inboxMailBadge => 'バッジ';
 
   @override

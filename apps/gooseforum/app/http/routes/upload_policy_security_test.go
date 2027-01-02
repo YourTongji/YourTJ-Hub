@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pageConfig"
 	"github.com/gin-gonic/gin"
@@ -497,14 +497,14 @@ func TestFileServeResponseHeaders(t *testing.T) {
 	_, router, _ := setupDirectUploadRouteTest(t)
 	seed := func(name, fileType string, data []byte) {
 		t.Helper()
-		if err := db4fileconnect.Connect().Create(&filedata.Entity{
+		if err := dbconnect.Connect().Create(&filedata.Entity{
 			Name: name, Type: fileType, Data: data, Size: int64(len(data)),
 			StorageStatus: filedata.StorageStatusReady,
 		}).Error; err != nil {
 			t.Fatalf("seed file row: %v", err)
 		}
 		t.Cleanup(func() {
-			db4fileconnect.Connect().Where("name = ?", name).Delete(&filedata.Entity{})
+			dbconnect.Connect().Where("name = ?", name).Delete(&filedata.Entity{})
 		})
 	}
 

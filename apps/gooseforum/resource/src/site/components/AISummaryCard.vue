@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ChevronDown, Loader2, RefreshCw, Sparkles } from '@lucide/vue'
 import { getCourseSummary, type CourseSummaryPayload, type CourseSummaryResult, type CourseSummaryStatus } from '@/runtime/api'
@@ -29,6 +29,7 @@ const refreshing = ref(false)
 // state 不切换，必须用独立 ref 给用户反馈）。
 const refreshNotice = ref<{ kind: 'error' } | { kind: 'rateLimited'; retryAfterSeconds?: number } | null>(null)
 let debounceTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(debounceTimer))
 
 // 终态：已生成 / 已禁用，展开时不重复请求。
 function isTerminal(status: CourseSummaryStatus | null): boolean {

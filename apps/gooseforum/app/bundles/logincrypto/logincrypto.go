@@ -10,6 +10,7 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"os"
 	"sync"
 	"time"
 )
@@ -87,6 +88,29 @@ func rotateKey() error {
 		return err
 	}
 
+	return install(key)
+}
+
+// LoadKey installs a dedicated PKCS#8 login key provided by the deployment.
+// All Web replicas must load the same key before the startup gate opens.
+func LoadKey(path string) error {
+	encoded, err := os.ReadFile(path)
+	if err != nil {
+		return errors.New("cannot read login key file")
+	}
+	block, _ := pem.Decode(encoded)
+	if block == nil || block.Type != "PRIVATE KEY" {
+		return errors.New("expected PKCS#8 login key")
+	}
+	raw, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+	key, ok := raw.(*rsa.PrivateKey)
+	if err != nil || !ok || key.N.BitLen() < keyBits || key.Validate() != nil {
+		return errors.New("invalid RSA login key")
+	}
+	return install(key)
+}
+
+func install(key *rsa.PrivateKey) error {
 	der, err := x509.MarshalPKIXPublicKey(&key.PublicKey)
 	if err != nil {
 		return err

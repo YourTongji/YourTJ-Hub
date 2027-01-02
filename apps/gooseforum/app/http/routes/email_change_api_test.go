@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/algorithm"
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
@@ -25,13 +24,14 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/mailservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/tokenservice"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/userservice"
+	"github.com/gin-gonic/gin"
 )
 
 // setupEmailChangeTestDB migrates the tables the email-change handler touches.
 func setupEmailChangeTestDB(t *testing.T) {
 	t.Helper()
 	conn := db.Connect()
-	if err := conn.AutoMigrate(&users.EntityComplete{}, &userOAuth.Entity{}, &taskQueue.Entity{}, &pageConfig.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &users.EntityComplete{}, &userOAuth.Entity{}, &taskQueue.Entity{}, &pageConfig.Entity{}); err != nil {
 		t.Fatalf("migrate email change tables: %v", err)
 	}
 	conn.Unscoped().Where("1 = 1").Delete(&taskQueue.Entity{})

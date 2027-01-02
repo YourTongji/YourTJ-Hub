@@ -54,7 +54,8 @@ Forum built-in OIDC Provider (numeric sub = users.id)
 - **Legacy forum-local publication rewards are `Current`**: first publication of a forum topic (+10)
   or reply (+2) commits `points_record`, `user_points`, and visible `users.prestige` in the same database
   transaction as the content. This covers direct publication, draft publication, revision approval,
-  and legacy approval. A ledger failure rolls back publication; a retry uses the same source key.
+  and legacy approval. A retry with the same ledger source key leaves the balance unchanged.
+  Other ledger errors, including a primary key collision, roll back publication.
   Pending/rejected content, bot authors, and wiki first posts do not earn these rewards. Anonymous
   replies credit their numeric owning account. Reply deletion reverses its reward in the delete
   transaction. An author restoring a recoverable reply reverses the recorded debit in the restore

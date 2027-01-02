@@ -1,11 +1,13 @@
 package agentservice
 
 import (
+	"testing"
+
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/cacheconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/agents"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/rolePermissionRs"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
-	"testing"
 )
 
 func TestAgentManagementOwnershipAndAccountState(t *testing.T) {
@@ -46,13 +48,20 @@ func TestAgentManagementOwnershipAndAccountState(t *testing.T) {
 	if !CanManage(admin.Id, 99999) {
 		t.Fatal("admin lookup should preserve not-found service errors")
 	}
+	cacheconfig.SetSharedState(true)
+	t.Cleanup(func() { cacheconfig.SetSharedState(false); ClearManagementAccessCache() })
+	if err := conn.Model(&admin).Update("role_id", 0).Error; err != nil {
+		t.Fatal(err)
+	}
+	if CanAccessManagement(admin.Id) {
+		t.Fatal("stale admin grant from local cache")
+	}
 	if err := conn.Model(&stranger).Update("role_id", 777).Error; err != nil {
 		t.Fatal(err)
 	}
 	if err := conn.Create(&rolePermissionRs.Entity{RoleId: 777, PermissionId: 0}).Error; err != nil {
 		t.Fatal(err)
 	}
-	ClearManagementAccessCache()
 	if !CanManage(stranger.Id, bot.Id) || !CanAccessManagement(stranger.Id) {
 		t.Fatal("custom administrator rejected")
 	}

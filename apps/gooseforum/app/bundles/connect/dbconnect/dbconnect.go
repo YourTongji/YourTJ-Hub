@@ -42,16 +42,4 @@ func ConnectContext(ctx context.Context) *gorm.DB {
 	return Connect().WithContext(ctx)
 }
 
-func IsSqlite() bool {
-	Connect()
-	return dbConnect.IsSqlite()
-}
-
-// Close 关闭数据库连接
-func Close() {
-	dbConnect.Close()
-}
-
-func BackupSQLiteHandle() {
-	dbConnect.BackupSQLiteHandle()
-}
+func Close() { dbConnect.Close() }

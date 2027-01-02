@@ -5,6 +5,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/course"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/decoration"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pk"
@@ -16,33 +18,29 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userOAuth"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	xpmodel "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/xp"
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
 // TestSchemaMigratesOnPostgreSQL 验证全部主库模型能在 PostgreSQL 上完成 AutoMigrate。
 //
 // 回归背景（issue #8）：user_sessions / user_totp / user_totp_recovery_codes 曾硬编码
-// 方言专属类型（bigint unsigned / datetime / tinyint），在 PostgreSQL 上建表失败，
+// 方言专属类型（bigint unsigned / timestamptz / tinyint），在 PostgreSQL 上建表失败，
 // 而迁移错误只记日志不退出，服务带着残缺 schema 启动，登录/注册接口运行期才报错。
 //
 // 通过环境变量 YOURTJ_TEST_PG_URL 提供 PostgreSQL DSN；未设置时跳过。
-// 测试使用独立数据库，会重建 public schema，不会触碰业务数据。
+// 每次使用隔离的测试 schema。
 func TestSchemaMigratesOnPostgreSQL(t *testing.T) {
 	dsn := os.Getenv("YOURTJ_TEST_PG_URL")
 	if dsn == "" {
 		t.Skip("YOURTJ_TEST_PG_URL not set; skipping PostgreSQL migration test")
 	}
 
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{TranslateError: true})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
 		t.Fatalf("connect postgres: %v", err)
 	}
 
-	// 清空 schema 保证幂等，然后全量迁移
-	if err := db.Exec(`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`).Error; err != nil {
-		t.Fatalf("reset schema: %v", err)
-	}
+	// 在新 schema 中全量迁移
 	if err := validateUniqueUsernames(db); err != nil {
 		t.Fatalf("username preflight on fresh postgres failed: %v", err)
 	}
@@ -166,15 +164,12 @@ func TestSchemaUpgradeCreatesNewTablesOnPostgreSQL(t *testing.T) {
 		t.Skip("YOURTJ_TEST_PG_URL not set; skipping PostgreSQL migration test")
 	}
 
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{TranslateError: true})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
 		t.Fatalf("connect postgres: %v", err)
 	}
 
 	// 先只迁移旧版已有的部分表，模拟 issue #8 之前的 main 库
-	if err := db.Exec(`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`).Error; err != nil {
-		t.Fatalf("reset schema: %v", err)
-	}
 	legacy := []any{&users.EntityComplete{}, &userOAuth.Entity{}, &topics.Entity{}, &topicUserAction.Entity{}, &pointsRecord.Entity{}, &posts.Entity{}}
 	if err := db.AutoMigrate(legacy...); err != nil {
 		t.Fatalf("AutoMigrate legacy subset failed: %v", err)
@@ -626,12 +621,9 @@ func TestSchemaPkAudienceUpgradeOnPostgreSQL(t *testing.T) {
 	if dsn == "" {
 		t.Skip("YOURTJ_TEST_PG_URL not set; skipping PostgreSQL migration test")
 	}
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{TranslateError: true})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
 		t.Fatalf("connect postgres: %v", err)
-	}
-	if err := db.Exec(`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`).Error; err != nil {
-		t.Fatalf("reset schema: %v", err)
 	}
 	assertPkAudienceLegacyDictionaryUpgrade(t, db)
 	assertPkAudienceLegacyConflictKeysUpgrade(t, db)
@@ -666,7 +658,7 @@ func TestDecorationFrameScaleUpgradeOnPostgreSQL(t *testing.T) {
 	if dsn == "" {
 		t.Skip("YOURTJ_TEST_PG_URL not set; skipping PostgreSQL migration test")
 	}
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{TranslateError: true})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
 		t.Fatal(err)
 	}

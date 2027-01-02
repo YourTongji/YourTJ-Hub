@@ -1,3 +1,4 @@
+import type { AcademyQuery, AcademyReviewQuery, AcademyPage, AcademySelection } from '@gooseforum/client'
 import { feedFetch, feedTopicHeaders } from './feed-telemetry'
 import type { components, RepostTopicResult, TopicPayload } from '@gooseforum/client'
 // CourseSummaryPayload 以别名导入：本文件 1663 行另有一个同名但形状不同的
@@ -1971,6 +1972,7 @@ export interface ReviewPayload {
 }
 
 export interface CreateCourseReviewInput {
+  target?: AcademySelection
   offeringId: number
   rating: number
   content: string
@@ -2581,4 +2583,24 @@ export async function getDecorations(): Promise<import('@gooseforum/client').Dec
 }
 export async function equipDecorations(equipped: { avatarFrame: string; nicknameStyle: string }): Promise<import('@gooseforum/client').DecorationState> {
   return readApiResponse(await feedFetch('/api/user/decorations/equip', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(equipped) }), t('decoration.saveFailed'))
+}
+
+async function readAcademy<T>(path: 'courses' | 'reviews', input: AcademyQuery | AcademyReviewQuery): Promise<T> {
+  const params = new URLSearchParams()
+  for (const [name, value] of Object.entries(input)) {
+    if (value !== undefined && value !== '') params.set(name, String(value))
+  }
+  const response = await feedFetch(`/api/forum/academy/${path}?${params}`, {
+    headers: { Accept: 'application/json' },
+  })
+  if (response.status === 409) throw new Error(t('academy.changed'))
+  return readApiResponse<T>(response, t('common.loadFailed'))
+}
+
+export function listAcademyCourses(input: AcademyQuery) {
+  return readAcademy<AcademyPage>('courses', input)
+}
+
+export function listAcademyReviews(input: AcademyReviewQuery) {
+  return readAcademy<ReviewPage>('reviews', input)
 }

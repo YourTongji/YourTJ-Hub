@@ -17,7 +17,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/permission"
 )
 
-// setupAlertTestDB 迁移并清空告警链路涉及的表格（测试用内存 sqlite，跨用例共享）。
+// setupAlertTestDB 迁移并清空告警链路涉及的表格（测试用独立的 PostgreSQL 测试 schema，跨用例共享）。
 func setupAlertTestDB(t *testing.T) {
 	t.Helper()
 	models := []any{

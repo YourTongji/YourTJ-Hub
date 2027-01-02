@@ -1,3 +1,4 @@
+import 'academy.dart';
 import 'decoration.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -74,6 +75,7 @@ abstract class CreateCourseReviewInput with _$CreateCourseReviewInput {
     required int rating,
     required String content,
     required bool isAnonymous,
+    AcademySelection? target,
   }) = _CreateCourseReviewInput;
 
   factory CreateCourseReviewInput.fromJson(Map<String, dynamic> json) =>

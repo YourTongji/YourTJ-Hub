@@ -125,6 +125,20 @@ func (p *S3Provider) Save(ctx context.Context, name string, data []byte, content
 	return err
 }
 
+// Open uses request-scoped streaming. Check existence before the handler
+// commits headers. The caller closes the handle even on client disconnect.
+func (p *S3Provider) Open(ctx context.Context, name string) (io.ReadSeekCloser, error) {
+	obj, err := p.client.GetObject(ctx, p.bucket, name, minio.GetObjectOptions{})
+	if err != nil {
+		return nil, mapStorageError(err)
+	}
+	if _, err = obj.Stat(); err != nil {
+		_ = obj.Close()
+		return nil, mapStorageError(err)
+	}
+	return obj, nil
+}
+
 // Get downloads an object and returns its bytes and content type.
 func (p *S3Provider) Get(ctx context.Context, name string) ([]byte, string, error) {
 	obj, err := p.client.GetObject(ctx, p.bucket, name, minio.GetObjectOptions{})

@@ -16,7 +16,7 @@ func TestDeferredClassifiesMigrationOutcomes(t *testing.T) {
 		{name: "nil", want: false},
 		{name: "hard failure", err: hard, want: false},
 		{name: "generic error", err: errors.New("boom"), want: false},
-		{name: "lock unavailable", err: fmt.Errorf("%w: sqlite lock still held", ErrLockUnavailable), want: true},
+		{name: "lock unavailable", err: fmt.Errorf("%w: postgres lock still held", ErrLockUnavailable), want: true},
 		{name: "retry later", err: fmt.Errorf("%w: v13 aggregate search indexes", ErrRetryLater), want: true},
 		{name: "wrapped hard failure", err: fmt.Errorf("run migrations: %w", hard), want: false},
 	}

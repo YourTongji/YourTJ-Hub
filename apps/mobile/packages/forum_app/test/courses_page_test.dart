@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:forum_app/src/pages/courses/academy_page.dart';
 import 'package:go_router/go_router.dart' hide Block;
 import 'dart:ui' show Tristate;
 
@@ -234,6 +237,42 @@ class FakeCourseRepository extends CourseRepository {
       total: _serverReviews.length,
     );
   }
+
+  AcademyPage? academyResult;
+  int? selectedTeacher;
+  @override
+  Future<ReviewListResult> academyReviews({
+    required int courseId,
+    String scope = 'all',
+    int? teacherId,
+    int? sectionId,
+    int? batchId,
+    String? cursor,
+    int size = 15,
+  }) async {
+    selectedTeacher = teacherId;
+    return const ReviewListResult(total: 0, list: []);
+  }
+
+  @override
+  Future<AcademyPage> academyCourses({
+    String? keyword,
+    String? audience,
+    int? courseId,
+    int? cardId,
+    int? teachingClassId,
+    int? calendarId,
+    String? campus,
+    String? faculty,
+    String? sort,
+    bool history = false,
+    bool withReviews = false,
+    int? version,
+    int page = 1,
+    int size = 15,
+  }) async =>
+      academyResult ??
+      const AcademyPage(version: 1, calendarId: 0, total: 0, items: []);
 
   @override
   Future<ReviewPayload> createReview(CreateCourseReviewInput input) async {
@@ -642,6 +681,39 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   VisibilityDetectorController.instance.updateInterval = Duration.zero;
 
+  testWidgets('Academy opens teacher reviews using the contract fixture', (
+    tester,
+  ) async {
+    final course = FakeCourseRepository(_client());
+    final fixture = File(
+      '../../../../packages/api-contract/fixtures/academy-courses.json',
+    );
+    final data = jsonDecode(fixture.readAsStringSync()) as Map<String, dynamic>;
+    course.academyResult = AcademyPage.fromJson(
+      data['result'] as Map<String, dynamic>,
+    );
+    final container = _container(courseRepo: course);
+    await tester.pumpWidget(
+      _app(container, const AcademyPageView(courseId: 1)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('编程'), findsOneWidget);
+    expect(find.text('李明'), findsOneWidget);
+    expect(find.textContaining('4.0'), findsOneWidget);
+    await tester.tap(find.byType(ExpansionTile));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('001'), findsOneWidget);
+    final label = AppLocalizations.of(
+      tester.element(find.byType(AcademyPageView)),
+    ).academyReviews(1);
+    final button = find.text(label).last;
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(course.selectedTeacher, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('course catalog starts with the forwarded global query', (
     tester,
   ) async {
@@ -948,9 +1020,7 @@ void main() {
           .first;
       final Finder fill = _chipFill(chip);
       final Element chipElement = tester.element(chip);
-      final Color expected = GfTheme.colorsOf(
-        tester.element(chip),
-      ).primarySoft;
+      final Color expected = GfTheme.colorsOf(tester.element(chip)).primarySoft;
       final Color before =
           (tester.widget<Ink>(fill).decoration! as BoxDecoration).color!;
       await tester.tap(chip);
@@ -2230,7 +2300,12 @@ void main() {
       ('book', duoLandscapeNoticeSize, 264.0, FakeViewPadding(right: 84)),
       // The preview notice and top safe area consume 126 points. The
       // tabletop keyboard extends to the top of the fold at y=455.5.
-      ('tabletop', Size(duoInnerPortraitSize.width, 825), 495.5, FakeViewPadding()),
+      (
+        'tabletop',
+        Size(duoInnerPortraitSize.width, 825),
+        495.5,
+        FakeViewPadding(),
+      ),
     ]) {
       testWidgets(
         '$posture report retains reason, note, focus and visible actions',
@@ -2431,7 +2506,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.text(l10n.reviewSubmit));
       await tester.pumpAndSettle();
-      expect(find.text(copy.operationFailed), findsOneWidget);
+      expect(find.text(copy.selectOffering), findsNWidgets(2)); // chip and validation message
       expect(noOfferingRepo.createInputs, isEmpty);
     });
 
@@ -2612,6 +2687,15 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    Future<void> chooseOffering(WidgetTester tester) async {
+      final chip = find.byKey(const Key('course-review-offering'));
+      expect(find.descendant(of: chip, matching: find.text('选择开课实例')), findsOneWidget);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('review-offering-901')));
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('review template inserts in place and stays undoable', (
       tester,
     ) async {
@@ -2622,6 +2706,7 @@ void main() {
       await pumpDetail(tester, course);
       await tester.tap(find.text('写课评'));
       await tester.pumpAndSettle();
+      await chooseOffering(tester);
       final l10n = AppLocalizations.of(
         tester.element(find.byType(CourseReviewFormSheet)),
       );
@@ -3267,6 +3352,7 @@ void main() {
       await pumpDetail(tester, course);
       await tester.tap(find.text('写课评'));
       await tester.pumpAndSettle();
+      await chooseOffering(tester);
       expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
 
       // 单行元信息在手机宽度下横向滚动：先滑到匿名开关再切换。
@@ -3501,6 +3587,7 @@ void main() {
       await pumpDetail(tester, course);
       await tester.tap(find.text('写课评'));
       await tester.pumpAndSettle();
+      await chooseOffering(tester);
       await tester.tap(find.byKey(const ValueKey('review-rating-5')));
       _replaceReviewEditorText(tester, '保留这段评价');
       await tester.pump();
@@ -3529,6 +3616,7 @@ void main() {
 
       await tester.tap(find.text('写课评'));
       await tester.pumpAndSettle();
+      await chooseOffering(tester);
 
       // 选星并输入 Markdown 正文。
       await tester.tap(find.byKey(const ValueKey('review-rating-5')));

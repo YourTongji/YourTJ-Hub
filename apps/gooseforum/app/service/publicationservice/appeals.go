@@ -296,10 +296,7 @@ func ModeratorAppeals(ctx context.Context, userID uint64, page, pageSize int, st
 		if !global {
 			query = query.Where("EXISTS (SELECT 1 FROM topic_category_index AS ci WHERE ci.topic_id = t.id AND ci.category_id IN ? AND ci.effective = ?)", ids, 1)
 			// 'null' 是 nil 切片经 serializer:json 后的字面量；jsonb_array_elements_text 收到标量会报错。
-			candidate := "EXISTS (SELECT 1 FROM json_each(COALESCE(NULLIF(NULLIF(r.category_ids, ''), 'null'), '[]')) AS rc WHERE rc.value IN ?)"
-			if tx.Name() == "postgres" {
-				candidate = "EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(NULLIF(NULLIF(r.category_ids, ''), 'null'), '[]')::jsonb) AS rc(value) WHERE rc.value::bigint IN ?)"
-			}
+			candidate := "EXISTS (SELECT 1 FROM jsonb_array_elements_text(COALESCE(NULLIF(NULLIF(r.category_ids, ''), 'null'), '[]')::jsonb) AS rc(value) WHERE rc.value::bigint IN ?)"
 			query = query.Where("(p.post_no > 1 OR "+candidate+")", ids)
 		}
 		if status == moderationAppeals.Stale {

@@ -9,7 +9,7 @@ import (
 )
 
 // setupPushSubTestDB 迁移 push_subscriptions 表并清空行（endpoint 全局唯一，
-// 共享 sqlite 内存连接上的跨测试残留会污染 Upsert 断言）。
+// 共享 PostgreSQL 测试连接上的跨测试残留会污染 Upsert 断言）。
 func setupPushSubTestDB(t *testing.T) {
 	t.Helper()
 	conn := db.Connect()

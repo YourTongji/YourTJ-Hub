@@ -137,6 +137,9 @@ var (
 
 // Default returns the process-wide Store used by middleware.
 func Default() Store {
+	if pg := shared.Load(); pg != nil {
+		return pg
+	}
 	return defaultStore
 }
 

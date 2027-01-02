@@ -169,7 +169,7 @@ func TestDispatchRetryRollsBackWholeBatch(t *testing.T) {
 	c := dispatchCampaign(t, db, 130, basicCampaign())
 	_, task := readRunTask(t, db, c.ID)
 	// Fail the second SQL insert of a single logical batch.
-	if err := db.Exec(`CREATE TRIGGER reject_delivery BEFORE INSERT ON inbox_delivery WHEN NEW.user_id=120 BEGIN SELECT RAISE(ABORT,'internal value'); END;`).Error; err != nil {
+	if err := db.Exec(`CREATE OR REPLACE FUNCTION reject_delivery_fn() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'internal value'; END $$; CREATE TRIGGER reject_delivery BEFORE INSERT ON inbox_delivery FOR EACH ROW WHEN (NEW.user_id=120) EXECUTE FUNCTION reject_delivery_fn();`).Error; err != nil {
 		t.Fatal(err)
 	}
 	dispatchClaim(t, db, task.Id, 130)
@@ -181,7 +181,7 @@ func TestDispatchRetryRollsBackWholeBatch(t *testing.T) {
 	if err := db.Model(&inboxmail.DeliveryEntity{}).Count(&n).Error; err != nil || n != 0 {
 		t.Fatalf("partial write: %d %v", n, err)
 	}
-	if err := db.Exec("DROP TRIGGER reject_delivery").Error; err != nil {
+	if err := db.Exec("DROP TRIGGER reject_delivery ON inbox_delivery").Error; err != nil {
 		t.Fatal(err)
 	}
 	if err := db.Model(&task).Update("next_run_at", nil).Error; err != nil {

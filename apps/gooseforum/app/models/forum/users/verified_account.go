@@ -52,15 +52,13 @@ func CreateVerifiedAccountTx(tx *gorm.DB, user *EntityComplete, maxDaily int) er
 }
 
 // CheckSignupQuotaTx serializes all self-service registration paths until their
-// account transaction commits. SQLite serializes writers; a stale read cannot
+// account transaction commits. The transaction lock prevents stale readers from racing to
 // commit an over-quota insert. Closed accounts still consume today's allowance.
 func CheckSignupQuotaTx(tx *gorm.DB, maxDaily int) error {
 	if maxDaily >= 0 {
-		if tx.Name() == "postgres" {
-			// Global, transaction-scoped lock; distinct email claims share it.
-			if err := tx.Exec("SELECT pg_advisory_xact_lock(?)", int64(0x79746a7369676e)).Error; err != nil {
-				return err
-			}
+		// Global, transaction-scoped lock; distinct email claims share it.
+		if err := tx.Exec("SELECT pg_advisory_xact_lock(?)", int64(0x79746a7369676e)).Error; err != nil {
+			return err
 		}
 		now := tx.NowFunc()
 		start := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())

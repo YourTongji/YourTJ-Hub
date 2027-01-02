@@ -22,7 +22,7 @@ import (
 
 func TestAsyncProfileAndEditorUseAuthorsLatestVersion(t *testing.T) {
 	conn, router, _ := setupAIModerationContractTest(t, func(o *pageConfig.AiModerationOptions) { o.TextModeration = true })
-	if err := conn.AutoMigrate(&users.PrivacySettingsEntity{}, &users.BlockEntity{}); err != nil {
+	if err := ensureContractTables(conn, &users.PrivacySettingsEntity{}, &users.BlockEntity{}); err != nil {
 		t.Fatal(err)
 	}
 	router.GET("/u/:userId/:section/:subsection", middleware.JWTAuth, forum.UserProfile)

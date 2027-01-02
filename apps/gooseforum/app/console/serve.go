@@ -4,10 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/feedservice"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/inboxmailservice"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/publicationservice"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/stickerservice"
 	"log/slog"
 	"net"
 	"net/http"
@@ -19,7 +15,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/feedservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/inboxmailservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/publicationservice"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/stickerservice"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/captchaOpt"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/closer"
 	jwtopt "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/jwtopt"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/ratelimit"
@@ -231,15 +233,16 @@ func newServeRuntime(port string) (*serveRuntime, error) {
 	if err != nil {
 		return nil, fmt.Errorf("listen on %s: %w", address, err)
 	}
-	return &serveRuntime{
-		server:        srv,
-		startupGate:   startupGate,
-		listener:      listener,
-		quit:          make(chan os.Signal, 1),
-		startupDone:   make(chan struct{}),
-		migrate:       migration.M,
-		startBusiness: startBusinessServices,
-	}, nil
+	r := &serveRuntime{
+		server:      srv,
+		startupGate: startupGate,
+		listener:    listener,
+		quit:        make(chan os.Signal, 1),
+		startupDone: make(chan struct{}),
+		migrate:     migration.M,
+	}
+	r.startBusiness = r.startBusinessServices
+	return r, nil
 }
 
 func (r *serveRuntime) start() {
@@ -271,10 +274,11 @@ func (r *serveRuntime) start() {
 // returns an error so the instance exits non-zero instead of staying on the
 // 503 loading page forever.
 func (r *serveRuntime) runStartup() (fatalErr error) {
+	phase := "migration"
 	defer func() {
 		if panicValue := recover(); panicValue != nil {
-			paniclog.LogPanic("startup_migration", panicValue)
-			fatalErr = fmt.Errorf("startup migration panicked: %v", panicValue)
+			paniclog.LogPanic("startup_"+phase, panicValue)
+			fatalErr = fmt.Errorf("startup %s panicked: %v", phase, panicValue)
 		}
 	}()
 	err := r.migrate()
@@ -286,6 +290,7 @@ func (r *serveRuntime) runStartup() (fatalErr error) {
 			return err
 		}
 	}
+	phase = "business"
 	r.startBusiness()
 	r.startupGate.Complete()
 	return nil
@@ -294,17 +299,49 @@ func (r *serveRuntime) runStartup() (fatalErr error) {
 // startBusinessServices boots every business-facing component that reads or
 // writes the database (or depends on a migrated schema). It runs only after
 // migration succeeds or defers via a non-fatal sentinel.
-func startBusinessServices() {
+func (r *serveRuntime) startBusinessServices() {
+	if err := startCoordination(false); err != nil {
+		panic(err)
+	}
 	agentwebhookservice.Register()
-	backgroundservice.RunManagedWorker("inbox_dispatch_worker", taskQueue.InboxDispatchPrefix, inboxmailservice.HandleDispatch)
-	backgroundservice.RunManagedWorker("agent_interaction_worker", "agent-interaction.", agenteventservice.HandleTask)
-	backgroundservice.RunManagedWorker("agent_webhook_worker", "agent-webhook.", agentwebhookservice.HandleTask)
-	feedservice.Start()
-	// 初始化OAuth配置
 	oauthservice.InitOAuth()
 	oidcservice.InitOIDC()
 	captchaOpt.StartCleanup()
 	ratelimit.StartCleanup()
+	if preferences.GetString("runtime.role", "all") == "web" {
+		feedservice.StartWeb()
+		return
+	}
+	lease, err := workerLease(context.Background())
+	if err != nil {
+		panic(err)
+	}
+	r.watchWorkerLease(func(stop <-chan os.Signal) error { return supervise(lease, stop) })
+	startWorkers()
+}
+
+// The producer barrier also protects the dedicated pgx connection. Its close
+// handler runs at database priority, after the final Ping has returned.
+func (r *serveRuntime) watchWorkerLease(run func(<-chan os.Signal) error) {
+	stop := make(chan os.Signal)
+	done := make(chan struct{})
+	closer.RegisterPriority(closer.PriorityProducer, func() error { close(stop); <-done; return nil })
+	go func() {
+		defer close(done)
+		if err := run(stop); err != nil {
+			r.setFatal(err)
+			r.requestShutdown()
+		}
+	}()
+}
+
+func startWorkers() {
+	startSharedCleanup()
+	backgroundservice.RunManagedWorker("inbox_dispatch_worker", taskQueue.InboxDispatchPrefix, inboxmailservice.HandleDispatch)
+	backgroundservice.RunManagedWorker("agent_interaction_worker", "agent-interaction.", agenteventservice.HandleTask)
+	backgroundservice.RunManagedWorker("agent_webhook_worker", "agent-webhook.", agentwebhookservice.HandleTask)
+	feedservice.Start()
+
 	mailservice.StartEmailProcessor()
 	// 启动时立即回收租约过期的 Running 任务（issue #138）：任务领取采用
 	// 原子 CAS + processed_at 租约，worker 执行期间心跳续租，worker 循环内
@@ -322,7 +359,9 @@ func startBusinessServices() {
 	// 启动时确保话题索引的 filterable 属性配置（topicType 过滤依赖；见
 	// EnsureTopicIndexConfigured 注释，review N2：仅手动 rebuild 不覆盖存量部署）。
 	searchservice.EnsureTopicIndexConfigured()
-	searchservice.EnsureCourseIndexConfigured()
+	if !preferences.GetBool("academy.enabled", true) {
+		searchservice.EnsureCourseIndexConfigured()
+	}
 	courseservice.RecoverStaleTasks()
 	courseservice.RecoverCourseStatsRebuildTasks()
 	// 文件迁移 worker：处理管理面板创建的 file-migrate 任务

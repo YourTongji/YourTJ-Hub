@@ -1,15 +1,17 @@
 package feed
 
 import (
-	"github.com/glebarez/sqlite"
-	"gorm.io/gorm"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"testing"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 func seenTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,9 +36,9 @@ func readSeen(t *testing.T, conn *gorm.DB, userID, topicID uint64) SeenState {
 	if err := conn.Where("user_id = ? AND topic_id = ?", userID, topicID).Take(&row).Error; err != nil {
 		t.Fatal(err)
 	}
-	row.LastSeenAt = row.LastSeenAt.Truncate(time.Microsecond)
-	row.SeenContentAt = row.SeenContentAt.Truncate(time.Microsecond)
-	row.ExpiresAt = row.ExpiresAt.Truncate(time.Microsecond)
+	row.LastSeenAt = row.LastSeenAt.Truncate(time.Microsecond).UTC()
+	row.SeenContentAt = row.SeenContentAt.Truncate(time.Microsecond).UTC()
+	row.ExpiresAt = row.ExpiresAt.Truncate(time.Microsecond).UTC()
 	return row
 }
 
@@ -44,7 +46,7 @@ func readSeen(t *testing.T, conn *gorm.DB, userID, topicID uint64) SeenState {
 // was lost; only a new proof may advance the row.
 func TestSeenUpsertKeepsDuplicateProofReplay(t *testing.T) {
 	conn := seenTestDB(t)
-	now := time.Date(2026, 10, 7, 8, 0, 0, 0, time.UTC).Truncate(time.Microsecond)
+	now := time.Date(2026, 10, 7, 8, 0, 0, 0, time.UTC).Truncate(time.Microsecond).UTC()
 	first := SeenState{UserID: 12, TopicID: 31, LastSeenAt: now.Add(-2 * time.Hour), SeenContentAt: now.Add(-2 * time.Hour), LastSeenProofID: "proof-a", ExpiresAt: now.Add(time.Hour)}
 	if err := UpsertSeenTx(conn, []SeenState{first}); err != nil {
 		t.Fatal(err)
@@ -67,7 +69,7 @@ func TestSeenUpsertKeepsDuplicateProofReplay(t *testing.T) {
 }
 
 func TestSeenExpiryUsesTheInstantAcrossTimeZones(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,10 +2,10 @@ package filedata
 
 import (
 	"context"
-	"path/filepath"
 	"testing"
 
-	"github.com/glebarez/sqlite"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"gorm.io/gorm"
 )
 
@@ -71,9 +71,9 @@ func TestFailedDirectUploadPublicationHasNoCompletedResult(t *testing.T) {
 	}
 }
 
-// File metadata uses SQLite even when the main forum database is PostgreSQL.
+// File metadata and local bytes use the primary PostgreSQL database.
 func TestDirectUploadSourceMigrationPreservesLegacyFiles(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "legacy.db")), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pageConfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/postRevisions"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/rolePermissionRs"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/taskQueue"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
@@ -31,7 +32,7 @@ func setupBotMaintenance(t *testing.T, id uint64) *gorm.DB {
 	t.Setenv("YOURTJ_AGENT_INSTANCE_ID", "")
 	t.Setenv("YOURTJ_AGENT_STREAM_EPOCH", "")
 	conn := setupTopicWriteTestDB(t)
-	if err := conn.AutoMigrate(&agents.Entity{}, &optRecord.Entity{}, &taskQueue.Entity{}, &pageConfig.Entity{}, &moderationDecision.Entity{}, &eventNotification.Entity{}); err != nil {
+	if err := conn.AutoMigrate(&rolePermissionRs.Entity{}, &agents.Entity{}, &optRecord.Entity{}, &taskQueue.Entity{}, &pageConfig.Entity{}, &moderationDecision.Entity{}, &eventNotification.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	var previous pageConfig.Entity

@@ -411,7 +411,7 @@ func upsertLegacyReviewByOfferingTx(tx *gorm.DB, offeringLocalID uint64, rating 
 
 // upsertLegacyReviewByRefTx 新格式（行带 id）：按 review source_ref 定位本地行，
 // 有则更新、无则创建；author_user_id 置 NULL——NULL 在唯一索引
-// (offering_id, author_user_id) 中彼此不冲突（SQLite/PostgreSQL 一致），
+// (offering_id, author_user_id) 中彼此不冲突（PostgreSQL 一致），
 // 同 offering 多条 legacy 评价可共存。
 func upsertLegacyReviewByRefTx(tx *gorm.DB, ref course.SourceRefEntity, refErr error, offeringLocalID uint64, rating *int, content string, helpful int, status int8, createdAt time.Time, report *ReviewsImportReport) (uint64, error) {
 	if refErr == nil {

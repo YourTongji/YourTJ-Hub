@@ -23,7 +23,7 @@ import (
 
 func TestFeedRoutesAuthPermissionBodyAndDisabledAcceptance(t *testing.T) {
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(feed.Models()...); err != nil {
+	if err := ensureContractTables(conn, feed.Models()...); err != nil {
 		t.Fatal(err)
 	}
 	router.POST("/api/forum/feed/events", middleware.CSRFProtection, middleware.JWTAuthCheck, api.FeedEvents)
@@ -59,7 +59,7 @@ func TestFeedRoutesAuthPermissionBodyAndDisabledAcceptance(t *testing.T) {
 
 func TestFeedSessionRoutesAuthBoundsAndDisabledRefresh(t *testing.T) {
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(append(feed.Models(), &users.BlockEntity{})...); err != nil {
+	if err := ensureContractTables(conn, append(feed.Models(), &users.BlockEntity{})...); err != nil {
 		t.Fatal(err)
 	}
 	router.POST("/api/forum/feed/refresh", middleware.CSRFProtection, middleware.JWTAuthCheck, forum.FeedRefresh)
@@ -111,7 +111,7 @@ func TestFeedSessionRoutesAuthBoundsAndDisabledRefresh(t *testing.T) {
 
 func TestRegularFeedReconcileKeepsOwnPublicTopics(t *testing.T) {
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(append(feed.Models(), &users.BlockEntity{})...); err != nil {
+	if err := ensureContractTables(conn, append(feed.Models(), &users.BlockEntity{})...); err != nil {
 		t.Fatal(err)
 	}
 	router.POST("/api/forum/feed/reconcile", middleware.CSRFProtection, middleware.JWTAuthCheck, forum.FeedReconcile)
@@ -150,7 +150,7 @@ func TestRegularFeedReconcileKeepsOwnPublicTopics(t *testing.T) {
 
 func TestFeedSeenACKIsDurableWithMetricsDisabled(t *testing.T) {
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(feed.Models()...); err != nil {
+	if err := ensureContractTables(conn, feed.Models()...); err != nil {
 		t.Fatal(err)
 	}
 	router.POST("/api/forum/feed/events", middleware.CSRFProtection, middleware.JWTAuthCheck, api.FeedEvents)
@@ -177,10 +177,10 @@ func TestFeedSeenACKIsDurableWithMetricsDisabled(t *testing.T) {
 
 func TestEmptyFeedRefreshReturnsArrayFields(t *testing.T) {
 	conn, router := setupHTTPContractTest(t)
-	if err := conn.AutoMigrate(&users.BlockEntity{}, &userFollow.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &users.BlockEntity{}, &userFollow.Entity{}); err != nil {
 		t.Fatal(err)
 	}
-	if err := conn.AutoMigrate(feed.Models()...); err != nil {
+	if err := ensureContractTables(conn, feed.Models()...); err != nil {
 		t.Fatal(err)
 	}
 	router.POST("/api/forum/feed/refresh", middleware.CSRFProtection, middleware.JWTAuthCheck, forum.FeedRefresh)

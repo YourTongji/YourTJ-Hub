@@ -17,7 +17,7 @@ import (
 )
 
 // setupWebPushTestDB 迁移本组测试需要的表并清空行，保证断言基于干净基线。
-// event_notification/task_queue/push_subscriptions 为共享 sqlite 内存连接上的
+// event_notification/task_queue/push_subscriptions 为共享 PostgreSQL 测试连接上的
 // 表，包内其他测试也会 AutoMigrate 同一批表，重复迁移幂等无害。
 func setupWebPushTestDB(t *testing.T) {
 	t.Helper()

@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	fileDB "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/fileUsage"
@@ -16,7 +15,7 @@ import (
 // the row after the test.
 func seedOwnedFile(t *testing.T, userID uint64, name string) {
 	t.Helper()
-	conn := fileDB.Connect()
+	conn := db.Connect()
 	if err := conn.AutoMigrate(&filedata.Entity{}); err != nil {
 		t.Fatalf("migrate file_data: %v", err)
 	}

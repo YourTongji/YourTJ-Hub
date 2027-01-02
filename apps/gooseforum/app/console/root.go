@@ -6,9 +6,11 @@ import (
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/closer"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/eventbus"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/console/cmd"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/migration"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/eventhandlers"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/searchservice"
 	"github.com/spf13/cobra"
 )
 
@@ -18,6 +20,7 @@ var rootCmd = &cobra.Command{
 	Short: "GooseForum command line tools",
 	Long:  `GooseForum`,
 	PersistentPreRun: func(cmd *cobra.Command, args []string) {
+		searchservice.SetLocalCourseSearch(preferences.GetBool("academy.enabled", true))
 		// `serve` runs migrations itself, behind the startup gate, so it is
 		// skipped here; every other command keeps the historical behavior of
 		// migrating synchronously before touching the database.
@@ -53,7 +56,7 @@ func runMigrationForCommand() {
 }
 
 func init() {
-	rootCmd.AddCommand(CmdServe)
+	rootCmd.AddCommand(CmdServe, cmdWorker)
 	rootCmd.AddCommand(cmd.GetCommands()...)
 }
 

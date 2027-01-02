@@ -148,7 +148,7 @@ func ClearExpiredEvidenceSnapshots(before time.Time, limit int) (int, error) {
 // clearExpiredEvidenceSnapshots 接受显式 *gorm.DB，便于跨库测试（PostgreSQL）。
 // 注意：UPDATE 用 NewDB 会话重建语句，避免复用同一 *gorm.DB 时上次 SELECT 的
 // clauses（含 NOT EXISTS 子查询）被带入 UPDATE，导致 `ambiguous column name:
-// status`（SQLite 实测）。
+// status`（PostgreSQL）。
 func clearExpiredEvidenceSnapshots(db *gorm.DB, before time.Time, limit int) (int, error) {
 	if limit <= 0 {
 		limit = 200

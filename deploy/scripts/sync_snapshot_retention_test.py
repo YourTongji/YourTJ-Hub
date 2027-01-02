@@ -1,7 +1,6 @@
 import json
 import os
 import pathlib
-import sqlite3
 import subprocess
 import tempfile
 import unittest
@@ -13,20 +12,6 @@ ROOT_NAME = 'snapshots/dev-prev'
 def write_executable(path, body):
     path.write_text(body)
     path.chmod(0o755)
-
-
-def make_marker_db(path, marker):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists():
-        path.unlink()
-    with sqlite3.connect(path) as db:
-        db.execute('CREATE TABLE marker(v TEXT)')
-        db.execute('INSERT INTO marker VALUES (?)', (marker,))
-
-
-def marker_of(path):
-    with sqlite3.connect(path) as db:
-        return db.execute('SELECT v FROM marker').fetchone()[0]
 
 
 class SyncWithoutDevPrevTest(unittest.TestCase):
@@ -69,31 +54,7 @@ class SyncWithoutDevPrevTest(unittest.TestCase):
             '[db.default]\nconnection = "%s"\nurl = "%s"\n' % (connection, url)
         )
 
-    def test_sqlite_mode_copies_main_to_dev_and_skips_dev_prev(self):
-        make_marker_db(self.root / 'main/storage/database/sqlite.db', 'main-sqlite')
-        make_marker_db(self.root / 'main/storage/database/file.db', 'main-file')
-        make_marker_db(self.root / 'dev/storage/database/sqlite.db', 'old-dev-sqlite')
-        make_marker_db(self.root / 'dev/storage/database/file.db', 'old-dev-file')
-        self.write_config('main', 'sqlite', '')
-        self.write_config('dev', 'sqlite', '')
-
-        result = self.run_sync()
-
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(marker_of(self.root / 'dev/storage/database/sqlite.db'), 'main-sqlite')
-        self.assertEqual(marker_of(self.root / 'dev/storage/database/file.db'), 'main-file')
-        self.assertEqual(marker_of(self.root / 'main/storage/database/sqlite.db'), 'main-sqlite')
-        self.assertEqual(marker_of(self.root / 'main/storage/database/file.db'), 'main-file')
-        self.assertFalse((self.root / ROOT_NAME).exists())
-        log = self.docker_text()
-        self.assertIn('stop dev', log)
-        self.assertNotIn('pg_dump', log)
-        state = json.loads((self.root / 'dev/storage/agent-state/state.json').read_text())
-        self.assertFalse(state['apiEnabled'])
-
-    def test_postgres_mode_copies_file_db_and_skips_dev_prev(self):
-        make_marker_db(self.root / 'main/storage/database/file.db', 'main-file')
-        make_marker_db(self.root / 'dev/storage/database/file.db', 'old-dev-file')
+    def test_snapshot_includes_all_business_tables_and_skips_dev_prev(self):
         self.write_config('main', 'postgres', 'postgres://localhost/yourtj_main')
         self.write_config('dev', 'postgres', 'postgres://localhost/yourtj_dev')
         previous = self.root / ROOT_NAME
@@ -103,22 +64,32 @@ class SyncWithoutDevPrevTest(unittest.TestCase):
         result = self.run_sync()
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(marker_of(self.root / 'dev/storage/database/file.db'), 'main-file')
-        self.assertEqual(marker_of(self.root / 'main/storage/database/file.db'), 'main-file')
         self.assertEqual(
             sorted(path.name for path in previous.iterdir()),
             ['file-20261001_030000.db'],
         )
         log = self.docker_text()
         self.assertLess(log.index('stop dev'), log.index('pg_dump'))
+        for transient in ('shared_flow', 'shared_kv', 'shared_feed_session', 'shared_captcha', 'shared_request_window'):
+            self.assertIn('--exclude-table-data=public.' + transient, log)
         self.assertIn('yourtj_main', log)
         self.assertIn('yourtj_dev', log)
         state = json.loads((self.root / 'dev/storage/agent-state/state.json').read_text())
         self.assertFalse(state['apiEnabled'])
 
+    def test_unconverted_main_stops_before_touching_dev(self):
+        self.write_config('main', 'postgres', 'postgres://localhost/yourtj_main')
+        self.write_config('dev', 'postgres', 'postgres://localhost/yourtj_dev')
+        with (self.root / 'main/config.toml').open('a') as config:
+            config.write('  [db.file]  # legacy attachment database\n')
+        result = self.run_sync()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.docker_text(), '')
+        self.assertIn("offline", result.stderr)
+
     def test_mode_mismatch_exits_before_stopping_dev(self):
         self.write_config('main', 'postgres', 'postgres://localhost/yourtj_main')
-        self.write_config('dev', 'sqlite', '')
+        self.write_config('dev', 'unsupported', 'postgres://localhost/dev')
 
         result = self.run_sync()
 
@@ -136,24 +107,12 @@ class SyncWithoutDevPrevTest(unittest.TestCase):
         self.assertEqual(self.docker_text(), '')
         self.assertFalse((self.root / ROOT_NAME).exists())
 
-    def test_failed_sqlite_backup_leaves_dev_and_old_copies_unchanged(self):
-        make_marker_db(self.root / 'main/storage/database/sqlite.db', 'main-sqlite')
-        make_marker_db(self.root / 'dev/storage/database/sqlite.db', 'old-dev-sqlite')
-        write_executable(self.commands / 'sqlite3', '#!/bin/sh\nexit 1\n')
-        previous = self.root / ROOT_NAME
-        previous.mkdir(parents=True)
-        (previous / 'sqlite-20261001_030000.db').write_text('already-there')
-
-        result = self.run_sync()
-
-        self.assertNotEqual(result.returncode, 0)
-        self.assertEqual(marker_of(self.root / 'dev/storage/database/sqlite.db'), 'old-dev-sqlite')
-        self.assertEqual(
-            sorted(path.name for path in previous.iterdir()),
-            ['sqlite-20261001_030000.db'],
-        )
-        self.assertIn('stop dev', self.docker_text())
+    def test_identical_databases_fail_before_stop(self):
+        for instance in ("main", "dev"):
+            self.write_config(instance, 'postgres', 'postgres://localhost/main')
+        self.assertNotEqual(self.run_sync().returncode, 0)
+        self.assertEqual(self.docker_text(), "")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

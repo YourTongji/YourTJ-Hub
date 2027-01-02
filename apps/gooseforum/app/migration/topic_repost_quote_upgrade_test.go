@@ -1,13 +1,14 @@
 package migration
 
 import (
-	"fmt"
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topicUserAction"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/gorm"
 )
 
@@ -21,10 +22,10 @@ type legacyTopicUserActionSchema struct {
 func (legacyTopicUserActionSchema) TableName() string { return "topic_user_action" }
 
 func TestTopicRepostQuoteUpgradePreservesLegacyRows(t *testing.T) {
-	dsn := fmt.Sprintf("file:%s?mode=memory&cache=shared", t.Name())
-	db, err := gorm.Open(sqlite.Open(dsn), &gorm.Config{})
+
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := db.AutoMigrate(&legacyTopicSchema{}, &legacyTopicUserActionSchema{}); err != nil {
 		t.Fatalf("create legacy tables: %v", err)

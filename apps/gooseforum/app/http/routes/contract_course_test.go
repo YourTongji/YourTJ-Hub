@@ -24,7 +24,7 @@ func setupCourseContractTest(t *testing.T) (*gorm.DB, *gin.Engine) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	conn := dbconnect.Connect()
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&course.Entity{},
 		&course.CourseUserActionEntity{},
 		&course.AliasEntity{},
@@ -538,7 +538,7 @@ func TestCourseStatsProjectionHTTPContract(t *testing.T) {
 	seedCourseContractData(t, conn)
 
 	// 迁移评价与统计投影表
-	if err := conn.AutoMigrate(&course.ReviewEntity{}, &course.CourseStatsEntity{}, &course.OfferingStatsEntity{}); err != nil {
+	if err := ensureContractTables(conn, &course.ReviewEntity{}, &course.CourseStatsEntity{}, &course.OfferingStatsEntity{}); err != nil {
 		t.Fatalf("migrate review/stats tables: %v", err)
 	}
 	conn.Unscoped().Where("1 = 1").Delete(&course.ReviewEntity{})
@@ -662,7 +662,7 @@ func TestCourseStatsProjectionHTTPContract(t *testing.T) {
 func TestCourseStatsSecurityFindings(t *testing.T) {
 	conn, router := setupCourseContractTest(t)
 	seedCourseContractData(t, conn)
-	if err := conn.AutoMigrate(&course.ReviewEntity{}, &course.CourseStatsEntity{}, &course.OfferingStatsEntity{}); err != nil {
+	if err := ensureContractTables(conn, &course.ReviewEntity{}, &course.CourseStatsEntity{}, &course.OfferingStatsEntity{}); err != nil {
 		t.Fatalf("migrate review/stats: %v", err)
 	}
 	conn.Unscoped().Where("1 = 1").Delete(&course.ReviewEntity{})

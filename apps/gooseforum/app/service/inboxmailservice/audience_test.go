@@ -11,7 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/glebarez/sqlite"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
@@ -212,7 +213,7 @@ func testAudience(t *testing.T, db *gorm.DB) {
 }
 
 func BenchmarkAudienceIndexedBatch(b *testing.B) {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	db, err := gorm.Open(pgtest.Dialector(b), &gorm.Config{})
 	if err != nil {
 		b.Fatal(err)
 	}
@@ -248,14 +249,36 @@ func TestAudienceKeysetUsesIndexedLookups(t *testing.T) {
 	}
 	var dest []uint64
 	stmt := p.eligible(db.Session(&gorm.Session{DryRun: true})).Where("u.id > ?", 90000).Order("u.id ASC").Limit(500).Pluck("u.id", &dest).Statement
-	var plan []struct{ Detail string }
-	if err := db.Raw("EXPLAIN QUERY PLAN "+stmt.SQL.String(), stmt.Vars...).Scan(&plan).Error; err != nil {
+	// Empty fixtures need a planner hint to exercise the available index paths.
+	tx := db.Begin()
+	defer tx.Rollback()
+	if err := tx.Exec("SET LOCAL enable_seqscan=off; SET LOCAL enable_bitmapscan=off").Error; err != nil {
+		t.Fatal(err)
+	}
+	var plan []string
+	rows, err := tx.Statement.ConnPool.QueryContext(t.Context(), "EXPLAIN "+stmt.SQL.String(), stmt.Vars...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	for rows.Next() {
+		var step string
+		if err := rows.Scan(&step); err != nil {
+			t.Fatal(err)
+		}
+		plan = append(plan, step)
+	}
+	if err := rows.Err(); err != nil {
 		t.Fatal(err)
 	}
 	for _, alias := range []string{"u", "s", "p", "b"} {
 		found := false
 		for _, step := range plan {
-			if strings.HasPrefix(step.Detail, "SEARCH "+alias+" USING ") {
+			if strings.Contains(step, "Index") && strings.Contains(step, " "+alias+" ") {
 				found = true
 			}
 		}

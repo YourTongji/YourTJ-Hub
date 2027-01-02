@@ -8,11 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/chat/messages"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/eventNotification"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/inboxmail"
-	"github.com/glebarez/sqlite"
-	"gorm.io/driver/postgres"
+
 	"gorm.io/gorm"
 )
 
@@ -44,25 +45,25 @@ func TestSchemaModelsRegistersInboxModels(t *testing.T) {
 }
 
 // 全新数据库必须一次 AutoMigrate 建出全部站内信表（acceptance #1），
-// 且幂等唯一约束与非空 CHECK 在 SQLite 方言下真实生效。
-func TestInboxSchemaFreshDatabaseOnSQLite(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{TranslateError: true})
+// 且幂等唯一约束与非空 CHECK 在 PostgreSQL 方言下真实生效。
+func TestInboxSchemaFreshDatabaseOnPostgresFixture(t *testing.T) {
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	if err := conn.AutoMigrate(SchemaModels()...); err != nil {
-		t.Fatalf("fresh AutoMigrate(SchemaModels) on sqlite: %v", err)
+		t.Fatalf("fresh AutoMigrate(SchemaModels) on postgres: %v", err)
 	}
 	assertInboxTables(t, conn)
-	assertInboxUniqueConstraints(t, conn, "sqlite")
+	assertInboxUniqueConstraints(t, conn, "postgres")
 }
 
 // 存量库升级场景：旧库只有通知/私信表，部署新二进制后 AutoMigrate 必须补齐
 // 站内信表，且不改变既有通知/私信的行与表结构（acceptance #2）。
-func TestInboxSchemaUpgradePreservesExistingDataOnSQLite(t *testing.T) {
-	conn, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{TranslateError: true})
+func TestInboxSchemaUpgradePreservesExistingDataOnPostgresFixture(t *testing.T) {
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
-		t.Fatalf("open sqlite: %v", err)
+		t.Fatalf("open PostgreSQL: %v", err)
 	}
 	// 旧库形态：通知 + 私信各自的现状表。
 	if err := conn.AutoMigrate(&eventNotification.Entity{}, &messages.Entity{}); err != nil {
@@ -90,7 +91,7 @@ func TestInboxSchemaUpgradePreservesExistingDataOnSQLite(t *testing.T) {
 	legacyMessagesDDL := tableDDL(t, conn, "messages")
 
 	if err := conn.AutoMigrate(SchemaModels()...); err != nil {
-		t.Fatalf("upgrade AutoMigrate(SchemaModels) on sqlite: %v", err)
+		t.Fatalf("upgrade AutoMigrate(SchemaModels) on postgres: %v", err)
 	}
 
 	assertInboxTables(t, conn)
@@ -129,12 +130,9 @@ func TestSchemaInboxBehaviorOnPostgreSQL(t *testing.T) {
 	if dsn == "" {
 		t.Skip("YOURTJ_TEST_PG_URL not set; skipping PostgreSQL migration test")
 	}
-	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{TranslateError: true})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
 		t.Fatalf("connect postgres: %v", err)
-	}
-	if err := conn.Exec(`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`).Error; err != nil {
-		t.Fatalf("reset schema: %v", err)
 	}
 	if err := conn.AutoMigrate(SchemaModels()...); err != nil {
 		t.Fatalf("fresh AutoMigrate(SchemaModels) on postgres: %v", err)
@@ -370,7 +368,7 @@ func assertInboxUniqueConstraints(t *testing.T, conn *gorm.DB, dialect string) {
 func tableDDL(t *testing.T, conn *gorm.DB, table string) string {
 	t.Helper()
 	var ddl struct{ SQL string }
-	if err := conn.Raw("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", table).Scan(&ddl).Error; err != nil {
+	if err := conn.Raw("SELECT string_agg(concat_ws('/', column_name, data_type, is_nullable, column_default), ',' ORDER BY ordinal_position) AS sql FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ?", table).Scan(&ddl).Error; err != nil {
 		t.Fatalf("read DDL for %s: %v", table, err)
 	}
 	return ddl.SQL

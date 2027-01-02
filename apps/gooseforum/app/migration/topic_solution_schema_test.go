@@ -4,15 +4,17 @@ import (
 	"os"
 	"testing"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/topics"
-	"github.com/glebarez/sqlite"
+
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
-func TestTopicSolutionUpgradeSQLite(t *testing.T) {
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+func TestTopicSolutionUpgradePostgresFixture(t *testing.T) {
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,13 +49,11 @@ func assertTopicSolutionUpgrade(t *testing.T, db *gorm.DB) {
 		t.Fatal(tx.Error)
 	}
 	defer tx.Rollback()
-	if tx.Name() == "postgres" {
-		if err := tx.Exec("CREATE SCHEMA question_upgrade_test").Error; err != nil {
-			t.Fatal(err)
-		}
-		if err := tx.Exec("SET LOCAL search_path TO question_upgrade_test").Error; err != nil {
-			t.Fatal(err)
-		}
+	if err := tx.Exec("CREATE SCHEMA question_upgrade_test").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := tx.Exec("SET LOCAL search_path TO question_upgrade_test").Error; err != nil {
+		t.Fatal(err)
 	}
 	if err := upgradeTopicSolution(tx); err != nil {
 		t.Fatal(err)

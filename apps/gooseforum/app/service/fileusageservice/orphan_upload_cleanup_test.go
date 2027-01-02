@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	fileDB "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/filemodel/filedata"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/fileUsage"
@@ -25,7 +24,7 @@ func TestPruneOrphanUploadFencesReferenceAtDeletion(t *testing.T) {
 	seedOrphanCandidate(t, 9800300901, name, time.Now().Add(-8*24*time.Hour))
 	var publicationErr error
 	attempted := false
-	callbacks := fileDB.Connect().Callback().Delete()
+	callbacks := db.Connect().Callback().Delete()
 	const hook = "test:publish_before_orphan_delete"
 	if err := callbacks.Before("gorm:delete").Register(hook, func(tx *gorm.DB) {
 		if attempted {
@@ -77,7 +76,7 @@ func seedOrphanCandidate(t *testing.T, userID uint64, name string, createdAt tim
 	t.Helper()
 	seedOwnedFile(t, userID, name)
 	// created_at 是 <-:create 字段，GORM 更新会忽略它，测试里用原始 SQL 回溯。
-	if err := fileDB.Connect().Exec("UPDATE "+filedataEntityTable+" SET created_at = ? WHERE name = ?", createdAt, name).Error; err != nil {
+	if err := db.Connect().Exec("UPDATE "+filedataEntityTable+" SET created_at = ? WHERE name = ?", createdAt, name).Error; err != nil {
 		t.Fatalf("backdate %s: %v", name, err)
 	}
 	if err := AddUploadOwner(userID, name); err != nil {
@@ -128,10 +127,10 @@ func TestCleanupOrphanUploadsRemovesExpiredOrphan(t *testing.T) {
 	if _, err := filedata.SaveFile(9_800_300_001, variantName, "image/webp", []byte("variant")); err != nil {
 		t.Fatalf("seed variant: %v", err)
 	}
-	if err := fileDB.Connect().Model(&filedata.Entity{}).Where("name = ?", variantName).UpdateColumn("parent_name", name).Error; err != nil {
+	if err := db.Connect().Model(&filedata.Entity{}).Where("name = ?", variantName).UpdateColumn("parent_name", name).Error; err != nil {
 		t.Fatalf("link variant: %v", err)
 	}
-	t.Cleanup(func() { fileDB.Connect().Where("name = ?", variantName).Delete(&filedata.Entity{}) })
+	t.Cleanup(func() { db.Connect().Where("name = ?", variantName).Delete(&filedata.Entity{}) })
 
 	removed, err := CleanupOrphanUploads(context.Background(), time.Now().Add(-OrphanUploadTTL), 200)
 	if err != nil {
@@ -201,7 +200,7 @@ func TestCleanupOrphanUploadsKeepsLegacyFileWithoutOwnerRow(t *testing.T) {
 	cleanupTestUsageRows(t)
 	const name = "2026/09/orphan-legacy.webp"
 	seedOwnedFile(t, 0, name)
-	if err := fileDB.Connect().Exec("UPDATE "+filedataEntityTable+" SET created_at = ? WHERE name = ?", time.Now().Add(-30*24*time.Hour), name).Error; err != nil {
+	if err := db.Connect().Exec("UPDATE "+filedataEntityTable+" SET created_at = ? WHERE name = ?", time.Now().Add(-30*24*time.Hour), name).Error; err != nil {
 		t.Fatalf("backdate %s: %v", name, err)
 	}
 
@@ -284,7 +283,7 @@ func TestOrphanDeleteFailureKeepsClaimForRetry(t *testing.T) {
 	cleanupTestUsageRows(t)
 	const name = "2026/09/orphan-delete-retry.webp"
 	seedOrphanCandidate(t, 9800300910, name, time.Now().Add(-8*24*time.Hour))
-	callbacks := fileDB.Connect().Callback().Delete()
+	callbacks := db.Connect().Callback().Delete()
 	const hook = "test:orphan_storage_failure"
 	if err := callbacks.Before("gorm:delete").Register(hook, func(tx *gorm.DB) {
 		_ = tx.AddError(errors.New("storage unavailable"))

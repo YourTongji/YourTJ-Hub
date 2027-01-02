@@ -26,7 +26,7 @@ import (
 
 func TestAnonymousStateHTTPRateLimit(t *testing.T) {
 	conn, _ := setupAccountContractTest(t)
-	if err := conn.AutoMigrate(&identity.Persona{}, &identity.Binding{}, &identity.Quota{}, &identity.Batch{}); err != nil {
+	if err := ensureContractTables(conn, &identity.Persona{}, &identity.Binding{}, &identity.Quota{}, &identity.Batch{}); err != nil {
 		t.Fatal(err)
 	}
 	restrictContractRateLimit(t, conn, middleware.RateLimitInteract)
@@ -48,7 +48,7 @@ func TestAnonymousStateHTTPRateLimit(t *testing.T) {
 
 func TestAnonymousIdentityHTTPContract(t *testing.T) {
 	conn, router := setupAccountContractTest(t)
-	if err := conn.AutoMigrate(&identity.Persona{}, &identity.Binding{}, &identity.Quota{}, &identity.Batch{}, &identity.RevealAudit{}, &rolePermissionRs.Entity{}); err != nil {
+	if err := ensureContractTables(conn, &identity.Persona{}, &identity.Binding{}, &identity.Quota{}, &identity.Batch{}, &identity.RevealAudit{}, &rolePermissionRs.Entity{}); err != nil {
 		t.Fatal(err)
 	}
 	g := router.Group("/api/forum/anonymous").Use(middleware.JWTAuthCheck, middleware.NoUpdateUserActivity)
@@ -165,7 +165,7 @@ func TestAnonymousIdentityHTTPContract(t *testing.T) {
 
 func TestPersonaPublishingAndAuthorImmutabilityHTTP(t *testing.T) {
 	conn, router := setupForumInteractionContractTest(t)
-	if err := conn.AutoMigrate(&identity.Persona{}, &identity.Binding{}); err != nil {
+	if err := ensureContractTables(conn, &identity.Persona{}, &identity.Binding{}); err != nil {
 		t.Fatal(err)
 	}
 	owner := createHTTPContractUser(t, conn, contractTestID())

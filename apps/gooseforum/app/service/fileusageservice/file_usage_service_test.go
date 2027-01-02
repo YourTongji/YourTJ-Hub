@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	fileDB "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/db4fileconnect"
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/fileUsage"
 	"gorm.io/gorm"
@@ -250,7 +249,7 @@ func TestResolveCoverFailsClosedOnLookupError(t *testing.T) {
 		t.Fatalf("ReplaceCoverTx() error = %v", err)
 	}
 
-	fileConn := fileDB.Connect()
+	fileConn := db.Connect()
 	if err := fileConn.Migrator().RenameTable("file_data", "hotfix_file_data_unavailable"); err != nil {
 		t.Fatalf("hide file_data: %v", err)
 	}

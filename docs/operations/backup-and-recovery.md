@@ -16,22 +16,18 @@ host requires provisioning a dedicated Cloudflare R2 bucket and running the boot
 
 ## Architecture & recovery targets
 
-The forum binary's built-in `[db] backupSqlite` cron only backs up SQLite databases (`file.db`).
-When PostgreSQL is the primary database (`[db.default] connection = "postgres"`), PostgreSQL
-durability and offsite recovery are owned by two complementary layers stored in a **dedicated
+PostgreSQL includes attachment metadata and local file bytes. Protect remote objects separately. Database durability and offsite recovery are owned by two complementary layers stored in a **dedicated
 Cloudflare R2 backup bucket** (separate from any media/image upload bucket):
 
 | Layer | Tool | What it backs up | R2 prefix | Encryption | Target RPO |
 | --- | --- | --- | --- | --- | --- |
 | Physical PG + continuous WAL | `pgBackRest` inside `yourtj-postgres` | Full PG cluster (`yourtj_main` + WAL segments) | `/pgbackrest` | Client-side AES-256-CBC | ≤ 5 min (`archive_timeout=300`) |
-| Daily files, keys & logical PG | `restic` on host (`systemd` timer) | Verified `pg_dump -Fc` + `globals.sql`, consistent `sqlite3 .backup` of `main/storage/database/file.db`, `oidc/signing_key.pem`, `push/*.p8`, `agent-state`, `main/config.toml`, `.env`, `docker-compose.yaml`, 1Panel OpenResty configs/certs | `/restic` | Client-side AES-256 + chunk deduplication | ≤ 24 h |
+| Daily files, keys & logical PG | `restic` on host (`systemd` timer) | Verified `pg_dump -Fc` + `globals.sql`, `oidc/signing_key.pem`, `push/*.p8`, `agent-state`, `main/config.toml`, `.env`, `docker-compose.yaml`, 1Panel OpenResty configs/certs | `/restic` | Client-side AES-256 + chunk deduplication | ≤ 24 h |
 | Pre-deploy local safety net | `deploy/scripts/backup-db.sh` | Compressed `pg_dump` (`pg-*.sql.gz`, mode `0600`, keep 7) | Local `/opt/yourtj/snapshots/main` | Host root-only (`0700`/`0600`) | Pre-deploy |
 
 Local disk guardrails on small hosts (1.6 GiB RAM / 40 GiB disk):
 
-- `deploy/instances/main.json` keeps `[db] backupSqlite = true, keep = 3` (local `file.db` fallback);
-  `deploy/instances/dev.json` sets `backupSqlite = false, keep = 1` because `dev` is synced from
-  `main` on every deploy.
+- The database backup includes the file table. Verify remote object retention independently.
 - `sync-db-from-main.sh` syncs `main` into `dev` directly without writing `snapshots/dev-prev`.
 - `deploy/docker-compose.yaml` caps container logs at `20m × 3` (`json-file`) and tunes
   PostgreSQL for low memory (`wal_compression=lz4`, `wal_buffers=16MB`, `max_wal_size=512MB`,
@@ -116,7 +112,7 @@ bash -c 'set -a; source /opt/yourtj/backup/r2.env; set +a;
 
 - `yourtj-backup-r2.timer`: runs `/opt/yourtj/scripts/backup-r2.sh` daily at `03:30` (+ up to 10 min
   jitter). Takes a `full` pgBackRest backup on Sunday (`PG_FULL_BACKUP_DOW=7`) and `diff` backups
-  Monday–Saturday, plus a verified `pg_dump -Fc` and consistent `file.db`/secrets snapshot via
+  Monday–Saturday, plus a verified `pg_dump -Fc` and consistent secrets snapshot via
   `restic`.
 - `yourtj-backup-health.timer`: runs `/opt/yourtj/scripts/check-backup-health.sh` every 30 minutes
   and checks host disk usage, `pg_wal` directory size, `pg_stat_archiver` errors/freshness,
@@ -181,11 +177,11 @@ Verify recoverability without touching the running database or live `pgdata` vol
 
 ### B. Full disaster recovery (new VM from scratch)
 
-1. Provision a clean host with Docker Engine + Compose + `restic` + `sqlite3`, build
+1. Provision a clean host with Docker Engine + Compose + `restic`, build
    `yourtj-postgres-backup:16-alpine`, and recreate `/opt/yourtj/backup/r2.env` (`0600`) and
    `/opt/yourtj/backup/pgbackrest/pgbackrest.conf` (`0600`, uid/gid `70:70`) using your offline
    R2 credentials and encryption passphrases.
-2. Restore files, keys, and `file.db` from `restic`:
+2. Restore files and keys from `restic`:
    ```bash
    set -a; source /opt/yourtj/backup/r2.env; set +a
    export AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID"
@@ -194,7 +190,7 @@ Verify recoverability without touching the running database or live `pgdata` vol
    restic restore latest --tag yourtj-main --target /tmp/yourtj-restore
    ```
    Copy back `/opt/yourtj/.env` (`0600`), `docker-compose.yaml`, `main/config.toml` (`0600` or
-   `0640`), `main/storage/database/file.db`, `main/storage/oidc/signing_key.pem` (`0600`),
+   `0640`), `main/storage/oidc/signing_key.pem` (`0600`),
    `main/storage/push/*` (`0600`), and `main/storage/agent-state/` (`chown -R 1000:1000` on
    `main/storage`). **Preserve `app.signingKey` and `oidc/signing_key.pem` verbatim** so sessions,
    TOTP secrets, and encrypted settings stay decryptable.

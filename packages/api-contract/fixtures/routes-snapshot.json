@@ -293,6 +293,14 @@
   },
   {
     "method": "GET",
+    "path": "/api/forum/academy/courses"
+  },
+  {
+    "method": "GET",
+    "path": "/api/forum/academy/reviews"
+  },
+  {
+    "method": "GET",
     "path": "/api/forum/anonymous/state"
   },
   {

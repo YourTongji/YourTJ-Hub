@@ -16,7 +16,7 @@
 需计入应用服务器带宽。未保存的预览资源 24 小时后清理；更换定义引用时旧资源进入清理队列。
 随机文件名不可覆盖，同名更新会被长缓存保留旧字节。
 
-论坛文件默认存于 SQLite BLOB（`[db.file]`，无外部依赖）。在管理端（设置 → 存储设置）配置
+附件元数据统一存于主库 `file_data`，本地字节使用 PostgreSQL `bytea`。旧附件须先按[离线迁移流程](academy.md)导入。在管理端（设置 → 存储设置）配置
 S3 兼容对象存储（MinIO / Tencent COS / Alibaba OSS / Cloudflare R2）后，**帖子图片**改为
 浏览器直传对象存储：浏览器向服务端请求一份短时效的 POST 策略，直接把文件上传到 bucket，
 再由服务端校验并发布。本地存储提供方（`provider = "local"`）保持服务端代理的 multipart
@@ -38,7 +38,9 @@ S3 兼容对象存储（MinIO / Tencent COS / Alibaba OSS / Cloudflare R2）后�
 
 ### Image read authorization and cache policy
 
-`Current`: `/file/img/*` resolves variants to their original file and checks content references.
+`Current` The proxy supports single byte ranges and public ETags. It ignores multipart ranges, streams S3 bodies with the request context and admits at most 32 concurrent bodies per process. Saturation returns 503 with `Retry-After`. A missing remote key can fall back to verified legacy content in PostgreSQL. Transport failures do not trigger this fallback.
+
+`/file/img/*` resolves variants to their original file and checks content references.
 An active content reference permits public reads. An upload ownership record alone does not:
 unreferenced tracked uploads are readable only by their uploader with a valid session. Both multipart
 uploads and direct-upload completion register ownership before returning success. Pending

@@ -41,7 +41,7 @@ func setupAgentForumTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
 	ratelimit.Default().ResetAll()
 	conn := db.Connect()
-	if err := conn.AutoMigrate(
+	if err := ensureContractTables(conn,
 		&users.EntityComplete{}, &pageConfig.Entity{},
 		&userStatistics.Entity{},
 		&agents.Entity{}, &badges.Entity{}, &userBadges.Entity{}, &agentWebhook.Delivery{}, &agentWebhook.Attempt{},
@@ -76,7 +76,7 @@ func setupAgentForumTestDB(t *testing.T) *gorm.DB {
 }
 
 // cleanAgentForumTables removes rows created by other tests in this package:
-// all route tests share one in-memory SQLite connection.
+// all route tests share one in-memory PostgreSQL connection.
 func cleanAgentForumTables(conn *gorm.DB) {
 	conn.Where("1 = 1").Delete(&posts.Entity{})
 	conn.Where("1 = 1").Delete(&postRevisions.Entity{})
