@@ -67,8 +67,8 @@ flowchart TB
   Only the client feed records impressions. With scripting disabled the complete `noscript` list
   remains visible. See [browser regression testing](../development/testing.md).
 - Dependency services (Meilisearch/PostgreSQL) are orchestrated with docker-compose;
-  `services/` holds deployment configs only, not third-party source. Deployments default to
-  PostgreSQL for business data and attachment metadata in every server environment. Use a disposable database for tests.
+  `services/` holds deployment configs only, not third-party source. Every server environment
+  requires PostgreSQL 16+ for business data and attachment metadata. Use a disposable database for tests.
 
 ### Serving-process boundary
 

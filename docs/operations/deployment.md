@@ -577,14 +577,13 @@ GROUP BY username
 HAVING COUNT(*) > 1;
 ```
 
-## Database: PostgreSQL default
+## PostgreSQL requirements
 
 PostgreSQL 16+ is required in all environments. Use `[db.default] connection = "postgres"`.
 
 ### Deploy on PostgreSQL
 
-Fresh installs default to PostgreSQL end to end — `init-server.sh` does the
-provisioning automatically:
+On fresh installs, `init-server.sh` provisions PostgreSQL automatically.
 
 1. Generates `POSTGRES_USER` / a random `POSTGRES_PASSWORD` / `POSTGRES_DB` into
    `/opt/yourtj/.env` (missing keys are appended on existing servers; empty
@@ -1172,8 +1171,10 @@ safe integer range, and upstream IDs outside the supported range are rejected be
 
 `Current` Web nodes warm the Go course index at startup when `academy.enabled` is true. Validate the [database import, roles and version checks](academy.md) before adding a replica. The legacy card catalog can use Meilisearch when the local projection is disabled. Other forum domains retain managed search. The Go path retires pending course sync tasks and stops queuing new ones. Refresh the optional Meilisearch course index from PostgreSQL before switching legacy card reads back to it.
 
-On the authoritative instance (`maintenance_enabled = true`), startup applies managed
-settings to an existing course index, including the exhaustive pagination limit. The
+The worker (or `serve` with `runtime.role = "all"`) calls `EnsureCourseIndexConfigured`
+at startup only when `academy.enabled = false`. Only the authoritative instance
+(`maintenance_enabled = true`) applies managed settings to an existing Meilisearch
+course index, including the exhaustive pagination limit. The
 whole operation has a 20-second deadline including retries and task-completion checks.
 Read-only shared instances do not change the index. A missing index is never created
 by this settings-only repair: rebuild the projection explicitly. Failed configuration
