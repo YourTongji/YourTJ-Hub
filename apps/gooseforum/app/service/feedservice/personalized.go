@@ -13,6 +13,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/cacheconfig"
+
+	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/feedconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/feed"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
@@ -67,6 +70,11 @@ type Page struct {
 }
 
 func invalidateViewer(uid uint64) {
+	if cacheconfig.SharedState() {
+		if err := db.Connect().Exec("DELETE FROM shared_feed_session WHERE viewer=?", uid).Error; err != nil {
+			backgroundFailures.Add(1)
+		}
+	}
 	snapshotsMu.Lock()
 	for id, s := range snapshots {
 		if s.User == uid {
@@ -87,6 +95,9 @@ func storeSnapshot(ctx context.Context, s *snapshot, replaceID string) error {
 	s.Bytes = len(data)
 	if s.Bytes > 64<<10 {
 		return ErrUnavailable
+	}
+	if cacheconfig.SharedState() {
+		return publishShared(ctx, s, data, replaceID)
 	}
 	snapshotsMu.Lock()
 	defer snapshotsMu.Unlock()
@@ -176,12 +187,20 @@ func forYou(ctx context.Context, uid uint64, token, replaceID string, prepare fu
 	offset := 0
 	if token != "" {
 		var c cursor
-		if verify(token, cursorKey, &c, 512) != nil || c.User != uid || c.Version != 1 || c.Offset < 0 || c.Offset > 120 {
+		if verify(token, cursorSigner(), &c, 512) != nil || c.User != uid || c.Version != 1 || c.Offset < 0 || c.Offset > 120 {
 			return Page{}, ErrInvalidCursor
 		}
-		snapshotsMu.Lock()
-		s = snapshots[c.ID]
-		snapshotsMu.Unlock()
+		if cacheconfig.SharedState() {
+			var err error
+			s, err = loadShared(ctx, uid, c.ID)
+			if err != nil {
+				return Page{}, err
+			}
+		} else {
+			snapshotsMu.Lock()
+			s = snapshots[c.ID]
+			snapshotsMu.Unlock()
+		}
 		if s == nil || s.User != uid || s.Hash != c.Hash || s.Hash != cfg.Hash || !s.Expires.After(time.Now()) || c.Expires != s.Expires.Unix() {
 			return Page{}, ErrSnapshotExpired
 		}
@@ -283,7 +302,7 @@ func snapshotPage(ctx context.Context, s *snapshot, offset int) (Page, error) {
 	}
 	page := Page{SnapshotID: s.ID, ContentAt: contentAt, Config: s.Config, EntryVariant: s.EntryVariant, Topics: ordered, Items: actual, Variant: s.Variant, Hash: s.Hash}
 	if scan < len(s.Items) {
-		page.NextCursor = sign(cursor{1, s.User, s.ID, scan, s.Hash, s.Expires.Unix()}, cursorKey)
+		page.NextCursor = sign(cursor{1, s.User, s.ID, scan, s.Hash, s.Expires.Unix()}, cursorSigner())
 	}
 	return page, nil
 }

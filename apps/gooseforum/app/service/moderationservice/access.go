@@ -1,13 +1,15 @@
 package moderationservice
 
 import (
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/rolePermissionRs"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
-	"gorm.io/gorm"
 	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/cacheconfig"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/rolePermissionRs"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
+	"gorm.io/gorm"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/moderators"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/permission"
@@ -107,6 +109,9 @@ func Invalidate() {
 }
 
 func snapshot() Snapshot {
+	if cacheconfig.SharedState() {
+		return loadSnapshot()
+	}
 	if value, ok := snapshotValue.Load().(Snapshot); ok && time.Now().Before(value.ExpiresAt) {
 		return value
 	}

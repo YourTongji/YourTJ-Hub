@@ -35,7 +35,7 @@ def select(paths):
                     add("mobile", reason=path)
             else:
                 add("backend", reason=path)
-                if any(part in path for part in ("/service/", "/models/", "/migration/", "/connect/sqlconnect/")) or path.endswith(("go.mod", "go.sum")):
+                if any(part in path for part in ("/service/", "/models/", "/migration/", "/connect/sqlconnect/", "/connect/pgtest/")) or path.endswith(("go.mod", "go.sum")):
                     add("postgres", reason=path)
                 if "/http/" in path:
                     add("contract", reason=path)
@@ -65,6 +65,8 @@ def select(paths):
             if path.startswith("scripts/") and not path.startswith(("scripts/release/", "scripts/mobile-release/", "scripts/ci/", "scripts/test-", "scripts/verify-", "scripts/run-gates")):
                 add(*DOMAINS, reason=f"Unknown executable input: {path}")
             add("automation", reason=path)
+            if path.startswith("deploy/offline/"):
+                add("backend", "postgres", reason=path)
             if path.startswith("deploy/") or "/build-binary/" in path or "/push-image/" in path or path == ".github/workflows/deploy-dev.yml":
                 add("backend", "frontend", "deploy", reason=path)
             if path in {".github/workflows/ci.yml", "scripts/ci/select_inputs.py"}:

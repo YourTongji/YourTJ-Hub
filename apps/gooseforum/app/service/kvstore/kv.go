@@ -8,6 +8,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/cacheconfig"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/closer"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
 	"github.com/dgraph-io/badger/v4"
@@ -36,6 +39,7 @@ const (
 	UpdateKeep UpdateAction = iota
 	// UpdateSet 写入回调返回的新值。
 	UpdateSet
+	UpdateDelete
 )
 
 // store 是包内部复用的 Badger-backed KV 连接。
@@ -210,6 +214,9 @@ func SetBytes(key string, value []byte, ttl time.Duration) error {
 	if err := validKey(key); err != nil {
 		return err
 	}
+	if cacheconfig.SharedState() {
+		return UpdateBytes(key, ttl, func([]byte, bool) (UpdateAction, []byte, error) { return UpdateSet, value, nil })
+	}
 	instance, err := connectStore()
 	if err != nil {
 		return err
@@ -234,6 +241,17 @@ func Get(key string) (string, error) {
 func GetBytes(key string) ([]byte, error) {
 	if err := validKey(key); err != nil {
 		return nil, err
+	}
+	if cacheconfig.SharedState() {
+		m, err := GetManyBytes([]string{key})
+		if err != nil {
+			return nil, err
+		}
+		v, ok := m[key]
+		if !ok {
+			return nil, ErrNotFound
+		}
+		return v, nil
 	}
 	instance, err := connectStore()
 	if err != nil {
@@ -267,6 +285,9 @@ func GetManyBytes(keys []string) (map[string][]byte, error) {
 		if err := validKey(key); err != nil {
 			return nil, err
 		}
+	}
+	if cacheconfig.SharedState() {
+		return readPostgres(dbconnect.Connect(), keys)
 	}
 	instance, err := connectStore()
 	if err != nil {
@@ -303,6 +324,9 @@ func UpdateBytes(key string, ttl time.Duration, updater func(current []byte, exi
 	if err := validKey(key); err != nil {
 		return err
 	}
+	if cacheconfig.SharedState() {
+		return updatePostgres(dbconnect.Connect(), key, ttl, "", updater)
+	}
 	instance, err := connectStore()
 	if err != nil {
 		return err
@@ -329,6 +353,8 @@ func UpdateBytes(key string, ttl time.Duration, updater func(current []byte, exi
 			switch action {
 			case UpdateKeep:
 				return nil
+			case UpdateDelete:
+				return txn.Delete([]byte(key))
 			case UpdateSet:
 				return txn.SetEntry(newEntry(key, next, ttl))
 			default:

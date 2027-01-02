@@ -69,12 +69,13 @@ type Identity struct {
 
 type document struct {
 	Identity
-	title   string
-	codes   []string
-	people  map[uint64]Person
-	names   map[uint64][]string
-	classes []Class
-	related []uint64
+	title    string
+	phonetic [2]string
+	codes    []string
+	people   map[uint64]Person
+	names    map[uint64][]string
+	classes  []Class
+	related  []uint64
 }
 type scoreSet struct {
 	All       Stats
@@ -82,14 +83,15 @@ type scoreSet struct {
 	ByTeam    map[string]Stats
 }
 type catalog struct {
-	cards           []legacyCard
-	version         uint64
-	docs            map[uint64]*document
-	scores          map[uint64]*scoreSet
-	byCard, byClass map[uint64]uint64
-	latest          map[string]uint64
-	posting         map[rune][]uint64
-	all             []uint64
+	cards   []legacyCard
+	version uint64
+	docs    map[uint64]*document
+	scores  map[uint64]*scoreSet
+	byCard  map[uint64][]uint64
+	byClass map[uint64]uint64
+	latest  map[string]uint64
+	posting map[rune][]uint64
+	all     []uint64
 }
 type Index struct {
 	view    atomic.Pointer[catalog]
@@ -145,6 +147,14 @@ func (index *Index) refresh(ctx context.Context, db *gorm.DB, force bool) error 
 		if err != nil {
 			return nil, err
 		}
+		// Scores normally change independently of the roster. Visibility
+		// changes can also introduce or retire a history-only identity.
+		if !rows.Full && old.historyChanged(rows) {
+			rows, err = academy.Snapshot(db.WithContext(work), 0)
+			if err != nil {
+				return nil, err
+			}
+		}
 		next, err := assemble(old, rows)
 		if err != nil {
 			return nil, err
@@ -180,6 +190,8 @@ func (c *catalog) doc(id uint64, title, audience string, credits *int) *document
 	d := c.docs[id]
 	if d == nil {
 		d = &document{Identity: Identity{id, title, credits, audience}, title: normalize(title), people: map[uint64]Person{}, names: map[uint64][]string{}}
+		full, short := searchtext.PinyinFields(title)
+		d.phonetic = [2]string{normalize(full), normalize(short)}
 		c.docs[id] = d
 	}
 	return d
@@ -207,7 +219,7 @@ func teamKey(teachers []Person) string {
 }
 
 func assemble(old *catalog, rows academy.CatalogRows) (*catalog, error) {
-	c := &catalog{version: rows.Version, docs: map[uint64]*document{}, byCard: map[uint64]uint64{}, byClass: map[uint64]uint64{}, latest: map[string]uint64{}, posting: map[rune][]uint64{}, scores: map[uint64]*scoreSet{}}
+	c := &catalog{version: rows.Version, docs: map[uint64]*document{}, byCard: map[uint64][]uint64{}, byClass: map[uint64]uint64{}, latest: map[string]uint64{}, posting: map[rune][]uint64{}, scores: map[uint64]*scoreSet{}}
 	if !rows.Full {
 		if old == nil {
 			return nil, errors.New("missing base snapshot")
@@ -243,7 +255,7 @@ func assemble(old *catalog, rows academy.CatalogRows) (*catalog, error) {
 			d.classes = append(d.classes, cl)
 			c.byClass[cl.TeachingClassID] = d.ID
 			if cl.CardID != 0 {
-				c.byCard[cl.CardID] = d.ID
+				c.bind(cl.CardID, d.ID)
 			}
 			c.latest[r.Audience] = max(c.latest[r.Audience], cl.CalendarID)
 		}
@@ -251,7 +263,7 @@ func assemble(old *catalog, rows academy.CatalogRows) (*catalog, error) {
 			d := c.doc(r.CourseID, r.Title, r.Audience, r.CreditX10)
 			d.person(Person{r.TeacherID, r.Teacher})
 			if r.CardID != 0 {
-				c.byCard[r.CardID] = r.CourseID
+				c.bind(r.CardID, r.CourseID)
 			}
 			if code := normalize(r.Code); code != "" && !slices.Contains(d.codes, code) {
 				d.codes = append(d.codes, code)
@@ -278,6 +290,7 @@ func assemble(old *catalog, rows academy.CatalogRows) (*catalog, error) {
 				}
 			}
 			add(d.title)
+			add(d.phonetic[:]...)
 			add(d.codes...)
 			for _, names := range d.names {
 				add(names...)
@@ -312,4 +325,28 @@ func assemble(old *catalog, rows academy.CatalogRows) (*catalog, error) {
 func (index *Index) CatchUp(ctx context.Context, db *gorm.DB) error {
 	_, err := index.current(ctx, db)
 	return err
+}
+
+func (c *catalog) bind(card, id uint64) {
+	if !slices.Contains(c.byCard[card], id) {
+		c.byCard[card] = append(c.byCard[card], id)
+	}
+}
+
+func (c *catalog) historyChanged(rows academy.CatalogRows) bool {
+	for _, id := range rows.Changed {
+		if d := c.docs[id]; d == nil || len(d.classes) == 0 {
+			return true
+		}
+	}
+	for _, r := range rows.Scores {
+		if d := c.docs[r.CourseID]; r.Scope == "teacher" && (d == nil || d.people[r.TeacherID].ID == 0) {
+			return true
+		}
+	}
+	return false
+}
+
+func (d *document) titleScore(word string) int {
+	return max(fieldScore(word, d.title), fieldScore(word, d.phonetic[0]), fieldScore(word, d.phonetic[1]))
 }

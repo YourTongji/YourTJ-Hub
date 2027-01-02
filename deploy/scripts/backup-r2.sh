@@ -129,14 +129,11 @@ fi
 PG_USER="${PG_USER:-yourtj}"
 
 MAIN_CFG="$ROOT/main/config.toml"
-PG_DB=""
-if [ -f "$MAIN_CFG" ]; then pg_require_converted_source "$MAIN_CFG"; fi
-if [ -f "$MAIN_CFG" ] && grep -Eq '^\s*connection\s*=\s*"postgres"' "$MAIN_CFG"; then
-  PG_URL="$(pg_toml_url "$MAIN_CFG")"
-  [ -n "$PG_URL" ] || { echo "backup-r2: $MAIN_CFG missing [db.default].url" >&2; exit 1; }
-  PG_DB="$(pg_dsn_dbname "$PG_URL")"
-fi
-PG_DB="${PG_DB:-yourtj_main}"
+pg_require_config "$MAIN_CFG"
+pg_require_converted_source "$MAIN_CFG"
+PG_URL="$(pg_toml_url "$MAIN_CFG")"
+PG_DB="$(pg_dsn_dbname "$PG_URL")"
+[ -n "$PG_DB" ] || { echo "backup-r2: missing database name" >&2; exit 1; }
 
 # 1. PostgreSQL physical backup via pgBackRest (pairs with continuous WAL archiving for PITR)
 if [ "$SKIP_PGBACKREST" -eq 0 ] && [ "${PGBACKREST_ENABLED:-true}" = "true" ]; then
@@ -178,7 +175,7 @@ if [ "$SKIP_RESTIC" -eq 0 ] && [ "${LOGICAL_PG_BACKUP:-true}" = "true" ]; then
   DUMP_OUT="$STAGE_DIR/postgres/${PG_DB}.dump"
   GLOBALS_OUT="$STAGE_DIR/postgres/globals.sql"
   log "taking logical pg_dump ($PG_DB, custom compressed format)"
-  docker exec "$PG_CONTAINER" pg_dump --format=custom --compress=6 --exclude-table-data=public.shared_captcha --exclude-table-data=public.shared_request_window "${FEED_PG_FLAGS[@]}" -U "$PG_USER" -d "$PG_DB" > "$DUMP_OUT"
+  docker exec "$PG_CONTAINER" pg_dump --format=custom --compress=6 --exclude-table-data=public.shared_flow --exclude-table-data=public.shared_kv --exclude-table-data=public.shared_feed_session --exclude-table-data=public.shared_captcha --exclude-table-data=public.shared_request_window "${FEED_PG_FLAGS[@]}" -U "$PG_USER" -d "$PG_DB" > "$DUMP_OUT"
   chmod 0600 "$DUMP_OUT"
   [ -s "$DUMP_OUT" ] || { echo "backup-r2: logical pg_dump produced empty file" >&2; exit 1; }
   docker exec -i "$PG_CONTAINER" pg_restore --list < "$DUMP_OUT" >/dev/null

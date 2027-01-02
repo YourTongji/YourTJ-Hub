@@ -1980,9 +1980,6 @@ mixin _$AcademySelection {
   String get scope => throw _privateConstructorUsedError;
   int? get teacherId => throw _privateConstructorUsedError;
 
-  /// Serializes this AcademySelection to a JSON map.
-  Map<String, dynamic> toJson() => throw _privateConstructorUsedError;
-
   /// Create a copy of AcademySelection
   /// with the given fields replaced by the non-null parameter values.
   @JsonKey(includeFromJson: false, includeToJson: false)
@@ -2099,14 +2096,14 @@ class __$$AcademySelectionImplCopyWithImpl<$Res>
 }
 
 /// @nodoc
-@JsonSerializable()
-class _$AcademySelectionImpl implements _AcademySelection {
+@JsonSerializable(createToJson: false)
+class _$AcademySelectionImpl extends _AcademySelection {
   const _$AcademySelectionImpl({
     required this.sectionId,
     required this.batchId,
     required this.scope,
     this.teacherId,
-  });
+  }) : super._();
 
   factory _$AcademySelectionImpl.fromJson(Map<String, dynamic> json) =>
       _$$AcademySelectionImplFromJson(json);
@@ -2153,20 +2150,16 @@ class _$AcademySelectionImpl implements _AcademySelection {
         this,
         _$identity,
       );
-
-  @override
-  Map<String, dynamic> toJson() {
-    return _$$AcademySelectionImplToJson(this);
-  }
 }
 
-abstract class _AcademySelection implements AcademySelection {
+abstract class _AcademySelection extends AcademySelection {
   const factory _AcademySelection({
     required final int sectionId,
     required final int batchId,
     required final String scope,
     final int? teacherId,
   }) = _$AcademySelectionImpl;
+  const _AcademySelection._() : super._();
 
   factory _AcademySelection.fromJson(Map<String, dynamic> json) =
       _$AcademySelectionImpl.fromJson;

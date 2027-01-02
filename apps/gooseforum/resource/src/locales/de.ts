@@ -2203,6 +2203,7 @@ export default {
     unavailable: "Die Datenschutzerklärung wurde noch nicht veröffentlicht.",
   },
   academy: {
+    audience: 'Studienstufe',
     compare: 'Lehrende vergleichen',
     cards: 'Nach Kursnummer filtern',
     past: 'Frühere Lehrende',
@@ -4734,6 +4735,7 @@ export default {
     'report.alreadyProcessed': 'Diese Meldung wurde bereits bearbeitet. Prüfe den aktuellen Status.',
     'review.notFound': 'Bewertung nicht gefunden oder nicht sichtbar.',
     'review.notOwned': 'Du kannst die Bewertungen anderer nicht bearbeiten oder löschen.',
+    'review.rosterChanged': 'Die Lehrenden haben sich geändert oder die Auswahl ist vorübergehend deaktiviert. Dein Entwurf bleibt erhalten. Bitte neu laden und erneut auswählen.',
     'review.duplicate': 'Du hast diesen Kurs bereits bewertet.',
     'review.offeringNotFound': 'Kurs nicht gefunden oder nicht sichtbar.',
     'review.rating.invalid': 'Die Bewertung muss eine ganze Zahl von 1 bis 5 sein.',

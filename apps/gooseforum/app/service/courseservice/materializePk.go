@@ -9,6 +9,8 @@ import (
 	"math"
 	"strings"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/academy"
+
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/course"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pk"
@@ -120,7 +122,7 @@ func MaterializeFromPkTx(tx *gorm.DB, audience pk.Audience, calendarIds []uint64
 	report := &MaterializeReport{}
 	termCache := map[uint64]uint64{}
 	err := func() error {
-		if err := pk.ValidateMaterializeSnapshotTx(tx, audience, calendarIds, claim); err != nil {
+		if err := pk.ValidateMaterializeSnapshotTx(tx, audience, calendarIds, claim, academy.MatchesPublication); err != nil {
 			return err
 		}
 		aggs, err := aggregatePkCourses(tx, audience, calendarIds)

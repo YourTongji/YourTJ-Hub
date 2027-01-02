@@ -257,7 +257,7 @@ class FakeCourseRepository extends CourseRepository {
   @override
   Future<AcademyPage> academyCourses({
     String? keyword,
-    String audience = 'undergraduate',
+    String? audience,
     int? courseId,
     int? cardId,
     int? teachingClassId,
@@ -2506,7 +2506,7 @@ void main() {
       await tester.pump();
       await tester.tap(find.text(l10n.reviewSubmit));
       await tester.pumpAndSettle();
-      expect(find.text(copy.operationFailed), findsOneWidget);
+      expect(find.text(copy.selectOffering), findsNWidgets(2)); // chip and validation message
       expect(noOfferingRepo.createInputs, isEmpty);
     });
 
@@ -2687,6 +2687,15 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
 
+    Future<void> chooseOffering(WidgetTester tester) async {
+      final chip = find.byKey(const Key('course-review-offering'));
+      expect(find.descendant(of: chip, matching: find.text('选择开课实例')), findsOneWidget);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('review-offering-901')));
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('review template inserts in place and stays undoable', (
       tester,
     ) async {
@@ -2697,6 +2706,7 @@ void main() {
       await pumpDetail(tester, course);
       await tester.tap(find.text('写课评'));
       await tester.pumpAndSettle();
+      await chooseOffering(tester);
       final l10n = AppLocalizations.of(
         tester.element(find.byType(CourseReviewFormSheet)),
       );
@@ -3342,6 +3352,7 @@ void main() {
       await pumpDetail(tester, course);
       await tester.tap(find.text('写课评'));
       await tester.pumpAndSettle();
+      await chooseOffering(tester);
       expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
 
       // 单行元信息在手机宽度下横向滚动：先滑到匿名开关再切换。
@@ -3576,6 +3587,7 @@ void main() {
       await pumpDetail(tester, course);
       await tester.tap(find.text('写课评'));
       await tester.pumpAndSettle();
+      await chooseOffering(tester);
       await tester.tap(find.byKey(const ValueKey('review-rating-5')));
       _replaceReviewEditorText(tester, '保留这段评价');
       await tester.pump();
@@ -3604,6 +3616,7 @@ void main() {
 
       await tester.tap(find.text('写课评'));
       await tester.pumpAndSettle();
+      await chooseOffering(tester);
 
       // 选星并输入 Markdown 正文。
       await tester.tap(find.byKey(const ValueKey('review-rating-5')));

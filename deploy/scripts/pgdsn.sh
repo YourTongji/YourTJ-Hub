@@ -279,8 +279,12 @@ pg_require_config() {
 # An old single-instance configuration may have a PostgreSQL main database
 # and a separate attachment database. A main-only snapshot would lose files.
 pg_require_converted_source() {
+  [ -f "$1" ] && [ -r "$1" ] || { echo "Missing or unreadable database config" >&2; return 1; }
   if grep -Eq '^[[:space:]]*\[[[:space:]]*db[.]file[[:space:]]*\]' "$1"; then
     echo "Separate attachment store detected. Complete the offline PostgreSQL conversion before using this source." >&2
+    return 1
+  elif [ "$?" -ne 1 ]; then
+    echo "Unable to inspect database config" >&2
     return 1
   fi
 }

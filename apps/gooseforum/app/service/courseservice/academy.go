@@ -45,7 +45,7 @@ func ListAcademicReviews(ctx context.Context, viewer uint64, q AcademyReviewQuer
 		ts, pk, found := strings.Cut(string(b), "/")
 		mic, e1 := strconv.ParseInt(ts, 10, 64)
 		id, e2 := strconv.ParseUint(pk, 10, 63)
-		if err != nil || !found || e1 != nil || e2 != nil || id == 0 {
+		if err != nil || !found || e1 != nil || e2 != nil || id == 0 || mic < 0 {
 			return out, ErrReviewInvalidCursor
 		}
 		f.Before = &course.ReviewEntity{Id: id, CreatedAt: time.UnixMicro(mic).UTC()}

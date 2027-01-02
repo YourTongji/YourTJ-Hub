@@ -179,11 +179,11 @@ func AggregateSearch(req AggregateSearchRequest) (*AggregateSearchResponse, erro
 	if len([]rune(req.Query)) > 100 {
 		return nil, errors.New("query too long (max 100 characters)")
 	}
+	req.Scope = NormalizeScope(req.Scope)
 	localCourses := (req.Scope == ScopeAll || req.Scope == ScopeCourses || req.Scope == "") && academyservice.Default.Ready()
 	if !meiliconnect.IsAvailable() && !localCourses {
 		return nil, ErrSearchUnavailable
 	}
-	req.Scope = NormalizeScope(req.Scope)
 
 	// meilisearch-go 0.37 起搜索接口要求 ctx；AggregateSearch 是同步入口，
 	// 用固定上限的局部 ctx 兜住整轮 multi-search 与回退搜索。

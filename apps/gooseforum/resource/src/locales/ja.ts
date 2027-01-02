@@ -2203,6 +2203,7 @@ export default {
     unavailable: 'プライバシーポリシーはまだ公開されていません。',
   },
   academy: {
+    audience: '課程',
     compare: '担当教員を比較',
     cards: '科目番号で絞り込む',
     past: '過去の担当教員',
@@ -4734,6 +4735,7 @@ export default {
     'report.alreadyProcessed': 'この通報はすでに処理されています。最新の状態を確認してください。',
     'review.notFound': 'レビューが見つからないか、表示できません。',
     'review.notOwned': '他人のレビューは編集・削除できません。',
+    'review.rosterChanged': '担当者が変更されたか、評価対象を指定できません。下書きを保持しています。再読み込みして選び直してください。',
     'review.duplicate': 'この開講にはすでにレビュー済みです。',
     'review.offeringNotFound': '開講が見つからないか、表示できません。',
     'review.rating.invalid': '評価は 1〜5 の整数で指定してください。',

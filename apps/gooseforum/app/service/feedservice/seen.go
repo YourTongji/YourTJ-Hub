@@ -46,7 +46,7 @@ func MintSeenProof(uid uint64, ids []uint64, contentAt time.Time) []SeenProof {
 	for start := 0; start < len(ids); start += 20 {
 		group := append([]uint64(nil), ids[start:min(start+20, len(ids))]...)
 		claim := seenClaim{ID: feed.NewID(), User: uid, Topics: group, ContentAt: contentAt.UTC().Truncate(time.Millisecond), IssuedAt: now.UnixMilli(), ExpiresAt: now.Add(30 * time.Minute).UnixMilli()}
-		result = append(result, SeenProof{Token: sign(claim, seenKey), TopicIDs: group, IssuedAt: claim.IssuedAt, ExpiresAt: claim.ExpiresAt})
+		result = append(result, SeenProof{Token: sign(claim, seenSigner()), TopicIDs: group, IssuedAt: claim.IssuedAt, ExpiresAt: claim.ExpiresAt})
 	}
 	return result
 }
@@ -64,7 +64,7 @@ func CaptureSeen(ctx context.Context, uid uint64, patches []SeenPatch) error {
 	byTopic := map[uint64]feed.SeenState{}
 	for _, patch := range patches {
 		var claim seenClaim
-		if verify(patch.Proof, seenKey, &claim, 2048) != nil || claim.User != uid || len(claim.Topics) == 0 || len(claim.Topics) > 20 || claim.ExpiresAt <= now.UnixMilli() || claim.IssuedAt > now.UnixMilli() || claim.ExpiresAt-claim.IssuedAt != int64(30*time.Minute/time.Millisecond) || claim.ContentAt.IsZero() || claim.ContentAt.After(time.UnixMilli(claim.IssuedAt)) || len(patch.Seen) > 20 {
+		if verify(patch.Proof, seenSigner(), &claim, 2048) != nil || claim.User != uid || len(claim.Topics) == 0 || len(claim.Topics) > 20 || claim.ExpiresAt <= now.UnixMilli() || claim.IssuedAt > now.UnixMilli() || claim.ExpiresAt-claim.IssuedAt != int64(30*time.Minute/time.Millisecond) || claim.ContentAt.IsZero() || claim.ContentAt.After(time.UnixMilli(claim.IssuedAt)) || len(patch.Seen) > 20 {
 			return ErrInvalidTrace
 		}
 		for position, elapsed := range patch.Seen {

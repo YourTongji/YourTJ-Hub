@@ -8,13 +8,18 @@ import (
 	"crypto/sha256"
 	"encoding/base32"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math/big"
 	"net/url"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/cacheconfig"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/kvstore"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/algorithm"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/securestore"
@@ -164,7 +169,7 @@ func Disable(userID uint64, codeOrPassword string) error {
 }
 
 // Verify 校验 TOTP 码或恢复码。恢复码一次性：匹配未使用的哈希并标记已用。
-// 失败进入内存滑动窗口限流（每用户 10 次/15 分钟）。
+// 失败进入滑动窗口限流（每用户 10 次/15 分钟）。
 func Verify(userID uint64, code string) (bool, error) {
 	entity, err := userTotp.GetByUserID(userID)
 	if err != nil {
@@ -335,6 +340,28 @@ var (
 )
 
 func rateLimited(userID uint64) bool {
+	if cacheconfig.SharedState() {
+		// Reserve before verification so concurrent replica requests count too.
+		err := kvstore.UpdateBytes(fmt.Sprintf("totp:%d", userID), failWindow, func(raw []byte, exists bool) (kvstore.UpdateAction, []byte, error) {
+			var attempts []time.Time
+			if exists && json.Unmarshal(raw, &attempts) != nil {
+				return kvstore.UpdateKeep, nil, ErrRateLimited
+			}
+			now := time.Now()
+			recent := attempts[:0]
+			for _, at := range attempts {
+				if at.After(now.Add(-failWindow)) {
+					recent = append(recent, at)
+				}
+			}
+			if len(recent) >= failLimit {
+				return kvstore.UpdateKeep, nil, ErrRateLimited
+			}
+			data, err := json.Marshal(append(recent, now))
+			return kvstore.UpdateSet, data, err
+		})
+		return err != nil
+	}
 	rateMu.Lock()
 	defer rateMu.Unlock()
 	cutoff := time.Now().Add(-failWindow)
@@ -350,12 +377,21 @@ func rateLimited(userID uint64) bool {
 }
 
 func recordFailure(userID uint64) {
+	if cacheconfig.SharedState() {
+		return
+	}
 	rateMu.Lock()
 	defer rateMu.Unlock()
 	failures[userID] = append(failures[userID], time.Now())
 }
 
 func clearFailures(userID uint64) {
+	if cacheconfig.SharedState() {
+		if err := kvstore.UpdateBytes(fmt.Sprintf("totp:%d", userID), 0, func([]byte, bool) (kvstore.UpdateAction, []byte, error) { return kvstore.UpdateDelete, nil, nil }); err != nil {
+			slog.Warn("failed to reset shared TOTP limit")
+		}
+		return
+	}
 	rateMu.Lock()
 	defer rateMu.Unlock()
 	delete(failures, userID)

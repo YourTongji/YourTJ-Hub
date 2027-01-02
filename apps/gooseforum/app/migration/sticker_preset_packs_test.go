@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/badges"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/pageConfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/posts"
@@ -15,7 +16,6 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 	xpmodel "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/xp"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/stickerservice"
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -132,7 +132,7 @@ func TestSchemaPresetPacksOnPostgreSQL(t *testing.T) {
 	if dsn == "" {
 		t.Skip("YOURTJ_TEST_PG_URL not set")
 	}
-	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{TranslateError: true})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
 		t.Fatal(err)
 	}

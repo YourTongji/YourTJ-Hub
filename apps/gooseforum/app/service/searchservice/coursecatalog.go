@@ -28,6 +28,9 @@ func SearchCourseCandidates(ctx context.Context, keyword string) ([]uint64, bool
 		if err != nil {
 			return nil, true, fmt.Errorf("%w: %w", ErrCourseSearchUnavailable, err)
 		}
+		if int64(len(hits)) > maxCourseCandidates {
+			return nil, true, ErrCourseSearchUnavailable
+		}
 		ids := make([]uint64, len(hits))
 		for i, hit := range hits {
 			ids[i] = hit.ID

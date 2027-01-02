@@ -421,8 +421,7 @@ func isEffectiveAtUniqueConflict(err error) bool {
 		return false
 	}
 	message := strings.ToLower(err.Error())
-	return strings.Contains(message, "idx_xp_rule_sets_effective_at") ||
-		strings.Contains(message, "xp_rule_sets.effective_at")
+	return strings.Contains(message, "idx_xp_rule_sets_effective_at")
 }
 
 func (s *Service) publishRuleSetOnce(ctx context.Context, spec RuleSetSpec, rules []xpmodel.RewardRule, publisherUserID uint64) (uint64, error) {

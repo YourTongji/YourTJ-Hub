@@ -78,6 +78,9 @@ func acquirePostgresMigrationLock(db *gorm.DB) (func(), error) {
 	closeSession := sync.OnceFunc(func() {
 		timeout, stop := context.WithTimeout(context.Background(), 3*time.Second)
 		defer stop()
+		if _, err := lease.Exec(timeout, "SELECT pg_advisory_unlock($1)", versionedMigrationAdvisoryKey); err != nil {
+			slog.Warn("migration: unlocking failed", "err", err)
+		}
 		if err := lease.Close(timeout); err != nil {
 			slog.Warn("migration: closing session failed", "err", err)
 		}

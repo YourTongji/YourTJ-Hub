@@ -10,12 +10,16 @@ import psycopg2
 from psycopg2.extras import execute_values
 
 
+class ArchiveError(ValueError):
+    """Static diagnostics only. Never include source rows or database messages."""
+
+
 def credit(value):
     if value is None:
         return None
     scaled = Decimal(str(value)) * 10
     if scaled != int(scaled) or scaled < 0:
-        raise ValueError("invalid credit")
+        raise ArchiveError("invalid credit")
     return int(scaled)
 
 
@@ -24,6 +28,8 @@ def digest(body):
 
 
 def import_archive(db, archive, reference):
+    if archive.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+        raise ArchiveError("corrupt source")
     with db, db.cursor() as cur:
         cur.execute("SET LOCAL lock_timeout='5s'")
         cur.execute("""SELECT x.external_id, r.rating, extract(epoch FROM r.created_at)::bigint,
@@ -39,28 +45,36 @@ def import_archive(db, archive, reference):
             FROM reviews r JOIN courses c ON c.id=r.course_id LEFT JOIN teachers t ON t.id=c.teacher_id
         """):
             rid, title, value, code, teacher, staff, term, hidden, rating, ts, comment = row
+            if rating == 0:
+                rating = None
+            if not (title or "").strip():
+                raise ArchiveError("missing review course name")
             expected = live.get(str(rid))
             if not expected or expected[:2] != (rating, ts):
-                raise ValueError("review identity mismatch")
+                raise ArchiveError("review identity mismatch")
+            # Never re-expose a source-hidden review. Local moderation may
+            # legitimately have withdrawn a previously public review.
+            if hidden and expected[3] == 0:
+                raise ArchiveError("source visibility mismatch")
             if expected[3] == 0 and expected[2] != digest(comment):
-                raise ValueError("visible review text mismatch")
+                raise ArchiveError("visible review text mismatch")
             rows.append(("jcourse", str(rid), title, credit(value), code or "",
                          teacher or "", str(staff or "").strip(), term or "", bool(hidden), rating, ts))
         if not rows or len(rows) != archive.execute("SELECT count(*) FROM reviews").fetchone()[0]:
-            raise ValueError("incomplete review evidence")
+            raise ArchiveError("incomplete review evidence")
         cur.execute("CREATE TEMP TABLE incoming (LIKE academy_evidence INCLUDING ALL) ON COMMIT DROP")
         execute_values(cur, "INSERT INTO incoming VALUES %s", rows, page_size=500)
         cur.execute("""INSERT INTO academy_evidence SELECT * FROM incoming ON CONFLICT DO NOTHING""")
         cur.execute("SELECT EXISTS(SELECT * FROM incoming EXCEPT SELECT * FROM academy_evidence)")
         if cur.fetchone()[0]:
-            raise ValueError("existing review evidence differs")
+            raise ArchiveError("existing review evidence differs")
         cur.execute("""CREATE TEMP TABLE roster(title text, credit integer, code text,
                     teacher text, term text) ON COMMIT DROP""")
         teachers = [(title, credit(value), str(code).strip(), teacher.strip(), str(term))
                     for title, value, code, teacher, term in archive.execute("""
                     SELECT d.courseName,d.credit,t.teacherCode,t.teacherName,d.calendarId
                     FROM teacher t JOIN coursedetail d ON d.id=t.teachingClassId""")
-                    if str(code or "").strip() and (teacher or "").strip()]
+                    if (title or "").strip() and str(code or "").strip() and (teacher or "").strip()]
         execute_values(cur, "INSERT INTO roster VALUES %s", teachers, page_size=500)
         cur.execute("""
             INSERT INTO academy_course(audience,title,credit_x10)
@@ -87,14 +101,14 @@ def main():
     path = args.archive.resolve(strict=True)
     for suffix in ("-wal", "-journal"):
         if Path(str(path) + suffix).exists() and Path(str(path) + suffix).stat().st_size:
-            raise ValueError("uncheckpointed database")
+            raise ArchiveError("uncheckpointed database")
     archive = sqlite3.connect(path.as_uri() + "?mode=ro&immutable=1", uri=True)
     db = psycopg2.connect("")
     try:
         with db.cursor() as cur:
             cur.execute("SELECT current_database(), current_schema()")
             if cur.fetchone() != (args.target, "public"):
-                raise ValueError("unexpected target")
+                raise ArchiveError("unexpected target")
         count, teachers = import_archive(db, archive, args.reference)
         print(f"verified {count} reviews and imported {teachers} teaching records")
     finally:
@@ -105,6 +119,9 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except ArchiveError as err:
+        print("Import stopped", err, file=sys.stderr)
+        sys.exit(1)
     except Exception as err:
         print("Import stopped", type(err).__name__, getattr(err, "pgcode", None), file=sys.stderr)
         sys.exit(1)

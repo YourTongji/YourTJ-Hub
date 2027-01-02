@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -10,6 +11,8 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/storageservice"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/imagepolicy"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/jwtopt"
@@ -102,6 +105,10 @@ func GetFileByFileName(c *gin.Context) {
 	}
 	stream, err := filedata.OpenContent(c.Request.Context(), meta)
 	if err != nil {
+		if !errors.Is(err, storageservice.ErrNotFound) {
+			c.Status(http.StatusServiceUnavailable)
+			return
+		}
 		c.JSON(http.StatusNotFound, gin.H{
 			"error":       "File not found",
 			"messageCode": component.MessagePageNotFound,

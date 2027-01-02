@@ -130,6 +130,7 @@ const (
 	MessageReportCreateFailed                 = message.MessageReportCreateFailed
 	MessageReviewNotFound                     = message.MessageReviewNotFound
 	MessageReviewNotOwned                     = message.MessageReviewNotOwned
+	MessageReviewRosterChanged                = message.MessageReviewRosterChanged
 	MessageReviewDuplicate                    = message.MessageReviewDuplicate
 	MessageReviewOfferingNotFound             = message.MessageReviewOfferingNotFound
 	MessageReviewRatingInvalid                = message.MessageReviewRatingInvalid

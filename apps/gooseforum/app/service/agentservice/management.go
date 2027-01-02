@@ -15,7 +15,7 @@ import (
 
 const managementAccessCacheTTL = 30 * time.Second
 
-var managementAccessCache localcache.Cache[bool]
+var managementAccessCache = localcache.Cache[bool]{ReplicaSensitive: true}
 
 func managementAccessCacheKey(userID uint64) string {
 	return strconv.FormatUint(userID, 10)

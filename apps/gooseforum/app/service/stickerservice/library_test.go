@@ -13,7 +13,6 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/fileUsage"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/sticker"
 
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -175,7 +174,7 @@ func TestPersonalStickerLibraryQuotaOnPostgreSQL(t *testing.T) {
 	if dsn == "" {
 		t.Skip("YOURTJ_TEST_PG_URL not set")
 	}
-	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{TranslateError: true})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
 		t.Fatal(err)
 	}

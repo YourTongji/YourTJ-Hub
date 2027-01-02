@@ -10,6 +10,7 @@ academyCourses:
         in: query
         schema: { type: string, maxLength: 100 }
       - name: audience
+        description: Defaults to undergraduate for browsing. Omit for an ID lookup to derive the level from the catalog.
         in: query
         schema: { type: string, enum: [undergraduate, graduate] }
       - name: calendarId
@@ -26,28 +27,28 @@ academyCourses:
         schema: { type: integer, format: uint64, minimum: 1 }
       - name: campus
         in: query
-        schema: { type: string }
+        schema: { type: string, maxLength: 200 }
       - name: faculty
         in: query
-        schema: { type: string }
+        schema: { type: string, maxLength: 200 }
       - name: history
         in: query
-        schema: { type: boolean }
+        schema: { type: boolean, default: false }
       - name: withReviews
         in: query
-        schema: { type: boolean }
+        schema: { type: boolean, default: false }
       - name: sort
         in: query
-        schema: { type: string, enum: [reviews, rating, name] }
+        schema: { type: string, enum: [reviews, rating, name], default: reviews }
       - name: page
         in: query
-        schema: { type: integer, minimum: 1, maximum: 100000 }
+        schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
       - name: size
         in: query
         schema: { type: integer, minimum: 1, maximum: 50, default: 15 }
       - name: version
         in: query
-        schema: { type: integer, minimum: 0 }
+        schema: { type: integer, format: uint64, minimum: 0 }
     responses:
       '200':
         description: Visible results.
@@ -72,10 +73,14 @@ academyCourses:
               $ref: ../components/schemas.yaml#/ApiFailure
       '429':
         description: Rate limit reached.
+        headers:
+          Retry-After:
+            required: true
+            schema: { type: integer, minimum: 1 }
         content:
           application/json:
             schema:
-              $ref: ../components/schemas.yaml#/ApiFailure
+              $ref: ../components/schemas.yaml#/RateLimitedFailure
       '503':
         description: Catalog unavailable.
         content:
@@ -96,7 +101,7 @@ academyReviews:
         schema: { type: integer, format: uint64, minimum: 1 }
       - name: scope
         in: query
-        schema: { type: string, enum: [all, teacher, team, section, course, reference] }
+        schema: { type: string, enum: [all, teacher, team, section, course, reference], default: all }
       - name: teacherId
         in: query
         schema: { type: integer, format: uint64, minimum: 1 }
@@ -108,7 +113,7 @@ academyReviews:
         schema: { type: integer, format: uint64, minimum: 1 }
       - name: cursor
         in: query
-        schema: { type: string }
+        schema: { type: string, maxLength: 100 }
       - name: size
         in: query
         schema: { type: integer, minimum: 1, maximum: 50, default: 15 }
@@ -130,10 +135,14 @@ academyReviews:
               $ref: ../components/schemas.yaml#/ApiFailure
       '429':
         description: Rate limit reached.
+        headers:
+          Retry-After:
+            required: true
+            schema: { type: integer, minimum: 1 }
         content:
           application/json:
             schema:
-              $ref: ../components/schemas.yaml#/ApiFailure
+              $ref: ../components/schemas.yaml#/RateLimitedFailure
       '503':
         description: Catalog unavailable.
         content:

@@ -72,3 +72,68 @@ for (const width of [375, 1280]) {
     } finally { await page.close() }
   })
 }
+
+test('multi-class review keeps the draft and requires a fresh target after a roster conflict', { timeout: 40000 }, async () => {
+    const page = await browser.newPage()
+    page.setDefaultTimeout(8000)
+    const { result: course } = JSON.parse(await readFile(new URL('../../../../packages/api-contract/fixtures/course-detail-success.json', import.meta.url)))
+    course.id = 1
+    course.offerings = [1, 2].map(id => ({ ...course.offerings[0], id }))
+    const payload = {
+      component: 'course.detail', version: '1', url: '/courses/1?writeReview=1&lang=zh', meta: { locale: 'zh' },
+      layout: {
+        site: { name: 'yourtj', brandType: 'text', brandText: 'yourtj' }, viewer: { id: 7, isAuthenticated: true, adminPermissions: [] },
+        sidebar: { main: [], resources: [], groups: [], categories: [] }, footer: { links: [], primary: [] },
+        unread: {}, posting: {}, theme: { current: 'gf-light' },
+      },
+      props: { course, related: [], reviews: [], templates: [] },
+    }
+    let reads = 0
+    const targets = []
+    try {
+      await page.route('**/*', route => {
+        const url = new URL(route.request().url())
+        if (url.origin !== origin) return route.abort()
+        if (url.pathname === '/courses/1') return route.fulfill({ contentType: 'text/html', body:
+          `<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><body><script type="application/json" id="goose-payload">${JSON.stringify(payload)}</script><div id="goose-app"></div><script type="module" src="/assets/src/site/main.ts"></script></body></html>` })
+        if (url.pathname === '/api/forum/academy/courses') {
+          if (++reads === 1) return route.fulfill({ status: 503, json: { code: 1 } })
+          const roster = structuredClone(fixture)
+          roster.result.items[0].options[0].classes[0].batchId = reads
+          return route.fulfill({ json: roster })
+        }
+        if (url.pathname === '/api/forum/course-reviews' && route.request().method() === 'POST') {
+          targets.push(route.request().postDataJSON().target)
+          return route.fulfill({ status: 409, json: { code: 1, messageCode: targets.length === 1 ? 'review.rosterChanged' : 'review.duplicate' } })
+        }
+        if (url.pathname.startsWith('/api/')) return route.fulfill({ json: { code: 0, result: { list: [], total: 0 } } })
+        return route.continue()
+      })
+      await page.goto(origin + payload.url)
+      const offerings = page.locator('input[name="review-offering"]')
+      await offerings.first().waitFor()
+      assert.equal(await offerings.count(), 2)
+      assert.equal(await page.locator('input[name="review-offering"]:checked').count(), 0)
+      await offerings.first().check()
+      const retry = page.getByRole('button', { name: '重新加载', exact: true }).last()
+      await retry.waitFor()
+      const submit = page.getByRole('button', { name: '提交评价', exact: true })
+      assert.equal(await submit.isDisabled(), true)
+      await retry.click()
+      const target = page.locator('select').filter({ hasText: '李明' })
+      await target.waitFor()
+      await page.getByRole('radiogroup').getByRole('radio').last().click()
+      const editor = page.locator('.vditor [contenteditable=true]:visible').first()
+      await editor.fill('课堂练习很实用')
+      await submit.click()
+      await page.getByText(/草稿已保留/).waitFor()
+      await target.waitFor()
+      assert.equal(await target.evaluate(el => el.selectedIndex), 0)
+      assert.match(await editor.innerText(), /课堂练习很实用/)
+      await target.selectOption({ label: '李明' })
+      await submit.click()
+      await page.getByText(/你已评价过该开课实例/).waitFor()
+      assert.deepEqual(targets.map(t => t.batchId), [2, 3])
+      assert.equal(reads, 3)
+    } finally { await page.close() }
+})

@@ -107,14 +107,24 @@ abstract class AcademyPage with _$AcademyPage {
       _$AcademyPageFromJson(json);
 }
 
-@freezed
+@Freezed(toJson: false)
 abstract class AcademySelection with _$AcademySelection {
+  const AcademySelection._();
+
   const factory AcademySelection({
     required int sectionId,
     required int batchId,
     required String scope,
     int? teacherId,
   }) = _AcademySelection;
+
+  // The API accepts an absent teacherId for team/course, never a null one.
+  Map<String, dynamic> toJson() => {
+    'sectionId': sectionId,
+    'batchId': batchId,
+    'scope': scope,
+    'teacherId': ?teacherId,
+  };
 
   factory AcademySelection.fromJson(Map<String, dynamic> json) =>
       _$AcademySelectionFromJson(json);

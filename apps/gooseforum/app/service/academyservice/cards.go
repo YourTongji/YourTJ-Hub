@@ -5,6 +5,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/searchtext"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/academy"
@@ -47,6 +48,9 @@ func newCard(r academy.Card) legacyCard {
 }
 
 func (i *Index) Cards(ctx context.Context, db *gorm.DB, keyword string) ([]CardHit, error) {
+	if utf8.RuneCountInString(keyword) > 100 {
+		return nil, ErrInvalid
+	}
 	view, err := i.current(ctx, db)
 	if err != nil {
 		return nil, err

@@ -179,7 +179,10 @@ createCourseReview:
               offeringNotFound:
                 externalValue: ../fixtures/course-review-offering-not-found.json
       '409':
-        description: The caller already reviewed this offering.
+        description: |
+          `review.duplicate` indicates an existing review. `review.rosterChanged` indicates a
+          stale or invalid target or disabled scoped writes. Keep the draft and request
+          a new explicit selection after reloading the roster.
         content:
           application/json:
             schema:
@@ -187,6 +190,8 @@ createCourseReview:
             examples:
               duplicate:
                 externalValue: ../fixtures/course-review-duplicate.json
+              rosterChanged:
+                externalValue: ../fixtures/course-review-roster-changed.json
       '429':
         description: Course-review write rate limit exceeded.
         headers:

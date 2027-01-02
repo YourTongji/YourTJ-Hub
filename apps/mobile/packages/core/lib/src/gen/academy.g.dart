@@ -167,12 +167,3 @@ _$AcademySelectionImpl _$$AcademySelectionImplFromJson(
   scope: json['scope'] as String,
   teacherId: (json['teacherId'] as num?)?.toInt(),
 );
-
-Map<String, dynamic> _$$AcademySelectionImplToJson(
-  _$AcademySelectionImpl instance,
-) => <String, dynamic>{
-  'sectionId': instance.sectionId,
-  'batchId': instance.batchId,
-  'scope': instance.scope,
-  'teacherId': instance.teacherId,
-};

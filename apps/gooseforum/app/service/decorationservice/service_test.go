@@ -13,24 +13,18 @@ import (
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/decoration"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/users"
 
-	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
 func testDB(t *testing.T, postgresDSN string) *gorm.DB {
 	t.Helper()
-	var conn *gorm.DB
-	var err error
-	if postgresDSN == "" {
-		conn, err = gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
-	} else {
-		conn, err = gorm.Open(postgres.Open(postgresDSN), &gorm.Config{TranslateError: true})
-		if err == nil {
-			err = conn.Exec("DROP SCHEMA public CASCADE; CREATE SCHEMA public").Error
-		}
-	}
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{TranslateError: true})
 	if err != nil {
 		t.Fatal(err)
+	}
+	var schema string
+	if err := conn.Raw("select current_schema()").Scan(&schema).Error; err != nil || schema == "" || schema == "public" {
+		t.Fatal("expected isolated test schema", schema, err)
 	}
 	sqlDB, err := conn.DB()
 	if err != nil {

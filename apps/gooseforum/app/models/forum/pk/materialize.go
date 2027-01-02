@@ -10,7 +10,7 @@ import (
 // ValidateMaterializeSnapshotTx rejects partial imports. With repeatable-read
 // isolation, a sync starting later cannot mix old classes with new teachers.
 // The active sync may read its own completed fetch under its fenced lease.
-func ValidateMaterializeSnapshotTx(tx *gorm.DB, audience Audience, calendars []uint64, claim *FetchLogEntity) error {
+func ValidateMaterializeSnapshotTx(tx *gorm.DB, audience Audience, calendars []uint64, claim *FetchLogEntity, published func(*gorm.DB, Audience, uint64) (bool, error)) error {
 	if claim != nil {
 		if err := RenewFetchLogLeaseTx(tx, claim); err != nil {
 			return err
@@ -33,6 +33,15 @@ func ValidateMaterializeSnapshotTx(tx *gorm.DB, audience Audience, calendars []u
 			return fmt.Errorf("学期 %d 正在同步，请完成后再物化", id)
 		}
 		if log.Status != FetchStatusCompleted && (log.TotalPages == 0 || log.LastCommittedPage < log.TotalPages) {
+			if claim == nil && log.Status == FetchStatusFailed {
+				ok, err := published(tx, audience, id)
+				if err != nil {
+					return err
+				}
+				if ok {
+					continue
+				}
+			}
 			return fmt.Errorf("学期 %d 的排课数据尚未完整抓取，请先完成同步", id)
 		}
 	}

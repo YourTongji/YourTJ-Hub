@@ -70,6 +70,8 @@ class SyncWithoutDevPrevTest(unittest.TestCase):
         )
         log = self.docker_text()
         self.assertLess(log.index('stop dev'), log.index('pg_dump'))
+        for transient in ('shared_flow', 'shared_kv', 'shared_feed_session', 'shared_captcha', 'shared_request_window'):
+            self.assertIn('--exclude-table-data=public.' + transient, log)
         self.assertIn('yourtj_main', log)
         self.assertIn('yourtj_dev', log)
         state = json.loads((self.root / 'dev/storage/agent-state/state.json').read_text())

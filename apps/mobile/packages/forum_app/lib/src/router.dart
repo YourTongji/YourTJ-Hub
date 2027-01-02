@@ -986,7 +986,7 @@ final GoRouter appRouter = GoRouter(
         keyword: state.uri.queryParameters['q'] ?? '',
         cardId: int.tryParse(state.uri.queryParameters['cardId'] ?? ''),
         courseId: int.tryParse(state.uri.queryParameters['courseId'] ?? ''),
-        audience: state.uri.queryParameters['audience'] == 'graduate' ? 'graduate' : 'undergraduate',
+        audience: state.uri.queryParameters['audience'],
         history: state.uri.queryParameters['history'] == 'true',
       ),
     ),

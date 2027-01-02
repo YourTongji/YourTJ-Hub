@@ -115,11 +115,6 @@ func StartCleanup() {
 				select {
 				case <-ticker.C:
 					store.cleanup()
-					if pool := backend.Load(); pool != nil {
-						ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-						_, _ = pool.ExecContext(ctx, "DELETE FROM shared_captcha WHERE expires_at<=now()")
-						cancel()
-					}
 				case <-cleanupStopCh:
 					return
 				}

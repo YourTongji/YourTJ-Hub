@@ -439,11 +439,6 @@ func TestEffectiveAtUniqueConstraintConflictIsClassified(t *testing.T) {
 			want: true,
 		},
 		{
-			name: "PostgreSQL effective-at column",
-			err:  errors.New("UNIQUE constraint failed: xp_rule_sets.effective_at"),
-			want: true,
-		},
-		{
 			name: "other unique constraint",
 			err:  errors.New(`duplicated key not allowed: ERROR: duplicate key value violates unique constraint "xp_rule_sets_pkey" (SQLSTATE 23505)`),
 			want: false,
@@ -762,4 +757,19 @@ func ptrInt64(value int64) *int64 { return &value }
 
 func testActorContext(userID uint64) context.Context {
 	return WithAuthenticatedActor(context.Background(), userID)
+}
+
+func TestEffectiveAtConflictWithTranslatedErrors(t *testing.T) {
+	db := newXPTestDB(t)
+	at := time.Now().UTC().Truncate(time.Second)
+	for i, ts := range []time.Time{at, at.Add(-time.Hour)} {
+		if err := db.Create(&xpmodel.RuleSet{Version: uint64(i + 10), TimeZone: ShanghaiTimeZone, EffectiveAt: ts}).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	svc := New(db)
+	_, err := svc.PublishRuleSet(testActorContext(7), RuleSetSpec{Enabled: true, TimeZone: ShanghaiTimeZone, EffectiveAt: at, Rules: []xpmodel.RewardRule{{RuleKey: "fixture", Enabled: true, RewardXP: 1}}})
+	if !errors.Is(err, ErrInvalidRule) {
+		t.Fatalf("expected invalid rule, got %v", err)
+	}
 }

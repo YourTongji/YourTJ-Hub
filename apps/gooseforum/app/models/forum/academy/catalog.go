@@ -61,30 +61,15 @@ func PublishTx(tx *gorm.DB, audience pk.Audience, calendar uint64, pages, expect
 	if err != nil {
 		return b, err
 	}
-	if err = pk.StageCatalogTx(tx, audience, calendar); err != nil {
-		return b, err
-	}
-	var check struct {
-		N          int
-		UniqueRows int
-		Bad        int
-		Digest     string
-	}
-	err = tx.Raw(`SELECT count(*) n,count(DISTINCT external_id) unique_rows,
-    count(*) FILTER (WHERE external_id<=0 OR academy_key(title)='' OR credit<0 OR credit::numeric*10<>credit_x10) bad,
-    encode(sha256(convert_to(string_agg(((to_jsonb(i)-'details')||jsonb_build_object('details',i.details-'capacity'-'enrolled'))::text,E'\n' ORDER BY external_id),'UTF8')),'hex') digest
-    FROM academy_input i`).Scan(&check).Error
+	digest, err := snapshotDigest(tx, audience, calendar, expectedRows)
 	if err != nil {
 		return b, err
 	}
-	if check.N != expectedRows || check.N != check.UniqueRows || check.Bad > 0 {
-		return b, fmt.Errorf("academic snapshot rejected: expected=%d rows=%d unique=%d invalid=%d", expectedRows, check.N, check.UniqueRows, check.Bad)
-	}
-	if active.Fingerprint == check.Digest {
+	if active.Fingerprint == digest {
 		return active, pk.SaveArchiveTx(tx, audience, calendar, active.ID)
 	}
-	b.Fingerprint = check.Digest
-	b.RowCount = check.N
+	b.Fingerprint = digest
+	b.RowCount = expectedRows
 	err = tx.Raw(`INSERT INTO academy_batch(audience,calendar_id,source,fingerprint,parser_version,rule_version,page_count,row_count)
     VALUES(?,?,'onesystem',?,1,1,?,?) RETURNING id`, audience, calendar, b.Fingerprint, pages, b.RowCount).Scan(&b.ID).Error
 	if err != nil {
@@ -157,3 +142,42 @@ func Rebuild(db *gorm.DB) error {
 		return nil
 	})
 }
+
+// A failed staging run leaves the previous publication intact. Never trust
+// partial legacy data without matching the complete sealed term.
+func MatchesPublication(tx *gorm.DB, audience pk.Audience, calendar uint64) (bool, error) {
+	var active Batch
+	if err := tx.Table("academy_batch").Where("audience=? AND calendar_id=? AND active AND sealed_at IS NOT NULL", audience, calendar).Limit(1).Find(&active).Error; err != nil {
+		return false, err
+	}
+	if active.ID == 0 {
+		return false, nil
+	}
+	digest, err := snapshotDigest(tx, audience, calendar, active.RowCount)
+	return digest == active.Fingerprint, err
+}
+
+func snapshotDigest(tx *gorm.DB, audience pk.Audience, calendar uint64, expectedRows int) (string, error) {
+	if err := pk.StageCatalogTx(tx, audience, calendar); err != nil {
+		return "", err
+	}
+	var check struct {
+		N          int
+		UniqueRows int
+		Bad        int
+		Digest     string
+	}
+	err := tx.Raw(`SELECT count(*) n,count(DISTINCT external_id) unique_rows,
+    count(*) FILTER (WHERE external_id<=0 OR academy_key(title)='' OR credit<0 OR credit::numeric*10<>credit_x10) bad,
+    encode(sha256(convert_to(string_agg(((to_jsonb(i)-'details')||jsonb_build_object('details',i.details-'capacity'-'enrolled'))::text,E'\n' ORDER BY external_id),'UTF8')),'hex') digest
+    FROM academy_input i`).Scan(&check).Error
+	if err != nil {
+		return "", err
+	}
+	if check.N != expectedRows || check.N != check.UniqueRows || check.Bad > 0 {
+		return "", fmt.Errorf("academic snapshot rejected: expected=%d rows=%d unique=%d invalid=%d", expectedRows, check.N, check.UniqueRows, check.Bad)
+	}
+	return check.Digest, nil
+}
+
+func RefreshCardsTx(tx *gorm.DB) error { return tx.Exec("SELECT academy_refresh('{}')").Error }

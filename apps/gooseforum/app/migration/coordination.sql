@@ -11,7 +11,7 @@ CREATE OR REPLACE TRIGGER category_invalidate AFTER INSERT OR UPDATE OR DELETE O
   FOR EACH STATEMENT EXECUTE FUNCTION broadcast_settings_update('category');
 CREATE OR REPLACE TRIGGER topic_invalidate AFTER INSERT OR DELETE OR UPDATE OF
   title,category_id,user_id,status,process_status,topic_type,post_count,reply_count,
-  last_post_id,deleted_at,visibility_status,retention_status ON topics
+  pin_weight,solved,excerpt,last_posted_at,last_post_id,deleted_at,visibility_status,retention_status ON topics
   FOR EACH STATEMENT EXECUTE FUNCTION broadcast_settings_update('topics');
 CREATE OR REPLACE TRIGGER wiki_pages_invalidate AFTER INSERT OR UPDATE OR DELETE ON wiki_pages
   FOR EACH STATEMENT EXECUTE FUNCTION broadcast_settings_update('wiki');

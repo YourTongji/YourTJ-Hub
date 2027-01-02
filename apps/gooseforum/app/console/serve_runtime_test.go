@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -241,5 +242,26 @@ func assertPendingGate(t *testing.T, rt *serveRuntime) {
 	}
 	if resp.Header.Get("Retry-After") != "5" {
 		t.Fatalf("Retry-After during migration = %q, want 5", resp.Header.Get("Retry-After"))
+	}
+}
+
+func TestBusinessStartupPanicReportsPhase(t *testing.T) {
+	r := &serveRuntime{migrate: func() error { return nil }, startBusiness: func() { panic("worker") }}
+	if err := r.runStartup(); err == nil || !strings.Contains(err.Error(), "business") {
+		t.Fatal(err)
+	}
+}
+
+func TestCombinedServeExitsWithLeaseError(t *testing.T) {
+	r := &serveRuntime{quit: make(chan os.Signal, 1)}
+	lost := errors.New("lease lost")
+	r.watchWorkerLease(func(<-chan os.Signal) error { return lost })
+	select {
+	case <-r.quit:
+		if !errors.Is(r.fatal(), lost) {
+			t.Fatal("lease failure was swallowed")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no shutdown after lease loss")
 	}
 }

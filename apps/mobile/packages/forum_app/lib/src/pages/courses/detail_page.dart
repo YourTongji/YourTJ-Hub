@@ -533,7 +533,7 @@ class _CourseDetailPageState extends ConsumerState<_CourseDetailContent> {
     final CourseDetailPayload? detail = _detail.value;
     final List<CourseOfferingPayload> offerings = detail?.offerings ?? const [];
     if (offerings.isEmpty) return;
-    final int defaultOffering = _activeOfferingId ?? offerings.first.id;
+    final int? defaultOffering = _activeOfferingId ?? (offerings.length == 1 ? offerings.single.id : null);
     final ReviewPayload? created = await showGfBottomSheet<ReviewPayload>(
       context,
       height: 600,

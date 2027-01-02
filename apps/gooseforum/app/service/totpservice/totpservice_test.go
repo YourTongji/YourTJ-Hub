@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/cacheconfig"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/kvstore"
+
 	db "github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userTotp"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/userTotpChallenges"
@@ -385,5 +388,26 @@ func TestConsumeChallengeIsSingleUse(t *testing.T) {
 	}
 	if ChallengeValid(userID, jti) {
 		t.Fatal("ChallengeValid() = true after consumption")
+	}
+}
+
+func TestSharedAttemptsAreReservedBeforeVerification(t *testing.T) {
+	cacheconfig.SetSharedState(true)
+	t.Cleanup(func() { cacheconfig.SetSharedState(false) })
+	if err := db.Connect().Exec(kvstore.Schema).Error; err != nil {
+		t.Fatal(err)
+	}
+	const id = 93871
+	for range failLimit {
+		if rateLimited(id) {
+			t.Fatal("unexpected limit")
+		}
+	}
+	if !rateLimited(id) {
+		t.Fatal("shared limit did not reserve attempts")
+	}
+	clearFailures(id)
+	if rateLimited(id) {
+		t.Fatal("success did not clear attempts")
 	}
 }

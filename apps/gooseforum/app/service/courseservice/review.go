@@ -117,6 +117,11 @@ func CreateReview(userId uint64, input CreateReviewInput) (ReviewPayload, error)
 	var payload ReviewPayload
 	var offeringCourseId uint64
 	err := dbconnect.Connect().Transaction(func(tx *gorm.DB) error {
+		if input.Target != nil {
+			if err := academy.PrepareSelectionTx(tx, input.OfferingId, *input.Target); err != nil {
+				return err
+			}
+		}
 		offering, err := course.GetOfferingTx(tx, input.OfferingId)
 		if err != nil || offering.Status != course.OfferingStatusVisible {
 			return ErrOfferingNotFound
@@ -159,11 +164,6 @@ func CreateReview(userId uint64, input CreateReviewInput) (ReviewPayload, error)
 			if err != nil {
 				return err
 			}
-			if input.Target != nil {
-				if err := academy.SelectTargetTx(tx, existing.Id, input.OfferingId, *input.Target); err != nil {
-					return err
-				}
-			}
 			payload = buildReviewPayload(refreshed, userId, int64(0))
 			return nil
 		}
@@ -200,11 +200,6 @@ func CreateReview(userId uint64, input CreateReviewInput) (ReviewPayload, error)
 		// 新评价进入 summary 输入 → 失效 AI 总结缓存。
 		if err := course.DeleteCourseAiSummaryTx(tx, offering.CourseId); err != nil {
 			return err
-		}
-		if input.Target != nil {
-			if err := academy.SelectTargetTx(tx, entity.Id, input.OfferingId, *input.Target); err != nil {
-				return err
-			}
 		}
 		payload = buildReviewPayload(entity, userId, int64(0))
 		return nil

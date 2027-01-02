@@ -117,7 +117,7 @@ func ListCoursesContext(ctx context.Context, q ListCourseQuery) (entities []Enti
 		b = b.Where(queryopt.In("department", q.Department))
 	}
 	if q.Keyword != "" {
-		kw := "%" + q.Keyword + "%"
+		kw := "%" + escapeLike(q.Keyword) + "%"
 		b = b.Where(
 			`(normalized_name LIKE ? OR primary_code ILIKE ? OR name_pinyin LIKE ? OR name_initials LIKE ?
 OR EXISTS (SELECT 1 FROM course_offering WHERE course_offering.course_id = course.id AND course_offering.deleted_at IS NULL AND course_offering.status = ? AND LOWER(course_offering.class_code) LIKE ?)

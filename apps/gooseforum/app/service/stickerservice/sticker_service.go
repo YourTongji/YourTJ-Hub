@@ -12,8 +12,8 @@ import (
 )
 
 var (
-	enabledListCache = &localcache.Cache[[]StickerItem]{MaxEntries: 1}
-	stickerURLCache  = &localcache.Cache[string]{MaxEntries: 1024}
+	enabledListCache = &localcache.Cache[[]StickerItem]{ReplicaSensitive: true, MaxEntries: 1}
+	stickerURLCache  = &localcache.Cache[string]{ReplicaSensitive: true, MaxEntries: 1024}
 )
 
 const stickerCacheTTL = 5 * time.Minute

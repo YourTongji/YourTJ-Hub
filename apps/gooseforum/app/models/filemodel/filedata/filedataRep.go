@@ -86,14 +86,48 @@ func storeNewFile(entity *Entity) error {
 	if storageservice.IsLocalProvider() {
 		return builder().Create(entity).Error
 	}
-	provider := storageservice.Current()
 	entity.StorageStatus = StorageStatusCopying
 	if err := builder().Omit("Data").Create(entity).Error; err != nil {
 		return err
 	}
-	if err := provider.Save(context.Background(), entity.Name, entity.Data, entity.Type); err != nil {
-		// Keep an ambiguous remote write private and eligible for cleanup.
-		return fmt.Errorf("save to storage provider: %w", err)
+	return uploadReserved(entity)
+}
+
+// SaveDerivedFile is only for content-addressed assets or deterministic
+// variants. An in-flight reservation cannot be reused by a second writer.
+func SaveDerivedFile(entity *Entity) error {
+	var old Entity
+	err := builder().Omit("Data").Where("name=?", entity.Name).Take(&old).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return storeNewFile(entity)
+	}
+	if err != nil {
+		return err
+	}
+	if old.ParentName != entity.ParentName || old.UserId != entity.UserId || old.Type != entity.Type || old.Size != entity.Size {
+		return errors.New("derived asset collision")
+	}
+	if old.StorageStatus == StorageStatusReady {
+		return nil
+	}
+	if old.StorageStatus != StorageStatusRetry || storageservice.IsLocalProvider() {
+		return errors.New("derived asset not ready")
+	}
+	claim := builder().Where("id=? AND storage_status=?", old.Id, StorageStatusRetry).Updates(map[string]any{"storage_status": StorageStatusCopying, "created_at": time.Now()})
+	if claim.Error != nil {
+		return claim.Error
+	}
+	if claim.RowsAffected != 1 {
+		return errors.New("derived asset retry already claimed")
+	}
+	entity.Id = old.Id
+	return uploadReserved(entity)
+}
+
+func uploadReserved(entity *Entity) error {
+	if err := storageservice.Current().Save(context.Background(), entity.Name, entity.Data, entity.Type); err != nil {
+		reset := builder().Where("id=? AND storage_status=?", entity.Id, StorageStatusCopying).UpdateColumn("storage_status", StorageStatusRetry)
+		return errors.Join(fmt.Errorf("save to storage provider: %w", err), reset.Error)
 	}
 	result := builder().Where("id = ? AND storage_status = ?", entity.Id, StorageStatusCopying).UpdateColumn("storage_status", StorageStatusReady)
 	if result.Error != nil {
@@ -317,7 +351,7 @@ func ListPendingFilesBefore(ctx context.Context, before time.Time, limit int) ([
 	var entities []Entity
 	err := builder().WithContext(ctx).
 		Select("id, name, assert_type, file_size, storage_status, user_id, created_at, updated_at").
-		Where("storage_status IN ? AND created_at < ?", []string{StorageStatusPending, StorageStatusCopying, StorageStatusCleanup}, before).
+		Where("storage_status IN ? AND created_at < ?", []string{StorageStatusPending, StorageStatusCopying, StorageStatusRetry, StorageStatusCleanup}, before).
 		Order("id ASC").Limit(limit).Find(&entities).Error
 	return entities, err
 }
@@ -501,7 +535,7 @@ func SaveAvatarSet(userId uint64, uploads []AvatarUpload) ([]*Entity, error) {
 func CountUserUploadsInTimeRange(userId uint64, startTime, endTime time.Time) int64 {
 	var count int64
 	builder().Where("user_id = ? AND created_at >= ? AND created_at <= ?", userId, startTime, endTime).
-		Where("storage_status NOT IN ?", []string{StorageStatusCopying, StorageStatusCleanup}).Count(&count)
+		Where("storage_status NOT IN ?", []string{StorageStatusCopying, StorageStatusRetry, StorageStatusCleanup}).Count(&count)
 	return count
 }
 

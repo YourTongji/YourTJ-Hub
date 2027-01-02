@@ -2204,6 +2204,7 @@ export default {
     unavailable: 'Privacy policy is not published yet.',
   },
   academy: {
+    audience: 'Study level',
     compare: 'Compare instructors',
     cards: 'Browse and filter by code',
     past: 'Past instructors',
@@ -4735,6 +4736,7 @@ export default {
     'report.alreadyProcessed': 'This report has already been handled. Check its latest status.',
     'review.notFound': 'Review not found or not visible.',
     'review.notOwned': 'You cannot edit or delete others\' reviews.',
+    'review.rosterChanged': 'The roster changed or targeted reviews are unavailable. Your draft is safe. Reload and choose again.',
     'review.duplicate': 'You have already reviewed this offering.',
     'review.offeringNotFound': 'Offering not found or not visible.',
     'review.rating.invalid': 'Rating must be an integer from 1 to 5.',

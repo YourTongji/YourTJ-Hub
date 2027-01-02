@@ -56,23 +56,34 @@ CREATE OR REPLACE TRIGGER academy_retarget AFTER INSERT OR UPDATE OR DELETE ON a
 -- one default target. Ambiguity is explicitly recorded and never distributed.
 CREATE OR REPLACE FUNCTION academy_review_change() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE affected bigint;
+    choice jsonb := nullif(current_setting('yourtj.academy_selection',true),'')::jsonb;
 BEGIN
-    IF TG_OP='INSERT' THEN
+    IF TG_OP='INSERT' OR (OLD.status=2 AND NEW.status=0) THEN
+        IF choice IS NOT NULL THEN
+            PERFORM set_config('yourtj.academy_selection','',true);
+        END IF;
         IF coalesce(NEW.source,'')='' THEN
             INSERT INTO academy_review_target(review_id,course_id,scope,teacher_id,batch_id,section_id,team,reason)
             SELECT NEW.id,v.course_id,
-                CASE WHEN cardinality(p.ids)=1 THEN 'teacher' WHEN cardinality(p.ids)>1 THEN 'team' ELSE 'reference' END,
-                CASE WHEN cardinality(p.ids)=1 THEN p.ids[1] END, v.batch_id,v.section_id,
-                CASE WHEN cardinality(p.ids)>1 THEN p.ids END,'offering'
+                CASE WHEN choice IS NOT NULL THEN choice->>'scope' WHEN cardinality(p.ids)=1 THEN 'teacher' WHEN cardinality(p.ids)>1 THEN 'team' ELSE 'reference' END,
+                CASE WHEN choice IS NOT NULL THEN nullif((choice->>'teacher')::bigint,0) WHEN cardinality(p.ids)=1 THEN p.ids[1] END, v.batch_id,v.section_id,
+                CASE WHEN choice->>'scope'='team' OR (choice IS NULL AND cardinality(p.ids)>1) THEN p.ids END,
+                CASE WHEN choice IS NULL THEN 'offering' ELSE 'author_selection' END
             FROM course_offering o JOIN academy_section_version v ON v.teaching_class_id=o.teaching_class_id
             JOIN academy_batch b ON b.id=v.batch_id AND b.active
             JOIN academy_section s ON s.id=v.section_id AND NOT s.hidden
             CROSS JOIN LATERAL (SELECT array_agg(teacher_id ORDER BY teacher_id) ids
                 FROM academy_section_teacher WHERE batch_id=v.batch_id AND section_id=v.section_id) p
-            WHERE o.id=NEW.offering_id;
+            WHERE o.id=NEW.offering_id AND (choice IS NULL OR (o.id=(choice->>'offering')::bigint
+                AND v.section_id=(choice->>'section')::bigint AND v.batch_id=(choice->>'batch')::bigint))
+            ON CONFLICT(review_id) DO UPDATE SET (course_id,scope,teacher_id,batch_id,section_id,team,reason,manual)=
+                (excluded.course_id,excluded.scope,excluded.teacher_id,excluded.batch_id,excluded.section_id,excluded.team,excluded.reason,false);
             IF FOUND THEN RETURN NULL; END IF;
         END IF;
-        INSERT INTO academy_review_target(review_id,scope,reason) VALUES(NEW.id,'unresolved','awaiting_evidence');
+        IF choice IS NOT NULL THEN RAISE EXCEPTION 'invalid review selection'; END IF;
+        INSERT INTO academy_review_target(review_id,scope,reason) VALUES(NEW.id,'unresolved','awaiting_evidence')
+        ON CONFLICT(review_id) DO UPDATE SET (course_id,scope,teacher_id,batch_id,section_id,team,reason,manual)=
+            (NULL,excluded.scope,NULL,NULL,NULL,NULL,excluded.reason,false);
     ELSE
         SELECT course_id INTO affected FROM academy_review_target WHERE review_id=NEW.id;
         IF affected IS NOT NULL THEN PERFORM academy_refresh(ARRAY[affected]); END IF;

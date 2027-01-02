@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/cacheconfig"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
 )
 
@@ -247,5 +250,39 @@ func TestInvalidKey(t *testing.T) {
 	})
 	if !errors.Is(err, ErrInvalidKey) {
 		t.Fatalf("UpdateBytes() error = %v, want ErrInvalidKey", err)
+	}
+}
+
+func TestSharedUpdatesSerializeConcurrentReservations(t *testing.T) {
+	conn := dbconnect.Connect()
+	if err := conn.Exec(Schema).Error; err != nil {
+		t.Fatal(err)
+	}
+	cacheconfig.SetSharedState(true)
+	t.Cleanup(func() { cacheconfig.SetSharedState(false) })
+	key := "quota"
+	if err := SetBytes(key, nil, time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 12)
+	for range cap(done) {
+		go func() {
+			done <- UpdateBytes(key, time.Minute, func(b []byte, _ bool) (UpdateAction, []byte, error) { return UpdateSet, append(b, 1), nil })
+		}()
+	}
+	for range cap(done) {
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := GetManyBytes([]string{key, "absent"})
+	if err != nil || len(got) != 1 || len(got[key]) != cap(done) {
+		t.Fatal("lost concurrent update", got, err)
+	}
+	if err := conn.Exec("UPDATE shared_kv SET expires_at=now()-interval '1 second'").Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := GetBytes(key); !errors.Is(err, ErrNotFound) {
+		t.Fatal("expired value", err)
 	}
 }

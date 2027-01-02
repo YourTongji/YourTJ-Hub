@@ -233,15 +233,16 @@ func newServeRuntime(port string) (*serveRuntime, error) {
 	if err != nil {
 		return nil, fmt.Errorf("listen on %s: %w", address, err)
 	}
-	return &serveRuntime{
-		server:        srv,
-		startupGate:   startupGate,
-		listener:      listener,
-		quit:          make(chan os.Signal, 1),
-		startupDone:   make(chan struct{}),
-		migrate:       migration.M,
-		startBusiness: startBusinessServices,
-	}, nil
+	r := &serveRuntime{
+		server:      srv,
+		startupGate: startupGate,
+		listener:    listener,
+		quit:        make(chan os.Signal, 1),
+		startupDone: make(chan struct{}),
+		migrate:     migration.M,
+	}
+	r.startBusiness = r.startBusinessServices
+	return r, nil
 }
 
 func (r *serveRuntime) start() {
@@ -273,10 +274,11 @@ func (r *serveRuntime) start() {
 // returns an error so the instance exits non-zero instead of staying on the
 // 503 loading page forever.
 func (r *serveRuntime) runStartup() (fatalErr error) {
+	phase := "migration"
 	defer func() {
 		if panicValue := recover(); panicValue != nil {
-			paniclog.LogPanic("startup_migration", panicValue)
-			fatalErr = fmt.Errorf("startup migration panicked: %v", panicValue)
+			paniclog.LogPanic("startup_"+phase, panicValue)
+			fatalErr = fmt.Errorf("startup %s panicked: %v", phase, panicValue)
 		}
 	}()
 	err := r.migrate()
@@ -288,6 +290,7 @@ func (r *serveRuntime) runStartup() (fatalErr error) {
 			return err
 		}
 	}
+	phase = "business"
 	r.startBusiness()
 	r.startupGate.Complete()
 	return nil
@@ -296,7 +299,7 @@ func (r *serveRuntime) runStartup() (fatalErr error) {
 // startBusinessServices boots every business-facing component that reads or
 // writes the database (or depends on a migrated schema). It runs only after
 // migration succeeds or defers via a non-fatal sentinel.
-func startBusinessServices() {
+func (r *serveRuntime) startBusinessServices() {
 	if err := startCoordination(false); err != nil {
 		panic(err)
 	}
@@ -306,26 +309,34 @@ func startBusinessServices() {
 	captchaOpt.StartCleanup()
 	ratelimit.StartCleanup()
 	if preferences.GetString("runtime.role", "all") == "web" {
+		feedservice.StartWeb()
 		return
 	}
 	lease, err := workerLease(context.Background())
 	if err != nil {
 		panic(err)
 	}
-	stop := make(chan os.Signal)
-	closer.RegisterPriority(closer.PriorityProducer, func() error { close(stop); return nil })
-	go func() {
-		if err := supervise(lease, stop); err != nil {
-			slog.Error("stopping after worker lease loss")
-			if p, err := os.FindProcess(os.Getpid()); err == nil {
-				_ = p.Signal(os.Interrupt)
-			}
-		}
-	}()
+	r.watchWorkerLease(func(stop <-chan os.Signal) error { return supervise(lease, stop) })
 	startWorkers()
 }
 
+// The producer barrier also protects the dedicated pgx connection. Its close
+// handler runs at database priority, after the final Ping has returned.
+func (r *serveRuntime) watchWorkerLease(run func(<-chan os.Signal) error) {
+	stop := make(chan os.Signal)
+	done := make(chan struct{})
+	closer.RegisterPriority(closer.PriorityProducer, func() error { close(stop); <-done; return nil })
+	go func() {
+		defer close(done)
+		if err := run(stop); err != nil {
+			r.setFatal(err)
+			r.requestShutdown()
+		}
+	}()
+}
+
 func startWorkers() {
+	startSharedCleanup()
 	backgroundservice.RunManagedWorker("inbox_dispatch_worker", taskQueue.InboxDispatchPrefix, inboxmailservice.HandleDispatch)
 	backgroundservice.RunManagedWorker("agent_interaction_worker", "agent-interaction.", agenteventservice.HandleTask)
 	backgroundservice.RunManagedWorker("agent_webhook_worker", "agent-webhook.", agentwebhookservice.HandleTask)

@@ -102,7 +102,7 @@ JOIN academy_course a ON a.id=h.course_id AND NOT a.hidden
 LEFT JOIN academy_teacher t ON t.id=h.teacher_id
 LEFT JOIN academy_course_binding b ON b.course_id=h.course_id
 LEFT JOIN course c ON c.id=b.card_id AND c.status=0 AND c.deleted_at IS NULL
-WHERE c.id IS NOT NULL OR EXISTS (SELECT 1 FROM academy_visible_review v WHERE v.course_id=h.course_id)`
+WHERE EXISTS (SELECT 1 FROM academy_visible_review v WHERE v.course_id=h.course_id)`
 
 const edges = `SELECT DISTINCT a.course_id AS source,b.course_id AS destination
  FROM course_relations r
@@ -179,9 +179,12 @@ type Selection struct {
 	Scope     string `json:"scope"`
 }
 
-// SelectTargetTx is called from the existing review write transaction. It
-// cannot attach a person from a different batch or a different class.
-func SelectTargetTx(tx *gorm.DB, reviewID, offeringID uint64, sel Selection) error {
+// Lock the scope before touching compatibility rows or the revision singleton,
+// in the same order as publication and rollback.
+func lockTarget(tx *gorm.DB, offeringID uint64, sel Selection) (uint64, error) {
+	if err := tx.Exec(`SELECT pg_advisory_xact_lock_shared(hashtextextended('academy/'||audience||'/'||calendar_id::text,0)) FROM academy_section WHERE id=?`, sel.SectionID).Error; err != nil {
+		return 0, err
+	}
 	var row struct {
 		CourseID uint64
 		Count    int
@@ -197,15 +200,34 @@ func SelectTargetTx(tx *gorm.DB, reviewID, offeringID uint64, sel Selection) err
  JOIN course c ON c.id=o.course_id AND c.status=0 AND c.deleted_at IS NULL
  WHERE v.section_id=? AND v.batch_id=? AND o.id=? FOR SHARE OF s,a,b,o,c`, sel.TeacherID, sel.SectionID, sel.BatchID, offeringID).Scan(&row).Error
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if row.CourseID == 0 || (sel.Scope == "teacher" && !row.Member) || (sel.Scope == "team" && row.Count < 2) || (sel.Scope != "teacher" && sel.TeacherID != 0) || (sel.Scope != "teacher" && sel.Scope != "team" && sel.Scope != "course") {
-		return ErrChanged
+		return 0, ErrChanged
+	}
+	return row.CourseID, nil
+}
+
+// PrepareSelectionTx passes the validated choice to the trigger for this
+// transaction only. Automatic and explicit writes each project exactly once.
+func PrepareSelectionTx(tx *gorm.DB, offeringID uint64, sel Selection) error {
+	if _, err := lockTarget(tx, offeringID, sel); err != nil {
+		return err
+	}
+	return tx.Exec(`SELECT set_config('yourtj.academy_selection',jsonb_build_object(
+ 'offering',?::bigint,'section',?::bigint,'batch',?::bigint,'scope',?::text,'teacher',?::bigint)::text,true)`,
+		offeringID, sel.SectionID, sel.BatchID, sel.Scope, sel.TeacherID).Error
+}
+
+func SelectTargetTx(tx *gorm.DB, reviewID, offeringID uint64, sel Selection) error {
+	courseID, err := lockTarget(tx, offeringID, sel)
+	if err != nil {
+		return err
 	}
 	result := tx.Exec(`UPDATE academy_review_target SET scope=?,course_id=?,teacher_id=nullif(?::bigint,0),section_id=?,batch_id=?,
  team=CASE WHEN ?='team' THEN ARRAY(SELECT teacher_id FROM academy_section_teacher WHERE section_id=? AND batch_id=? ORDER BY teacher_id) END,
  reason='author_selection' WHERE review_id=? AND NOT manual`,
-		sel.Scope, row.CourseID, sel.TeacherID, sel.SectionID, sel.BatchID, sel.Scope, sel.SectionID, sel.BatchID, reviewID)
+		sel.Scope, courseID, sel.TeacherID, sel.SectionID, sel.BatchID, sel.Scope, sel.SectionID, sel.BatchID, reviewID)
 	if result.Error != nil {
 		return result.Error
 	}

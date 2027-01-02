@@ -36,7 +36,8 @@ void main() {
   test('Academy resolves the shared fixture and preserves scoped review writes', () async {
     final repo = repository();
     final page = await repo.academyCourses(keyword: '编程 李明', courseId: 1);
-    expect(page.version, 2);
+    expect(page.version, 1);
+    expect(calls.last.queryParameters.containsKey('audience'), isFalse);
     final option = page.items.single.options.single;
     final cl = option.classes.single;
     expect(option.stats.sum, 4);
@@ -52,6 +53,12 @@ void main() {
     final body = jsonDecode(submitted is String ? submitted : jsonEncode(submitted)) as Map;
     expect(body['target']['sectionId'], cl.sectionId);
     expect(body['target']['teacherId'], 1);
+  });
+
+  test('course and team targets omit teacherId', () {
+    for (final scope in ['team', 'course']) {
+      expect(AcademySelection(sectionId: 1, batchId: 2, scope: scope).toJson().containsKey('teacherId'), isFalse);
+    }
   });
 
   test('course review chain uses the routes registered in route4api.go', () async {

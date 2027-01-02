@@ -91,6 +91,7 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
   late int _rating;
   late bool _anonymous;
   bool _submitting = false;
+  bool _mustReselect = false;
   bool _uploadingImage = false;
   bool _allowPop = false, _closing = false;
   late final (int?, int, String, bool) _initial;
@@ -226,7 +227,7 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
     }
     final int? offeringId = _offeringId;
     if (offeringId == null) {
-      _toast(copy.operationFailed, error: true);
+      _toast(copy.selectOffering, error: true);
       return;
     }
     setState(() {
@@ -252,6 +253,12 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
           if (!mounted) return;
           final cl = courses.items.expand((c) => c.options).expand((o) => o.classes)
               .where((cl) => cl.offeringId == offeringId).firstOrNull;
+          if (cl == null && _mustReselect) {
+            throw const ApiException(
+              messageCode: 'review.rosterChanged',
+              fallbackMessage: 'Roster changed',
+            );
+          }
           if (cl != null) {
             target = await _chooseTarget(cl);
             if (!mounted) return;
@@ -282,7 +289,10 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
         _submitting = false;
         _editorController.readOnly = false;
       });
-      if (e is! UnauthorizedException) {
+      if (e is ApiException && e.messageCode == 'review.rosterChanged') {
+        _mustReselect = true;
+        _toast(courseReviewError(l10n, e), error: true);
+      } else if (e is! UnauthorizedException) {
         _toast(courseReviewError(AppLocalizations.of(context), e), error: true);
       }
     }
@@ -1160,6 +1170,7 @@ class CourseReviewFormSheetState extends ConsumerState<CourseReviewFormSheet> {
     ].where((part) => part.isNotEmpty).toSet().join(' · ');
     final bool selected = _offeringId == offering.id;
     return InkWell(
+      key: ValueKey('review-offering-${offering.id}'),
       borderRadius: BorderRadius.circular(GfRadius.md),
       onTap: onTap,
       child: Container(

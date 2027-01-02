@@ -61,7 +61,7 @@ while IFS= read -r flag; do
   [ -n "$flag" ] && FEED_PG_FLAGS+=("$flag")
 done <<< "$FEED_FLAGS_RAW"
 
-if docker exec "$PG_CONTAINER" pg_dump --exclude-table-data=public.shared_captcha --exclude-table-data=public.shared_request_window "${FEED_PG_FLAGS[@]}" -U "$PG_USER" -d "$PG_DB" | gzip -c > "$TMP"; then
+if docker exec "$PG_CONTAINER" pg_dump --exclude-table-data=public.shared_flow --exclude-table-data=public.shared_kv --exclude-table-data=public.shared_feed_session --exclude-table-data=public.shared_captcha --exclude-table-data=public.shared_request_window "${FEED_PG_FLAGS[@]}" -U "$PG_USER" -d "$PG_DB" | gzip -c > "$TMP"; then
   if [ ! -s "$TMP" ] || ! gzip -t "$TMP"; then
     echo "backup-db: pg_dump produced empty or invalid gzip for $PG_DB" >&2
     exit 1

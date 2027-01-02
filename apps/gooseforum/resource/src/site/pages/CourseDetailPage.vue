@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AcademyCompare from '@/site/components/AcademyCompare.vue'
 import type { AcademyClass, AcademySelection } from '@gooseforum/client'
-import { listAcademyCourses } from '@/runtime/api'
+import { ApiResponseError, listAcademyCourses } from '@/runtime/api'
 import UserAvatar from '@/site/components/UserAvatar.vue'
 import UserNickname from '@/site/components/UserNickname.vue'
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -322,6 +322,7 @@ const target = ref<AcademySelection>()
 const resolvingTarget = ref(false)
 const rosterError = ref(false)
 const retryTarget = ref(0)
+const mustReselect = ref(false)
 watch([formVisible, formOfferingId, editingReviewId, retryTarget], async (_, __, onCleanup) => {
   let active = true
   onCleanup(() => { active = false })
@@ -335,6 +336,10 @@ watch([formVisible, formOfferingId, editingReviewId, retryTarget], async (_, __,
     if (!active) return
     const cl = data.items.flatMap(item => item.options.flatMap(o => o.classes)).find(c => c.offeringId === formOfferingId.value)
     roster.value = cl
+    if (mustReselect.value) {
+      if (!cl) rosterError.value = true
+      return
+    }
     if (cl && cl.teachers.length > 1) {
       target.value = { batchId: cl.batchId, sectionId: cl.sectionId, scope: 'team' }
     } else if (cl && cl.teachers.length === 1) {
@@ -431,8 +436,9 @@ function openCreateForm() {
   reviewTextPending = false
   editingReviewId.value = null
   clearSensitiveHighlight()
-  // 聚焦教学班时写评默认选该班，否则回退第一个开课实例。
-  formOfferingId.value = activeOfferingId() || (page.props.course.offerings?.[0]?.id ?? 0)
+  mustReselect.value = false
+  const offerings = page.props.course.offerings ?? []
+  formOfferingId.value = activeOfferingId() || (offerings.length === 1 ? offerings[0]!.id : 0)
   formRating.value = 0
   formContent.value = ''
   formAnonymous.value = true
@@ -508,6 +514,10 @@ async function submitForm() {
     formError.value = t('courseDetailPage.contentRequired')
     return
   }
+  if (!editingReviewId.value && (resolvingTarget.value || rosterError.value || ((roster.value || mustReselect.value) && !target.value))) {
+    formError.value = t(rosterError.value ? 'common.loadFailed' : 'academy.choose')
+    return
+  }
   formSubmitting.value = true
   formSubmitState.value = 'submitting'
   let createdReviewId = 0
@@ -520,10 +530,6 @@ async function submitForm() {
       })
       replaceReview(updated)
     } else {
-      if (resolvingTarget.value || rosterError.value || (roster.value && !target.value)) {
-        formError.value = t('academy.choose')
-        return
-      }
       const created = await createCourseReview({
         target: target.value,
         offeringId: formOfferingId.value,
@@ -567,6 +573,11 @@ async function submitForm() {
       }
     }
   } catch (error) {
+    if (error instanceof ApiResponseError && error.messageCode === 'review.rosterChanged') {
+      mustReselect.value = true
+      target.value = undefined
+      retryTarget.value++
+    }
     sensitiveWords.value = sensitiveWordsFromError(error)
     formError.value = error instanceof Error ? error.message : t('courseDetailPage.reviewSaveFailed')
     // 失败反馈：按钮抖动提示后回 idle，错误信息就地位于表单下方。
@@ -1085,7 +1096,7 @@ onBeforeUnmount(() => {
             </div>
           </fieldset>
           <button v-if="rosterError" type="button" class="text-primary" @click="retryTarget++">{{ t('academy.reload') }}</button>
-          <span v-else-if="resolvingTarget" role="status" class="inline-block size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          <span v-else-if="resolvingTarget" role="status" :aria-label="t('common.loading')" class="inline-block size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
           <label v-else-if="roster && !editingReviewId" class="block text-sm">
             {{ t('academy.target') }}
             <select v-model="target" class="gf-input mt-2 w-full">
@@ -1191,7 +1202,7 @@ onBeforeUnmount(() => {
           <button
             type="submit"
             class="gf-button gf-button-md gf-button-primary min-w-[8rem]"
-            :disabled="formSubmitting || formSubmitState === 'success'"
+            :disabled="formSubmitting || resolvingTarget || rosterError || formSubmitState === 'success'"
             :aria-busy="formSubmitting"
             :class="{ 'gf-submit-error': formSubmitState === 'error' }"
           >

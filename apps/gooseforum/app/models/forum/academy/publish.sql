@@ -21,11 +21,11 @@ JOIN academy_course c ON c.name_key=academy_key(i.title) AND c.audience=i.audien
 CROSS JOIN academy_pending b;
 
 INSERT INTO academy_section_teacher(batch_id,section_id,teacher_id,source_name)
-SELECT b.id,s.id,t.id,r.name FROM academy_input i
+SELECT b.id,s.id,t.id,min(r.name) FROM academy_input i
 JOIN academy_section s USING(audience,calendar_id,external_id)
 CROSS JOIN academy_pending b CROSS JOIN LATERAL jsonb_to_recordset(i.roster) AS r(code text,name text)
 JOIN academy_teacher t ON t.issuer='tongji' AND t.staff_code=r.code
-WHERE r.name<>'';
+WHERE r.name<>'' GROUP BY b.id,s.id,t.id;
 
 UPDATE academy_batch SET active=false WHERE active AND id IN (SELECT previous FROM academy_pending);
 UPDATE academy_batch SET active=true,sealed_at=clock_timestamp() WHERE id IN (SELECT id FROM academy_pending);

@@ -48,7 +48,7 @@ var presetPackDefaults = map[string]struct {
 
 const customPackOrder = 1000
 
-var officialPackCache = &localcache.Cache[[]OfficialPackItem]{MaxEntries: 1}
+var officialPackCache = &localcache.Cache[[]OfficialPackItem]{ReplicaSensitive: true, MaxEntries: 1}
 
 // OfficialPackItem is the public view of one official group with enabled stickers.
 type OfficialPackItem struct {

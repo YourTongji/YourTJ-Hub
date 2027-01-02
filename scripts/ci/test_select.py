@@ -3,6 +3,11 @@ from select_inputs import select, verify_results
 
 
 class SelectTests(unittest.TestCase):
+    def test_pg_fixture_changes_run_postgres(self):
+        for path in ["apps/gooseforum/app/bundles/connect/pgtest/pgtest.go", "deploy/offline/test_import.py"]:
+            plan = select([path])
+            self.assertTrue(plan["backend"]["run"] and plan["postgres"]["run"])
+
     def test_harmony_native_and_shared_dart_changes_require_harmony_ci(self):
         for path in ('apps/mobile/packages/forum_app/ohos/entry/src/main/module.json5',
                      'apps/mobile/packages/forum_app/lib/src/app.dart',

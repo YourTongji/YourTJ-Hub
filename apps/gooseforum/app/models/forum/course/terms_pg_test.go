@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"gorm.io/driver/postgres"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
 	"gorm.io/gorm"
 )
 
@@ -21,7 +21,7 @@ func TestListDistinctTermsOnPostgreSQL(t *testing.T) {
 	if dsn == "" {
 		t.Skip("YOURTJ_TEST_PG_URL not set; skipping PostgreSQL term list test")
 	}
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	db, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatalf("connect postgres: %v", err)
 	}

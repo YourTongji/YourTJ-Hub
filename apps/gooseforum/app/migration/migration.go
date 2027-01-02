@@ -7,6 +7,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/feedservice"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/kvstore"
+
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/captchaOpt"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/ratelimit"
@@ -161,7 +165,7 @@ func migrateSchema() error {
 		// 进程管理器会因此把实例标记为启动失败，触发回滚或告警。
 		return fmt.Errorf("dbconnect migration err: %w", err)
 	}
-	if err = db.Exec(ratelimit.Schema + ";" + captchaOpt.Schema).Error; err != nil {
+	if err = db.Exec(ratelimit.Schema + ";" + captchaOpt.Schema + ";" + kvstore.Schema + ";" + feedservice.SessionSchema).Error; err != nil {
 		return err
 	}
 	if err = db.Exec(coordinationDDL).Error; err != nil {

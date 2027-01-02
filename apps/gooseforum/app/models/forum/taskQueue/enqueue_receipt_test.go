@@ -4,10 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"os"
 	"testing"
-	"time"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/pgtest"
 
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
@@ -83,20 +83,12 @@ func TestEnqueueAcceptanceReceiptOnPostgreSQL(t *testing.T) {
 	if dsn == "" {
 		t.Skip("YOURTJ_TEST_PG_URL not set")
 	}
-	conn, err := gorm.Open(postgres.Open(dsn), &gorm.Config{})
+	conn, err := gorm.Open(pgtest.Dialector(t), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	pool, _ := conn.DB()
 	pool.SetMaxOpenConns(1)
 	t.Cleanup(func() { _ = pool.Close() })
-	schema := fmt.Sprintf("enqueue_receipt_%d", time.Now().UnixNano())
-	if err := conn.Exec("CREATE SCHEMA " + schema).Error; err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { conn.Exec("DROP SCHEMA " + schema + " CASCADE") })
-	if err := conn.Exec("SET search_path TO " + schema).Error; err != nil {
-		t.Fatal(err)
-	}
 	exerciseEnqueueReceipt(t, conn, func(pool gorm.ConnPool) gorm.Dialector { return postgres.New(postgres.Config{Conn: pool}) })
 }

@@ -3,9 +3,10 @@ package badgeservice
 import (
 	"cmp"
 	"errors"
-	"gorm.io/gorm"
 	"slices"
 	"time"
+
+	"gorm.io/gorm"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/localcache"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/cacheconfig"
@@ -17,7 +18,7 @@ import (
 
 const definitionsTTL = 10 * time.Minute
 
-var adminBadgesCache = localcache.Cache[[]AdminBadge]{MaxEntries: cacheconfig.Current().BadgeDefinitions}
+var adminBadgesCache = localcache.Cache[[]AdminBadge]{ReplicaSensitive: true, MaxEntries: cacheconfig.Current().BadgeDefinitions}
 
 type Badge struct {
 	Code        string `json:"code"`

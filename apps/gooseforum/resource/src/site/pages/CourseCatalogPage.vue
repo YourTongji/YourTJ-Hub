@@ -633,7 +633,7 @@ async function loadMore() {
           </header>
 
           <!-- 筛选栏：单行，仅回显「更多筛选」中已选中的条件（院系全列表收敛到更多筛选面板） -->
-          <div class="flex items-center gap-2 border-b border-line/70 px-4 py-3">
+          <div v-if="!compare" class="flex items-center gap-2 border-b border-line/70 px-4 py-3">
             <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 lg:flex-nowrap lg:overflow-x-auto">
               <a
                 :href="buildQuery({ department: undefined })"
@@ -668,7 +668,7 @@ async function loadMore() {
 
           <!-- 更多筛选展开面板（院系/学期/校区/教师/仅看有评价/排序）：
                第二行三列统一为 h-10 字段（输入 / 复选 / 排序），图标均贴左内缘，共享对齐边；底部「清除全部筛选 ⇄ 应用筛选」两端布局。 -->
-          <form v-if="moreFiltersOpen" id="course-more-filters" class="border-b border-line/70 bg-base-200/30 p-4" action="/courses" method="get" role="search">
+          <form v-if="!compare && moreFiltersOpen" id="course-more-filters" class="border-b border-line/70 bg-base-200/30 p-4" action="/courses" method="get" role="search">
             <input v-if="keywordInput.trim()" type="hidden" name="keyword" :value="keywordInput.trim()" />
             <div class="grid gap-2 sm:grid-cols-3">
               <CourseCatalogMultiSelect

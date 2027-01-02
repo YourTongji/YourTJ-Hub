@@ -186,7 +186,7 @@ class CourseRepository {
 
   Future<AcademyPage> academyCourses({
     String? keyword,
-    String audience = 'undergraduate',
+    String? audience,
     int? courseId,
     int? cardId,
     int? teachingClassId,
@@ -203,7 +203,7 @@ class CourseRepository {
     '$_base/academy/courses',
     queryParameters: {
       'keyword': ?keyword,
-      'audience': audience,
+      'audience': ?audience,
       'courseId': ?courseId,
       'cardId': ?cardId,
       'teachingClassId': ?teachingClassId,

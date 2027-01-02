@@ -40,7 +40,7 @@ cd apps/gooseforum/resource && pnpm typecheck && pnpm test && pnpm check && pnpm
 # Install Chromium and WebKit once (three suites also launch WebKit); Linux CI adds --with-deps.
 cd apps/gooseforum/resource && pnpm build && pnpm exec playwright install chromium webkit && pnpm test:browser
 
-# PostgreSQL: use a disposable database; tests may DROP SCHEMA public CASCADE.
+# PostgreSQL tests require a disposable database with schema creation privileges.
 cd apps/gooseforum
 export YOURTJ_TEST_PG_URL="host=127.0.0.1 port=5432 user=postgres password=postgres dbname=postgres sslmode=disable"
 export TEST_PG_DSN="$YOURTJ_TEST_PG_URL"
@@ -122,7 +122,7 @@ that the real-store test passed; use the exact commit's job result.
 
 模型/迁移测试必须同时满足 PG 门禁（见下方 CI mapping 的 `ci-backend-pg`）。
 
-运行 Go 测试前，将 `YOURTJ_TEST_PG_URL` 和 `TEST_PG_DSN` 设为同一个可销毁的 PostgreSQL 16+ 测试库。禁止指向应用库或数据副本。普通测试通过 `pgtest` 使用独立随机 schema，重连后保持相同的搜索路径。迁移测试会重置 public。进程级夹具可存续至进程退出，测试结束后整体销毁测试库。
+运行 Go 测试前，将 `YOURTJ_TEST_PG_URL` 和 `TEST_PG_DSN` 设为同一个可销毁的 PostgreSQL 16+ 测试库。禁止指向应用库或数据副本。普通测试通过 `pgtest` 使用独立随机 schema，重连后保持相同的搜索路径。迁移测试也使用独立 schema。进程级夹具可存续至进程退出，测试结束后整体销毁测试库。
 
 ### Layout assertions
 
@@ -210,7 +210,9 @@ while required-check settings migrate. Docs/governance and current govulncheck r
   changes. It uses a disposable `postgres:16-alpine` service, sets both `YOURTJ_TEST_PG_URL` and
   `TEST_PG_DSN`, and runs every app package's tests matching `PostgreSQL|Postgres`. New PG tests
   must include one of those names; they need no package allowlist or `TestSchema` prefix.
-  Packages and tests run serially (`-p 1 -parallel 1`) because migration suites reset the public schema.
+  The dedicated PostgreSQL pass limits concurrent DDL with `-p 1 -parallel 1`.
+  The offline importer tests use synthetic inputs and their own schemas. With `psycopg2` installed,
+  run `cd deploy/offline && python3 -m unittest test_import` against the same disposable instance.
   **Any model/migration change must pass this PG gate**: it validates PostgreSQL types,
   JSON comparisons, index upgrades, uniqueness or concurrency behavior. Without a test DSN these
   integration cases skip locally, so ordinary `go test ./...` is not equivalent evidence.

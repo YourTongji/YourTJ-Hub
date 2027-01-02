@@ -127,12 +127,17 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
           go-version-file: apps/gooseforum/go.mod
+      - name: Test offline importers against isolated PostgreSQL schemas
+        working-directory: deploy/offline
+        run: |
+          python3 -m venv "$RUNNER_TEMP/offline-import"
+          "$RUNNER_TEMP/offline-import/bin/pip" install --only-binary=:all: psycopg2-binary==2.9.11
+          "$RUNNER_TEMP/offline-import/bin/python" -m unittest test_import
       - name: Test (PostgreSQL migration + PG-gated models)
         working-directory: apps/gooseforum
         env:
           YOURTJ_TEST_PG_URL: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=postgres sslmode=disable"
           TEST_PG_DSN: "host=127.0.0.1 port=5432 user=postgres password=postgres dbname=postgres sslmode=disable"
         # Include both PG naming conventions across the app; new packages need no CI allowlist.
-        # Tests share a disposable database and some DROP SCHEMA public CASCADE.
-        # Serialize packages and tests so one suite cannot destroy another suite's schema.
+        # Fixtures own isolated schemas. Limit concurrent DDL in this extra migration pass.
         run: go test -p 1 -parallel 1 ./app/... -run 'PostgreSQL|Postgres' -count=1 -v

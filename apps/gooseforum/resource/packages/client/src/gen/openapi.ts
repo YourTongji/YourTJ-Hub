@@ -17891,7 +17891,9 @@ export interface components {
             calendarId: number;
             /** Format: uint64 */
             teachingClassId: number;
+            /** Format: uint64 */
             offeringId: number;
+            /** Format: uint64 */
             cardId: number;
             code: string;
             newCode: string;
@@ -17934,7 +17936,9 @@ export interface components {
             related: components["schemas"]["AcademyIdentity"][];
         };
         AcademyPage: {
+            /** Format: uint64 */
             version: number;
+            /** Format: uint64 */
             calendarId: number;
             total: number;
             items: components["schemas"]["AcademyResult"][];
@@ -28814,6 +28818,7 @@ export interface operations {
         parameters: {
             query?: {
                 keyword?: string;
+                /** @description Defaults to undergraduate for browsing. Omit for an ID lookup to derive the level from the catalog. */
                 audience?: "undergraduate" | "graduate";
                 calendarId?: number;
                 courseId?: number;
@@ -28864,10 +28869,11 @@ export interface operations {
             /** @description Rate limit reached. */
             429: {
                 headers: {
+                    "Retry-After": number;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiFailure"];
+                    "application/json": components["schemas"]["RateLimitedFailure"];
                 };
             };
             /** @description Catalog unavailable. */
@@ -28919,10 +28925,11 @@ export interface operations {
             /** @description Rate limit reached. */
             429: {
                 headers: {
+                    "Retry-After": number;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiFailure"];
+                    "application/json": components["schemas"]["RateLimitedFailure"];
                 };
             };
             /** @description Catalog unavailable. */
@@ -29411,7 +29418,11 @@ export interface operations {
                     "application/json": components["schemas"]["ApiFailure"];
                 };
             };
-            /** @description The caller already reviewed this offering. */
+            /**
+             * @description `review.duplicate` indicates an existing review. `review.rosterChanged` indicates a
+             *     stale or invalid target or disabled scoped writes. Keep the draft and request
+             *     a new explicit selection after reloading the roster.
+             */
             409: {
                 headers: {
                     [name: string]: unknown;

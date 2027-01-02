@@ -157,9 +157,6 @@ func StartCleanup() {
 				select {
 				case <-ticker.C:
 					defaultStore.cleanup()
-					if pg := shared.Load(); pg != nil {
-						pg.remove("WHERE expires_at <= now()")
-					}
 				case <-cleanupStopCh:
 					return
 				}

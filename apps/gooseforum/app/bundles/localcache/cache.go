@@ -27,6 +27,8 @@ var errCacheInvalidated = errors.New("localcache: value invalidated during load"
 // Delete is treated as a miss and reloaded instead of being served.
 type Cache[V any] struct {
 	MaxEntries uint64
+	// ReplicaSensitive bypasses both cached values and in-flight loads on shared deployments.
+	ReplicaSensitive bool
 
 	once        sync.Once
 	cache       *ttlcache.Cache[string, cachedEntry[V]]
@@ -83,6 +85,9 @@ func (c *Cache[V]) GetOrLoadE(
 	getData func() (V, error),
 	timeout time.Duration,
 ) (V, error) {
+	if c.ReplicaSensitive && cacheconfig.SharedState() {
+		return getData()
+	}
 	c.init()
 	for attempt := 0; attempt < 2; attempt++ {
 		if value, ok := c.getValid(key); ok {
@@ -124,6 +129,10 @@ func (c *Cache[V]) GetOrLoadE(
 
 // Get returns the cached value for key if present and valid under the current epoch.
 func (c *Cache[V]) Get(key string) (V, bool) {
+	if c.ReplicaSensitive && cacheconfig.SharedState() {
+		var zero V
+		return zero, false
+	}
 	c.init()
 	return c.getValid(key)
 }

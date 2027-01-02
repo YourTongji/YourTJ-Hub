@@ -219,7 +219,11 @@ func publishTerm(tx *gorm.DB, log *pk.FetchLogEntity, stage termStage, materiali
 		}
 		result.materialized = report.CoursesInserted + report.CoursesUpdated
 	}
-	if _, err = academy.PublishTx(tx, audience, calendar, log.TotalPages, len(stage.Rows), stage.Base); err != nil {
+	published, err := academy.PublishTx(tx, audience, calendar, log.TotalPages, len(stage.Rows), stage.Base)
+	if err == nil && materialize && published.ID == stage.Base {
+		err = academy.RefreshCardsTx(tx)
+	}
+	if err != nil {
 		return err
 	}
 	now := time.Now()

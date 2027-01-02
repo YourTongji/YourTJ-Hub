@@ -261,3 +261,14 @@ func TestListPendingFilesBefore(t *testing.T) {
 		t.Fatalf("ListPendingFilesBefore() = %+v, want only the old pending row", items)
 	}
 }
+
+func TestVariantDoesNotPublishInFlightCopy(t *testing.T) {
+	setupFileDataTestDB(t)
+	row := &Entity{Name: "child.png", ParentName: "source.png", StorageStatus: StorageStatusCopying}
+	if err := builder().Create(row).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := saveImageVariant(row.ParentName, row.Name, "image/png", 1, 1, []byte("test")); err == nil {
+		t.Fatal("unpublished variant accepted")
+	}
+}

@@ -301,10 +301,25 @@ exit 0
             )
             self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
 
+            cfg = root / "main/config.toml"
+            original = cfg.read_text()
+            for bad in [None, original + "\n[db.file]\n", "[db.default]\nconnection='sqlite'\n"]:
+                if bad is None:
+                    cfg.unlink()
+                else:
+                    cfg.write_text(bad)
+                before = docker_log.read_bytes()
+                failed = subprocess.run(["bash", str(SCRIPTS_DIR / "backup-r2.sh")], env=env, capture_output=True)
+                self.assertNotEqual(failed.returncode, 0)
+                self.assertEqual(before, docker_log.read_bytes())
+            cfg.write_text(original)
+
             dlog = docker_log.read_text(encoding="utf-8")
             self.assertIn("pgbackrest --stanza=main check", dlog)
             self.assertIn("pgbackrest --stanza=main backup --type=full", dlog)
             self.assertIn("pg_dump --format=custom --compress=6", dlog)
+            for transient in ("shared_flow", "shared_kv", "shared_feed_session"):
+                self.assertIn("--exclude-table-data=public." + transient, dlog)
             self.assertIn("pg_restore --list", dlog)
 
             rlog = restic_log.read_text(encoding="utf-8")

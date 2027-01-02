@@ -23,12 +23,16 @@ INSERT = (f"INSERT INTO file_data ({COLUMNS}, content) VALUES ("
 VERIFY = f"SELECT {COLUMNS}, encode(sha256(content),'hex') FROM file_data ORDER BY id"
 
 
+class ArchiveError(ValueError):
+    """Static diagnostics only. Never include source rows or database messages."""
+
+
 def instant(value):
     if value is None:
         return None
     stamp = dt.datetime.fromisoformat(value)
     if stamp.tzinfo is None:
-        raise ValueError("timestamps require an explicit offset")
+        raise ArchiveError("timestamps require an explicit offset")
     return stamp.astimezone(dt.timezone.utc)
 
 
@@ -38,11 +42,11 @@ def copy(source, target, verify_only):
     for suffix in ("-wal", "-journal"):
         pending = Path(str(source) + suffix)
         if pending.exists() and pending.stat().st_size:
-            raise ValueError("checkpoint or back up the legacy database first")
+            raise ArchiveError("checkpoint or back up the legacy database first")
     old = sqlite3.connect(source.as_uri() + "?mode=ro&immutable=1", uri=True)
     try:
         if old.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
-            raise ValueError("corrupt source")
+            raise ArchiveError("corrupt source")
         with target, target.cursor() as dst:
             dst.execute("SET LOCAL lock_timeout = '5s'")
             dst.execute("LOCK TABLE file_data IN SHARE ROW EXCLUSIVE MODE")
@@ -60,23 +64,23 @@ def copy(source, target, verify_only):
                 external += int(not data)
                 if key in existing:
                     if existing[key] != manifest[key]:
-                        raise ValueError("destination conflict")
+                        raise ArchiveError("destination conflict")
                 elif verify_only:
-                    raise ValueError("missing destination row")
+                    raise ArchiveError("missing destination row")
                 else:
                     dst.execute(INSERT, (*expected, data))
                     imported += 1
             if not manifest:
-                raise ValueError("empty source")
+                raise ArchiveError("empty source")
             dst.execute(VERIFY)
             if {row[0]: row for row in dst.fetchall()} != manifest:
-                raise ValueError("unexpected rows or verification mismatch")
+                raise ArchiveError("unexpected rows or verification mismatch")
             if imported:
                 # RESTART is transactional. Keep all writers offline until cutover.
                 dst.execute("SELECT pg_get_serial_sequence('file_data','id')::regclass::text")
                 sequence = dst.fetchone()[0]
                 if sequence != "file_data_id_seq":
-                    raise ValueError("unexpected file id sequence")
+                    raise ArchiveError("unexpected file id sequence")
                 dst.execute("SELECT last_value FROM file_data_id_seq")
                 first = max(max(manifest), dst.fetchone()[0]) + 1
                 dst.execute("ALTER SEQUENCE file_data_id_seq RESTART WITH %s", (first,))
@@ -97,7 +101,7 @@ def main():
         with target.cursor() as cur:
             cur.execute("SELECT current_database(), current_schema()")
             if cur.fetchone() != (args.target, "public"):
-                raise ValueError("unexpected database or schema")
+                raise ArchiveError("unexpected database or schema")
         print(json.dumps(copy(args.snapshot, target, args.verify_only)))
     finally:
         target.close()
@@ -106,6 +110,9 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except ArchiveError as err:
+        print("Import stopped", err, file=sys.stderr)
+        sys.exit(1)
     except Exception as err:
         # Integrity exceptions can include private names or even entire rows.
         print("Import stopped:", type(err).__name__, getattr(err, "pgcode", None), file=sys.stderr)

@@ -6,6 +6,9 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../../../l10n/app_localizations.dart';
 import '../../providers.dart';
+import '../../reading_preferences.dart';
+import '../../widgets/rich_content/gf_html_content.dart';
+import 'course_common.dart';
 import '../../server_messages.dart';
 import '../../widgets/status_views.dart';
 
@@ -15,13 +18,13 @@ class AcademyPageView extends ConsumerStatefulWidget {
     this.cardId,
     this.courseId,
     this.keyword = '',
-    this.audience = 'undergraduate',
+    this.audience,
     this.history = false,
   });
   final int? cardId;
   final int? courseId;
   final String keyword;
-  final String audience;
+  final String? audience;
   final bool history;
 
   @override
@@ -31,7 +34,7 @@ class AcademyPageView extends ConsumerStatefulWidget {
 class _AcademyState extends ConsumerState<AcademyPageView> {
   late final _search = TextEditingController(text: widget.keyword);
   late bool _history = widget.history;
-  late String _audience = widget.audience;
+  late String? _audience = widget.audience ?? (_detail ? null : 'undergraduate');
   bool get _detail => widget.cardId != null || widget.courseId != null;
   List<AcademyResult> _items = [];
   int _page = 0;
@@ -79,6 +82,7 @@ class _AcademyState extends ConsumerState<AcademyPageView> {
       if (!mounted || n != _request) return;
       setState(() {
         _items = [..._items, ...data.items];
+        _audience ??= data.items.firstOrNull?.audience;
         _total = data.total;
         _page++;
         _version = data.version;
@@ -90,14 +94,14 @@ class _AcademyState extends ConsumerState<AcademyPageView> {
     }
   }
 
-  void _open(int id, {bool related = false}) {
+  void _open(int id, {String? relatedAudience}) {
     context.push(
       Uri(
         path: '/academy',
         queryParameters: {
           'courseId': '$id',
-          'audience': _audience,
-          'history': '${_history || related}',
+          'audience': ?(relatedAudience ?? _audience),
+          'history': '${_history || relatedAudience != null}',
         },
       ).toString(),
     );
@@ -171,7 +175,7 @@ class _AcademyState extends ConsumerState<AcademyPageView> {
               spacing: 4,
               children: [
                 for (final value in ['undergraduate', 'graduate'])
-                  if (!_detail || widget.cardId != null)
+                  if (!_detail)
                     GfButton(
                       label: value == 'graduate'
                           ? l.academyGrad
@@ -220,7 +224,7 @@ class _AcademyState extends ConsumerState<AcademyPageView> {
                       GfText(
                         [
                           if (item.creditX10 != null)
-                            l.academyCredits(item.creditX10! / 10),
+                            l.academyCredits(item.creditX10! % 10 == 0 ? item.creditX10! ~/ 10 : item.creditX10! / 10),
                           l.academyTeachers(
                             item.options
                                 .where(
@@ -271,7 +275,7 @@ class _AcademyState extends ConsumerState<AcademyPageView> {
                   GfButton(
                     label: other.title,
                     variant: GfButtonVariant.ghost,
-                    onPressed: () => _open(other.id, related: true),
+                    onPressed: () => _open(other.id, relatedAudience: other.audience),
                   ),
               ],
             ],
@@ -473,14 +477,21 @@ class _ReviewsState extends ConsumerState<_Reviews> {
               for (final r in _rows) ...[
                 GfText(
                   [
-                    r.author.label,
+                    reviewAuthorLabel(r, CourseCopy(l)),
                     r.createdAt.split('T').first,
                     if (r.rating != null) '★ ${r.rating}',
                   ].join(' · '),
                   style: type.caption,
                 ),
                 const SizedBox(height: 6),
-                GfText(r.content),
+                if (r.contentHtml.isEmpty)
+                  GfText(r.content)
+                else
+                  GfHtmlContent(
+                    html: r.contentHtml,
+                    profile: GfRichContentTypography.of(context, userScale: ref.watch(contentFontScaleProvider), compact: true),
+                    baseUrl: Uri.parse(ref.read(apiClientProvider).baseUrl),
+                  ),
                 const SizedBox(height: 18),
               ],
               if (_busy) const LinearProgressIndicator(),

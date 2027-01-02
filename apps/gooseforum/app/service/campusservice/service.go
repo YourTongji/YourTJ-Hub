@@ -3,6 +3,7 @@ package campusservice
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -50,7 +51,11 @@ type Service struct {
 func New(c Config, s campus.Store, p Provider) *Service {
 	return &Service{config: c, store: s, provider: p, pending: make(map[uint64]*pending), logins: make(map[string]*loginAttempt), registrations: make(map[string]*pendingRegistration)}
 }
-func (s *Service) dropPending(id uint64) { s.mu.Lock(); delete(s.pending, id); s.mu.Unlock() }
+func (s *Service) dropPending(id uint64) {
+	if err := flow(s, "bind", s.pending, id, func(*pending) (*pending, error) { return nil, nil }); err != nil {
+		slog.Warn("could not discard pending campus binding")
+	}
+}
 func (s *Service) Status(id uint64, session string) (Status, error) {
 	result := Status{Enabled: true}
 	b, e := s.store.Get(id)
@@ -66,13 +71,13 @@ func (s *Service) Status(id uint64, session string) (Status, error) {
 		}
 		result.Binding = &BindingView{masked, b.CreatedAt.UTC().Format(time.RFC3339), b.Revision, b.NeedsAuthorization || err != nil}
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	p := s.pending[id]
-	if p != nil && p.Session == session && p.Expires.After(time.Now()) && p.Credentials != nil {
-		result.Candidate = &CandidateView{Mask(p.Credentials.StudentID), p.Mode, p.Expires.UTC().Format(time.RFC3339)}
-	}
-	return result, nil
+	err := flow(s, "bind", s.pending, id, func(p *pending) (*pending, error) {
+		if p != nil && p.Session == session && p.Expires.After(time.Now()) && p.Credentials != nil {
+			result.Candidate = &CandidateView{Mask(p.Credentials.StudentID), p.Mode, p.Expires.UTC().Format(time.RFC3339)}
+		}
+		return p, nil
+	})
+	return result, err
 }
 func (s *Service) Start(id uint64, session, mode string) (string, error) {
 	lock := &lifecycleLocks[id%64]
@@ -92,36 +97,23 @@ func (s *Service) Start(id uint64, session, mode string) (string, error) {
 		return "", ErrFlow
 	}
 	p := &pending{UserID: id, Session: session, State: random(), Nonce: random(), Verifier: random(), Mode: mode, Previous: b.Revision, Identity: b.IdentityKey, Expires: time.Now().Add(10 * time.Minute)}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for k, v := range s.pending {
-		if v.Expires.Before(time.Now()) {
-			delete(s.pending, k)
-		}
+	if err := flow(s, "bind", s.pending, id, func(*pending) (*pending, error) { return p, nil }); err != nil {
+		return "", err
 	}
-	if len(s.pending) >= 1000 {
-		return "", ErrUpstream
-	}
-	s.pending[id] = p
-	time.AfterFunc(time.Until(p.Expires), func() {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		if s.pending[id] == p {
-			delete(s.pending, id)
-		}
-	})
 	return s.provider.Authorize(p.State, p.Nonce, p.Verifier, mode), nil
 }
 func (s *Service) Callback(ctx context.Context, id uint64, session, state, code string) error {
-	s.mu.Lock()
-	p := s.pending[id]
-	if p == nil || p.Session != session || p.State != state || p.Consumed || p.Expires.Before(time.Now()) || code == "" {
-		s.mu.Unlock()
-		return ErrFlow
+	var copy pending
+	if err := flow(s, "bind", s.pending, id, func(p *pending) (*pending, error) {
+		if p == nil || p.Session != session || p.State != state || p.Consumed || !p.Expires.After(time.Now()) || code == "" {
+			return nil, ErrFlow
+		}
+		p.Consumed = true
+		copy = *p
+		return p, nil
+	}); err != nil {
+		return err
 	}
-	p.Consumed = true
-	copy := *p
-	s.mu.Unlock()
 	c, e := s.provider.Exchange(ctx, code, copy.Verifier)
 	if e == nil {
 		c, e = s.provider.Identity(ctx, c, copy.Nonce)
@@ -129,19 +121,22 @@ func (s *Service) Callback(ctx context.Context, id uint64, session, state, code 
 	if e == nil && copy.Mode == "reauthorize" && fingerprint(s.config.IdentityKey, c.StudentID) != copy.Identity {
 		e = ErrConflict
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.pending[id] != p {
-		return ErrFlow
+	err := flow(s, "bind", s.pending, id, func(p *pending) (*pending, error) {
+		if p == nil || p.State != state || !p.Consumed || !p.Expires.After(time.Now()) {
+			return nil, ErrFlow
+		}
+		if e == nil {
+			p.Credentials = &c
+			p.Verifier, p.Nonce = "", ""
+			return p, nil
+		}
+		// Commit consumption before propagating the provider error.
+		return nil, nil
+	})
+	if err != nil {
+		return err
 	}
-	if e != nil {
-		delete(s.pending, id)
-		return e
-	}
-	p.Credentials = &c
-	p.Verifier = ""
-	p.Nonce = ""
-	return nil
+	return e
 }
 func (s *Service) Confirm(id uint64, session string) error {
 	lock := &lifecycleLocks[id%64]
@@ -151,15 +146,16 @@ func (s *Service) Confirm(id uint64, session string) error {
 		s.dropPending(id)
 		return ErrAuthorization
 	}
-	s.mu.Lock()
-	p := s.pending[id]
-	if p == nil || p.Session != session || p.Expires.Before(time.Now()) || p.Credentials == nil {
-		s.mu.Unlock()
-		return ErrFlow
+	var copy pending
+	if err := flow(s, "bind", s.pending, id, func(p *pending) (*pending, error) {
+		if p == nil || p.Session != session || p.Expires.Before(time.Now()) || p.Credentials == nil {
+			return nil, ErrFlow
+		}
+		copy = *p
+		return nil, nil
+	}); err != nil {
+		return err
 	}
-	delete(s.pending, id)
-	copy := *p
-	s.mu.Unlock()
 	sealed, e := s.config.seal(id, copy.Credentials)
 	if e != nil {
 		return e

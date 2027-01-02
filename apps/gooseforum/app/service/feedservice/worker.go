@@ -77,6 +77,7 @@ func runWorker(ctx context.Context) {
 		feedconfig.SetRankReady(false)
 	}
 	_ = putState(ctx, "epoch_clean", "false")
+	_ = putState(ctx, "rank_ready", "")
 	_ = putState(ctx, "epoch", processEpoch)
 	budgetStart := time.Now()
 	busy := time.Duration(0)
@@ -163,7 +164,13 @@ func runWorker(ctx context.Context) {
 			lastPurge = now
 		}
 		if err == nil && now.Sub(lastEpoch) > time.Second {
-			_ = putState(jobCtx, "epoch_watermark", now.UTC().Format(time.RFC3339Nano))
+			hash := ""
+			if feedconfig.RankReady() {
+				hash = cfg.RankHash
+			}
+			if putState(jobCtx, "rank_ready", hash) == nil {
+				_ = putState(jobCtx, "epoch_watermark", now.UTC().Format(time.RFC3339Nano))
+			}
 			lastEpoch = now
 		}
 		if err == nil && now.Sub(lastAnalytics) >= time.Second {

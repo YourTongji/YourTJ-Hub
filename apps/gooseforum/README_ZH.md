@@ -52,7 +52,7 @@ go build -o yourtj-hub -ldflags="-w -s" .
 
 ### 配置
 
-GooseForum 首次启动会自动创建 `config.toml`，默认使用 SQLite。
+启动前准备 PostgreSQL 16 或更新版本，在 `config.toml` 中配置数据库连接和独立的签名密钥。主站与附件共用数据库。
 
 ```toml
 [app]
@@ -63,11 +63,11 @@ port = 5234
 url = "http://localhost"
 
 [db.default]
-connection = "sqlite"
-path = "./storage/database/sqlite.db"
+connection = "postgres"
+url = "host=localhost user=gooseforum password=<secret> dbname=gooseforum port=5432 sslmode=disable"
 ```
 
-PostgreSQL、SQLite、邮件、备份、安全和站点配置见 [配置文档](docs/user/configuration.md)。
+PostgreSQL、邮件、备份、安全和站点配置见 [配置文档](docs/user/configuration.md)。
 
 ### 管理命令
 
@@ -80,7 +80,7 @@ PostgreSQL、SQLite、邮件、备份、安全和站点配置见 [配置文档](
 
 ## GooseForum 是什么？
 
-GooseForum 是一个技术社区平台，使用 Go、Gin、GORM、Vue 3、TypeScript、Vite 和 TailwindCSS 构建。它以单个可执行文件发布，支持 SQLite（本地开发）与 PostgreSQL（部署默认），并通过服务端 payload 驱动 SPA 体验，同时保留 no-js/SEO 友好的 GoHTML 页面。
+GooseForum 是一个技术社区平台，使用 Go、Gin、GORM、Vue 3、TypeScript、Vite 和 TailwindCSS 构建。它以单个可执行文件发布，使用 PostgreSQL 16+，并通过服务端 payload 驱动 SPA 体验，同时保留 no-js/SEO 友好的 GoHTML 页面。
 
 ## 核心特性
 
@@ -88,7 +88,7 @@ GooseForum 是一个技术社区平台，使用 Go、Gin、GORM、Vue 3、TypeSc
 - 角色和权限管理，内置完整管理后台。
 - 桌面端与移动端响应式主站界面。
 - 主题工作台，支持浅色/深色主题预览和发布。
-- 本地开发默认 SQLite，部署默认 PostgreSQL，支持定时备份。
+- 开发、测试及部署均使用 PostgreSQL，测试必须使用专用可销毁的数据库。
 - Payload 驱动站内导航，并保留 no-js GoHTML 降级模板。
 - 支持站点 Logo、品牌文案、Footer 和资源自定义。
 

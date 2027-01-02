@@ -343,7 +343,7 @@ func ListReviewsForAdmin(q AdminReviewQuery) (entities []ReviewEntity, err error
 		b = b.Where(queryopt.Eq("course_review.status", q.Status))
 	}
 	if q.Keyword != "" {
-		kw := "%" + q.Keyword + "%"
+		kw := "%" + escapeLike(q.Keyword) + "%"
 		b = b.Where(
 			`(course.primary_code ILIKE ? OR course.name ILIKE ? OR course.normalized_name LIKE ? OR course_review.content ILIKE ?)`,
 			kw, kw, kw, kw,

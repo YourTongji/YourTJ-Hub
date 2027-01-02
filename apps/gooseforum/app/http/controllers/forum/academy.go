@@ -15,7 +15,7 @@ import (
 func academyFailure(err error) component.Response {
 	switch {
 	case errors.Is(err, academy.ErrChanged):
-		return component.BuildResponse(http.StatusConflict, component.FailDataCode(component.MessageRequestInvalidParams, nil))
+		return component.BuildResponse(http.StatusConflict, component.FailDataCode(component.MessageReviewRosterChanged, nil))
 	case errors.Is(err, academyservice.ErrInvalid), errors.Is(err, courseservice.ErrReviewInvalidCursor):
 		return component.BuildResponse(http.StatusBadRequest, component.FailDataCode(component.MessageRequestInvalidParams, nil))
 	}

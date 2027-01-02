@@ -365,7 +365,7 @@ func storeMarketAsset(ctx context.Context, data []byte, contentType string) (str
 	if _, err := filedata.GetFileMetadataByNameContext(ctx, name); err == nil {
 		return name, nil
 	}
-	if _, err := filedata.SaveFile(0, name, contentType, data); err != nil {
+	if err := filedata.SaveDerivedFile(&filedata.Entity{Name: name, Type: contentType, Size: int64(len(data)), Data: data, StorageStatus: filedata.StorageStatusReady}); err != nil {
 		if _, existing := filedata.GetFileMetadataByNameContext(ctx, name); existing == nil {
 			return name, nil
 		}

@@ -7,8 +7,11 @@ import { listAcademyCourses, listAcademyReviews, type ReviewPage } from '@/runti
 
 const props = defineProps<{ keyword?: string; cardId?: number }>()
 const { t } = useI18n()
-const history = ref(Boolean(props.cardId))
-const audience = ref<AcademyQuery['audience']>('undergraduate')
+const params = new URLSearchParams(window.location.search)
+const linkedId = props.cardId ? undefined : Number(params.get('academyId')) || undefined
+const history = ref(Boolean(props.cardId || linkedId))
+const audience = ref<AcademyQuery['audience']>(params.get('audience') === 'graduate' ? 'graduate' : 'undergraduate')
+const level = computed(() => props.cardId ? results.value[0]?.audience : audience.value)
 const results = ref<AcademyCourse[]>([])
 const count = ref(0)
 const selected = ref<AcademyCourse>()
@@ -50,8 +53,8 @@ async function load(next = false, id?: number) {
   }
   try {
     const response = await listAcademyCourses({
-      keyword: id ? undefined : props.keyword, audience: audience.value,
-      cardId: id ? undefined : props.cardId, courseId: id, history: history.value,
+      keyword: id || linkedId ? undefined : props.keyword, audience: props.cardId ? undefined : audience.value,
+      cardId: id ? undefined : props.cardId, courseId: id ?? linkedId, history: history.value,
       version: next ? version : undefined, page: next ? page + 1 : 1,
     })
     if (token !== request) return
@@ -63,7 +66,7 @@ async function load(next = false, id?: number) {
       count.value = response.total
       page++
       version = response.version
-      if (props.cardId) selected.value = response.items[0]
+      if (props.cardId || linkedId) selected.value = response.items[0]
     }
   } catch (e) {
     if (token === request) error.value = e instanceof Error ? e.message : t('common.loadFailed')
@@ -122,7 +125,7 @@ watch([() => props.keyword, () => props.cardId, history, audience], () => void l
         <input v-model="history" type="checkbox" class="size-4 accent-primary" />
         {{ t('academy.history') }}
       </label>
-      <select v-model="audience" class="h-9 max-w-[50%] rounded-md border border-line bg-base-100 px-2 text-sm" :aria-label="t('academy.compare')">
+      <select :value="level" :disabled="Boolean(cardId || linkedId)" @change="audience = ($event.target as HTMLSelectElement).value as AcademyQuery['audience']" class="h-9 max-w-[50%] rounded-md border border-line bg-base-100 px-2 text-sm" :aria-label="t('academy.audience')">
         <option value="undergraduate">{{ t('academy.undergrad') }}</option>
         <option value="graduate">{{ t('academy.grad') }}</option>
       </select>
@@ -179,22 +182,24 @@ watch([() => props.keyword, () => props.cardId, history, audience], () => void l
         </div>
         <div v-if="selected.related.length" class="flex flex-wrap gap-3 text-sm">
           {{ t('academy.related') }}
-          <a v-for="other in selected.related" :key="other.id" class="text-primary" :href="'/courses?keyword=' + encodeURIComponent(other.title)">{{ other.title }}</a>
+          <a v-for="other in selected.related" :key="other.id" class="text-primary" :href="'/courses?keyword=' + encodeURIComponent(other.title) + '&amp;audience=' + other.audience + '&amp;history=true&amp;academyId=' + other.id">{{ other.title }}</a>
         </div>
         <section v-if="filter" ref="reviewPanel" class="scroll-mt-24 space-y-3 rounded-lg bg-base-100 p-4" aria-live="polite">
           <h3 class="font-semibold">{{ heading }} · {{ t('academy.reviews', { n: reviews?.total ?? 0 }) }}</h3>
           <p v-if="filter.scope === 'reference'" class="text-sm text-base-content/65">{{ t('academy.referenceNote') }}</p>
           <div v-for="r in reviews?.list" :key="r.id" class="border-t border-line pt-2">
-            <span class="text-xs text-base-content/65">{{ r.author.label }} · {{ r.createdAt.slice(0, 10) }} <span v-if="r.rating"> · ★ {{ r.rating }}</span></span>
-            <p class="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed">{{ r.content }}</p>
+            <span class="text-xs text-base-content/65">{{ r.author.kind === 'member' ? r.author.label : t(r.author.kind === 'legacy' ? 'courseDetailPage.authorLegacy' : 'courseDetailPage.authorAnonymous') }} · {{ r.createdAt.slice(0, 10) }} <span v-if="r.rating"> · ★ {{ r.rating }}</span></span>
+            <div v-if="r.contentHtml" class="gf-prose gf-prose-post mt-2 text-sm" v-content-enhancements v-html="r.contentHtml" />
+            <p v-else class="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed">{{ r.content }}</p>
           </div>
+          <p v-if="reviewError" role="alert">{{ reviewError }}</p>
           <button type="button" class="text-primary" v-if="reviewError" @click="show(filter, heading, reviews?.nextCursor ?? undefined)">{{ t('academy.reload') }}</button>
           <button type="button" class="text-primary" v-else-if="reviews?.nextCursor" :disabled="pendingReviews" @click="show(filter, heading, reviews.nextCursor)">{{ t('academy.more') }}</button>
-          <span v-if="pendingReviews" role="status" class="inline-block size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          <span v-if="pendingReviews" role="status" :aria-label="t('common.loading')" class="inline-block size-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
         </section>
       </div>
     </article>
-    <div v-if="loading" class="flex justify-center p-6"><span role="status" class="inline-block size-5 animate-spin rounded-full border-2 border-primary border-t-transparent" /></div>
+    <div v-if="loading" class="flex justify-center p-6"><span role="status" :aria-label="t('common.loading')" class="inline-block size-5 animate-spin rounded-full border-2 border-primary border-t-transparent" /></div>
     <button v-else-if="more && !error" type="button" class="w-full p-4 text-sm text-primary" @click="load(true)">{{ t('academy.more') }}</button>
   </section>
 </template>

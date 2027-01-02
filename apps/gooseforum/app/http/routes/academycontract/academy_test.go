@@ -4,12 +4,16 @@ package academycontract
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/courseservice"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/connect/dbconnect"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/jwtopt"
@@ -73,7 +77,7 @@ func TestAcademyHTTPContractPostgres(t *testing.T) {
 		}
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, req)
-		if path == "forum/course-reviews" && rec.Code == 200 && rec.Header().Get("X-Academy-Version") == "" {
+		if path == "forum/course-reviews" && strings.Contains(body, "target") && rec.Code == 200 && rec.Header().Get("X-Academy-Version") == "" {
 			t.Fatal("missing revision on write")
 		}
 		data := rec.Body.String()
@@ -93,14 +97,23 @@ func TestAcademyHTTPContractPostgres(t *testing.T) {
 	if academyservice.Default.Ready() {
 		t.Fatal("disabled lookup activated the legacy search override")
 	}
-	call("forum/course-reviews", input, true, 409)
+	if body := call("forum/course-reviews", input, true, 409); !strings.Contains(body, "review.rosterChanged") {
+		t.Error("unclassified conflict", body)
+	}
 	preferences.Set("academy.enabled", true)
 	preferences.Set("academy.scopedWrites", false)
-	call("forum/course-reviews", input, true, 409)
+	if body := call("forum/course-reviews", input, true, 409); !strings.Contains(body, "review.rosterChanged") {
+		t.Error("unclassified conflict", body)
+	}
 	preferences.Set("academy.scopedWrites", true)
 	ratelimit.Default().ResetAll() // Simulate a fresh client after the configuration rollback.
 	call("forum/course-reviews", strings.Replace(input, `"teacherId":1`, `"teacherId":2`, 1), true, 409)
+	before, _ := academy.Revision(db)
 	call("forum/course-reviews", input, true, 200)
+	after, err := academy.Revision(db)
+	if err != nil || after != before+1 {
+		t.Errorf("expected one target refresh: %d -> %d (%v)", before, after, err)
+	}
 	got := call("forum/academy/courses?courseId=1", "", false, 200)
 	expected, err := os.ReadFile("../../../../../../packages/api-contract/fixtures/academy-courses.json")
 	if err != nil {
@@ -110,8 +123,9 @@ func TestAcademyHTTPContractPostgres(t *testing.T) {
 	if json.Unmarshal([]byte(got), &a) != nil || json.Unmarshal(expected, &b) != nil || !reflect.DeepEqual(a, b) {
 		t.Fatalf("different from shared fixture: %s", got)
 	}
-	call("forum/academy/courses?version=1", "", false, 409)
+	call("forum/academy/courses?version=99", "", false, 409)
 	call("forum/academy/courses?size=51", "", false, 400)
+	call("forum/courses?keyword="+strings.Repeat("a", 101), "", false, 400)
 	call("forum/academy/reviews?scope=teacher&courseId=1", "", false, 400)
 	call("forum/academy/reviews?courseId=1&cursor=bad", "", false, 400)
 	for _, url := range []string{"forum/academy/reviews?scope=teacher&teacherId=1&courseId=1", "forum/courses/1/reviews"} {
@@ -120,6 +134,17 @@ func TestAcademyHTTPContractPostgres(t *testing.T) {
 		}
 		if owner := call(url, "", true, 200); !strings.Contains(owner, `"canEdit":true`) {
 			t.Fatalf("owner: %s", owner)
+		}
+	}
+	for _, body := range []string{strings.Split(input, `,"target"`)[0] + "}", input} {
+		if err := db.Exec("UPDATE course_review SET status=2; UPDATE academy_review_target SET manual=true,scope='course',teacher_id=NULL").Error; err != nil {
+			t.Fatal(err)
+		}
+		ratelimit.Default().ResetAll()
+		call("forum/course-reviews", body, true, 200)
+		var valid bool
+		if err := db.Raw("SELECT NOT manual AND scope='teacher' AND teacher_id=1 FROM academy_review_target").Scan(&valid).Error; err != nil || !valid {
+			t.Errorf("stale target after rewriting: %v", err)
 		}
 	}
 	// A review from another code can contribute to the same teacher's
@@ -134,8 +159,49 @@ func TestAcademyHTTPContractPostgres(t *testing.T) {
 	if brief := call(path, "", false, 200); !strings.Contains(brief, `"reviewCount":2`) || !strings.Contains(brief, `"reviewCount":1`) || !strings.Contains(brief, `"teacherName":"李明"`) {
 		t.Fatalf("brief contains wrong class or teacher totals: %s", brief)
 	}
-	if err := db.Exec("UPDATE academy_section SET hidden=true").Error; err != nil {
+	// Hold a visibility lock until the writer is queued. The hider must
+	// still be able to advance the revision before releasing the section.
+	hider := db.Begin()
+	defer hider.Rollback()
+	if err := hider.Exec("SELECT id FROM academy_section WHERE id=1 FOR UPDATE").Error; err != nil {
 		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := courseservice.CreateReview(999, courseservice.CreateReviewInput{
+			OfferingId: 1, Content: "stale", Rating: 4,
+			Target: &academy.Selection{BatchID: 1, SectionID: 1, Scope: "teacher", TeacherID: 1},
+		})
+		done <- err
+	}()
+	deadline := time.Now().Add(4 * time.Second)
+	for {
+		var waiting bool
+		if err := hider.Raw("SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid)))").Scan(&waiting).Error; err != nil {
+			t.Fatal(err)
+		}
+		if waiting {
+			break
+		}
+		select {
+		case early := <-done:
+			t.Fatal("writer returned before roster lock", early)
+		default:
+		}
+		if time.Now().After(deadline) {
+			pool, _ := db.DB()
+			t.Fatal("review writer did not queue on roster", pool.Stats())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if err := hider.Exec("UPDATE academy_section SET hidden=true").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := hider.Commit().Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; !errors.Is(err, academy.ErrChanged) {
+		t.Fatalf("expected stale selection, got %v", err)
 	}
 	if brief := call(path, "", false, 200); !strings.Contains(brief, `"courseId":0`) {
 		t.Fatalf("hidden class: %s", brief)

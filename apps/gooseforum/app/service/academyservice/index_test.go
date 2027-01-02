@@ -49,7 +49,7 @@ func execSQL(t *testing.T, db *gorm.DB, q string) {
 func TestSearchRequiresOneSection(t *testing.T) {
 	db := newCatalog(t)
 	var idx Index
-	for _, word := range []string{"编程李明", "李明 编程", "001", "ＮＥＷ", "liming", "lm", "A1"} {
+	for _, word := range []string{"编程李明", "李明 编程", "001", "ＮＥＷ", "liming", "lm", "A1", "biancheng", "bc"} {
 		page, err := idx.Search(t.Context(), db, Query{CourseID: 1, Keyword: word, Campus: "东"})
 		b, marshalErr := json.Marshal(page)
 		if marshalErr != nil {
@@ -132,6 +132,66 @@ func TestConcurrentScores(t *testing.T) {
 	wg.Wait()
 	p, err := idx.Search(t.Context(), db, Query{})
 	if err != nil || p.Total != 1 || p.Items[0].Stats != (Stats{12, 12, 48}) {
+		t.Fatal(p, err)
+	}
+}
+
+func TestIdentityAndHistorySearch(t *testing.T) {
+	db := newCatalog(t)
+	execSQL(t, db, `INSERT INTO academy_course(id,title,credit_x10,audience) VALUES (2,'研究生编程',30,'graduate');
+ INSERT INTO academy_teacher(id,issuer,display_name,staff_code) VALUES(3,'test','赵强','zzz');
+ INSERT INTO course_review(id,offering_id,rating) VALUES(3,1,5);
+ UPDATE academy_review_target SET teacher_id=3,course_id=2,batch_id=NULL,section_id=NULL WHERE review_id=3;
+ SELECT academy_refresh('{}')`)
+	var idx Index
+	check := func(n int) {
+		t.Helper()
+		p, err := idx.Search(t.Context(), db, Query{CourseID: 2, Keyword: "赵强", WithHistory: true})
+		if err != nil || p.Total != n || (n == 1 && len(p.Items[0].Options) != 1) {
+			t.Errorf("history want %d got %+v %v", n, p, err)
+		}
+	}
+	check(1)
+	execSQL(t, db, "UPDATE course_review SET status=1")
+	check(0)
+	if err := idx.Rebuild(t.Context(), db); err != nil {
+		t.Fatal(err)
+	}
+	execSQL(t, db, "UPDATE course_review SET status=0")
+	check(1)
+	if _, err := idx.Cards(t.Context(), db, strings.Repeat("课", 101)); !errors.Is(err, ErrInvalid) {
+		t.Fatal("oversize", err)
+	}
+}
+func TestMultipleIdentitiesOnOneCard(t *testing.T) {
+	db := newCatalog(t)
+	execSQL(t, db, `INSERT INTO academy_course(id,title,credit_x10,audience) VALUES (2,'程序',30,'undergraduate');
+ UPDATE academy_section_version SET course_id=2 WHERE section_id=1;
+ SELECT academy_refresh('{}')`)
+	var idx Index
+	p, err := idx.Search(t.Context(), db, Query{CardID: 1, WithHistory: true})
+	if err != nil || p.Total != 2 {
+		t.Fatal(p, err)
+	}
+}
+
+func TestHistoryKeepsUnscoredReferenceAndDropsEmptyTeacher(t *testing.T) {
+	db := newCatalog(t)
+	execSQL(t, db, `INSERT INTO academy_course(id,title,credit_x10,audience) VALUES(2,'历史编程',30,'undergraduate');
+ INSERT INTO academy_history_teacher(course_id,teacher_id,source_name,term) VALUES(2,2,'陈雪','old');
+ INSERT INTO course_review(id,offering_id) VALUES(4,1);
+ UPDATE academy_review_target SET teacher_id=NULL,scope='reference',course_id=2,batch_id=NULL,section_id=NULL WHERE review_id=4;
+ SELECT academy_refresh('{}')`)
+	var idx Index
+	for word, want := range map[string]int{"历史编程": 1, "陈雪": 0} {
+		p, err := idx.Search(t.Context(), db, Query{CourseID: 2, Keyword: word, WithHistory: true})
+		if err != nil || p.Total != want {
+			t.Fatal(word, p, err)
+		}
+	}
+	execSQL(t, db, "UPDATE course_review SET status=1")
+	p, err := idx.Search(t.Context(), db, Query{CourseID: 2, WithHistory: true})
+	if err != nil || p.Total != 0 {
 		t.Fatal(p, err)
 	}
 }

@@ -7,9 +7,15 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	jitter "math/rand/v2"
 	"os"
 	"os/signal"
+	"sync"
 	"time"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/jwtopt"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/console/job"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/service/oauthservice"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/captchaOpt"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/logincrypto"
@@ -58,7 +64,7 @@ func workerLease(ctx context.Context) (*pgx.Conn, error) {
 	defer done()
 	var acquired bool
 	if err = c.QueryRow(timeout, "SELECT pg_try_advisory_lock(17980444)").Scan(&acquired); err != nil || !acquired {
-		_ = c.Close(ctx)
+		closeSession(c)
 		return nil, errors.New("unable to acquire exclusive worker lease")
 	}
 	closer.RegisterPriorityContext(closer.PriorityDatabase, c.Close)
@@ -66,6 +72,12 @@ func workerLease(ctx context.Context) (*pgx.Conn, error) {
 }
 
 func runWorker(cmd *cobra.Command, _ []string) error {
+	if reason := jwtopt.SigningKeyProblem(); reason != "" {
+		return fmt.Errorf("worker signing key: %s", reason)
+	}
+	if !preferences.GetBool("runtime.sharedState", true) {
+		return errors.New("worker requires runtime.sharedState")
+	}
 	quit := make(chan os.Signal, 1)
 	signalwatch.ListenSignal(quit)
 	defer signal.Stop(quit)
@@ -113,7 +125,7 @@ func startCoordination(worker bool) error {
 	}
 	db := dbconnect.Connect()
 	shared := preferences.GetBool("runtime.sharedState", worker || role == "web")
-	if role == "web" && !shared {
+	if (worker || role == "web") && !shared {
 		return errors.New("web replicas require runtime.sharedState")
 	}
 	cacheconfig.SetSharedState(shared)
@@ -143,16 +155,18 @@ func startCoordination(worker bool) error {
 		}
 	}
 	source := rand.Text()
+	var wg sync.WaitGroup
 	if shared {
+		hints := make(chan string, 1024)
+		wg.Go(func() { relayChanges(ctx, hints) })
 		realtimeservice.DefaultHub.SetRelay(func(uid uint64, e realtimeservice.Event) {
 			payload, err := json.Marshal(relayHint{source, uid, e})
 			if err != nil {
 				return
 			}
-			publish, stop := context.WithTimeout(ctx, time.Second)
-			defer stop()
-			if err := db.WithContext(publish).Exec("SELECT pg_notify('forum_hint', ?)", string(payload)).Error; err != nil {
-				slog.Warn("realtime invalidation unavailable")
+			select {
+			case <-ctx.Done():
+			case hints <- string(payload):
 			}
 		})
 	}
@@ -169,12 +183,13 @@ func startCoordination(worker bool) error {
 	})
 	go func() {
 		defer close(done)
-		watchChanges(ctx, source, shared, ready)
+		watchChanges(ctx, source, shared, ready, worker)
+		wg.Wait()
 	}()
 	return nil
 }
 
-func clearSharedCache(cache string) {
+func clearSharedCache(cache string, worker bool) {
 	switch cache {
 	case "topics":
 		hotdataserve.ClearTopicListCache()
@@ -185,13 +200,20 @@ func clearSharedCache(cache string) {
 	default:
 		hotdataserve.ClearSettings()
 		hotdataserve.ClearAiModerationConfigCache()
+		job.RefreshPkSyncCron()
+		if !worker {
+			oauthservice.RefreshOAuthProviders()
+		}
 	}
 }
 
-func watchChanges(ctx context.Context, source string, shared, ready bool) {
+func watchChanges(ctx context.Context, source string, shared, ready, worker bool) {
 	wake := make(chan struct{}, 1)
 	if ready {
+		done := make(chan struct{})
+		defer func() { <-done }()
 		go func() {
+			defer close(done)
 			previous := academyservice.Default.Version()
 			poll := time.NewTicker(5 * time.Second)
 			defer poll.Stop()
@@ -219,15 +241,27 @@ func watchChanges(ctx context.Context, source string, shared, ready bool) {
 		if err == nil {
 			_, err = c.Exec(ctx, "LISTEN academy_changed; LISTEN forum_settings_changed; LISTEN forum_hint")
 			if err == nil {
-				clearSharedCache("settings")
+				clearSharedCache("settings", worker)
 				if shared {
-					clearSharedCache("category")
-					clearSharedCache("wiki")
+					clearSharedCache("topics", worker)
+					clearSharedCache("category", worker)
+					clearSharedCache("wiki", worker)
 					realtimeservice.DefaultHub.Disconnect()
 				}
 			}
 			for err == nil && ctx.Err() == nil {
-				hint, e := c.WaitForNotification(ctx)
+				wait, stop := context.WithTimeout(ctx, 20*time.Second)
+				hint, e := c.WaitForNotification(wait)
+				timedOut := errors.Is(wait.Err(), context.DeadlineExceeded)
+				stop()
+				if e != nil && timedOut {
+					ping, finish := context.WithTimeout(ctx, 3*time.Second)
+					e = c.Ping(ping)
+					finish()
+					if e == nil {
+						continue
+					}
+				}
 				if e != nil {
 					break
 				}
@@ -239,7 +273,7 @@ func watchChanges(ctx context.Context, source string, shared, ready bool) {
 					}
 				case "forum_settings_changed":
 					if shared || hint.Payload == "" || hint.Payload == "settings" {
-						clearSharedCache(hint.Payload)
+						clearSharedCache(hint.Payload, worker)
 					}
 				case "forum_hint":
 					var payload relayHint
@@ -248,7 +282,7 @@ func watchChanges(ctx context.Context, source string, shared, ready bool) {
 					}
 				}
 			}
-			_ = c.Close(context.Background())
+			closeSession(c)
 		}
 		if shared {
 			realtimeservice.DefaultHub.Disconnect()
@@ -256,7 +290,69 @@ func watchChanges(ctx context.Context, source string, shared, ready bool) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(time.Second):
+		case <-time.After(time.Second + time.Duration(jitter.IntN(1000))*time.Millisecond):
 		}
 	}
+}
+
+func closeSession(c *pgx.Conn) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_ = c.Close(ctx)
+}
+
+func relayChanges(ctx context.Context, hints <-chan string) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case first := <-hints:
+			batch := []string{first}
+			for len(batch) < 128 && len(hints) > 0 {
+				batch = append(batch, <-hints)
+			}
+			work, stop := context.WithTimeout(ctx, time.Second)
+			raw, err := json.Marshal(batch)
+			if err == nil {
+				err = dbconnect.ConnectContext(work).Exec("SELECT pg_notify('forum_hint',value) FROM jsonb_array_elements_text(?::jsonb)", string(raw)).Error
+			}
+			stop()
+			if err != nil && ctx.Err() == nil {
+				slog.Warn("realtime invalidation unavailable")
+			}
+		}
+	}
+}
+
+// Only the lease owner reaps expired state. Each transaction commits a
+// bounded batch, allowing the next tick to resume even after a timeout.
+func startSharedCleanup() {
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	closer.RegisterPriority(closer.PriorityProducer, func() error { stop(); <-done; return nil })
+	go func() {
+		defer close(done)
+		tick := time.NewTicker(time.Minute)
+		defer tick.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-tick.C:
+				for _, name := range []string{"shared_flow", "shared_kv", "shared_request_window", "shared_captcha", "shared_feed_session"} {
+					for range 20 {
+						work, cancel := context.WithTimeout(ctx, 2*time.Second)
+						res := dbconnect.ConnectContext(work).Exec("DELETE FROM " + name + " WHERE ctid IN (SELECT ctid FROM " + name + " WHERE expires_at<=now() ORDER BY expires_at LIMIT 500 FOR UPDATE SKIP LOCKED)")
+						cancel()
+						if res.Error != nil && ctx.Err() == nil {
+							slog.Warn("shared expiry cleanup failed", "table", name, "error", res.Error)
+						}
+						if res.Error != nil || res.RowsAffected < 500 {
+							break
+						}
+					}
+				}
+			}
+		}
+	}()
 }

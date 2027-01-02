@@ -52,10 +52,10 @@ type Result struct {
 var ErrInvalid = errors.New("invalid academic query")
 
 func (index *Index) Search(ctx context.Context, db *gorm.DB, q Query) (Page, error) {
-	if q.Audience == "" {
+	if q.Audience == "" && q.CourseID == 0 && q.CardID == 0 && q.TeachingClassID == 0 {
 		q.Audience = "undergraduate"
 	}
-	if (q.Audience != "undergraduate" && q.Audience != "graduate") || utf8.RuneCountInString(q.Keyword) > 100 || len(q.Campus) > 200 || len(q.Faculty) > 200 || q.CardID != 0 && q.TeachingClassID != 0 || q.Page < 0 || q.Page > 100000 || q.Size < 0 || q.Size > 50 || (q.Sort != "" && q.Sort != "rating" && q.Sort != "reviews" && q.Sort != "name") {
+	if (q.Audience != "" && q.Audience != "undergraduate" && q.Audience != "graduate") || utf8.RuneCountInString(q.Keyword) > 100 || utf8.RuneCountInString(q.Campus) > 200 || utf8.RuneCountInString(q.Faculty) > 200 || q.CardID != 0 && q.TeachingClassID != 0 || q.Page < 0 || q.Page > 100000 || q.Size < 0 || q.Size > 50 || (q.Sort != "" && q.Sort != "rating" && q.Sort != "reviews" && q.Sort != "name") {
 		return Page{}, ErrInvalid
 	}
 	if q.Page == 0 {
@@ -71,7 +71,8 @@ func (index *Index) Search(ctx context.Context, db *gorm.DB, q Query) (Page, err
 	if q.Version != 0 && q.Version != c.version {
 		return Page{}, academy.ErrChanged
 	}
-	return c.search(q), nil
+	out := c.search(ctx, q)
+	return out, ctx.Err()
 }
 
 type hit struct {
@@ -82,7 +83,7 @@ type hit struct {
 
 var noScores = scoreSet{}
 
-func (c *catalog) search(q Query) Page {
+func (c *catalog) search(ctx context.Context, q Query) Page {
 	keyword := normalize(q.Keyword)
 	ids := c.all
 	for _, r := range keyword {
@@ -90,7 +91,7 @@ func (c *catalog) search(q Query) Page {
 			ids = list
 		}
 	}
-	if q.CalendarID == 0 && !q.WithHistory {
+	if q.CalendarID == 0 && !q.WithHistory && q.Audience != "" {
 		q.CalendarID = c.latest[q.Audience]
 	}
 	if q.TeachingClassID != 0 || q.CardID != 0 || q.CourseID != 0 {
@@ -98,16 +99,22 @@ func (c *catalog) search(q Query) Page {
 		if q.TeachingClassID != 0 {
 			id = c.byClass[q.TeachingClassID]
 		}
-		if q.CardID != 0 {
-			id = c.byCard[q.CardID]
-		}
 		ids = []uint64{id}
+		if q.CardID != 0 {
+			ids = c.byCard[q.CardID]
+		}
+		if q.Audience == "" && len(ids) > 0 && c.docs[ids[0]] != nil && !q.WithHistory && q.CalendarID == 0 {
+			q.CalendarID = c.latest[c.docs[ids[0]].Audience]
+		}
 	}
 	out := Page{Version: c.version, CalendarID: q.CalendarID, Items: []Result{}}
 	hits := make([]hit, 0, min(len(ids), 256))
-	for _, id := range ids {
+	for i, id := range ids {
+		if i%64 == 0 && ctx.Err() != nil {
+			return Page{}
+		}
 		d := c.docs[id]
-		if d == nil || d.Audience != q.Audience || q.CourseID != 0 && id != q.CourseID {
+		if d == nil || q.Audience != "" && d.Audience != q.Audience || q.CourseID != 0 && id != q.CourseID {
 			continue
 		}
 		scores := c.scores[id]
@@ -117,7 +124,7 @@ func (c *catalog) search(q Query) Page {
 		if q.WithReviews && scores.All.Reviews == 0 {
 			continue
 		}
-		rank := d.rank(q, keyword)
+		rank := d.rank(q, keyword, scores)
 		if rank > 0 {
 			hits = append(hits, hit{d, rank, scores})
 		}
@@ -173,12 +180,15 @@ func fieldScore(word, value string) int {
 func pairScore(word, title string, names []string) int {
 	best := 0
 	for _, name := range names {
-		if name == "" {
+		if name == "" || len(word) > len(title)+len(name) {
 			continue
 		}
 		best = max(best, fieldScore(word, name))
 		if len(word) == len(name)+len(title) && ((strings.HasPrefix(word, title) && strings.HasSuffix(word, name)) || (strings.HasPrefix(word, name) && strings.HasSuffix(word, title))) {
 			return 10
+		}
+		if best >= 4 {
+			continue
 		}
 		for pos := range word {
 			if pos == 0 {
@@ -186,7 +196,8 @@ func pairScore(word, title string, names []string) int {
 			}
 			a, b := word[:pos], word[pos:]
 			if (strings.Contains(title, a) && strings.Contains(name, b)) || (strings.Contains(title, b) && strings.Contains(name, a)) {
-				best = max(best, 4)
+				best = 4
+				break
 			}
 		}
 	}
@@ -197,7 +208,7 @@ func (d *document) match(cl Class, word string) int {
 	if word == "" {
 		return 1
 	}
-	best := fieldScore(word, d.title)
+	best := d.titleScore(word)
 	for _, code := range cl.keys {
 		if code != "" {
 			if code == word {
@@ -217,7 +228,7 @@ func (d *document) match(cl Class, word string) int {
 	}
 	return best
 }
-func (d *document) rank(q Query, word string) int {
+func (d *document) rank(q Query, word string, scores *scoreSet) int {
 	best := 0
 	for _, cl := range d.classes {
 		if !allowed(q, cl) {
@@ -232,13 +243,14 @@ func (d *document) rank(q Query, word string) int {
 		if word == "" {
 			return 1
 		}
-		best = max(best, fieldScore(word, d.title))
+		best = max(best, d.titleScore(word))
 		for _, code := range d.codes {
 			if code == word {
 				return 11
 			}
 		}
-		for _, names := range d.names {
+		for id := range scores.ByTeacher {
+			names := d.names[id]
 			best = max(best, pairScore(word, d.title, names))
 		}
 	}
@@ -282,7 +294,7 @@ func (c *catalog) result(q Query, word string, h hit) Result {
 			if solo[id] || d.people[id].ID == 0 {
 				continue
 			}
-			if word != "" && fieldScore(word, d.title) == 0 && pairScore(word, d.title, d.names[id]) == 0 && !slices.Contains(d.codes, word) {
+			if word != "" && d.titleScore(word) == 0 && pairScore(word, d.title, d.names[id]) == 0 && !slices.Contains(d.codes, word) {
 				continue
 			}
 			out.Options = append(out.Options, Option{Scope: "teacher", Members: []Person{d.people[id]}, Stats: stats, Historical: true, Classes: []Class{}})

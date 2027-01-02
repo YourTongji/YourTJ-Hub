@@ -782,6 +782,13 @@ func TestPublicationRollbackIsScopedAndFenced(t *testing.T) {
 	if a.ID == b.ID {
 		t.Fatal("teacher change did not publish")
 	}
+	fake.mu.Lock()
+	fake.courses = genCourses(800)
+	fake.failPages = map[int]int{4: http.StatusUnauthorized}
+	fake.mu.Unlock()
+	if _, err := syncWith(t.Context(), client, "fixture", 121, 1, false); err == nil {
+		t.Fatal("expected staging failure")
+	}
 	before, err := academy.Revision(conn)
 	if err != nil {
 		t.Fatal(err)
@@ -823,5 +830,46 @@ func TestSyncRejectsChangedResumeBoundary(t *testing.T) {
 	}
 	if err := syncTerm(); err != nil || countCourseDetails(t, 121) != 800 {
 		t.Fatalf("clean restart failed: %v", err)
+	}
+}
+
+func TestRepublishMaterializedCardsAndRepeatedTeacher(t *testing.T) {
+	for _, dup := range []bool{false, true} {
+		t.Run(fmt.Sprint(dup), func(t *testing.T) {
+			migratePkTables(t)
+			conn := db.Connect()
+			if err := conn.AutoMigrate(&taskQueue.Entity{}, &course.CourseStatsEntity{}, &course.OfferingStatsEntity{}); err != nil {
+				t.Fatal(err)
+			}
+			rows := genCourses(1)
+			if dup {
+				other := rows[0].TeacherList[0]
+				id := uint64(987)
+				other.Id = &id
+				rows[0].TeacherList = append(rows[0].TeacherList, other)
+			}
+			client := newSyncClient(t, &fakeOneSystem{courses: rows, cookieOK: true})
+			sync := func(mat bool) academy.Batch {
+				if _, err := syncWith(t.Context(), client, "fixture", 121, 1, mat); err != nil {
+					t.Fatal(err)
+				}
+				b, err := academy.Active(conn, "undergraduate", 121)
+				if err != nil || b.ID == 0 {
+					t.Fatal(b, err)
+				}
+				return b
+			}
+			first := sync(false)
+			before, _ := academy.Revision(conn)
+			second := sync(true)
+			after, err := academy.Revision(conn)
+			if err != nil || second.ID != first.ID || after <= before {
+				t.Fatal("card index did not advance for reused batch", first, second, before, after, err)
+			}
+			var n int64
+			if err := conn.Table("academy_section_teacher").Where("batch_id=?", first.ID).Count(&n).Error; err != nil || n != 1 {
+				t.Fatal(n, err)
+			}
+		})
 	}
 }

@@ -2204,6 +2204,7 @@ export default {
     unavailable: '隐私政策暂未发布。',
   },
   academy: {
+    audience: '培养层次',
     compare: '按老师比较',
     cards: '按课号浏览与筛选',
     past: '往期任课',
@@ -4737,6 +4738,7 @@ export default {
     'report.alreadyProcessed': '这条举报已被处理，请查看最新状态。',
     'review.notFound': '评价不存在或不可见。',
     'review.notOwned': '不能修改或删除他人的评价。',
+    'review.rosterChanged': '教学班名单已更新或暂时无法指定评价对象。草稿已保留，请刷新后重新选择。',
     'review.duplicate': '你已评价过该开课实例。',
     'review.offeringNotFound': '开课实例不存在或不可见。',
     'review.rating.invalid': '评分必须为 1..5 的整数。',

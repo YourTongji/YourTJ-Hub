@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/feed"
 	"testing"
 	"time"
+
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/cacheconfig"
+	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/models/forum/feed"
 
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/feedconfig"
 	"github.com/YourTongji/YourTJ-Hub/apps/gooseforum/app/bundles/preferences"
@@ -403,5 +405,46 @@ func TestSeenCleanupIsBoundedAcrossTimeZonesAndErasesClosedOwners(t *testing.T) 
 	}
 	if count != 0 {
 		t.Fatal("closed owner retained seen state")
+	}
+}
+
+func TestSnapshotOnSharedWeb(t *testing.T) {
+	db, uid, _, items := seenFixture(t)
+	if err := db.Exec(SessionSchema).Error; err != nil {
+		t.Fatal(err)
+	}
+	cacheconfig.SetSharedState(true)
+	t.Cleanup(func() { cacheconfig.SetSharedState(false) })
+	s := &snapshot{User: uid, ID: "shared", Items: items, Created: time.Now(), Expires: time.Now().Add(time.Minute)}
+	if err := storeSnapshot(t.Context(), s, ""); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := loadShared(t.Context(), uid, s.ID)
+	if err != nil || loaded.ID != s.ID || len(loaded.Items) != len(items) {
+		t.Fatal("cross-node load failed", err)
+	}
+	if _, err := loadShared(t.Context(), uid+1, s.ID); !errors.Is(err, ErrSnapshotExpired) {
+		t.Fatal("foreign snapshot", err)
+	}
+	var n int64
+	if err := db.Table("shared_feed_session").Where("viewer=?", uid).Count(&n).Error; err != nil || n != 1 {
+		t.Fatal(n, err)
+	}
+}
+
+func TestWorkerEpochAndReadinessOnWeb(t *testing.T) {
+	conn, _, _, _ := seenFixture(t)
+	if err := conn.AutoMigrate(&feed.State{}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { remoteEpoch.Store(nil); feedconfig.SetRankReady(false) })
+	for k, v := range map[string]string{"epoch": "other", "rank_ready": feedconfig.Current().RankHash, "epoch_watermark": time.Now().UTC().Format(time.RFC3339Nano)} {
+		if err := putState(t.Context(), k, v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	syncWebEpoch(t.Context())
+	if currentEpoch() != "other" || feedconfig.RankReady() != feedconfig.Current().Ranking {
+		t.Fatal("worker state unavailable")
 	}
 }

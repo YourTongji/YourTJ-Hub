@@ -58,3 +58,14 @@ test('failed catalog read exposes retry and history reissues the query', async (
     expect(api.listAcademyCourses).toHaveBeenLastCalledWith(expect.objectContaining({ history: true, keyword: '编程' }))
   } finally { wrapper.unmount() }
 })
+
+test('a card lookup leaves the audience open and displays the graduate roster', async () => {
+  api.listAcademyCourses.mockResolvedValueOnce({ ...fixture.result, items: [{ ...fixture.result.items[0], audience: 'graduate' }] })
+  const wrapper = mount(AcademyCompare, { props: { cardId: 1 }, global: { plugins: [i18n] } })
+  try {
+    await flushPromises()
+    expect(api.listAcademyCourses.mock.calls.at(-1)?.[0].audience).toBeUndefined()
+    expect(wrapper.get('select').element.value).toBe('graduate')
+    expect(wrapper.get('details').text()).toContain('001')
+  } finally { wrapper.unmount() }
+})
